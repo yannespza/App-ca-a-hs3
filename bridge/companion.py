@@ -1670,6 +1670,8 @@ class Companion:
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
                 self.escrever_flag_card()
+                if self.card_no_jogo_ligado():
+                    threading.Thread(target=self.desenhar_card, args=("carregando",), daemon=True).start()
             return {"ok": True}
         return {"ok": False}
 
@@ -1747,7 +1749,7 @@ class Companion:
 
     # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
     def card_no_jogo_ligado(self):
-        return os.name == "nt" and self.cfg.get("card_no_jogo", True) and bool(self.cfg.get("pasta_mod"))
+        return os.name == "nt" and self.cfg.get("card_no_jogo", False) is True and bool(self.cfg.get("pasta_mod"))
 
     def escrever_flag_card(self):
         try:
@@ -3016,7 +3018,7 @@ class Companion:
                 "patente": extras.patente(self.reputacao_guardada(st), earl["valor"], {t for t, _ in AGENTES}),
                 "aviso_teleporte": self.aviso_teleporte,
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
-                           "card_no_jogo": self.cfg.get("card_no_jogo", True),
+                           "card_no_jogo": self.cfg.get("card_no_jogo", False),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

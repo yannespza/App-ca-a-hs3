@@ -365,7 +365,11 @@ local function tryHookSpotted()
     spottedHooked = ok
     log(ok and "Hook do binoculo ativo" or ("Falha no hook do binoculo: " .. tostring(err)))
     -- ficha do app no lugar do card "Animal avistado" (Scripts\card.lua; desliga pelo app em card_jogo.txt)
-    if ok then
+    -- só instala se estiver ligada no app (card_jogo.txt = "1"); desligada, o card do jogo nem é tocado
+    local fc = io.open(DIR .. "card_jogo.txt", "rb")
+    local cardLigado = false
+    if fc then cardLigado = (fc:read("*a") or ""):find("1") ~= nil; fc:close() end
+    if ok and cardLigado then
         pcall(function()
             local ch = loadfile(DIR .. "Scripts\\card.lua")
             if ch then ch().instalar({ DIR = DIR, log = log }) end

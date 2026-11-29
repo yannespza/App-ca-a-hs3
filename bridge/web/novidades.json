@@ -3,7 +3,7 @@
   "id": "2026-11-29e",
   "titulo": "Manejo como no Way of the Hunter 2 e a ficha do app dentro do jogo",
   "itens": [
-   "Ficha do app no jogo (experimental): ao marcar um animal no binóculo, o card \"Animal avistado\" do jogo vira a mesma ficha do mapa do app. Liga e desliga em Ajustes.",
+   "Ficha do app no jogo (experimental, desligada de fábrica): ao marcar um animal no binóculo, o card \"Animal avistado\" do jogo vira a mesma ficha do mapa do app. Ligue em Ajustes, em \"Usar a ficha do app no jogo\", e abra o jogo de novo.",
    "Saúde dos bandos: genética média de cada bando (pelos animais que você marcou), com tendência, na aba Manejo e em etiquetas coloridas na camada Manejo do mapa.",
    "Ficha do animal: \"ABATER\" no pior macho do bando e \"PROTEGER\" no melhor, para a genética dos filhotes subir.",
    "Nota de manejo em cada abate (pior do bando +3, macho maduro fraco +2, jovem −2, melhor do bando −3…). A nota soma na patente.",

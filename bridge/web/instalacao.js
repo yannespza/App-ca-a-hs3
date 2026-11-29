@@ -33,10 +33,10 @@ function desenharInstalacao() {
       <p>Use quando apagar o save ou começar outra carreira no jogo. O app guarda uma cópia do histórico (contratos, abates, patente)
       e recomeça limpo. O jogo, o mod e o Diário não são apagados.</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button></div></div>`;
-  const cardOn = (ultimoEstado || {}).config?.card_no_jogo !== false;
+  const cardOn = (ultimoEstado || {}).config?.card_no_jogo === true;
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
-      Experimental: só no PC, precisa do Edge (já vem no Windows).</p>
+      Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC, precisa do Edge (já vem no Windows). Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
