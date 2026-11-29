@@ -448,3 +448,34 @@ def relatorio(ano, reserva, cotas_, abates, carcacas, sd_ini, sd_fim):
     bonus = int(max(0, min(3000, bonus)) // 10 * 10)
     return {"ano": ano["numero"], "dias": [ano["inicio"], ano["fim"]], "reserva": reserva, "abates": len(abates), "nota": nota,
             "cotas_estouradas": estouros, "bandos_melhoraram": melhoraram, "carcacas": carcacas, "bonus": bonus}
+
+
+def etiqueta_para(a, bs, zonas, dist, machos_especie):
+    """Etiqueta de um animal que acabou de ser marcado (ele entra na conta do bando).
+    Bando com 2+ machos: o pior é ABATER e o melhor PROTEGER. Sem bando conhecido: compara com a média
+    dos machos da espécie que você marcou na reserva nos últimos 10 dias (3 ou mais)."""
+    if _sexo(a) != 0 or not isinstance(a.get("genetica"), (int, float)):
+        return None
+    g = a["genetica"]
+    so = bandos({str(a.get("id")): a}, zonas, None, dist)
+    chave = next(iter(so), None)
+    if chave:
+        machos = {str(x.get("id")): x for x in (bs.get(chave) or {}).get("animais", [])
+                  if _sexo(x) == 0 and isinstance(x.get("genetica"), (int, float))}
+        machos[str(a.get("id"))] = a
+        if len(machos) >= 2:
+            gens = sorted(x["genetica"] for x in machos.values())
+            n = len(gens)
+            if g <= gens[0] and gens[-1] - g >= 0.05:
+                return {"papel": "abater", "motivo": f"o pior de {n} machos marcados neste bando ({round(g * 100)}%)"}
+            if g >= gens[-1] and g - gens[0] >= 0.05:
+                return {"papel": "proteger", "motivo": f"o melhor de {n} machos marcados neste bando ({round(g * 100)}%): ele puxa a genética dos filhotes"}
+            return None
+    outros = [x for x in machos_especie if str(x.get("id")) != str(a.get("id"))]
+    if len(outros) >= 3:
+        media = sum(x["genetica"] for x in outros) / len(outros)
+        if g <= media - 0.08:
+            return {"papel": "abater", "motivo": f"abaixo da média dos machos da espécie que você marcou ({round(media * 100)}%)"}
+        if g >= media + 0.08:
+            return {"papel": "proteger", "motivo": f"acima da média dos machos da espécie que você marcou ({round(media * 100)}%)"}
+    return None

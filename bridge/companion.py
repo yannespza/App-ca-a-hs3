@@ -1078,10 +1078,8 @@ class Companion:
             # F9 no jogo: print rápido, vira uma foto nova na Sala de troféus
             alvo = {"ts": time.time(), "dia": d.get("dia_jogo"), "reserva": self.nivel(), "origem": "f9"}
             d.setdefault("trofeus", []).append(alvo)
-            # foto limpa: tira os contratos do app da tela do jogo, espera o mod sincronizar (~2 s) e só então fotografa
-            self.hud_oculto_ate = time.time() + 8
-            self.escrever_hud()
-            threading.Timer(2.8, self.print_trofeu, args=(alvo, True)).start()
+            # na hora (antes esperava ~3 s para tirar os contratos do app da tela; ficava lento demais)
+            threading.Thread(target=self.print_trofeu, args=(alvo, True), daemon=True).start()
             return []
         elif tipo == "compra":
             d["compras"] = (d["compras"] + [ev])[-50:]
@@ -1636,7 +1634,9 @@ class Companion:
         v = getattr(self, "_vigia", None)
         if v and nivel:
             p = self.estado.get("pos") or {}
-            if agora > v["ate"]:
+            # só é queda se o caçador continua em cima do ponto (andou mais de 40 m para o lado: está andando, ex. descendo um morro)
+            longe = p.get("x") is not None and ((p["x"] - v["x"]) ** 2 + (p["y"] - v["y"]) ** 2) ** 0.5 > 4000
+            if agora > v["ate"] or longe:
                 self._vigia = None
             elif p.get("z") is not None and p["z"] < v["z"] - 1500 and agora - v["ultimo"] > 4:
                 if v["n"] >= 4:
@@ -1807,7 +1807,16 @@ class Companion:
             a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
             a["ao_vivo"], a["minutos"] = True, 0
             try:
-                tag = self.manejo_bandos()["etiquetas"].get(id_)
+                mb = self.manejo_bandos()
+                tag = mb["etiquetas"].get(id_)
+                if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
+                    dia = self.dados.get("dia_jogo", 0)
+                    machos = {}
+                    for x in self.dados.get("avistamentos") or []:
+                        if (x.get("reserva") == self.nivel() and x.get("especie") == esp and x.get("sexo") == 0
+                                and isinstance(x.get("genetica"), (int, float)) and dia - (x.get("dia") or 0) <= 10):
+                            machos[str(x.get("id"))] = x
+                    tag = manejo.etiqueta_para(a, mb["bandos"], self.zonas(), distancia_m, list(machos.values()))
                 if tag:
                     a["manejo"] = tag
                 alv = self.alvejados().get(id_)
@@ -1831,7 +1840,12 @@ class Companion:
         tmp = os.path.join(pasta, "pronto.tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(f"{id_}\t{nome}")
-        os.replace(tmp, os.path.join(pasta, "pronto.txt"))
+        for _ in range(20):          # o mod pode estar lendo o arquivo neste instante (Windows trava): tenta de novo
+            try:
+                os.replace(tmp, os.path.join(pasta, "pronto.txt"))
+                break
+            except PermissionError:
+                time.sleep(0.02)
         print(f"ficha {id_} pronta em {time.time() - t0:.2f} s")
         # guarda só as 10 mais novas (e apaga as sobras do jeito antigo, com navegador)
         try:

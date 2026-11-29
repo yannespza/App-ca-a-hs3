@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29h",
+  "titulo": "Ajustes da ficha no jogo e do teleporte",
+  "itens": [
+   "Ficha no jogo maior e um pouco mais para dentro da tela.",
+   "ABATER e PROTEGER aparecem já na primeira marcação: o animal entra na conta do bando na hora; sem bando conhecido, ele é comparado com a média dos machos da espécie que você marcou.",
+   "F9 tira a foto na hora (antes esperava uns 3 segundos).",
+   "Correção: ao voltar ao último local, o app podia teleportar de novo se você descesse um morro logo depois (achava que era uma queda)."
+  ]
+ },
+ {
   "id": "2026-11-29g",
   "titulo": "Ficha no jogo instantânea",
   "itens": [

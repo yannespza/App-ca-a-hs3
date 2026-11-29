@@ -8,7 +8,8 @@ import re
 
 from PIL import Image, ImageDraw, ImageFont
 
-ESCALA = 1.45           # maior que no app: no jogo a ficha ocupa uma parte boa da tela
+ESCALA = 1.75           # maior que no app: no jogo a ficha ocupa uma parte boa da tela
+RECUO = 110             # px transparentes à direita da ficha: afasta da borda da tela (o mod não move a imagem)
 LARG = 300              # largura da ficha no app (px CSS)
 
 TINTA = (58, 35, 22)
@@ -283,4 +284,9 @@ def desenhar(a, pasta_web):
         else:
             fn()
     img.alpha_composite(camada)
-    return img.crop((0, 0, W + 1, y + 1))
+    ficha = img.crop((0, 0, W + 1, y + 1))
+    if RECUO:
+        com_recuo = Image.new("RGBA", (ficha.width + RECUO, ficha.height), (0, 0, 0, 0))
+        com_recuo.paste(ficha, (0, 0))
+        return com_recuo
+    return ficha
