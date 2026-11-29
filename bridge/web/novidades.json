@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29n",
+  "titulo": "App mais leve",
+  "itens": [
+   "Leitura do censo (save do jogo) 10 vezes mais rápida.",
+   "A ficha dos animais ficou mais leve, mesmo com muitos avistamentos guardados.",
+   "Manejo: os bandos e as explicações que você abriu continuam abertos quando a tela atualiza.",
+   "O histórico do censo agora fica num arquivo próprio (censo_hs3.json), e o arquivo principal de dados ficou menor."
+  ]
+ },
+ {
   "id": "2026-11-29m",
   "titulo": "Erros e sugestões direto do app",
   "itens": [
