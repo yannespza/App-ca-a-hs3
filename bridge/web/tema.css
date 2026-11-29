@@ -431,3 +431,28 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .kit-painel { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .kit-grupo, .kit-faixa > * { min-width: 0; }
 .kit-espacos { flex-wrap: wrap; }
+/* ficha: etiqueta de manejo (abater / proteger / esperar) */
+.ficha-manejo { margin: 6px 0; padding: 6px 9px; border-radius: 7px; border: 2px solid; display: flex; flex-direction: column; gap: 2px; }
+.ficha-manejo b { font: 700 13.5px var(--cond); letter-spacing: .4px; text-transform: uppercase; }
+.ficha-manejo small { font-size: 12px; opacity: .85; }
+.ficha-manejo.abater { border-color: #9c3b1f; background: rgba(156,59,31,.12); color: #7d2c14; }
+.ficha-manejo.proteger { border-color: #3f6b2a; background: rgba(63,107,42,.13); color: #2f5520; }
+.ficha-manejo.jovem { border-color: #8a6d1e; background: rgba(138,109,30,.12); color: #6b5312; }
+body.noite .ficha-manejo.abater { color: #f0a58c; } body.noite .ficha-manejo.proteger { color: #a9d68f; } body.noite .ficha-manejo.jovem { color: #e8cf7a; }
+/* manejo: saúde dos bandos, cotas, notas, relatórios */
+.mj-bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1.5px solid var(--tinta); vertical-align: -1px; }
+.mj-bolinha.verde { background: #4f8a34; } .mj-bolinha.amarelo { background: #d6a531; } .mj-bolinha.vermelho { background: #b4442a; }
+.mj-cotas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; }
+.mj-cota { border: 2px solid var(--tinta); border-radius: 8px; padding: 6px 9px; display: flex; flex-direction: column; background: var(--papel); }
+.mj-cota.estourou { border-color: #b4442a; background: rgba(180,68,42,.1); }
+.mj-cota.no-limite { border-color: #d6a531; }
+.mj-cota small { font-size: 12px; opacity: .8; }
+.mj-notas { display: grid; gap: 5px; }
+.mj-nota { display: flex; gap: 10px; align-items: center; border-bottom: 1px dotted var(--tinta-2); padding: 4px 0; }
+.mj-nota > b { font: 700 18px var(--cond); min-width: 34px; text-align: center; }
+.mj-nota.boa > b { color: #3f6b2a; } .mj-nota.ruim > b { color: #b4442a; }
+.mj-nota span { display: flex; flex-direction: column; } .mj-nota small { font-size: 12px; opacity: .8; }
+.mj-rel { border: 2px solid var(--tinta); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 2px; background: var(--papel); }
+.mj-rel .mj-ruim { color: #b4442a; } .mj-rel .mj-bonus { font-weight: 700; }
+body.noite .mj-cota, body.noite .mj-rel { background: var(--papel); color: var(--tinta); }
+.mj-saude-pin { color: #fff6e0; font: 700 12px/20px var(--corpo); text-align: center; border: 2px solid #1b120b; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; }

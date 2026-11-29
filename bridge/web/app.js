@@ -1,7 +1,3 @@
-const $ = (id) => document.getElementById(id);
-const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("pt-BR");
-const pct = (n) => (n === null || n === undefined) ? "–" : Math.round(n * 100) + "%";
-const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toFixed(2).replace(".", ",") + " km" : Math.round(n) + " m");
 // dica flutuante: qualquer elemento com data-dica (texto já escapado) mostra a caixa ao passar o mouse
 const dicaEspecies = (nome, l) => esc(`<b>${esc(nome)}</b> serve para ${l && l.length ? l.length + " espécie" + (l.length > 1 ? "s" : "") + ":<br>" + l.map(esc).join(", ") : "nenhuma espécie da tabela do jogo"}`);
 const dicaCaixa = document.createElement("div");
@@ -20,7 +16,6 @@ function mostrarDica(e) {
   if (y + h > innerHeight - 8) y = r.top - h - 8;
   dicaCaixa.style.left = x + "px"; dicaCaixa.style.top = y + "px";
 }
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).then(r => r.json());
 
 // ------------------------------------------------------------------ mapa
@@ -60,6 +55,25 @@ async function carregarZonas() {
 const NOME_TIPO = { Eating: "comer", Drinking: "beber", Sleeping: "descansar", Roaming: "circulação (aves)" };
 // ---- camada Manejo: calor de avistamentos por sexo, abates, territórios e corredores dos bandos, zonas não descobertas
 const grupoManejo = L.layerGroup();
+const grupoSaude = L.layerGroup();   // saúde dos bandos (vai junto com a camada Manejo)
+let saudeAssin = "";
+function desenharSaude(l) {
+  const ligado = mapa.hasLayer(grupoManejo);
+  if (!ligado) { if (mapa.hasLayer(grupoSaude)) mapa.removeLayer(grupoSaude); saudeAssin = ""; return; }
+  if (!mapa.hasLayer(grupoSaude)) grupoSaude.addTo(mapa);
+  const fEsp = $("mj-filtro") ? $("mj-filtro").value : "";
+  const lista = (l || []).filter(b => !fEsp || b.especie === fEsp);
+  const a = JSON.stringify(lista) + fEsp; if (a === saudeAssin) return; saudeAssin = a;
+  grupoSaude.clearLayers();
+  const COR = { verde: "#4f8a34", amarelo: "#d6a531", vermelho: "#b4442a" };
+  for (const b of lista) {
+    const seta = b.tendencia === "subindo" ? " ▲" : b.tendencia === "caindo" ? " ▼" : "";
+    L.marker(toLL(b), { zIndexOffset: 400, icon: L.divIcon({ className: "", iconSize: [46, 22], iconAnchor: [23, -8],
+      html: `<div class="mj-saude-pin" style="background:${COR[b.cor]}">${Math.round(b.media * 100)}%${seta}</div>` }) })
+      .bindTooltip(`Bando de ${esc(b.especie_nome || "")}: genética média ${Math.round(b.media * 100)}% (${b.n} marcado${b.n === 1 ? "" : "s"})`, { sticky: true })
+      .addTo(grupoSaude);
+  }
+}
 let manejoZonas = [], manejoPontos = null, manejoTexto = "";
 const corEspecie = tag => { let h = 0; for (const c of tag || "") h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},55%,58%)`; };
 function hull(pts) {
@@ -521,48 +535,6 @@ async function atualizarNevoa() {
   moAviso("Lendo a névoa do jogo…", "ok");
 }
 
-function idadeTexto(dias) {
-  if (!dias && dias !== 0) return "–";
-  const anos = dias / 365;
-  return anos >= 1 ? `${anos.toFixed(1).replace(".", ",")} anos (${fmt(dias)} dias)` : `${fmt(dias)} dias`;
-}
-function direcaoTexto(g) {
-  if (g === null || g === undefined) return "–";
-  const a = Math.abs(g), lr = g > 0 ? "direita" : "esquerda";
-  return a < 15 ? "à frente" : a > 165 ? "atrás" : a > 110 ? `atrás, à ${lr}` : a < 60 ? `à frente, à ${lr}` : `à ${lr}`;
-}
-
-const faixaKg = f => f.map(x => String(x).replace(".", ",")).join("–") + " kg";
-function alvejadoHtml(v) {
-  if (!v) return `<div class="ficha-lin"><span>Alvejado</span><b>Não</b></div>`;
-  const tiros = v.tiros === 1 ? "1 tiro" : `${v.tiros} tiros`;
-  const ond = v.orgaos && v.orgaos.length ? ": " + v.orgaos.join(", ") : "";
-  const txt = v.estado === "fatal" ? "Tiro fatal" : v.estado === "ferido" ? "Ferido, ainda vivo" : (v.vital ? "Atingido em órgão vital" : "Atingido");
-  return `<div class="ficha-alvo ${v.estado}"><b>${txt}</b><small>${tiros}${esc(ond)}${v.estado === "incerto" ? " · longe demais para o jogo dizer se morreu" : ""}</small></div>`;
-}
-
-function fichaAnimal(a) {
-  const pot = a.potencial ?? a.genetica;
-  return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
-    <div class="ficha-cab"><div class="ficha-sil">${silhueta(a.grupo, a.especie)}</div>
-      <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? " · 👑 Lendário" : ""}</div>
-      <div class="ficha-nome">${esc(a.especie_nome || a.grupo_nome)}</div>
-      <div>${esc(a.sexo_nome)} · ${idadeTexto(a.idade_dias)}</div></div></div>
-    <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
-    <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
-    <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>
-    ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
-    ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
-      return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
-    ${alvejadoHtml(a.alvejado)}
-    <div class="ficha-lin"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>
-    <div class="ficha-lin"><span>Direção</span><b>${direcaoTexto(a.direcao)}</b></div>
-    <div class="ficha-lin"><span>Posição</span><b>${a.ao_vivo ? "🟢 ao vivo" : "⚪ última conhecida"}</b></div>
-    <div class="ficha-lin"><span>Marcado há</span><b>${a.minutos} min</b></div>
-    <div class="ficha-rod">Nº ${esc(a.id)}</div>
-  </div>`;
-}
-
 function atualizarAnimais(lista) {
   const vistos = new Set();
   for (const a of lista) {
@@ -654,6 +626,7 @@ function atualizarMarcadores(d) {
       .bindTooltip(`<b>${esc(m.titulo)}</b><br>${esc(m.local.nome)}`).addTo(grupoMissoes);
   }
   atualizarAnimais(d.rastreados || []);
+  desenharSaude(d.saude_bandos);
   mostrarAvistado(d.ultimo_marcado);
 }
 
@@ -1691,6 +1664,7 @@ async function renderManejo() {
         <li><b>Bolinhas claras tracejadas</b>: zonas da espécie que você ainda não descobriu. <b>Calor azul/rosa</b>: onde você viu machos/fêmeas. <b>Ponto laranja</b>: abates.</li>
         <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
       </ul></details>
+    ${manejoBandosHtml(d)}
     <h3>Índice de sustentabilidade</h3>${indice}
     <div class="mj-card-acoes"><button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button><small>Imagem pronta para divulgar, salva na pasta Divulgacao do app.</small></div>
     <h3>Plano de abate da semana</h3>${plano}
@@ -1866,4 +1840,33 @@ function renderFeitos(l) {
         <small>${[quando(c.ts), c.reserva ? nomeMapa(c.reserva) : "", c.pendente ? "pagamento a caminho" : ""].filter(Boolean).map(esc).join(" · ")}</small>
       </div></div>`).join("")
     : `<p class="vazio">Nenhum contrato concluído ainda. Os do jogo passam a contar a partir desta versão.</p>`;
+}
+
+// ---- Manejo: saúde dos bandos, ano de manejo (cotas, nota, relatório) e notas dos abates
+function manejoBandosHtml(d) {
+  const sd = d.saude || [], ano = d.ano || {}, cotas = d.cotas || [], rel = d.relatorios || [], notas = d.notas || [];
+  const seta = t => t === "subindo" ? "▲ subindo" : t === "caindo" ? "▼ caindo" : t === "estável" ? "■ estável" : "sem histórico";
+  const saude = sd.length ? `<div class="mj-mon">${sd.map(b => `<div class="mj-mon-i mj-saude ${b.cor}">
+      <b>${esc(b.especie_nome || "Bando")}${b.bando != null ? ` · bando ${b.bando}` : ""}</b>
+      <span><em class="mj-bolinha ${b.cor}"></em>genética média ${Math.round(b.media * 100)}% · ${b.n} marcado${b.n === 1 ? "" : "s"} (${b.machos} ♂ · ${b.femeas} ♀) · ${seta(b.tendencia)}</span>
+      <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: b.x, y: b.y, txt: "Bando de " + (b.especie_nome || "") })})'>Ver no mapa</button></div>`).join("")}</div>
+    <p class="item-sub">Média da genética dos animais vivos que você marcou em cada bando (verde 50%+, amarelo 35–49%, vermelho abaixo de 35%). Como no Way of the Hunter 2, os filhotes nascem perto da média do bando: tire o pior macho (ficha "ABATER") e deixe o melhor ("PROTEGER") para a média subir.</p>`
+    : `<p class="vazio">Marque animais no binóculo perto das zonas que você já descobriu: o app junta cada um ao seu bando e mostra a saúde dele aqui.</p>`;
+  const cot = cotas.length ? `<div class="mj-cotas">${cotas.map(c => `<div class="mj-cota ${c.situacao.replace(" ", "-")}"><b>${esc(c.nome || c.tag)}</b>
+      <span>${c.feitos} de ${c.cota} abate${c.cota === 1 ? "" : "s"}</span><small>${c.contados} contado${c.contados === 1 ? "" : "s"} no binóculo${c.situacao === "estourou" ? " · passou da cota" : ""}</small></div>`).join("")}</div>`
+    : `<p class="vazio">Marque animais no binóculo neste ano de manejo para ter cota.</p>`;
+  const rels = rel.length ? rel.map(r => `<div class="mj-rel"><b>Ano ${r.ano} (dias ${r.dias[0]}–${r.dias[1]})</b>
+      <span>${r.abates} abates · nota ${r.nota >= 0 ? "+" : ""}${r.nota} · ${r.carcacas} carcaça${r.carcacas === 1 ? "" : "s"} recolhida${r.carcacas === 1 ? "" : "s"}</span>
+      <span>${r.bandos_melhoraram.length ? "Melhoraram: " + esc(r.bandos_melhoraram.join(", ")) : "Nenhum bando melhorou de forma clara"}</span>
+      ${r.cotas_estouradas.length ? `<span class="mj-ruim">Passou da cota: ${esc(r.cotas_estouradas.join(", "))}</span>` : ""}
+      <span class="mj-bonus">Bônus: $${fmt(r.bonus)}${r.pago ? " (pago)" : ""}</span></div>`).join("") : "";
+  const nts = notas.length ? `<div class="mj-notas">${notas.map(n => `<div class="mj-nota ${n.pontos > 0 ? "boa" : n.pontos < 0 ? "ruim" : ""}">
+      <b>${n.pontos > 0 ? "+" : ""}${n.pontos}</b><span>${esc(n.especie_nome || "")}<small>${esc((n.motivos || []).join(" · "))}</small></span></div>`).join("")}</div>` : "";
+  return `<h3>Saúde dos bandos</h3>${saude}
+    <h3>Ano de manejo ${ano.numero || 1} · dia ${ano.dia ?? "–"} (até o dia ${ano.fim ?? "–"})</h3>
+    <p class="item-sub">Nota de manejo do ano: <b>${(ano.nota || 0) >= 0 ? "+" : ""}${ano.nota || 0}</b> · carcaças naturais recolhidas: <b>${ano.carcacas || 0}</b> ($80 cada).
+      No fim do ano (30 dias do jogo) sai o relatório com bônus em créditos: $300 + $40 por ponto de nota + $100 por carcaça − $250 por cota estourada (até $3.000).</p>
+    ${cot}
+    ${nts ? `<h3>Nota dos últimos abates</h3>${nts}<p class="item-sub">Pior macho do bando +3, macho maduro de genética fraca +2, troféu maduro +1, abate limpo +1; melhor do bando −3, jovem −2, fêmea de bando pequeno −1. A nota também soma na patente.</p>` : ""}
+    ${rels ? `<h3>Relatórios anuais</h3>${rels}` : ""}`;
 }

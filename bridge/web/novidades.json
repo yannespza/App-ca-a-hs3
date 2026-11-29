@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-11-29e",
+  "titulo": "Manejo como no Way of the Hunter 2 e a ficha do app dentro do jogo",
+  "itens": [
+   "Ficha do app no jogo (experimental): ao marcar um animal no binóculo, o card \"Animal avistado\" do jogo vira a mesma ficha do mapa do app. Liga e desliga em Ajustes.",
+   "Saúde dos bandos: genética média de cada bando (pelos animais que você marcou), com tendência, na aba Manejo e em etiquetas coloridas na camada Manejo do mapa.",
+   "Ficha do animal: \"ABATER\" no pior macho do bando e \"PROTEGER\" no melhor, para a genética dos filhotes subir.",
+   "Nota de manejo em cada abate (pior do bando +3, macho maduro fraco +2, jovem −2, melhor do bando −3…). A nota soma na patente.",
+   "Ano de manejo (30 dias do jogo): cota por espécie, nota do ano e relatório no fim com bônus em créditos.",
+   "Contratos novos do Guarda-florestal: censo de bando (marcar animais no binóculo) e controle de predadores perto de bando fraco.",
+   "Limpeza sanitária: cada carcaça de morte natural recolhida paga $80 e conta no relatório do ano.",
+   "Feche e abra o jogo uma vez depois de atualizar."
+  ]
+ },
+ {
   "id": "2026-11-29d",
   "titulo": "Sala de troféus só pelo F9",
   "itens": [

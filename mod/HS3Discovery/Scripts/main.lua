@@ -362,6 +362,13 @@ local function tryHookSpotted()
     end)
     spottedHooked = ok
     log(ok and "Hook do binoculo ativo" or ("Falha no hook do binoculo: " .. tostring(err)))
+    -- ficha do app no lugar do card "Animal avistado" (Scripts\card.lua; desliga pelo app em card_jogo.txt)
+    if ok then
+        pcall(function()
+            local ch = loadfile(DIR .. "Scripts\\card.lua")
+            if ch then ch().instalar({ DIR = DIR, log = log }) end
+        end)
+    end
     return ok
 end
 

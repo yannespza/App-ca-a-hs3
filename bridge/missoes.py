@@ -388,6 +388,9 @@ def conta(m, evento, dentro, arma_tipo_de):
     if c.get("carcaca") is not None:
         return tipo in ("abate_confirmado", "carcaca_recolhida") and str(evento.get("id")) == str(c["carcaca"])
     if c.get("marcar"):
+        if c.get("area"):     # censo de um bando: só vale animal da espécie dentro da área do bando
+            return (tipo == "marcado" and evento.get("especie") == c.get("especie")
+                    and dentro(evento.get("pos"), c["area"], c["area"].get("raio_m", 400)))
         return tipo == "marcado" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
     if c.get("zonas"):
         return tipo == "zona_descoberta" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
@@ -422,6 +425,10 @@ def conta(m, evento, dentro, arma_tipo_de):
     if "genetica" in c and (evento.get("genetica") or 0) < c["genetica"]:
         return False
     if c.get("sem_torre") and evento.get("torre") is not False:
+        return False
+    if c.get("predador") and evento.get("grupo") not in PREDADORES:
+        return False
+    if c.get("perto_de") and not dentro(evento.get("pos"), c["perto_de"], c["perto_de"].get("raio_m", 800)):
         return False
     if c.get("longe_cansada") and evento.get("longe_cansada") is not True:
         return False
@@ -783,4 +790,36 @@ def desafio_semanal(grupos, nome_grupo, nivel, dia):
     m.update({"tipo": "combo", "cond": {"semana": True, "especies_min": esp}, "desafio": True, "prazo_dia": dia + 7,
               "vendedor": "NPC.Vendor.Butcher"})
     m["reputacao"] = 100 + 20 * nivel
+    return m
+
+
+def censo_bando(sd, nivel=0):
+    """Censo (Guarda-florestal): marcar no binóculo os animais de um bando pouco conhecido."""
+    if not sd:
+        return None
+    meta = 3 + (nivel >= 3)
+    nome = sd.get("especie_nome") or "animal"
+    m = _base(f"Censo do bando de {nome.lower()}"[:60],
+              "Preciso saber quem tem nesse bando antes de decidir quem sai. Vai lá, olha cada um no binóculo e me passa a ficha.",
+              f"Marque no binóculo {meta} {plural(nome.lower(), meta)} diferentes na área do bando (círculo no mapa).",
+              meta, 450 + 150 * meta + 80 * nivel)
+    m.update({"tipo": "combo", "cond": {"marcar": True, "especie": sd["especie"],
+                                        "area": {"x": sd["x"], "y": sd["y"], "z": 0, "raio_m": 400}},
+              "vendedor": "NPC.Vendor.Ranger",
+              "local": {"x": sd["x"], "y": sd["y"], "z": 0, "nome": f"Bando de {nome.lower()} (~400 m)", "raio_m": 400}})
+    return m
+
+
+def controle_predadores(sd_fraco, nivel=0):
+    """Controle de predadores perto de um bando fraco (Guarda-florestal)."""
+    if not sd_fraco:
+        return None
+    nome = (sd_fraco.get("especie_nome") or "bando").lower()
+    m = _base("Controle de predadores",
+              f"O bando de {nome} está fraco e os predadores estão rondando. Tire um predador de perto deles e dê um respiro pro bando.",
+              f"Abata 1 predador (lobo, coiote, raposa, puma ou urso) a até 800 m do bando de {nome} (círculo no mapa).",
+              1, 1200 + 200 * nivel)
+    m.update({"tipo": "combo", "cond": {"predador": True, "perto_de": {"x": sd_fraco["x"], "y": sd_fraco["y"], "z": 0, "raio_m": 800}},
+              "vendedor": "NPC.Vendor.Ranger",
+              "local": {"x": sd_fraco["x"], "y": sd_fraco["y"], "z": 0, "nome": f"Bando de {nome} (~800 m)", "raio_m": 800}})
     return m

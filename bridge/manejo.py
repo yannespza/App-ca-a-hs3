@@ -296,3 +296,155 @@ def painel(dados, reserva, nome_especie, grupo_de):
             "monitorados": monitorados(avist, abates, dia, nome_especie),
             "plano": plano(linhas), "qualidade": qualidade(avist, abates, dia, nome_especie),
             "totais": {"avistados": len({a.get("id") for a in avist}), "abates": len(abates)}}
+
+
+# ------------------------------------------------------------------ bandos: saúde, etiquetas e nota do abate
+# (como no Way of the Hunter 2: a genética média do bando decide a dos filhotes; tira-se o pior macho e protege-se o melhor)
+ANO_DIAS = 30          # "ano de manejo": 30 dias do jogo
+
+
+def bandos(marcados, zonas, reserva, dist, abatidos=(), raio_m=600):
+    """Cada animal marcado (vivo, desta reserva) vai para o bando da zona da mesma espécie mais perto (até 600 m)."""
+    por_esp = {}
+    for z in zonas or []:
+        if z.get("grupo") is not None and z.get("especie"):
+            por_esp.setdefault(z["especie"], []).append(z)
+    saida = {}
+    for m in (marcados or {}).values():
+        if reserva and m.get("reserva") and m["reserva"] != reserva:
+            continue
+        if str(m.get("id")) in abatidos or not isinstance(m.get("pos"), dict):
+            continue
+        zs = por_esp.get(m.get("especie"))
+        if not zs:
+            continue
+        p = m["pos"]
+        perto = min(zs, key=lambda z: dist(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) or 1e12)
+        d = dist(p, {"x": perto["x"], "y": perto["y"], "z": p.get("z", 0)})
+        if d is None or d > raio_m:
+            continue
+        chave = f"{m['especie']}|{perto['grupo']}"
+        b = saida.setdefault(chave, {"chave": chave, "especie": m["especie"], "especie_nome": m.get("especie_nome"),
+                                     "grupo": m.get("grupo"), "bando": perto.get("bando"), "animais": []})
+        b["animais"].append(m)
+    for b in saida.values():
+        xs = [a["pos"] for a in b["animais"]]
+        b["x"], b["y"] = sum(p["x"] for p in xs) / len(xs), sum(p["y"] for p in xs) / len(xs)
+    return saida
+
+
+def etiquetas(bs):
+    """id -> {papel, motivo}: em cada bando com 2+ machos marcados, o de menor genética é para abater e o de maior, para proteger."""
+    out = {}
+    for b in bs.values():
+        machos = [a for a in b["animais"] if _sexo(a) == 0 and isinstance(a.get("genetica"), (int, float))]
+        if len(machos) < 2:
+            continue
+        machos.sort(key=lambda a: a["genetica"])
+        pior, melhor = machos[0], machos[-1]
+        if melhor["genetica"] - pior["genetica"] < 0.05:
+            continue
+        n = len(machos)
+        out[str(pior["id"])] = {"papel": "abater", "bando": b["chave"],
+                                "motivo": f"{n} machos marcados neste bando; este tem {round(pior['genetica'] * 100)}%"}
+        out[str(melhor["id"])] = {"papel": "proteger", "bando": b["chave"],
+                                  "motivo": f"o melhor de {n} machos marcados ({round(melhor['genetica'] * 100)}%): ele puxa a genética dos filhotes"}
+    return out
+
+
+def saude(bs, hist, dia):
+    """Genética média de cada bando (animais marcados vivos) e a tendência em relação a 3+ dias atrás."""
+    saida = []
+    for b in bs.values():
+        gens = [a["genetica"] for a in b["animais"] if isinstance(a.get("genetica"), (int, float))]
+        if not gens:
+            continue
+        media = sum(gens) / len(gens)
+        antes = [h for h in (hist or {}).get(b["chave"], []) if dia - h[0] >= 3]
+        tend = None
+        if antes:
+            dif = media - antes[-1][1]
+            tend = "subindo" if dif >= 0.03 else "caindo" if dif <= -0.03 else "estável"
+        saida.append({"chave": b["chave"], "especie": b["especie"], "especie_nome": b["especie_nome"], "grupo": b.get("grupo"),
+                      "bando": b.get("bando"), "x": b["x"], "y": b["y"], "media": round(media, 3), "n": len(gens),
+                      "machos": sum(1 for a in b["animais"] if _sexo(a) == 0),
+                      "femeas": sum(1 for a in b["animais"] if _sexo(a) == 1),
+                      "cor": "verde" if media >= 0.5 else "amarelo" if media >= 0.35 else "vermelho", "tendencia": tend})
+    # número do bando por espécie (1, 2, 3…), estável pela chave
+    por = {}
+    for s_ in sorted(saida, key=lambda s_: s_["chave"]):
+        por[s_["especie"]] = por.get(s_["especie"], 0) + 1
+        s_["bando"] = por[s_["especie"]]
+    saida.sort(key=lambda s: s["media"])
+    return saida
+
+
+def anotar_saude(hist, sd, dia):
+    """Uma foto por dia do jogo da média de cada bando (guarda 20)."""
+    for s in sd:
+        h = hist.setdefault(s["chave"], [])
+        if not h or h[-1][0] != dia:
+            h.append([dia, s["media"]])
+            del h[:-20]
+    return hist
+
+
+def nota_abate(ab, etiqueta, tam_bando):
+    """Nota de manejo de um abate: + para o que melhora o bando, - para o que atrapalha."""
+    pts, motivos = 0, []
+    papel = (etiqueta or {}).get("papel")
+    gen, faixa, sexo = ab.get("genetica"), ab.get("faixa_idade"), _sexo(ab)
+    if papel == "abater":
+        pts += 3; motivos.append("+3 era o pior macho do bando")
+    elif papel == "proteger":
+        pts -= 3; motivos.append("-3 era o melhor macho do bando")
+    if sexo == 0 and isinstance(faixa, int) and faixa >= 4 and isinstance(gen, (int, float)) and gen < 0.5:
+        pts += 2; motivos.append("+2 macho maduro de genética fraca")
+    if sexo == 0 and isinstance(faixa, int) and faixa >= 4 and isinstance(gen, (int, float)) and gen >= 0.8:
+        pts += 1; motivos.append("+1 troféu maduro (já passou a genética adiante)")
+    if isinstance(faixa, int) and faixa <= 1:
+        pts -= 2; motivos.append("-2 jovem: não teve tempo de crescer")
+    if sexo == 1 and tam_bando and tam_bando <= 3:
+        pts -= 1; motivos.append("-1 fêmea de bando pequeno")
+    if _limpo(ab):
+        pts += 1; motivos.append("+1 abate limpo")
+    return {"pontos": pts, "motivos": motivos}
+
+
+def ano_atual(dia):  # (não usado: o primeiro ano começa quando o app vê a reserva)
+    n = dia // ANO_DIAS
+    return {"numero": n + 1, "inicio": n * ANO_DIAS, "fim": (n + 1) * ANO_DIAS - 1}
+
+
+def cotas(avist, abates, inicio, fim, nome_especie):
+    """Cota do ano de manejo por espécie: 30% dos animais diferentes que você contou no binóculo neste ano (mínimo 1)."""
+    vistos, feitos = {}, {}
+    for a in avist:
+        d = _dia(a)
+        if d is not None and inicio <= d <= fim and a.get("especie"):
+            vistos.setdefault(a["especie"], set()).add(a.get("id"))
+    for a in abates:
+        d = _dia(a)
+        if d is not None and inicio <= d <= fim and a.get("especie"):
+            feitos[a["especie"]] = feitos.get(a["especie"], 0) + 1
+    saida = []
+    for t in set(vistos) | set(feitos):
+        n = len(vistos.get(t, ()))
+        cota = max(1, int(n * 0.3 + 0.5)) if n else 0
+        f = feitos.get(t, 0)
+        saida.append({"tag": t, "nome": nome_especie(t), "contados": n, "cota": cota, "feitos": f,
+                      "situacao": "estourou" if f > cota else "no limite" if f == cota and cota else "ok"})
+    saida.sort(key=lambda x: (x["situacao"] != "estourou", -x["feitos"], x["nome"] or ""))
+    return saida
+
+
+def relatorio(ano, reserva, cotas_, abates, carcacas, sd_ini, sd_fim):
+    """Fecho do ano de manejo: nota, cotas, bandos que melhoraram e o bônus (pago em créditos)."""
+    nota = sum(((a.get("nota_manejo") or {}).get("pontos") or 0) for a in abates)
+    estouros = [c["nome"] for c in cotas_ if c["situacao"] == "estourou"]
+    ini = {s["chave"]: s["media"] for s in sd_ini or []}
+    melhoraram = [s["especie_nome"] for s in sd_fim or [] if s["chave"] in ini and s["media"] - ini[s["chave"]] >= 0.03]
+    bonus = 300 + 40 * nota + 100 * carcacas - 250 * len(estouros)
+    bonus = int(max(0, min(3000, bonus)) // 10 * 10)
+    return {"ano": ano["numero"], "dias": [ano["inicio"], ano["fim"]], "reserva": reserva, "abates": len(abates), "nota": nota,
+            "cotas_estouradas": estouros, "bandos_melhoraram": melhoraram, "carcacas": carcacas, "bonus": bonus}

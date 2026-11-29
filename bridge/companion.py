@@ -986,6 +986,7 @@ class Companion:
                 d["especies_vistas"][ev["especie"]] = d["especies_vistas"].get(ev["especie"], 0) + 1
             d["marcados"][str(ev.get("id"))] = ev
             self.ultimo_marcado = {"id": str(ev.get("id")), "ts": time.time()}
+            self.pedir_card(ev.get("id"))
             # histórico de avistamentos (base do censo e do manejo); o mesmo animal só entra de novo após 10 min
             av = d["avistamentos"]
             ult = next((x for x in reversed(av[-200:]) if x.get("id") == ev.get("id")), None)
@@ -996,7 +997,7 @@ class Companion:
             self.registrar_grupo(chave)
             # conta para "marque N ... diferentes" mesmo se o animal já tinha sido marcado antes (o contrato não repete o mesmo id)
             return avaliar_missoes(d, {"tipo": "marcado", "id": ev.get("id"), "grupo": chave, "especie": ev.get("especie"),
-                                       "ts": time.time()}, self.reserva())
+                                       "pos": ev.get("pos"), "ts": time.time()}, self.reserva())
         elif tipo in ("abate", "abate_final"):
             id_ = str(ev.get("id"))
             if any(str(a.get("id")) == id_ for a in d["abates"]):
@@ -1039,7 +1040,17 @@ class Companion:
                     d["carcacas"][id_]["fim"] = time.time()
                 ab["natural"] = True
                 d["carcacas_recolhidas"] = (d.get("carcacas_recolhidas") or [])[-49:] + [ab]
+                # limpeza sanitária: carcaça natural recolhida paga um pouco e conta no relatório do ano
+                if id_ not in d.get("carcacas", {}) and self.enviar_comando(["add_credits 80 limpeza_sanitaria"]):
+                    ab["pago_sanitaria"] = 80
                 return avaliar_missoes(d, {"tipo": "carcaca_recolhida", "id": id_, "ts": time.time()}, self.reserva())
+            try:
+                mb = self.manejo_bandos()
+                et = mb["etiquetas"].get(id_)
+                tam = next((len(b["animais"]) for b in mb["bandos"].values() if any(str(a.get("id")) == id_ for a in b["animais"])), None)
+                ab["nota_manejo"] = manejo.nota_abate(ab, et, tam)
+            except Exception as e:
+                print("nota de manejo:", e)
             self.registrar_grupo(chave)
             d["abates"].append(ab)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
@@ -1248,6 +1259,14 @@ class Companion:
                         extra.append(missoes.plano_abate(random.choice(itens[:3]), nome_grupo, cap.get("nivel") or 0))
                     if random.random() < 0.3:
                         extra.append(missoes.rodizio(self.zonas_cansadas(), cap.get("nivel") or 0))
+                    # censo de bando pouco conhecido e controle de predadores perto de bando fraco
+                    sd = self.manejo_bandos()["saude"]
+                    poucos = [b for b in sd if b["n"] <= 2]
+                    if poucos and random.random() < 0.3:
+                        extra.append(missoes.censo_bando(random.choice(poucos), cap.get("nivel") or 0))
+                    fracos = [b for b in sd if b["cor"] == "vermelho" and b.get("grupo") not in missoes.PREDADORES]
+                    if fracos and any(g in missoes.PREDADORES for g in grupos) and random.random() < 0.3:
+                        extra.append(missoes.controle_predadores(fracos[0], cap.get("nivel") or 0))
                     for m in extra:
                         if m and m["titulo"] not in ativos and novas:
                             novas[random.randrange(len(novas))] = m
@@ -1501,6 +1520,69 @@ class Companion:
                   and a.get("especie") and recente(a, "dia_jogo")][-500:]
             return {"avistamentos": av, "abates": ab, "dia": dia}
 
+    def manejo_bandos(self):
+        """Bandos desta reserva (pelos animais marcados), etiquetas abater/proteger e saúde. Cache de 5 s."""
+        c = getattr(self, "_mb_cache", None)
+        chave = (self.nivel(), len(self.dados.get("marcados") or {}), len(self.dados.get("abates") or []))
+        if c and c[0] == chave and time.time() - c[1] < 5:
+            return c[2]
+        abatidos = {str(a.get("id")) for a in (self.dados.get("abates") or [])[-500:]}
+        try:
+            # animais: o último avistamento de cada um nos últimos 10 dias do jogo (tem posição, genética e sexo)
+            dia = self.dados.get("dia_jogo", 0)
+            vistos = {}
+            for a in self.dados.get("avistamentos") or []:
+                if a.get("reserva") == self.nivel() and a.get("id") is not None and dia - (a.get("dia") or 0) <= 10:
+                    vistos[str(a["id"])] = dict(a, especie_nome=nome_especie(a.get("especie")))
+            for k, m in (self.dados.get("marcados") or {}).items():
+                if k in vistos and m.get("pos"):
+                    vistos[k]["pos"] = m["pos"]
+            bs = manejo.bandos(vistos, self.zonas(), self.nivel(), distancia_m, abatidos)
+        except Exception as e:
+            print("bandos:", e)
+            bs = {}
+        tags = manejo.etiquetas(bs)
+        sd = manejo.saude(bs, (self.dados.get("saude_bandos") or {}).get(self.nivel() or "", {}), self.dados.get("dia_jogo", 0))
+        r = {"bandos": bs, "etiquetas": tags, "saude": sd}
+        self._mb_cache = (chave, time.time(), r)
+        return r
+
+    def cuidar_ano_manejo(self):
+        """Foto diária da saúde dos bandos e, na virada do ano de manejo (30 dias do jogo), o relatório com bônus."""
+        nv = self.nivel() if self.em_reserva() else None
+        if not nv:
+            return
+        d, dia = self.dados, self.dados.get("dia_jogo", 0)
+        sd = self.manejo_bandos()["saude"]
+        hist = d.setdefault("saude_bandos", {}).setdefault(nv, {})
+        manejo.anotar_saude(hist, sd, dia)
+        anos = d.setdefault("ano_manejo", {})
+        reg = anos.get(nv)
+        if not reg:
+            # o primeiro ano de manejo começa hoje (o que foi caçado antes não entra na cota nem na nota)
+            anos[nv] = {"numero": 1, "inicio": dia, "fim": dia + manejo.ANO_DIAS - 1, "saude_ini": sd}
+            self.salvar_pendente = True
+            return
+        if dia <= reg["fim"]:
+            return
+        # fechou o ano: relatório do ano que passou
+        avist = [a for a in d.get("avistamentos") or [] if a.get("reserva") == nv]
+        abates = [a for a in d.get("abates") or [] if a.get("reserva") == nv and reg["inicio"] <= (a.get("dia_jogo") or 0) <= reg["fim"]]
+        cot = manejo.cotas(avist, abates, reg["inicio"], reg["fim"], nome_especie)
+        carc = sum(1 for c in d.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and reg["inicio"] <= (c.get("dia_jogo") or 0) <= reg["fim"])
+        rel = manejo.relatorio(reg, nv, cot, abates, carc, reg.get("saude_ini"), sd)
+        rel["ts"] = time.time()
+        if rel["bonus"] > 0 and self.enviar_comando([f"add_credits {rel['bonus']} relatorio_manejo"]):
+            rel["pago"] = True
+        d.setdefault("relatorios_manejo", []).append(rel)
+        del d["relatorios_manejo"][:-12]
+        prox = {"numero": reg["numero"] + 1, "inicio": reg["fim"] + 1, "fim": reg["fim"] + manejo.ANO_DIAS, "saude_ini": sd}
+        while dia > prox["fim"]:
+            prox.update(numero=prox["numero"] + 1, inicio=prox["fim"] + 1, fim=prox["fim"] + manejo.ANO_DIAS)
+        anos[nv] = prox
+        self.aviso_manejo = rel
+        self.salvar_pendente = True
+
     def dados_manejo(self):
         with self.lock:
             nv = self.nivel() if self.em_reserva() else None
@@ -1511,6 +1593,18 @@ class Companion:
             p["cacar_hoje"] = manejo.o_que_cacar(p["especies"], p["plano"], getattr(self, "licencas_alerta", []))
             tags = {c["tag"] for c in p["cacar_hoje"]} or None
             p["agora"] = self.proximos_movimentos(tags) or self.proximos_movimentos()
+            p["saude"] = self.manejo_bandos()["saude"] if nv == self.nivel() else []
+            dj = self.dados.get("dia_jogo", 0)
+            ano = (self.dados.get("ano_manejo") or {}).get(nv) or {"numero": 1, "inicio": dj, "fim": dj + manejo.ANO_DIAS - 1}
+            avist = [a for a in self.dados.get("avistamentos") or [] if a.get("reserva") == nv]
+            abs_ = [a for a in self.dados.get("abates") or [] if a.get("reserva") == nv]
+            p["ano"] = {"numero": ano["numero"], "inicio": ano["inicio"], "fim": ano["fim"], "dia": self.dados.get("dia_jogo", 0),
+                        "nota": sum(((a.get("nota_manejo") or {}).get("pontos") or 0) for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]),
+                        "carcacas": sum(1 for c in self.dados.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and ano["inicio"] <= (c.get("dia_jogo") or 0) <= ano["fim"])}
+            p["cotas"] = manejo.cotas(avist, abs_, ano["inicio"], ano["fim"], nome_especie)
+            p["relatorios"] = [r for r in reversed(self.dados.get("relatorios_manejo") or []) if r.get("reserva") == nv][:5]
+            p["notas"] = [{"especie_nome": a.get("especie_nome"), "ts": a.get("ts"), **a["nota_manejo"]}
+                          for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
             return p
 
     def vigiar_queda(self, x, y, z):
@@ -1571,9 +1665,11 @@ class Companion:
         return {"ok": True}
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
+            if chave == "card_no_jogo":
+                self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
 
@@ -1648,6 +1744,81 @@ class Companion:
             a["calibre_nome"] = extras.nome_calibre(cal) if cal and cal != "None" else None
             saida.append(a)
         return saida
+
+    # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
+    def card_no_jogo_ligado(self):
+        return os.name == "nt" and self.cfg.get("card_no_jogo", True) and bool(self.cfg.get("pasta_mod"))
+
+    def escrever_flag_card(self):
+        try:
+            with open(self.caminho("card_jogo.txt"), "w", encoding="utf-8") as f:
+                f.write("1" if self.card_no_jogo_ligado() else "0")
+        except OSError:
+            pass
+
+    def pedir_card(self, id_):
+        if not self.card_no_jogo_ligado():
+            return
+        threading.Thread(target=self.desenhar_card, args=(str(id_),), daemon=True).start()
+
+    def desenhar_card(self, id_):
+        """Tira um 'print' da ficha (a mesma do mapa) com o Edge sem janela e salva em cards\\card_<id>.png (fundo transparente)."""
+        exe = navegador_exe()
+        if not exe or not re.fullmatch(r"\w+", id_):
+            return
+        pasta = self.caminho("cards")
+        os.makedirs(pasta, exist_ok=True)
+        tmp = os.path.join(pasta, f"_tmp_{id_}.png")
+        final = os.path.join(pasta, f"card_{id_}.png")
+        url = f"http://127.0.0.1:{self.cfg['porta']}/cartao?id={id_}"
+        try:
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+            subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
+                            f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card')}", "--force-device-scale-factor=2",
+                            "--window-size=900,1000", "--default-background-color=00000000", "--virtual-time-budget=1200",
+                            f"--screenshot={tmp}", url], env=env, timeout=20, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if not os.path.isfile(tmp):
+                return
+            try:
+                from PIL import Image
+                with Image.open(tmp) as img:
+                    img = img.convert("RGBA")
+                    caixa = img.getchannel("A").getbbox()
+                    if caixa:
+                        img = img.crop(caixa)
+                    img.save(final)
+                os.remove(tmp)
+            except ImportError:
+                os.replace(tmp, final)
+            # guarda só os 12 mais novos
+            velhos = sorted((e for e in os.scandir(pasta) if e.name.startswith("card_") and e.name != "card_carregando.png"),
+                            key=lambda e: e.stat().st_mtime)
+            for e in velhos[:-12]:
+                try:
+                    os.remove(e.path)
+                except OSError:
+                    pass
+        except Exception as e:
+            print("card no jogo:", e)
+
+    def html_cartao(self, id_):
+        """Página com só a ficha do animal (a mesma função do mapa: ficha.js), para o Edge fotografar."""
+        item = None
+        if id_ == "carregando":
+            item = {"carregando": True}
+        else:
+            try:
+                item = next((a for a in self.snapshot().get("rastreados") or [] if str(a.get("id")) == id_), None)
+            except Exception:
+                item = None
+        dados = json.dumps(item or {"carregando": True}, ensure_ascii=False).replace("</", "<\\/")
+        return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/estilo.css"><link rel="stylesheet" href="/tema.css"><link rel="stylesheet" href="/cartao.css">
+</head><body class="cartao-jogo"><div id="c"></div>
+<script src="/silhuetas.js"></script><script src="/ficha.js"></script>
+<script>const a = {dados}; document.getElementById("c").innerHTML = a.carregando ? fichaCarregando() : fichaAnimal(a);</script>
+</body></html>"""
 
     def separar_naturais(self):
         """Uma vez: carcaças de morte natural que entraram como abate (sem tiro e sem arma) saem do histórico."""
@@ -1836,6 +2007,8 @@ class Companion:
                 v += int(m.get("reputacao") or 0)
             elif (m.get("penalidade") or {}).get("reputacao"):
                 v -= int(m["penalidade"]["reputacao"])
+        # manejo: a nota dos abates (positiva) também conta para a patente, 4 pontos por ponto de nota
+        v += 4 * max(0, sum(((a.get("nota_manejo") or {}).get("pontos") or 0) for a in self.dados.get("abates") or []))
         v = max(0, v)
         nv = min(self.MAX_NIVEL_EARL, v // self.NIVEL_EARL)
         topo = nv >= self.MAX_NIVEL_EARL
@@ -2662,6 +2835,19 @@ class Companion:
             self.anotar_estrutura()
             self.revisar_calibres()
             self.separar_naturais()
+            if time.time() - getattr(self, "_ano_visto", 0) > 30:
+                self._ano_visto = time.time()
+                try:
+                    self.cuidar_ano_manejo()
+                except Exception as e:
+                    print("ano de manejo:", e)
+            if time.time() - getattr(self, "_card_flag_em", 0) > 30:
+                self._card_flag_em = time.time()
+                self.escrever_flag_card()
+                # moldura "carregando" (aparece no jogo enquanto a ficha do animal é desenhada): uma vez por versão
+                if self.card_no_jogo_ligado() and getattr(self, "_moldura_feita", None) != VERSAO:
+                    self._moldura_feita = VERSAO
+                    threading.Thread(target=self.desenhar_card, args=("carregando",), daemon=True).start()
             self.revisar_contratos()
             if self.em_reserva():
                 if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):
@@ -2759,7 +2945,13 @@ class Companion:
                 mortos_tiro = {}
             alv = self.alvejados()
             abatidos_ids = {str(a.get("id")) for a in self.dados.get("abates", [])[-400:] if a.get("id") is not None}
+            try:
+                tags_m = self.manejo_bandos()["etiquetas"]
+            except Exception:
+                tags_m = {}
             for item in rastreados:
+                if tags_m.get(str(item.get("id"))):
+                    item["manejo"] = tags_m[str(item.get("id"))]
                 a = alv.get(str(item.get("id")))
                 if a:
                     item["alvejado"] = self.situacao_alvejado(a, abatidos_ids)
@@ -2800,6 +2992,8 @@ class Companion:
                 "mapa": self.info_mapa(),
                 "pino_app": self.dados.get("pino_app"),
                 "rastreados": rastreados, "ultimo_marcado": getattr(self, "ultimo_marcado", None),
+                "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
+                                 for b in self.manejo_bandos()["saude"]],
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
@@ -2822,6 +3016,7 @@ class Companion:
                 "patente": extras.patente(self.reputacao_guardada(st), earl["valor"], {t for t, _ in AGENTES}),
                 "aviso_teleporte": self.aviso_teleporte,
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
+                           "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
@@ -2829,6 +3024,18 @@ class Companion:
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "jogo_novo": bool(getattr(self, "novo_jogo_suspeito", False)),
             }
+
+
+def navegador_exe():
+    """Edge ou Chrome instalado (o Edge vem com o Windows)."""
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+        if not base:
+            continue
+        for exe in (os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+                    os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")):
+            if os.path.isfile(exe):
+                return exe
+    return None
 
 
 def abrir_janela(url):
@@ -3060,6 +3267,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(404, {"erro": "sem imagem"})
             with open(path, "rb") as f:
                 return self.responder(200, f.read(), "image/jpeg", cache=True)
+        if caminho == "/cartao":
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            id_ = (q.get("id") or [""])[0]
+            if not re.fullmatch(r"\w+", id_ or ""):
+                return self.responder(404, {"erro": "id"})
+            return self.responder(200, APP.html_cartao(id_).encode("utf-8"), "text/html; charset=utf-8")
         if caminho == "/api/abates":
             with APP.lock:
                 return self.responder(200, APP.abates_detalhados())

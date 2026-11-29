@@ -1,0 +1,8 @@
+/* Página /cartao: só a ficha do animal, fundo transparente, para o Edge fotografar e o mod pôr dentro do jogo */
+html, body.cartao-jogo { background: transparent !important; margin: 0; padding: 0; overflow: hidden; }
+body.cartao-jogo #c { display: inline-block; padding: 4px; }
+body.cartao-jogo .ficha { box-shadow: 0 3px 10px rgba(0,0,0,.45); width: 300px !important; padding: 14px !important; font-size: 14px !important; }
+.ficha-carregando { text-align: center; padding: 26px 14px !important; }
+.ficha-carregando .ficha-nome { margin: 6px 0 2px; }
+.ficha-carregando .ficha-nome { max-width: none !important; }
+.ficha-carregando > div { text-align: center; }
