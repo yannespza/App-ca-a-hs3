@@ -1768,8 +1768,7 @@ class Companion:
         threading.Thread(target=self.desenhar_card, args=(str(id_),), daemon=True).start()
 
     def desenhar_card(self, id_):
-        """Foto da ficha (a mesma do mapa) em cards\\card_<id>.png, fundo transparente. Usa um Edge sem janela
-        que fica aberto (fotografo.py): ~0,2 s por ficha depois da primeira."""
+        """Foto da ficha (a mesma do mapa) em cards\\card_<id>.png, fundo transparente."""
         exe = navegador_exe()
         if not exe or not re.fullmatch(r"\w+", id_):
             return
@@ -1784,19 +1783,11 @@ class Companion:
                 animal = None
             if not animal:
                 return
-        if not getattr(self, "fotografo", None):
-            import fotografo
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-            self.fotografo = fotografo.Fotografo(exe, os.path.join(BASE_DIR, "perfil_card"),
-                                                 f"http://127.0.0.1:{self.cfg['porta']}", env)
         t0 = time.time()
         destino = os.path.join(pasta, f"card_{id_}.png")
-        ok = False
-        if getattr(self, "_fotografo_falhas", 0) < 3:
-            ok = self.fotografo.foto(animal, destino)
-            self._fotografo_falhas = 0 if ok else getattr(self, "_fotografo_falhas", 0) + 1
-        if not ok:
-            ok = self.desenhar_card_unico(exe, id_, destino)      # plano B: um Edge por ficha (mais lento)
+        # um Edge sem janela por ficha (o Edge que ficava aberto não respondeu no Windows em 29/11: tirado)
+        with self._lock_card():
+            ok = self.desenhar_card_unico(exe, id_, destino)
         if ok:
             print(f"ficha {id_} desenhada em {time.time() - t0:.2f} s")
         # guarda só as 12 mais novas (e apaga sobras de versões antigas)
@@ -1811,6 +1802,11 @@ class Companion:
         except OSError:
             pass
 
+    def _lock_card(self):
+        if not hasattr(self, "_card_lock"):
+            self._card_lock = threading.Lock()
+        return self._card_lock
+
     def desenhar_card_unico(self, exe, id_, destino):
         """Plano B: abre um Edge só para esta ficha, tira o print da página e recorta o fundo transparente."""
         tmp = destino + f".{os.getpid()}.shot.png"
@@ -1819,7 +1815,7 @@ class Companion:
             subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
                             "--no-proxy-server", f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card_b')}",
                             "--force-device-scale-factor=1", "--window-size=900,1100", "--default-background-color=00000000",
-                            "--virtual-time-budget=1500", f"--screenshot={tmp}",
+                            "--virtual-time-budget=600", f"--screenshot={tmp}",
                             f"http://127.0.0.1:{self.cfg['porta']}/cartao?id={id_}"],
                            env=env, timeout=25, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if not os.path.isfile(tmp):
@@ -2885,7 +2881,8 @@ class Companion:
                 self._card_flag_em = time.time()
                 self.escrever_flag_card()
                 # moldura "carregando" (aparece no jogo enquanto a ficha do animal é desenhada): uma vez por versão
-                if self.card_no_jogo_ligado() and getattr(self, "_moldura_feita", None) != VERSAO:
+                if (self.card_no_jogo_ligado() and getattr(self, "_moldura_feita", None) != VERSAO
+                        and not os.path.isfile(os.path.join(self.caminho("cards"), "card_carregando.png"))):
                     self._moldura_feita = VERSAO
                     threading.Thread(target=self.desenhar_card, args=("carregando",), daemon=True).start()
             self.revisar_contratos()
@@ -3491,8 +3488,6 @@ def main():
         abrir_janela(url)
         return
     APP = Companion()
-    import atexit
-    atexit.register(lambda: getattr(APP, "fotografo", None) and APP.fotografo.fechar())   # não deixa o Edge da ficha aberto
     limpar_antigos(APP.cfg.get("pasta_mod"))
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:
