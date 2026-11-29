@@ -498,3 +498,10 @@ body.noite .mj-selo-censo .ok b { color: #9fd07f; } body.noite .mj-selo-censo .n
 
 .mj-bando { margin: 4px 0 4px 8px; border: 0 !important; padding: 2px 0 !important; }
 .mj-bando summary { font-size: .95em; }
+
+.rel-form { display: grid; gap: 6px; margin: 6px 0 10px; }
+.rel-form textarea, .rel-form select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.6); }
+body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,0,0,.25); color: inherit; border-color: rgba(255,255,255,.2); }
+.rel-form .kit-btn { justify-self: start; }
+.rel-i { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid rgba(0,0,0,.12); }
+.rel-i em { color: #3f6b2a; } body.noite .rel-i em { color: #a9d68f; }

@@ -38,6 +38,15 @@ function desenharInstalacao() {
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
       Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
+  const autoOn = (ultimoEstado || {}).config?.relatos_auto === true;
+  const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
+      <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
+      <div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>
+        <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
+        <label class="opcao-hud"><input type="checkbox" id="rel-anexar" checked><span>Anexar dados técnicos</span></label>
+        <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
+      <div id="rel-lista"><small>Carregando os seus envios…</small></div>
+      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar sozinho os erros técnicos do app (ajuda a corrigir; nada pessoal)</span></label></div></div>`;
   const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
   const mjOn = (ultimoEstado || {}).config?.manejo_no_jogo !== false;
   const mjJogo = `<div class="inst-passo"><span class="inst-marca">☰</span><div><h4>Manejo na caixa de objetivos do jogo</h4>
@@ -48,8 +57,28 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${fiscOn ? "checked" : ""} onchange="post('/api/config', { chave: 'fiscal_manejo', valor: this.checked })"><span>Multas do fiscal</span></label></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${card}${fisc}${mjJogo}${zero}</div>
-    <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);
+    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${relato}${card}${fisc}${mjJogo}${zero}</div>
+    <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+}
+async function relCarregar() {
+  const el = document.getElementById("rel-lista");
+  if (!el) return;
+  let r;
+  try { r = await (await fetch("/api/relatos")).json(); } catch { r = { ok: false }; }
+  if (!r.ok) { el.innerHTML = `<small>${esc(r.erro || "Sem conexão para buscar as respostas.")}</small>`; return; }
+  if (!r.relatos.length) { el.innerHTML = ""; return; }
+  const st = { novo: "enviado", visto: "visto", resolvido: "resolvido ✔", descartado: "arquivado" };
+  el.innerHTML = `<h5>Seus envios</h5>` + r.relatos.map(x => `<div class="rel-i"><b>${x.tipo === "erro" ? "Erro" : "Sugestão"} · ${new Date(x.criado).toLocaleDateString("pt-BR")} · ${st[x.status] || x.status}</b>
+      <span>${esc(x.texto)}</span>${x.resposta ? `<em>Resposta: ${esc(x.resposta)}</em>` : ""}</div>`).join("");
+}
+async function relEnviar() {
+  const texto = document.getElementById("rel-texto").value.trim();
+  if (!texto) return moAviso("Escreva o que aconteceu ou a sua ideia.", "erro");
+  const r = await post("/api/relatos", { tipo: document.getElementById("rel-tipo").value, texto, anexar: document.getElementById("rel-anexar").checked });
+  if (!r.ok) return moAviso(r.erro || "Não deu para enviar.", "erro");
+  document.getElementById("rel-texto").value = "";
+  moAviso("Enviado. Obrigado! A resposta aparece aqui mesmo.");
+  relCarregar();
 }
 function instFechar() { if (!inst || !inst.pronto) sessionStorage.setItem("hs3_inst_pulou", "1"); moFecharModal(); }
 

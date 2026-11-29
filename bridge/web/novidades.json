@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-11-29m",
+  "titulo": "Erros e sugestões direto do app",
+  "itens": [
+   "Em Ajustes: escreva um erro ou uma sugestão e clique em Enviar. Num erro, deixe marcado \"anexar dados técnicos\" para ajudar a achar o problema.",
+   "A resposta aparece ali mesmo, embaixo dos seus envios.",
+   "Opcional (desligado de fábrica): o app manda sozinho os erros técnicos que acontecerem, no máximo um de cada tipo por dia. Nada pessoal vai junto."
+  ]
+ },
+ {
   "id": "2026-11-29l",
   "titulo": "Bando completo, crescimento e manejo dentro do jogo",
   "itens": [

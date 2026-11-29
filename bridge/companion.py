@@ -46,6 +46,7 @@ import manejo
 import mapa
 import populacao
 import censo
+import relatos
 
 
 # ------------------------------------------------------------------ caminhos
@@ -1992,8 +1993,24 @@ class Companion:
             self.enviar_comando([f"teleport {destino['x']:.0f} {destino['y']:.0f} {destino['z']:.0f}"])
         return {"ok": True}
 
+    def enviar_relato(self, tipo, texto, anexar):
+        """Erro ou sugestão escrito pelo jogador (com dados técnicos se ele marcar)."""
+        if tipo not in ("erro", "sugestao"):
+            return {"ok": False, "erro": "Escolha erro ou sugestão."}
+        inst, tok = relatos.identidade(self.cfg, lambda: salvar_json(CONFIG_PATH, self.cfg))
+        dados = {}
+        if anexar:
+            with self.lock:
+                st = self.estado or {}
+                dados = {**relatos.sistema(), "jogo_aberto": bool(self.conectado()), "em_reserva": bool(self.em_reserva()),
+                         "reserva": self.nivel(), "mod": bool(self.cfg.get("pasta_mod")),
+                         "card_no_jogo": self.cfg.get("card_no_jogo", False), "censo": bool(getattr(self, "populacao", None)),
+                         "estado_ts": st.get("ts")}
+            dados["log"] = relatos.fim_do_log(os.path.join(BASE_DIR, "hs3companion.log"))
+        return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
+
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
@@ -3461,6 +3478,7 @@ class Companion:
                            "card_no_jogo": self.cfg.get("card_no_jogo", False),
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
+                           "relatos_auto": self.cfg.get("relatos_auto", False),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
@@ -3717,6 +3735,9 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"\w+", id_ or ""):
                 return self.responder(404, {"erro": "id"})
             return self.responder(200, APP.html_cartao(id_).encode("utf-8"), "text/html; charset=utf-8")
+        if caminho == "/api/relatos":
+            inst, tok = relatos.identidade(APP.cfg, lambda: salvar_json(CONFIG_PATH, APP.cfg))
+            return self.responder(200, relatos.meus(inst, tok))
         if caminho == "/api/abates":
             with APP.lock:
                 return self.responder(200, APP.abates_detalhados())
@@ -3806,6 +3827,8 @@ class Handler(BaseHTTPRequestHandler):
                 APP.cfg["celular"] = bool(corpo["ligado"])
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
+        if p == "/api/relatos":
+            return self.responder(200, APP.enviar_relato(corpo.get("tipo"), corpo.get("texto"), bool(corpo.get("anexar"))))
         if p == "/api/trofeus/apagar":
             with APP.lock:
                 return self.responder(200, {"ok": APP.apagar_foto(float(corpo.get("ts") or 0))})
@@ -3895,6 +3918,11 @@ def main():
         abrir_janela(url)
         return
     APP = Companion()
+    try:   # erros automáticos (só se ligado em Ajustes)
+        relatos.Vigia(lambda: APP.cfg.get("relatos_auto", False) is True,
+                      lambda: relatos.identidade(APP.cfg, lambda: salvar_json(CONFIG_PATH, APP.cfg)), VERSAO).instalar()
+    except Exception:
+        pass
     limpar_antigos(APP.cfg.get("pasta_mod"))
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:
