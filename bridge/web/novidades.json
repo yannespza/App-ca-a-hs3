@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29g",
+  "titulo": "Ficha no jogo instantânea",
+  "itens": [
+   "A ficha agora é desenhada pelo próprio app em menos de 0,1 s (sem abrir navegador) e aparece já na primeira marcação.",
+   "O card do jogo é escondido na hora em que você marca: sem piscar. Se o app estiver fechado, o card do jogo aparece normal.",
+   "Maior, à direita da tela, por 7 segundos.",
+   "Feche e abra o jogo uma vez depois de atualizar."
+  ]
+ },
+ {
   "id": "2026-11-29f",
   "titulo": "Ficha no jogo: mais rápida e por 7 segundos",
   "itens": [

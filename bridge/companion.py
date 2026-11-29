@@ -1670,8 +1670,6 @@ class Companion:
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
                 self.escrever_flag_card()
-                if self.card_no_jogo_ligado():
-                    threading.Thread(target=self.desenhar_card, args=("carregando",), daemon=True).start()
             return {"ok": True}
         return {"ok": False}
 
@@ -1758,85 +1756,94 @@ class Companion:
         except OSError:
             pass
 
-    def pedir_card(self, id_):
-        if not self.card_no_jogo_ligado():
-            return
-        try:     # tira a ficha velha deste animal: o jogo mostra a moldura até a nova ficar pronta
-            os.remove(os.path.join(self.caminho("cards"), f"card_{id_}.png"))
-        except OSError:
-            pass
-        threading.Thread(target=self.desenhar_card, args=(str(id_),), daemon=True).start()
+    # O mod pede a ficha em cards\\pedido.txt na hora em que o animal é marcado (com os números do binóculo);
+    # o app desenha com Pillow (ficha_png.py, ~0,05 s) e responde em cards\\pronto.txt.
+    def vigiar_pedidos_card(self):
+        visto = None
+        while True:
+            time.sleep(0.06)
+            try:
+                if not self.card_no_jogo_ligado():
+                    time.sleep(1)
+                    continue
+                arq = os.path.join(self.caminho("cards"), "pedido.txt")
+                try:
+                    mt = os.path.getmtime(arq)
+                except OSError:
+                    continue
+                if mt == visto:
+                    continue
+                visto = mt
+                with open(arq, encoding="utf-8", errors="replace") as f:
+                    c = f.read().split("\t")
+                if len(c) < 10 or not re.fullmatch(r"-?\d+", c[0]):
+                    continue
+                num = lambda v: float(v) if re.fullmatch(r"-?[\d.]+(e-?\d+)?", v or "") else None
+                ped = {"id": c[0], "especie": c[1] or None, "sexo": int(num(c[2])) if num(c[2]) is not None else None,
+                       "genetica": num(c[3]), "potencial": num(c[4]), "idade_dias": int(num(c[5])) if num(c[5]) is not None else None,
+                       "lendario": int(num(c[6]) or 0), "pos": {"x": num(c[7]), "y": num(c[8]), "z": num(c[9])} if num(c[7]) is not None else None}
+                self._pedido_card = (c[0], time.time())
+                self.desenhar_ficha(c[0], ped)
+            except Exception as e:
+                print("pedido da ficha:", e)
 
-    def desenhar_card(self, id_):
-        """Foto da ficha (a mesma do mapa) em cards\\card_<id>.png, fundo transparente."""
-        exe = navegador_exe()
-        if not exe or not re.fullmatch(r"\w+", id_):
-            return
+    def pedir_card(self, id_):
+        """Evento 'marcado' (chega ~1 s depois, já com o peso): redesenha a ficha se ela ainda está na tela do jogo."""
+        p = getattr(self, "_pedido_card", None)
+        if self.card_no_jogo_ligado() and p and p[0] == str(id_) and time.time() - p[1] < 8:
+            threading.Thread(target=self.desenhar_ficha, args=(str(id_), None), daemon=True).start()
+
+    def animal_para_ficha(self, id_, ped=None):
+        with self.lock:
+            a = {k: v for k, v in (self.dados.get("marcados") or {}).get(id_, {}).items() if k != "seq"}
+            if ped:
+                a.update({k: v for k, v in ped.items() if v is not None})
+            esp = a.get("especie")
+            chave, nome = grupo_de(esp)
+            a.update({"id": id_, "grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(esp) or nome,
+                      "sexo_nome": SEXO.get(a.get("sexo"), "?")})
+            st = self.estado or {}
+            a["distancia_m"] = distancia_m(st.get("pos"), a.get("pos"))
+            a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
+            a["ao_vivo"], a["minutos"] = True, 0
+            try:
+                tag = self.manejo_bandos()["etiquetas"].get(id_)
+                if tag:
+                    a["manejo"] = tag
+                alv = self.alvejados().get(id_)
+                if alv:
+                    abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
+                    a["alvejado"] = self.situacao_alvejado(alv, abatidos)
+            except Exception:
+                pass
+        return a
+
+    def desenhar_ficha(self, id_, ped=None):
+        import ficha_png
+        t0 = time.time()
+        a = self.animal_para_ficha(id_, ped)
+        img = ficha_png.desenhar(a, WEB_DIR)
         pasta = self.caminho("cards")
         os.makedirs(pasta, exist_ok=True)
-        if id_ == "carregando":
-            animal = {"carregando": True}
-        else:
-            try:
-                animal = next((a for a in self.snapshot().get("rastreados") or [] if str(a.get("id")) == id_), None)
-            except Exception:
-                animal = None
-            if not animal:
-                return
-        t0 = time.time()
-        destino = os.path.join(pasta, f"card_{id_}.png")
-        # um Edge sem janela por ficha (o Edge que ficava aberto não respondeu no Windows em 29/11: tirado)
-        with self._lock_card():
-            ok = self.desenhar_card_unico(exe, id_, destino)
-        if ok:
-            print(f"ficha {id_} desenhada em {time.time() - t0:.2f} s")
-        # guarda só as 12 mais novas (e apaga sobras de versões antigas)
+        self._n_ficha = getattr(self, "_n_ficha", 0) + 1
+        nome = f"ficha_{id_}_{self._n_ficha}.png"
+        img.save(os.path.join(pasta, nome))
+        tmp = os.path.join(pasta, "pronto.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"{id_}\t{nome}")
+        os.replace(tmp, os.path.join(pasta, "pronto.txt"))
+        print(f"ficha {id_} pronta em {time.time() - t0:.2f} s")
+        # guarda só as 10 mais novas (e apaga as sobras do jeito antigo, com navegador)
         try:
-            velhos = sorted((e for e in os.scandir(pasta) if e.name.startswith(("card_", "_tmp_")) and e.name != "card_carregando.png"),
+            velhas = sorted((e for e in os.scandir(pasta) if e.name.endswith(".png") or e.name.startswith("_tmp_")),
                             key=lambda e: e.stat().st_mtime)
-            for e in velhos[:-12] + [e for e in velhos if e.name.startswith("_tmp_")]:
+            for e in velhas[:-10]:
                 try:
                     os.remove(e.path)
                 except OSError:
                     pass
         except OSError:
             pass
-
-    def _lock_card(self):
-        if not hasattr(self, "_card_lock"):
-            self._card_lock = threading.Lock()
-        return self._card_lock
-
-    def desenhar_card_unico(self, exe, id_, destino):
-        """Plano B: abre um Edge só para esta ficha, tira o print da página e recorta o fundo transparente."""
-        tmp = destino + f".{os.getpid()}.shot.png"
-        try:
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-            subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
-                            "--no-proxy-server", f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card_b')}",
-                            "--force-device-scale-factor=1", "--window-size=900,1100", "--default-background-color=00000000",
-                            "--virtual-time-budget=600", f"--screenshot={tmp}",
-                            f"http://127.0.0.1:{self.cfg['porta']}/cartao?id={id_}"],
-                           env=env, timeout=25, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if not os.path.isfile(tmp):
-                return False
-            from PIL import Image
-            with Image.open(tmp) as img:
-                img = img.convert("RGBA")
-                caixa = img.getchannel("A").getbbox()
-                if caixa:
-                    img = img.crop(caixa)
-                img.save(destino + ".tmp", "PNG")
-            os.replace(destino + ".tmp", destino)
-            return True
-        except Exception as e:
-            print("ficha (plano B):", e)
-            return False
-        finally:
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
 
     def html_cartao(self, id_):
         """Página com só a ficha do animal (a mesma função do mapa: ficha.js), para o Edge fotografar."""
@@ -2880,11 +2887,10 @@ class Companion:
             if time.time() - getattr(self, "_card_flag_em", 0) > 30:
                 self._card_flag_em = time.time()
                 self.escrever_flag_card()
-                # moldura "carregando" (aparece no jogo enquanto a ficha do animal é desenhada): uma vez por versão
-                if (self.card_no_jogo_ligado() and getattr(self, "_moldura_feita", None) != VERSAO
-                        and not os.path.isfile(os.path.join(self.caminho("cards"), "card_carregando.png"))):
-                    self._moldura_feita = VERSAO
-                    threading.Thread(target=self.desenhar_card, args=("carregando",), daemon=True).start()
+                if self.card_no_jogo_ligado() and not getattr(self, "_vigia_card", None):
+                    os.makedirs(self.caminho("cards"), exist_ok=True)
+                    self._vigia_card = threading.Thread(target=self.vigiar_pedidos_card, daemon=True)
+                    self._vigia_card.start()
             self.revisar_contratos()
             if self.em_reserva():
                 if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):

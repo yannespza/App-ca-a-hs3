@@ -1,0 +1,286 @@
+"""Ficha do animal desenhada direto em imagem (Pillow), igual à do mapa do app (ficha.js + tema.css).
+Serve a ficha que vai para dentro do jogo em ~0,05 s, sem abrir navegador.
+
+As medidas abaixo são as do CSS (px) e são multiplicadas por ESCALA.
+"""
+import os
+import re
+
+from PIL import Image, ImageDraw, ImageFont
+
+ESCALA = 1.45           # maior que no app: no jogo a ficha ocupa uma parte boa da tela
+LARG = 300              # largura da ficha no app (px CSS)
+
+TINTA = (58, 35, 22)
+LIQUEN = (107, 74, 50)
+FUNDO = (228, 218, 189, 247)
+BORDA = (138, 106, 74)
+LINHA = (58, 35, 22, 82)
+PONTILHADO = (92, 59, 38)
+SIL_FUNDO = (214, 200, 161)
+MUSGO = (79, 125, 42)
+BLAZE = (163, 68, 28)
+MANEJO = {"abater": ((156, 59, 31), (156, 59, 31, 31), (125, 44, 20), "ABATER: MENOR GENÉTICA DO BANDO"),
+          "proteger": ((63, 107, 42), (63, 107, 42, 33), (47, 85, 32), "PROTEGER: MELHOR GENÉTICA DO BANDO"),
+          "jovem": ((138, 109, 30), (138, 109, 30, 31), (107, 83, 18), "ESPERAR: JOVEM, DEIXE CRESCER")}
+ALVO = {"fatal": ((58, 35, 22), (58, 35, 22, 36)), "ferido": ((192, 57, 43), (192, 57, 43, 36)),
+        "incerto": ((163, 68, 28), (163, 68, 28, 31))}
+
+_fontes = {}
+_sil_mapa = None
+
+
+def _f(pasta_web, nome, px):
+    chave = (nome, px)
+    if chave not in _fontes:
+        _fontes[chave] = ImageFont.truetype(os.path.join(pasta_web, "fontes", nome + ".ttf"), max(6, round(px * ESCALA)))
+    return _fontes[chave]
+
+
+def _s(v):
+    return round(v * ESCALA)
+
+
+def _silhueta(pasta_web, grupo, especie):
+    """Mesmo critério do silhuetas.js: imagem da espécie, senão do grupo (máscara PNG)."""
+    global _sil_mapa
+    if _sil_mapa is None:
+        _sil_mapa = ({}, {})
+        try:
+            js = open(os.path.join(pasta_web, "silhuetas.js"), encoding="utf-8").read()
+            for nome, alvo in (("SIL_ESP", 0), ("SIL_GRUPO_IMG", 1)):
+                m = re.search(nome + r"\s*=\s*\{(.*?)\};", js, re.S)
+                if m:
+                    for k, v in re.findall(r'"?([\w.]+)"?\s*:\s*"([\w.\-]+\.png)"', m.group(1)):
+                        _sil_mapa[alvo][k] = v
+        except OSError:
+            pass
+    arq = _sil_mapa[0].get(especie or "") or _sil_mapa[1].get(grupo or "")
+    if not arq:
+        return None
+    try:
+        return Image.open(os.path.join(pasta_web, "img", "sil", arq)).convert("RGBA")
+    except OSError:
+        return None
+
+
+def _quebrar(draw, texto, fonte, largura):
+    palavras, linhas, atual = texto.split(" "), [], ""
+    for p in palavras:
+        teste = (atual + " " + p).strip()
+        if draw.textlength(teste, font=fonte) <= largura or not atual:
+            atual = teste
+        else:
+            linhas.append(atual)
+            atual = p
+    if atual:
+        linhas.append(atual)
+    # palavra maior que a linha (nome comprido com hífen): quebra no hífen
+    saida = []
+    for l in linhas:
+        while draw.textlength(l, font=fonte) > largura and "-" in l[:-1]:
+            corte = l.rfind("-", 0, len(l) - 1)
+            while corte > 0 and draw.textlength(l[:corte + 1], font=fonte) > largura:
+                corte = l.rfind("-", 0, corte)
+            if corte <= 0:
+                break
+            saida.append(l[:corte + 1])
+            l = l[corte + 1:]
+        saida.append(l)
+    return saida
+
+
+def _pct(v):
+    return "–" if v is None else f"{round(v * 100)}%"
+
+
+def _metros(n):
+    if n is None:
+        return "–"
+    return f"{n / 1000:.2f}".replace(".", ",") + " km" if n >= 1000 else f"{round(n)} m"
+
+
+def _idade(dias):
+    if not dias and dias != 0:
+        return "–"
+    anos = dias / 365
+    milhar = f"{dias:,}".replace(",", ".")
+    return f"{anos:.1f}".replace(".", ",") + f" anos ({milhar} dias)" if anos >= 1 else f"{milhar} dias"
+
+
+def _direcao(g):
+    if g is None:
+        return "–"
+    a, lr = abs(g), ("direita" if g > 0 else "esquerda")
+    return "à frente" if a < 15 else "atrás" if a > 165 else f"atrás, à {lr}" if a > 110 else f"à frente, à {lr}" if a < 60 else f"à {lr}"
+
+
+def _num(x):
+    return str(int(x)) if isinstance(x, float) and x.is_integer() else str(x)
+
+
+def _kg(f):
+    return "–".join(_num(x).replace(".", ",") for x in f) + " kg"
+
+
+def desenhar(a, pasta_web):
+    """a = dicionário do animal (o mesmo que o mapa usa). Devolve Image RGBA já recortada."""
+    W = _s(LARG)
+    img = Image.new("RGBA", (W + 2, _s(900)), (0, 0, 0, 0))
+    camada = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(camada)
+    P = _s(14)
+    x0, x1 = P, W - P
+    larg = x1 - x0
+    corpo = lambda px: _f(pasta_web, "roboto-slab-latin-400-normal", px)
+    cond = lambda px: _f(pasta_web, "oswald-latin-700-normal", px)
+    rye = _f(pasta_web, "rye-latin-400-normal", 20)
+    y = P
+    elementos = []        # (função de desenho) — desenhados depois do fundo
+
+    if a.get("carregando"):
+        g, n, t = corpo(12), _f(pasta_web, "rye-latin-400-normal", 20), corpo(14)
+        y += _s(12)
+        for txt, f, cor, alt in (("Painel do Caçador", g, LIQUEN, 17.4), ("Lendo o animal…", n, TINTA, 26), ("a ficha aparece em um instante", t, TINTA, 20.3)):
+            w = d.textlength(txt, font=f)
+            elementos.append((lambda xx, yy, s=txt, f=f, c=cor: d.text((xx, yy), s, font=f, fill=c), (W - w) / 2, y))
+            y += _s(alt)
+        y += _s(12)
+    else:
+        if a.get("morto"):
+            h = _s(28)
+            elementos.append((lambda yy=y, h=h: (d.rounded_rectangle([x0, yy, x1, yy + h], _s(6), fill=(87, 34, 29)),
+                                                  d.text((x0 + _s(8), yy + _s(5)), "✕ Abatido — falta recolher", font=cond(14), fill=(203, 39, 11))), 0, 0))
+            y += h + _s(6)
+        # cabeçalho: silhueta + grupo / nome / sexo · idade
+        sil_l = _s(60)
+        tx = x0 + sil_l + _s(12)
+        tl = x1 - tx
+        nome = a.get("especie_nome") or a.get("grupo_nome") or "Animal"
+        grupo = (a.get("grupo_nome") or "") + (" · Lendário" if a.get("lendario") else "")
+        linhas_nome = _quebrar(d, nome, rye, tl)
+        sub = f"{a.get('sexo_nome') or '?'} · {_idade(a.get('idade_dias'))}"
+        linhas_sub = _quebrar(d, sub, corpo(14), tl)
+        alt_txt = _s(17.4) + _s(21) * len(linhas_nome) + _s(20.3) * len(linhas_sub)
+        alt_cab = max(sil_l, alt_txt)
+        ys = y + (alt_cab - sil_l) / 2
+        yt = y + (alt_cab - alt_txt) / 2
+
+        def cab(ys=ys, yt=yt):
+            d.rounded_rectangle([x0, ys, x0 + sil_l, ys + sil_l], _s(10), fill=SIL_FUNDO)
+            m = _silhueta(pasta_web, a.get("grupo"), a.get("especie"))
+            if m:
+                m.thumbnail((sil_l, sil_l))
+                cor = Image.new("RGBA", m.size, TINTA + (255,))
+                cor.putalpha(m.getchannel("A"))
+                camada.alpha_composite(cor, (int(x0 + (sil_l - m.width) / 2), int(ys + (sil_l - m.height) / 2)))
+            yy = yt
+            d.text((tx, yy), grupo, font=corpo(12), fill=LIQUEN); yy += _s(17.4)
+            for l in linhas_nome:
+                d.text((tx, yy - _s(2)), l, font=rye, fill=TINTA); yy += _s(21)
+            for l in linhas_sub:
+                d.text((tx, yy), l, font=corpo(14), fill=TINTA); yy += _s(20.3)
+        elementos.append((cab, 0, 0))
+        y += alt_cab + _s(10)
+        elementos.append((lambda yy=y: d.line([x0, yy, x1, yy], fill=LINHA, width=max(1, _s(1))), 0, 0))
+        y += _s(1) + _s(8)
+
+        def linha(rot, val, yy):
+            d.text((x0, yy + _s(3)), rot, font=corpo(14), fill=TINTA)
+            w = d.textlength(val, font=cond(14))
+            d.text((x1 - w, yy + _s(3) - _s(1)), val, font=cond(14), fill=TINTA)
+            fim = yy + _s(26)
+            for xx in range(int(x0), int(x1), max(2, _s(2))):
+                d.point((xx, fim), fill=PONTILHADO)
+
+        def caixa(yy, h, borda, fundo, esquerda_so=False):
+            if esquerda_so:
+                d.rectangle([x0, yy, x1, yy + h], fill=fundo)
+                d.rectangle([x0, yy, x0 + _s(4), yy + h], fill=borda)
+            else:
+                d.rounded_rectangle([x0, yy, x1, yy + h], _s(7), fill=fundo, outline=borda, width=_s(2))
+
+        gen = a.get("genetica")
+        pot = a.get("potencial") if a.get("potencial") is not None else gen
+        elementos.append((lambda yy=y: linha("Genética", _pct(gen), yy), 0, 0)); y += _s(27)
+
+        def barra(yy):
+            yy += _s(3)
+            d.rounded_rectangle([x0, yy, x1, yy + _s(6)], _s(4), fill=LINHA)
+            if gen:
+                d.rounded_rectangle([x0, yy, x0 + larg * min(1, gen), yy + _s(6)], _s(4), fill=MUSGO)
+            if pot is not None:
+                xp = x0 + larg * min(1, pot)
+                d.rectangle([xp, yy - _s(2), xp + max(2, _s(2)), yy + _s(8)], fill=BLAZE)
+        elementos.append((lambda yy=y: barra(yy), 0, 0)); y += _s(14)
+        elementos.append((lambda yy=y: linha("Potencial genético", _pct(pot), yy), 0, 0)); y += _s(27)
+        if a.get("peso_faixa"):
+            elementos.append((lambda yy=y: linha("Peso estimado", _kg(a["peso_faixa"]), yy), 0, 0)); y += _s(27)
+            hist = a.get("peso_hist") or []
+            if hist:
+                h = hist[-1]
+                dif = a["peso_faixa"][0] - h["faixa"][0]
+                txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {h['dia']})" if h.get("dia") is not None else "")
+                w = d.textlength(txt, font=corpo(11.5))
+                elementos.append((lambda yy=y, t=txt, w=w: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
+        m = a.get("manejo") or {}
+        if m.get("papel") in MANEJO:
+            borda, fundo, cor, titulo = MANEJO[m["papel"]]
+            linhas_m = _quebrar(d, m.get("motivo") or "", corpo(12), larg - _s(22)) if m.get("motivo") else []
+            h = _s(12) + _s(20) + _s(17.4) * len(linhas_m) + _s(4)
+            y += _s(6)
+
+            def bloco_m(yy=y, h=h, borda=borda, fundo=fundo, cor=cor, titulo=titulo, linhas_m=linhas_m):
+                caixa(yy, h, borda, fundo)
+                d.text((x0 + _s(11), yy + _s(6)), titulo, font=cond(13.5), fill=cor)
+                zz = yy + _s(6) + _s(21)
+                for l in linhas_m:
+                    d.text((x0 + _s(11), zz), l, font=corpo(12), fill=cor); zz += _s(17.4)
+            elementos.append((bloco_m, 0, 0)); y += h + _s(6)
+        al = a.get("alvejado")
+        if not al:
+            elementos.append((lambda yy=y: linha("Alvejado", "Não", yy), 0, 0)); y += _s(27)
+        else:
+            estado = al.get("estado") or "incerto"
+            titulo = "Tiro fatal" if estado == "fatal" else "Ferido, ainda vivo" if estado == "ferido" else ("Atingido em órgão vital" if al.get("vital") else "Atingido")
+            tiros = "1 tiro" if al.get("tiros") == 1 else f"{al.get('tiros') or 0} tiros"
+            sub = tiros + (": " + ", ".join(al.get("orgaos") or []) if al.get("orgaos") else "")
+            linhas_a = _quebrar(d, sub, corpo(11.5), larg - _s(20))
+            h = _s(12) + _s(19) + _s(16.7) * len(linhas_a)
+            borda, fundo = ALVO.get(estado, ALVO["incerto"])
+            y += _s(6)
+
+            def bloco_a(yy=y, h=h, borda=borda, fundo=fundo, titulo=titulo, linhas_a=linhas_a):
+                caixa(yy, h, borda, fundo, esquerda_so=True)
+                d.text((x0 + _s(12), yy + _s(6)), titulo, font=_f(pasta_web, "roboto-slab-latin-700-normal", 13), fill=TINTA)
+                zz = yy + _s(6) + _s(19)
+                for l in linhas_a:
+                    d.text((x0 + _s(12), zz), l, font=corpo(11.5), fill=TINTA); zz += _s(16.7)
+            elementos.append((bloco_a, 0, 0)); y += h + _s(6)
+        elementos.append((lambda yy=y: linha("Distância", _metros(a.get("distancia_m")), yy), 0, 0)); y += _s(27)
+        elementos.append((lambda yy=y: linha("Direção", _direcao(a.get("direcao")), yy), 0, 0)); y += _s(27)
+        vivo = a.get("ao_vivo")
+
+        def posicao(yy):
+            linha("Posição", "   " + ("ao vivo" if vivo else "última conhecida"), yy)
+            txt = "ao vivo" if vivo else "última conhecida"
+            w = d.textlength(txt, font=cond(14))
+            r = _s(5)
+            cx, cy = x1 - w - _s(9), yy + _s(14)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(76, 175, 80) if vivo else (225, 225, 230), outline=(0, 0, 0, 60))
+        elementos.append((lambda yy=y: posicao(yy), 0, 0)); y += _s(27)
+        mins = a.get("minutos")
+        elementos.append((lambda yy=y: linha("Marcado há", f"{mins if mins is not None else 0} min".replace(".", ","), yy), 0, 0)); y += _s(27)
+        y += _s(6)
+        elementos.append((lambda yy=y: d.text((x0, yy), f"Nº {a.get('id')}", font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(17)
+    y += P
+    # fundo e borda primeiro, depois o conteúdo
+    fundo = ImageDraw.Draw(img)
+    fundo.rounded_rectangle([0, 0, W, y], _s(12), fill=FUNDO, outline=BORDA, width=max(1, _s(1)))
+    for fn, xx, yy in elementos:
+        if xx or yy:
+            fn(xx, yy)
+        else:
+            fn()
+    img.alpha_composite(camada)
+    return img.crop((0, 0, W + 1, y + 1))
