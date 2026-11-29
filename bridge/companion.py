@@ -1044,7 +1044,7 @@ class Companion:
             d["abates"].append(ab)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
-            # sem foto automática: as fotos da Sala de troféus vêm do modo foto do jogo (ou do F9)
+            # sem foto automática: as fotos da Sala de troféus vêm só do F9
             return []
         elif tipo == "tecla":
             pos = (self.estado or {}).get("pos") or {}
@@ -2168,101 +2168,6 @@ class Companion:
             print("print do troféu falhou:", e)
             self.hud_oculto_ate = 0
 
-    # --- modo foto do jogo -> Sala de troféus
-    EXT_FOTO = (".png", ".jpg", ".jpeg", ".bmp")
-
-    def pastas_modo_foto(self):
-        """Pastas onde podem cair as fotos do modo foto: as do jogo (sempre aceitas) e as de captura de tela
-        (Imagens, Steam F12, Xbox Game Bar), aceitas só com o modo foto aberto agora há pouco."""
-        if time.time() - getattr(self, "_pastas_foto_em", 0) < 120:
-            return self._pastas_foto
-        self._pastas_foto_em = time.time()
-        loc, home = os.environ.get("LOCALAPPDATA", ""), os.path.expanduser("~")
-        jogo = [os.path.join(loc, n, "Saved", "Screenshots") for n in ("HS3", "HS3 - NOVO SAVE") if loc]
-        jogo = [r for raiz in jogo if os.path.isdir(raiz) for r in [raiz] + [x[0] for x in os.walk(raiz)][1:]]
-        outras = []
-        for base in (os.path.join(home, "Pictures"), os.path.join(home, "OneDrive", "Pictures"),
-                     os.path.join(home, "OneDrive", "Imagens"), os.path.join(home, "Imagens")):
-            if not os.path.isdir(base):
-                continue
-            outras.append(base)
-            try:
-                for e in os.scandir(base):
-                    if e.is_dir() and re.search(r"hunt|hs3|screenshot|captura", e.name, re.I):
-                        outras.append(e.path)
-            except OSError:
-                pass
-        for v in (os.path.join(home, "Videos", "Captures"), os.path.join(home, "OneDrive", "Videos", "Captures")):
-            if os.path.isdir(v):
-                outras.append(v)
-        try:   # Steam (F12): userdata/<conta>/760/remote/<jogo>/screenshots
-            import winreg
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
-                steam = winreg.QueryValueEx(k, "SteamPath")[0]
-            for conta in os.scandir(os.path.join(steam, "userdata")):
-                rem = os.path.join(conta.path, "760", "remote")
-                if os.path.isdir(rem):
-                    outras += [os.path.join(j.path, "screenshots") for j in os.scandir(rem)
-                               if os.path.isdir(os.path.join(j.path, "screenshots"))]
-        except Exception:
-            pass
-        self._pastas_foto = (jogo, outras)
-        return self._pastas_foto
-
-    def vigiar_modo_foto(self):
-        """A cada 3 s: foto nova nessas pastas vira uma foto da Sala de troféus (cópia; a original fica onde está)."""
-        agora = time.time()
-        if agora - getattr(self, "_foto_vista", 0) < 3:
-            return
-        self._foto_vista = agora
-        if (self.estado or {}).get("modo_foto"):
-            self._modo_foto_em = agora
-        jogo, outras = self.pastas_modo_foto()
-        if not hasattr(self, "_fotos_vistas"):
-            self._fotos_vistas, self._fotos_tam, self._foto_desde = set(), {}, agora
-        # sem o modo foto aberto há pouco, só as pastas do próprio jogo valem
-        aceita_outras = agora - getattr(self, "_modo_foto_em", 0) < 90
-        for pasta in jogo + (outras if aceita_outras else []):
-            try:
-                arqs = [e for e in os.scandir(pasta) if e.is_file() and e.name.lower().endswith(self.EXT_FOTO)]
-            except OSError:
-                continue
-            for e in arqs:
-                if e.path in self._fotos_vistas:
-                    continue
-                st = e.stat()
-                if st.st_mtime < self._foto_desde - 5:
-                    self._fotos_vistas.add(e.path)
-                    continue
-                if self._fotos_tam.get(e.path) != st.st_size:    # ainda sendo gravada: espera o tamanho parar
-                    self._fotos_tam[e.path] = st.st_size
-                    continue
-                self._fotos_vistas.add(e.path)
-                self.importar_foto(e.path)
-
-    def importar_foto(self, origem):
-        try:
-            os.makedirs(self.PASTA_TROFEUS, exist_ok=True)
-            nome = time.strftime("trofeu_%Y%m%d_%H%M%S") + f"_{uuid.uuid4().hex[:4]}.jpg"
-            destino = os.path.join(self.PASTA_TROFEUS, nome)
-            try:
-                from PIL import Image
-                with Image.open(origem) as img:
-                    img = img.convert("RGB")
-                    if img.width > 2560:
-                        img = img.resize((2560, round(img.height * 2560 / img.width)))
-                    img.save(destino, quality=90)
-            except ImportError:
-                if not origem.lower().endswith((".jpg", ".jpeg")):
-                    return
-                shutil.copyfile(origem, destino)
-            self.dados.setdefault("trofeus", []).append({"ts": time.time(), "dia": self.dados.get("dia_jogo"), "arquivo": nome,
-                                                         "reserva": self.nivel(), "origem": "modo_foto"})
-            self.foto_nova = {"ts": time.time(), "arquivo": nome}
-            self.salvar_pendente = True
-        except Exception as e:
-            print("foto do modo foto não importada:", e)
-
     def apagar_foto(self, ts):
         """Tira a foto da Sala de troféus e apaga a cópia do app (a original do jogo não é mexida)."""
         lista = self.dados.get("trofeus") or []
@@ -2752,7 +2657,6 @@ class Companion:
                 except Exception as e:
                     print("desafio:", e)
             self.vigiar_mortos()
-            self.vigiar_modo_foto()
             self.vigiar_contratos_jogo()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()

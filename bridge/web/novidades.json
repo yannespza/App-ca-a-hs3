@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-11-29d",
+  "titulo": "Sala de troféus só pelo F9",
+  "itens": [
+   "As fotos da Sala de troféus agora vêm só do F9. O app não procura mais fotos do modo foto nas pastas do PC.",
+   "Dá para usar o modo foto do jogo para enquadrar e apertar F9 na hora."
+  ]
+ },
+ {
   "id": "2026-11-29c",
   "titulo": "Correção: jogo fechando ao abrir",
   "itens": [

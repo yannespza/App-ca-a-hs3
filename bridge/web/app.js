@@ -1568,7 +1568,7 @@ async function renderSalaTrofeus() {
       <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
       <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
     : `<p class="vazio">Nenhuma foto ainda.</p>`)
-    + `<p class="item-sub">Abra o <b>modo foto</b> do jogo (menu de pausa) e tire a foto: o app do PC acha a foto nova e coloca aqui sozinho. Vale no estande de troféus ou no campo, com o animal abatido. <b>F9</b> tira um print rápido da tela. Apagar aqui não apaga a foto original do jogo.</p>`;
+    + `<p class="item-sub">Aperte <b>F9</b> no jogo para tirar a foto: o app do PC tira o print da tela e coloca aqui. Vale no estande de troféus ou no campo, com o animal abatido. Dica: abra o modo foto do jogo (menu de pausa), arrume o enquadramento e aperte F9.</p>`;
 }
 async function apagarFoto(ts) {
   if (!(await perguntar("Apagar esta foto da Sala de troféus?\n\nA foto original do jogo continua onde estava.", "Apagar foto"))) return;
