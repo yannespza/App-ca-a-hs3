@@ -7,6 +7,7 @@
 --  * o jogo tem DOIS cards (um é molde escondido); trocamos nos dois.
 --  * nada de mexer em objeto dentro do gancho: o gancho só anota o animal; a troca roda no laço do jogo.
 --  * todo objeto é checado com IsValid antes de cada chamada; nunca varrer todas as imagens do jogo.
+--  * nada de passar tabela Lua como estrutura do jogo (ex.: tamanho); a imagem já vem no tamanho certo.
 local M = {}
 _G.HS3_CARDJ = _G.HS3_CARDJ or { pend = nil, feitos = {}, instalado = false, ligado = nil }
 local C = _G.HS3_CARDJ
@@ -55,11 +56,6 @@ local function pintar(img, arquivo)
     local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"); if not ok(krl) then return false end
     local tex = krl:ImportFileAsTexture2D(pc, arquivo); if not ok(tex) then return false end
     img:SetBrushFromTexture(tex, true)
-    -- a ficha é desenhada em 2x (nitidez); mostra na metade do tamanho
-    pcall(function()
-        local x, y = tex:Blueprint_GetSizeX(), tex:Blueprint_GetSizeY()
-        if x and y and x > 0 then img:SetDesiredSizeOverride({ X = x / 2, Y = y / 2 }) end
-    end)
     img:SetVisibility(VISIVEL_SEM_TOQUE)
     return true
 end
@@ -113,14 +109,8 @@ end
 
 function M.instalar(ctx)
     if C.instalado then return true end
-    local w = FindFirstOf("B_AnimalSpottedNotification_C")
-    if not ok(w) then return false end
-    local path = w:GetClass():GetFullName():match("%s(.+)$")
-    if not path then return false end
-    RegisterHook(path .. ":ApplyPayload", function(_, payload)
-        -- só copia o número do animal; a troca acontece no laço abaixo
-        pcall(function() C.pend = { id = payload:get().CreatureId, t = os.clock() } end)
-    end)
+    -- sem gancho próprio: o gancho do binóculo em main.lua anota o animal em _G.HS3_CARDJ.pend
+    -- (dois ganchos lendo o mesmo card do jogo fecharam o jogo em 29/11)
     LoopAsync(80, function()
         if C.pend then
             ExecuteInGameThread(function()

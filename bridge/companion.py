@@ -1774,7 +1774,7 @@ class Companion:
         try:
             env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
             subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
-                            f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card')}", "--force-device-scale-factor=2",
+                            f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card')}", "--force-device-scale-factor=1",
                             "--window-size=900,1000", "--default-background-color=00000000", "--virtual-time-budget=1200",
                             f"--screenshot={tmp}", url], env=env, timeout=20, capture_output=True,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

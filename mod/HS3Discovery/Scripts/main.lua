@@ -352,6 +352,8 @@ local function tryHookSpotted()
                 especiePorId[p.CreatureId] = { TagName = p.AnimalTag.TagName }
                 -- dentro do gancho só copiamos os números; o peso é procurado depois, fora do gancho
                 -- (procurar componentes aqui fechou o jogo em 28/11 logo após passar o tempo)
+                -- ficha do app no jogo (Scripts\card.lua): um gancho só para o card; vários ganchos na mesma função fecharam o jogo (29/11)
+                if _G.HS3_CARDJ then _G.HS3_CARDJ.pend = { id = p.CreatureId, t = os.clock() } end
                 marcadosPendentes[#marcadosPendentes + 1] = {
                     id = p.CreatureId, especie = tagName(p.AnimalTag), sexo = p.AnimalSex,
                     lendario = p.LegendaryStatus, genetica = p.GeneticScore,
