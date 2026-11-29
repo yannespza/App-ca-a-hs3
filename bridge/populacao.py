@@ -4,7 +4,7 @@ O jogo guarda a população inteira de cada reserva no save (saveslot_N.sav, em 
 - o save é um pacote do Unreal comprimido em blocos zlib;
 - dentro dele, EcoSimSaveSlotChunk -> PerLevelData[] -> (LevelName, EcoSimData), um bloco binário por reserva;
 - no bloco: a tabela de espécies (registros 0x41) e um registro 0x43 por animal vivo:
-  id, espécie, sexo, idade (dias), potencial genético, pai, mãe e o bando a que pertence;
+  id, espécie, sexo, idade (dias), potencial genético, mãe, pai e o bando a que pertence;
 - AnimalsCosmeticsSaveSlotChunk completa com qualidade do chifre e se é lendário (por id).
 
 O jogo grava o save sozinho (ao dormir, trocar de dia, sair…); o app relê quando o arquivo muda.
@@ -110,7 +110,7 @@ def _ler_bloco(b):
         if t == 0x43 and len(x) >= 51:
             sp = struct.unpack_from("<I", x, 4)[0]
             nome = especies[sp] if sp < len(especies) else "?"
-            pai, mae = struct.unpack_from("<ii", x, 21)
+            mae, pai = struct.unpack_from("<ii", x, 21)   # 1º = fêmea mais velha do bando (mãe); 2º = macho (pai)
             animais.append({
                 "id": struct.unpack_from("<I", x, 0)[0], "eco": nome, "especie": ESPECIES.get(nome, nome),
                 "sexo": x[8], "idade_dias": struct.unpack_from("<I", x, 9)[0],

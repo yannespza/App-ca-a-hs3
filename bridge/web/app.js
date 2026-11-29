@@ -1807,6 +1807,9 @@ function renderHistorico() {
       ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " ★ lendário" : "") : "")}
       ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
       ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
+      ${linha("Na reserva", a.rank_reserva ? `era o ${a.rank_reserva.posicao}º melhor macho da espécie (de ${a.rank_reserva.de})` : "")}
+      ${linha("Bando", a.censo_info ? `${a.censo_info.n} animais (${a.censo_info.machos}♂ ${a.censo_info.femeas}♀)` : "")}
+      ${linha("Multa do fiscal", a.multa_fiscal ? `$${fmt(a.multa_fiscal.valor)}: ${esc(a.multa_fiscal.motivo)}` : "")}
       ${linha("Distância", a.distancia_m != null ? metros(a.distancia_m) : "")}
       ${linha("Tiros", a.tiros)}
       ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
@@ -1875,7 +1878,7 @@ function censoExtraHtml(x) {
   const planoHtml = plano.length ? `<div class="mj-plano">${plano.map(e => `<details><summary><b>${esc(e.especie_nome)}</b>
         <span>${e.bandos} bando${e.bandos === 1 ? "" : "s"} · nota média ${e.nota_media ?? "–"}</span>
         <span>${e.abater.length ? `<b class="mj-down">${e.abater.length} macho${e.abater.length === 1 ? "" : "s"} para abater</b>` : "nenhum macho para abater"}</span></summary>
-      ${e.abater.length ? `<ul>${e.abater.map(t => `<li>Bando ${t.bando}: abater o macho de ${pc(t.pot)} <small>(pior de ${t.n} machos adultos)</small></li>`).join("")}</ul>` : ""}
+      ${e.abater.length ? `<ul>${e.abater.map(t => `<li>Bando ${t.bando}: abater o macho de ${pc(t.pot)} <small>(pior de ${t.n} machos adultos; o binóculo mostra PROCURADO)</small></li>`).join("")}</ul>` : ""}
       <p class="item-sub">Melhores bandos: ${e.melhores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ") || "–"}
       ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p></details>`).join("")}</div>
     <p class="item-sub">Em cada bando com 2 ou mais machos adultos, o pior sai (se estiver 5 pontos abaixo do melhor) e o melhor fica. A ficha do binóculo mostra ABATER/PROTEGER nesses animais.
@@ -1891,11 +1894,24 @@ function censoExtraHtml(x) {
   const rs = x.reservas || [];
   const rsHtml = rs.length > 1 ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Reserva</th><th>Animais</th><th>Bandos</th><th>Espécies</th><th>♂ · ♀</th><th>Potencial médio</th><th>Predadores</th><th>Lendários</th></tr></thead>
       <tbody>${rs.map(r => `<tr><td><b>${esc(NOME_RESERVA(r.reserva))}</b></td><td>${fmt(r.total)}</td><td>${r.bandos}</td><td>${r.especies}</td><td>${r.machos} · ${r.femeas}</td><td>${pc(r.pot_medio)}</td><td>${r.predadores}</td><td>${r.lendarios}</td></tr>`).join("")}</tbody></table></div>` : "";
-  return `<h3>Movimento da população · últimos 7 dias</h3>${movHtml}
+  const dfs = x.defesos || [];
+  const dfHtml = dfs.length ? `<div class="mj-alerta-censo"><b>Defeso</b><ul>${dfs.map(d => `<li><b>${esc(d.especie_nome)}</b> fechada até o dia ${d.ate}. <small>${esc(d.motivo)}</small></li>`).join("")}</ul>
+      <small>Abater em defeso dá multa do fiscal ($250). A licença custa o dobro e o açougue paga menos.</small></div>` : "";
+  const pr = x.precos || [];
+  const prHtml = pr.length ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Licença</th><th>Açougue</th><th>Por quê</th></tr></thead>
+      <tbody>${pr.map(p => `<tr><td><b>${esc(p.especie_nome)}</b></td><td>${Math.round(p.licenca * 100)}%</td><td>${Math.round(p.carne * 100)}%</td><td>${esc(p.motivo)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="item-sub">Preço da licença (comprada pelo app) e do contrato do Açougueiro em relação ao normal, pela população da reserva onde você está.</p>`
+    : `<p class="vazio">Todas as espécies com preço normal${x.fotos ? "" : " (entre numa reserva para calcular)"}.</p>`;
+  const sl = x.selo;
+  const slHtml = sl ? `<div class="mj-selo-censo">${sl.metas.map(m => `<div class="${m.ok ? "ok" : "nao"}"><b>${m.ok ? "✔" : "✖"}</b><span>${esc(m.nome)} <small>(agora: ${m.valor ?? "–"})</small></span></div>`).join("")}</div>
+      <p class="item-sub">${sl.pago ? "🏅 Selo conquistado neste ano de manejo ($1.500 pagos)." : sl.ok ? "Todas as metas batidas: o selo ($1.500) é pago no próximo save dentro desta reserva." : "Bata as 4 metas para ganhar o selo Reserva Modelo e $1.500 (uma vez por ano de manejo)."}</p>` : "";
+  return `${dfHtml}<h3>Movimento da população · últimos 7 dias</h3>${movHtml}
     <p class="item-sub">O app compara cada save com o anterior: animal que sumiu e está nos seus abates conta como abate; os outros são mortes naturais (idade, doença, predadores). Animais novos são os que o jogo colocou na reserva.</p>
     <h3>O efeito do seu manejo</h3>${efHtml}
     <h3>Plano de abate por bando</h3>${planoHtml}
     <h3>Troféus da reserva</h3>${trHtml}
+    <h3>Preços pela população</h3>${prHtml}
+    ${slHtml ? `<h3>Selo Reserva Modelo (censo)</h3>${slHtml}` : ""}
     ${rsHtml ? `<h3>Colorado × Texas</h3>${rsHtml}` : ""}`;
 }
 

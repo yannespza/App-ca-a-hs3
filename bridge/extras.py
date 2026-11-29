@@ -1013,6 +1013,9 @@ LICENCAS = {  # tag da espécie -> (licença na loja, animais por licença, pre�
 DLC = {"DA_LabradorStoreItem": "MyNaconGift", "DA_FloorStand_Large_TX_Predators_Deluxe": "ApexPredator", "DA_CompositionStand_Small_TX_Bobcat_Deluxe": "ApexPredator", "DA_CompositionStand_Medium_TX_Coyote_Deluxe": "ApexPredator", "DA_LargeCompositionStand_TX_Predators_DeluxeComposition": "ApexPredator", "DA_LargeCompositionStand_TX_MuleDeer_Defense_DeluxeComposition": "ApexPredator", "DA_FloorstandLarge_CO_Bobcat_DeluxeComposition": "ApexPredator", "DA_CornerStandLarge_CO_Predators_DeluxeComposition": "ApexPredator", "DA_SmallCompositionStand_CO_Bobcat_DeluxeComposition": "ApexPredator", "DA_MediumCompositionStand_CO_Predators_DeluxeComposition": "ApexPredator", "DA_LargeCompositionStand_CO_Predators_DeluxeComposition": "ApexPredator", "DA_LargeCompositionStand_CO_Bison_Defense_DeluxeComposition": "ApexPredator", "DA_AmericanFoxHoundStoreItem": "ClassicAmerican", "DA_Winchester_Model1892_ShortRifle_StoreItem": "ClassicAmerican", "D_Cap_VerneyCarron_Woolchap_StoreItem_Orange": "ClassicAmerican", "D_Cap_VerneyCarron_Woolchap_StoreItem_Khaki": "ClassicAmerican", "D_Cap_VerneyCarron_Woolchap_StoreItem_Fox": "ClassicAmerican", "DA_Remington_Model783_StoreItem": "ApexPredator", "D_DogGoggles_RexSpecs_Orange_StoreItem": "ApexPredator", "DA_Remington_870_SPS_SMTP_StoreItem": "ApexPredator", "D_DogVest_Browning_ProtectPro_Orange_StoreItem": "ApexPredator", "PolarisRangerEV_Camo_StoreDataAsset": "ApexPredator", "D_HubCustom_CO_Armory_Fancy": "ApexPredator", "D_HubCustom_CO_Balcony_Fancy": "ApexPredator", "D_HubCustom_CO_Bedroom_Fancy": "ApexPredator", "D_HubCustom_CO_Garage_Fancy": "ApexPredator", "D_HubCustom_CO_Hallway_Fancy": "ApexPredator", "D_HubCustom_CO_Kitchen_Fancy": "ApexPredator", "D_HubCustom_CO_LivingRoom_Fancy": "ApexPredator", "D_HubCustom_CO_Study_Fancy": "ApexPredator", "D_HubCustom_PL_Armory_Fancy": "ApexPredator", "D_HubCustom_PL_Balcony_Fancy": "ApexPredator", "D_HubCustom_PL_Bedroom_Fancy": "ApexPredator", "D_HubCustom_PL_Garage_Fancy": "ApexPredator", "D_HubCustom_PL_Hallway_Fancy": "ApexPredator", "D_HubCustom_PL_Kitchen_Fancy": "ApexPredator", "D_HubCustom_PL_LivingRoom_Fancy": "ApexPredator", "D_HubCustom_PL_Study_Fancy": "ApexPredator", "D_HubCustom_TX_Armory_Fancy": "ApexPredator", "D_HubCustom_TX_Balcony_Fancy": "ApexPredator", "D_HubCustom_TX_Bedroom_Fancy": "ApexPredator", "D_HubCustom_TX_Garage_Fancy": "ApexPredator", "D_HubCustom_TX_Hallway_Fancy": "ApexPredator", "D_HubCustom_TX_Kitchen_Fancy": "ApexPredator", "D_HubCustom_TX_LivingRoom_Fancy": "ApexPredator", "D_HubCustom_TX_Study_Fancy": "ApexPredator", "D_StoreItemAsset_HBC_ArmoryCabinetsSet_b": "ApexPredator", "DA_Caller_Turkey_Bombshell_StoreItem": "ApexPredator", "DA_Bushnell_Fusion_12x50_StoreItem": "ApexPredator"}  # item da loja -> pacote (ContentIdentifier)
 
 
+FATOR_LICENCA = {}   # tag -> (fator, motivo), preenchido pelo app com o censo da reserva atual
+
+
 def licenca_da_especie(tag, lic_mod, lic_todas):
     """Situação da licença: lic_mod = licencas.json da reserva atual; lic_todas = última leitura de cada reserva."""
     chave = (tag or "").replace("Animals.Types.", "")
@@ -1020,7 +1023,10 @@ def licenca_da_especie(tag, lic_mod, lic_todas):
     if not info:
         return None
     loja, maximo, preco = info
-    r = {"loja": loja, "max": maximo, "preco": preco, "comprar_aqui": False, "tem": False, "usados": None, "restam": None,
+    base = preco
+    fator, motivo = FATOR_LICENCA.get(tag) or (1.0, None)
+    preco = int(round(base * fator / 10) * 10) if fator != 1.0 else base
+    r = {"loja": loja, "max": maximo, "preco": preco, "preco_base": base, "motivo_preco": motivo, "comprar_aqui": False, "tem": False, "usados": None, "restam": None,
          "ilimitada": False, "reserva": None}
     fontes = ([lic_mod] if lic_mod else []) + [x for x in (lic_todas or {}).values() if x is not lic_mod]
     for f in fontes:

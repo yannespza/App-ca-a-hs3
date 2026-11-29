@@ -319,3 +319,102 @@ def resumo_ano(r, inicio, fim, nome):
             "novos": sum(m["novos"] for m in mov), "naturais": sum(m["naturais"] for m in mov),
             "abates": sum(m["abates"] for m in mov),
             "especies": [{"especie_nome": nome(t), "ini": a["especies"].get(t, [0])[0], "fim": e[0]} for t, e in b["especies"].items()]}
+
+
+# ------------------------------------------------------------------ ficha: bando, linhagem e "já visto"
+def info_animal(pop, id_, especie=None, avistamentos=None):
+    """Para a ficha: o bando do animal (tamanho, machos, fêmeas, melhor macho), mãe e pai (vivos ou não),
+    quantos filhos vivos e quantas vezes você já marcou esse mesmo animal."""
+    if not pop or not str(id_).isdigit():
+        return None
+    a = pop["animais"].get(int(id_))
+    if not a or (especie and a["especie"] != especie):
+        return None
+    membros = populacao.bando_de(pop, id_) or [a]
+    machos = [b for b in membros if b["sexo"] == 0]
+    r = {"bando": a["bando"], "n": len(membros), "machos": len(machos), "femeas": len(membros) - len(machos),
+         "melhor_macho": round(max(b["potencial"] for b in machos), 3) if machos else None}
+    for k in ("mae", "pai"):
+        pid = a.get(k)
+        if pid is not None:
+            p = pop["animais"].get(pid)
+            r[k] = {"vivo": bool(p), "pot": p["potencial"] if p else None}
+    r["filhos"] = sum(1 for b in membros if b.get("mae") == a["id"] or b.get("pai") == a["id"])
+    if avistamentos is not None:
+        vistos = [x for x in avistamentos if str(x.get("id")) == str(id_)]
+        if vistos:
+            r["visto"] = {"vezes": len(vistos), "primeiro_dia": min((x.get("dia") or 0) for x in vistos)}
+    return r
+
+
+def procurados(pop):
+    """Ids dos machos que o plano de abate manda tirar (o pior de cada bando)."""
+    if not pop:
+        return set()
+    if "_procurados" not in pop:
+        pop["_procurados"] = {t["id"] for e in plano(pop, lambda t: t) for t in e["abater"]}
+    return pop["_procurados"]
+
+
+# ------------------------------------------------------------------ defeso, preços e selo
+def novos_defesos(alertas_, defesos, dia, dias=3):
+    """Espécie que caiu 30% ou mais fica fechada por `dias` dias do jogo. Devolve as que entraram agora."""
+    novos = []
+    for a in alertas_ or []:
+        if a.get("tipo") == "queda" and a.get("variacao", 0) <= -0.30:
+            d = defesos.get(a["especie"])
+            if not d or d["ate"] < dia:
+                defesos[a["especie"]] = {"ate": dia + dias, "desde": dia, "motivo": a["texto"]}
+                novos.append(a["especie"])
+    return novos
+
+
+def defeso_ativo(defesos, especie, dia):
+    d = (defesos or {}).get(especie)
+    return d if d and d["ate"] >= dia else None
+
+
+def fatores(resumo, defesos, dia, predadores):
+    """Preço da licença e da carne pela população: {tag: (fator_licenca, fator_carne, motivo)}."""
+    if not resumo:
+        return {}
+    queda = {a["especie"] for a in resumo.get("alertas") or [] if a.get("tipo") == "queda"}
+    caca = sum(e["total"] for e in resumo["especies"] if e.get("grupo") not in predadores)
+    npred = sum(e["total"] for e in resumo["especies"] if e.get("grupo") in predadores)
+    out = {}
+    for e in resumo["especies"]:
+        t = e["especie"]
+        if defeso_ativo(defesos, t, dia):
+            out[t] = (2.0, 0.7, "em defeso (população em queda)")
+        elif t in queda:
+            out[t] = (1.5, 0.8, "população em queda")
+        elif e.get("grupo") in predadores and caca and npred / caca >= 0.12:
+            out[t] = (0.7, 1.0, "predadores demais na reserva")
+        elif e.get("razao_sexo") and e["razao_sexo"] >= 0.9 and e["total"] >= 8:
+            out[t] = (0.75, 1.15, "machos sobrando")
+        elif e["total"] >= 80:
+            out[t] = (0.85, 1.1, "população grande")
+    return out
+
+
+def selo(resumo, predadores):
+    """Reserva Modelo pelo censo: 4 metas."""
+    if not resumo:
+        return None
+    grandes = [e for e in resumo["especies"] if e.get("grupo") not in predadores and e["total"] >= 8]
+    m = sum(e["machos"] for e in grandes)
+    f = sum(e["femeas"] for e in grandes)
+    n = sum(e["total"] for e in grandes) or 1
+    pot = sum((e["pot_medio"] or 0) * e["total"] for e in grandes) / n
+    caca = sum(e["total"] for e in resumo["especies"] if e.get("grupo") not in predadores)
+    npred = sum(e["total"] for e in resumo["especies"] if e.get("grupo") in predadores)
+    razao = m / f if f else 9
+    metas = [
+        {"nome": "1 macho para cada 2 fêmeas (0,35 a 0,70)", "ok": 0.35 <= razao <= 0.70, "valor": round(razao, 2)},
+        {"nome": "Potencial médio de 50% ou mais", "ok": pot >= 0.50, "valor": round(pot, 3)},
+        {"nome": "Nenhuma espécie em queda", "ok": not any(a.get("tipo") == "queda" for a in resumo.get("alertas") or []),
+         "valor": sum(1 for a in resumo.get("alertas") or [] if a.get("tipo") == "queda")},
+        {"nome": "Até 12 predadores para cada 100 animais de caça", "ok": caca > 0 and npred / caca <= 0.12,
+         "valor": round(npred / caca * 100, 1) if caca else None},
+    ]
+    return {"metas": metas, "ok": all(x["ok"] for x in metas)}

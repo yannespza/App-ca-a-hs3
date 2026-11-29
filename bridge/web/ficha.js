@@ -29,8 +29,21 @@ function alvejadoHtml(v) {
 // etiqueta de manejo: o pior do bando é para abater; o melhor, para proteger
 function manejoHtml(m) {
   if (!m || !m.papel) return "";
-  const t = { abater: "ABATER: menor genética do bando", proteger: "PROTEGER: melhor genética do bando", jovem: "ESPERAR: jovem, deixe crescer", trofeu: "TROFÉU DA RESERVA" }[m.papel] || m.papel;
+  const t = { abater: "ABATER: menor genética do bando", proteger: "PROTEGER: melhor genética do bando", jovem: "ESPERAR: jovem, deixe crescer", trofeu: "TROFÉU DA RESERVA",
+    procurado: "PROCURADO: o macho a abater deste bando", defeso: "DEFESO: espécie fechada" }[m.papel] || m.papel;
   return `<div class="ficha-manejo ${m.papel}"><b>${t}</b>${m.motivo ? `<small>${esc(m.motivo)}</small>` : ""}</div>`;
+}
+
+function censoFichaHtml(c) {
+  if (!c) return "";
+  const pa = p => !p ? "" : p.vivo ? `viva${p.pot != null ? ` ${pct(p.pot)}` : ""}` : "morta";
+  const pp = p => !p ? "" : p.vivo ? `vivo${p.pot != null ? ` ${pct(p.pot)}` : ""}` : "morto";
+  const lin = [];
+  lin.push(`<div class="ficha-lin"><span>Bando</span><b>${c.n} · ${c.machos}♂ ${c.femeas}♀${c.melhor_macho != null ? ` · melhor ♂ ${pct(c.melhor_macho)}` : ""}</b></div>`);
+  if (c.mae || c.pai) lin.push(`<div class="ficha-lin"><span>Mãe · pai</span><b>${pa(c.mae) || "–"} · ${pp(c.pai) || "–"}</b></div>`);
+  if (c.filhos) lin.push(`<div class="ficha-lin"><span>Filhos no bando</span><b>${c.filhos}</b></div>`);
+  if (c.visto) lin.push(`<div class="ficha-lin"><span>Já marcado</span><b>${c.visto.vezes}× (desde o dia ${c.visto.primeiro_dia})</b></div>`);
+  return lin.join("");
 }
 
 function fichaAnimal(a) {
@@ -46,6 +59,7 @@ function fichaAnimal(a) {
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
       return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
+    ${censoFichaHtml(a.censo)}
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}
     <div class="ficha-lin"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>

@@ -102,7 +102,7 @@ function kitLicenca() {
     : `<span class="mo-dica">Para comprar, entre numa reserva onde esta espécie vive.</span>`;
   return `<div class="kit-bloco largo kit-lic ${precisa || pouca ? "acabou" : ""}">
       ${kit.licenca_imagem ? `<img src="${kit.licenca_imagem}" alt="" onerror="this.remove()">` : ""}
-      <div class="kit-lic-info"><h4>Licença de caça ${ajuda("licenca")}<small>${n} animais por licença · $${fmt(l.preco)}</small></h4>
+      <div class="kit-lic-info"><h4>Licença de caça ${ajuda("licenca")}<small>${n} animais por licença · $${fmt(l.preco)}${l.preco_base && l.preco !== l.preco_base ? ` (normal $${fmt(l.preco_base)}: ${esc(l.motivo_preco || "")})` : ""}</small></h4>
         <div class="kit-lic-sit">${situacao}${l.tem && l.reserva && !l.comprar_aqui ? ` <small>(leitura de ${esc(nomeMapa(l.reserva))})</small>` : ""}</div>
         ${marcas}${botao}</div></div>`;
 }

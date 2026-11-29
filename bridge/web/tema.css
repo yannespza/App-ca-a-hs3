@@ -438,8 +438,14 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .ficha-manejo.abater { border-color: #9c3b1f; background: rgba(156,59,31,.12); color: #7d2c14; }
 .ficha-manejo.proteger { border-color: #3f6b2a; background: rgba(63,107,42,.13); color: #2f5520; }
 .ficha-manejo.jovem { border-color: #8a6d1e; background: rgba(138,109,30,.12); color: #6b5312; }
+.ficha-manejo.procurado { border-color: #8b1a1a; background: rgba(139,26,26,.14); color: #6e1010; }
+.ficha-manejo.defeso { border-color: #284e78; background: rgba(40,78,120,.13); color: #1c3a60; }
+body.noite .ficha-manejo.procurado { color: #f29b9b; } body.noite .ficha-manejo.defeso { color: #9cc3ef; }
 .ficha-manejo.trofeu { border-color: #b0841c; background: rgba(201,150,43,.15); color: #7a580a; }
-body.noite .ficha-manejo.trofeu { color: #f0cf7a; }
+body.noite .ficha-manejo.procurado { border-color: #8b1a1a; background: rgba(139,26,26,.14); color: #6e1010; }
+.ficha-manejo.defeso { border-color: #284e78; background: rgba(40,78,120,.13); color: #1c3a60; }
+body.noite .ficha-manejo.procurado { color: #f29b9b; } body.noite .ficha-manejo.defeso { color: #9cc3ef; }
+.ficha-manejo.trofeu { color: #f0cf7a; }
 body.noite .ficha-manejo.abater { color: #f0a58c; } body.noite .ficha-manejo.proteger { color: #a9d68f; } body.noite .ficha-manejo.jovem { color: #e8cf7a; }
 /* manejo: saúde dos bandos, cotas, notas, relatórios */
 .mj-bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1.5px solid var(--tinta); vertical-align: -1px; }
@@ -484,3 +490,8 @@ body.noite .mj-trof-i { border-color: rgba(255,255,255,.15); }
 .mj-trof-i b small { font-weight: 400; opacity: .7; }
 .mj-trof-i.lend { border: 2px solid #b0841c; }
 .mj-multa { color: #a4421f; }
+
+.mj-selo-censo { display: grid; gap: 4px; margin: 6px 0; }
+.mj-selo-censo div { display: flex; gap: 8px; align-items: baseline; }
+.mj-selo-censo .ok b { color: #3f7a2a; } .mj-selo-censo .nao b { color: #a4421f; }
+body.noite .mj-selo-censo .ok b { color: #9fd07f; } body.noite .mj-selo-censo .nao b { color: #f0a58c; }

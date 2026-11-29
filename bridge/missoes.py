@@ -870,6 +870,19 @@ def contratos_censo(censo, nivel=0):
             x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"sexo": "macho", "especie": e["especie"], "genetica_max": teto},
                       "vendedor": "NPC.Vendor.Ranger", "censo": True})
             saida.append(x)
+    # procurado: o pior macho de um bando (o binóculo mostra PROCURADO quando você marca ele)
+    for a in (censo.get("procurados") or [])[:1]:
+        e = next((x for x in censo["especies"] if x["especie"] == a["especie"]), None)
+        if not e or not e.get("grupo") or e["grupo"] in AVES:
+            continue
+        nome = (a.get("especie_nome") or "animal").lower()
+        x = _base(f"Procurado: {nome} do bando {a['bando']}"[:60],
+                  f"Tem um macho de {nome} de potencial {int(a['pot'] * 100)}% segurando o bando {a['bando']}. "
+                  f"Quando achar, o binóculo vai mostrar PROCURADO. É esse que eu quero.",
+                  f"Abata o macho de {nome} marcado como PROCURADO no binóculo (potencial {int(a['pot'] * 100)}%).", 1, 1400 + 200 * nivel)
+        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"alvo_id": a["id"], "especie": a["especie"]},
+                  "vendedor": "NPC.Vendor.Ranger", "censo": True})
+        saida.append(x)
     # lendário vivo na reserva: contrato especial (some quando ele morrer)
     for a in (censo.get("lendarios_vivos") or [])[:2]:
         e = next((x for x in censo["especies"] if x["especie"] == a["especie"]), None)

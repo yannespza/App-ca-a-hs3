@@ -36,7 +36,7 @@ function desenharInstalacao() {
   const cardOn = (ultimoEstado || {}).config?.card_no_jogo === true;
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
-      Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC, precisa do Edge (já vem no Windows). Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
+      Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
   const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
   const fisc = `<div class="inst-passo"><span class="inst-marca">⚖</span><div><h4>Fiscal do manejo</h4>

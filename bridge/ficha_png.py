@@ -24,7 +24,9 @@ BLAZE = (163, 68, 28)
 MANEJO = {"abater": ((156, 59, 31), (156, 59, 31, 31), (125, 44, 20), "ABATER: MENOR GENÉTICA DO BANDO"),
           "proteger": ((63, 107, 42), (63, 107, 42, 33), (47, 85, 32), "PROTEGER: MELHOR GENÉTICA DO BANDO"),
           "jovem": ((138, 109, 30), (138, 109, 30, 31), (107, 83, 18), "ESPERAR: JOVEM, DEIXE CRESCER"),
-          "trofeu": ((176, 132, 28), (201, 150, 43, 38), (122, 88, 10), "TROFÉU DA RESERVA")}
+          "trofeu": ((176, 132, 28), (201, 150, 43, 38), (122, 88, 10), "TROFÉU DA RESERVA"),
+          "procurado": ((139, 26, 26), (139, 26, 26, 40), (110, 16, 16), "PROCURADO: O MACHO A ABATER DO BANDO"),
+          "defeso": ((40, 78, 120), (40, 78, 120, 34), (28, 58, 96), "DEFESO: ESPÉCIE FECHADA")}
 ALVO = {"fatal": ((58, 35, 22), (58, 35, 22, 36)), "ferido": ((192, 57, 43), (192, 57, 43, 36)),
         "incerto": ((163, 68, 28), (163, 68, 28, 31))}
 
@@ -225,6 +227,18 @@ def desenhar(a, pasta_web):
                 txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {h['dia']})" if h.get("dia") is not None else "")
                 w = d.textlength(txt, font=corpo(11.5))
                 elementos.append((lambda yy=y, t=txt, w=w: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
+        cz = a.get("censo") or {}
+        if cz:
+            pc_ = lambda v: _pct(v) if v is not None else ""
+            txt_b = f"{cz.get('n')} · {cz.get('machos')} M, {cz.get('femeas')} F" + (f" · melhor M {pc_(cz['melhor_macho'])}" if cz.get("melhor_macho") is not None else "")
+            elementos.append((lambda yy=y, t=txt_b: linha("Bando", t, yy), 0, 0)); y += _s(27)
+            if cz.get("mae") or cz.get("pai"):
+                f_ = lambda p, viva: "–" if not p else ((("viva" if viva else "vivo") + (" " + pc_(p.get("pot")) if p.get("pot") is not None else "")) if p.get("vivo") else ("morta" if viva else "morto"))
+                txt_p = f"{f_(cz.get('mae'), True)} · {f_(cz.get('pai'), False)}"
+                elementos.append((lambda yy=y, t=txt_p: linha("Mãe · pai", t, yy), 0, 0)); y += _s(27)
+            if cz.get("visto"):
+                txt_v = f"{cz['visto']['vezes']}x (desde o dia {cz['visto']['primeiro_dia']})"
+                elementos.append((lambda yy=y, t=txt_v: linha("Já marcado", t, yy), 0, 0)); y += _s(27)
         m = a.get("manejo") or {}
         if m.get("papel") in MANEJO:
             borda, fundo, cor, titulo = MANEJO[m["papel"]]

@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-11-29k",
+  "titulo": "Censo na ficha, procurados, defeso e preços pela população",
+  "itens": [
+   "Ficha do binóculo: o bando do animal (tamanho, machos, fêmeas e o melhor macho), mãe e pai (vivos ou não), filhos no bando e quantas vezes você já marcou esse mesmo animal.",
+   "PROCURADO: o pior macho de cada bando aparece assim na ficha. O Guarda-florestal oferece contrato para abater exatamente ele.",
+   "Defeso: espécie que cai 30% ou mais fica fechada por 3 dias do jogo. A ficha avisa, abater dá multa ($250), a licença custa o dobro e o açougue paga menos.",
+   "Preços pela população: licença mais barata para espécies em excesso e predadores sobrando, mais cara para espécies em queda. O açougue também paga conforme a população.",
+   "Histórico de abates: mostra que posição o animal tinha na reserva quando morreu (\"era o 2º melhor macho\"), o bando dele e a multa do fiscal, se houve.",
+   "Selo Reserva Modelo pelo censo: 4 metas (1 macho para 2 fêmeas, potencial médio de 50%+, nenhuma espécie em queda, até 12 predadores por 100 animais de caça). Batendo todas, $1.500 uma vez por ano de manejo."
+  ]
+ },
+ {
   "id": "2026-11-29j",
   "titulo": "Manejo completo pelo censo da reserva",
   "itens": [
