@@ -1,0 +1,280 @@
+"""Censo da reserva lido do save do jogo (só leitura, fora do jogo: nada roda dentro do jogo).
+
+O jogo guarda a população inteira de cada reserva no save (saveslot_N.sav, em %LOCALAPPDATA%\\HS3\\Saved\\SaveGames):
+- o save é um pacote do Unreal comprimido em blocos zlib;
+- dentro dele, EcoSimSaveSlotChunk -> PerLevelData[] -> (LevelName, EcoSimData), um bloco binário por reserva;
+- no bloco: a tabela de espécies (registros 0x41) e um registro 0x43 por animal vivo:
+  id, espécie, sexo, idade (dias), potencial genético, pai, mãe e o bando a que pertence;
+- AnimalsCosmeticsSaveSlotChunk completa com qualidade do chifre e se é lendário (por id).
+
+O jogo grava o save sozinho (ao dormir, trocar de dia, sair…); o app relê quando o arquivo muda.
+"""
+import glob
+import os
+import re
+import struct
+import zlib
+
+TAG = b"\xc1\x83\x2a\x9e"
+
+# nome da espécie no EcoSim -> tag do jogo
+ESPECIES = {
+    "Nilgai": "Animals.Types.Antelope.Nilgai", "ScimitarOryx": "Animals.Types.Antelope.ScimitarOryx",
+    "BlackBear": "Animals.Types.Bear.Black", "Chukar": "Animals.Types.Bird.Chukar",
+    "SandhillCrane": "Animals.Types.Bird.Crane.Sandhill", "MourningDove": "Animals.Types.Bird.Dove.Mourning",
+    "Bufflehead": "Animals.Types.Bird.Duck.Bufflehead", "BlackDuck": "Animals.Types.Bird.Duck.Black",
+    "NorthernPintail": "Animals.Types.Bird.Duck.NorthernPintail", "CanadaGoose": "Animals.Types.Bird.Goose.Canada",
+    "MontezumaQuail": "Animals.Types.Bird.MontezumaQuail", "Pheasant": "Animals.Types.Bird.Pheasant",
+    "Quail": "Animals.Types.Bird.Quail", "GreenWingedTeal": "Animals.Types.Bird.Teal.GreenWinged",
+    "RioGrandeTurkey": "Animals.Types.Bird.Turkey.RioGrande", "GreatPlainsBison": "Animals.Types.Bison.American.Plains",
+    "TexasPlainsCoyote": "Animals.Types.Canine.Coyote.Plains", "DesertMuleDeer": "Animals.Types.Deer.DesertMule",
+    "MountainMuleDeer": "Animals.Types.Deer.MountainMule", "HubWhiteTailDeer": "Animals.Types.Deer.WhiteTail.Hub",
+    "ColoradoWhiteTailDeer": "Animals.Types.Deer.WhiteTail.Colorado", "TexasWhiteTailDeer": "Animals.Types.Deer.WhiteTail.Texas",
+    "Elk": "Animals.Types.Elk", "ColoradoBobcat": "Animals.Types.Feline.Bobcat.Colorado",
+    "TexasBobcat": "Animals.Types.Feline.Bobcat.Texas", "Cougar": "Animals.Types.Feline.Cougar",
+    "RedFox": "Animals.Types.Fox.Red", "MountainGoat": "Animals.Types.Goat.Mountain",
+    "JackRabbit": "Animals.Types.Hare.JackRabbit", "CollaredPeccary": "Animals.Types.Peccary.Collared",
+    "FeralPig": "Animals.Types.Pig.Feral", "PrairieDog": "Animals.Types.PrairieDog.BlackTail",
+    "American Pronghorn": "Animals.Types.Pronghorn.American",
+    "ColoradoCottonTailRabbit": "Animals.Types.Rabbit.CottonTail.Colorado",
+    "TexasCottonTailRabbit": "Animals.Types.Rabbit.CottonTail.Texas", "Aoudad": "Animals.Types.Sheep.Aoudad",
+    "ColoradoBighornSheep": "Animals.Types.Sheep.Bighorn.Colorado", "TexasBighornSheep": "Animals.Types.Sheep.Bighorn.Texas",
+    "GrayWolf": "Animals.Types.Wolf.Gray",
+}
+
+
+def achar_save():
+    """O saveslot_N.sav mais recente (o que o jogo está usando)."""
+    base = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "SaveGames")
+    arqs = [a for a in glob.glob(os.path.join(base, "*", "saveslot_*.sav"))
+            if re.search(r"saveslot_\d+\.sav$", a, re.I)]
+    return max(arqs, key=os.path.getmtime) if arqs else None
+
+
+def descomprimir(d):
+    """Junta os blocos zlib do pacote (formato do Unreal: tag, tamanho do bloco, compressor, tamanhos, blocos)."""
+    p = d.find(TAG)
+    out = bytearray()
+    while p != -1 and p + 8 <= len(d) and d[p:p + 4] == TAG:
+        novo = d[p + 4:p + 8] == b"\x22\x22\x22\x22"   # UE5: tem o byte do compressor
+        p += 16                       # tag (8) + tamanho do bloco (8)
+        if novo:
+            p += 1
+        _csz, usz = struct.unpack_from("<QQ", d, p)
+        p += 16
+        tot, tams = 0, []
+        while tot < usz:
+            c, u = struct.unpack_from("<QQ", d, p)
+            p += 16
+            tams.append(c)
+            tot += u
+        for c in tams:
+            out += zlib.decompress(d[p:p + c])
+            p += c
+    return bytes(out)
+
+
+def _blocos_ecosim(raw):
+    """[(reserva, bloco)] de cada EcoSimData."""
+    saida = []
+    for m in re.finditer(rb"EcoSimData\x00", raw):
+        i = m.start()
+        lv = raw.rfind(b"/Maps/", max(0, i - 300), i)
+        if lv < 0:
+            continue
+        fim = raw.index(b"\x00", lv)
+        reserva = raw[lv:fim].decode("latin1").rsplit(".", 1)[-1]
+        j = raw.find(b"ByteProperty\x00", i, i + 80)
+        if j < 0:
+            continue
+        j += 13 + 4                         # sem parâmetros de tipo
+        n, = struct.unpack_from("<I", raw, j + 5)   # tamanho (4) + flags (1) + quantidade (4)
+        saida.append((reserva, raw[j + 9:j + 9 + n]))
+    return saida
+
+
+def _ler_bloco(b):
+    ini = b.find(b"\x41\x02\x28\x00Hunter\x00")
+    if ini < 0:
+        return None
+    p, especies = ini, []
+    while b[p:p + 4] == b"\x41\x02\x28\x00":
+        especies.append(b[p + 4:p + 36].split(b"\0")[0].decode("latin1"))
+        p += 40
+    animais, bandos = [], {}
+    while p + 4 <= len(b):
+        t, tam = b[p], b[p + 2] | b[p + 3] << 8
+        if t < 0x40 or tam < 4 or p + tam > len(b):
+            break
+        x = b[p + 4:p + tam]
+        if t == 0x43 and len(x) >= 51:
+            sp = struct.unpack_from("<I", x, 4)[0]
+            nome = especies[sp] if sp < len(especies) else "?"
+            pai, mae = struct.unpack_from("<ii", x, 21)
+            animais.append({
+                "id": struct.unpack_from("<I", x, 0)[0], "eco": nome, "especie": ESPECIES.get(nome, nome),
+                "sexo": x[8], "idade_dias": struct.unpack_from("<I", x, 9)[0],
+                "potencial": round(struct.unpack_from("<f", x, 17)[0], 4),
+                "pai": pai if pai >= 0 else None, "mae": mae if mae >= 0 else None,
+                "bando": struct.unpack_from("<i", x, 29)[0]})
+        elif t == 0x42 and len(x) >= 12:
+            idx, sp = struct.unpack_from("<II", x, 4)
+            bandos[idx] = especies[sp] if sp < len(especies) else "?"
+        p += tam
+    return animais, bandos
+
+
+def _cosmeticos(raw):
+    """{reserva: {id: {"chifre": q, "lendario": bool}}} do AnimalsCosmeticsSaveSlotChunk."""
+    c0 = raw.find(b"AnimalsCosmeticsSaveSlotChunk")
+    if c0 < 0:
+        return {}
+    mundos = [(m.start(), m.group(1).decode("latin1"))
+              for m in re.finditer(rb"([A-Za-z0-9_]+)\x00\x05\x00\x00\x00Data\x00", raw[c0:c0 + 40_000_000])]
+    mundos = [(c0 + s, n) for s, n in mundos if n not in ("None",)]
+    if not mundos:
+        return {}
+    fim_total = raw.find(b"SaveSlotChunk\x00", mundos[-1][0] + 100)
+    fim_total = len(raw) if fim_total < 0 else fim_total
+    saida = {}
+    for k, (ini, nome) in enumerate(mundos):
+        fim = mundos[k + 1][0] if k + 1 < len(mundos) else fim_total
+        dd = saida.setdefault(nome, {})
+        for m in re.finditer(rb"CreatureId\x00", raw[ini:fim]):
+            i = ini + m.start()
+            j = raw.find(b"IntProperty\x00", i, i + 40)
+            if j < 0:
+                continue
+            cid, = struct.unpack_from("<i", raw, j + 12 + 9)
+            seg = raw[i:i + 900]
+            h = seg.find(b"HeadgearQuality\x00")
+            q = None
+            if h >= 0:
+                f = seg.find(b"FloatProperty\x00", h)
+                if f >= 0:
+                    q = round(struct.unpack_from("<f", seg, f + 14 + 9)[0], 3)
+            lend = seg.find(b"ELegendaryType::")
+            ln = seg[lend + 16:lend + 40].split(b"\0")[0].decode("latin1") if lend >= 0 else "None"
+            dd[cid] = {"chifre": q, "lendario": ln not in ("None", "")}
+    return saida
+
+
+def ler(caminho=None):
+    """{reserva: {"animais": {id: {...}}, "bandos": {idx: eco}, "mtime": t}} ou {} se não deu."""
+    caminho = caminho or achar_save()
+    if not caminho or not os.path.exists(caminho):
+        return {}
+    mt = os.path.getmtime(caminho)
+    with open(caminho, "rb") as f:
+        raw = descomprimir(f.read())
+    cos = _cosmeticos(raw)
+    saida = {}
+    for reserva, bloco in _blocos_ecosim(raw):
+        r = _ler_bloco(bloco)
+        if not r:
+            continue
+        animais, bandos = r
+        cm = cos.get(reserva) or {}
+        dic = {}
+        for a in animais:
+            extra = cm.get(a["id"])
+            if extra:
+                a.update(extra)
+            dic[a["id"]] = a
+        saida[reserva] = {"animais": dic, "bandos": bandos, "mtime": mt, "arquivo": caminho}
+    return saida
+
+
+# ------------------------------------------------------------------ resumo para o painel e as missões
+def faixa(idade_dias, maior=None):
+    """Faixa relativa à espécie (cada espécie envelhece num ritmo): jovem < 35% da idade de referência, velho > 85%."""
+    if not maior:
+        return "adulto"
+    r = (idade_dias or 0) / maior
+    return "jovem" if r < 0.35 else ("velho" if r > 0.85 else "adulto")
+
+
+def _maiores(pop):
+    """Idade de referência por espécie: o 95º percentil (um ancião isolado não puxa todo mundo para "jovem")."""
+    if pop.get("_maior"):
+        return pop["_maior"]
+    por = {}
+    for a in pop["animais"].values():
+        por.setdefault(a["especie"], []).append(a["idade_dias"] or 0)
+    pop["_maior"] = {e: sorted(v)[int(0.95 * (len(v) - 1))] or 1 for e, v in por.items()}
+    return pop["_maior"]
+
+
+def resumo(pop, nome_especie=None, grupo_de=None):
+    """Por espécie: total, machos, fêmeas, faixas de idade, potencial, bandos, lendários e os melhores."""
+    if not pop:
+        return None
+    por, maior = {}, _maiores(pop)
+    for a in pop["animais"].values():
+        e = por.setdefault(a["especie"], {"especie": a["especie"], "total": 0, "machos": 0, "femeas": 0,
+                                          "jovem": 0, "adulto": 0, "velho": 0, "pot": [], "bandos": set(),
+                                          "lendarios": 0, "top": []})
+        e["total"] += 1
+        e["machos" if a["sexo"] == 0 else "femeas"] += 1
+        e[faixa(a["idade_dias"], maior.get(a["especie"]))] += 1
+        e["pot"].append(a["potencial"])
+        e["bandos"].add(a["bando"])
+        e["lendarios"] += 1 if a.get("lendario") else 0
+        if a["sexo"] == 0:
+            e["top"].append(a)
+    linhas = []
+    for e in por.values():
+        pot = e.pop("pot")
+        e["bandos"] = len(e["bandos"])
+        e["pot_medio"] = round(sum(pot) / len(pot), 3) if pot else None
+        e["pot_max"] = round(max(pot), 3) if pot else None
+        e["bons"] = sum(1 for v in pot if v >= 0.6)
+        top = sorted(e.pop("top"), key=lambda a: -a["potencial"])[:3]
+        e["melhores"] = [{"id": a["id"], "potencial": a["potencial"], "idade_anos": round(a["idade_dias"] / 365, 1),
+                          "chifre": a.get("chifre")} for a in top]
+        e["razao_sexo"] = round(e["machos"] / e["femeas"], 2) if e["femeas"] else None
+        if nome_especie:
+            e["especie_nome"] = nome_especie(e["especie"])
+        if grupo_de:
+            e["grupo"] = grupo_de(e["especie"])
+        linhas.append(e)
+    linhas.sort(key=lambda e: -e["total"])
+    return {"total": len(pop["animais"]), "bandos": sum(e["bandos"] for e in linhas), "especies": linhas, "lido_em": pop["mtime"]}
+
+
+def bando_de(pop, id_, especie=None):
+    """Os animais do mesmo bando de `id_` (lista) ou None. `especie` confere que é o mesmo bicho."""
+    if not pop:
+        return None
+    a = pop["animais"].get(int(id_)) if str(id_).isdigit() else None
+    if not a or (especie and a["especie"] != especie):
+        return None
+    if "_bandos" not in pop:
+        idx = {}
+        for b in pop["animais"].values():
+            idx.setdefault((b["especie"], b["bando"]), []).append(b)
+        pop["_bandos"] = idx
+    return pop["_bandos"].get((a["especie"], a["bando"]))
+
+
+def etiqueta(pop, id_, potencial=None, especie=None):
+    """abater/proteger pelo bando de verdade (do save): o macho de menor potencial sai, o de maior fica."""
+    membros = bando_de(pop, id_, especie)
+    if not membros:
+        return None
+    eu = pop["animais"][int(id_)]
+    if eu["sexo"] != 0:
+        return None
+    maior = _maiores(pop).get(eu["especie"])
+    machos = [b for b in membros if b["sexo"] == 0 and faixa(b["idade_dias"], maior) != "jovem"]
+    if len(machos) < 2:
+        return None
+    pot = potencial if isinstance(potencial, (int, float)) else eu["potencial"]
+    outros = [b["potencial"] for b in machos if b["id"] != eu["id"]]
+    if not outros:
+        return None
+    if pot <= min(outros) and max(outros) - pot >= 0.05:
+        return {"papel": "abater", "motivo": f"o pior de {len(machos)} machos do bando (censo)", "fonte": "censo"}
+    if pot >= max(outros) and pot - min(outros) >= 0.05:
+        return {"papel": "proteger", "motivo": f"o melhor de {len(machos)} machos do bando (censo)", "fonte": "censo"}
+    return None

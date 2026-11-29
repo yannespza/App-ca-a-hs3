@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29i",
+  "titulo": "Censo da reserva: todos os animais, direto do save",
+  "itens": [
+   "Novo no Manejo: o censo da reserva. O app lê no save do jogo todos os animais vivos (espécie, sexo, idade, potencial e bando), inclusive os que você nunca viu. Só lê o arquivo, fora do jogo: não tem risco de travar.",
+   "O censo atualiza sozinho sempre que o jogo salva (ao dormir, passar o dia ou sair da reserva).",
+   "ABATER e PROTEGER na ficha agora comparam o animal com todos os machos do bando de verdade, não só com os que você marcou.",
+   "Guarda-florestal: novos contratos tirados do censo (controle de população quando sobram machos, melhorar a genética de espécies fracas e pressão de predadores)."
+  ]
+ },
+ {
   "id": "2026-11-29h",
   "titulo": "Ajustes da ficha no jogo e do teleporte",
   "itens": [

@@ -456,3 +456,11 @@ body.noite .ficha-manejo.abater { color: #f0a58c; } body.noite .ficha-manejo.pro
 .mj-rel .mj-ruim { color: #b4442a; } .mj-rel .mj-bonus { font-weight: 700; }
 body.noite .mj-cota, body.noite .mj-rel { background: var(--papel); color: var(--tinta); }
 .mj-saude-pin { color: #fff6e0; font: 700 12px/20px var(--corpo); text-align: center; border: 2px solid #1b120b; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; }
+
+/* censo da reserva (save do jogo) */
+.tabela-rola { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mj-censo td small { opacity: .7; }
+.mj-censo td, .mj-censo th { white-space: nowrap; }
+.mj-censo td:first-child { white-space: normal; min-width: 9em; }
+@media (max-width: 600px) { .mj-censo td, .mj-censo th { padding-left: 4px; padding-right: 4px; font-size: .92em; } }
+.mj-lend { color: #c9962b; }

@@ -411,6 +411,8 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if m.get("grupo") and evento.get("grupo") != m["grupo"]:
         return False
+    if c.get("especie") and evento.get("especie") != c["especie"]:
+        return False
     if c.get("variedade") and evento.get("grupo") in set(m.get("grupos_feitos") or []):
         return False
     d = evento.get("distancia_m") or 0
@@ -823,3 +825,53 @@ def controle_predadores(sd_fraco, nivel=0):
               "vendedor": "NPC.Vendor.Ranger",
               "local": {"x": sd_fraco["x"], "y": sd_fraco["y"], "z": 0, "nome": f"Bando de {nome} (~800 m)", "raio_m": 800}})
     return m
+
+
+def contratos_censo(censo, nivel=0):
+    """Contratos do Guarda-florestal tirados do censo da reserva (o save do jogo: todos os animais, não só os vistos).
+    - excesso de machos numa espécie -> abater machos dela;
+    - espécie com potencial médio baixo -> abater machos fracos dela;
+    - muitos predadores para a caça -> abater o predador mais numeroso."""
+    if not censo or not censo.get("especies"):
+        return []
+    saida = []
+    linhas = [e for e in censo["especies"] if e.get("grupo") and e["total"] >= 8]
+    for e in linhas:
+        nome = (e.get("especie_nome") or "animal").lower()
+        if e["grupo"] in AVES:
+            continue
+        if e.get("razao_sexo") and e["razao_sexo"] >= 0.9 and e["machos"] >= 8 and e["grupo"] not in PREDADORES:
+            meta = 2 if nivel < 3 else 3
+            x = _base(f"Controle de população: {nome}"[:60],
+                      f"Fechei o censo da reserva: {nome} tem {e['machos']} machos para {e['femeas']} fêmeas. "
+                      f"Macho demais briga e não deixa o bando crescer. Tire alguns pra mim.",
+                      f"Abata {meta} machos de {nome} (confira no binóculo).",
+                      meta, 700 + 250 * meta + 100 * nivel)
+            x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"sexo": "macho", "especie": e["especie"]},
+                      "vendedor": "NPC.Vendor.Ranger", "censo": True})
+            saida.append(x)
+        if e.get("pot_medio") is not None and e["pot_medio"] < 0.42 and e["machos"] >= 6 and e["grupo"] not in PREDADORES:
+            teto = 0.40
+            x = _base(f"Melhorar a genética: {nome}"[:60],
+                      f"O censo mostrou que o potencial médio de {nome} está em {int(e['pot_medio'] * 100)}%. "
+                      f"Tire os machos fracos e deixe os bons cobrirem as fêmeas.",
+                      f"Abata 2 machos de {nome} com potencial de {int(teto * 100)}% ou menos (confira no binóculo).",
+                      2, 1100 + 150 * nivel)
+            x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"sexo": "macho", "especie": e["especie"], "genetica_max": teto},
+                      "vendedor": "NPC.Vendor.Ranger", "censo": True})
+            saida.append(x)
+    pred = [e for e in censo["especies"] if e.get("grupo") in PREDADORES]
+    caca = sum(e["total"] for e in censo["especies"] if e.get("grupo") not in PREDADORES and e.get("grupo") not in AVES)
+    npred = sum(e["total"] for e in pred)
+    if pred and caca and npred / caca >= 0.12:
+        e = max(pred, key=lambda e: e["total"])
+        nome = (e.get("especie_nome") or "predador").lower()
+        meta = 2
+        x = _base(f"Pressão de predadores: {nome}"[:60],
+                  f"Pelo censo, são {npred} predadores para {caca} animais de caça, e {e['total']} deles são de {nome}. "
+                  f"Está pesado pros bandos. Diminua essa pressão.",
+                  f"Abata {meta} exemplares de {nome}.", meta, 1000 + 300 * meta + 150 * nivel)
+        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"especie": e["especie"]},
+                  "vendedor": "NPC.Vendor.Ranger", "censo": True})
+        saida.append(x)
+    return saida

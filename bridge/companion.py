@@ -44,6 +44,7 @@ import instalador
 import missoes
 import manejo
 import mapa
+import populacao
 
 
 # ------------------------------------------------------------------ caminhos
@@ -1265,6 +1266,11 @@ class Companion:
                     fracos = [b for b in sd if b["cor"] == "vermelho" and b.get("grupo") not in missoes.PREDADORES]
                     if fracos and any(g in missoes.PREDADORES for g in grupos) and random.random() < 0.3:
                         extra.append(missoes.controle_predadores(fracos[0], cap.get("nivel") or 0))
+                    # censo do save: excesso de machos, genética fraca, pressão de predadores
+                    cs = [x for x in missoes.contratos_censo(self.censo(), cap.get("nivel") or 0)
+                          if x["grupo"] in grupos and x["titulo"] not in ativos]
+                    if cs and random.random() < 0.35:
+                        extra.append(random.choice(cs))
                     for m in extra:
                         if m and m["titulo"] not in ativos and novas:
                             novas[random.randrange(len(novas))] = m
@@ -1518,6 +1524,51 @@ class Companion:
                   and a.get("especie") and recente(a, "dia_jogo")][-500:]
             return {"avistamentos": av, "abates": ab, "dia": dia}
 
+    # ------------------------------------------------------------ censo do save (todos os animais da reserva)
+    def pop_aqui(self, nivel=None):
+        """O censo da reserva atual (ou de `nivel`), lido do save do jogo. None se ainda não leu."""
+        nv = nivel or self.nivel()
+        return (getattr(self, "populacao", None) or {}).get(nv) if nv else None
+
+    def vigiar_populacao(self):
+        """Relê o save quando o jogo grava (só leitura, fora do jogo). Roda numa thread: leva ~1 s."""
+        if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
+            return
+        self._pop_visto = time.time()
+        try:
+            arq = populacao.achar_save()
+            mt = os.path.getmtime(arq) if arq else None
+        except Exception:
+            return
+        if not arq or (arq, mt) == getattr(self, "_pop_chave", None):
+            return
+        self._pop_lendo = True
+
+        def ler():
+            try:
+                t = time.time()
+                r = populacao.ler(arq)
+                with self.lock:
+                    self.populacao = r
+                    self._pop_chave = (arq, mt)
+                    self._mb_cache = None
+                partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
+                print(f"censo: {partes} ({time.time() - t:.1f} s)")
+            except Exception as e:
+                print("censo:", e)
+                self._pop_chave = (arq, mt)     # não tenta de novo o mesmo arquivo
+            finally:
+                self._pop_lendo = False
+        threading.Thread(target=ler, daemon=True).start()
+
+    def censo(self, nivel=None):
+        pop = self.pop_aqui(nivel)
+        if not pop:
+            return None
+        r = populacao.resumo(pop, nome_especie, lambda t: grupo_de(t)[0])
+        r["reserva"] = nivel or self.nivel()
+        return r
+
     def manejo_bandos(self):
         """Bandos desta reserva (pelos animais marcados), etiquetas abater/proteger e saúde. Cache de 5 s."""
         c = getattr(self, "_mb_cache", None)
@@ -1592,6 +1643,11 @@ class Companion:
             tags = {c["tag"] for c in p["cacar_hoje"]} or None
             p["agora"] = self.proximos_movimentos(tags) or self.proximos_movimentos()
             p["saude"] = self.manejo_bandos()["saude"] if nv == self.nivel() else []
+            try:
+                p["censo"] = self.censo(nv)
+            except Exception as e:
+                print("censo painel:", e)
+                p["censo"] = None
             dj = self.dados.get("dia_jogo", 0)
             ano = (self.dados.get("ano_manejo") or {}).get(nv) or {"numero": 1, "inicio": dj, "fim": dj + manejo.ANO_DIAS - 1}
             avist = [a for a in self.dados.get("avistamentos") or [] if a.get("reserva") == nv]
@@ -1808,7 +1864,8 @@ class Companion:
             a["ao_vivo"], a["minutos"] = True, 0
             try:
                 mb = self.manejo_bandos()
-                tag = mb["etiquetas"].get(id_)
+                # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
+                tag = populacao.etiqueta(self.pop_aqui(), id_, a.get("potencial"), esp) or mb["etiquetas"].get(id_)
                 if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
                     dia = self.dados.get("dia_jogo", 0)
                     machos = {}
@@ -2888,6 +2945,7 @@ class Companion:
                     print("desafio:", e)
             self.vigiar_mortos()
             self.vigiar_contratos_jogo()
+            self.vigiar_populacao()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -3006,9 +3064,17 @@ class Companion:
                 tags_m = self.manejo_bandos()["etiquetas"]
             except Exception:
                 tags_m = {}
+            pop = self.pop_aqui()
             for item in rastreados:
-                if tags_m.get(str(item.get("id"))):
-                    item["manejo"] = tags_m[str(item.get("id"))]
+                tg = None
+                if pop:
+                    try:
+                        tg = populacao.etiqueta(pop, item.get("id"), item.get("potencial"), item.get("especie"))
+                    except Exception:
+                        tg = None
+                tg = tg or tags_m.get(str(item.get("id")))
+                if tg:
+                    item["manejo"] = tg
                 a = alv.get(str(item.get("id")))
                 if a:
                     item["alvejado"] = self.situacao_alvejado(a, abatidos_ids)

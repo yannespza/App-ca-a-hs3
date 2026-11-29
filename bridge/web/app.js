@@ -1664,6 +1664,7 @@ async function renderManejo() {
         <li><b>Bolinhas claras tracejadas</b>: zonas da espécie que você ainda não descobriu. <b>Calor azul/rosa</b>: onde você viu machos/fêmeas. <b>Ponto laranja</b>: abates.</li>
         <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
       </ul></details>
+    ${censoHtml(d.censo)}
     ${manejoBandosHtml(d)}
     <h3>Índice de sustentabilidade</h3>${indice}
     <div class="mj-card-acoes"><button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button><small>Imagem pronta para divulgar, salva na pasta Divulgacao do app.</small></div>
@@ -1843,6 +1844,20 @@ function renderFeitos(l) {
 }
 
 // ---- Manejo: saúde dos bandos, ano de manejo (cotas, nota, relatório) e notas dos abates
+function censoHtml(c) {
+  if (!c) return `<h3>Censo da reserva</h3><p class="vazio">O app lê todos os animais da reserva no save do jogo. Aparece quando o jogo salvar (ao dormir, passar o dia ou sair da reserva).</p>`;
+  const hora = new Date(c.lido_em * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="lendários">${e.lendarios}★</b>` : ""}</td>
+      <td>${e.total}</td><td>${e.machos}♂ ${e.femeas}♀</td><td>${e.jovem} · ${e.adulto} · ${e.velho}</td>
+      <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small></td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
+  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>
+    <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovem · adulto · velho</th>
+      <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários.
+      Aves e bichos pequenos que o jogo cria na hora não entram. A idade é comparada dentro de cada espécie. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
+}
+
 function manejoBandosHtml(d) {
   const sd = d.saude || [], ano = d.ano || {}, cotas = d.cotas || [], rel = d.relatorios || [], notas = d.notas || [];
   const seta = t => t === "subindo" ? "▲ subindo" : t === "caindo" ? "▼ caindo" : t === "estável" ? "■ estável" : "sem histórico";
