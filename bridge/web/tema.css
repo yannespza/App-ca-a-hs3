@@ -495,3 +495,6 @@ body.noite .mj-trof-i { border-color: rgba(255,255,255,.15); }
 .mj-selo-censo div { display: flex; gap: 8px; align-items: baseline; }
 .mj-selo-censo .ok b { color: #3f7a2a; } .mj-selo-censo .nao b { color: #a4421f; }
 body.noite .mj-selo-censo .ok b { color: #9fd07f; } body.noite .mj-selo-censo .nao b { color: #f0a58c; }
+
+.mj-bando { margin: 4px 0 4px 8px; border: 0 !important; padding: 2px 0 !important; }
+.mj-bando summary { font-size: .95em; }

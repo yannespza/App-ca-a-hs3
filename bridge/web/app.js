@@ -1880,7 +1880,13 @@ function censoExtraHtml(x) {
         <span>${e.abater.length ? `<b class="mj-down">${e.abater.length} macho${e.abater.length === 1 ? "" : "s"} para abater</b>` : "nenhum macho para abater"}</span></summary>
       ${e.abater.length ? `<ul>${e.abater.map(t => `<li>Bando ${t.bando}: abater o macho de ${pc(t.pot)} <small>(pior de ${t.n} machos adultos; o binóculo mostra PROCURADO)</small></li>`).join("")}</ul>` : ""}
       <p class="item-sub">Melhores bandos: ${e.melhores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ") || "–"}
-      ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p></details>`).join("")}</div>
+      ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p>
+      ${(e.lista || []).map(b => `<details class="mj-bando"><summary>Bando ${b.bando} · ${b.n} animais · nota ${b.nota} · potencial médio ${pc(b.pot)}</summary>
+        <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Nº</th><th>Sexo</th><th>Idade</th><th>Potencial</th><th>Chifre</th><th>Mãe · pai</th><th></th></tr></thead><tbody>
+        ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " 👑" : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${m.faixa}</td><td>${pc(m.pot)}</td>
+          <td>${m.chifre != null ? pc(m.chifre) : "–"}</td><td>${m.mae || "–"} · ${m.pai || "–"}</td>
+          <td>${e.abater.some(t => t.id === m.id) ? `<b class="mj-down">PROCURADO</b>` : e.proteger.some(t => t.id === m.id) ? `<b class="mj-up">PROTEGER</b>` : ""}</td></tr>`).join("")}
+        </tbody></table></div></details>`).join("")}</details>`).join("")}</div>
     <p class="item-sub">Em cada bando com 2 ou mais machos adultos, o pior sai (se estiver 5 pontos abaixo do melhor) e o melhor fica. A ficha do binóculo mostra ABATER/PROTEGER nesses animais.
       Nota do bando (0–100): potencial médio (40), 1 macho para 2 fêmeas (30) e mistura de idades (30).</p>`
     : `<p class="vazio">Sem bandos com machos para comparar.</p>`;

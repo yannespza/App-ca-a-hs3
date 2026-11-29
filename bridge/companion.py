@@ -1335,6 +1335,10 @@ class Companion:
                 if len(self.por_status("ativa")) >= self.cfg["missoes_ativas"]:
                     return {"ok": False, "erro": f"Você já tem {self.cfg['missoes_ativas']} contratos ativos. Abandone um antes."}
                 m["status"], m["aceita_em"] = "ativa", time.time()
+                if m.get("censo") and not m.get("local"):
+                    loc = self.zona_provavel(m)
+                    if loc:
+                        m["local"] = loc
                 if m.get("local"):
                     self._pino(m["local"], m["titulo"], m["id"])
             elif acao == "recusar" and m["status"] == "oferta":
@@ -1620,6 +1624,16 @@ class Companion:
             if ev:
                 mortes = sum(1 for e in ev if e["tipo"] == "morte")
                 print(f"censo {res}: {mortes} mortes, {len(ev) - mortes} novos")
+                if res == self.nivel():
+                    nat = sum(1 for e in ev if e["tipo"] == "morte" and e.get("causa") != "abate")
+                    seus = mortes - nat
+                    partes = [f"{nat} morte{'s' if nat != 1 else ''} natura{'is' if nat != 1 else 'l'}"]
+                    if seus:
+                        partes.append(f"{seus} abate{'s' if seus != 1 else ''} seu{'s' if seus != 1 else ''}")
+                    if len(ev) - mortes:
+                        partes.append(f"{len(ev) - mortes} novo{'s' if len(ev) - mortes != 1 else ''}")
+                    self.aviso_censo = {"ts": time.time(), "texto": ", ".join(partes)}
+                    self._hud_mj = None
             # o ano de manejo começa com a população do censo (base das cotas)
             ano = (self.dados.get("ano_manejo") or {}).get(res)
             if ano and not ano.get("censo_ini"):
@@ -1665,6 +1679,56 @@ class Companion:
             self.fatores_censo = {t: {"licenca": v[0], "carne": v[1], "motivo": v[2], "especie_nome": nome_especie(t)} for t, v in fs.items()}
         except Exception as e:
             print("fatores censo:", e)
+
+    def zona_provavel(self, m):
+        """Onde procurar o alvo de um contrato do censo: a última marcação de alguém do mesmo bando;
+        se ninguém do bando foi marcado, a zona da espécie mais perto de você."""
+        c = m.get("cond") or {}
+        esp = c.get("especie") or c.get("sem_abate")
+        if not esp or c.get("sem_abate"):
+            return None
+        nv = self.nivel()
+        pop = self.pop_aqui(nv)
+        ids = set()
+        if pop and c.get("alvo_id") is not None:
+            ids = {b["id"] for b in (populacao.bando_de(pop, c["alvo_id"], esp) or [])}
+        elif pop and c.get("lendario"):
+            for a in pop["animais"].values():
+                if a["especie"] == esp and a.get("lendario"):
+                    ids |= {b["id"] for b in (populacao.bando_de(pop, a["id"], esp) or [])}
+        vistos = [x for x in self.dados.get("avistamentos") or []
+                  if x.get("reserva") == nv and x.get("pos") and x.get("id") in ids]
+        if vistos:
+            p = max(vistos, key=lambda x: x.get("ts") or 0)["pos"]
+            return {"x": p["x"], "y": p["y"], "z": p.get("z", 0), "rotulo": "onde o bando foi visto"}
+        eu = (self.estado or {}).get("pos")
+        zs = [z for z in self.zonas() if z.get("especie") == esp]
+        if not zs:
+            return None
+        z = min(zs, key=lambda z: (distancia_m(eu, {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0)}) or 0) if eu else 0)
+        return {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0), "rotulo": "zona da espécie mais perto"}
+
+    def crescimento(self, a, id_):
+        """Genética do mesmo animal em marcações de dias diferentes: quanto cresceu e se já chegou ao potencial."""
+        try:
+            nv = self.nivel()
+            vs = [x for x in self.dados.get("avistamentos") or []
+                  if str(x.get("id")) == str(id_) and x.get("reserva") == nv and isinstance(x.get("genetica"), (int, float))]
+            g, pot = a.get("genetica"), a.get("potencial")
+            if not isinstance(g, (int, float)):
+                return a
+            r = {}
+            if vs:
+                v0 = min(vs, key=lambda x: (x.get("dia") or 0, x.get("ts") or 0))
+                if (self.dados.get("dia_jogo", 0) - (v0.get("dia") or 0)) >= 1 and g - v0["genetica"] >= 0.005:
+                    r.update(antes=v0["genetica"], dia=v0.get("dia"), agora=g)
+            if isinstance(pot, (int, float)) and pot > 0 and g >= pot - 0.01:
+                r["auge"] = True
+            if r:
+                a["crescimento"] = r
+        except Exception as e:
+            print("crescimento:", e)
+        return a
 
     def enriquecer_censo(self, a, id_, esp):
         """Ficha: bando, linhagem, "já visto", PROCURADO e DEFESO (pelo censo)."""
@@ -1929,7 +1993,7 @@ class Companion:
         return {"ok": True}
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
@@ -2086,6 +2150,7 @@ class Companion:
                 if tag:
                     a["manejo"] = tag
                 self.enriquecer_censo(a, id_, esp)
+                self.crescimento(a, id_)
                 alv = self.alvejados().get(id_)
                 if alv:
                     abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
@@ -3102,6 +3167,40 @@ class Companion:
         limpo = lambda t: str(t).replace("\t", " ").replace("\n", " ").replace("\r", " ")
         return "O\t" + limpo(texto) + "\t" + progresso + "\t" + ("1" if feito else "0")
 
+    def linhas_hud_manejo(self):
+        """Até 3 linhas de manejo na caixa de objetivos do jogo: defesos, a cota da espécie que você está caçando
+        e o aviso do último censo (por 20 s). Cache de 10 s."""
+        c = getattr(self, "_hud_mj", None)
+        if c and time.time() - c[0] < 10:
+            return c[1]
+        limpo = lambda t: str(t).replace("\t", " ").replace("\n", " ")
+        nv, dia = self.nivel(), self.dados.get("dia_jogo", 0)
+        out = []
+        aviso = getattr(self, "aviso_censo", None)
+        if aviso and time.time() - aviso["ts"] < 20:
+            out.append("O\t" + limpo(f"Censo: {aviso['texto']}") + "\t\t0")
+        for t, d in ((self.dados.get("defeso") or {}).get(nv) or {}).items():
+            if d["ate"] >= dia:
+                out.append("O\t" + limpo(f"Manejo: <Target>{(nome_especie(t) or '').lower()}</> em defeso até o dia {d['ate']}") + "\t\t0")
+        # espécie em foco: a última marcada nos últimos 20 minutos
+        foco = None
+        marc = [m for m in (self.dados.get("marcados") or {}).values() if m.get("especie") and time.time() - (m.get("ts") or 0) < 1200]
+        if marc:
+            foco = max(marc, key=lambda m: m.get("ts") or 0)["especie"]
+        if foco:
+            ano = (self.dados.get("ano_manejo") or {}).get(nv) or {"inicio": dia, "fim": dia + manejo.ANO_DIAS - 1}
+            abs_ = [a for a in self.dados.get("abates") or [] if a.get("reserva") == nv]
+            abs_ano = [a for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]]
+            avist = [a for a in self.dados.get("avistamentos") or [] if a.get("reserva") == nv]
+            cot = next((x for x in self.cotas_mistas(self.pop_aqui(nv), ano.get("censo_ini"), abs_ano, avist, abs_, ano["inicio"], ano["fim"])
+                        if x["tag"] == foco), None)
+            if cot and cot["cota"]:
+                out.append("O\t" + limpo(f"Manejo: cota de <Target>{(cot['nome'] or '').lower()}</> no ano") + "\t"
+                           + f"<Progress>{min(cot['feitos'], cot['cota'])}</> / {cot['cota']}" + "\t0")
+        out = out[:3]
+        self._hud_mj = (time.time(), out)
+        return out
+
     def escrever_hud(self):
         linhas = ["T\tContratos do Velho Earl"]
         if self.cfg.get("contratos_no_jogo", True) and time.time() > getattr(self, "hud_oculto_ate", 0):
@@ -3113,6 +3212,11 @@ class Companion:
                 recente = m["status"] == "concluida" or (m["status"] == "paga" and agora - (m.get("pago_em") or 0) < 5)
                 if m["status"] == "ativa" or recente:
                     linhas.append(self.texto_hud(m))
+        if self.cfg.get("manejo_no_jogo", True) and self.em_reserva():
+            try:
+                linhas += self.linhas_hud_manejo()
+            except Exception as e:
+                print("hud manejo:", e)
         txt = "\n".join(linhas) + "\n"
         if txt != getattr(self, "_hud_txt", None):
             try:
@@ -3289,6 +3393,7 @@ class Companion:
                     item["manejo"] = tg
                 if pop:
                     self.enriquecer_censo(item, item.get("id"), item.get("especie"))
+                self.crescimento(item, item.get("id"))
                 a = alv.get(str(item.get("id")))
                 if a:
                     item["alvejado"] = self.situacao_alvejado(a, abatidos_ids)
@@ -3355,6 +3460,7 @@ class Companion:
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
                            "card_no_jogo": self.cfg.get("card_no_jogo", False),
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
+                           "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

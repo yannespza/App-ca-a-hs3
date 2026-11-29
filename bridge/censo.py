@@ -222,6 +222,15 @@ def nota_bando(membros, maior):
     return int(round(min(100, pot * 40 / 0.7 if pot < 0.7 else 40) + sexo + idade))
 
 
+def membro(a, pop, maior):
+    mae = pop["animais"].get(a["mae"]) if a.get("mae") is not None else None
+    pai = pop["animais"].get(a["pai"]) if a.get("pai") is not None else None
+    return {"id": a["id"], "sexo": a["sexo"], "faixa": populacao.faixa(a["idade_dias"], maior), "pot": a["potencial"],
+            "chifre": a.get("chifre"), "lendario": bool(a.get("lendario")),
+            "mae": None if a.get("mae") is None else ("viva" if mae else "morta"),
+            "pai": None if a.get("pai") is None else ("vivo" if pai else "morto")}
+
+
 def plano(pop, nome):
     """Por espécie: bandos, o macho a abater (o pior, se 5 pontos abaixo do melhor) e o a proteger (o melhor)."""
     if not pop:
@@ -242,6 +251,11 @@ def plano(pop, nome):
     saida = []
     for e in por.values():
         e["notas"].sort(key=lambda x: -x["nota"])
+        # ficha completa de cada bando (para abrir no painel)
+        e["lista"] = sorted(({"bando": x["bando"], "nota": x["nota"], "n": x["n"], "pot": x["pot"],
+                              "membros": [membro(m_, pop, maior.get(e["especie"])) for m_ in sorted(_bandos(pop)[(e["especie"], x["bando"])],
+                                                                                       key=lambda m_: (m_["sexo"], -m_["potencial"]))]}
+                             for x in e["notas"]), key=lambda x: x["bando"])
         e["nota_media"] = int(round(sum(x["nota"] for x in e["notas"]) / len(e["notas"]))) if e["notas"] else None
         e["melhores"], e["piores"] = e["notas"][:3], e["notas"][-3:][::-1] if len(e["notas"]) > 3 else []
         del e["notas"]

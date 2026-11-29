@@ -227,6 +227,14 @@ def desenhar(a, pasta_web):
                 txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {h['dia']})" if h.get("dia") is not None else "")
                 w = d.textlength(txt, font=corpo(11.5))
                 elementos.append((lambda yy=y, t=txt, w=w: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
+        cr = a.get("crescimento") or {}
+        if cr.get("antes") is not None:
+            txt_c = f"{_pct(cr['antes'])}" + (f" (dia {cr['dia']})" if cr.get("dia") is not None else "") + f" → {_pct(cr['agora'])}"
+            elementos.append((lambda yy=y, t=txt_c: linha("Genética antes", t, yy), 0, 0)); y += _s(27)
+        if cr.get("auge"):
+            txt_a = "No auge: a genética já chegou ao potencial"
+            w_a = d.textlength(txt_a, font=corpo(11.5))
+            elementos.append((lambda yy=y, t=txt_a, w=w_a: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
         cz = a.get("censo") or {}
         if cz:
             pc_ = lambda v: _pct(v) if v is not None else ""

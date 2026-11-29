@@ -59,6 +59,8 @@ function fichaAnimal(a) {
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
       return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
+    ${a.crescimento && a.crescimento.antes != null ? `<div class="ficha-lin"><span>Genética antes</span><b>${pct(a.crescimento.antes)}${a.crescimento.dia != null ? ` (dia ${a.crescimento.dia})` : ""} → ${pct(a.crescimento.agora)}</b></div>` : ""}
+    ${a.crescimento && a.crescimento.auge ? `<div class="ficha-peso-ant">No auge: a genética já chegou ao potencial</div>` : ""}
     ${censoFichaHtml(a.censo)}
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}

@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29l",
+  "titulo": "Bando completo, crescimento e manejo dentro do jogo",
+  "itens": [
+   "Plano de abate: abra cada bando para ver todos os animais (sexo, idade, potencial, chifre, mãe e pai) e quem é PROCURADO ou PROTEGER.",
+   "Ficha: se você já marcou o mesmo animal em outro dia, mostra quanto a genética cresceu (\"Genética antes: 55% (dia 3) → 61%\") e avisa quando ele chegou ao auge (genética = potencial).",
+   "No jogo, na caixa de objetivos (junto dos contratos do Earl): a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva. Dá para desligar em Ajustes.",
+   "Contratos do censo (procurado, lendário, recuperação) põem o pino no lugar onde alguém do bando foi visto por último; se ninguém do bando foi visto, na zona da espécie mais perto de você."
+  ]
+ },
+ {
   "id": "2026-11-29k",
   "titulo": "Censo na ficha, procurados, defeso e preços pela população",
   "itens": [
