@@ -1761,48 +1761,86 @@ class Companion:
     def pedir_card(self, id_):
         if not self.card_no_jogo_ligado():
             return
+        try:     # tira a ficha velha deste animal: o jogo mostra a moldura até a nova ficar pronta
+            os.remove(os.path.join(self.caminho("cards"), f"card_{id_}.png"))
+        except OSError:
+            pass
         threading.Thread(target=self.desenhar_card, args=(str(id_),), daemon=True).start()
 
     def desenhar_card(self, id_):
-        """Tira um 'print' da ficha (a mesma do mapa) com o Edge sem janela e salva em cards\\card_<id>.png (fundo transparente)."""
+        """Foto da ficha (a mesma do mapa) em cards\\card_<id>.png, fundo transparente. Usa um Edge sem janela
+        que fica aberto (fotografo.py): ~0,2 s por ficha depois da primeira."""
         exe = navegador_exe()
         if not exe or not re.fullmatch(r"\w+", id_):
             return
         pasta = self.caminho("cards")
         os.makedirs(pasta, exist_ok=True)
-        tmp = os.path.join(pasta, f"_tmp_{id_}.png")
-        final = os.path.join(pasta, f"card_{id_}.png")
-        url = f"http://127.0.0.1:{self.cfg['porta']}/cartao?id={id_}"
-        try:
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-            subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
-                            f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card')}", "--force-device-scale-factor=1",
-                            "--window-size=900,1000", "--default-background-color=00000000", "--virtual-time-budget=1200",
-                            f"--screenshot={tmp}", url], env=env, timeout=20, capture_output=True,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            if not os.path.isfile(tmp):
-                return
+        if id_ == "carregando":
+            animal = {"carregando": True}
+        else:
             try:
-                from PIL import Image
-                with Image.open(tmp) as img:
-                    img = img.convert("RGBA")
-                    caixa = img.getchannel("A").getbbox()
-                    if caixa:
-                        img = img.crop(caixa)
-                    img.save(final)
-                os.remove(tmp)
-            except ImportError:
-                os.replace(tmp, final)
-            # guarda só os 12 mais novos
-            velhos = sorted((e for e in os.scandir(pasta) if e.name.startswith("card_") and e.name != "card_carregando.png"),
+                animal = next((a for a in self.snapshot().get("rastreados") or [] if str(a.get("id")) == id_), None)
+            except Exception:
+                animal = None
+            if not animal:
+                return
+        if not getattr(self, "fotografo", None):
+            import fotografo
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+            self.fotografo = fotografo.Fotografo(exe, os.path.join(BASE_DIR, "perfil_card"),
+                                                 f"http://127.0.0.1:{self.cfg['porta']}", env)
+        t0 = time.time()
+        destino = os.path.join(pasta, f"card_{id_}.png")
+        ok = False
+        if getattr(self, "_fotografo_falhas", 0) < 3:
+            ok = self.fotografo.foto(animal, destino)
+            self._fotografo_falhas = 0 if ok else getattr(self, "_fotografo_falhas", 0) + 1
+        if not ok:
+            ok = self.desenhar_card_unico(exe, id_, destino)      # plano B: um Edge por ficha (mais lento)
+        if ok:
+            print(f"ficha {id_} desenhada em {time.time() - t0:.2f} s")
+        # guarda só as 12 mais novas (e apaga sobras de versões antigas)
+        try:
+            velhos = sorted((e for e in os.scandir(pasta) if e.name.startswith(("card_", "_tmp_")) and e.name != "card_carregando.png"),
                             key=lambda e: e.stat().st_mtime)
-            for e in velhos[:-12]:
+            for e in velhos[:-12] + [e for e in velhos if e.name.startswith("_tmp_")]:
                 try:
                     os.remove(e.path)
                 except OSError:
                     pass
+        except OSError:
+            pass
+
+    def desenhar_card_unico(self, exe, id_, destino):
+        """Plano B: abre um Edge só para esta ficha, tira o print da página e recorta o fundo transparente."""
+        tmp = destino + f".{os.getpid()}.shot.png"
+        try:
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+            subprocess.run([exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio", "--no-first-run",
+                            "--no-proxy-server", f"--user-data-dir={os.path.join(BASE_DIR, 'perfil_card_b')}",
+                            "--force-device-scale-factor=1", "--window-size=900,1100", "--default-background-color=00000000",
+                            "--virtual-time-budget=1500", f"--screenshot={tmp}",
+                            f"http://127.0.0.1:{self.cfg['porta']}/cartao?id={id_}"],
+                           env=env, timeout=25, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if not os.path.isfile(tmp):
+                return False
+            from PIL import Image
+            with Image.open(tmp) as img:
+                img = img.convert("RGBA")
+                caixa = img.getchannel("A").getbbox()
+                if caixa:
+                    img = img.crop(caixa)
+                img.save(destino + ".tmp", "PNG")
+            os.replace(destino + ".tmp", destino)
+            return True
         except Exception as e:
-            print("card no jogo:", e)
+            print("ficha (plano B):", e)
+            return False
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
     def html_cartao(self, id_):
         """Página com só a ficha do animal (a mesma função do mapa: ficha.js), para o Edge fotografar."""
@@ -3453,6 +3491,8 @@ def main():
         abrir_janela(url)
         return
     APP = Companion()
+    import atexit
+    atexit.register(lambda: getattr(APP, "fotografo", None) and APP.fotografo.fechar())   # não deixa o Edge da ficha aberto
     limpar_antigos(APP.cfg.get("pasta_mod"))
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:
