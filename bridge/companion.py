@@ -85,6 +85,8 @@ REPO = "yannespza/App-ca-a-hs3"
 
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
 DADOS_PATH = os.path.join(BASE_DIR, "dados_hs3.json")
+CENSO_PATH = os.path.join(BASE_DIR, "censo_hs3.json")   # histórico do censo: arquivo próprio, gravado só quando muda
+CENSO_SUJO = [False]
 
 CONFIG_PADRAO = {
     "pasta_mod": "",          # achada sozinha (ou escolhida na tela Instalação do app)
@@ -207,6 +209,14 @@ def carregar_json(path, padrao):
 
 
 def salvar_json(path, dados):
+    if path == DADOS_PATH and isinstance(dados, dict):
+        # o censo (fotos, eventos, último save) fica em censo_hs3.json: o arquivo principal é regravado
+        # a cada animal marcado e ficaria ~1 MB maior; o do censo só muda quando o jogo salva
+        cz = dados.get("censo")
+        if CENSO_SUJO[0] or not cz:
+            salvar_json(CENSO_PATH, cz or {})
+            CENSO_SUJO[0] = False
+        dados = {k: v for k, v in dados.items() if k != "censo"}
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=1)
@@ -596,6 +606,10 @@ class Companion:
         self.estado_lido_em = 0
         self.dados = carregar_json(DADOS_PATH, {})
         d = self.dados
+        if "censo" in d:              # versão anterior guardava o censo aqui: passa para o arquivo próprio
+            CENSO_SUJO[0] = True
+        else:
+            d["censo"] = carregar_json(CENSO_PATH, {})
         self._completar_dados(d)
         # missões da versão antiga continuam valendo como ativas
         for m in d["missoes"]:
@@ -1652,6 +1666,7 @@ class Companion:
             except Exception as e:
                 print("censo defeso/selo:", e)
         self.atualizar_fatores()
+        CENSO_SUJO[0] = True
         self.salvar_pendente = True
 
     def _resumo_censo(self, res, pop):
@@ -1709,12 +1724,25 @@ class Companion:
         z = min(zs, key=lambda z: (distancia_m(eu, {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0)}) or 0) if eu else 0)
         return {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0), "rotulo": "zona da espécie mais perto"}
 
+    def avist_do(self, id_, nv=None):
+        """Avistamentos de um animal na reserva (índice por id, refeito só quando a lista muda:
+        a tela pede a ficha de ~40 animais por segundo e a lista tem até 4.000 avistamentos)."""
+        av = self.dados.get("avistamentos") or []
+        nv = nv or self.nivel()
+        chave = (id(av), len(av), av[-1].get("ts") if av else None, nv)
+        if getattr(self, "_idx_av", (None,))[0] != chave:
+            idx = {}
+            for x in av:
+                if x.get("reserva") == nv:
+                    idx.setdefault(str(x.get("id")), []).append(x)
+            self._idx_av = (chave, idx)
+        return self._idx_av[1].get(str(id_), [])
+
     def crescimento(self, a, id_):
         """Genética do mesmo animal em marcações de dias diferentes: quanto cresceu e se já chegou ao potencial."""
         try:
             nv = self.nivel()
-            vs = [x for x in self.dados.get("avistamentos") or []
-                  if str(x.get("id")) == str(id_) and x.get("reserva") == nv and isinstance(x.get("genetica"), (int, float))]
+            vs = [x for x in self.avist_do(id_, nv) if isinstance(x.get("genetica"), (int, float))]
             g, pot = a.get("genetica"), a.get("potencial")
             if not isinstance(g, (int, float)):
                 return a
@@ -1737,7 +1765,7 @@ class Companion:
         if not pop:
             return a
         try:
-            info = censo.info_animal(pop, id_, esp, [x for x in self.dados.get("avistamentos") or [] if x.get("reserva") == self.nivel()])
+            info = censo.info_animal(pop, id_, esp, self.avist_do(id_))
             if info:
                 a["censo"] = info
             df = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), esp, self.dados.get("dia_jogo", 0))

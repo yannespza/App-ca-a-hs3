@@ -124,14 +124,29 @@ def _ler_bloco(b):
     return animais, bandos
 
 
+_CID = re.compile(rb"CreatureId\x00")
+
+
 def _cosmeticos(raw):
     """{reserva: {id: {"chifre": q, "lendario": bool}}} do AnimalsCosmeticsSaveSlotChunk."""
     c0 = raw.find(b"AnimalsCosmeticsSaveSlotChunk")
     if c0 < 0:
         return {}
-    mundos = [(m.start(), m.group(1).decode("latin1"))
-              for m in re.finditer(rb"([A-Za-z0-9_]+)\x00\x05\x00\x00\x00Data\x00", raw[c0:c0 + 40_000_000])]
-    mundos = [(c0 + s, n) for s, n in mundos if n not in ("None",)]
+    # nomes dos mundos: procura o literal "\x00\x05\x00\x00\x00Data\x00" e volta até o começo do nome
+    # (sem regex com retrocesso e sem copiar o arquivo: era ~1 s, agora ~0,1 s)
+    mundos, marca, k = [], b"\x00\x05\x00\x00\x00Data\x00", c0
+    limite = min(len(raw), c0 + 40_000_000)
+    while True:
+        k = raw.find(marca, k, limite)
+        if k < 0:
+            break
+        s = k
+        while s > c0 and (48 <= raw[s - 1] <= 57 or 65 <= raw[s - 1] <= 90 or 97 <= raw[s - 1] <= 122 or raw[s - 1] == 95):
+            s -= 1
+        nome = raw[s:k].decode("latin1")
+        if nome and nome != "None":
+            mundos.append((s, nome))
+        k += len(marca)
     if not mundos:
         return {}
     fim_total = raw.find(b"SaveSlotChunk\x00", mundos[-1][0] + 100)
@@ -140,8 +155,8 @@ def _cosmeticos(raw):
     for k, (ini, nome) in enumerate(mundos):
         fim = mundos[k + 1][0] if k + 1 < len(mundos) else fim_total
         dd = saida.setdefault(nome, {})
-        for m in re.finditer(rb"CreatureId\x00", raw[ini:fim]):
-            i = ini + m.start()
+        for m in _CID.finditer(raw, ini, fim):
+            i = m.start()          # com pos/endpos, start() já é a posição no arquivo todo
             j = raw.find(b"IntProperty\x00", i, i + 40)
             if j < 0:
                 continue

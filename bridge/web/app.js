@@ -1649,6 +1649,9 @@ async function renderManejo() {
       <span>${z.abates} abates perto · descansa até o dia ${z.livre_no_dia}</span>
       <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: z.x, y: z.y, txt: "Zona cansada: deixe descansar" })})'>Ver no mapa</button></div>`).join("")}</div>
     <p class="item-sub">Zona com 2 abates ou mais a até 300 m em 2 dias do jogo. Caçar longe delas rende o contrato "Rodízio de área".</p>` : "";
+  // a tela é refeita quando chega dado novo: guarda o que estava aberto (bandos, explicações) e a rolagem
+  const abertos = new Set([...p.querySelectorAll("details[open] > summary")].map(s => s.textContent.trim().slice(0, 80)));
+  const rolagem = p.scrollTop;
   p.innerHTML = `<header class="pag-topo"><h2>Manejo · ${esc(NOME_RESERVA(d.reserva))}</h2>
       <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${d.dia} do jogo pelo contador do app. Nada aqui mexe no jogo.</p></header>
     ${agora}
@@ -1681,6 +1684,8 @@ async function renderManejo() {
     <h3>Espécies (${d.especies.length})</h3>
     <p class="item-sub">${d.totais.avistados} animais diferentes avistados e ${d.totais.abates} abates nesta reserva. A procura do açougue sobe com os dias sem abater a espécie e muda o valor dos contratos do Açougueiro.</p>
     <div class="mj-lista">${esp || `<p class="vazio">Use o binóculo para começar o censo.</p>`}</div>`;
+  if (abertos.size) p.querySelectorAll("details > summary").forEach(s => { if (abertos.has(s.textContent.trim().slice(0, 80))) s.parentElement.open = true; });
+  p.scrollTop = rolagem;
 }
 
 function irPara(aba) { const b = document.querySelector(`#abas button[data-aba="${aba}"]`); if (b) b.click(); }

@@ -7,7 +7,6 @@ assinatura (dedupe dos automáticos, 1 por dia), dados (jsonb), status, resposta
 import builtins
 import hashlib
 import json
-import os
 import platform
 import secrets
 import sys
