@@ -72,7 +72,7 @@ function desenharKit() {
   const suas = kit.armas.filter(a => a.tem).length;
   caixa.innerHTML = `<section class="kit-painel">
     <header class="kit-topo"><div><h3>Montar a caçada ${ajuda("kit")}</h3>${status}</div>
-      <button class="mo-principal" ${pode ? "" : "disabled"} onclick="kitAuto()"><span class="mo-principal-ico">★</span>
+      <button class="mo-principal kit-montar" ${pode ? "" : "disabled"} onclick="kitAuto()" title="Arma, munição, chamador e isca de uma vez"><span class="mo-principal-ico">★</span>
         <span><b>Montar para esta espécie</b><small>arma, munição, chamador e isca de uma vez</small></span></button></header>
     ${faixa}
     <div class="kit-colunas">

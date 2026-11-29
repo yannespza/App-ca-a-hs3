@@ -131,8 +131,7 @@ input, select, textarea { background: #fbf6e6 !important; color: var(--tinta) !i
 .rep-sec { font: 700 18px var(--cond); text-transform: uppercase; letter-spacing: 1px; margin: 6px 0 2px; }
 
 /* ---------- layout vertical (só PC) ---------- */
-body.vertical .palco { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr); }
-body.vertical .lado { min-height: 0; }
+body.vertical .palco { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 
 /* ---------- celular ---------- */
 @media (max-width: 820px) {
@@ -343,3 +342,82 @@ body.noite button.aces { color: #ff9a66 !important; border-color: #ff9a66 !impor
   .topo-acoes .rot-longo { display: none; }
 }
 @media (max-width: 820px) { .lic-item { flex-wrap: wrap; row-gap: 0; } .lic-item span { flex-basis: 100%; padding-left: 26px; font-size: 11.5px; } }
+
+/* sala de troféus: apagar foto */
+.sala-i { position: relative; }
+.sala-apagar { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--tinta);
+  background: var(--papel); color: var(--tinta); font: 700 14px var(--corpo); cursor: pointer; opacity: .85; }
+.sala-apagar:hover { background: #b24125; color: var(--papel); opacity: 1; }
+
+/* Earl como aba: monitor em pé (vertical), telas estreitas e celular. Nada embaixo do mapa. */
+.so-earl { display: none !important; }
+body.vertical .so-earl { display: flex !important; }
+body.vertical .lado { display: none; }
+body.vertical[data-aba="contratos"] .mapa-papel { display: none; }
+body.vertical[data-aba="contratos"] .lado { display: flex; min-height: 0; overflow-y: auto; }
+@media (max-width: 1000px) {
+  .so-earl { display: flex !important; }
+  .lado { display: none; }
+  body[data-aba="contratos"] .mapa-papel { display: none; }
+  body[data-aba="contratos"] .lado { display: flex; max-height: none; overflow-y: auto; }
+}
+
+/* Diário: botão "Montar para esta espécie" compacto no monitor em pé e no celular */
+.kit-topo > div { min-width: 0; }
+@media (max-width: 1000px) {
+  .kit-topo .kit-montar { width: auto !important; max-width: 100%; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
+  .kit-topo .kit-montar b { font-size: 14px; white-space: nowrap; }
+  .kit-topo .kit-montar small { display: none; }
+  .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24px; font-size: 13px; }
+}
+body.vertical .kit-topo .kit-montar { width: auto !important; max-width: 100%; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
+body.vertical .kit-topo .kit-montar b { font-size: 14px; white-space: nowrap; }
+body.vertical .kit-topo .kit-montar small { display: none; }
+body.vertical .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24px; font-size: 13px; }
+
+/* Caçadas: abas e histórico de abates */
+.cac-abas { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.cac-abas button { font: 700 14px var(--cond); text-transform: uppercase; letter-spacing: .8px; padding: 6px 14px; border: 2px solid var(--tinta);
+  border-radius: 6px; background: var(--papel); color: var(--tinta); cursor: pointer; }
+.cac-abas button.ativo { background: var(--tinta); color: var(--papel); }
+.hist-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.hist-filtros select, .hist-filtros input { padding: 6px 8px; border: 2px solid var(--tinta); border-radius: 6px; background: var(--papel); color: var(--tinta); font: 14px var(--corpo); min-width: 0; }
+.hist-filtros input { flex: 1 1 180px; }
+.hist-n { font-size: 13px; opacity: .8; }
+.hist-lista { display: grid; gap: 6px; }
+.hist-i { border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel); }
+.hist-i summary { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.hist-i summary::-webkit-details-marker { display: none; }
+.hist-i summary svg { width: 34px; height: 34px; flex: none; }
+.hist-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hist-nome small, .hist-quando small { font-size: 12px; opacity: .8; }
+.hist-quando { text-align: right; font-size: 13px; display: flex; flex-direction: column; }
+.hist-det { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; padding: 4px 14px 12px; border-top: 1px dotted var(--tinta-2); }
+.hist-det div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--tinta-2); padding: 4px 0; font-size: 13.5px; }
+.hist-det div span { opacity: .75; }
+.hist-det button { grid-column: 1 / -1; justify-self: start; margin-top: 6px; }
+.hist-mais { margin-top: 10px; }
+body.noite .hist-i, body.noite .hist-filtros select, body.noite .hist-filtros input, body.noite .cac-abas button { background: var(--papel); color: var(--tinta); }
+body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel); }
+
+/* Earl: contratos concluídos */
+.feito { border-bottom: 1px dotted var(--tinta-2); padding: 8px 2px; }
+.feito-t { display: flex; gap: 8px; align-items: baseline; }
+.feito-v { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-top: 4px; font-size: 13.5px; padding-left: 2px; }
+.feito-din { font: 700 17px var(--cond); color: var(--musgo, #4d6b2f); }
+.feito-v small { flex-basis: 100%; opacity: .75; font-size: 12px; }
+.segmentos { display: flex; flex-wrap: wrap; row-gap: 3px; }
+.mo-mapa-esp { display: block; margin-top: 2px; } .mo-mapa-esp b { font-weight: 700; }
+
+/* manejo: trilhas com setas e paradas numeradas */
+.mj-seta { font-size: 15px; line-height: 16px; text-align: center; text-shadow: 0 0 2px #1b120b, 0 0 3px #1b120b; }
+.mj-parada { width: 20px; height: 20px; border-radius: 50%; background: #fff6e0; border: 2.5px solid; color: #1b120b; font: 700 11px/15px var(--corpo);
+  text-align: center; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.mj-parada small { position: absolute; left: 50%; top: 19px; transform: translateX(-50%); background: #1b120b; color: #fff6e0; font: 700 9.5px/1.4 var(--corpo);
+  padding: 0 3px; border-radius: 3px; white-space: nowrap; }
+.mj-trilhas { border: 2px solid var(--tinta); border-radius: 8px; padding: 8px 12px; margin: 10px 0; background: var(--papel); }
+.mj-trilhas summary { cursor: pointer; font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .8px; }
+.mj-trilhas ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.hist-i summary > .sil-img, .hist-i summary > svg { width: 38px !important; height: 30px !important; flex: 0 0 38px; display: block; }
+.hist-quando { flex: none; white-space: nowrap; }
+.hist-nome b { line-height: 1.2; }

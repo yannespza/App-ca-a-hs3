@@ -81,7 +81,7 @@ async function carregarManejoMapa() {
   const esp = new Map();
   manejoZonas.forEach(z => z.especie && esp.set(z.especie, z.especie_nome || z.especie));
   (manejoPontos.avistamentos || []).forEach(a => esp.set(a.especie, a.nome));
-  const ops = `<option value="">Todas as espécies</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
+  const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([t, n]) => `<option value="${esc(t)}" ${t === atual ? "selected" : ""}>${esc(n)}</option>`).join("");
   if (sel.innerHTML !== ops) sel.innerHTML = ops;
   const chave = zt + pt + sel.value;
@@ -100,17 +100,29 @@ function desenharManejo() {
   for (const lista of Object.values(bandos)) {
     const cor = corEspecie(lista[0].especie);
     const pts = lista.map(z => toLL(z));
-    if (pts.length >= 3) L.polygon(hull(pts), { color: cor, weight: 1, fillColor: cor, fillOpacity: 0.08, interactive: false }).addTo(grupoManejo);
-    // ordem do dia: pelas horas em que você viu o bando em cada zona; sem horas, comer → beber → descansar
-    const ordem = ["Eating", "Drinking", "Sleeping", "Roaming"];
-    const horaMedia = z => (z.horas && z.horas.length) ? z.horas.reduce((t, h) => t + h, 0) / z.horas.length : null;
-    const comHora = lista.filter(z => horaMedia(z) != null).length;
-    const porHora = comHora >= 2;
-    const ord = lista.slice().sort((a, b) => porHora && horaMedia(a) != null && horaMedia(b) != null ? horaMedia(a) - horaMedia(b) : ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo));
-    const rota = ord.map(z => toLL(z));
-    if (rota.length >= 2) L.polyline(rota.length >= 3 ? [...rota, rota[0]] : rota, { color: cor, weight: 3, dashArray: "8 6", opacity: 0.9 })
-      .bindTooltip(`${porHora ? "Trilha pelos horários que você viu" : "Corredor provável"} · ${esc(lista[0].especie_nome || "")}: ${ord.map(z => (NOME_TIPO[z.tipo] || z.tipo) + (porHora && horaMedia(z) != null ? " " + Math.round(horaMedia(z)) + "h" : "")).join(" → ")}`, { sticky: true })
+    if (pts.length >= 3) L.polygon(hull(pts), { color: cor, weight: 1, fillColor: cor, fillOpacity: 0.08, interactive: false })
       .addTo(grupoManejo);
+    // trilha só com uma espécie escolhida: com todas, as linhas de vários bandos se cruzam e viram rabisco
+    if (!filtro || lista.length < 2) continue;
+    const horaMedia = z => (z.horas && z.horas.length) ? z.horas.reduce((t, h) => t + h, 0) / z.horas.length : null;
+    const porHora = lista.filter(z => horaMedia(z) != null).length >= 2;
+    const ord = porHora ? ordemPorHora(lista, horaMedia) : ordemSemCruzar(lista);
+    const rota = ord.map(z => L.latLng(toLL(z)));
+    const txt = `${porHora ? "Trilha pelos horários em que você viu o bando" : "Caminho provável entre as zonas (sem horários ainda)"} · ${esc(lista[0].especie_nome || "")}: `
+      + ord.map((z, i) => `${i + 1}. ${NOME_TIPO[z.tipo] || z.tipo}${porHora && horaMedia(z) != null ? " " + Math.round(horaMedia(z)) + "h" : ""}`).join(" → ");
+    L.polyline(rota, { color: "#1b120b", weight: 6, opacity: 0.35, interactive: false }).addTo(grupoManejo);   // contorno: lê em qualquer fundo
+    L.polyline(rota, { color: cor, weight: 3, dashArray: porHora ? null : "8 7", opacity: 0.95 }).bindTooltip(txt, { sticky: true }).addTo(grupoManejo);
+    // setas no meio de cada trecho (sentido do caminho) e o número de cada parada
+    for (let i = 0; i < rota.length - 1; i++) {
+      const p1 = mapa.latLngToLayerPoint(rota[i]), p2 = mapa.latLngToLayerPoint(rota[i + 1]);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      const meio = L.latLng((rota[i].lat + rota[i + 1].lat) / 2, (rota[i].lng + rota[i + 1].lng) / 2);
+      L.marker(meio, { interactive: false, icon: L.divIcon({ className: "", iconSize: [16, 16], iconAnchor: [8, 8],
+        html: `<div class="mj-seta" style="transform:rotate(${ang}deg);color:${cor}">➤</div>` }) }).addTo(grupoManejo);
+    }
+    ord.forEach((z, i) => L.marker(toLL(z), { zIndexOffset: 500, icon: L.divIcon({ className: "", iconSize: [20, 20], iconAnchor: [10, 26],
+      html: `<div class="mj-parada" style="border-color:${cor}">${i + 1}${porHora && horaMedia(z) != null ? `<small>${Math.round(horaMedia(z))}h</small>` : ""}</div>` }) })
+      .bindTooltip(txt, { sticky: true }).addTo(grupoManejo));
   }
   // zonas ainda não descobertas (alvo de reconhecimento): só com uma espécie escolhida, senão vira poluição
   for (const z of manejoZonas) {
@@ -131,6 +143,28 @@ function desenharManejo() {
       .bindTooltip(`Abate: ${esc(a.nome || "")}${a.sexo ? " · " + esc(a.sexo) : ""}${a.dia != null ? " · dia " + a.dia : ""}`)
       .addTo(grupoManejo);
   }
+}
+// ordem das paradas de uma trilha
+function ordemPorHora(lista, horaMedia) {
+  const com = lista.filter(z => horaMedia(z) != null).sort((a, b) => horaMedia(a) - horaMedia(b));
+  return com;   // zonas sem horário ficam de fora da trilha (aparecem só como ícone)
+}
+function ordemSemCruzar(lista) {
+  // começa por uma zona de comer, vai sempre para a mais perto e depois desfaz cruzamentos (2-opt)
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const resto = lista.slice();
+  let atual = resto.find(z => z.tipo === "Eating") || resto[0];
+  const rota = [atual]; resto.splice(resto.indexOf(atual), 1);
+  while (resto.length) { resto.sort((a, b) => d(atual, a) - d(atual, b)); atual = resto.shift(); rota.push(atual); }
+  for (let melhorou = true, voltas = 0; melhorou && voltas < 20; voltas++) {
+    melhorou = false;
+    for (let i = 0; i < rota.length - 2; i++) for (let k = i + 2; k < rota.length - 1; k++) {
+      if (d(rota[i], rota[k]) + d(rota[i + 1], rota[k + 1]) < d(rota[i], rota[i + 1]) + d(rota[k], rota[k + 1]) - 1) {
+        rota.splice(i + 1, k - i, ...rota.slice(i + 1, k + 1).reverse()); melhorou = true;
+      }
+    }
+  }
+  return rota;
 }
 function popupZona(z, nome) {
   const horas = (z.horas || []);
@@ -390,7 +424,7 @@ function vigiarAvisos(d) {
   if (carcacaVista !== undefined && ts && ts !== carcacaVista) tocarAviso("carcaca");
   carcacaVista = ts;
   const fn = d.foto_nova;
-  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto do troféu salva (F9).", "ok"); }
+  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto enviada para a Sala de troféus.", "ok"); }
   fotoVista = fn ? fn.ts : null;
   const at = d.aviso_tecla;
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { tocarAviso("tecla"); moAviso(at.texto, "ok"); }
@@ -800,6 +834,7 @@ async function atualizar() {
   const ag = d.agentes || [];
   agentesDados = ag; earlDados = d.earl || null; agendaDados = d.agenda || [];
   renderReputacao();
+  renderFeitos(d.contratos_feitos || []);
   const total = ag.reduce((t, a) => t + a.valor, 0);
   $("p-rep").textContent = ag.length ? `${fmt(total)}` : "–";
   $("p-rep").title = ag.map(a => `${a.nome}: nível ${a.nivel} (${a.valor})`).join("\n");
@@ -871,6 +906,8 @@ async function atualizar() {
       <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`;
   renderSalaTrofeus();
+  const ultimoAb = (d.abates[0] || {}).ts || 0;
+  if (cacAbaAtual === "historico" && ultimoAb !== (histAbates[0] || {}).ts) carregarHistorico();
 }
 
 atualizar();
@@ -937,7 +974,7 @@ let agentesDados = [], earlDados = null;
 // ---- Reputação dentro do escritório do Earl (aba) e layout vertical do PC
 function abrirAgentes() {
   document.querySelector('.segmentos button[data-seg="reputacao"]')?.click();
-  if (window.innerWidth <= 820) document.querySelector('#abas button[data-aba="contratos"]')?.click();
+  if (earlEmAba()) document.querySelector('#abas button[data-aba="contratos"]')?.click();
 }
 function renderReputacao() {
   const el = $("reputacao-lista");
@@ -958,11 +995,13 @@ function alternarNoite(forcar) {
   const b = $("btn-noite"); if (b) b.innerHTML = v ? '☀<span class="rot-longo"> Dia</span>' : '☾<span class="rot-longo"> Noite</span>';
 }
 try { if (localStorage.getItem("hs3_noite") === "1") setTimeout(() => alternarNoite(true), 0); } catch {}
+const earlEmAba = () => window.innerWidth <= 1000 || document.body.classList.contains("vertical");
 function alternarVertical(forcar) {
   const v = forcar !== undefined ? forcar : !document.body.classList.contains("vertical");
   document.body.classList.toggle("vertical", v && window.innerWidth > 820);
   try { localStorage.setItem("hs3_vertical", v ? "1" : "0"); } catch {}
   const b = $("btn-vertical"); if (b) b.textContent = v ? "⇆ Horizontal" : "⇅ Vertical";
+  if (!earlEmAba() && abaAtual === "contratos") irPara("mapa");
   setTimeout(() => mapa.invalidateSize(), 80);
 }
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
@@ -1058,7 +1097,7 @@ async function renderArmario(forcar) {
         mun = ms.length ? `<div class="mo-municao mo-carrossel ${!m.serve ? "ruim" : ""}" onclick="event.stopPropagation()">
             <button class="mo-seta" ${ms.length > 1 ? "" : "disabled"} onclick="moMunPassar('${esc(it.id)}', ${ms.length}, -1, ${k})">◀</button>
             <div class="mo-mun-nome"><b>${m.serve ? "✔" : "✖"} ${esc(m.nome)}</b> <small class="mo-mun-n">${k + 1}/${ms.length}${m.atual ? " · carregada" : ""}</small>
-              <small class="mo-mun-esp">${esp.length ? "Serve para: " + esc(esp.join(", ")) : "Não serve para nenhum animal desta lista"}</small></div>
+              <small class="mo-mun-esp">${esp.length ? `Serve para:${(m.por_mapa || []).length ? m.por_mapa.map(g => `<span class="mo-mapa-esp"><b>${esc(g.reserva)}:</b> ${esc(g.especies.join(", "))}</span>`).join("") : " " + esc(esp.join(", "))}` : "Não serve para nenhum animal desta lista"}</small></div>
             <button class="mo-seta" ${ms.length > 1 ? "" : "disabled"} onclick="moMunPassar('${esc(it.id)}', ${ms.length}, 1, ${k})">▶</button></div>
             ${mudou ? `<button class="btn-papel verde mo-mun-ok" ${pode ? "" : "disabled"} onclick="event.stopPropagation();delete moMunSel['${esc(it.id)}'];moAcao({acao:'municao',arma:'${esc(it.id)}',municao:'${esc(m.id)}'})">Mandar ${esc(m.nome)} para o jogo</button>` : ""}`
           : `<div class="mo-aviso">Você não tem munição para esta arma</div>`;
@@ -1523,11 +1562,18 @@ async function renderSalaTrofeus() {
   const a = JSON.stringify(l);
   if (a === salaAssin) return;
   salaAssin = a;
-  $("sala-trofeus").innerHTML = l.length ? `<div class="sala">${l.map(t => `<figure class="sala-i">
-      ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu"></a>` : `<div class="sala-sem">sem print</div>`}
-      <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.total ? ` · ${t.total} no total` : ""}${t.manual ? " · sua foto (F9)" : " · foto automática"}</figcaption></figure>`).join("")}</div>
-      <p class="item-sub">Ao empalhar um animal, o app do PC tira um print automático. Aperte <b>F9</b> no jogo para tirar a sua (o app esconde os contratos dele da tela e fotografa uns 3 s depois): ela substitui a automática (até 15 min depois de empalhar; fora disso vira uma foto nova).</p>`
-    : `<p class="vazio">Quando você empalhar um animal no jogo, o app do PC tira um print e ele aparece aqui.</p>`;
+  const origem = t => t.origem === "modo_foto" ? "modo foto" : t.origem === "f9" || t.manual ? "F9" : "foto antiga";
+  $("sala-trofeus").innerHTML = (l.length ? `<div class="sala">${l.map(t => `<figure class="sala-i">
+      ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu"></a>` : `<div class="sala-sem">sem foto</div>`}
+      <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
+      <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
+    : `<p class="vazio">Nenhuma foto ainda.</p>`)
+    + `<p class="item-sub">Abra o <b>modo foto</b> do jogo (menu de pausa) e tire a foto: o app do PC acha a foto nova e coloca aqui sozinho. Vale no estande de troféus ou no campo, com o animal abatido. <b>F9</b> tira um print rápido da tela. Apagar aqui não apaga a foto original do jogo.</p>`;
+}
+async function apagarFoto(ts) {
+  if (!(await perguntar("Apagar esta foto da Sala de troféus?\n\nA foto original do jogo continua onde estava.", "Apagar foto"))) return;
+  const r = await post("/api/trofeus/apagar", { ts });
+  if (r.ok) { salaAssin = ""; renderSalaTrofeus(); } else moAviso("Não achei essa foto.", "erro");
 }
 // ---- cão no mapa (posição, estado e energia lidos do jogo)
 const ESTADO_CAO = { 1: "vindo", 2: "ganhando petisco", 3: "seguindo", 4: "junto", 5: "buscando a caça", 6: "indo ao ponto", 7: "seguindo", 8: "parado (fica)",
@@ -1634,6 +1680,17 @@ async function renderManejo() {
       <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${d.dia} do jogo pelo contador do app. Nada aqui mexe no jogo.</p></header>
     ${agora}
     ${agendaHtml()}
+    <details class="mj-trilhas"><summary>Como ler a camada Manejo do mapa</summary>
+      <ul>
+        <li><b>Mancha colorida</b>: o território de um bando, desenhado em volta das zonas dele que você já descobriu. Cada espécie tem uma cor.</li>
+        <li><b>Trilha</b> (só aparece quando você escolhe uma espécie no seletor ao lado de "Manejo"): liga as zonas do mesmo bando na ordem em que ele anda.
+          Os <b>números</b> são as paradas (1, 2, 3…) e as <b>setas</b> mostram o sentido.</li>
+        <li><b>Linha cheia</b> com hora embaixo do número: ordem pelos horários em que você viu o bando em cada zona. Ex.: 1 come às 6h, 2 bebe às 10h, 3 descansa às 14h.
+          Para isso, marque os animais com o binóculo dentro das zonas em horários diferentes.</li>
+        <li><b>Linha tracejada</b>: ainda não há horários; o app liga as zonas pelo caminho mais curto, começando numa de comer. É só um palpite.</li>
+        <li><b>Bolinhas claras tracejadas</b>: zonas da espécie que você ainda não descobriu. <b>Calor azul/rosa</b>: onde você viu machos/fêmeas. <b>Ponto laranja</b>: abates.</li>
+        <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
+      </ul></details>
     <h3>Índice de sustentabilidade</h3>${indice}
     <div class="mj-card-acoes"><button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button><small>Imagem pronta para divulgar, salva na pasta Divulgacao do app.</small></div>
     <h3>Plano de abate da semana</h3>${plano}
@@ -1735,4 +1792,79 @@ async function cardSemana() {
 for (const sel of ["#mapa", ".mapa-papel", ".palco", ".barra-mapa"]) {
   const el = document.querySelector(sel);
   if (el) el.addEventListener("scroll", () => { if (el.scrollLeft || el.scrollTop) { el.scrollLeft = 0; el.scrollTop = 0; } }, { passive: true });
+}
+// telas que deixam de ser estreitas: a aba do Earl some, volta para o mapa
+window.addEventListener("resize", () => { if (abaAtual === "contratos" && !earlEmAba()) irPara("mapa"); });
+
+// ---- Caçadas: Resumo | Histórico de abates (todos, com filtro)
+let cacAbaAtual = "resumo", histAbates = [], histVer = 60, histFiltro = { esp: "", res: "", txt: "" };
+function cacAba(a) {
+  cacAbaAtual = a;
+  document.querySelectorAll(".cac-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.cac === a));
+  $("cac-resumo").style.display = a === "resumo" ? "" : "none";
+  $("cac-historico").style.display = a === "historico" ? "" : "none";
+  if (a === "historico") carregarHistorico();
+}
+async function carregarHistorico() {
+  try { histAbates = await (await fetch("/api/abates")).json(); } catch { return; }
+  renderHistorico();
+}
+const num1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString().replace(".", ",");
+const nomeArma = a => (a || "").replace(/^.*:/, "").replace(/^ID_/, "").replace(/_C$/, "").replace(/_/g, " ");
+function renderHistorico() {
+  const el = $("cac-historico");
+  const especies = [...new Set(histAbates.map(a => a.especie_nome || a.grupo_nome).filter(Boolean))].sort();
+  const reservas = [...new Set(histAbates.map(a => a.reserva).filter(Boolean))];
+  const f = histFiltro, txt = f.txt.trim().toLowerCase();
+  const lista = histAbates.filter(a => (!f.esp || (a.especie_nome || a.grupo_nome) === f.esp) && (!f.res || a.reserva === f.res)
+    && (!txt || JSON.stringify([a.especie_nome, a.arma, a.municao, a.calibre, a.orgaos_nome, a.sexo_nome]).toLowerCase().includes(txt)));
+  const onde = a => ({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–");
+  const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div><span>${rot}</span><b>${v}</b></div>`;
+  const card = a => `<details class="hist-i">
+    <summary>${silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
+      <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
+      <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></summary>
+    <div class="hist-det">
+      ${linha("Reserva", a.reserva ? esc(nomeMapa(a.reserva)) : "")}
+      ${linha("Hora no jogo", a.hora_jogo != null ? `${String(Math.floor(a.hora_jogo)).padStart(2, "0")}:${String(Math.round((a.hora_jogo % 1) * 60)).padStart(2, "0")}` : "")}
+      ${linha("Peso", a.peso_kg ? num1(a.peso_kg) + " kg" : "")}
+      ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " ★ lendário" : "") : "")}
+      ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
+      ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
+      ${linha("Distância", a.distancia_m != null ? metros(a.distancia_m) : "")}
+      ${linha("Tiros", a.tiros)}
+      ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
+      ${linha("Tempo até morrer", a.segundos_ate_morte != null ? num1(a.segundos_ate_morte) + " s" : "")}
+      ${linha("Arma", a.arma ? esc(nomeArma(a.arma)) + (a.tem_luneta ? " com luneta" : "") : "")}
+      ${linha("Munição", a.municao ? esc(nomeArma(a.municao)) : "")}
+      ${linha("Calibre", a.calibre ? esc(a.calibre.replace(/^Inventory\.Ammo\./, "")) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
+      ${linha("De onde", onde(a))}
+      ${linha("Ação", a.acao_nome ? esc(a.acao_nome) : "")}
+      ${a.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.pos.x, y: a.pos.y, z: a.pos.z || 0 })})'>Ver no mapa</button>` : ""}
+    </div></details>`;
+  el.innerHTML = `<div class="hist-filtros">
+      <select onchange="histFiltro.esp=this.value;histVer=60;renderHistorico()"><option value="">Todas as espécies</option>${especies.map(e => `<option ${e === f.esp ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
+      <select onchange="histFiltro.res=this.value;histVer=60;renderHistorico()"><option value="">Todas as reservas</option>${reservas.map(r => `<option value="${esc(r)}" ${r === f.res ? "selected" : ""}>${esc(nomeMapa(r))}</option>`).join("")}</select>
+      <input placeholder="Buscar arma, órgão…" value="${esc(f.txt)}" oninput="histFiltro.txt=this.value;clearTimeout(window._ht);window._ht=setTimeout(renderHistorico,250)">
+      <span class="hist-n">${lista.length} de ${histAbates.length} abate${histAbates.length === 1 ? "" : "s"}</span></div>
+    ${lista.length ? `<div class="hist-lista">${lista.slice(0, histVer).map(card).join("")}</div>` : `<p class="vazio">Nenhum abate com esse filtro.</p>`}
+    ${lista.length > histVer ? `<button class="btn-papel hist-mais" onclick="histVer+=60;renderHistorico()">Mostrar mais (${lista.length - histVer})</button>` : ""}`;
+  const i = el.querySelector(".hist-filtros input");
+  if (i && txt) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+
+// ---- Earl: últimos contratos concluídos (do app e do jogo)
+let feitosAssin = "";
+function renderFeitos(l) {
+  const a = JSON.stringify(l); if (a === feitosAssin) return; feitosAssin = a;
+  const el = $("feitos-lista"); if (!el) return;
+  el.innerHTML = l.length ? l.map(c => `<div class="feito">
+      <div class="feito-t"><span class="mo-origem ${c.do_jogo ? "jogo" : "earl"}">${c.do_jogo ? "JOGO" : "EARL"}</span><b>${esc(c.titulo || "Contrato")}</b></div>
+      <div class="feito-v">
+        <span class="feito-din">${c.creditos != null ? "$" + fmt(c.creditos) : "$ ?"}</span>
+        <span>${c.reputacao != null ? "+" + fmt(c.reputacao) + " pts" : "pts ?"}</span>
+        <span>para <b>${esc(c.vendedor || "?")}</b></span>
+        <small>${[quando(c.ts), c.reserva ? nomeMapa(c.reserva) : "", c.pendente ? "pagamento a caminho" : ""].filter(Boolean).map(esc).join(" · ")}</small>
+      </div></div>`).join("")
+    : `<p class="vazio">Nenhum contrato concluído ainda. Os do jogo passam a contar a partir desta versão.</p>`;
 }

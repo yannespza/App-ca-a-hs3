@@ -767,7 +767,8 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
         opcoes.sort(key=lambda m: (not m["serve"], -len(m.get("cobre") or []), m["nome"]))
         a["municoes"] = [{"id": m["id"], "nome": m["nome"], "serve": m["serve"], "atual": m["id"] == a.get("municao_atual"),
                           "cobre": m.get("cobre") or [],
-                          "especies": especies_da_carga(m.get("calibre"), calibres, nome_especie)} for m in opcoes]
+                          "especies": especies_da_carga(m.get("calibre"), calibres, nome_especie),
+                          "por_mapa": especies_por_mapa(m.get("calibre"), calibres, nome_especie, dados.get("animais"))} for m in opcoes]
         # o que esta arma consegue cobrir com a munição que você tem
         a["cobre"] = sorted(set().union(*(set(m["cobre"]) for m in a["municoes"]))) if a["municoes"] else []
         a["acessorios"] = acessorios_da_arma(por_id.get(a["id"]) or {}, municao_atual.get(a["id"]), acessorios_seus, req, por_id, acessorios_venda)
@@ -1071,6 +1072,26 @@ def especies_da_carga(carga, calibres, nome_especie):
     nomes = {nome_especie(l.get("animal")) for l in calibres if not (l.get("animal") or "").endswith(".Hub")
              and carga_serve(l, carga)}
     return sorted(n for n in nomes if n)
+
+
+def especies_por_mapa(carga, calibres, nome_especie, animais):
+    """As mesmas espécies de especies_da_carga, separadas por reserva: [{"reserva": "Colorado", "especies": [...]}]."""
+    if not carga:
+        return []
+    mapas_de = {a.get("tag"): a.get("mapas") or [] for a in animais or []}
+    grupos = {}
+    for l in calibres:
+        tag = l.get("animal") or ""
+        if tag.endswith(".Hub") or not carga_serve(l, carga):
+            continue
+        nome = nome_especie(tag)
+        if not nome:
+            continue
+        mapas = mapas_de.get(tag) or next((v for k, v in mapas_de.items() if _casa_tag(k, tag)), [])
+        reservas = sorted({nome_mapa(m) for m in mapas} - {"Rancho"}) or ["Outras"]
+        for r in reservas:
+            grupos.setdefault(r, set()).add(nome)
+    return [{"reserva": r, "especies": sorted(grupos[r])} for r in sorted(grupos, key=lambda r: (r == "Outras", r))]
 
 
 def kit_especie(dados, calibres, equip, lida, tag, nome_especie, lic_mod=None, lic_todas=None):

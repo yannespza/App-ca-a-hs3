@@ -1034,10 +1034,7 @@ class Companion:
                 return avaliar_missoes(d, {"tipo": "carcaca_recolhida", "id": id_, "ts": time.time()}, self.reserva())
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
-            # Sala de troféus: animal novo num estande. O print sai 2 s depois (a câmera do estande mostra o animal)
-            reg = {"ts": time.time(), "total": ev.get("total"), "por_nivel": ev.get("por_nivel"), "dia": d.get("dia_jogo")}
-            d.setdefault("trofeus", []).append(reg)
-            threading.Timer(2.0, self.print_trofeu, args=(reg,)).start()
+            # sem foto automática: as fotos da Sala de troféus vêm do modo foto do jogo (ou do F9)
             return []
         elif tipo == "tecla":
             pos = (self.estado or {}).get("pos") or {}
@@ -1057,13 +1054,9 @@ class Companion:
                 self.aviso_tecla = {"ts": time.time(), "texto": "F7: lugar marcado no mapa do app."}
             return []
         elif tipo == "foto_trofeu":
-            # F9 no jogo: foto escolhida por você. Vai para o troféu empalhado nos últimos 15 min (no lugar da automática);
-            # sem troféu recente, vira uma foto nova na sala
-            lista = d.setdefault("trofeus", [])
-            alvo = lista[-1] if lista and time.time() - lista[-1].get("ts", 0) < 900 else None
-            if not alvo:
-                alvo = {"ts": time.time(), "total": None, "dia": d.get("dia_jogo"), "so_manual": True}
-                lista.append(alvo)
+            # F9 no jogo: print rápido, vira uma foto nova na Sala de troféus
+            alvo = {"ts": time.time(), "dia": d.get("dia_jogo"), "reserva": self.nivel(), "origem": "f9"}
+            d.setdefault("trofeus", []).append(alvo)
             # foto limpa: tira os contratos do app da tela do jogo, espera o mod sincronizar (~2 s) e só então fotografa
             self.hud_oculto_ate = time.time() + 8
             self.escrever_hud()
@@ -1675,11 +1668,68 @@ class Companion:
             tipo = "atrair" if re.search(r"apito|chamad|atrai|isca|chamariz", texto) else \
                 ("distancia" if dist and re.search(r"dist|longe|mais de|alcance", texto) else ("abater_grupo" if grupo else "abater_qualquer"))
             saida.append({"id": "jogo:" + str(c.get("id") or len(saida)), "titulo": limpo(c.get("titulo")) or "Contrato do jogo",
-                          "descricao": limpo(c.get("descricao")), "vendedor": self.VENDEDORES.get(vend, vend or "Jogo"),
+                          "descricao": limpo(c.get("descricao")), "vendedor": self.VENDEDORES.get(vend, vend or "Jogo"), "vendedor_tag": c.get("vendedor"),
                           "rastreado": bool(c.get("rastreado")), "objetivos": objs, "do_jogo": True,
                           "tempo_min": round(tempo / 60) if isinstance(tempo, (int, float)) and c.get("limitado") and tempo > 0 else None,
                           "tipo": tipo, "grupo": grupo, "dist_min": int(dist.group(1)) if tipo == "distancia" else 0})
         return saida
+
+    def vigiar_contratos_jogo(self):
+        """Contrato do jogo que some da lista e paga (créditos ou reputação sobem logo depois) = concluído.
+        Abandonado ou vencido não paga e não entra. Guarda os últimos 30 para o histórico do Earl."""
+        agora = time.time()
+        if agora - getattr(self, "_cj_visto", 0) < 2 or not self.estado:
+            return
+        self._cj_visto = agora
+        cred = (self.estado.get("moedas") or {}).get("Currency.Credits")
+        rep = {(r.get("vendedor"), r.get("mapa")): r.get("valor") or 0 for r in self.estado.get("reputacao") or [] if isinstance(r, dict)}
+        foto = {"cred": cred, "rep": rep}
+        mapa = (self.estado or {}).get("mapa_caminho")
+        pend = getattr(self, "_cj_pend", [])
+        for p in list(pend):
+            c = p["c"]
+            ganho = (cred - p["antes"]["cred"]) if cred is not None and p["antes"]["cred"] is not None else 0
+            # dinheiro que o app pagou (contratos do Earl) no mesmo intervalo não é do contrato do jogo
+            ganho -= sum(m.get("creditos_pagos") or 0 for m in self.dados.get("missoes") or []
+                         if (m.get("enviado") or 0) >= p["ts"] - 5)
+            chave = (c.get("vendedor_tag"), p["mapa"])
+            g_rep = rep.get(chave, 0) - p["antes"]["rep"].get(chave, 0)
+            fim = agora - p["ts"] > 25
+            if ganho > 0 or g_rep > 0 or (fim and p["completo"]):
+                self.dados.setdefault("contratos_jogo_feitos", []).append({
+                    "titulo": c.get("titulo"), "vendedor": c.get("vendedor"), "creditos": max(0, ganho) if (ganho > 0 or g_rep > 0) else None,
+                    "reputacao": g_rep if g_rep > 0 else None, "ts": p["ts"], "dia": self.dados.get("dia_jogo"),
+                    "reserva": p["reserva"], "do_jogo": True})
+                del self.dados["contratos_jogo_feitos"][:-30]
+                self.salvar_pendente = True
+                pend.remove(p)
+            elif fim:
+                pend.remove(p)
+        if self.em_reserva():
+            atuais = {c["id"]: c for c in self.contratos_jogo()}
+            ant = getattr(self, "_cj_ant", None)
+            if ant is not None and getattr(self, "_cj_mapa", None) == mapa:
+                for id_, c in ant.items():
+                    if id_ not in atuais:
+                        objs = c.get("objetivos") or []
+                        pend.append({"c": c, "ts": agora, "antes": getattr(self, "_cj_foto", foto), "mapa": mapa,
+                                     "reserva": self.reserva(), "completo": bool(objs) and all(o["feito"] for o in objs)})
+            self._cj_ant, self._cj_mapa = atuais, mapa
+        else:
+            self._cj_ant = None
+        self._cj_pend, self._cj_foto = pend, foto
+
+    def contratos_feitos(self, n=10):
+        """Últimos contratos concluídos (do Earl e do jogo): quanto rendeu e para quem foi a reputação."""
+        out = []
+        for m in self.dados.get("missoes") or []:
+            if m.get("status") in ("paga", "concluida"):
+                out.append({"titulo": m.get("titulo"), "creditos": m.get("creditos_pagos", m.get("creditos")), "reputacao": m.get("reputacao"),
+                            "vendedor": missoes.AGENTE_NOME.get(missoes.agente_de(m)) or "Earl", "ts": m.get("pago_em") or m.get("concluida_em") or 0,
+                            "reserva": m.get("reserva"), "do_jogo": False, "pendente": m.get("status") == "concluida"})
+        out += [dict(c) for c in self.dados.get("contratos_jogo_feitos") or []]
+        out.sort(key=lambda x: x.get("ts") or 0, reverse=True)
+        return out[:n]
 
     def _lida_mochila(self, pedir=True):
         """mochila.json + munição/acessórios das armas (armas.json); pede ao jogo uma leitura nova de vez em quando."""
@@ -2060,7 +2110,7 @@ class Companion:
     PASTA_TROFEUS = os.path.join(BASE_DIR, "trofeus")
 
     def print_trofeu(self, reg, manual=False):
-        """Print da tela do PC (só no Windows com Pillow). A foto da tecla F9 sempre vence a automática."""
+        """Print da tela do PC (tecla F9; só no Windows com Pillow)."""
         try:
             from PIL import ImageGrab
             os.makedirs(self.PASTA_TROFEUS, exist_ok=True)
@@ -2068,22 +2118,126 @@ class Companion:
             img = ImageGrab.grab(all_screens=False).convert("RGB")
             img.save(os.path.join(self.PASTA_TROFEUS, nome), quality=88)
             with self.lock:
-                if manual:
-                    if reg.get("arquivo") and not reg.get("manual"):
-                        reg["arquivo_auto"] = reg["arquivo"]
-                    reg["arquivo"], reg["manual"] = nome, True
-                elif not reg.get("manual"):
-                    reg["arquivo"] = nome
-                else:
-                    reg["arquivo_auto"] = nome
+                reg["arquivo"] = nome
                 self.salvar_pendente = True
-                if manual:
-                    self.foto_nova = {"ts": time.time(), "arquivo": nome}
-                    self.hud_oculto_ate = 0      # devolve os contratos à tela do jogo
-                    self.escrever_hud()
+                self.foto_nova = {"ts": time.time(), "arquivo": nome}
+                self.hud_oculto_ate = 0      # devolve os contratos à tela do jogo
+                self.escrever_hud()
         except Exception as e:
             print("print do troféu falhou:", e)
             self.hud_oculto_ate = 0
+
+    # --- modo foto do jogo -> Sala de troféus
+    EXT_FOTO = (".png", ".jpg", ".jpeg", ".bmp")
+
+    def pastas_modo_foto(self):
+        """Pastas onde podem cair as fotos do modo foto: as do jogo (sempre aceitas) e as de captura de tela
+        (Imagens, Steam F12, Xbox Game Bar), aceitas só com o modo foto aberto agora há pouco."""
+        if time.time() - getattr(self, "_pastas_foto_em", 0) < 120:
+            return self._pastas_foto
+        self._pastas_foto_em = time.time()
+        loc, home = os.environ.get("LOCALAPPDATA", ""), os.path.expanduser("~")
+        jogo = [os.path.join(loc, n, "Saved", "Screenshots") for n in ("HS3", "HS3 - NOVO SAVE") if loc]
+        jogo = [r for raiz in jogo if os.path.isdir(raiz) for r in [raiz] + [x[0] for x in os.walk(raiz)][1:]]
+        outras = []
+        for base in (os.path.join(home, "Pictures"), os.path.join(home, "OneDrive", "Pictures"),
+                     os.path.join(home, "OneDrive", "Imagens"), os.path.join(home, "Imagens")):
+            if not os.path.isdir(base):
+                continue
+            outras.append(base)
+            try:
+                for e in os.scandir(base):
+                    if e.is_dir() and re.search(r"hunt|hs3|screenshot|captura", e.name, re.I):
+                        outras.append(e.path)
+            except OSError:
+                pass
+        for v in (os.path.join(home, "Videos", "Captures"), os.path.join(home, "OneDrive", "Videos", "Captures")):
+            if os.path.isdir(v):
+                outras.append(v)
+        try:   # Steam (F12): userdata/<conta>/760/remote/<jogo>/screenshots
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+                steam = winreg.QueryValueEx(k, "SteamPath")[0]
+            for conta in os.scandir(os.path.join(steam, "userdata")):
+                rem = os.path.join(conta.path, "760", "remote")
+                if os.path.isdir(rem):
+                    outras += [os.path.join(j.path, "screenshots") for j in os.scandir(rem)
+                               if os.path.isdir(os.path.join(j.path, "screenshots"))]
+        except Exception:
+            pass
+        self._pastas_foto = (jogo, outras)
+        return self._pastas_foto
+
+    def vigiar_modo_foto(self):
+        """A cada 3 s: foto nova nessas pastas vira uma foto da Sala de troféus (cópia; a original fica onde está)."""
+        agora = time.time()
+        if agora - getattr(self, "_foto_vista", 0) < 3:
+            return
+        self._foto_vista = agora
+        if (self.estado or {}).get("modo_foto"):
+            self._modo_foto_em = agora
+        jogo, outras = self.pastas_modo_foto()
+        if not hasattr(self, "_fotos_vistas"):
+            self._fotos_vistas, self._fotos_tam, self._foto_desde = set(), {}, agora
+        # sem o modo foto aberto há pouco, só as pastas do próprio jogo valem
+        aceita_outras = agora - getattr(self, "_modo_foto_em", 0) < 90
+        for pasta in jogo + (outras if aceita_outras else []):
+            try:
+                arqs = [e for e in os.scandir(pasta) if e.is_file() and e.name.lower().endswith(self.EXT_FOTO)]
+            except OSError:
+                continue
+            for e in arqs:
+                if e.path in self._fotos_vistas:
+                    continue
+                st = e.stat()
+                if st.st_mtime < self._foto_desde - 5:
+                    self._fotos_vistas.add(e.path)
+                    continue
+                if self._fotos_tam.get(e.path) != st.st_size:    # ainda sendo gravada: espera o tamanho parar
+                    self._fotos_tam[e.path] = st.st_size
+                    continue
+                self._fotos_vistas.add(e.path)
+                self.importar_foto(e.path)
+
+    def importar_foto(self, origem):
+        try:
+            os.makedirs(self.PASTA_TROFEUS, exist_ok=True)
+            nome = time.strftime("trofeu_%Y%m%d_%H%M%S") + f"_{uuid.uuid4().hex[:4]}.jpg"
+            destino = os.path.join(self.PASTA_TROFEUS, nome)
+            try:
+                from PIL import Image
+                with Image.open(origem) as img:
+                    img = img.convert("RGB")
+                    if img.width > 2560:
+                        img = img.resize((2560, round(img.height * 2560 / img.width)))
+                    img.save(destino, quality=90)
+            except ImportError:
+                if not origem.lower().endswith((".jpg", ".jpeg")):
+                    return
+                shutil.copyfile(origem, destino)
+            self.dados.setdefault("trofeus", []).append({"ts": time.time(), "dia": self.dados.get("dia_jogo"), "arquivo": nome,
+                                                         "reserva": self.nivel(), "origem": "modo_foto"})
+            self.foto_nova = {"ts": time.time(), "arquivo": nome}
+            self.salvar_pendente = True
+        except Exception as e:
+            print("foto do modo foto não importada:", e)
+
+    def apagar_foto(self, ts):
+        """Tira a foto da Sala de troféus e apaga a cópia do app (a original do jogo não é mexida)."""
+        lista = self.dados.get("trofeus") or []
+        alvo = next((t for t in lista if abs((t.get("ts") or 0) - ts) < 0.001), None)
+        if not alvo:
+            return False
+        lista.remove(alvo)
+        for k in ("arquivo", "arquivo_auto"):
+            n = alvo.get(k)
+            if n and re.fullmatch(r"trofeu_[\w]+\.jpg", n):
+                try:
+                    os.remove(os.path.join(self.PASTA_TROFEUS, n))
+                except OSError:
+                    pass
+        self.salvar_pendente = True
+        return True
 
     def vigiar_licencas(self):
         """Espécies da reserva atual com 1 ou 0 animal restante na licença (aviso no mapa)."""
@@ -2557,6 +2711,8 @@ class Companion:
                 except Exception as e:
                     print("desafio:", e)
             self.vigiar_mortos()
+            self.vigiar_modo_foto()
+            self.vigiar_contratos_jogo()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -2694,7 +2850,7 @@ class Companion:
                 "conectado": self.conectado(),
                 "em_reserva": self.em_reserva(),
                 "estado": st,
-                "reputacao_mapa_atual": rep, "agentes": agentes, "earl": earl,
+                "reputacao_mapa_atual": rep, "agentes": agentes, "earl": earl, "contratos_feitos": self.contratos_feitos(),
                 "mapa": self.info_mapa(),
                 "pino_app": self.dados.get("pino_app"),
                 "rastreados": rastreados, "ultimo_marcado": getattr(self, "ultimo_marcado", None),
@@ -2954,10 +3110,13 @@ class Handler(BaseHTTPRequestHandler):
         if caminho.startswith("/api/trofeu/"):
             nome = caminho.rsplit("/", 1)[1]
             path = os.path.join(Companion.PASTA_TROFEUS, nome)
-            if not re.fullmatch(r"trofeu_[\d_]+\.jpg", nome) or not os.path.isfile(path):
+            if not re.fullmatch(r"trofeu_\w+\.jpg", nome) or not os.path.isfile(path):
                 return self.responder(404, {"erro": "sem imagem"})
             with open(path, "rb") as f:
                 return self.responder(200, f.read(), "image/jpeg", cache=True)
+        if caminho == "/api/abates":
+            with APP.lock:
+                return self.responder(200, list(reversed(APP.dados.get("abates") or [])))
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])
@@ -3044,6 +3203,9 @@ class Handler(BaseHTTPRequestHandler):
                 APP.cfg["celular"] = bool(corpo["ligado"])
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
+        if p == "/api/trofeus/apagar":
+            with APP.lock:
+                return self.responder(200, {"ok": APP.apagar_foto(float(corpo.get("ts") or 0))})
         if p == "/api/atualizar":
             return self.responder(200, {"ok": ATUALIZADOR.atualizar()})
         if p == "/api/verificar":

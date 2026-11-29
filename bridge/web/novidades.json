@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-11-29a",
+  "titulo": "Earl em aba, histórico de abates e fotos do modo foto",
+  "itens": [
+   "Earl: nova aba \"Concluídos\" com os 10 últimos contratos (do Earl e do jogo), quanto rendeu em dinheiro e reputação e para qual agente foi. Os do jogo contam a partir desta versão.",
+   "Monitor em pé (Vertical), telas estreitas e celular: o Earl virou uma aba no menu, e o mapa ocupa a tela toda.",
+   "Caçadas: nova aba \"Histórico de abates\" com TODOS os abates, com filtro por espécie e reserva, busca e todos os detalhes de cada um.",
+   "Sala de troféus: a foto automática saiu. Tire a foto pelo modo foto do jogo (menu de pausa) e o app coloca na sala sozinho. Dá para apagar fotos no ✕ (a original do jogo não é apagada).",
+   "Mochila: as espécies que cada munição serve aparecem separadas por reserva.",
+   "Manejo: a trilha de cada bando aparece quando você escolhe uma espécie, com paradas numeradas e setas no sentido do caminho. A aba Manejo explica como ler.",
+   "Diário: o botão \"Montar para esta espécie\" ficou pequeno no monitor em pé e no celular.",
+   "Feche e abra o jogo uma vez depois de atualizar (o mod passa a avisar o app quando o modo foto está aberto)."
+  ]
+ },
+ {
   "id": "2026-11-28r",
   "titulo": "Itens que acabam com o uso",
   "itens": [

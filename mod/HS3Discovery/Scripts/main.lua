@@ -87,6 +87,9 @@ local function readState()
         s.mapa = s.mapa_caminho and s.mapa_caminho:match("([^/]+)$")
     end)
 
+    -- modo foto do jogo (o app manda as fotos tiradas nele para a Sala de troféus)
+    pcall(function() if pc.Pawn:GetClass():GetFName():ToString():find("PhotoMode") then s.modo_foto = true end end)
+
     -- posição e direção
     pcall(function()
         local loc = pc.Pawn:K2_GetActorLocation()
@@ -476,7 +479,7 @@ local function readKill(info)
     return t
 end
 
--- F9: foto para a Sala de troféus (o app do PC tira o print e prefere esta à automática). Só grava um evento.
+-- F9: print rápido para a Sala de troféus (o app do PC tira o print). Só grava um evento.
 pcall(function()
     RegisterKeyBind(Key.F9, function()
         emit("foto_trofeu", {})
