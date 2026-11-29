@@ -80,15 +80,16 @@ local function readState()
     local pc = FindFirstOf("HS3PlayerController")
     if not valid(pc) then return s end
 
-    -- mapa atual
+    -- mapa atual e modo foto (o nome completo começa pela classe do "corpo": B_Pawn_PhotoMode_C no modo foto).
+    -- Nunca chamar GetClass() aqui: com o corpo ainda vazio (jogo abrindo) isso derruba o jogo.
     pcall(function()
-        local full = pc.Pawn:GetFullName()
+        local pawn = pc.Pawn
+        if not valid(pawn) then return end
+        local full = pawn:GetFullName()
         s.mapa_caminho = full:match("%s(/[^%.]+)%.")
         s.mapa = s.mapa_caminho and s.mapa_caminho:match("([^/]+)$")
+        if (full:match("^(%S+)") or ""):find("PhotoMode") then s.modo_foto = true end
     end)
-
-    -- modo foto do jogo (o app manda as fotos tiradas nele para a Sala de troféus)
-    pcall(function() if pc.Pawn:GetClass():GetFName():ToString():find("PhotoMode") then s.modo_foto = true end end)
 
     -- posição e direção
     pcall(function()

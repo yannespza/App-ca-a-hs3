@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-11-29c",
+  "titulo": "Correção: jogo fechando ao abrir",
+  "itens": [
+   "A leitura do modo foto podia derrubar o jogo logo na abertura, antes do personagem carregar. Corrigido: agora ela só olha o personagem quando ele já existe."
+  ]
+ },
+ {
   "id": "2026-11-29b",
   "titulo": "Carcaças naturais fora do histórico",
   "itens": [
