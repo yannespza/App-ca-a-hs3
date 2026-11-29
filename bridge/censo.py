@@ -1,0 +1,321 @@
+"""Análise do censo da reserva (o save do jogo lido por populacao.py).
+
+Guarda em dados["censo"][reserva]:
+  ultimo     {id: [espécie, sexo, potencial, bando, lendário, chifre, idade]} do último save lido
+  ultimo_ts  hora do save (mtime) já registrado
+  fotos      uma por dia do jogo: {ts, dia, especies: {tag: [total, machos, femeas, pot_medio, lendarios]}}
+  eventos    mortes e animais novos entre um save e outro: {ts, dia, tipo, id, especie, sexo, pot, causa}
+Daí saem: histórico e alertas, cotas pela população real, plano de abate por bando, nota de cada bando,
+efeito do manejo (potencial ao longo do tempo), troféus/lendários/promessas e o relatório do ano.
+"""
+import populacao
+
+FOTOS_MAX = 120
+EVENTOS_MAX = 1500
+
+
+# ------------------------------------------------------------------ registro (um save novo)
+def compactar(pop):
+    return {str(a["id"]): [a["especie"], a["sexo"], a["potencial"], a["bando"], 1 if a.get("lendario") else 0,
+                           a.get("chifre"), a["idade_dias"]] for a in pop["animais"].values()}
+
+
+def _foto(pop, dia):
+    por = {}
+    for a in pop["animais"].values():
+        e = por.setdefault(a["especie"], [0, 0, 0, 0.0, 0])
+        e[0] += 1
+        e[1 if a["sexo"] == 0 else 2] += 1
+        e[3] += a["potencial"]
+        e[4] += 1 if a.get("lendario") else 0
+    for e in por.values():
+        e[3] = round(e[3] / e[0], 4) if e[0] else None
+    return {"ts": pop["mtime"], "dia": dia, "especies": por}
+
+
+def registrar(reg, reserva, pop, dia, abates_ids):
+    """Compara o save novo com o anterior. Devolve a lista de eventos novos ([] se o save é o mesmo)."""
+    r = reg.setdefault(reserva, {"fotos": [], "eventos": []})
+    if r.get("ultimo_ts") == pop["mtime"]:
+        return []
+    novo = compactar(pop)
+    ev = []
+    velho = r.get("ultimo")
+    if velho:
+        for i in set(velho) - set(novo):
+            v = velho[i]
+            ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "morte", "id": int(i), "especie": v[0], "sexo": v[1],
+                       "pot": v[2], "causa": "abate" if int(i) in abates_ids else "natural"})
+        for i in set(novo) - set(velho):
+            v = novo[i]
+            ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "novo", "id": int(i), "especie": v[0], "sexo": v[1],
+                       "pot": v[2], "idade": v[6]})
+    r["ultimo"], r["ultimo_ts"] = novo, pop["mtime"]
+    f = _foto(pop, dia)
+    if r["fotos"] and r["fotos"][-1]["dia"] == dia:
+        r["fotos"][-1] = f
+    else:
+        r["fotos"].append(f)
+    del r["fotos"][:-FOTOS_MAX]
+    r["eventos"].extend(ev)
+    del r["eventos"][:-EVENTOS_MAX]
+    return ev
+
+
+def reclassificar(r, abates_ids):
+    """Uma morte marcada como natural que depois aparece nos seus abates passa a ser abate."""
+    for e in (r or {}).get("eventos", []):
+        if e["tipo"] == "morte" and e.get("causa") == "natural" and e["id"] in abates_ids:
+            e["causa"] = "abate"
+
+
+# ------------------------------------------------------------------ histórico, movimento e alertas
+def historico(r, nome):
+    """Série por espécie (dia, total, potencial médio), para os gráficos."""
+    series = {}
+    for f in (r or {}).get("fotos", []):
+        for t, e in f["especies"].items():
+            series.setdefault(t, []).append([f["dia"], e[0], e[3]])
+    return [{"especie": t, "especie_nome": nome(t), "pontos": p} for t, p in series.items()]
+
+
+def movimento(r, nome, dia_ini=None):
+    """Por espécie: novos, mortes naturais e abates (desde dia_ini, ou tudo)."""
+    por = {}
+    for e in (r or {}).get("eventos", []):
+        if dia_ini is not None and (e.get("dia") or 0) < dia_ini:
+            continue
+        m = por.setdefault(e["especie"], {"especie": e["especie"], "especie_nome": nome(e["especie"]),
+                                          "novos": 0, "naturais": 0, "abates": 0})
+        if e["tipo"] == "novo":
+            m["novos"] += 1
+        elif e.get("causa") == "abate":
+            m["abates"] += 1
+        else:
+            m["naturais"] += 1
+    return sorted(por.values(), key=lambda m: -(m["novos"] + m["naturais"] + m["abates"]))
+
+
+def _foto_antiga(fotos, dias=3):
+    """A foto de pelo menos `dias` dias atrás (ou a mais antiga)."""
+    if len(fotos) < 2:
+        return None
+    hoje = fotos[-1]["dia"]
+    velhas = [f for f in fotos[:-1] if hoje - f["dia"] >= dias]
+    return velhas[-1] if velhas else fotos[0]
+
+
+def alertas(r, nome, grupo_de, predadores):
+    """Espécies caindo 20%+ e predadores subindo 20%+ (em relação a uns dias atrás)."""
+    fotos = (r or {}).get("fotos", [])
+    antes = _foto_antiga(fotos)
+    if not antes:
+        return []
+    agora, saida = fotos[-1], []
+    for t, e in agora["especies"].items():
+        a = antes["especies"].get(t)
+        if not a or a[0] < 8 or grupo_de(t) in predadores:
+            continue
+        var = (e[0] - a[0]) / a[0]
+        if var <= -0.20:
+            saida.append({"tipo": "queda", "especie": t, "especie_nome": nome(t), "de": a[0], "para": e[0],
+                          "variacao": round(var, 3), "desde_dia": antes["dia"],
+                          "texto": f"{nome(t)} caiu {round(-var * 100)}% ({a[0]} → {e[0]}) desde o dia {antes['dia']}"})
+    pa = sum(a[0] for t, a in antes["especies"].items() if grupo_de(t) in predadores)
+    pn = sum(e[0] for t, e in agora["especies"].items() if grupo_de(t) in predadores)
+    if pa >= 8 and (pn - pa) / pa >= 0.20:
+        saida.append({"tipo": "predadores", "de": pa, "para": pn, "variacao": round((pn - pa) / pa, 3), "desde_dia": antes["dia"],
+                      "texto": f"Predadores subiram {round((pn - pa) / pa * 100)}% ({pa} → {pn}) desde o dia {antes['dia']}"})
+    return saida
+
+
+def em_queda(r, nome, grupo_de, predadores):
+    return {a["especie"] for a in alertas(r, nome, grupo_de, predadores) if a["tipo"] == "queda"}
+
+
+# ------------------------------------------------------------------ efeito do manejo
+def efeito(r, nome, dia_ini=None):
+    """Potencial médio de cada espécie: na primeira foto (ou no início do ano) e agora."""
+    fotos = (r or {}).get("fotos", [])
+    if len(fotos) < 2:
+        return []
+    base = next((f for f in fotos if dia_ini is None or f["dia"] >= dia_ini), fotos[0])
+    agora, saida = fotos[-1], []
+    if base is agora:
+        return []
+    for t, e in agora["especies"].items():
+        b = base["especies"].get(t)
+        if b and b[3] is not None and e[3] is not None and e[0] >= 3:
+            saida.append({"especie": t, "especie_nome": nome(t), "antes": b[3], "agora": e[3],
+                          "delta": round(e[3] - b[3], 4), "desde_dia": base["dia"]})
+    saida.sort(key=lambda x: -x["delta"])
+    return saida
+
+
+# ------------------------------------------------------------------ cotas pela população real
+def cotas(pop, ini_resumo, abates, nome):
+    """Cota do ano por espécie: 15% dos machos adultos + 5% das fêmeas adultas, pela população do início do ano
+    (ou a de agora, se o ano começou antes do censo). Mínimo 1 para espécies com 5 ou mais animais."""
+    base = {}
+    if ini_resumo:
+        for t, v in ini_resumo.items():
+            base[t] = v
+    elif pop:
+        maior = populacao._maiores(pop)
+        for a in pop["animais"].values():
+            v = base.setdefault(a["especie"], [0, 0, 0])
+            v[0] += 1
+            if populacao.faixa(a["idade_dias"], maior.get(a["especie"])) != "jovem":
+                v[1 if a["sexo"] == 0 else 2] += 1
+    feitos = {}
+    for a in abates:
+        if a.get("especie"):
+            feitos[a["especie"]] = feitos.get(a["especie"], 0) + 1
+    saida = []
+    for t in set(base) | set(feitos):
+        total, ma, fa = base.get(t, [0, 0, 0])
+        cota = int(round(0.15 * ma + 0.05 * fa))
+        if total >= 5:
+            cota = max(1, cota)
+        f = feitos.get(t, 0)
+        saida.append({"tag": t, "nome": nome(t), "contados": total, "cota": cota, "feitos": f, "fonte": "censo",
+                      "situacao": "estourou" if f > cota else "no limite" if f == cota and cota else "ok"})
+    saida.sort(key=lambda x: (x["situacao"] != "estourou", -x["feitos"], -x["cota"], x["nome"] or ""))
+    return saida
+
+
+def base_cotas(pop):
+    """[total, machos adultos, fêmeas adultas] por espécie, para guardar no início do ano."""
+    if not pop:
+        return None
+    maior, base = populacao._maiores(pop), {}
+    for a in pop["animais"].values():
+        v = base.setdefault(a["especie"], [0, 0, 0])
+        v[0] += 1
+        if populacao.faixa(a["idade_dias"], maior.get(a["especie"])) != "jovem":
+            v[1 if a["sexo"] == 0 else 2] += 1
+    return base
+
+
+# ------------------------------------------------------------------ bandos: plano de abate e nota
+def _bandos(pop):
+    populacao.bando_de(pop, next(iter(pop["animais"]), 0))   # monta o índice pop["_bandos"]
+    return pop.get("_bandos") or {}
+
+
+def nota_bando(membros, maior):
+    """0–100: potencial médio (40), proporção de sexos perto de 1 macho para 2 fêmeas (30) e idades (30)."""
+    n = len(membros)
+    if not n:
+        return 0
+    pot = sum(a["potencial"] for a in membros) / n
+    m = sum(1 for a in membros if a["sexo"] == 0)
+    f = n - m
+    if n == 1:
+        sexo = 15
+    else:
+        r = m / f if f else 9
+        sexo = max(0, 30 - abs(r - 0.5) * 30)
+    fx = [populacao.faixa(a["idade_dias"], maior) for a in membros]
+    jov, vel = fx.count("jovem") / n, fx.count("velho") / n
+    idade = max(0, 30 - abs(jov - 0.25) * 40 - max(0, vel - 0.2) * 60)
+    return int(round(min(100, pot * 40 / 0.7 if pot < 0.7 else 40) + sexo + idade))
+
+
+def plano(pop, nome):
+    """Por espécie: bandos, o macho a abater (o pior, se 5 pontos abaixo do melhor) e o a proteger (o melhor)."""
+    if not pop:
+        return []
+    maior = populacao._maiores(pop)
+    por = {}
+    for (t, b), membros in _bandos(pop).items():
+        e = por.setdefault(t, {"especie": t, "especie_nome": nome(t), "bandos": 0, "abater": [], "proteger": [],
+                               "notas": []})
+        e["bandos"] += 1
+        e["notas"].append({"bando": b, "nota": nota_bando(membros, maior.get(t)), "n": len(membros),
+                           "pot": round(sum(a["potencial"] for a in membros) / len(membros), 3)})
+        machos = sorted((a for a in membros if a["sexo"] == 0 and populacao.faixa(a["idade_dias"], maior.get(t)) != "jovem"),
+                        key=lambda a: a["potencial"])
+        if len(machos) >= 2 and machos[-1]["potencial"] - machos[0]["potencial"] >= 0.05:
+            e["abater"].append({"id": machos[0]["id"], "pot": machos[0]["potencial"], "bando": b, "n": len(machos)})
+            e["proteger"].append({"id": machos[-1]["id"], "pot": machos[-1]["potencial"], "bando": b})
+    saida = []
+    for e in por.values():
+        e["notas"].sort(key=lambda x: -x["nota"])
+        e["nota_media"] = int(round(sum(x["nota"] for x in e["notas"]) / len(e["notas"]))) if e["notas"] else None
+        e["melhores"], e["piores"] = e["notas"][:3], e["notas"][-3:][::-1] if len(e["notas"]) > 3 else []
+        del e["notas"]
+        e["abater"].sort(key=lambda x: x["pot"])
+        saida.append(e)
+    saida.sort(key=lambda e: (-len(e["abater"]), e["especie_nome"] or ""))
+    return saida
+
+
+# ------------------------------------------------------------------ troféus, lendários e promessas
+def trofeus(pop, nome):
+    if not pop:
+        return None
+    maior = populacao._maiores(pop)
+    adultos = [a for a in pop["animais"].values() if a["sexo"] == 0 and populacao.faixa(a["idade_dias"], maior.get(a["especie"])) != "jovem"]
+    chave = lambda a: (a["potencial"], a.get("chifre") or 0)
+    item = lambda a: {"id": a["id"], "especie": a["especie"], "especie_nome": nome(a["especie"]), "pot": a["potencial"],
+                      "chifre": a.get("chifre"), "lendario": bool(a.get("lendario")), "bando": a["bando"],
+                      "faixa": populacao.faixa(a["idade_dias"], maior.get(a["especie"]))}
+    top = sorted(adultos, key=chave, reverse=True)[:10]
+    lend = [a for a in pop["animais"].values() if a.get("lendario")]
+    prom = sorted((a for a in pop["animais"].values() if a["sexo"] == 0 and a["potencial"] >= 0.7
+                   and populacao.faixa(a["idade_dias"], maior.get(a["especie"])) == "jovem"), key=chave, reverse=True)[:10]
+    return {"top": [item(a) for a in top], "lendarios": [item(a) for a in lend], "promessas": [item(a) for a in prom]}
+
+
+def destaque(pop, id_, especie=None):
+    """Posição do animal entre os machos adultos da espécie na reserva, ou se é promessa (jovem forte)."""
+    if not pop or not str(id_).isdigit():
+        return None
+    a = pop["animais"].get(int(id_))
+    if not a or a["sexo"] != 0 or (especie and a["especie"] != especie):
+        return None
+    maior = populacao._maiores(pop).get(a["especie"])
+    fx = populacao.faixa(a["idade_dias"], maior)
+    if fx == "jovem":
+        return {"promessa": True} if a["potencial"] >= 0.7 else None
+    rivais = [b for b in pop["animais"].values() if b["especie"] == a["especie"] and b["sexo"] == 0
+              and populacao.faixa(b["idade_dias"], maior) != "jovem"]
+    pos = 1 + sum(1 for b in rivais if (b["potencial"], b.get("chifre") or 0) > (a["potencial"], a.get("chifre") or 0))
+    return {"posicao": pos, "de": len(rivais)}
+
+
+# ------------------------------------------------------------------ fiscalização e relatório
+def infracao(pop, ab, tag):
+    """Multa do fiscal para um abate (o censo é de antes do tiro): melhor macho do bando ou fêmea de espécie
+    com poucas fêmeas. Devolve {"valor", "motivo"} ou None."""
+    if (tag or {}).get("papel") == "proteger":
+        return {"valor": 300, "motivo": "abateu o melhor macho do bando (marcado PROTEGER)"}
+    if not pop or ab.get("sexo") not in (1, "1") and not str(ab.get("sexo_nome") or "").lower().startswith("f"):
+        return None
+    t = ab.get("especie")
+    m = f = 0
+    for a in pop["animais"].values():
+        if a["especie"] == t:
+            if a["sexo"] == 0:
+                m += 1
+            else:
+                f += 1
+    if m + f >= 5 and (f < 6 or f < m):
+        return {"valor": 200, "motivo": f"fêmea de uma espécie com poucas fêmeas ({f} fêmeas para {m} machos)"}
+    return None
+
+
+def resumo_ano(r, inicio, fim, nome):
+    """População no começo e no fim do ano, novos, mortes naturais, abates e potencial médio."""
+    fotos = [f for f in (r or {}).get("fotos", []) if inicio <= f["dia"] <= fim]
+    if not fotos:
+        return None
+    a, b = fotos[0], fotos[-1]
+    mov = movimento({"eventos": [e for e in (r or {}).get("eventos", []) if inicio <= (e.get("dia") or 0) <= fim]}, nome)
+    tot = lambda f: sum(e[0] for e in f["especies"].values())
+    pm = lambda f: round(sum(e[3] * e[0] for e in f["especies"].values() if e[3] is not None) / max(1, tot(f)), 4)
+    return {"pop_ini": tot(a), "pop_fim": tot(b), "pot_ini": pm(a), "pot_fim": pm(b),
+            "novos": sum(m["novos"] for m in mov), "naturais": sum(m["naturais"] for m in mov),
+            "abates": sum(m["abates"] for m in mov),
+            "especies": [{"especie_nome": nome(t), "ini": a["especies"].get(t, [0])[0], "fim": e[0]} for t, e in b["especies"].items()]}

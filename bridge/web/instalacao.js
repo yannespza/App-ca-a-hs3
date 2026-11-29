@@ -38,9 +38,13 @@ function desenharInstalacao() {
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
       Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC, precisa do Edge (já vem no Windows). Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
+  const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
+  const fisc = `<div class="inst-passo"><span class="inst-marca">⚖</span><div><h4>Fiscal do manejo</h4>
+      <p>Usa o censo da reserva para multar abates que prejudicam a população: $300 pelo melhor macho do bando (PROTEGER) e $200 por fêmea de espécie com poucas fêmeas. Só cobra se você tiver o dinheiro.</p>
+      <label class="opcao-hud"><input type="checkbox" ${fiscOn ? "checked" : ""} onchange="post('/api/config', { chave: 'fiscal_manejo', valor: this.checked })"><span>Multas do fiscal</span></label></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${card}${zero}</div>
+    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${card}${fisc}${zero}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);
 }
 function instFechar() { if (!inst || !inst.pronto) sessionStorage.setItem("hs3_inst_pulou", "1"); moFecharModal(); }

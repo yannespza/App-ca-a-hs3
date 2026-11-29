@@ -438,6 +438,8 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .ficha-manejo.abater { border-color: #9c3b1f; background: rgba(156,59,31,.12); color: #7d2c14; }
 .ficha-manejo.proteger { border-color: #3f6b2a; background: rgba(63,107,42,.13); color: #2f5520; }
 .ficha-manejo.jovem { border-color: #8a6d1e; background: rgba(138,109,30,.12); color: #6b5312; }
+.ficha-manejo.trofeu { border-color: #b0841c; background: rgba(201,150,43,.15); color: #7a580a; }
+body.noite .ficha-manejo.trofeu { color: #f0cf7a; }
 body.noite .ficha-manejo.abater { color: #f0a58c; } body.noite .ficha-manejo.proteger { color: #a9d68f; } body.noite .ficha-manejo.jovem { color: #e8cf7a; }
 /* manejo: saúde dos bandos, cotas, notas, relatórios */
 .mj-bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1.5px solid var(--tinta); vertical-align: -1px; }
@@ -464,3 +466,21 @@ body.noite .mj-cota, body.noite .mj-rel { background: var(--papel); color: var(-
 .mj-censo td:first-child { white-space: normal; min-width: 9em; }
 @media (max-width: 600px) { .mj-censo td, .mj-censo th { padding-left: 4px; padding-right: 4px; font-size: .92em; } }
 .mj-lend { color: #c9962b; }
+
+/* manejo pelo censo */
+.mj-alerta-censo { margin: 6px 0; padding: 8px 11px; border-radius: 8px; border: 2px solid #9c3b1f; background: rgba(156,59,31,.10); }
+.mj-alerta-censo li { margin: 2px 0 2px 16px; }
+.mj-spark { vertical-align: middle; }
+.mj-up { color: #3f7a2a; font-weight: 700; } .mj-down { color: #a4421f; font-weight: 700; }
+body.noite .mj-up { color: #9fd07f; } body.noite .mj-down { color: #f0a58c; }
+.mj-plano details { border: 1px solid rgba(0,0,0,.15); border-radius: 8px; padding: 6px 10px; margin: 5px 0; }
+body.noite .mj-plano details { border-color: rgba(255,255,255,.15); }
+.mj-plano summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.mj-plano summary small, .mj-plano li small { opacity: .75; }
+.mj-plano ul { margin: 6px 0 2px 18px; padding: 0; }
+.mj-trof { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.mj-trof-i { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); display: flex; flex-direction: column; }
+body.noite .mj-trof-i { border-color: rgba(255,255,255,.15); }
+.mj-trof-i b small { font-weight: 400; opacity: .7; }
+.mj-trof-i.lend { border: 2px solid #b0841c; }
+.mj-multa { color: #a4421f; }

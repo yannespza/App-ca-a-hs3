@@ -387,6 +387,14 @@ def conta(m, evento, dentro, arma_tipo_de):
     tipo = evento.get("tipo")
     if c.get("carcaca") is not None:
         return tipo in ("abate_confirmado", "carcaca_recolhida") and str(evento.get("id")) == str(c["carcaca"])
+    if c.get("sem_abate"):
+        # "deixe crescer": cada dia do jogo sem abater a espécie conta; abater a espécie zera a contagem
+        if tipo == "dia":
+            return True
+        if tipo == "abate_confirmado" and evento.get("especie") == c["sem_abate"]:
+            m["contados"], m["progresso"] = [], 0
+            m["recomecou"] = (m.get("recomecou") or 0) + 1
+        return False
     if c.get("marcar"):
         if c.get("area"):     # censo de um bando: só vale animal da espécie dentro da área do bando
             return (tipo == "marcado" and evento.get("especie") == c.get("especie")
@@ -412,6 +420,8 @@ def conta(m, evento, dentro, arma_tipo_de):
     if m.get("grupo") and evento.get("grupo") != m["grupo"]:
         return False
     if c.get("especie") and evento.get("especie") != c["especie"]:
+        return False
+    if c.get("lendario") and not evento.get("lendario"):
         return False
     if c.get("variedade") and evento.get("grupo") in set(m.get("grupos_feitos") or []):
         return False
@@ -860,6 +870,46 @@ def contratos_censo(censo, nivel=0):
             x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"sexo": "macho", "especie": e["especie"], "genetica_max": teto},
                       "vendedor": "NPC.Vendor.Ranger", "censo": True})
             saida.append(x)
+    # lendário vivo na reserva: contrato especial (some quando ele morrer)
+    for a in (censo.get("lendarios_vivos") or [])[:2]:
+        e = next((x for x in censo["especies"] if x["especie"] == a["especie"]), None)
+        if not e or not e.get("grupo"):
+            continue
+        nome = (a.get("especie_nome") or "animal").lower()
+        x = _base(f"Caça ao lendário: {nome}"[:60],
+                  f"O censo achou um {nome} lendário vivo nesta reserva. Bicho assim aparece uma vez na vida. Traga ele.",
+                  f"Abata o {nome} lendário (o binóculo mostra a coroa).", 1, 3500 + 300 * nivel)
+        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"especie": a["especie"], "lendario": True},
+                  "vendedor": "NPC.Vendor.Ranger", "censo": True})
+        saida.append(x)
+    # espécies em queda: deixe crescer (sem abater por 3 dias) e recuperação (tirar predadores)
+    queda = [a for a in (censo.get("alertas") or []) if a.get("tipo") == "queda"]
+    fracas = [e for e in censo["especies"] if e.get("grupo") and e.get("pot_medio") is not None and e["pot_medio"] < 0.40
+              and e["grupo"] not in PREDADORES and e["grupo"] not in AVES and e["total"] >= 8]
+    alvos_cresca = [(next((e for e in censo["especies"] if e["especie"] == a["especie"]), None), a["texto"]) for a in queda]
+    alvos_cresca += [(e, f"o potencial médio está em {int(e['pot_medio'] * 100)}%") for e in fracas[:1]]
+    for e, porque in alvos_cresca[:2]:
+        if not e or not e.get("grupo"):
+            continue
+        nome = (e.get("especie_nome") or "animal").lower()
+        dias = 3
+        x = _base(f"Deixe crescer: {nome}"[:60],
+                  f"Pelo censo, {porque}. Dê um tempo para os bandos de {nome} se recuperarem.",
+                  f"Passe {dias} dias do jogo sem abater {nome} (abater um zera a contagem).", dias, 600 + 250 * dias + 100 * nivel)
+        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"sem_abate": e["especie"]},
+                  "vendedor": "NPC.Vendor.Ranger", "censo": True})
+        saida.append(x)
+    pred_ = [e for e in censo["especies"] if e.get("grupo") in PREDADORES]
+    if queda and pred_:
+        p = max(pred_, key=lambda e: e["total"])
+        nome_q = queda[0].get("especie_nome", "").lower()
+        nome = (p.get("especie_nome") or "predador").lower()
+        x = _base(f"Recuperação: {nome_q}"[:60],
+                  f"{queda[0]['texto']}. Os predadores estão pesando. Comece pelos de {nome}.",
+                  f"Abata 2 exemplares de {nome}.", 2, 1200 + 150 * nivel)
+        x.update({"tipo": "combo", "grupo": p["grupo"], "cond": {"especie": p["especie"]},
+                  "vendedor": "NPC.Vendor.Ranger", "censo": True})
+        saida.append(x)
     pred = [e for e in censo["especies"] if e.get("grupo") in PREDADORES]
     caca = sum(e["total"] for e in censo["especies"] if e.get("grupo") not in PREDADORES and e.get("grupo") not in AVES)
     npred = sum(e["total"] for e in pred)

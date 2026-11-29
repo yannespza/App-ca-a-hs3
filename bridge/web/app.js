@@ -1664,7 +1664,8 @@ async function renderManejo() {
         <li><b>Bolinhas claras tracejadas</b>: zonas da espécie que você ainda não descobriu. <b>Calor azul/rosa</b>: onde você viu machos/fêmeas. <b>Ponto laranja</b>: abates.</li>
         <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
       </ul></details>
-    ${censoHtml(d.censo)}
+    ${censoHtml(d.censo, d.censo_extra)}
+    ${censoExtraHtml(d.censo_extra)}
     ${manejoBandosHtml(d)}
     <h3>Índice de sustentabilidade</h3>${indice}
     <div class="mj-card-acoes"><button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button><small>Imagem pronta para divulgar, salva na pasta Divulgacao do app.</small></div>
@@ -1844,17 +1845,76 @@ function renderFeitos(l) {
 }
 
 // ---- Manejo: saúde dos bandos, ano de manejo (cotas, nota, relatório) e notas dos abates
-function censoHtml(c) {
+function sparkline(pts, i = 1) {
+  const v = (pts || []).map(p => p[i]).filter(x => x != null);
+  if (v.length < 2) return "";
+  const w = 70, h = 18, mn = Math.min(...v), mx = Math.max(...v), r = mx - mn || 1;
+  const xy = v.map((y, k) => `${(k / (v.length - 1) * w).toFixed(1)},${(h - 2 - (y - mn) / r * (h - 4)).toFixed(1)}`).join(" ");
+  const cor = v[v.length - 1] >= v[0] ? "#4f8a34" : "#b5502a";
+  return `<svg class="mj-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${cor}" stroke-width="1.6" points="${xy}"/></svg>`;
+}
+
+function deltaPct(d) {
+  if (d == null) return "–";
+  const p = Math.round(d * 1000) / 10;
+  return p > 0 ? `<span class="mj-up">▲ ${p}</span>` : p < 0 ? `<span class="mj-down">▼ ${-p}</span>` : "■ 0";
+}
+
+function censoExtraHtml(x) {
+  if (!x) return "";
+  const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const mov = x.movimento_7 || [];
+  const movHtml = mov.length ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Novos</th><th>Mortes naturais</th><th>Seus abates</th></tr></thead>
+      <tbody>${mov.map(m => `<tr><td><b>${esc(m.especie_nome || m.especie)}</b></td><td>${m.novos}</td><td>${m.naturais}</td><td>${m.abates}</td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="vazio">${x.fotos > 1 ? "Nada mudou nos últimos 7 dias." : "Aparece a partir do segundo save lido: o app compara um censo com o anterior."}</p>`;
+  const ef = (x.efeito || []).filter(e => Math.abs(e.delta) >= 0.001);
+  const efHtml = ef.length ? `<div class="mj-mon">${ef.map(e => `<div class="mj-mon-i"><b>${esc(e.especie_nome)}</b>
+      <span>potencial médio ${pc(e.antes)} → ${pc(e.agora)} ${deltaPct(e.delta)} <small>pontos desde o dia ${e.desde_dia}</small></span></div>`).join("")}</div>`
+    : `<p class="vazio">${x.fotos > 1 ? "O potencial médio ainda não mudou." : "Precisa de pelo menos dois saves lidos."}</p>`;
+  const plano = (x.plano || []).filter(e => e.abater.length || e.bandos > 1);
+  const planoHtml = plano.length ? `<div class="mj-plano">${plano.map(e => `<details><summary><b>${esc(e.especie_nome)}</b>
+        <span>${e.bandos} bando${e.bandos === 1 ? "" : "s"} · nota média ${e.nota_media ?? "–"}</span>
+        <span>${e.abater.length ? `<b class="mj-down">${e.abater.length} macho${e.abater.length === 1 ? "" : "s"} para abater</b>` : "nenhum macho para abater"}</span></summary>
+      ${e.abater.length ? `<ul>${e.abater.map(t => `<li>Bando ${t.bando}: abater o macho de ${pc(t.pot)} <small>(pior de ${t.n} machos adultos)</small></li>`).join("")}</ul>` : ""}
+      <p class="item-sub">Melhores bandos: ${e.melhores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ") || "–"}
+      ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p></details>`).join("")}</div>
+    <p class="item-sub">Em cada bando com 2 ou mais machos adultos, o pior sai (se estiver 5 pontos abaixo do melhor) e o melhor fica. A ficha do binóculo mostra ABATER/PROTEGER nesses animais.
+      Nota do bando (0–100): potencial médio (40), 1 macho para 2 fêmeas (30) e mistura de idades (30).</p>`
+    : `<p class="vazio">Sem bandos com machos para comparar.</p>`;
+  const tr = x.trofeus || {};
+  const card = (t, lend) => `<div class="mj-trof-i ${lend || t.lendario ? "lend" : ""}"><b>${esc(t.especie_nome)}${t.lendario ? " 👑" : ""} <small>bando ${t.bando}</small></b>
+      <span>potencial ${pc(t.pot)}${t.chifre != null ? ` · chifre ${pc(t.chifre)}` : ""}</span></div>`;
+  const trHtml = tr.top ? `<h4>Os 10 melhores machos adultos</h4><div class="mj-trof">${tr.top.map(t => card(t)).join("")}</div>
+      <h4>Lendários vivos: ${tr.lendarios.length}</h4>${tr.lendarios.length ? `<div class="mj-trof">${tr.lendarios.map(t => card(t, true)).join("")}</div>` : `<p class="vazio">Nenhum lendário vivo nesta reserva agora.</p>`}
+      <h4>Promessas (jovens com potencial 70%+): deixe crescer</h4>${tr.promessas.length ? `<div class="mj-trof">${tr.promessas.map(t => card(t)).join("")}</div>` : `<p class="vazio">Nenhum jovem com potencial de 70% ou mais.</p>`}
+      <p class="item-sub">A ficha do binóculo avisa quando o macho é um dos 3 melhores da espécie na reserva (TROFÉU) ou uma promessa.</p>` : "";
+  const rs = x.reservas || [];
+  const rsHtml = rs.length > 1 ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Reserva</th><th>Animais</th><th>Bandos</th><th>Espécies</th><th>♂ · ♀</th><th>Potencial médio</th><th>Predadores</th><th>Lendários</th></tr></thead>
+      <tbody>${rs.map(r => `<tr><td><b>${esc(NOME_RESERVA(r.reserva))}</b></td><td>${fmt(r.total)}</td><td>${r.bandos}</td><td>${r.especies}</td><td>${r.machos} · ${r.femeas}</td><td>${pc(r.pot_medio)}</td><td>${r.predadores}</td><td>${r.lendarios}</td></tr>`).join("")}</tbody></table></div>` : "";
+  return `<h3>Movimento da população · últimos 7 dias</h3>${movHtml}
+    <p class="item-sub">O app compara cada save com o anterior: animal que sumiu e está nos seus abates conta como abate; os outros são mortes naturais (idade, doença, predadores). Animais novos são os que o jogo colocou na reserva.</p>
+    <h3>O efeito do seu manejo</h3>${efHtml}
+    <h3>Plano de abate por bando</h3>${planoHtml}
+    <h3>Troféus da reserva</h3>${trHtml}
+    ${rsHtml ? `<h3>Colorado × Texas</h3>${rsHtml}` : ""}`;
+}
+
+function censoHtml(c, x) {
   if (!c) return `<h3>Censo da reserva</h3><p class="vazio">O app lê todos os animais da reserva no save do jogo. Aparece quando o jogo salvar (ao dormir, passar o dia ou sair da reserva).</p>`;
   const hora = new Date(c.lido_em * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const hist = {};
+  ((x || {}).historico || []).forEach(h => { hist[h.especie] = h.pontos; });
   const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="lendários">${e.lendarios}★</b>` : ""}</td>
-      <td>${e.total}</td><td>${e.machos}♂ ${e.femeas}♀</td><td>${e.jovem} · ${e.adulto} · ${e.velho}</td>
-      <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small></td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
-  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>
+      <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td><td>${e.jovem} · ${e.adulto} · ${e.velho}</td>
+      <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small> ${e.delta_pot != null ? deltaPct(e.delta_pot) : ""}</td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
+  const al = c.alertas || [];
+  const alHtml = al.length ? `<div class="mj-alerta-censo"><b>Alertas do censo</b><ul>${al.map(a => `<li>${esc(a.texto)}</li>`).join("")}</ul>
+      <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
+  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${alHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovem · adulto · velho</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
-    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários.
+    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários. A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
       Aves e bichos pequenos que o jogo cria na hora não entram. A idade é comparada dentro de cada espécie. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
 }
 
@@ -1868,20 +1928,24 @@ function manejoBandosHtml(d) {
     <p class="item-sub">Média da genética dos animais vivos que você marcou em cada bando (verde 50%+, amarelo 35–49%, vermelho abaixo de 35%). Como no Way of the Hunter 2, os filhotes nascem perto da média do bando: tire o pior macho (ficha "ABATER") e deixe o melhor ("PROTEGER") para a média subir.</p>`
     : `<p class="vazio">Marque animais no binóculo perto das zonas que você já descobriu: o app junta cada um ao seu bando e mostra a saúde dele aqui.</p>`;
   const cot = cotas.length ? `<div class="mj-cotas">${cotas.map(c => `<div class="mj-cota ${c.situacao.replace(" ", "-")}"><b>${esc(c.nome || c.tag)}</b>
-      <span>${c.feitos} de ${c.cota} abate${c.cota === 1 ? "" : "s"}</span><small>${c.contados} contado${c.contados === 1 ? "" : "s"} no binóculo${c.situacao === "estourou" ? " · passou da cota" : ""}</small></div>`).join("")}</div>`
+      <span>${c.feitos} de ${c.cota} abate${c.cota === 1 ? "" : "s"}</span><small>${c.fonte === "censo" ? `população ${c.contados}` : `${c.contados} contado${c.contados === 1 ? "" : "s"} no binóculo`}${c.situacao === "estourou" ? " · passou da cota" : ""}</small></div>`).join("")}</div>`
     : `<p class="vazio">Marque animais no binóculo neste ano de manejo para ter cota.</p>`;
   const rels = rel.length ? rel.map(r => `<div class="mj-rel"><b>Ano ${r.ano} (dias ${r.dias[0]}–${r.dias[1]})</b>
       <span>${r.abates} abates · nota ${r.nota >= 0 ? "+" : ""}${r.nota} · ${r.carcacas} carcaça${r.carcacas === 1 ? "" : "s"} recolhida${r.carcacas === 1 ? "" : "s"}</span>
       <span>${r.bandos_melhoraram.length ? "Melhoraram: " + esc(r.bandos_melhoraram.join(", ")) : "Nenhum bando melhorou de forma clara"}</span>
       ${r.cotas_estouradas.length ? `<span class="mj-ruim">Passou da cota: ${esc(r.cotas_estouradas.join(", "))}</span>` : ""}
+      ${r.censo ? `<span>População ${fmt(r.censo.pop_ini)} → ${fmt(r.censo.pop_fim)} · ${r.censo.novos} novos · ${r.censo.naturais} mortes naturais · potencial médio ${Math.round(r.censo.pot_ini * 100)}% → ${Math.round(r.censo.pot_fim * 100)}%${r.bonus_genetica ? ` (genética ${r.bonus_genetica > 0 ? "+" : "−"}$${fmt(Math.abs(r.bonus_genetica))})` : ""}</span>` : ""}
       <span class="mj-bonus">Bônus: $${fmt(r.bonus)}${r.pago ? " (pago)" : ""}</span></div>`).join("") : "";
+  const multas = (d.multas || []).length ? `<div class="mj-notas">${d.multas.map(m => `<div class="mj-nota ruim"><b class="mj-multa">−$${fmt(m.valor)}</b><span>${esc(m.especie_nome || "")}<small>${esc(m.motivo)}</small></span></div>`).join("")}</div>` : "";
   const nts = notas.length ? `<div class="mj-notas">${notas.map(n => `<div class="mj-nota ${n.pontos > 0 ? "boa" : n.pontos < 0 ? "ruim" : ""}">
       <b>${n.pontos > 0 ? "+" : ""}${n.pontos}</b><span>${esc(n.especie_nome || "")}<small>${esc((n.motivos || []).join(" · "))}</small></span></div>`).join("")}</div>` : "";
   return `<h3>Saúde dos bandos</h3>${saude}
     <h3>Ano de manejo ${ano.numero || 1} · dia ${ano.dia ?? "–"} (até o dia ${ano.fim ?? "–"})</h3>
     <p class="item-sub">Nota de manejo do ano: <b>${(ano.nota || 0) >= 0 ? "+" : ""}${ano.nota || 0}</b> · carcaças naturais recolhidas: <b>${ano.carcacas || 0}</b> ($80 cada).
-      No fim do ano (30 dias do jogo) sai o relatório com bônus em créditos: $300 + $40 por ponto de nota + $100 por carcaça − $250 por cota estourada (até $3.000).</p>
+      No fim do ano (30 dias do jogo) sai o relatório com bônus em créditos: $300 + $40 por ponto de nota + $100 por carcaça − $250 por cota estourada, mais $200 por ponto de potencial médio que a reserva ganhou no ano (até $4.000).
+      Com o censo, a cota é 15% dos machos adultos + 5% das fêmeas adultas de cada espécie, pela população do início do ano.</p>
     ${cot}
     ${nts ? `<h3>Nota dos últimos abates</h3>${nts}<p class="item-sub">Pior macho do bando +3, macho maduro de genética fraca +2, troféu maduro +1, abate limpo +1; melhor do bando −3, jovem −2, fêmea de bando pequeno −1. A nota também soma na patente.</p>` : ""}
+    <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes." : "Ligado (desligue em Ajustes). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Só cobra se você tiver o dinheiro."}</p>${multas}
     ${rels ? `<h3>Relatórios anuais</h3>${rels}` : ""}`;
 }

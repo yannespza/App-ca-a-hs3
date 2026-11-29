@@ -1,5 +1,20 @@
 [
  {
+  "id": "2026-11-29j",
+  "titulo": "Manejo completo pelo censo da reserva",
+  "itens": [
+   "Movimento da população: a cada save o app compara com o anterior e mostra nascimentos/novos, mortes naturais e os seus abates por espécie. A tabela do censo ganhou a linha da população ao longo dos dias.",
+   "Alertas: espécie que cai 20% ou mais e predadores que sobem 20% ou mais aparecem no topo do censo.",
+   "Cotas pela população real: 15% dos machos adultos + 5% das fêmeas adultas de cada espécie (aves e bichos pequenos continuam pelo binóculo).",
+   "Plano de abate por bando: em cada bando, o macho a abater e a nota do bando (0–100), com os melhores e os piores de cada espécie.",
+   "O efeito do seu manejo: o potencial médio de cada espécie antes e agora. O relatório anual paga +$200 por ponto de potencial que a reserva ganhou.",
+   "Troféus da reserva: os 10 melhores machos, os lendários vivos e as promessas (jovens fortes). A ficha do binóculo mostra TROFÉU DA RESERVA para os 3 melhores e a posição do macho na reserva.",
+   "Novos contratos do Guarda-florestal: Caça ao lendário, Deixe crescer (dias sem abater uma espécie fraca) e Recuperação (predadores de uma espécie em queda).",
+   "Fiscal do manejo: multa $300 por abater o melhor macho do bando e $200 por fêmea de espécie com poucas fêmeas. Dá para desligar em Ajustes.",
+   "Comparação Colorado × Texas e relatório anual com população no início e no fim do ano."
+  ]
+ },
+ {
   "id": "2026-11-29i",
   "titulo": "Censo da reserva: todos os animais, direto do save",
   "itens": [

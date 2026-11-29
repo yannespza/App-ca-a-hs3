@@ -23,7 +23,8 @@ MUSGO = (79, 125, 42)
 BLAZE = (163, 68, 28)
 MANEJO = {"abater": ((156, 59, 31), (156, 59, 31, 31), (125, 44, 20), "ABATER: MENOR GENÉTICA DO BANDO"),
           "proteger": ((63, 107, 42), (63, 107, 42, 33), (47, 85, 32), "PROTEGER: MELHOR GENÉTICA DO BANDO"),
-          "jovem": ((138, 109, 30), (138, 109, 30, 31), (107, 83, 18), "ESPERAR: JOVEM, DEIXE CRESCER")}
+          "jovem": ((138, 109, 30), (138, 109, 30, 31), (107, 83, 18), "ESPERAR: JOVEM, DEIXE CRESCER"),
+          "trofeu": ((176, 132, 28), (201, 150, 43, 38), (122, 88, 10), "TROFÉU DA RESERVA")}
 ALVO = {"fatal": ((58, 35, 22), (58, 35, 22, 36)), "ferido": ((192, 57, 43), (192, 57, 43, 36)),
         "incerto": ((163, 68, 28), (163, 68, 28, 31))}
 

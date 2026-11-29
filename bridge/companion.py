@@ -45,6 +45,7 @@ import missoes
 import manejo
 import mapa
 import populacao
+import censo
 
 
 # ------------------------------------------------------------------ caminhos
@@ -1047,9 +1048,20 @@ class Companion:
                 return avaliar_missoes(d, {"tipo": "carcaca_recolhida", "id": id_, "ts": time.time()}, self.reserva())
             try:
                 mb = self.manejo_bandos()
-                et = mb["etiquetas"].get(id_)
-                tam = next((len(b["animais"]) for b in mb["bandos"].values() if any(str(a.get("id")) == id_ for a in b["animais"])), None)
+                pop = self.pop_aqui()
+                # o censo é de antes do tiro: sabe se era o pior/melhor macho do bando de verdade
+                et_c = populacao.etiqueta(pop, id_, ab.get("potencial"), ab.get("especie")) if pop else None
+                et = et_c or mb["etiquetas"].get(id_)
+                membros = populacao.bando_de(pop, id_, ab.get("especie")) if pop else None
+                tam = len(membros) if membros else next((len(b["animais"]) for b in mb["bandos"].values() if any(str(a.get("id")) == id_ for a in b["animais"])), None)
                 ab["nota_manejo"] = manejo.nota_abate(ab, et, tam)
+                # fiscal do manejo: multa por abater o melhor macho do bando ou fêmea de espécie com poucas fêmeas
+                if pop and self.cfg.get("fiscal_manejo", True):
+                    inf = censo.infracao(pop, ab, et_c)
+                    cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+                    if inf and cred >= inf["valor"] and self.enviar_comando([f"cobrar {inf['valor']} fiscal{id_}"]):
+                        ab["multa_fiscal"] = inf
+                        self.aviso_fiscal = dict(inf, especie_nome=nome_especie(ab.get("especie")), ts=time.time())
             except Exception as e:
                 print("nota de manejo:", e)
             self.registrar_grupo(chave)
@@ -1487,6 +1499,7 @@ class Companion:
         if antes is not None and h < antes - 6:
             self.dados["dia_jogo"] = self.dados.get("dia_jogo", 0) + 1
             self.registrar_boletim()
+            avaliar_missoes(self.dados, {"tipo": "dia", "id": self.dados["dia_jogo"], "ts": time.time()}, self.reserva())
             salvar_json(DADOS_PATH, self.dados)
 
     def registrar_boletim(self):
@@ -1530,6 +1543,26 @@ class Companion:
         nv = nivel or self.nivel()
         return (getattr(self, "populacao", None) or {}).get(nv) if nv else None
 
+    def com_destaque(self, tag, id_, esp):
+        """Junta à etiqueta a posição do macho na reserva (censo): TROFÉU para os 3 melhores, promessa para jovens fortes."""
+        try:
+            dq = censo.destaque(self.pop_aqui(), id_, esp)
+        except Exception:
+            dq = None
+        if not dq:
+            return tag
+        nome = (nome_especie(esp) or "").lower()
+        if dq.get("promessa"):
+            return tag or {"papel": "jovem", "motivo": "promessa: jovem de potencial alto, deixe crescer", "fonte": "censo"}
+        txt = f"{dq['posicao']}º melhor macho de {nome} da reserva (de {dq['de']})"
+        if tag:
+            if dq["posicao"] <= 10:
+                return dict(tag, motivo=f"{tag.get('motivo') or ''} · {txt}".strip(" ·"))
+            return tag
+        if dq["posicao"] <= 3:
+            return {"papel": "trofeu", "motivo": txt, "fonte": "censo"}
+        return tag
+
     def vigiar_populacao(self):
         """Relê o save quando o jogo grava (só leitura, fora do jogo). Roda numa thread: leva ~1 s."""
         if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
@@ -1552,6 +1585,7 @@ class Companion:
                     self.populacao = r
                     self._pop_chave = (arq, mt)
                     self._mb_cache = None
+                    self.registrar_censo(r)
                 partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
                 print(f"censo: {partes} ({time.time() - t:.1f} s)")
             except Exception as e:
@@ -1561,13 +1595,79 @@ class Companion:
                 self._pop_lendo = False
         threading.Thread(target=ler, daemon=True).start()
 
+    def registrar_censo(self, r):
+        """Compara o save novo com o anterior: mortes (abate ou natural), animais novos e a foto do dia."""
+        reg = self.dados.setdefault("censo", {})
+        dia = self.dados.get("dia_jogo", 0)
+        for res, pop in r.items():
+            ids = {a.get("id") for a in self.dados.get("abates") or [] if a.get("reserva") in (None, res)}
+            ev = censo.registrar(reg, res, pop, dia, ids)
+            censo.reclassificar(reg.get(res), ids)
+            if ev:
+                mortes = sum(1 for e in ev if e["tipo"] == "morte")
+                print(f"censo {res}: {mortes} mortes, {len(ev) - mortes} novos")
+            # o ano de manejo começa com a população do censo (base das cotas)
+            ano = (self.dados.get("ano_manejo") or {}).get(res)
+            if ano and not ano.get("censo_ini"):
+                ano["censo_ini"] = censo.base_cotas(pop)
+        self.salvar_pendente = True
+
     def censo(self, nivel=None):
         pop = self.pop_aqui(nivel)
         if not pop:
             return None
+        nv = nivel or self.nivel()
         r = populacao.resumo(pop, nome_especie, lambda t: grupo_de(t)[0])
-        r["reserva"] = nivel or self.nivel()
+        r["reserva"] = nv
+        reg = (self.dados.get("censo") or {}).get(nv)
+        try:
+            r["alertas"] = censo.alertas(reg, nome_especie, lambda t: grupo_de(t)[0], missoes.PREDADORES)
+            ef = {e["especie"]: e["delta"] for e in censo.efeito(reg, nome_especie)}
+            for e in r["especies"]:
+                e["delta_pot"] = ef.get(e["especie"])
+            r["lendarios_vivos"] = [a for a in (censo.trofeus(pop, nome_especie) or {}).get("lendarios", [])]
+        except Exception as e:
+            print("censo alertas:", e)
+            r.setdefault("alertas", [])
         return r
+
+    def cotas_mistas(self, pop, censo_ini, abates_ano, avist, abates, inicio, fim):
+        """Cota pelo censo para as espécies que o save conta; pelos avistamentos para as outras (aves, bichos pequenos)."""
+        fb = manejo.cotas(avist, abates, inicio, fim, nome_especie)
+        if not (pop or censo_ini):
+            return fb
+        cc = [x for x in censo.cotas(pop, censo_ini, abates_ano, nome_especie) if x["contados"] > 0]
+        tem = {x["tag"] for x in cc}
+        tudo = cc + [x for x in fb if x["tag"] not in tem]
+        tudo.sort(key=lambda x: (x["situacao"] != "estourou", -x["feitos"], -x["cota"], x["nome"] or ""))
+        return tudo
+
+    def manejo_censo(self, nv):
+        """Tudo do manejo que sai do censo: histórico, movimento, efeito, plano por bando, troféus, reservas."""
+        pop = self.pop_aqui(nv)
+        reg = (self.dados.get("censo") or {}).get(nv)
+        ano = (self.dados.get("ano_manejo") or {}).get(nv) or {}
+        dia = self.dados.get("dia_jogo", 0)
+        out = {"historico": censo.historico(reg, nome_especie),
+               "movimento_7": censo.movimento(reg, nome_especie, dia - 7),
+               "movimento_ano": censo.movimento(reg, nome_especie, ano.get("inicio")),
+               "efeito": censo.efeito(reg, nome_especie),
+               "efeito_ano": censo.efeito(reg, nome_especie, ano.get("inicio")),
+               "plano": censo.plano(pop, nome_especie) if pop else [],
+               "trofeus": censo.trofeus(pop, nome_especie) if pop else None,
+               "fotos": len((reg or {}).get("fotos", []))}
+        res = []
+        for k, p in (getattr(self, "populacao", None) or {}).items():
+            s = populacao.resumo(p)
+            n = s["total"] or 1
+            res.append({"reserva": k, "nome": extras.nome_mapa(k), "total": s["total"],
+                        "bandos": s["bandos"], "especies": len(s["especies"]),
+                        "pot_medio": round(sum((e["pot_medio"] or 0) * e["total"] for e in s["especies"]) / n, 3),
+                        "machos": sum(e["machos"] for e in s["especies"]), "femeas": sum(e["femeas"] for e in s["especies"]),
+                        "lendarios": sum(e["lendarios"] for e in s["especies"]),
+                        "predadores": sum(e["total"] for e in s["especies"] if grupo_de(e["especie"])[0] in missoes.PREDADORES)})
+        out["reservas"] = res
+        return out
 
     def manejo_bandos(self):
         """Bandos desta reserva (pelos animais marcados), etiquetas abater/proteger e saúde. Cache de 5 s."""
@@ -1609,7 +1709,8 @@ class Companion:
         reg = anos.get(nv)
         if not reg:
             # o primeiro ano de manejo começa hoje (o que foi caçado antes não entra na cota nem na nota)
-            anos[nv] = {"numero": 1, "inicio": dia, "fim": dia + manejo.ANO_DIAS - 1, "saude_ini": sd}
+            anos[nv] = {"numero": 1, "inicio": dia, "fim": dia + manejo.ANO_DIAS - 1, "saude_ini": sd,
+                        "censo_ini": censo.base_cotas(self.pop_aqui(nv))}
             self.salvar_pendente = True
             return
         if dia <= reg["fim"]:
@@ -1617,15 +1718,27 @@ class Companion:
         # fechou o ano: relatório do ano que passou
         avist = [a for a in d.get("avistamentos") or [] if a.get("reserva") == nv]
         abates = [a for a in d.get("abates") or [] if a.get("reserva") == nv and reg["inicio"] <= (a.get("dia_jogo") or 0) <= reg["fim"]]
-        cot = manejo.cotas(avist, abates, reg["inicio"], reg["fim"], nome_especie)
+        pop = self.pop_aqui(nv)
+        cot = self.cotas_mistas(pop, reg.get("censo_ini"), abates, avist, abates, reg["inicio"], reg["fim"])
         carc = sum(1 for c in d.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and reg["inicio"] <= (c.get("dia_jogo") or 0) <= reg["fim"])
         rel = manejo.relatorio(reg, nv, cot, abates, carc, reg.get("saude_ini"), sd)
         rel["ts"] = time.time()
+        try:
+            creg = (d.get("censo") or {}).get(nv)
+            rel["censo"] = censo.resumo_ano(creg, reg["inicio"], reg["fim"], nome_especie)
+            if rel["censo"]:
+                dp = rel["censo"]["pot_fim"] - rel["censo"]["pot_ini"]
+                extra = int(max(-500, min(1000, dp * 20000)) // 10 * 10)   # +$200 por ponto de potencial médio ganho
+                rel["bonus_genetica"] = extra
+                rel["bonus"] = int(max(0, min(4000, rel["bonus"] + extra)))
+        except Exception as e:
+            print("relatório censo:", e)
         if rel["bonus"] > 0 and self.enviar_comando([f"add_credits {rel['bonus']} relatorio_manejo"]):
             rel["pago"] = True
         d.setdefault("relatorios_manejo", []).append(rel)
         del d["relatorios_manejo"][:-12]
-        prox = {"numero": reg["numero"] + 1, "inicio": reg["fim"] + 1, "fim": reg["fim"] + manejo.ANO_DIAS, "saude_ini": sd}
+        prox = {"numero": reg["numero"] + 1, "inicio": reg["fim"] + 1, "fim": reg["fim"] + manejo.ANO_DIAS, "saude_ini": sd,
+                "censo_ini": censo.base_cotas(self.pop_aqui(nv))}
         while dia > prox["fim"]:
             prox.update(numero=prox["numero"] + 1, inicio=prox["fim"] + 1, fim=prox["fim"] + manejo.ANO_DIAS)
         anos[nv] = prox
@@ -1655,7 +1768,17 @@ class Companion:
             p["ano"] = {"numero": ano["numero"], "inicio": ano["inicio"], "fim": ano["fim"], "dia": self.dados.get("dia_jogo", 0),
                         "nota": sum(((a.get("nota_manejo") or {}).get("pontos") or 0) for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]),
                         "carcacas": sum(1 for c in self.dados.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and ano["inicio"] <= (c.get("dia_jogo") or 0) <= ano["fim"])}
-            p["cotas"] = manejo.cotas(avist, abs_, ano["inicio"], ano["fim"], nome_especie)
+            abs_ano = [a for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]]
+            pop = self.pop_aqui(nv)
+            p["cotas"] = self.cotas_mistas(pop, ano.get("censo_ini"), abs_ano, avist, abs_, ano["inicio"], ano["fim"])
+            try:
+                p["censo_extra"] = self.manejo_censo(nv)
+            except Exception as e:
+                print("manejo censo:", e)
+                p["censo_extra"] = None
+            p["fiscal"] = self.cfg.get("fiscal_manejo", True)
+            p["multas"] = [{"especie_nome": nome_especie(a.get("especie")), "ts": a.get("ts"), **a["multa_fiscal"]}
+                           for a in reversed(abs_[-60:]) if a.get("multa_fiscal")][:6]
             p["relatorios"] = [r for r in reversed(self.dados.get("relatorios_manejo") or []) if r.get("reserva") == nv][:5]
             p["notas"] = [{"especie_nome": a.get("especie_nome"), "ts": a.get("ts"), **a["nota_manejo"]}
                           for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
@@ -1721,7 +1844,7 @@ class Companion:
         return {"ok": True}
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
@@ -1866,6 +1989,7 @@ class Companion:
                 mb = self.manejo_bandos()
                 # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
                 tag = populacao.etiqueta(self.pop_aqui(), id_, a.get("potencial"), esp) or mb["etiquetas"].get(id_)
+                tag = self.com_destaque(tag, id_, esp)
                 if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
                     dia = self.dados.get("dia_jogo", 0)
                     machos = {}
@@ -3073,6 +3197,8 @@ class Companion:
                     except Exception:
                         tg = None
                 tg = tg or tags_m.get(str(item.get("id")))
+                if pop:
+                    tg = self.com_destaque(tg, item.get("id"), item.get("especie"))
                 if tg:
                     item["manejo"] = tg
                 a = alv.get(str(item.get("id")))
@@ -3140,6 +3266,7 @@ class Companion:
                 "aviso_teleporte": self.aviso_teleporte,
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
                            "card_no_jogo": self.cfg.get("card_no_jogo", False),
+                           "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

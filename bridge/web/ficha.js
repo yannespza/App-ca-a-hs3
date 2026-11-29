@@ -29,7 +29,7 @@ function alvejadoHtml(v) {
 // etiqueta de manejo: o pior do bando é para abater; o melhor, para proteger
 function manejoHtml(m) {
   if (!m || !m.papel) return "";
-  const t = { abater: "ABATER: menor genética do bando", proteger: "PROTEGER: melhor genética do bando", jovem: "ESPERAR: jovem, deixe crescer" }[m.papel] || m.papel;
+  const t = { abater: "ABATER: menor genética do bando", proteger: "PROTEGER: melhor genética do bando", jovem: "ESPERAR: jovem, deixe crescer", trofeu: "TROFÉU DA RESERVA" }[m.papel] || m.papel;
   return `<div class="ficha-manejo ${m.papel}"><b>${t}</b>${m.motivo ? `<small>${esc(m.motivo)}</small>` : ""}</div>`;
 }
 
