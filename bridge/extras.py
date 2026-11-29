@@ -92,6 +92,41 @@ def tipo_item(tag):
     return None, None
 
 
+def familia_consumivel(c):
+    """Mesmo produto em embalagens diferentes (×1, ×2, ×5, ×7, ×10, ×15) = uma família."""
+    return re.sub(r"_X\d*$", "", (c.get("item") or c.get("id") or "").split(":")[-1])
+
+
+class Posse:
+    """O que você tem. Consumíveis (spray de cheiro, disfarçador de odor, isca de urina, pó de vento) acabam com o uso:
+    o jogo guarda os usos que restam em cada embalagem comprada (Charges; -1 = item permanente).
+    Um consumível só conta como seu enquanto sobrar uso, somando todas as embalagens do mesmo produto,
+    e sempre pode ser comprado de novo, como as licenças."""
+
+    def __init__(self, equip, itens, na_mochila=None):
+        self.restam = {b.get("id"): b.get("cargas") for b in (equip or {}).get("comprados", []) if b.get("id")}
+        self.na_mochila = set(na_mochila or ())
+        self.usos_familia = {}
+        for c in itens or []:
+            if self.consumivel(c):
+                n = self.restam.get(c.get("id"))
+                if isinstance(n, (int, float)) and n > 0:
+                    f = familia_consumivel(c)
+                    self.usos_familia[f] = self.usos_familia.get(f, 0) + int(n)
+
+    def consumivel(self, c):
+        n = self.restam.get(c.get("id"))
+        return (c.get("cargas") or -1) > 0 or (isinstance(n, (int, float)) and n >= 0)
+
+    def usos(self, c):
+        return self.usos_familia.get(familia_consumivel(c), 0) if self.consumivel(c) else None
+
+    def tem(self, c):
+        if self.consumivel(c):
+            return self.usos(c) > 0
+        return c.get("id") in self.restam or bool(c.get("padrao")) or c.get("item") in self.na_mochila
+
+
 def loja(catalogo, equip, na_mochila=None, icones=None):
     comprados = {b["id"] for b in equip.get("comprados", [])}
     vestidos = {r.get("item") for r in equip.get("roupa", [])}
@@ -111,7 +146,7 @@ def loja(catalogo, equip, na_mochila=None, icones=None):
     itens.sort(key=lambda x: (x["parte"], -x["camuflagem"], x["preco"]))
     vestidos_info = [i for i in itens if i["vestido"]]
     return {"itens": itens, "vestidos": vestidos_info, "deteccao": equip.get("deteccao"),
-            "equipamentos": loja_equipamentos(catalogo, comprados, na_mochila or set(), icones or {})}
+            "equipamentos": loja_equipamentos(catalogo, Posse(equip, catalogo, na_mochila), icones or {})}
 
 
 CATEGORIAS_LOJA = [("Armas", ("Inventory.Weapon.Type.",)), ("Munição", ("Cosmetics.Weapons.Attachments.Ammo",)),
@@ -134,7 +169,7 @@ def _sub_loja(tipo):
     return "Outros"
 
 
-def loja_equipamentos(catalogo, comprados, na_mochila, icones=None):
+def loja_equipamentos(catalogo, posse, icones=None):
     """Tudo o que se compra com créditos fora as roupas: armas, munição, acessórios e equipamentos."""
     saida = []
     for c in catalogo:
@@ -142,13 +177,14 @@ def loja_equipamentos(catalogo, comprados, na_mochila, icones=None):
         cat = next((n for n, pref in CATEGORIAS_LOJA if tipo.startswith(pref)), None)
         if not cat or c.get("desativado") or "Credits" not in (c.get("moeda") or "Currency.Credits"):
             continue
-        tem = c["id"] in comprados or bool(c.get("padrao")) or c.get("item") in na_mochila
+        consumivel = posse.consumivel(c)
+        tem = posse.tem(c) and not consumivel        # consumível sempre pode comprar mais
         saida.append({"id": c["id"], "nome": c.get("nome") or c["id"], "categoria": cat, "sub": _sub_loja(tipo),
                       "preco": c.get("preco") or 0, "descricao": c.get("descricao") or "",
                       "marca": (c.get("marca") or "").split(".")[-1].replace("None", ""),
                       "imagem": (lambda ic: f"/api/img/{ic}?p=1" if ic else None)(c.get("icone") or (icones or {}).get(c["id"])),
                       "cargas": c.get("cargas") if (c.get("cargas") or -1) > 0 else None,
-                      "comprado": tem, "dlc": DLC.get(c["id"])})
+                      "comprado": tem, "usos": posse.usos(c), "dlc": DLC.get(c["id"])})
     saida.sort(key=lambda x: (x["comprado"], x["sub"], x["preco"], x["nome"]))
     return saida
 
@@ -300,6 +336,7 @@ def enciclopedia_jogo(dados, calibres, catalogo_equip, abates, vistos, nome_espe
     vestidos = {r.get("item") for r in catalogo_equip.get("roupa", [])}
     na_mochila = {m.get("item") for m in catalogo_equip.get("mochila", [])}
     comprados |= {c.get("id") for c in dados.get("itens", []) if c.get("item") in na_mochila}   # itens de DLC
+    posse = Posse(catalogo_equip, dados.get("itens", []), na_mochila)
     calibre_por_arma = {a["arma"]: a["calibre"] for a in abates if a.get("arma") and a.get("calibre")}
 
     def img(n):
@@ -376,7 +413,8 @@ def enciclopedia_jogo(dados, calibres, catalogo_equip, abates, vistos, nome_espe
              "imagem": img(c.get("icone")), "descricao": _limpo(c.get("descricao")), "preco": c.get("preco"),
              "moeda": "pontos de campo" if "FieldPoints" in (c.get("moeda") or "") else "créditos",
              "marca": (c.get("marca") or "").split(".")[-1].replace("None", "").replace("Clothes", ""),
-             "tem": c["id"] in comprados or bool(c.get("padrao")), "em_uso": c.get("item") in vestidos or c.get("item") in na_mochila,
+             "tem": posse.tem(c) if posse.consumivel(c) else (c["id"] in comprados or bool(c.get("padrao"))),
+             "usos": posse.usos(c), "em_uso": c.get("item") in vestidos or c.get("item") in na_mochila,
              "cargas": c.get("cargas") if (c.get("cargas") or 0) > 1 else None}
         cals = calibres_item(c)
         if cat == "armas" and not cals:
@@ -576,7 +614,6 @@ def requisitos_missoes(missoes, grupo_nome):
 def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo_nome):
     """Itens que você tem, o que está na mochila e o que serve para as missões escolhidas."""
     req = requisitos_missoes(missoes, grupo_nome)
-    comprados = {b["id"] for b in equip.get("comprados", [])}
     itens = dados.get("itens", [])
     por_def = {c.get("item"): c for c in itens}
     por_id = {c.get("id"): c for c in itens}
@@ -654,11 +691,12 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
     municao_atual = (lida or {}).get("municao") or {}
     if not isinstance(municao_atual, dict):
         municao_atual = {}
+    posse = Posse(equip, itens, na_mochila)
 
     possuidos = []
     for c in itens:
         tipo = c.get("tipo") or ""
-        if c.get("desativado") or not (c["id"] in comprados or c.get("padrao") or c.get("item") in na_mochila):
+        if c.get("desativado") or not (posse.tem(c) or (c.get("item") in na_mochila and not posse.consumivel(c))):
             continue
         if not (tipo.startswith("Inventory.") or tipo.endswith("Attachments.Ammo")):
             continue
@@ -713,7 +751,7 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
 
     # acessórios (miras, silenciadores, freios de boca, bipé) que você tem
     acessorios_seus = [c for c in itens if (c.get("tipo") or "").startswith(PREFIXO_ACESSORIO) and not c["tipo"].endswith(".Ammo")
-                       and c.get("compat") and not c.get("desativado") and (c["id"] in comprados or c.get("padrao"))]
+                       and c.get("compat") and not c.get("desativado") and posse.tem(c)]
     ids_seus_ac = {c["id"] for c in acessorios_seus}
     acessorios_venda = [c for c in itens if (c.get("tipo") or "").startswith(PREFIXO_ACESSORIO) and not c["tipo"].endswith(".Ammo")
                         and not c.get("desativado") and c["id"] not in ids_seus_ac and (c.get("preco") or 0) > 0
@@ -800,6 +838,10 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
         e = {"item": it, "tipo": info.get("tipo"), "idx": info.get("idx"), "nome": c.get("nome") or it.split(":")[-1].replace("ID_", "").replace("_", " "),
              "imagem": img(c.get("icone")), "serve": p["serve"] if p else None, "motivo": p["motivo"] if p else "",
              "grupo": p["grupo"] if p else None, "id": c.get("id")}
+        if posse.consumivel(c):   # spray, isca, disfarçador, pó de vento: quantos usos restam no slot
+            n = info.get("cargas")
+            e["usos"] = n if isinstance(n, (int, float)) and n >= 0 else posse.usos(c)
+            e["vazio"] = e["usos"] == 0
         if p and p["grupo"] == "Armas":
             e["municoes"], e["calibres"], e["municao_atual"] = p.get("municoes", []), p.get("calibres", []), p.get("municao_atual")
             e["acessorios"] = p.get("acessorios", [])
@@ -1036,13 +1078,13 @@ def kit_especie(dados, calibres, equip, lida, tag, nome_especie, lic_mod=None, l
     animal = next((a for a in dados.get("animais", []) if a.get("tag") == tag), None) or {}
     linha = next((c for c in calibres if c.get("animal") == tag), None) or next((c for c in calibres if _casa_tag(c.get("animal"), tag)), None) or {}
     permitidos = linha.get("compativeis", [])
-    comprados = {b["id"] for b in equip.get("comprados", [])}
     itens = dados.get("itens", [])
     por_id = {c.get("id"): c for c in itens}
     img = lambda n: f"/api/img/{n}" if n else None
     lida_itens = (lida or {}).get("itens") or []
     na_mochila_kit = {i.get("item") for i in lida_itens} | {m.get("item") for m in equip.get("mochila", [])}
-    tem = lambda c: c["id"] in comprados or bool(c.get("padrao")) or c.get("item") in na_mochila_kit
+    posse = Posse(equip, itens, na_mochila_kit)
+    tem = posse.tem
     n_arma = int(((lida or {}).get("slots") or {}).get("Inventory.Weapon") or 2)
     onde = {}
     for i in lida_itens:
@@ -1131,7 +1173,7 @@ def kit_especie(dados, calibres, equip, lida, tag, nome_especie, lic_mod=None, l
                   "chamariz": "Deixa a espécie mais calma perto de você",
                   "isca": "Isca de cheiro: atrai pelo faro, a favor do vento"}[papel]
         objetos.append({"id": c["id"], "item": n, "nome": c.get("nome") or c["id"], "imagem": img(c.get("icone")), "papel": papel,
-                        "efeito": efeito, "tem": tem(c), "slot": onde.get(n), "preco": c.get("preco"), "dlc": DLC.get(c["id"]),
+                        "efeito": efeito, "tem": tem(c), "usos": posse.usos(c), "slot": onde.get(n), "preco": c.get("preco"), "dlc": DLC.get(c["id"]),
                         "cargas": c.get("cargas") if (c.get("cargas") or 0) > 1 else None})
     ordem = {"chamador": 0, "chamariz": 1, "isca": 2}
     objetos.sort(key=lambda o: (ordem[o["papel"]], not o["tem"], o["slot"] is None, o["nome"]))
@@ -1242,8 +1284,7 @@ def sugestao_kit(kit, espaco_arma=None):
 def capacidade(dados, calibres, equip, nivel, grupo_de, tipo_arma):
     """Por grupo de animal da reserva: tipos de arma com que você consegue caçar (arma sua + munição sua permitida)
     e se você tem chamador/chamariz/isca para ele. Jogo novo = só o que você já tem."""
-    comprados = {b["id"] for b in equip.get("comprados", [])}
-    tem = lambda c: c["id"] in comprados or bool(c.get("padrao"))
+    tem = Posse(equip, dados.get("itens", [])).tem
     itens = [c for c in dados.get("itens", []) if not c.get("desativado") and tem(c)]
     municoes = [calibres_item(c)[0] for c in itens if (c.get("tipo") or "").endswith("Attachments.Ammo") and calibres_item(c)]
     armas = [(tipo_arma(c.get("tipo")), calibres_item(c)) for c in itens if (c.get("tipo") or "").startswith("Inventory.Weapon")]

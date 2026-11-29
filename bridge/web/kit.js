@@ -58,13 +58,15 @@ function desenharKit() {
 
   // chamadores, chamarizes e iscas
   const objetos = kit.objetos.length ? kit.objetos.map(o => {
-    const acao = o.slot ? `<span class="mo-selo sim">no espaço ${o.slot}</span>`
+    const mais = o.usos != null && !o.dlc ? ` <button class="kit-btn sec" onclick="comprarItem('${esc(o.id)}','${esc(o.nome).replace(/'/g, "")}',${o.preco || 0})">${o.usos ? "+ Comprar" : "Comprar"} $${fmt(o.preco)}</button>` : "";
+    const acao = o.usos === 0 ? mais
+      : o.slot ? `<span class="mo-selo sim">no espaço ${o.slot}</span>${mais}`
       : o.tem ? (pode ? `<button class="kit-btn" onclick="kitPorObjeto('${esc(o.item)}')">Pôr na mochila</button>` : `<span class="mo-dica">Você tem</span>`)
       : o.dlc ? `<span class="mo-dica" data-dica="${esc("Item do pacote extra (DLC) " + o.dlc + ". O jogo só vende se você tiver esse DLC.")}">DLC ${esc(o.dlc)}</span>`
       : `<button class="kit-btn sec" onclick="comprarItem('${esc(o.id)}','${esc(o.nome).replace(/'/g, "")}',${o.preco || 0})">Comprar $${fmt(o.preco)}</button>`;
     return `<div class="kit-obj ${o.slot ? "na" : ""} ${o.tem ? "" : "loja"}">${kitFoto(o)}<div class="kit-obj-info">
         <span class="kit-papel ${o.papel}">${{ chamador: "Chamador", chamariz: "Chamariz", isca: "Isca de cheiro" }[o.papel]}</span>
-        <b>${esc(o.nome)}</b><small>${esc(o.efeito)}${o.cargas ? ` · ${o.cargas} usos` : ""}</small></div><div class="kit-obj-acao">${acao}</div></div>`;
+        <b>${esc(o.nome)}</b><small>${esc(o.efeito)}${o.usos != null ? ` · ${o.usos ? `restam ${o.usos} uso${o.usos === 1 ? "" : "s"}` : "acabou"}` : o.cargas ? ` · ${o.cargas} usos` : ""}</small></div><div class="kit-obj-acao">${acao}</div></div>`;
   }).join("") : `<p class="mo-dica">Nenhum chamador, chamariz ou isca do jogo funciona com esta espécie.</p>`;
 
   const suas = kit.armas.filter(a => a.tem).length;

@@ -1691,6 +1691,9 @@ class Companion:
         if lida and not lida.get("itens") and lida.get("pronto") is not True:
             lida = None
         if lida:
+            # slot vazio chega do jogo como "None:None": não é item
+            lida = dict(lida, itens=[i for i in lida.get("itens") or []
+                                     if (i.get("item") or "None").split(":")[-1] not in ("None", "")])
             # munição e acessórios: só das armas da mochila, lidos raramente (armas.json)
             armas = self.cache.json(self.caminho("armas.json"), None) or {}
             mun = armas.get("municao") if isinstance(armas.get("municao"), dict) else {}

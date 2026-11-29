@@ -922,7 +922,7 @@ const moTxtIdade = (s) => s == null ? "" : s < 60 ? `há ${s} s` : `há ${Math.r
 // ícones pequenos e já recortados pelo programa (?p=1): leve no celular, sem recorte no navegador
 const moFoto = (i, cls) => `<div class="mo-foto ${cls || ""}">${i && i.imagem ? `<img src="${i.imagem}?p=1" alt="" loading="lazy" decoding="async" onload="this.parentElement.classList.add('tem')" onerror="this.remove()">` : ""}
   <span class="mo-foto-ini">${esc(((i && i.nome) || "?").trim()[0] || "?")}</span></div>`;
-const moSelo = (i) => i.serve ? `<span class="mo-selo sim">✔ serve</span>` : i.serve === false ? `<span class="mo-selo nao">não serve</span>` : "";
+const moSelo = (i) => i.vazio ? `<span class="mo-selo nao">vazio</span>` : i.serve ? `<span class="mo-selo sim">✔ serve</span>` : i.serve === false ? `<span class="mo-selo nao">não serve</span>` : "";
 
 function lidaJa(d) { return d.lida_ts && d.mochila.length; }
 async function moRecarregar() {
@@ -1065,10 +1065,10 @@ async function renderArmario(forcar) {
       }
       const aces = (it.acessorios || []).length ? `<div class="mo-aces">${it.acessorios.map(e =>
           `<span class="${e.atual ? "tem" : ""}"><em>${esc(e.nome)}</em>${e.atual ? esc(e.atual_nome || "montado") : "nada"}</span>`).join("")}</div>` : "";
-      cel.push(`<div class="mo-slot ${it.serve ? "serve" : it.serve === false ? "nao" : ""}">${selo}
+      cel.push(`<div class="mo-slot ${it.vazio ? "nao" : it.serve ? "serve" : it.serve === false ? "nao" : ""}">${selo}
           ${moFoto(it, T.classe === "armas" ? "larga" : "")}
           <div class="mo-slot-info"><div class="mo-slot-nome">${esc(it.nome)}</div>${moSelo(it)}
-            ${it.motivo ? `<small class="mo-motivo">${esc(it.motivo)}</small>` : ""}${mun}${aces}${sug}</div>
+            ${it.motivo ? `<small class="mo-motivo">${esc(it.motivo)}</small>` : ""}${it.vazio ? `<small class="mo-vazio-tag">Acabaram os usos. Compre mais na Loja ou troque o item</small>` : it.usos != null ? `<small class="mo-usos">${it.usos} ${it.usos === 1 ? "uso" : "usos"}</small>` : ""}${mun}${aces}${sug}</div>
           ${pode ? `<div class="mo-slot-botoes">${(it.acessorios || []).length ? `<button class="aces" onclick="moAcessorios('${esc(it.item)}')">Acessórios</button>` : ""}<button onclick="moEscolher('${T.tipo}',${k})">Trocar</button>
             <button class="sec" onclick="moAcao({acao:'tirar',item:'${esc(it.item)}'})">Tirar</button></div>` : ""}
         </div>`);
@@ -1321,11 +1321,12 @@ function renderLojaEquip(d, abas) {
   $("painel-loja").innerHTML = html;
 }
 function itemLojaEquip(i) {
+  const usos = i.usos != null ? `<span class="item-tag ${i.usos ? "" : "cinza"}" title="Soma de todas as embalagens deste produto">${i.usos ? `Você tem ${i.usos} uso${i.usos === 1 ? "" : "s"}` : "Acabou"}</span> ` : "";
   const acao = i.comprado ? `<span class="item-tag cinza">Já é seu</span>`
-    : `<button class="btn-papel verde" onclick="comprarItem('${esc(i.id)}','${esc(i.nome).replace(/'/g, "")}',${i.preco})">Comprar $${fmt(i.preco)}</button>`;
+    : `${usos}<button class="btn-papel verde" onclick="comprarItem('${esc(i.id)}','${esc(i.nome).replace(/'/g, "")}',${i.preco})">${i.usos ? "Comprar mais" : "Comprar"} $${fmt(i.preco)}</button>`;
   return `<div class="item loja-eq ${i.comprado ? "seu" : ""}">${i.imagem ? `<img class="loja-eq-img" src="${esc(i.imagem)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
     <div class="item-nome">${esc(i.nome)}</div>
-    <div class="item-sub">${esc(i.sub)}${i.marca ? " · " + esc(i.marca) : ""}${i.cargas ? ` · ${i.cargas} usos` : ""}${i.dlc ? " · DLC" : ""}</div>
+    <div class="item-sub">${esc(i.sub)}${i.marca ? " · " + esc(i.marca) : ""}${i.cargas ? ` · embalagem com ${i.cargas} uso${i.cargas === 1 ? "" : "s"}` : ""}${i.dlc ? " · DLC" : ""}</div>
     ${i.descricao ? `<div class="item-sub">${esc(i.descricao)}</div>` : ""}
     <div style="margin-top:6px">${acao}</div></div>`;
 }
@@ -1471,15 +1472,16 @@ function paginaItem(i, cat) {
     i.sub && ["Tipo", esc(i.sub)], i.raca && ["Raça", esc(i.raca)], i.marca && ["Marca", esc(i.marca)],
     i.preco != null && ["Preço", moedaFmt(i)], i.cargas && ["Quantidade por compra", i.cargas],
     i.calibre && ["Calibre", esc(i.calibre)],
-    i.tem != null && ["Situação", i.em_uso ? "Em uso agora" : i.tem ? "Você tem" : "Não tem"],
+    i.usos != null ? ["Usos que restam", i.usos ? `${i.usos} (somando todas as embalagens)` : "Acabou · compre mais"]
+      : i.tem != null && ["Situação", i.em_uso ? "Em uso agora" : i.tem ? "Você tem" : "Não tem"],
   ].filter(Boolean);
   if (cat.id === "guia") return `<header class="dp-topo"><div class="dp-foto">${fotoDiario(i, cat.id, true)}</div>
       <div><div class="dp-cab">${esc(i.sub)}</div><h2>${esc(i.nome)}</h2>${i.descricao ? `<p class="dp-desc">${esc(i.descricao)}</p>` : ""}</div></header>`;
-  const compravel = !i.tem && i.preco && i.moeda === "créditos" && (cat.id === "roupas" || cat.id === "itens" || cat.id === "armas" || cat.id === "municao");
+  const compravel = (!i.tem || i.usos != null) && i.preco && i.moeda === "créditos" && (cat.id === "roupas" || cat.id === "itens" || cat.id === "armas" || cat.id === "municao");
   return `<header class="dp-topo">
       <div class="dp-foto">${fotoDiario(i, cat.id, true)}</div>
       <div><div class="dp-cab">${esc(cat.nome)} · ${esc(i.sub || "")}</div><h2>${esc(i.nome)}</h2>
-        ${i.tem ? `<span class="chip">✔ ${i.em_uso ? "Em uso" : "Você tem"}</span>` : ""}
+        ${i.usos != null ? `<span class="chip">${i.usos ? `${i.usos} usos restando` : "Acabou"}</span>` : i.tem ? `<span class="chip">✔ ${i.em_uso ? "Em uso" : "Você tem"}</span>` : ""}
         ${i.descricao ? `<p class="dp-desc">${esc(i.descricao)}</p>` : ""}
         ${compravel ? `<button class="btn-papel verde" onclick="comprarItem('${esc(i.id)}','${esc(i.nome).replace(/'/g, "")}',${i.preco})">Comprar ${moedaFmt(i)}</button>` : ""}</div>
     </header>

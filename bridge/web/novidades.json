@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-28r",
+  "titulo": "Itens que acabam com o uso",
+  "itens": [
+   "Spray e isca de cheiro, disfarçador de odor e pó indicador de vento agora contam os usos que restam (somando todas as embalagens), como as licenças.",
+   "Na Loja aparece \"Você tem N usos\" e o botão Comprar mais; quando acaba, aparece \"Acabou\" e dá para comprar de novo.",
+   "Na Mochila, um item sem usos aparece como vazio, com aviso para comprar mais ou trocar. O app não sugere mais itens vazios.",
+   "Espaço livre da mochila não aparece mais como um item chamado \"None\"."
+  ]
+ },
+ {
   "id": "2026-11-28q",
   "titulo": "Calibres conferidos com o jogo",
   "itens": [
