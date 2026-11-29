@@ -1809,15 +1809,15 @@ async function carregarHistorico() {
   try { histAbates = await (await fetch("/api/abates")).json(); } catch { return; }
   renderHistorico();
 }
+const tempoMorte = t => t == null ? "" : t < 120 ? num1(t) + " s" : t < 3600 ? Math.round(t / 60) + " min" : t < 86400 ? Math.round(t / 3600) + " h (achado depois)" : "mais de 1 dia (achado depois)";
 const num1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString().replace(".", ",");
-const nomeArma = a => (a || "").replace(/^.*:/, "").replace(/^ID_/, "").replace(/_C$/, "").replace(/_/g, " ");
 function renderHistorico() {
   const el = $("cac-historico");
   const especies = [...new Set(histAbates.map(a => a.especie_nome || a.grupo_nome).filter(Boolean))].sort();
   const reservas = [...new Set(histAbates.map(a => a.reserva).filter(Boolean))];
   const f = histFiltro, txt = f.txt.trim().toLowerCase();
   const lista = histAbates.filter(a => (!f.esp || (a.especie_nome || a.grupo_nome) === f.esp) && (!f.res || a.reserva === f.res)
-    && (!txt || JSON.stringify([a.especie_nome, a.arma, a.municao, a.calibre, a.orgaos_nome, a.sexo_nome]).toLowerCase().includes(txt)));
+    && (!txt || JSON.stringify([a.especie_nome, a.arma_nome, a.calibre_nome, a.orgaos_nome, a.sexo_nome]).toLowerCase().includes(txt)));
   const onde = a => ({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–");
   const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div><span>${rot}</span><b>${v}</b></div>`;
   const card = a => `<details class="hist-i">
@@ -1834,10 +1834,9 @@ function renderHistorico() {
       ${linha("Distância", a.distancia_m != null ? metros(a.distancia_m) : "")}
       ${linha("Tiros", a.tiros)}
       ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
-      ${linha("Tempo até morrer", a.segundos_ate_morte != null ? num1(a.segundos_ate_morte) + " s" : "")}
-      ${linha("Arma", a.arma ? esc(nomeArma(a.arma)) + (a.tem_luneta ? " com luneta" : "") : "")}
-      ${linha("Munição", a.municao ? esc(nomeArma(a.municao)) : "")}
-      ${linha("Calibre", a.calibre ? esc(a.calibre.replace(/^Inventory\.Ammo\./, "")) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
+      ${linha("Tempo até morrer", tempoMorte(a.segundos_ate_morte))}
+      ${linha("Arma", a.arma_nome ? esc(a.arma_nome) + (a.tem_luneta ? " com luneta" : "") : "")}
+      ${linha("Calibre", a.calibre_nome ? esc(a.calibre_nome) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
       ${linha("De onde", onde(a))}
       ${linha("Ação", a.acao_nome ? esc(a.acao_nome) : "")}
       ${a.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.pos.x, y: a.pos.y, z: a.pos.z || 0 })})'>Ver no mapa</button>` : ""}

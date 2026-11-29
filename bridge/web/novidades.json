@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-29b",
+  "titulo": "Carcaças naturais fora do histórico",
+  "itens": [
+   "Animal que morreu sozinho e foi recolhido (sem tiro e sem arma) não conta mais como abate seu. Os que já tinham entrado saíram do histórico e das estatísticas.",
+   "Histórico de abates: arma e calibre com o nome da loja, e textos longos quebram linha em vez de vazar.",
+   "Tempo até morrer muito longo aparece como \"achado depois\" em vez de um número sem sentido.",
+   "Diário: o botão \"Montar para esta espécie\" quebra a linha e os espaços da mochila descem para a linha de baixo; nada mais vaza para o lado."
+  ]
+ },
+ {
   "id": "2026-11-29a",
   "titulo": "Earl em aba, histórico de abates e fotos do modo foto",
   "itens": [

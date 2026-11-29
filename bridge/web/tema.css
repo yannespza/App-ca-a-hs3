@@ -365,13 +365,13 @@ body.vertical[data-aba="contratos"] .lado { display: flex; min-height: 0; overfl
 /* Diário: botão "Montar para esta espécie" compacto no monitor em pé e no celular */
 .kit-topo > div { min-width: 0; }
 @media (max-width: 1000px) {
-  .kit-topo .kit-montar { width: auto !important; max-width: 100%; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
-  .kit-topo .kit-montar b { font-size: 14px; white-space: nowrap; }
+  .kit-topo .kit-montar { width: auto !important; max-width: 190px; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
+  .kit-topo .kit-montar b { font-size: 14px; white-space: normal; line-height: 1.15; }
   .kit-topo .kit-montar small { display: none; }
   .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24px; font-size: 13px; }
 }
-body.vertical .kit-topo .kit-montar { width: auto !important; max-width: 100%; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
-body.vertical .kit-topo .kit-montar b { font-size: 14px; white-space: nowrap; }
+body.vertical .kit-topo .kit-montar { width: auto !important; max-width: 190px; padding: 6px 12px 6px 8px; gap: 8px; border-radius: 9px; }
+body.vertical .kit-topo .kit-montar b { font-size: 14px; white-space: normal; line-height: 1.15; }
 body.vertical .kit-topo .kit-montar small { display: none; }
 body.vertical .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24px; font-size: 13px; }
 
@@ -421,3 +421,13 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .hist-i summary > .sil-img, .hist-i summary > svg { width: 38px !important; height: 30px !important; flex: 0 0 38px; display: block; }
 .hist-quando { flex: none; white-space: nowrap; }
 .hist-nome b { line-height: 1.2; }
+/* histórico: valores longos quebram linha em vez de vazar */
+.hist-det { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.hist-det div { min-width: 0; align-items: baseline; }
+.hist-det div span { flex: none; }
+.hist-det div b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.hist-nome b, .hist-nome small { overflow-wrap: anywhere; }
+/* kit: o painel nunca fica mais largo que a tela (os espaços da mochila quebram linha) */
+.kit-painel { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.kit-grupo, .kit-faixa > * { min-width: 0; }
+.kit-espacos { flex-wrap: wrap; }

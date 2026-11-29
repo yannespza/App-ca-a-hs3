@@ -577,6 +577,13 @@ class Atualizador:
             time.sleep(1800)
 
 
+def morte_natural(ab):
+    """Animal recolhido sem tiro seu: o jogo manda zero tiros, sem arma e sem ponto de origem do tiro
+    (e o tempo até a morte vira um número sem sentido, contado do ano 1)."""
+    sem_arma = str(ab.get("arma") or "None") in ("None", "")
+    return (ab.get("tiros") or 0) == 0 and sem_arma and not ab.get("orgaos")
+
+
 # ------------------------------------------------------------------ núcleo
 class Companion:
     def __init__(self):
@@ -1024,14 +1031,17 @@ class Companion:
             if isinstance(ab.get("orgaos"), list):
                 ab["orgaos_nome"] = list(dict.fromkeys(missoes.nome_orgao(o) for o in ab["orgaos"]))
                 ab["vital"] = missoes.acertou_vital(ab["orgaos"])
-            self.registrar_grupo(chave)
-            d["abates"].append(ab)
             d["marcados"].pop(id_, None)
             d["posicoes"].pop(id_, None)
-            if id_ in d.get("carcacas", {}):
-                d["carcacas"][id_]["fim"] = time.time()
+            if id_ in d.get("carcacas", {}) or morte_natural(ab):
+                # carcaça de morte natural recolhida: não é abate seu (fica numa lista à parte)
+                if id_ in d.get("carcacas", {}):
+                    d["carcacas"][id_]["fim"] = time.time()
                 ab["natural"] = True
+                d["carcacas_recolhidas"] = (d.get("carcacas_recolhidas") or [])[-49:] + [ab]
                 return avaliar_missoes(d, {"tipo": "carcaca_recolhida", "id": id_, "ts": time.time()}, self.reserva())
+            self.registrar_grupo(chave)
+            d["abates"].append(ab)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm do modo foto do jogo (ou do F9)
@@ -1620,6 +1630,37 @@ class Companion:
             if linha:
                 ab["calibre_compativel"] = extras.carga_serve(linha, cal)
         return ab
+
+    def abates_detalhados(self):
+        """Todos os abates (mais novo primeiro) com nome de arma, munição e calibre legíveis, para o Histórico."""
+        itens = (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []
+        nome_item = {}
+        for c in itens:
+            chave = (c.get("item") or "").split(":")[-1]
+            if chave and c.get("nome"):
+                nome_item[chave] = c["nome"]
+        saida = []
+        for a in reversed(self.dados.get("abates") or []):
+            a = dict(a)
+            arma = str(a.get("arma") or "")
+            a["arma_nome"] = nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ") or None
+            cal = a.get("calibre")
+            a["calibre_nome"] = extras.nome_calibre(cal) if cal and cal != "None" else None
+            saida.append(a)
+        return saida
+
+    def separar_naturais(self):
+        """Uma vez: carcaças de morte natural que entraram como abate (sem tiro e sem arma) saem do histórico."""
+        if self.dados.get("naturais_revistos"):
+            return
+        naturais = [a for a in self.dados["abates"] if morte_natural(a) or a.get("natural")]
+        if naturais:
+            self.dados["abates"] = [a for a in self.dados["abates"] if a not in naturais]
+            for a in naturais:
+                a["natural"] = True
+            self.dados["carcacas_recolhidas"] = ((self.dados.get("carcacas_recolhidas") or []) + naturais)[-50:]
+        self.dados["naturais_revistos"] = True
+        self.salvar_pendente = True
 
     def revisar_calibres(self):
         """Uma vez: completa calibre e 'calibre certo' dos abates antigos com a regra conferida no jogo (v 28/11)."""
@@ -2716,6 +2757,7 @@ class Companion:
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
+            self.separar_naturais()
             self.revisar_contratos()
             if self.em_reserva():
                 if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):
@@ -3116,7 +3158,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, f.read(), "image/jpeg", cache=True)
         if caminho == "/api/abates":
             with APP.lock:
-                return self.responder(200, list(reversed(APP.dados.get("abates") or [])))
+                return self.responder(200, APP.abates_detalhados())
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])
