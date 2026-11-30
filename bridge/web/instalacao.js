@@ -42,8 +42,9 @@ function desenharInstalacao() {
   const gpsZoom = Number((ultimoEstado || {}).config?.gps_zoom || 2.5);
   const gps = `<div class="inst-passo"><span class="inst-marca">⌖</span><div><h4>Mapa do app no GPS do jogo</h4>
       <p>Com o GPS na mão, o fundo da tela dele vira o mapa do app com as zonas descobertas (C comer, B beber, D descansar) e os avistamentos dos últimos 2 dias.
-      Você, o cão, as pegadas e o vento continuam sendo os do jogo, por cima. Ao guardar o GPS, o mapa do jogo volta. O mapa grande (M) não muda. Só no PC.</p>
-      <label class="opcao-hud"><input type="checkbox" ${gpsOn ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_app', valor: this.checked })"><span>Usar o mapa do app no GPS</span></label>
+      Você, o cão, as pegadas e o vento continuam sendo os do jogo, por cima. O mapa grande (M) também mostra o mapa do app. Só no PC.</p>
+      <label class="opcao-hud"><input type="checkbox" ${gpsOn ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_app', valor: this.checked })"><span>Usar o mapa do app no GPS e no mapa grande</span></label>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.gps_so_gps === true ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_so_gps', valor: this.checked })"><span>Só no GPS (o mapa grande fica o do jogo; pode piscar ao trocar)</span></label>
       <label class="gps-zoom">Zoom do GPS: <b id="gps-zoom-v">${gpsZoom.toFixed(1)}×</b> <small>(o jogo usa 4×; menor mostra uma área maior)</small>
         <input type="range" min="1.5" max="4" step="0.5" value="${gpsZoom}" oninput="document.getElementById('gps-zoom-v').textContent = Number(this.value).toFixed(1) + '×'"
           onchange="post('/api/config', { chave: 'gps_zoom', valor: Number(this.value) })"></label></div></div>`;

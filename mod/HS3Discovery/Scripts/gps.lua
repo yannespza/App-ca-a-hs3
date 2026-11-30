@@ -7,7 +7,7 @@
 --   * o zoom do GPS vai para o valor escolhido no app (o jogo usa 4.0 e devolve 4.0 toda vez que o GPS sai).
 -- Ao guardar o GPS (ou abrir o mapa grande), o fundo original e a grade voltam (o zoom o próprio jogo refaz).
 --
--- Liga/desliga: gps.txt = "1 <zoom> <versao> <reserva>" ou "0". Chamado pelo main.lua a cada 1 s, só numa reserva
+-- Liga/desliga: gps.txt = "1 <zoom> <versao> <reserva> <ambos|gps>" ou "0". Chamado pelo main.lua a cada 1 s, só numa reserva
 -- carregada. Segurança: nenhum objeto do jogo fica guardado no Lua entre chamadas (só números e textos);
 -- tudo é procurado de novo e checado com IsValid; sem ganchos.
 local M = {}
@@ -21,9 +21,9 @@ local function ler(p) local f = io.open(p, "rb"); if not f then return nil end; 
 local function config(DIR)
     local t = ler(DIR .. "gps.txt")
     if not t then return nil end
-    local liga, zoom, versao, nivel = t:match("^(%d)%s+(%S+)%s+(%S+)%s+(%S+)")
+    local liga, zoom, versao, nivel, modo = t:match("^(%d)%s+(%S+)%s+(%S+)%s+(%S+)%s*(%S*)")
     if liga ~= "1" then return nil end
-    return { zoom = tonumber(zoom) or 2.5, versao = versao, nivel = nivel }
+    return { zoom = tonumber(zoom) or 2.5, versao = versao, nivel = nivel, ambos = modo ~= "gps" }
 end
 
 -- o painel está emprestado ao GPS agora? (o mesmo painel vai para o mapa grande quando ele abre)
@@ -74,7 +74,14 @@ function M.sincronizar(ctx)
         if S.aplicado then restaurar(log) end
         return
     end
-    local p = painelNoGps()
+    -- modo "ambos" (padrão): GPS e mapa grande com o mapa do app; o fundo não é trocado de volta (sem piscar).
+    -- modo "gps": só no GPS; ao abrir o mapa grande ou guardar o GPS, volta o do jogo.
+    local noGps = painelNoGps()
+    local p = noGps
+    if not p and cfg.ambos then
+        p = FindFirstOf("W_HS3MapPanel_C")
+        if not ok(p) then return end
+    end
     if not p then
         if S.aplicado then restaurar() end       -- GPS guardado ou mapa grande aberto
         return
@@ -98,7 +105,8 @@ function M.sincronizar(ctx)
         if not S.aplicado then log("gps: mapa do app no GPS") end
         S.aplicado, S.versao = true, cfg.versao
     end
-    -- zoom: o jogo volta para 4.0 toda vez que o GPS sai; reaplica se mudou
+    -- zoom (só no GPS): o jogo volta para 4.0 toda vez que o GPS sai; reaplica se mudou
+    if not noGps then return end
     local atual = nil
     pcall(function() atual = mp.RenderTransform.Scale.X end)
     if atual and math.abs(atual - cfg.zoom) > 0.01 then
