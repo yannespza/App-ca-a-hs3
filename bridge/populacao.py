@@ -43,11 +43,15 @@ ESPECIES = {
 }
 
 
-def achar_save():
-    """O saveslot_N.sav mais recente (o que o jogo está usando)."""
+def achar_save(slot=None):
+    """O arquivo do save em uso: o do slot que o mod informou (ex.: saveslot_1); sem slot, o mais recente."""
     base = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "SaveGames")
     arqs = [a for a in glob.glob(os.path.join(base, "*", "saveslot_*.sav"))
             if re.search(r"saveslot_\d+\.sav$", a, re.I)]
+    if slot:
+        mesmo = [a for a in arqs if os.path.splitext(os.path.basename(a))[0].lower() == str(slot).lower()]
+        if mesmo:
+            return max(mesmo, key=os.path.getmtime)
     return max(arqs, key=os.path.getmtime) if arqs else None
 
 

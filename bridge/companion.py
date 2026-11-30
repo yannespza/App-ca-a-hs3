@@ -85,8 +85,30 @@ VERSAO = _ler_versao()
 REPO = "yannespza/App-ca-a-hs3"
 
 CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+# Cada save do jogo tem a sua carreira no app (contratos, abates, troféus, censo, barracas...), em carreiras\<save>.
+# Estes caminhos apontam para a carreira em uso (usar_carreira troca); antes de saber o save, ficam na pasta do app.
+CARREIRAS_DIR = os.path.join(BASE_DIR, "carreiras")
 DADOS_PATH = os.path.join(BASE_DIR, "dados_hs3.json")
 CENSO_PATH = os.path.join(BASE_DIR, "censo_hs3.json")   # histórico do censo: arquivo próprio, gravado só quando muda
+
+
+def pasta_carreira(slot):
+    return os.path.join(CARREIRAS_DIR, re.sub(r"[^\w.-]", "_", slot))
+
+
+def usar_carreira(pasta):
+    """Aponta os arquivos de dados para a pasta de uma carreira (cria se não existe)."""
+    global DADOS_PATH, CENSO_PATH
+    os.makedirs(pasta, exist_ok=True)
+    DADOS_PATH = os.path.join(pasta, "dados_hs3.json")
+    CENSO_PATH = os.path.join(pasta, "censo_hs3.json")
+    Companion.PASTA_TROFEUS = os.path.join(pasta, "trofeus")
+
+
+def nome_save(slot):
+    """saveslot_0 -> Save 1 (o jogo numera do zero)."""
+    m = re.search(r"(\d+)$", slot or "")
+    return f"Save {int(m.group(1)) + 1}" if m else (slot or "?")
 CENSO_SUJO = [False]
 
 CONFIG_PADRAO = {
@@ -103,6 +125,7 @@ CONFIG_PADRAO = {
     "pin": "",                # criado sozinho na primeira vez
     "versao_config": 3,
 }
+CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
 # ------------------------------------------------------------------ catálogo
 GRUPOS = [
@@ -246,7 +269,9 @@ def copia_do_dia(path):
 def carregar_config():
     cfg = dict(CONFIG_PADRAO)
     salvo = carregar_json(CONFIG_PATH, {})
-    cfg.update({k: v for k, v in salvo.items() if k in CONFIG_PADRAO})   # descarta opções antigas (Ollama etc.)
+    # guarda tudo o que foi salvo (ficha no jogo, fiscal, relatos, carreira...), menos opções que não existem mais.
+    # (Antes só ficavam as chaves acima e as outras se perdiam ao abrir o app — corrigido em 30/11.)
+    cfg.update({k: v for k, v in salvo.items() if k not in CONFIG_OBSOLETAS and "ollama" not in k.lower()})
     if salvo.get("versao_config", 1) < 3:
         # versões antigas gravaram 3 ofertas / 3 ativos: passa para os limites novos
         cfg["missoes_ativas"], cfg["ofertas"] = CONFIG_PADRAO["missoes_ativas"], CONFIG_PADRAO["ofertas"]
@@ -603,8 +628,21 @@ class Companion:
         self.lock = threading.Lock()
         self.estado = {}
         self.estado_lido_em = 0
-        self.dados = carregar_json(DADOS_PATH, {})
-        d = self.dados
+        if self.cfg.get("carreira_atual"):
+            usar_carreira(pasta_carreira(self.cfg["carreira_atual"]))
+        self.dados = self._abrir_dados()
+        self.gerando = False
+        self._pois_cache = (None, 0, [])
+        self._nevoa_cache = (None, 0, b"")
+        self.salvar_pendente = False
+        self.cache = extras.Cache()
+        self.estava_em = None            # reserva em que o jogador estava no ciclo anterior
+        self.teleporte = None            # (destino, hora) aguardando
+        self.aviso_teleporte = None
+
+    def _abrir_dados(self):
+        """Lê a carreira em uso (DADOS_PATH/CENSO_PATH) e completa o que faltar."""
+        d = carregar_json(DADOS_PATH, {})
         if "censo" in d:              # versão anterior guardava o censo aqui: passa para o arquivo próprio
             CENSO_SUJO[0] = True
         else:
@@ -616,14 +654,7 @@ class Companion:
                 m["status"] = "paga"
             m.setdefault("aceita_em", m.get("criada", 0))
             m.setdefault("fala", "")
-        self.gerando = False
-        self._pois_cache = (None, 0, [])
-        self._nevoa_cache = (None, 0, b"")
-        self.salvar_pendente = False
-        self.cache = extras.Cache()
-        self.estava_em = None            # reserva em que o jogador estava no ciclo anterior
-        self.teleporte = None            # (destino, hora) aguardando
-        self.aviso_teleporte = None
+        return d
 
     @staticmethod
     def _completar_dados(d):
@@ -682,7 +713,7 @@ class Companion:
     def comecar_do_zero(self):
         """Jogo novo: guarda o histórico do app numa cópia e recomeça (contratos, abates, patente, pinos)."""
         with self.lock:
-            copia = os.path.join(BASE_DIR, f"dados_hs3_ate_{time.strftime('%Y-%m-%d_%H%M')}.json")
+            copia = os.path.join(os.path.dirname(DADOS_PATH), f"dados_hs3_ate_{time.strftime('%Y-%m-%d_%H%M')}.json")
             salvar_json(copia, self.dados)
             offset = self.dados.get("eventos_offset", 0)
             self.dados.clear()
@@ -690,7 +721,7 @@ class Companion:
             self.dados["eventos_offset"] = offset      # não reprocessa eventos antigos do mod
             for nome in ("licencas_todas.json",):
                 try:
-                    os.remove(os.path.join(BASE_DIR, nome))
+                    os.remove(os.path.join(os.path.dirname(DADOS_PATH), nome))
                 except OSError:
                     pass
             if hasattr(self, "_licencas_todas"):
@@ -711,6 +742,53 @@ class Companion:
             self.enviar_comando(["nevoa"])
         self.manter_ofertas()
         return {"ok": True, "copia": os.path.basename(copia)}
+
+    # --- uma carreira por save do jogo
+    def vigiar_carreira(self):
+        """O mod diz qual save está carregado (state.json "slot"). Trocou de save: guarda a carreira atual e abre a
+        daquele save (ou começa uma nova). A 1ª vez que um save aparece, a carreira antiga (sem save) vai para ele.
+        Chamado dentro do lock do ciclo."""
+        slot = self.estado.get("slot")
+        if not slot or not isinstance(slot, str) or slot == self.cfg.get("carreira_atual"):
+            return
+        antigo = self.cfg.get("carreira_atual")
+        salvar_json(DADOS_PATH, self.dados)
+        destino = pasta_carreira(slot)
+        if not antigo and not os.path.exists(os.path.join(destino, "dados_hs3.json")):
+            # primeira vez com carreiras: o que o app tinha até hoje é deste save
+            os.makedirs(destino, exist_ok=True)
+            for nome in ("dados_hs3.json", "censo_hs3.json", "licencas_todas.json", "trofeus") + tuple(
+                    n for n in os.listdir(BASE_DIR) if re.fullmatch(r"(dados_hs3_ate_.+|zonas_.+)\.json", n)):
+                orig = os.path.join(BASE_DIR, nome)
+                if os.path.exists(orig):
+                    try:
+                        shutil.move(orig, os.path.join(destino, nome))
+                    except OSError as e:
+                        print("carreira:", e)
+        usar_carreira(destino)
+        existia = os.path.exists(DADOS_PATH)
+        self.dados = self._abrir_dados()
+        if not existia:
+            self.dados["eventos_offset"] = 0
+        # eventos do mod que chegaram com outro save não entram nesta carreira
+        try:
+            self.dados["eventos_offset"] = os.path.getsize(self.caminho("events.jsonl"))
+        except OSError:
+            pass
+        for k in ("populacao", "_pop_chave", "_mb_cache", "_licencas_todas", "_zonas_cache", "_zonas_salvas",
+                  "_pedido_card", "_hud_txt", "_hud_mj", "aviso_censo"):
+            if hasattr(self, k):
+                delattr(self, k)
+        self._pop_visto = 0
+        self.novo_jogo_suspeito = False
+        self.cfg["carreira_atual"] = slot
+        salvar_json(CONFIG_PATH, self.cfg)
+        salvar_json(DADOS_PATH, self.dados)
+        if antigo:
+            self.aviso_app = {"texto": f"Você trocou para o {nome_save(slot)}: o app abriu a carreira desse save"
+                                       + ("." if existia else " (nova, do zero)."), "ts": time.time()}
+        print(f"carreira: {nome_save(slot)} ({'existente' if existia else 'nova'})")
+        self.manter_ofertas()
 
     def vigiar_jogo_novo(self):
         """Se a reputação total cair muito (save novo), avisa no app para recomeçar do zero."""
@@ -1721,8 +1799,9 @@ class Companion:
         if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
             return
         self._pop_visto = time.time()
+        slot = self.cfg.get("carreira_atual")
         try:
-            arq = populacao.achar_save()
+            arq = populacao.achar_save(slot)
             mt = os.path.getmtime(arq) if arq else None
         except Exception:
             return
@@ -1735,6 +1814,8 @@ class Companion:
                 t = time.time()
                 r = populacao.ler(arq)
                 with self.lock:
+                    if self.cfg.get("carreira_atual") != slot:
+                        return             # trocou de save enquanto lia: a próxima leitura é da carreira nova
                     self.populacao = r
                     self._pop_chave = (arq, mt)
                     self._mb_cache = None
@@ -2531,11 +2612,11 @@ class Companion:
             self._licencas_pedidas = agora
             self.enviar_comando(["licencas"])
         if not hasattr(self, "_licencas_todas"):
-            self._licencas_todas = carregar_json(os.path.join(BASE_DIR, "licencas_todas.json"), {})
+            self._licencas_todas = carregar_json(os.path.join(os.path.dirname(DADOS_PATH), "licencas_todas.json"), {})
         atual = self.cache.json(self.caminho("licencas.json"), None)
         if atual and atual.get("mapa") and self._licencas_todas.get(atual["mapa"]) != atual:
             self._licencas_todas[atual["mapa"]] = atual
-            salvar_json(os.path.join(BASE_DIR, "licencas_todas.json"), self._licencas_todas)
+            salvar_json(os.path.join(os.path.dirname(DADOS_PATH), "licencas_todas.json"), self._licencas_todas)
         nivel = (self.nivel() or "")
         if atual and (not self.em_reserva() or (atual.get("mapa") and atual["mapa"] not in nivel)):
             atual = None      # leitura de outra reserva: não vale para comprar aqui
@@ -3404,6 +3485,7 @@ class Companion:
                 except Exception:
                     pass
             self.ler_estado()
+            self.vigiar_carreira()
             self.vigiar_pino()
             self.separar_por_reserva()
             self.vigiar_jogo_novo()
@@ -3638,6 +3720,7 @@ class Companion:
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "jogo_novo": bool(getattr(self, "novo_jogo_suspeito", False)),
+                "carreira": nome_save(self.cfg["carreira_atual"]) if self.cfg.get("carreira_atual") else None,
                 "compat": dict(compat.resumo(self.dados.get("compat"), getattr(self, "mod_mudo", False)),
                                censo_suspeito=list(populacao.SUSPEITOS)),
             }

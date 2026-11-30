@@ -209,9 +209,27 @@ local function readState()
     return s
 end
 
+-- qual save está carregado (o app guarda uma carreira para cada save). Lido a cada 10 s; só leitura.
+local slotSave, slotLidoEm = nil, 0
+local function lerSlot()
+    if os.time() - slotLidoEm < 10 then return slotSave end
+    slotLidoEm = os.time()
+    pcall(function()
+        for _, cls in ipairs({ "NavigationSaveData", "HS3StoreSaveGame" }) do
+            local s = FindFirstOf(cls)
+            if valid(s) then
+                local n = s.SaveSlotName:ToString()
+                if n and n ~= "" then slotSave = n; return end
+            end
+        end
+    end)
+    return slotSave
+end
+
 local function writeState()
     local ok, st = pcall(readState)
     if not ok then st = { ok = false, erro = tostring(st), ts = os.time() } end
+    st.slot = lerSlot()
     local tmp = STATE_FILE .. ".tmp"
     local f = io.open(tmp, "w")
     if not f then return end

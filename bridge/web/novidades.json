@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-30i",
+  "titulo": "Uma carreira para cada save",
+  "itens": [
+   "Cada save do jogo tem a sua carreira no app: contratos, abates, histórico, sala de troféus, censo, barracas, licenças e patente.",
+   "Trocou de save no jogo? O app troca sozinho. Um save novo começa uma carreira do zero; voltar para um save antigo traz tudo dele de volta.",
+   "Tudo o que o app tinha até hoje fica com o save que você abrir primeiro depois desta atualização (abra o seu save principal).",
+   "Corrigido: algumas opções de Ajustes (ficha no jogo, fiscal, envio automático de erros) podiam voltar ao padrão quando o app reabria."
+  ]
+ },
+ {
   "id": "2026-11-30h",
   "titulo": "Pronto para um jogo novo",
   "itens": [

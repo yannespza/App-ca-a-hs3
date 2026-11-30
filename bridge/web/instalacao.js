@@ -29,9 +29,12 @@ function desenharInstalacao() {
     s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra o <b>Diário</b> e clique em “Ler dados do jogo”.</p>
                 <p>Save do jogo: ${s.save ? `<code>${esc(s.save)}</code> (o app não mexe nele)` : "não encontrado ainda (aparece depois de jogar a primeira vez)"}</p>`
              : `<p>Depois de instalar, o app guarda a pasta e não pergunta mais.</p>`);
-  const zero = `<div class="inst-passo"><span class="inst-marca">↺</span><div><h4>Começar um jogo novo do zero</h4>
-      <p>Use quando apagar o save ou começar outra carreira no jogo. O app guarda uma cópia do histórico (contratos, abates, patente)
-      e recomeça limpo. O jogo, o mod e o Diário não são apagados.</p>
+  const carr = (ultimoEstado || {}).carreira;
+  const zero = `<div class="inst-passo"><span class="inst-marca">↺</span><div><h4>Carreiras e jogo novo</h4>
+      <p>Cada save do jogo tem a sua carreira no app: contratos, abates, troféus, censo, barracas e patente.
+      Ao trocar de save no jogo, o app troca sozinho (um save novo começa do zero). ${carr ? `Carreira em uso: <b>${esc(carr)}</b>.` : "O app descobre o save quando você entra no jogo."}</p>
+      <p>Se você recomeçar um jogo novo no MESMO save, use o botão abaixo: o app guarda uma cópia do histórico desse save e recomeça limpo.
+      O jogo, o mod e o Diário não são apagados.</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button></div></div>`;
   const cardOn = (ultimoEstado || {}).config?.card_no_jogo === true;
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
