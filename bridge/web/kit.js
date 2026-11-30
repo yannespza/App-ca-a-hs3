@@ -17,7 +17,6 @@ async function carregarKit(tag, forcar) {
 setInterval(() => { if (abaAtual === "enciclopedia" && kitTag && $("kit")) carregarKit(kitTag); }, 8000);
 
 const kitPode = () => kit && kit.em_reserva && kit.lida && !kit.fila && Date.now() > kitOcupadoAte;
-const kitSlot = (n) => kit.slots.find(s => s.n === n);
 const kitFoto = (i, larga) => moFoto(i, larga ? "larga" : "");
 
 function desenharKit() {

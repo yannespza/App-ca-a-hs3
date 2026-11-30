@@ -48,8 +48,6 @@ import populacao
 import censo
 import relatos
 import compat
-import gps_mapa
-import mapa_icones
 
 
 # ------------------------------------------------------------------ caminhos
@@ -460,7 +458,6 @@ class Atualizador:
         self.ultima = None          # dados da última release
         self.erro = None
         self.estado = "parado"      # parado | verificando | baixando | reiniciando | erro
-        self.verificado_em = 0
 
     def _req(self, url, accept="application/vnd.github+json"):
         h = {"Accept": accept, "User-Agent": "HS3Companion"}
@@ -515,7 +512,6 @@ class Atualizador:
                     motivo = getattr(e2, "reason", None) or getattr(e1, "reason", None) or e3
                     self.erro = f"Sem conexão com o GitHub: {motivo}"
                     print("atualização:", repr(e1), repr(e2), repr(e3))
-        self.verificado_em = time.time()
         self.estado = "parado" if not self.erro else "erro"
 
     def disponivel(self):
@@ -1098,7 +1094,6 @@ class Companion:
                     cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
                     if inf and cred >= inf["valor"] and self.enviar_comando([f"cobrar {inf['valor']} fiscal{id_}"]):
                         ab["multa_fiscal"] = inf
-                        self.aviso_fiscal = dict(inf, especie_nome=nome_especie(ab.get("especie")), ts=time.time())
             except Exception as e:
                 print("nota de manejo:", e)
             self.registrar_grupo(chave)
@@ -1129,7 +1124,7 @@ class Companion:
             alvo = {"ts": time.time(), "dia": d.get("dia_jogo"), "reserva": self.nivel(), "origem": "f9"}
             d.setdefault("trofeus", []).append(alvo)
             # na hora (antes esperava ~3 s para tirar os contratos do app da tela; ficava lento demais)
-            threading.Thread(target=self.print_trofeu, args=(alvo, True), daemon=True).start()
+            threading.Thread(target=self.print_trofeu, args=(alvo,), daemon=True).start()
             return []
         elif tipo == "compra":
             d["compras"] = (d["compras"] + [ev])[-50:]
@@ -1675,109 +1670,28 @@ class Companion:
         except Exception as e:
             print("compat:", e)
 
-    # ------------------------------------------------------------ mapa do app no GPS do jogo (opcional)
-    def gps_ligado(self):
-        return (self.cfg.get("gps_app", False) is True and bool(self.cfg.get("pasta_mod"))
-                and "gps" not in compat.ruins(self.dados.get("compat")))
-
-    def escrever_gps_txt(self, linha):
-        """gps.txt na pasta do mod: "1 <zoom> <versao> <reserva>" liga; "0" desliga (o mod devolve o mapa do jogo)."""
-        if getattr(self, "_gps_txt", None) == linha:
+    # restos que não são mais usados (apaga uma vez): a experiência "mapa do app no GPS e no mapa grande"
+    # (cancelada em 30/11) na pasta do mod e os perfis do Edge da ficha antiga na pasta do app
+    def limpar_restos_mapa(self):
+        pasta = self.cfg.get("pasta_mod")
+        if not pasta or self.cfg.get("restos_mapa_limpos"):
             return
-        try:
-            with open(self.caminho("gps.txt"), "w", encoding="utf-8") as f:
-                f.write(linha)
-            self._gps_txt = linha
-        except OSError as e:
-            print("gps:", e)
-
-    def vigiar_gps(self, forcar=False):
-        """Mapa do app no jogo: pontos do app como ícones do mapa (mapa_app.txt), zoom do GPS (gps.txt)
-        e, se pedido, o fundo do mapa do app (gps_<reserva>.jpg; fica pixelado com zoom)."""
-        try:
-            if not self.cfg.get("pasta_mod"):
-                return
-            if not self.gps_ligado():
-                self.escrever_gps_txt("0")
-                self.escrever_mapa_app(None)
-                return
-            nivel = self.nivel()
-            if not nivel or not self.em_reserva():
-                return
-            zoom = float(self.cfg.get("gps_zoom", 1.5))
-            self.escrever_mapa_app(nivel)
-            if True:     # terreno sempre o do jogo (o fundo do app ficava pixelado); gps_mapa fica guardado para o futuro
-                self.escrever_gps_txt(f"1 {zoom} 0 {nivel} zoom")
-                return
-            if getattr(self, "_gps_gerando", False):
-                return
-            agora = time.time()
-            if not forcar and agora - getattr(self, "_gps_feito", 0) < 60:
-                return
-            info = self.info_mapa()
-            zonas = [z for z in self.zonas() if z.get("descoberta")]
-            avs = self.avist_recentes(nivel)
-            modo = "gps" if self.cfg.get("gps_so_gps", False) is True else "ambos"
-            assin = (nivel, len(zonas), tuple(sorted((z.get("tipo"), round(z["x"]), round(z["y"])) for z in zonas)),
-                     len(avs), avs[-1].get("ts") if avs else 0)
-            arq = f"gps_{nivel}.jpg"
-            if assin == getattr(self, "_gps_assin", None) and os.path.exists(self.caminho(arq)):
-                self.escrever_gps_txt(f"1 {zoom} {self._gps_versao} {nivel} {modo}")
-                return
-            self._gps_gerando, self._gps_feito = True, agora
-            mapa_png, mundo = self.caminho(f"mapa_{nivel}.png"), info.get("tamanho_mundo")
-
-            def fazer():
-                try:
-                    t = time.time()
-                    if gps_mapa.gerar(mapa_png, os.path.join(BASE_DIR, "cache"), mundo, zonas, avs, self.caminho(arq)):
-                        self._gps_assin, self._gps_versao = assin, int(time.time())
-                        self.escrever_gps_txt(f"1 {zoom} {self._gps_versao} {nivel} {modo}")
-                        print(f"gps: mapa do app pronto ({len(zonas)} zonas, {len(avs)} avistamentos, {time.time() - t:.1f} s)")
-                except Exception as e:
-                    print("gps:", e)
-                finally:
-                    self._gps_gerando = False
-            threading.Thread(target=fazer, daemon=True).start()
-        except Exception as e:
-            print("gps:", e)
-
-    def avist_recentes(self, nivel):
-        dia = self.dados.get("dia_jogo", 0) or 0
-        return [a for a in (self.dados.get("avistamentos") or [])[-1500:]
-                if a.get("reserva") == nivel and a.get("pos") and (a.get("dia") or 0) >= dia - 2]
-
-    def escrever_mapa_app(self, nivel, forcar=False):
-        """mapa_app.txt: barracas (viagem do jogo) e animais marcados recentemente (posição de agora ou a última vista).
-        Sem nível: apaga o arquivo (o mod tira os ícones)."""
-        arq = self.caminho("mapa_app.txt")
-        if not nivel:
-            if os.path.exists(arq):
-                try:
-                    os.remove(arq)
-                except OSError:
-                    pass
-            self._mapa_app_assin = None
-            return
-        if "mapa_app" in compat.ruins(self.dados.get("compat")):
-            return
-        mapa_icones.gerar_icones(self.caminho("icones"))
-        # só o que o usuário pediu: as barracas dele e os animais marcados nos últimos 2 dias (no máximo 40),
-        # na posição de agora quando o mod está vendo o animal, senão como "última posição vista há ..."
-        agora = time.time()
-        if not forcar and agora - getattr(self, "_mapa_app_em", 0) < 5:
-            return
-        lista = mapa_icones.itens(self.barracas(), self.avist_recentes(nivel), nome_especie, self.dados.get("dia_jogo", 0),
-                                  self.dados.get("posicoes") or {}, agora)
-        # o texto "há N min" muda sozinho: só conta mudança de minuto em minuto; posição só se andou 20 m
-        assin = (nivel, tuple((i["chave"], i["icone"], round(i["x"] / 2000), round(i["y"] / 2000),
-                               i["nome"] if i["tipo"] == "barraca" else int(agora // 60)) for i in lista))
-        if assin == getattr(self, "_mapa_app_assin", None) and os.path.exists(arq):
-            return
-        self._mapa_app_em = agora
-        mapa_icones.escrever(arq, int(time.time()), nivel, lista)
-        self._mapa_app_assin = assin
-        print(f"mapa do app: {len(lista)} pontos para o jogo")
+        import glob
+        import shutil
+        for arq in ["gps.txt", "mapa_app.txt", os.path.join("Scripts", "gps.lua"), os.path.join("Scripts", "mapa_app.lua")] + \
+                [os.path.basename(x) for x in glob.glob(os.path.join(pasta, "gps_*.jpg"))]:
+            try:
+                os.remove(os.path.join(pasta, arq))
+            except OSError:
+                pass
+        shutil.rmtree(os.path.join(pasta, "icones"), ignore_errors=True)
+        # perfis do Edge do jeito antigo da ficha no jogo (foto da página /cartao; hoje a ficha é desenhada com Pillow)
+        for velho in ("perfil_card", "perfil_card_b"):
+            shutil.rmtree(os.path.join(BASE_DIR, velho), ignore_errors=True)
+        for k in ("gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"):
+            self.cfg.pop(k, None)
+        self.cfg["restos_mapa_limpos"] = True
+        salvar_json(CONFIG_PATH, self.cfg)
 
     def relatar_compat(self):
         """Manda o resultado do autoteste para quem cuida do app (relato "auto", um por versão do jogo)."""
@@ -2114,7 +2028,6 @@ class Companion:
         while dia > prox["fim"]:
             prox.update(numero=prox["numero"] + 1, inicio=prox["fim"] + 1, fim=prox["fim"] + manejo.ANO_DIAS)
         anos[nv] = prox
-        self.aviso_manejo = rel
         self.salvar_pendente = True
 
     def dados_manejo(self):
@@ -2232,23 +2145,11 @@ class Companion:
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto", "gps_app", "gps_so_gps", "gps_fundo"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
                 self.escrever_flag_card()
-            if chave in ("gps_app", "gps_so_gps", "gps_fundo"):
-                self._gps_assin = None
-                self.vigiar_gps(forcar=True)
-            return {"ok": True}
-        if chave == "gps_zoom":
-            try:
-                self.cfg["gps_zoom"] = round(min(4.0, max(1.5, float(valor))), 2)
-            except (TypeError, ValueError):
-                return {"ok": False}
-            salvar_json(CONFIG_PATH, self.cfg)
-            self._gps_assin = None
-            self.vigiar_gps(forcar=True)
             return {"ok": True}
         return {"ok": False}
 
@@ -2375,41 +2276,50 @@ class Companion:
             threading.Thread(target=self.desenhar_ficha, args=(str(id_), None), daemon=True).start()
 
     def animal_para_ficha(self, id_, ped=None):
-        with self.lock:
-            a = {k: v for k, v in (self.dados.get("marcados") or {}).get(id_, {}).items() if k != "seq"}
-            if ped:
-                a.update({k: v for k, v in ped.items() if v is not None})
-            esp = a.get("especie")
-            chave, nome = grupo_de(esp)
-            a.update({"id": id_, "grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(esp) or nome,
-                      "sexo_nome": SEXO.get(a.get("sexo"), "?")})
-            st = self.estado or {}
-            a["distancia_m"] = distancia_m(st.get("pos"), a.get("pos"))
-            a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
-            a["ao_vivo"], a["minutos"] = True, 0
-            try:
-                mb = self.manejo_bandos()
-                # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
-                tag = populacao.etiqueta(self.pop_aqui(), id_, a.get("potencial"), esp) or mb["etiquetas"].get(id_)
-                tag = self.com_destaque(tag, id_, esp)
-                if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
-                    dia = self.dados.get("dia_jogo", 0)
-                    machos = {}
-                    for x in self.dados.get("avistamentos") or []:
-                        if (x.get("reserva") == self.nivel() and x.get("especie") == esp and x.get("sexo") == 0
-                                and isinstance(x.get("genetica"), (int, float)) and dia - (x.get("dia") or 0) <= 10):
-                            machos[str(x.get("id"))] = x
-                    tag = manejo.etiqueta_para(a, mb["bandos"], self.zonas(), distancia_m, list(machos.values()))
-                if tag:
-                    a["manejo"] = tag
-                self.enriquecer_censo(a, id_, esp)
-                self.crescimento(a, id_)
-                alv = self.alvejados().get(id_)
-                if alv:
-                    abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
-                    a["alvejado"] = self.situacao_alvejado(alv, abatidos)
-            except Exception:
-                pass
+        # a ficha tem pressa (o jogo espera ~2 s): se o laço principal estiver ocupado com o lock, lê sem ele
+        # (só leitura; o pior caso é uma informação de um segundo atrás)
+        pegou = self.lock.acquire(timeout=0.25)
+        try:
+            return self._animal_para_ficha(id_, ped)
+        finally:
+            if pegou:
+                self.lock.release()
+
+    def _animal_para_ficha(self, id_, ped=None):
+        a = {k: v for k, v in (self.dados.get("marcados") or {}).get(id_, {}).items() if k != "seq"}
+        if ped:
+            a.update({k: v for k, v in ped.items() if v is not None})
+        esp = a.get("especie")
+        chave, nome = grupo_de(esp)
+        a.update({"id": id_, "grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(esp) or nome,
+                  "sexo_nome": SEXO.get(a.get("sexo"), "?")})
+        st = self.estado or {}
+        a["distancia_m"] = distancia_m(st.get("pos"), a.get("pos"))
+        a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
+        a["ao_vivo"], a["minutos"] = True, 0
+        try:
+            mb = self.manejo_bandos()
+            # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
+            tag = populacao.etiqueta(self.pop_aqui(), id_, a.get("potencial"), esp) or mb["etiquetas"].get(id_)
+            tag = self.com_destaque(tag, id_, esp)
+            if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
+                dia = self.dados.get("dia_jogo", 0)
+                machos = {}
+                for x in self.dados.get("avistamentos") or []:
+                    if (x.get("reserva") == self.nivel() and x.get("especie") == esp and x.get("sexo") == 0
+                            and isinstance(x.get("genetica"), (int, float)) and dia - (x.get("dia") or 0) <= 10):
+                        machos[str(x.get("id"))] = x
+                tag = manejo.etiqueta_para(a, mb["bandos"], self.zonas(), distancia_m, list(machos.values()))
+            if tag:
+                a["manejo"] = tag
+            self.enriquecer_censo(a, id_, esp)
+            self.crescimento(a, id_)
+            alv = self.alvejados().get(id_)
+            if alv:
+                abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
+                a["alvejado"] = self.situacao_alvejado(alv, abatidos)
+        except Exception:
+            pass
         return a
 
     def desenhar_ficha(self, id_, ped=None):
@@ -2443,24 +2353,6 @@ class Companion:
                     pass
         except OSError:
             pass
-
-    def html_cartao(self, id_):
-        """Página com só a ficha do animal (a mesma função do mapa: ficha.js), para o Edge fotografar."""
-        item = None
-        if id_ == "carregando":
-            item = {"carregando": True}
-        else:
-            try:
-                item = next((a for a in self.snapshot().get("rastreados") or [] if str(a.get("id")) == id_), None)
-            except Exception:
-                item = None
-        dados = json.dumps(item or {"carregando": True}, ensure_ascii=False).replace("</", "<\\/")
-        return f"""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
-<link rel="stylesheet" href="/estilo.css"><link rel="stylesheet" href="/tema.css"><link rel="stylesheet" href="/cartao.css">
-</head><body class="cartao-jogo"><div id="c"></div>
-<script src="/silhuetas.js"></script><script src="/ficha.js"></script>
-<script>const a = {dados}; document.getElementById("c").innerHTML = a.carregando ? fichaCarregando() : fichaAnimal(a);</script>
-</body></html>"""
 
     def separar_naturais(self):
         """Uma vez: carcaças de morte natural que entraram como abate (sem tiro e sem arma) saem do histórico."""
@@ -2965,7 +2857,7 @@ class Companion:
 
     PASTA_TROFEUS = os.path.join(BASE_DIR, "trofeus")
 
-    def print_trofeu(self, reg, manual=False):
+    def print_trofeu(self, reg):
         """Print da tela do PC (tecla F9; só no Windows com Pillow)."""
         try:
             from PIL import ImageGrab
@@ -3120,8 +3012,6 @@ class Companion:
         else:
             return {"ok": False, "erro": "Ação inválida."}
         salvar_json(DADOS_PATH, self.dados)
-        if self.gps_ligado():
-            self.escrever_mapa_app(self.nivel(), forcar=True)      # o ícone de viagem aparece/some no mapa do jogo na hora
         return {"ok": True, "barracas": self.barracas()}
 
     def recarregar_municao(self):
@@ -3518,7 +3408,7 @@ class Companion:
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
             self.vigiar_compat()
-            self.vigiar_gps()
+            self.limpar_restos_mapa()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -3721,7 +3611,6 @@ class Companion:
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", False),
-                           "gps_app": self.cfg.get("gps_app", False), "gps_so_gps": self.cfg.get("gps_so_gps", False), "gps_fundo": self.cfg.get("gps_fundo", False), "gps_zoom": self.cfg.get("gps_zoom", 1.5),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
@@ -3731,18 +3620,6 @@ class Companion:
                 "compat": dict(compat.resumo(self.dados.get("compat"), getattr(self, "mod_mudo", False)),
                                censo_suspeito=list(populacao.SUSPEITOS)),
             }
-
-
-def navegador_exe():
-    """Edge ou Chrome instalado (o Edge vem com o Windows)."""
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-        if not base:
-            continue
-        for exe in (os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
-                    os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")):
-            if os.path.isfile(exe):
-                return exe
-    return None
 
 
 def abrir_janela(url):
@@ -3974,12 +3851,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(404, {"erro": "sem imagem"})
             with open(path, "rb") as f:
                 return self.responder(200, f.read(), "image/jpeg", cache=True)
-        if caminho == "/cartao":
-            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
-            id_ = (q.get("id") or [""])[0]
-            if not re.fullmatch(r"\w+", id_ or ""):
-                return self.responder(404, {"erro": "id"})
-            return self.responder(200, APP.html_cartao(id_).encode("utf-8"), "text/html; charset=utf-8")
         if caminho == "/api/relatos":
             inst, tok = relatos.identidade(APP.cfg, lambda: salvar_json(CONFIG_PATH, APP.cfg))
             return self.responder(200, relatos.meus(inst, tok))

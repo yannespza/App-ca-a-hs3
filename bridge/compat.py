@@ -27,7 +27,6 @@ NOMES = {
     "pino": "Pino e teleporte", "dormir": "Passar o tempo", "mochila": "Mochila, munição e acessórios",
     "licencas": "Licenças", "contratos": "Contratos do jogo", "hud": "Caixa de objetivos (HUD)",
     "card": "Ficha do app no jogo", "mapa": "Mapa, névoa e pontos", "veiculo": "Veículo",
-    "gps": "Mapa do app no GPS", "mapa_app": "Pontos do app no mapa do jogo",
 }
 
 

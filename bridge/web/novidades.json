@@ -1,44 +1,12 @@
 [
  {
-  "id": "2026-11-30f",
-  "titulo": "Animais no mapa do jogo com a posição certa",
+  "id": "2026-11-30g",
+  "titulo": "Ficha no jogo mais firme",
   "itens": [
-   "Animal que o app está vendo agora aparece na posição de agora (bolinha cheia) e acompanha o movimento.",
-   "Animal que saiu de vista aparece como \"última posição vista\" (anel com relógio) e o texto diz há quanto tempo.",
-   "Zoom do GPS aplicado na hora em que você tira o GPS (sem passar pelo 4x).",
-   "A caixa de missões do app no jogo aparece uns 10 segundos depois de entrar na reserva (antes até 90 s)."
-  ]
- },
- {
-  "id": "2026-11-30e",
-  "titulo": "Mapa do jogo mais limpo e mais rápido",
-  "itens": [
-   "O mapa grande e o GPS voltam a usar o terreno original do jogo, nítido.",
-   "Por cima aparecem só as suas barracas (com viagem) e os animais que você marcou nos últimos 2 dias.",
-   "Os ícones aparecem uns 10 segundos depois de entrar na reserva (antes podia passar de 30 s).",
-   "Zoom padrão do GPS agora é 1,5× (mostra uma área maior)."
-  ]
- },
- {
-  "id": "2026-11-30d",
-  "titulo": "Suas barracas no mapa do jogo",
-  "itens": [
-   "No mapa grande (M) e no GPS, as suas barracas aparecem com o ícone do app. Viaje por elas igual a um acampamento do jogo: você chega do lado da barraca.",
-   "As zonas descobertas (C comer, B beber, D descansar) viram ícones do jogo, nítidos em qualquer zoom. Passe o mouse para ver a espécie, quantos animais você viu ali, machos e fêmeas, horários e há quantos dias.",
-   "Os animais que você marcou nos últimos 2 dias aparecem como pontos (azul macho, rosa fêmea), com espécie, genética e quando foi visto.",
-   "O terreno do mapa volta a ser o do jogo, nítido. Quem preferir o fundo do app pode ligar em Ajustes.",
-   "Ligue em Ajustes → Mapa do app no jogo. Para valer: reinstale o mod e reabra o jogo."
-  ]
- },
- {
-  "id": "2026-11-30c",
-  "titulo": "Mapa do app no GPS do jogo",
-  "itens": [
-   "Nova opção em Ajustes: com o GPS na mão, a tela dele mostra o mapa do app com as zonas descobertas (C comer, B beber, D descansar) e os avistamentos dos últimos 2 dias.",
-   "Você, o cão, as pegadas e o vento continuam sendo os do jogo, por cima e no lugar certo.",
-   "Zoom do GPS ajustável (o jogo usa 4×; o padrão do app é 2,5×, mostrando uma área maior).",
-   "Ao guardar o GPS, o mapa do jogo volta. O mapa grande (M) não muda.",
-   "Vem desligado. Para usar: reinstale o mod em Ajustes, reabra o jogo e ligue a opção."
+   "O card original do jogo não aparece mais por um instante no fim: a área de avisos só volta quando ele termina de sumir.",
+   "A ficha do app fica pronta mais rápido, mesmo com o app ocupado (antes, às vezes o card do jogo aparecia no lugar).",
+   "A caixa de missões do app no jogo aparece uns 10 segundos depois de entrar na reserva.",
+   "O teste com o mapa do app no GPS e no mapa grande foi encerrado: o mapa do jogo fica o original."
   ]
  },
  {

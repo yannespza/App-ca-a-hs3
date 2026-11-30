@@ -54,7 +54,6 @@ function M.iniciar(ctx)
     -- imagens: desenha a textura num render target e salva como PNG.
     -- Só Texture2D vai para o canvas; PaperSprite usa a textura dele com o recorte (UV) certo.
     -- Qualquer outro tipo (material etc.) é ignorado: desenhar o tipo errado fecha o jogo.
-    local rts = {}
     local pc = FindFirstOf("HS3PlayerController")
     local function classe(o) local c; pcall(function() c = o:GetClass():GetFName():ToString() end); return c end
     local function resolver(x)

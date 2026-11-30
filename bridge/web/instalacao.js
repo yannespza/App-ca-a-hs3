@@ -38,16 +38,6 @@ function desenharInstalacao() {
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
       Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
-  const gpsOn = (ultimoEstado || {}).config?.gps_app === true;
-  const gpsZoom = Number((ultimoEstado || {}).config?.gps_zoom || 1.5);
-  const gps = `<div class="inst-passo"><span class="inst-marca">⌖</span><div><h4>Mapa do app no jogo</h4>
-      <p>No mapa grande (M) e no GPS, por cima do mapa do jogo: <b>suas barracas</b> (viaje por elas igual a um acampamento do jogo)
-      e os animais que você marcou nos últimos 2 dias (azul macho, rosa fêmea; passe o mouse para ver espécie, genética e quando foi visto). Só no PC.</p>
-      <label class="opcao-hud"><input type="checkbox" ${gpsOn ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_app', valor: this.checked })"><span>Mostrar o mapa do app no jogo</span></label>
-      <label class="gps-zoom">Zoom do GPS: <b id="gps-zoom-v">${gpsZoom.toFixed(1)}×</b> <small>(o jogo usa 4×; menor mostra uma área maior)</small>
-        <input type="range" min="1.5" max="4" step="0.5" value="${gpsZoom}" oninput="document.getElementById('gps-zoom-v').textContent = Number(this.value).toFixed(1) + '×'"
-          onchange="post('/api/config', { chave: 'gps_zoom', valor: Number(this.value) })"></label>
-</div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto === true;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
@@ -83,7 +73,7 @@ function desenharInstalacao() {
       <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${compatSec}${relato}${card}${gps}${fisc}${mjJogo}${zero}</div>
+    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
 }
 async function compatTestar() {

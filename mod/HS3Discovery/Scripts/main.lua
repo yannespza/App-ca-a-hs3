@@ -681,15 +681,6 @@ local function writeAnimals()
     writeFile(DIR .. "animais.json", jsonEncode({ ts = os.time(), animais = lista }))
 end
 
-local function quickWaypoint()
-    local nav = FindFirstOf("NavigationPlayerStateComponent")
-    if not valid(nav) then return nil end
-    local q = nav.QuickWaypoint
-    local t = q.Transform.Translation
-    if q.Hash == 0 or q.Hash == -1 or (t.X == 0 and t.Y == 0) then return nil end
-    return { x = t.X, y = t.Y, z = t.Z }
-end
-
 local function setPin(x, y, z)
     local nav = FindFirstOf("NavigationPlayerStateComponent")
     local id = { PrimaryAssetType = { Name = FName("NavigationIconData") }, PrimaryAssetName = FName("DA_QuickWaypoint_MapIconData") }
@@ -988,31 +979,7 @@ end
 
 local ultimoNivel = nil
 local nivelBruto = false
-local gpsTxt = false
-local mapaAppAtivo = false
 local nivelDesde = os.time()
--- zoom do GPS sem atraso: o jogo põe 4x toda vez que o GPS sai; aqui, a cada 0,1 s, só lê o pai do painel do mapa
--- (barato) e, quando o painel acabou de ir para o GPS, aplica o zoom do app na hora. FindFirstOf só quando o pai muda.
-local zoomRapido = { painel = nil, paiVisto = nil, paiGps = nil }
-local function ajustarZoomRapido()
-    local alvo, p = _G.HS3_ZOOM_ALVO, zoomRapido.painel
-    if not alvo or not valid(p) then return end
-    local pai = p:GetParent()
-    if not valid(pai) then return end
-    local a = pai:GetAddress()
-    if a ~= zoomRapido.paiVisto then
-        zoomRapido.paiVisto, zoomRapido.paiGps = a, nil
-        local g = FindFirstOf("W_GPSMapWidget_C")
-        if valid(g) then
-            local cv = g.MapCanvasPanel
-            if valid(cv) and cv:GetAddress() == a then zoomRapido.paiGps = a end
-        end
-    end
-    if a ~= zoomRapido.paiGps then return end
-    local mp = p.MapPanel
-    if not valid(mp) then return end
-    if math.abs(mp.RenderTransform.Scale.X - alvo) > 0.01 then mp:SetRenderScale({ X = alvo, Y = alvo }) end
-end
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1048,37 +1015,6 @@ local function periodic()
             if chunk then
                 local okH, errH = pcall(function() chunk().sincronizar({ DIR = DIR, log = log }) end)
                 if not okH and ticks % 60 == 0 then log("hud: " .. tostring(errH)) end
-            end
-        end
-    end
-    -- mapa do app no GPS (Scripts\gps.lua; liga em Ajustes do app, gps.txt). Só com gps.txt presente.
-    -- GPS e ícones do app no mapa: não esperam o período calmo de 90 s (que é para leituras pesadas);
-    -- só 8 s depois de o mapa trocar e com o jogador já no mundo (criar coisa durante o carregamento fechava o jogo)
-    local mapaPronto = curto and os.time() - nivelDesde >= 8 and valid(FindFirstOf("HS3PlayerController"))
-    if not mapaPronto then zoomRapido.painel, zoomRapido.paiVisto, zoomRapido.paiGps = nil, nil, nil
-    elseif _G.HS3_ZOOM_ALVO and ticks % 2 == 0 then zoomRapido.painel = FindFirstOf("W_HS3MapPanel_C") end
-    if mapaPronto and (gpsTxt or ticks % 10 == 0) then
-        local fg = io.open(DIR .. "gps.txt", "rb")
-        gpsTxt = fg ~= nil
-        if fg then
-            fg:close()
-            local chunk = loadfile(DIR .. "Scripts\\gps.lua")
-            if chunk then
-                local okG, errG = pcall(function() chunk().sincronizar({ DIR = DIR, log = log, nivel = curto }) end)
-                if not okG and ticks % 60 == 0 then log("gps: " .. tostring(errG)) end
-            end
-        end
-    end
-    -- pontos do app como ícones do mapa do jogo (Scripts\mapa_app.lua; liga em Ajustes do app, mapa_app.txt)
-    if mapaPronto and (os.time() - nivelDesde < 40 or ticks % 3 == 1) then
-        local fm = io.open(DIR .. "mapa_app.txt", "rb")
-        if fm or mapaAppAtivo then
-            if fm then fm:close() end
-            mapaAppAtivo = fm ~= nil
-            local chunk = loadfile(DIR .. "Scripts\\mapa_app.lua")
-            if chunk then
-                local okM, errM = pcall(function() chunk().sincronizar({ DIR = DIR, log = log, nivel = curto }) end)
-                if not okM and ticks % 60 == 1 then log("mapa do app: " .. tostring(errM)) end
             end
         end
     end
@@ -1151,11 +1087,6 @@ HS3 = { log = log, emit = emit, json = jsonEncode, tagName = tagName, valid = va
 
 ------------------------------------------------------------------ laços
 LoopAsync(3000, function() return tryHookSpotted() end)
-
-LoopAsync(100, function()
-    if _G.HS3_ZOOM_ALVO and zoomRapido.painel then ExecuteInGameThread(function() pcall(ajustarZoomRapido) end) end
-    return false
-end)
 
 LoopAsync(1000, function()
     ExecuteInGameThread(function() pcall(writeState); pcall(periodic) end)

@@ -20,7 +20,8 @@ local C = _G.HS3_CARDJ
 local VISIVEL_SEM_TOQUE, RECOLHIDO = 4, 1
 local DIREITA, CENTRO = 3, 2          -- EHorizontalAlignment / EVerticalAlignment (0 = esticar)
 local TEMPO = 7                       -- segundos que a ficha fica na tela
-local ESPERA = 1.5                    -- sem resposta do app nesse tempo: devolve o card do jogo
+local ESPERA = 2.5                    -- sem resposta do app nesse tempo: devolve o card do jogo
+local LIMITE_ZONA = 12                -- segundos no máximo esperando o card do jogo sumir sozinho
 
 local function ok(o) return o ~= nil and o:IsValid() end
 local function existe(p) local f = io.open(p, "rb"); if f then f:close(); return true end; return false end
@@ -32,6 +33,16 @@ local function ligado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= ni
 local function zonaVisivel(sim)
     local z = FindFirstOf("B_NotificationZoneSingle_C")
     if ok(z) then z:SetRenderOpacity(sim and 1.0 or 0.0) end
+end
+
+-- o card do jogo ainda está na área de avisos? (ele vive mais que a nossa ficha; se a área voltasse antes,
+-- o card original aparecia por um instante no fim — relatado em 30/11)
+local function zonaOcupada()
+    local z = FindFirstOf("B_NotificationZoneSingle_C")
+    if not ok(z) then return false end
+    local n = 0
+    pcall(function() n = z.SpawnedNotificationWidgets:GetArrayNum() end)
+    return n > 0
 end
 
 -- a nossa imagem no HUD do jogo (criada uma vez)
@@ -110,10 +121,15 @@ function C.passo(DIR)
             end
         end
     end
+    if p.fim then
+        -- nossa ficha já saiu; a área de avisos só volta quando o card do jogo terminar de sumir
+        if not zonaOcupada() or agora - p.fim > LIMITE_ZONA then zonaVisivel(true); C.pend = nil end
+        return
+    end
     if p.desde then
         zonaVisivel(false)                   -- o jogo pode ter mostrado outro aviso por cima
         if agora - p.desde > TEMPO then
-            esconderFicha(); zonaVisivel(true); C.pend = nil
+            esconderFicha(); p.fim = agora
         end
     elseif agora - p.t0 > ESPERA then
         zonaVisivel(true)                    -- o app não respondeu: card do jogo normal

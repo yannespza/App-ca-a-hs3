@@ -1,4 +1,4 @@
-// Ficha (card) do animal: a mesma no mapa do app e na imagem que vai para dentro do jogo (/cartao).
+// Ficha (card) do animal no mapa do app. (A ficha dentro do jogo é desenhada pelo ficha_png.py, com o mesmo conteúdo.)
 // Carregado antes do app.js; não depende do mapa nem do resto da página.
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("pt-BR");
@@ -70,11 +70,4 @@ function fichaAnimal(a) {
     <div class="ficha-lin"><span>Marcado há</span><b>${a.minutos} min</b></div>
     <div class="ficha-rod">Nº ${esc(a.id)}</div>
   </div>`;
-}
-
-
-// moldura que aparece no jogo enquanto a ficha do animal é desenhada
-function fichaCarregando() {
-  return `<div class="ficha ficha-carregando"><div class="ficha-grupo">Painel do Caçador</div>
-    <div class="ficha-nome">Lendo o animal…</div><div>a ficha aparece em um instante</div></div>`;
 }

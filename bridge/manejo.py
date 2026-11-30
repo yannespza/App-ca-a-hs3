@@ -411,11 +411,6 @@ def nota_abate(ab, etiqueta, tam_bando):
     return {"pontos": pts, "motivos": motivos}
 
 
-def ano_atual(dia):  # (não usado: o primeiro ano começa quando o app vê a reserva)
-    n = dia // ANO_DIAS
-    return {"numero": n + 1, "inicio": n * ANO_DIAS, "fim": (n + 1) * ANO_DIAS - 1}
-
-
 def cotas(avist, abates, inicio, fim, nome_especie):
     """Cota do ano de manejo por espécie: 30% dos animais diferentes que você contou no binóculo neste ano (mínimo 1)."""
     vistos, feitos = {}, {}

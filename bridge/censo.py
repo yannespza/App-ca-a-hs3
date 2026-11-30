@@ -129,10 +129,6 @@ def alertas(r, nome, grupo_de, predadores):
     return saida
 
 
-def em_queda(r, nome, grupo_de, predadores):
-    return {a["especie"] for a in alertas(r, nome, grupo_de, predadores) if a["tipo"] == "queda"}
-
-
 # ------------------------------------------------------------------ efeito do manejo
 def efeito(r, nome, dia_ini=None):
     """Potencial médio de cada espécie: na primeira foto (ou no início do ano) e agora."""
