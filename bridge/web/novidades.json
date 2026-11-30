@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-11-30e",
+  "titulo": "Mapa do jogo mais limpo e mais rápido",
+  "itens": [
+   "O mapa grande e o GPS voltam a usar o terreno original do jogo, nítido.",
+   "Por cima aparecem só as suas barracas (com viagem) e os animais que você marcou nos últimos 2 dias.",
+   "Os ícones aparecem uns 10 segundos depois de entrar na reserva (antes podia passar de 30 s).",
+   "Zoom padrão do GPS agora é 1,5× (mostra uma área maior)."
+  ]
+ },
+ {
   "id": "2026-11-30d",
   "titulo": "Suas barracas no mapa do jogo",
   "itens": [

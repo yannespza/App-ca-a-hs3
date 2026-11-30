@@ -1704,9 +1704,9 @@ class Companion:
             nivel = self.nivel()
             if not nivel or not self.em_reserva():
                 return
-            zoom = float(self.cfg.get("gps_zoom", 2.5))
+            zoom = float(self.cfg.get("gps_zoom", 1.5))
             self.escrever_mapa_app(nivel)
-            if self.cfg.get("gps_fundo", False) is not True:
+            if True:     # terreno sempre o do jogo (o fundo do app ficava pixelado); gps_mapa fica guardado para o futuro
                 self.escrever_gps_txt(f"1 {zoom} 0 {nivel} zoom")
                 return
             if getattr(self, "_gps_gerando", False):
@@ -1762,12 +1762,8 @@ class Companion:
         if "mapa_app" in compat.ruins(self.dados.get("compat")):
             return
         mapa_icones.gerar_icones(self.caminho("icones"))
-        pos = (self.estado or {}).get("pos") or {"x": 0, "y": 0}
-        zonas = [z for z in self.zonas() if z.get("descoberta") and z.get("tipo") in mapa_icones.NOME_TIPO]
-        # zonas com algo do app (já viu animal lá) primeiro; depois as mais perto de você; no máximo 120
-        zonas.sort(key=lambda z: (0 if z.get("vistos") else 1, (z["x"] - pos["x"]) ** 2 + (z["y"] - pos["y"]) ** 2))
-        lista = mapa_icones.itens(self.barracas(), zonas[:120], self.avist_recentes(nivel), nome_especie,
-                                  self.dados.get("dia_jogo", 0))
+        # só o que o usuário pediu: as barracas dele e os animais marcados nos últimos 2 dias (no máximo 40)
+        lista = mapa_icones.itens(self.barracas(), self.avist_recentes(nivel), nome_especie, self.dados.get("dia_jogo", 0))
         assin = (nivel, tuple((i["chave"], round(i["x"]), round(i["y"]), i["nome"]) for i in lista))
         if assin == getattr(self, "_mapa_app_assin", None) and os.path.exists(arq):
             return
@@ -3717,7 +3713,7 @@ class Companion:
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", False),
-                           "gps_app": self.cfg.get("gps_app", False), "gps_so_gps": self.cfg.get("gps_so_gps", False), "gps_fundo": self.cfg.get("gps_fundo", False), "gps_zoom": self.cfg.get("gps_zoom", 2.5),
+                           "gps_app": self.cfg.get("gps_app", False), "gps_so_gps": self.cfg.get("gps_so_gps", False), "gps_fundo": self.cfg.get("gps_fundo", False), "gps_zoom": self.cfg.get("gps_zoom", 1.5),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

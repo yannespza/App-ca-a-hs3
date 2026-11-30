@@ -990,6 +990,7 @@ local ultimoNivel = nil
 local nivelBruto = false
 local gpsTxt = false
 local mapaAppAtivo = false
+local nivelDesde = os.time()
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -997,6 +998,7 @@ local function periodic()
     -- qualquer troca de mapa (menu, rancho, reserva): 60 s sem leituras extras enquanto o jogo carrega
     if curto ~= nivelBruto then
         nivelBruto = curto
+        nivelDesde = os.time()
         if os.time() + 60 > calmoAte then calmoAte = os.time() + 60 end
         caoCache.ultimo = nil
     end
@@ -1027,7 +1029,10 @@ local function periodic()
         end
     end
     -- mapa do app no GPS (Scripts\gps.lua; liga em Ajustes do app, gps.txt). Só com gps.txt presente.
-    if curto and os.time() > calmoAte and (gpsTxt or ticks % 10 == 0) then
+    -- GPS e ícones do app no mapa: não esperam o período calmo de 90 s (que é para leituras pesadas);
+    -- só 8 s depois de o mapa trocar e com o jogador já no mundo (criar coisa durante o carregamento fechava o jogo)
+    local mapaPronto = curto and os.time() - nivelDesde >= 8 and valid(FindFirstOf("HS3PlayerController"))
+    if mapaPronto and (gpsTxt or ticks % 10 == 0) then
         local fg = io.open(DIR .. "gps.txt", "rb")
         gpsTxt = fg ~= nil
         if fg then
@@ -1040,7 +1045,7 @@ local function periodic()
         end
     end
     -- pontos do app como ícones do mapa do jogo (Scripts\mapa_app.lua; liga em Ajustes do app, mapa_app.txt)
-    if curto and os.time() > calmoAte and ticks % 3 == 1 then
+    if mapaPronto and (os.time() - nivelDesde < 40 or ticks % 3 == 1) then
         local fm = io.open(DIR .. "mapa_app.txt", "rb")
         if fm or mapaAppAtivo then
             if fm then fm:close() end

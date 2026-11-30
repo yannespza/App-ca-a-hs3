@@ -3,7 +3,7 @@
 O app escreve na pasta do mod:
   * mapa_app.txt  – uma linha por ponto, separada por TAB:
         chave  tipo  icone  x  y  z  nome
-    "tipo" = barraca (ponto de viagem do jogo, chega a 2 m da barraca) ou info (só mostra);
+    "tipo" = barraca (ponto de viagem do jogo, chega a 2 m da barraca) ou info (só mostra: animais avistados);
     "nome" é o texto que o jogo mostra ao passar o mouse (uma linha; " · " separa as partes).
     A 1ª linha é "#versao <n> <reserva>".
   * icones\\<icone>.png – o desenho de cada tipo de ponto (o mod troca o desenho do ícone do jogo por este).
@@ -84,7 +84,7 @@ def _horas(hs):
     return f"{min(hs)}h–{max(hs) + 1}h" if len(hs) > 1 else f"por volta das {hs[0]}h"
 
 
-def itens(barracas, zonas, avistamentos, nome_especie, dia_atual):
+def itens(barracas, avistamentos, nome_especie, dia_atual):
     """Lista de pontos (dicts) para o mapa do jogo."""
     out = []
     for b in barracas:
@@ -92,19 +92,6 @@ def itens(barracas, zonas, avistamentos, nome_especie, dia_atual):
             continue
         out.append({"chave": "b:" + str(b["id"]), "tipo": "barraca", "icone": "barraca", "x": b["x"], "y": b["y"],
                     "z": b.get("z") or 0, "nome": f"{_limpo(b.get('nome') or 'Barraca')} (app) · segure para viajar"})
-    for z in zonas:
-        if not z.get("descoberta") or z.get("tipo") not in NOME_TIPO:
-            continue
-        partes = [f"{_limpo(z.get('especie_nome') or nome_especie(z.get('especie')) or 'Animal')}: zona de {NOME_TIPO[z['tipo']]}"]
-        if z.get("vistos"):
-            partes.append(f"{z['vistos']} visto{'s' if z['vistos'] != 1 else ''} ({z.get('machos', 0)}♂ {z.get('femeas', 0)}♀)")
-        if z.get("horas"):
-            partes.append(_horas(z["horas"]))
-        if z.get("ultimo_dia") is not None and z.get("vistos"):
-            dd = (dia_atual or 0) - z["ultimo_dia"]
-            partes.append("visto hoje" if dd <= 0 else f"último há {dd} dia{'s' if dd != 1 else ''}")
-        out.append({"chave": f"z:{z.get('hash')}", "tipo": "info", "icone": "zona_" + NOME_TIPO[z["tipo"]],
-                    "x": z["x"], "y": z["y"], "z": 0, "nome": " · ".join(partes)})
     # avistamentos recentes: um ícone por animal (o mais recente), no máximo 40
     por_id = {}
     for a in avistamentos:

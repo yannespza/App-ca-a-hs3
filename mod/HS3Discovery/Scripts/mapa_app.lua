@@ -1,4 +1,5 @@
--- Pontos do app como ícones de verdade no mapa do jogo (mapa grande e GPS). Liga em Ajustes do app.
+-- Pontos do app como ícones de verdade no mapa do jogo (mapa grande e GPS): as barracas do app (viagem) e os
+-- animais marcados nos últimos 2 dias. Liga em Ajustes do app.
 --
 -- Como o jogo faz: os pontos do mapa ficam em NavigationContentComponent.NavigationActorDataMap
 -- (tipo de ícone -> lista de NavigationActorData: Hash, Transform, FastTravelTransforms, IconNameOverride, ExtraTags...).
@@ -54,6 +55,8 @@ local function listas()
         for tp, chave in pairs(TIPO) do if nome == chave then r[tp] = v:get().ActorDataArray end end
     end)
     if not r.barraca or not r.info then return nil end
+    -- listas ainda vazias (mapa carregando): espera; o modelo de cada ícone novo é o 1º item da lista
+    if r.barraca:GetArrayNum() == 0 or r.info:GetArrayNum() == 0 then return nil end
     return r
 end
 
@@ -180,10 +183,10 @@ function M.sincronizar(ctx)
                 S.hashes[chave] = nil; tirou = tirou + 1
             end
         end
-        -- põe/atualiza os que estão na lista (no máximo 40 novos por vez: o resto entra nas próximas chamadas, sem travar o jogo)
+        -- põe/atualiza os que estão na lista (no máximo 60 novos por vez: o resto entra nas próximas chamadas, sem travar o jogo)
         local completo = true
         for _, it in ipairs(lista.itens) do
-          if novos >= 40 and not S.hashes[it.chave] then completo = false else
+          if novos >= 60 and not S.hashes[it.chave] then completo = false else
             local arr = ls[it.tipo]
             local info = S.hashes[it.chave]
             local e = nil
@@ -224,7 +227,7 @@ function M.sincronizar(ctx)
           end
         end
         if completo then S.versao = lista.versao end
-        log(string.format("mapa do app: %d novos, %d atualizados, %d retirados", novos, mudou, tirou))
+        if novos + mudou + tirou > 0 then log(string.format("mapa do app: %d novos, %d atualizados, %d retirados", novos, mudou, tirou)) end
     end
     pintar(painel, ls, DIR)
 end
