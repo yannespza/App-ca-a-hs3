@@ -786,7 +786,6 @@ async function atualizar() {
   if (atualizando && versaoAntes && d.versao !== versaoAntes) { location.reload(); return; }
   ultimoEstado = d;
   mostrarAtualizacao(d.atualizacao, d.versao);
-  if (typeof avisoJogoNovo === "function") avisoJogoNovo(d.jogo_novo);
   const st = d.estado || {};
   $("led").className = "led " + (d.em_reserva ? "on" : d.conectado ? "meio" : "");
   $("conexao-txt").textContent = d.em_reserva ? "Conectado ao jogo" : d.conectado ? "Jogo aberto, fora da reserva" : "Jogo fechado";

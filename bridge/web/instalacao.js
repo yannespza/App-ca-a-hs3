@@ -142,19 +142,6 @@ async function instZerar() {
   atualizar();
 }
 
-// aviso quando o jogo parece ter começado do zero (reputação despencou ou o censo não bate com o save anterior)
-function avisoJogoNovo(sim) {
-  const el = document.querySelector(".jogo-novo");
-  if (!sim || sessionStorage.getItem("hs3_jogo_novo_nao")) { el?.remove(); return; }
-  if (el) return;
-  const d = document.createElement("div");
-  d.className = "jogo-novo";
-  d.innerHTML = `<span>Parece que você começou um <b>jogo novo</b>. Zerar o app também? Contratos, patente, censo, barracas e névoa do mapa recomeçam (uma cópia do histórico fica guardada). Enquanto não zerar, o censo fica parado.</span>
-    <button class="kit-btn" onclick="instZerar()">Zerar o app</button>
-    <button class="kit-btn sec" onclick="sessionStorage.setItem('hs3_jogo_novo_nao','1');this.parentElement.remove()">Não</button>`;
-  document.body.appendChild(d);
-}
-
 // no celular (outro aparelho) não tem instalação nem ajustes: isso é só no PC
 const NO_PC = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if (!NO_PC) document.body.classList.add("remoto");

@@ -558,8 +558,6 @@ button, input, select { font: inherit; color: inherit; }
 .inst-caminho input { flex: 1; min-width: 260px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--linha-2); background: var(--papel-2); font-size: 13px; }
 .inst-caminho code, .inst code { font-size: 12.5px; background: var(--papel-2); padding: 2px 6px; border-radius: 5px; color: var(--tinta); word-break: break-all; }
 .inst-aviso { font-size: 13px; color: #b8521e; }
-.jogo-novo { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3000; display: flex; gap: 12px; align-items: center;
-  padding: 12px 16px; border-radius: 12px; background: var(--papel-2); border: 1px solid var(--blaze-esc); box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-size: 14px; }
 
 /* ---------- ajuda (botões "?") ---------- */
 .ajuda { display: inline-grid; place-items: center; width: 19px; height: 19px; margin-left: 6px; padding: 0; vertical-align: 2px; cursor: pointer;
@@ -693,8 +691,7 @@ button, input, select { font: inherit; color: inherit; }
   .medidores { grid-template-columns: minmax(0, 1fr) !important; }
   .inst-caminho input { min-width: 0; }
   .cel-grade { grid-template-columns: 1fr; }
-  .jogo-novo { left: 8px; right: 8px; transform: none; flex-wrap: wrap; }
-  .barra-lin { grid-template-columns: 96px 1fr 28px; }
+    .barra-lin { grid-template-columns: 96px 1fr 28px; }
 }
 .dp-voltar { display: none; cursor: pointer; margin-bottom: 10px; border: 1px solid var(--linha-2); background: var(--casca-2); color: var(--nevoa);
   border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 14px; }

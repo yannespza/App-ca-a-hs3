@@ -723,7 +723,6 @@ class Companion:
                     pass
             if hasattr(self, "_licencas_todas"):
                 self._licencas_todas = {}
-            self.novo_jogo_suspeito = False
             salvar_json(DADOS_PATH, self.dados)
             # o que vinha do save antigo: névoa do mapa e pontos descobertos (o mod refaz) e o censo (relido já)
             nivel_atual = self.nivel()
@@ -832,7 +831,6 @@ class Companion:
             if hasattr(self, k):
                 delattr(self, k)
         self._pop_visto = 0
-        self.novo_jogo_suspeito = False
         self.cfg["carreira_atual"], self.cfg["slot_atual"] = chave, slot
         salvar_json(CONFIG_PATH, self.cfg)
         salvar_json(DADOS_PATH, self.dados)
@@ -841,18 +839,6 @@ class Companion:
                                        + ("." if existia else " (nova, do zero)."), "ts": time.time()}
         print(f"carreira: {info['nome']} ({'existente' if existia else 'nova'}) — {slot}, criado em {data}")
         self.manter_ofertas()
-
-    def vigiar_jogo_novo(self):
-        """Se a reputação total cair muito (save novo), avisa no app para recomeçar do zero."""
-        total = sum((r.get("valor") or 0) for r in self.estado.get("reputacao") or [] if isinstance(r, dict))
-        if not self.estado.get("reputacao"):
-            return
-        maxima = self.dados.get("reputacao_maxima", 0)
-        if total > maxima:
-            self.dados["reputacao_maxima"] = total
-            self.novo_jogo_suspeito = False
-        elif maxima >= 100 and total < maxima * 0.4:
-            self.novo_jogo_suspeito = True
 
     # --- arquivos do mod
     def caminho(self, nome):
@@ -1891,8 +1877,8 @@ class Companion:
             velho = set((reg.get(res) or {}).get("ultimo") or {})
             novo = {str(i) for i in pop["animais"]}
             if len(velho) > 50 and len(novo) > 50 and len(velho & novo) < 0.3 * min(len(velho), len(novo)):
-                self.novo_jogo_suspeito = True
-                print(f"censo {res}: outro save (só {len(velho & novo)} animais em comum); censo pausado até começar do zero")
+                # não deveria acontecer (cada jogo tem a sua carreira, pela data de criação do save); por segurança não registra
+                print(f"censo {res}: save com outros animais (só {len(velho & novo)} em comum); censo desta leitura ignorado")
                 return
         for res, pop in r.items():
             ids = {a.get("id") for a in self.dados.get("abates") or [] if a.get("reserva") in (None, res)}
@@ -3540,7 +3526,6 @@ class Companion:
             self.vigiar_carreira()
             self.vigiar_pino()
             self.separar_por_reserva()
-            self.vigiar_jogo_novo()
             self.ler_animais()
             mudou = False
             for ev in self.ler_eventos():
@@ -3771,7 +3756,6 @@ class Companion:
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
-                "jogo_novo": bool(getattr(self, "novo_jogo_suspeito", False)),
                 "carreira": self.nome_carreira(),
                 "compat": dict(compat.resumo(self.dados.get("compat"), getattr(self, "mod_mudo", False)),
                                censo_suspeito=list(populacao.SUSPEITOS)),

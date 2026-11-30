@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-11-30l",
+  "titulo": "Sem aviso de \"jogo novo\"",
+  "itens": [
+   "O aviso \"Parece que você começou um jogo novo\" saiu: agora o app reconhece cada jogo sozinho e abre a carreira certa, sem precisar zerar nada.",
+   "Para recomeçar a carreira do jogo atual de propósito, continua o botão em Ajustes."
+  ]
+ },
+ {
   "id": "2026-11-30k",
   "titulo": "Cada jogo, uma carreira (de verdade)",
   "itens": [
