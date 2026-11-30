@@ -48,6 +48,7 @@ import populacao
 import censo
 import relatos
 import compat
+import gps_mapa
 
 
 # ------------------------------------------------------------------ caminhos
@@ -1673,6 +1674,66 @@ class Companion:
         except Exception as e:
             print("compat:", e)
 
+    # ------------------------------------------------------------ mapa do app no GPS do jogo (opcional)
+    def gps_ligado(self):
+        return (self.cfg.get("gps_app", False) is True and bool(self.cfg.get("pasta_mod"))
+                and "gps" not in compat.ruins(self.dados.get("compat")))
+
+    def escrever_gps_txt(self, linha):
+        """gps.txt na pasta do mod: "1 <zoom> <versao> <reserva>" liga; "0" desliga (o mod devolve o mapa do jogo)."""
+        if getattr(self, "_gps_txt", None) == linha:
+            return
+        try:
+            with open(self.caminho("gps.txt"), "w", encoding="utf-8") as f:
+                f.write(linha)
+            self._gps_txt = linha
+        except OSError as e:
+            print("gps:", e)
+
+    def vigiar_gps(self, forcar=False):
+        """Gera o fundo do GPS (zonas + avistamentos recentes) quando algo muda; no máximo a cada 60 s."""
+        try:
+            if not self.cfg.get("pasta_mod"):
+                return
+            if not self.gps_ligado():
+                self.escrever_gps_txt("0")
+                return
+            nivel = self.nivel()
+            if not nivel or not self.em_reserva() or getattr(self, "_gps_gerando", False):
+                return
+            agora = time.time()
+            if not forcar and agora - getattr(self, "_gps_feito", 0) < 60:
+                return
+            info = self.info_mapa()
+            zonas = [z for z in self.zonas() if z.get("descoberta")]
+            dia = self.dados.get("dia_jogo", 0) or 0
+            avs = [a for a in (self.dados.get("avistamentos") or [])[-1500:]
+                   if a.get("reserva") == nivel and a.get("pos") and (a.get("dia") or 0) >= dia - 2]
+            zoom = float(self.cfg.get("gps_zoom", 2.5))
+            assin = (nivel, len(zonas), tuple(sorted((z.get("tipo"), round(z["x"]), round(z["y"])) for z in zonas)),
+                     len(avs), avs[-1].get("ts") if avs else 0)
+            arq = f"gps_{nivel}.jpg"
+            if assin == getattr(self, "_gps_assin", None) and os.path.exists(self.caminho(arq)):
+                self.escrever_gps_txt(f"1 {zoom} {self._gps_versao} {nivel}")
+                return
+            self._gps_gerando, self._gps_feito = True, agora
+            mapa_png, mundo = self.caminho(f"mapa_{nivel}.png"), info.get("tamanho_mundo")
+
+            def fazer():
+                try:
+                    t = time.time()
+                    if gps_mapa.gerar(mapa_png, os.path.join(BASE_DIR, "cache"), mundo, zonas, avs, self.caminho(arq)):
+                        self._gps_assin, self._gps_versao = assin, int(time.time())
+                        self.escrever_gps_txt(f"1 {zoom} {self._gps_versao} {nivel}")
+                        print(f"gps: mapa do app pronto ({len(zonas)} zonas, {len(avs)} avistamentos, {time.time() - t:.1f} s)")
+                except Exception as e:
+                    print("gps:", e)
+                finally:
+                    self._gps_gerando = False
+            threading.Thread(target=fazer, daemon=True).start()
+        except Exception as e:
+            print("gps:", e)
+
     def relatar_compat(self):
         """Manda o resultado do autoteste para quem cuida do app (relato "auto", um por versão do jogo)."""
         c = self.dados.get("compat") or {}
@@ -2126,11 +2187,23 @@ class Companion:
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto", "gps_app"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
                 self.escrever_flag_card()
+            if chave == "gps_app":
+                self._gps_assin = None
+                self.vigiar_gps(forcar=True)
+            return {"ok": True}
+        if chave == "gps_zoom":
+            try:
+                self.cfg["gps_zoom"] = round(min(4.0, max(1.5, float(valor))), 2)
+            except (TypeError, ValueError):
+                return {"ok": False}
+            salvar_json(CONFIG_PATH, self.cfg)
+            self._gps_assin = None
+            self.vigiar_gps(forcar=True)
             return {"ok": True}
         return {"ok": False}
 
@@ -3398,6 +3471,7 @@ class Companion:
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
             self.vigiar_compat()
+            self.vigiar_gps()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -3600,6 +3674,7 @@ class Companion:
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", False),
+                           "gps_app": self.cfg.get("gps_app", False), "gps_zoom": self.cfg.get("gps_zoom", 2.5),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

@@ -514,3 +514,6 @@ body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,
 .compat-lista li.ruim b { color: #e0614f; }
 .compat-lista li.pul { opacity: .65; }
 @media (max-width: 600px) { .compat-lista { columns: 1; } }
+
+.gps-zoom { display: block; margin-top: 8px; }
+.gps-zoom input[type=range] { display: block; width: 100%; max-width: 320px; margin-top: 4px; }

@@ -36,6 +36,8 @@ local GRUPOS = {
     card = { obj = { "/Script/Engine.Default__KismetRenderingLibrary" }, objm = { ImportFileAsTexture2D = 1 },
              inst = { W_HS3DefaultHUDLayout_C = {} } },
     mapa = { inst = { LevelNavigationDataAsset = {}, NavigationSaveData = { "FogOfWarLists", "DiscoverStatusLists" } } },
+    gps = { obj = { "/HS3Core/UI/Map/W_GPSMapWidget.W_GPSMapWidget_C" },
+            inst = { W_HS3MapPanel_C = { "MapImage", "MapPanel", "TileTextureGridPanel" } } },
     veiculo = { inst = { HS3PlayerStateComponent_Vehicle = { "Server_TeleportSpawnedVehicle" } } },
 }
 

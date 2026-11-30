@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-11-30c",
+  "titulo": "Mapa do app no GPS do jogo",
+  "itens": [
+   "Nova opção em Ajustes: com o GPS na mão, a tela dele mostra o mapa do app com as zonas descobertas (C comer, B beber, D descansar) e os avistamentos dos últimos 2 dias.",
+   "Você, o cão, as pegadas e o vento continuam sendo os do jogo, por cima e no lugar certo.",
+   "Zoom do GPS ajustável (o jogo usa 4×; o padrão do app é 2,5×, mostrando uma área maior).",
+   "Ao guardar o GPS, o mapa do jogo volta. O mapa grande (M) não muda.",
+   "Vem desligado. Para usar: reinstale o mod em Ajustes, reabra o jogo e ligue a opção."
+  ]
+ },
+ {
   "id": "2026-11-30b",
   "titulo": "Aviso de mod corrigido",
   "itens": [

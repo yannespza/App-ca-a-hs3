@@ -988,6 +988,7 @@ end
 
 local ultimoNivel = nil
 local nivelBruto = false
+local gpsTxt = false
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1021,6 +1022,19 @@ local function periodic()
             if chunk then
                 local okH, errH = pcall(function() chunk().sincronizar({ DIR = DIR, log = log }) end)
                 if not okH and ticks % 60 == 0 then log("hud: " .. tostring(errH)) end
+            end
+        end
+    end
+    -- mapa do app no GPS (Scripts\gps.lua; liga em Ajustes do app, gps.txt). Só com gps.txt presente.
+    if curto and os.time() > calmoAte and (gpsTxt or ticks % 10 == 0) then
+        local fg = io.open(DIR .. "gps.txt", "rb")
+        gpsTxt = fg ~= nil
+        if fg then
+            fg:close()
+            local chunk = loadfile(DIR .. "Scripts\\gps.lua")
+            if chunk then
+                local okG, errG = pcall(function() chunk().sincronizar({ DIR = DIR, log = log, nivel = curto }) end)
+                if not okG and ticks % 60 == 0 then log("gps: " .. tostring(errG)) end
             end
         end
     end
