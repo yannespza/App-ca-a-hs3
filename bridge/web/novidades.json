@@ -4,7 +4,9 @@
   "titulo": "Sem aviso de \"jogo novo\"",
   "itens": [
    "O aviso \"Parece que você começou um jogo novo\" saiu: agora o app reconhece cada jogo sozinho e abre a carreira certa, sem precisar zerar nada.",
-   "Para recomeçar a carreira do jogo atual de propósito, continua o botão em Ajustes."
+   "Para recomeçar a carreira do jogo atual de propósito, continua o botão em Ajustes.",
+   "A ficha do app no jogo e o envio automático de erros agora vêm ligados de fábrica.",
+   "Ao trocar de jogo, a névoa e os pontos descobertos do mapa também passam a ser os do jogo certo."
   ]
  },
  {

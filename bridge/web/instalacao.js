@@ -36,12 +36,12 @@ function desenharInstalacao() {
       <p>Se quiser recomeçar a carreira do jogo atual sem trocar de jogo, use o botão abaixo: o app guarda uma cópia do histórico e recomeça limpo.
       O jogo, o mod e o Diário não são apagados.</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button></div></div>`;
-  const cardOn = (ultimoEstado || {}).config?.card_no_jogo === true;
+  const cardOn = (ultimoEstado || {}).config?.card_no_jogo !== false;
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
-      Experimental e desligado de fábrica: mexe na tela do jogo e pode fechar o jogo. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
+      Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
-  const autoOn = (ultimoEstado || {}).config?.relatos_auto === true;
+  const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
       <div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>

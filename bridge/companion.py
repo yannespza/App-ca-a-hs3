@@ -120,6 +120,8 @@ CONFIG_PADRAO = {
     "celular": True,          # aceita o celular na mesma rede Wi-Fi (com PIN)
     "pin": "",                # criado sozinho na primeira vez
     "versao_config": 3,
+    "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
+    "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
@@ -831,6 +833,14 @@ class Companion:
             if hasattr(self, k):
                 delattr(self, k)
         self._pop_visto = 0
+        # névoa do mapa e pontos descobertos que estão na pasta do mod são do jogo anterior: apaga e pede de novo
+        for nome_arq in os.listdir(self.cfg.get("pasta_mod") or BASE_DIR):
+            if re.fullmatch(r"(nevoa_.+\.bin|pois_.+\.json)", nome_arq):
+                try:
+                    os.remove(self.caminho(nome_arq))
+                except OSError:
+                    pass
+        self._nevoa_pedir_em = time.time() + 120      # o mod lê a névoa com a reserva já carregada
         self.cfg["carreira_atual"], self.cfg["slot_atual"] = chave, slot
         salvar_json(CONFIG_PATH, self.cfg)
         salvar_json(DADOS_PATH, self.dados)
@@ -1790,7 +1800,7 @@ class Companion:
                     if ruins:
                         self.aviso_app = {"texto": "Depois da atualização do jogo, algumas funções do app ficaram desligadas para não "
                                                    "dar problema: " + ", ".join(compat.NOMES.get(g, g) for g in sorted(ruins)) + ".", "ts": agora}
-                        if self.cfg.get("relatos_auto", False) is True:
+                        if self.cfg.get("relatos_auto", True) is True:
                             self.relatar_compat()
                     self.escrever_flag_card()
                     self._hud_txt = None
@@ -2279,7 +2289,7 @@ class Companion:
                 st = self.estado or {}
                 dados = {**relatos.sistema(), "jogo_aberto": bool(self.conectado()), "em_reserva": bool(self.em_reserva()),
                          "reserva": self.nivel(), "mod": bool(self.cfg.get("pasta_mod")),
-                         "card_no_jogo": self.cfg.get("card_no_jogo", False), "censo": bool(getattr(self, "populacao", None)),
+                         "card_no_jogo": self.cfg.get("card_no_jogo", True), "censo": bool(getattr(self, "populacao", None)),
                          "estado_ts": st.get("ts")}
             dados["log"] = relatos.fim_do_log(os.path.join(BASE_DIR, "hs3companion.log"))
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
@@ -2368,7 +2378,7 @@ class Companion:
     # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
     def card_no_jogo_ligado(self):
         ruins = compat.ruins(self.dados.get("compat"))
-        return (os.name == "nt" and self.cfg.get("card_no_jogo", False) is True and bool(self.cfg.get("pasta_mod"))
+        return (os.name == "nt" and self.cfg.get("card_no_jogo", True) is True and bool(self.cfg.get("pasta_mod"))
                 and not ({"card", "binoculo"} & ruins))
 
     def escrever_flag_card(self):
@@ -3524,6 +3534,9 @@ class Companion:
                     pass
             self.ler_estado()
             self.vigiar_carreira()
+            if getattr(self, "_nevoa_pedir_em", 0) and time.time() > self._nevoa_pedir_em and self.em_reserva():
+                self._nevoa_pedir_em = 0
+                self.enviar_comando(["nevoa"])
             self.vigiar_pino()
             self.separar_por_reserva()
             self.ler_animais()
@@ -3747,10 +3760,10 @@ class Companion:
                 "patente": extras.patente(self.reputacao_guardada(st), earl["valor"], {t for t, _ in AGENTES}),
                 "aviso_teleporte": self.aviso_teleporte,
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
-                           "card_no_jogo": self.cfg.get("card_no_jogo", False),
+                           "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
-                           "relatos_auto": self.cfg.get("relatos_auto", False),
+                           "relatos_auto": self.cfg.get("relatos_auto", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
@@ -4182,7 +4195,7 @@ def main():
         return
     APP = Companion()
     try:   # erros automáticos (só se ligado em Ajustes)
-        relatos.Vigia(lambda: APP.cfg.get("relatos_auto", False) is True,
+        relatos.Vigia(lambda: APP.cfg.get("relatos_auto", True) is True,
                       lambda: relatos.identidade(APP.cfg, lambda: salvar_json(CONFIG_PATH, APP.cfg)), VERSAO).instalar()
     except Exception:
         pass
