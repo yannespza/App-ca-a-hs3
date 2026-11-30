@@ -2008,6 +2008,20 @@ class Companion:
             print("crescimento:", e)
         return a
 
+    def dilema_contrato(self, a, id_):
+        """Animal marcado PROTEGER que é alvo de um contrato ativo: a ficha mostra os dois lados (pagamento x multa)."""
+        tag = a.get("manejo") or {}
+        if tag.get("papel") != "proteger" or not str(id_).isdigit():
+            return
+        m = next((m for m in self.dados.get("missoes") or [] if m.get("status") == "ativa"
+                  and str((m.get("cond") or {}).get("alvo_id")) == str(id_)), None)
+        if not m:
+            return
+        quem = m.get("agente_nome") or "o cliente"
+        extra = (f'Alvo do contrato "{m.get("titulo") or "Contrato"}" ({quem}): paga ${m.get("creditos") or 0:,} e +{m.get("reputacao") or 0} de reputação. '
+                 f"Abater custa multa de $300 do fiscal e -3 na nota de manejo. Você decide.").replace(",", ".")
+        a["manejo"] = dict(tag, motivo=(((tag.get("motivo") or "").rstrip(".") + ". ") if tag.get("motivo") else "") + extra, contrato=m.get("id"))
+
     def enriquecer_censo(self, a, id_, esp):
         """Ficha: bando, linhagem, "já visto", PROCURADO e DEFESO (pelo censo)."""
         pop = self.pop_aqui()
@@ -2471,6 +2485,7 @@ class Companion:
             if tag:
                 a["manejo"] = tag
             self.enriquecer_censo(a, id_, esp)
+            self.dilema_contrato(a, id_)
             self.crescimento(a, id_)
             alv = self.alvejados().get(id_)
             if alv:
