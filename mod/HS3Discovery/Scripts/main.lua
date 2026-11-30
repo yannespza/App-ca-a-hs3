@@ -579,6 +579,7 @@ local function exportMap()
     log("mapa exportado: " .. curto)
 end
 
+local zonasOk = nil          -- reserva cujas zonas já foram gravadas nesta sessão
 local function exportPois()
     local _, nome, curto = currentLevel()
     if not nome then return end
@@ -635,7 +636,9 @@ local function exportPois()
             end)
         end)
         writeFile(DIR .. "zonas_" .. curto .. ".json", jsonEncode(zonas))
+        zonasOk = curto
     end)
+    if zonasOk ~= curto then log("zonas: leitura falhou (o mapa ainda carregando?); tenta de novo em 10 s") end
 end
 
 -- quantas coisas já estão descobertas neste mapa (só o tamanho da lista: barato). Mudou = exporta zonas na hora.
@@ -1063,7 +1066,8 @@ local function periodic()
         end)
     end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
-    if curto and os.time() > calmoAte and zonasFeitas ~= curto and ticks % 10 == 0 then
+    -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
+    if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
         zonasFeitas = curto
         pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
     end

@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-11-30n",
+  "titulo": "Zonas do jogo certo",
+  "itens": [
+   "Ao trocar de jogo, as zonas descobertas e as linhas do manejo passam a ser as do jogo aberto (antes podiam ficar as do outro até o mod reler).",
+   "Se a leitura das zonas falhar enquanto a reserva carrega, o mod tenta de novo a cada 10 segundos."
+  ]
+ },
+ {
   "id": "2026-11-30m",
   "titulo": "Faxina",
   "itens": [

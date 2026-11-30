@@ -831,9 +831,10 @@ class Companion:
             if hasattr(self, k):
                 delattr(self, k)
         self._pop_visto = 0
-        # névoa do mapa e pontos descobertos que estão na pasta do mod são do jogo anterior: apaga e pede de novo
+        # névoa, pontos e zonas descobertas que estão na pasta do mod são do jogo anterior: apaga (o mod refaz;
+        # até lá o app usa a cópia guardada na carreira) e pede a névoa de novo
         for nome_arq in os.listdir(self.cfg.get("pasta_mod") or BASE_DIR):
-            if re.fullmatch(r"(nevoa_.+\.bin|pois_.+\.json)", nome_arq):
+            if re.fullmatch(r"(nevoa_.+\.bin|pois_.+\.json|zonas_.+\.json)", nome_arq):
                 try:
                     os.remove(self.caminho(nome_arq))
                 except OSError:
@@ -937,9 +938,11 @@ class Companion:
         # guarda a última lista boa: uma exportação vazia (mapa carregando) não apaga as zonas do app
         copia = os.path.join(os.path.dirname(DADOS_PATH), f"zonas_{nivel}.json")
         if lista:
-            if not hasattr(self, "_zonas_salvas") or self._zonas_salvas.get(nivel) != len(lista):
+            # as mesmas zonas existem em todo jogo; o que muda é quais você já descobriu
+            marca = (len(lista), sum(1 for z in lista if z.get("descoberta")))
+            if not hasattr(self, "_zonas_salvas") or self._zonas_salvas.get(nivel) != marca:
                 salvar_json(copia, lista)
-                self._zonas_salvas = dict(getattr(self, "_zonas_salvas", {}), **{nivel: len(lista)})
+                self._zonas_salvas = dict(getattr(self, "_zonas_salvas", {}), **{nivel: marca})
         else:
             lista = carregar_json(copia, []) or []
         # o que você já viu em cada zona descoberta (avistamentos da mesma espécie dentro da zona)
