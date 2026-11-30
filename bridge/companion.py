@@ -14,12 +14,14 @@ Mapa deste arquivo (procure pelos títulos "# ---"):
 Outros módulos: missoes.py (gerador e regras dos contratos), manejo.py (censo, plano, índice),
 extras.py (loja, mochila, patente), mapa.py (pontos do mapa), instalador.py, imagens.py.
 """
-import hmac
+import glob
 import gzip
+import hmac
 import hashlib
 import socket
 import json
 import random
+import secrets
 import re
 import urllib.parse
 import math
@@ -92,8 +94,8 @@ DADOS_PATH = os.path.join(BASE_DIR, "dados_hs3.json")
 CENSO_PATH = os.path.join(BASE_DIR, "censo_hs3.json")   # histórico do censo: arquivo próprio, gravado só quando muda
 
 
-def pasta_carreira(slot):
-    return os.path.join(CARREIRAS_DIR, re.sub(r"[^\w.-]", "_", slot))
+def pasta_carreira(nome):
+    return os.path.join(CARREIRAS_DIR, re.sub(r"[^\w.-]", "_", nome))
 
 
 def usar_carreira(pasta):
@@ -254,7 +256,6 @@ def copia_do_dia(path):
         if os.path.exists(nome) or not os.path.exists(path):
             return
         os.makedirs(pasta, exist_ok=True)
-        import shutil
         shutil.copy2(path, nome)
         antigas = sorted(f for f in os.listdir(pasta) if f.startswith("dados_hs3_"))
         for f in antigas[:-7]:
@@ -283,7 +284,6 @@ def carregar_config():
         except Exception as e:
             print("procura do jogo falhou:", repr(e))
     if not re.fullmatch(r"\d{4,8}", str(cfg.get("pin") or "")):
-        import secrets
         cfg["pin"] = f"{secrets.randbelow(10000):04d}"
     if cfg != {k: v for k, v in salvo.items()}:
         salvar_json(CONFIG_PATH, cfg)
@@ -292,7 +292,6 @@ def carregar_config():
 
 def ips_locais():
     """Todos os endereços IPv4 de rede de casa deste PC (cabo, Wi-Fi; sem os virtuais conhecidos)."""
-    import socket
     ips = []
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
@@ -307,7 +306,6 @@ def ips_locais():
 
 def ip_local():
     """Endereço deste PC na rede de casa (o celular abre http://<ip>:<porta>)."""
-    import socket
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("10.255.255.255", 1))     # não envia nada: só descobre por qual placa sairia
@@ -660,7 +658,7 @@ class Companion:
         for chave, padrao in (("missoes", []), ("abates", []), ("marcados", {}), ("grupos_vistos", []),
                               ("eventos_offset", 0), ("pagamentos_dia", {}), ("recompensas", []),
                               ("chat", []), ("pino_app", None), ("posicoes", {}), ("ultima_pos", {}),
-                              ("especies_vistas", {}), ("compras", []), ("reputacao_maxima", 0),
+                              ("especies_vistas", {}), ("compras", []),
                               ("dia_jogo", 0), ("avistamentos", [])):
             d.setdefault(chave, padrao)
 
@@ -1809,13 +1807,11 @@ class Companion:
             print("compat:", e)
 
     # restos que não são mais usados (apaga uma vez): a experiência "mapa do app no GPS e no mapa grande"
-    # (cancelada em 30/11) na pasta do mod e os perfis do Edge da ficha antiga na pasta do app
-    def limpar_restos_mapa(self):
+    # (cancelada em 30/11) e os arquivos de teste (dev) na pasta do mod, e os perfis do Edge da ficha antiga
+    def limpar_restos(self):
         pasta = self.cfg.get("pasta_mod")
-        if not pasta or self.cfg.get("restos_mapa_limpos"):
+        if not pasta or self.cfg.get("restos_dev_limpos"):
             return
-        import glob
-        import shutil
         for arq in ["gps.txt", "mapa_app.txt", os.path.join("Scripts", "gps.lua"), os.path.join("Scripts", "mapa_app.lua")] + \
                 [os.path.basename(x) for x in glob.glob(os.path.join(pasta, "gps_*.jpg"))]:
             try:
@@ -1826,9 +1822,11 @@ class Companion:
         # perfis do Edge do jeito antigo da ficha no jogo (foto da página /cartao; hoje a ficha é desenhada com Pillow)
         for velho in ("perfil_card", "perfil_card_b"):
             shutil.rmtree(os.path.join(BASE_DIR, velho), ignore_errors=True)
+        # arquivos de teste da pasta dev do mod (sondas e leituras feitas durante o desenvolvimento, ~30 MB)
+        shutil.rmtree(os.path.join(pasta, "dev"), ignore_errors=True)
         for k in ("gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"):
             self.cfg.pop(k, None)
-        self.cfg["restos_mapa_limpos"] = True
+        self.cfg["restos_mapa_limpos"] = self.cfg["restos_dev_limpos"] = True
         salvar_json(CONFIG_PATH, self.cfg)
 
     def relatar_compat(self):
@@ -3561,7 +3559,7 @@ class Companion:
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
             self.vigiar_compat()
-            self.limpar_restos_mapa()
+            self.limpar_restos()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -3834,7 +3832,6 @@ def limpar_antigos(pasta_mod=None):
 
 
 def porta_em_uso(porta):
-    import socket
     with socket.socket() as sk:
         return sk.connect_ex(("127.0.0.1", porta)) == 0
 
@@ -4090,7 +4087,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if p == "/api/celular":
             if corpo.get("acao") == "novo_pin":
-                import secrets
                 APP.cfg["pin"] = f"{secrets.randbelow(10000):04d}"
             elif "ligado" in corpo:
                 APP.cfg["celular"] = bool(corpo["ligado"])

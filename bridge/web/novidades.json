@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-11-30m",
+  "titulo": "Faxina",
+  "itens": [
+   "Apaga uma vez os arquivos de teste que ficaram na pasta do mod durante o desenvolvimento (uns 30 MB).",
+   "Código revisado e organizado, sem mudança no que você usa."
+  ]
+ },
+ {
   "id": "2026-11-30l",
   "titulo": "Sem aviso de \"jogo novo\"",
   "itens": [
