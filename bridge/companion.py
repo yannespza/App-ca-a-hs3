@@ -1747,8 +1747,8 @@ class Companion:
         return [a for a in (self.dados.get("avistamentos") or [])[-1500:]
                 if a.get("reserva") == nivel and a.get("pos") and (a.get("dia") or 0) >= dia - 2]
 
-    def escrever_mapa_app(self, nivel):
-        """mapa_app.txt: barracas (viagem do jogo), zonas com o que você já viu e avistamentos recentes.
+    def escrever_mapa_app(self, nivel, forcar=False):
+        """mapa_app.txt: barracas (viagem do jogo) e animais marcados recentemente (posição de agora ou a última vista).
         Sem nível: apaga o arquivo (o mod tira os ícones)."""
         arq = self.caminho("mapa_app.txt")
         if not nivel:
@@ -1762,11 +1762,19 @@ class Companion:
         if "mapa_app" in compat.ruins(self.dados.get("compat")):
             return
         mapa_icones.gerar_icones(self.caminho("icones"))
-        # só o que o usuário pediu: as barracas dele e os animais marcados nos últimos 2 dias (no máximo 40)
-        lista = mapa_icones.itens(self.barracas(), self.avist_recentes(nivel), nome_especie, self.dados.get("dia_jogo", 0))
-        assin = (nivel, tuple((i["chave"], round(i["x"]), round(i["y"]), i["nome"]) for i in lista))
+        # só o que o usuário pediu: as barracas dele e os animais marcados nos últimos 2 dias (no máximo 40),
+        # na posição de agora quando o mod está vendo o animal, senão como "última posição vista há ..."
+        agora = time.time()
+        if not forcar and agora - getattr(self, "_mapa_app_em", 0) < 5:
+            return
+        lista = mapa_icones.itens(self.barracas(), self.avist_recentes(nivel), nome_especie, self.dados.get("dia_jogo", 0),
+                                  self.dados.get("posicoes") or {}, agora)
+        # o texto "há N min" muda sozinho: só conta mudança de minuto em minuto; posição só se andou 20 m
+        assin = (nivel, tuple((i["chave"], i["icone"], round(i["x"] / 2000), round(i["y"] / 2000),
+                               i["nome"] if i["tipo"] == "barraca" else int(agora // 60)) for i in lista))
         if assin == getattr(self, "_mapa_app_assin", None) and os.path.exists(arq):
             return
+        self._mapa_app_em = agora
         mapa_icones.escrever(arq, int(time.time()), nivel, lista)
         self._mapa_app_assin = assin
         print(f"mapa do app: {len(lista)} pontos para o jogo")
@@ -3113,7 +3121,7 @@ class Companion:
             return {"ok": False, "erro": "Ação inválida."}
         salvar_json(DADOS_PATH, self.dados)
         if self.gps_ligado():
-            self.escrever_mapa_app(self.nivel())      # o ícone de viagem aparece/some no mapa do jogo na hora
+            self.escrever_mapa_app(self.nivel(), forcar=True)      # o ícone de viagem aparece/some no mapa do jogo na hora
         return {"ok": True, "barracas": self.barracas()}
 
     def recarregar_municao(self):

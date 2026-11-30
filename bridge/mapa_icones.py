@@ -51,11 +51,18 @@ def _zona(tipo, S=256):
     return im
 
 
-def _avist(cor, S=256):
+def _avist(cor, S=256, antigo=False):
+    """Agora: bolinha cheia. Posição antiga (última vista): só o anel, meio apagado, com um tracinho de relógio."""
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse([40, 40, S - 40, S - 40], fill=cor + (255,), outline=(40, 26, 10, 255), width=16)
-    d.ellipse([S / 2 - 22, S / 2 - 22, S / 2 + 22, S / 2 + 22], fill=(255, 255, 255, 235))
+    if not antigo:
+        d.ellipse([40, 40, S - 40, S - 40], fill=cor + (255,), outline=(40, 26, 10, 255), width=16)
+        d.ellipse([S / 2 - 22, S / 2 - 22, S / 2 + 22, S / 2 + 22], fill=(255, 255, 255, 235))
+    else:
+        d.ellipse([44, 44, S - 44, S - 44], fill=(30, 22, 12, 120), outline=cor + (200,), width=22)
+        c = S / 2
+        d.line([(c, c), (c, c - 46)], fill=(255, 255, 255, 210), width=12)
+        d.line([(c, c), (c + 34, c + 20)], fill=(255, 255, 255, 210), width=12)
     return im
 
 
@@ -66,7 +73,10 @@ def gerar_icones(pasta):
     os.makedirs(pasta, exist_ok=True)
     desenhos = {"barraca": _barraca, "zona_comer": lambda: _zona("Eating"), "zona_beber": lambda: _zona("Drinking"),
                 "zona_descansar": lambda: _zona("Sleeping"), "avist_macho": lambda: _avist((70, 120, 200)),
-                "avist_femea": lambda: _avist((214, 96, 140)), "avist": lambda: _avist((224, 138, 42))}
+                "avist_femea": lambda: _avist((214, 96, 140)), "avist": lambda: _avist((224, 138, 42)),
+                "avist_macho_antigo": lambda: _avist((70, 120, 200), antigo=True),
+                "avist_femea_antigo": lambda: _avist((214, 96, 140), antigo=True),
+                "avist_antigo": lambda: _avist((224, 138, 42), antigo=True)}
     for nome, f in desenhos.items():
         arq = os.path.join(pasta, nome + ".png")
         if not os.path.exists(arq):
@@ -84,36 +94,49 @@ def _horas(hs):
     return f"{min(hs)}h–{max(hs) + 1}h" if len(hs) > 1 else f"por volta das {hs[0]}h"
 
 
-def itens(barracas, avistamentos, nome_especie, dia_atual):
-    """Lista de pontos (dicts) para o mapa do jogo."""
+def _ha(seg):
+    seg = max(0, int(seg))
+    if seg < 90:
+        return "há 1 min"
+    if seg < 3600:
+        return f"há {seg // 60} min"
+    h = seg // 3600
+    return f"há {h} h" if h < 48 else f"há {h // 24} dias"
+
+
+def itens(barracas, avistamentos, nome_especie, dia_atual, posicoes=None, agora=0):
+    """Barracas (viagem) e animais marcados recentemente.
+    Animal com posição de agora (o mod está vendo, < 20 s): ícone cheio, na posição atual.
+    Senão: ícone de "última posição" (anel com relógio), onde foi visto pela última vez, e há quanto tempo."""
+    posicoes = posicoes or {}
     out = []
     for b in barracas:
         if b.get("falhou") or b.get("pendente"):
             continue
         out.append({"chave": "b:" + str(b["id"]), "tipo": "barraca", "icone": "barraca", "x": b["x"], "y": b["y"],
                     "z": b.get("z") or 0, "nome": f"{_limpo(b.get('nome') or 'Barraca')} (app) · segure para viajar"})
-    # avistamentos recentes: um ícone por animal (o mais recente), no máximo 40
     por_id = {}
     for a in avistamentos:
         por_id[a.get("id")] = a
     recentes = sorted(por_id.values(), key=lambda a: a.get("ts") or 0)[-40:]
     for a in recentes:
-        p = a.get("pos") or {}
+        p, ts = a.get("pos") or {}, a.get("ts") or 0
+        viva = posicoes.get(str(a.get("id")))
+        if viva and (viva.get("ts") or 0) > ts:
+            p, ts = viva, viva["ts"]
+        agora_mesmo = agora and agora - ts < 20
         sexo = a.get("sexo")
         partes = [f"{_limpo(nome_especie(a.get('especie')) or 'Animal')} {'macho' if sexo == 0 else 'fêmea' if sexo == 1 else ''}".strip()]
         if isinstance(a.get("genetica"), (int, float)):
             partes.append(f"genética {round(a['genetica'] * 100)}%")
         if a.get("lendario"):
             partes.append("LENDÁRIO")
-        if a.get("etiqueta"):
-            partes.append(a["etiqueta"])
-        dd = (dia_atual or 0) - (a.get("dia") or 0)
-        quando = "hoje" if dd <= 0 else f"há {dd} dia{'s' if dd != 1 else ''}"
-        if isinstance(a.get("hora"), (int, float)):
-            quando += f", {int(a['hora'])}h"
-        partes.append(f"visto {quando}")
-        out.append({"chave": f"a:{a.get('id')}", "tipo": "info",
-                    "icone": "avist_macho" if sexo == 0 else "avist_femea" if sexo == 1 else "avist",
+        if agora_mesmo:
+            partes.append("está aqui agora")
+        else:
+            partes.append(f"última posição vista {_ha(agora - ts)}" if agora else "última posição vista")
+        icone = "avist_macho" if sexo == 0 else "avist_femea" if sexo == 1 else "avist"
+        out.append({"chave": f"a:{a.get('id')}", "tipo": "info", "icone": icone if agora_mesmo else icone + "_antigo",
                     "x": p.get("x", 0), "y": p.get("y", 0), "z": p.get("z", 0), "nome": " · ".join(partes)})
     return out
 

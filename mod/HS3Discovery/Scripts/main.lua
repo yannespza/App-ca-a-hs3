@@ -991,6 +991,28 @@ local nivelBruto = false
 local gpsTxt = false
 local mapaAppAtivo = false
 local nivelDesde = os.time()
+-- zoom do GPS sem atraso: o jogo põe 4x toda vez que o GPS sai; aqui, a cada 0,1 s, só lê o pai do painel do mapa
+-- (barato) e, quando o painel acabou de ir para o GPS, aplica o zoom do app na hora. FindFirstOf só quando o pai muda.
+local zoomRapido = { painel = nil, paiVisto = nil, paiGps = nil }
+local function ajustarZoomRapido()
+    local alvo, p = _G.HS3_ZOOM_ALVO, zoomRapido.painel
+    if not alvo or not valid(p) then return end
+    local pai = p:GetParent()
+    if not valid(pai) then return end
+    local a = pai:GetAddress()
+    if a ~= zoomRapido.paiVisto then
+        zoomRapido.paiVisto, zoomRapido.paiGps = a, nil
+        local g = FindFirstOf("W_GPSMapWidget_C")
+        if valid(g) then
+            local cv = g.MapCanvasPanel
+            if valid(cv) and cv:GetAddress() == a then zoomRapido.paiGps = a end
+        end
+    end
+    if a ~= zoomRapido.paiGps then return end
+    local mp = p.MapPanel
+    if not valid(mp) then return end
+    if math.abs(mp.RenderTransform.Scale.X - alvo) > 0.01 then mp:SetRenderScale({ X = alvo, Y = alvo }) end
+end
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1016,7 +1038,8 @@ local function periodic()
     end
     if catalogo then pcall(passoCatalogo) end
     -- (cria widgets do jogo: só numa reserva já carregada; criar objeto durante carregamento fecha o jogo)
-    if ticks % 2 == 0 and curto and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
+    -- (antes esperava o período calmo de 90 s; agora 10 s depois de o mapa trocar, com o jogador já no mundo)
+    if ticks % 2 == 0 and curto and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
         -- contratos do app na caixa de objetivos do jogo (Scripts\hud.lua, recarregado a cada vez)
         local f = io.open(DIR .. "hud.txt", "rb")
         if f then
@@ -1032,6 +1055,8 @@ local function periodic()
     -- GPS e ícones do app no mapa: não esperam o período calmo de 90 s (que é para leituras pesadas);
     -- só 8 s depois de o mapa trocar e com o jogador já no mundo (criar coisa durante o carregamento fechava o jogo)
     local mapaPronto = curto and os.time() - nivelDesde >= 8 and valid(FindFirstOf("HS3PlayerController"))
+    if not mapaPronto then zoomRapido.painel, zoomRapido.paiVisto, zoomRapido.paiGps = nil, nil, nil
+    elseif _G.HS3_ZOOM_ALVO and ticks % 2 == 0 then zoomRapido.painel = FindFirstOf("W_HS3MapPanel_C") end
     if mapaPronto and (gpsTxt or ticks % 10 == 0) then
         local fg = io.open(DIR .. "gps.txt", "rb")
         gpsTxt = fg ~= nil
@@ -1126,6 +1151,11 @@ HS3 = { log = log, emit = emit, json = jsonEncode, tagName = tagName, valid = va
 
 ------------------------------------------------------------------ laços
 LoopAsync(3000, function() return tryHookSpotted() end)
+
+LoopAsync(100, function()
+    if _G.HS3_ZOOM_ALVO and zoomRapido.painel then ExecuteInGameThread(function() pcall(ajustarZoomRapido) end) end
+    return false
+end)
 
 LoopAsync(1000, function()
     ExecuteInGameThread(function() pcall(writeState); pcall(periodic) end)

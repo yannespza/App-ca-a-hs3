@@ -69,6 +69,7 @@ end
 function M.sincronizar(ctx)
     local DIR, log = ctx.DIR, ctx.log
     local cfg = config(DIR)
+    _G.HS3_ZOOM_ALVO = cfg and cfg.nivel == ctx.nivel and cfg.zoom or nil   -- usado pelo ajuste rápido do main.lua
     local nivelAgora = ctx.nivel
     if not cfg or cfg.nivel ~= nivelAgora then
         if S.aplicado then restaurar(log) end
