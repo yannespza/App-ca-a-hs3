@@ -49,6 +49,7 @@ import censo
 import relatos
 import compat
 import gps_mapa
+import mapa_icones
 
 
 # ------------------------------------------------------------------ caminhos
@@ -1691,25 +1692,31 @@ class Companion:
             print("gps:", e)
 
     def vigiar_gps(self, forcar=False):
-        """Gera o fundo do GPS (zonas + avistamentos recentes) quando algo muda; no máximo a cada 60 s."""
+        """Mapa do app no jogo: pontos do app como ícones do mapa (mapa_app.txt), zoom do GPS (gps.txt)
+        e, se pedido, o fundo do mapa do app (gps_<reserva>.jpg; fica pixelado com zoom)."""
         try:
             if not self.cfg.get("pasta_mod"):
                 return
             if not self.gps_ligado():
                 self.escrever_gps_txt("0")
+                self.escrever_mapa_app(None)
                 return
             nivel = self.nivel()
-            if not nivel or not self.em_reserva() or getattr(self, "_gps_gerando", False):
+            if not nivel or not self.em_reserva():
+                return
+            zoom = float(self.cfg.get("gps_zoom", 2.5))
+            self.escrever_mapa_app(nivel)
+            if self.cfg.get("gps_fundo", False) is not True:
+                self.escrever_gps_txt(f"1 {zoom} 0 {nivel} zoom")
+                return
+            if getattr(self, "_gps_gerando", False):
                 return
             agora = time.time()
             if not forcar and agora - getattr(self, "_gps_feito", 0) < 60:
                 return
             info = self.info_mapa()
             zonas = [z for z in self.zonas() if z.get("descoberta")]
-            dia = self.dados.get("dia_jogo", 0) or 0
-            avs = [a for a in (self.dados.get("avistamentos") or [])[-1500:]
-                   if a.get("reserva") == nivel and a.get("pos") and (a.get("dia") or 0) >= dia - 2]
-            zoom = float(self.cfg.get("gps_zoom", 2.5))
+            avs = self.avist_recentes(nivel)
             modo = "gps" if self.cfg.get("gps_so_gps", False) is True else "ambos"
             assin = (nivel, len(zonas), tuple(sorted((z.get("tipo"), round(z["x"]), round(z["y"])) for z in zonas)),
                      len(avs), avs[-1].get("ts") if avs else 0)
@@ -1734,6 +1741,39 @@ class Companion:
             threading.Thread(target=fazer, daemon=True).start()
         except Exception as e:
             print("gps:", e)
+
+    def avist_recentes(self, nivel):
+        dia = self.dados.get("dia_jogo", 0) or 0
+        return [a for a in (self.dados.get("avistamentos") or [])[-1500:]
+                if a.get("reserva") == nivel and a.get("pos") and (a.get("dia") or 0) >= dia - 2]
+
+    def escrever_mapa_app(self, nivel):
+        """mapa_app.txt: barracas (viagem do jogo), zonas com o que você já viu e avistamentos recentes.
+        Sem nível: apaga o arquivo (o mod tira os ícones)."""
+        arq = self.caminho("mapa_app.txt")
+        if not nivel:
+            if os.path.exists(arq):
+                try:
+                    os.remove(arq)
+                except OSError:
+                    pass
+            self._mapa_app_assin = None
+            return
+        if "mapa_app" in compat.ruins(self.dados.get("compat")):
+            return
+        mapa_icones.gerar_icones(self.caminho("icones"))
+        pos = (self.estado or {}).get("pos") or {"x": 0, "y": 0}
+        zonas = [z for z in self.zonas() if z.get("descoberta") and z.get("tipo") in mapa_icones.NOME_TIPO]
+        # zonas com algo do app (já viu animal lá) primeiro; depois as mais perto de você; no máximo 120
+        zonas.sort(key=lambda z: (0 if z.get("vistos") else 1, (z["x"] - pos["x"]) ** 2 + (z["y"] - pos["y"]) ** 2))
+        lista = mapa_icones.itens(self.barracas(), zonas[:120], self.avist_recentes(nivel), nome_especie,
+                                  self.dados.get("dia_jogo", 0))
+        assin = (nivel, tuple((i["chave"], round(i["x"]), round(i["y"]), i["nome"]) for i in lista))
+        if assin == getattr(self, "_mapa_app_assin", None) and os.path.exists(arq):
+            return
+        mapa_icones.escrever(arq, int(time.time()), nivel, lista)
+        self._mapa_app_assin = assin
+        print(f"mapa do app: {len(lista)} pontos para o jogo")
 
     def relatar_compat(self):
         """Manda o resultado do autoteste para quem cuida do app (relato "auto", um por versão do jogo)."""
@@ -2188,12 +2228,12 @@ class Companion:
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto", "gps_app", "gps_so_gps"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto", "gps_app", "gps_so_gps", "gps_fundo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "card_no_jogo":
                 self.escrever_flag_card()
-            if chave in ("gps_app", "gps_so_gps"):
+            if chave in ("gps_app", "gps_so_gps", "gps_fundo"):
                 self._gps_assin = None
                 self.vigiar_gps(forcar=True)
             return {"ok": True}
@@ -3076,6 +3116,8 @@ class Companion:
         else:
             return {"ok": False, "erro": "Ação inválida."}
         salvar_json(DADOS_PATH, self.dados)
+        if self.gps_ligado():
+            self.escrever_mapa_app(self.nivel())      # o ícone de viagem aparece/some no mapa do jogo na hora
         return {"ok": True, "barracas": self.barracas()}
 
     def recarregar_municao(self):
@@ -3675,7 +3717,7 @@ class Companion:
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", False),
-                           "gps_app": self.cfg.get("gps_app", False), "gps_so_gps": self.cfg.get("gps_so_gps", False), "gps_zoom": self.cfg.get("gps_zoom", 2.5),
+                           "gps_app": self.cfg.get("gps_app", False), "gps_so_gps": self.cfg.get("gps_so_gps", False), "gps_fundo": self.cfg.get("gps_fundo", False), "gps_zoom": self.cfg.get("gps_zoom", 2.5),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
                 "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],

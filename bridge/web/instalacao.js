@@ -40,14 +40,15 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
   const gpsOn = (ultimoEstado || {}).config?.gps_app === true;
   const gpsZoom = Number((ultimoEstado || {}).config?.gps_zoom || 2.5);
-  const gps = `<div class="inst-passo"><span class="inst-marca">⌖</span><div><h4>Mapa do app no GPS do jogo</h4>
-      <p>Com o GPS na mão, o fundo da tela dele vira o mapa do app com as zonas descobertas (C comer, B beber, D descansar) e os avistamentos dos últimos 2 dias.
-      Você, o cão, as pegadas e o vento continuam sendo os do jogo, por cima. O mapa grande (M) também mostra o mapa do app. Só no PC.</p>
-      <label class="opcao-hud"><input type="checkbox" ${gpsOn ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_app', valor: this.checked })"><span>Usar o mapa do app no GPS e no mapa grande</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.gps_so_gps === true ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_so_gps', valor: this.checked })"><span>Só no GPS (o mapa grande fica o do jogo; pode piscar ao trocar)</span></label>
+  const gps = `<div class="inst-passo"><span class="inst-marca">⌖</span><div><h4>Mapa do app no jogo</h4>
+      <p>No mapa grande (M) e no GPS aparecem ícones do app: <b>suas barracas</b> (viaje por elas igual a um acampamento do jogo),
+      as zonas descobertas (C comer, B beber, D descansar) com o que você já viu nelas, e os animais que você marcou nos últimos 2 dias.
+      Passe o mouse no ícone para ver as informações. Só no PC.</p>
+      <label class="opcao-hud"><input type="checkbox" ${gpsOn ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_app', valor: this.checked })"><span>Mostrar o mapa do app no jogo</span></label>
       <label class="gps-zoom">Zoom do GPS: <b id="gps-zoom-v">${gpsZoom.toFixed(1)}×</b> <small>(o jogo usa 4×; menor mostra uma área maior)</small>
         <input type="range" min="1.5" max="4" step="0.5" value="${gpsZoom}" oninput="document.getElementById('gps-zoom-v').textContent = Number(this.value).toFixed(1) + '×'"
-          onchange="post('/api/config', { chave: 'gps_zoom', valor: Number(this.value) })"></label></div></div>`;
+          onchange="post('/api/config', { chave: 'gps_zoom', valor: Number(this.value) })"></label>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.gps_fundo === true ? "checked" : ""} onchange="post('/api/config', { chave: 'gps_fundo', valor: this.checked })"><span>Trocar também o terreno pelo mapa do app (fica pixelado com zoom)</span></label></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto === true;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>

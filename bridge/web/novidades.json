@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-11-30d",
+  "titulo": "Suas barracas no mapa do jogo",
+  "itens": [
+   "No mapa grande (M) e no GPS, as suas barracas aparecem com o ícone do app. Viaje por elas igual a um acampamento do jogo: você chega do lado da barraca.",
+   "As zonas descobertas (C comer, B beber, D descansar) viram ícones do jogo, nítidos em qualquer zoom. Passe o mouse para ver a espécie, quantos animais você viu ali, machos e fêmeas, horários e há quantos dias.",
+   "Os animais que você marcou nos últimos 2 dias aparecem como pontos (azul macho, rosa fêmea), com espécie, genética e quando foi visto.",
+   "O terreno do mapa volta a ser o do jogo, nítido. Quem preferir o fundo do app pode ligar em Ajustes.",
+   "Ligue em Ajustes → Mapa do app no jogo. Para valer: reinstale o mod e reabra o jogo."
+  ]
+ },
+ {
   "id": "2026-11-30c",
   "titulo": "Mapa do app no GPS do jogo",
   "itens": [

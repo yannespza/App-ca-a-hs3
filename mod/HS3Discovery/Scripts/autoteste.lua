@@ -38,6 +38,8 @@ local GRUPOS = {
     mapa = { inst = { LevelNavigationDataAsset = {}, NavigationSaveData = { "FogOfWarLists", "DiscoverStatusLists" } } },
     gps = { obj = { "/HS3Core/UI/Map/W_GPSMapWidget.W_GPSMapWidget_C" },
             inst = { W_HS3MapPanel_C = { "MapImage", "MapPanel", "TileTextureGridPanel" } } },
+    mapa_app = { inst = { NavigationContentComponent = { "NavigationActorDataMap" },
+                          W_HS3MapPanel_C = { "OnNavigationActorAdded", "OnNavigationActorRemoved", "GetWigetForActorData" } } },
     veiculo = { inst = { HS3PlayerStateComponent_Vehicle = { "Server_TeleportSpawnedVehicle" } } },
 }
 

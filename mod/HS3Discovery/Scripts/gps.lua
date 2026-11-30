@@ -7,7 +7,7 @@
 --   * o zoom do GPS vai para o valor escolhido no app (o jogo usa 4.0 e devolve 4.0 toda vez que o GPS sai).
 -- Ao guardar o GPS (ou abrir o mapa grande), o fundo original e a grade voltam (o zoom o próprio jogo refaz).
 --
--- Liga/desliga: gps.txt = "1 <zoom> <versao> <reserva> <ambos|gps>" ou "0". Chamado pelo main.lua a cada 1 s, só numa reserva
+-- Liga/desliga: gps.txt = "1 <zoom> <versao> <reserva> <ambos|gps|zoom>" ou "0". Chamado pelo main.lua a cada 1 s, só numa reserva
 -- carregada. Segurança: nenhum objeto do jogo fica guardado no Lua entre chamadas (só números e textos);
 -- tudo é procurado de novo e checado com IsValid; sem ganchos.
 local M = {}
@@ -23,7 +23,7 @@ local function config(DIR)
     if not t then return nil end
     local liga, zoom, versao, nivel, modo = t:match("^(%d)%s+(%S+)%s+(%S+)%s+(%S+)%s*(%S*)")
     if liga ~= "1" then return nil end
-    return { zoom = tonumber(zoom) or 2.5, versao = versao, nivel = nivel, ambos = modo ~= "gps" }
+    return { zoom = tonumber(zoom) or 2.5, versao = versao, nivel = nivel, ambos = modo ~= "gps", fundo = modo ~= "zoom" }
 end
 
 -- o painel está emprestado ao GPS agora? (o mesmo painel vai para o mapa grande quando ele abre)
@@ -77,6 +77,17 @@ function M.sincronizar(ctx)
     -- modo "ambos" (padrão): GPS e mapa grande com o mapa do app; o fundo não é trocado de volta (sem piscar).
     -- modo "gps": só no GPS; ao abrir o mapa grande ou guardar o GPS, volta o do jogo.
     local noGps = painelNoGps()
+    -- modo "zoom": só o zoom do GPS (o fundo fica o do jogo, nítido; os pontos do app vêm como ícones, mapa_app.lua)
+    if not cfg.fundo then
+        if S.aplicado then restaurar(log) end
+        if noGps then
+            local mp = noGps.MapPanel
+            local atual = nil
+            pcall(function() atual = mp.RenderTransform.Scale.X end)
+            if ok(mp) and atual and math.abs(atual - cfg.zoom) > 0.01 then mp:SetRenderScale({ X = cfg.zoom, Y = cfg.zoom }) end
+        end
+        return
+    end
     local p = noGps
     if not p and cfg.ambos then
         p = FindFirstOf("W_HS3MapPanel_C")
