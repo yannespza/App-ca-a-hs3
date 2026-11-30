@@ -3461,6 +3461,7 @@ class Companion:
     def texto_hud(self, m):
         """Linha do objetivo no formato da caixa de contratos do jogo (<Target> destaca o número)."""
         desc = re.sub(r"\s+\([^)]*\)", "", (m.get("descricao") or m.get("titulo") or "")).strip().rstrip(".")
+        desc = re.sub(r"\s+nº\s*\d+", " que você marcou", desc)      # contratos antigos traziam o número interno do animal
         desc = re.sub(r"(\d+(?:[–-]\d+)?(?:\s*m\b|%)?)", r"<Target>\1</>", desc, count=1)
         texto = f"Earl: {desc}"
         meta = int(m.get("meta") or 1)

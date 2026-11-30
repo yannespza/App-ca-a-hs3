@@ -525,7 +525,7 @@ def especial(grupos, nome_grupo, cap, avistamentos=None, abatidos=()):
             nome_esp = a.get("especie_nome") or "animal"
             m = _base("Troféu fugitivo", f"Aquele {nome_esp.lower()} de potencial {int(a['potencial'] * 100)}% que você marcou ainda está solto por aí. "
                       "Cliente graúdo quer ele. Volte onde viu e termine o serviço.",
-                      f"Abata o {nome_esp.lower()} nº {a.get('id')} (potencial {int(a['potencial'] * 100)}%). Última vez visto no ponto marcado.",
+                      f"Abata o {nome_esp.lower()} que você marcou (potencial {int(a['potencial'] * 100)}%). Última vez visto no ponto marcado.",
                       1, 2200 + 300 * nv)
             m.update({"tipo": "combo", "cond": {"alvo_id": a.get("id")}, "vendedor": "NPC.Vendor.SportsShooter", "especial": "fugitivo"})
             if a.get("pos"):
