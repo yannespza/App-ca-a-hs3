@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-11-30a",
+  "titulo": "Pronto para as atualizações do jogo",
+  "itens": [
+   "Quando o Hunting Simulator 3 atualizar, o app percebe sozinho e confere (ao entrar numa reserva) se o que ele usa dentro do jogo continua no lugar.",
+   "Se algo mudou, só aquela função fica desligada (ficha no jogo, caixa de objetivos, pino…) para não fechar o jogo. O resto continua funcionando.",
+   "Em Ajustes → Compatibilidade com o jogo: a versão do jogo, o que foi conferido e os botões Conferir agora e Enviar relatório.",
+   "Se o save mudar de formato, o censo daquela reserva é ignorado em vez de mostrar números errados.",
+   "Para valer: reinstale o mod em Ajustes e reabra o jogo."
+  ]
+ },
+ {
   "id": "2026-11-29n",
   "titulo": "App mais leve",
   "itens": [

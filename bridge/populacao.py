@@ -121,6 +121,13 @@ def _ler_bloco(b):
             idx, sp = struct.unpack_from("<II", x, 4)
             bandos[idx] = especies[sp] if sp < len(especies) else "?"
         p += tam
+    # Sanidade: se uma atualização do jogo mudar o formato, os campos viram lixo. Melhor não mostrar nada
+    # do que mostrar censo errado.
+    if animais:
+        ruins = sum(1 for a in animais if a["eco"] == "?" or a["sexo"] > 1
+                    or not (0 <= a["idade_dias"] < 100000) or not (0 <= a["potencial"] <= 2))
+        if ruins > len(animais) * 0.2:
+            return "formato"
     return animais, bandos
 
 
@@ -174,6 +181,9 @@ def _cosmeticos(raw):
     return saida
 
 
+SUSPEITOS = []   # reservas cujo censo veio num formato estranho (provável atualização do jogo)
+
+
 def ler(caminho=None):
     """{reserva: {"animais": {id: {...}}, "bandos": {idx: eco}, "mtime": t}} ou {} se não deu."""
     caminho = caminho or achar_save()
@@ -184,8 +194,12 @@ def ler(caminho=None):
         raw = descomprimir(f.read())
     cos = _cosmeticos(raw)
     saida = {}
+    del SUSPEITOS[:]
     for reserva, bloco in _blocos_ecosim(raw):
         r = _ler_bloco(bloco)
+        if r == "formato":
+            SUSPEITOS.append(reserva)
+            continue
         if not r:
             continue
         animais, bandos = r

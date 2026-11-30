@@ -47,6 +47,7 @@ import mapa
 import populacao
 import censo
 import relatos
+import compat
 
 
 # ------------------------------------------------------------------ caminhos
@@ -943,9 +944,18 @@ class Companion:
         return info
 
     def enviar_comando(self, linhas):
-        """Escreve comandos para o mod. Com o jogo fechado não escreve nada (o mod descarta comandos antigos ao abrir)."""
+        """Escreve comandos para o mod. Com o jogo fechado não escreve nada (o mod descarta comandos antigos ao abrir).
+        Depois de uma atualização do jogo, comandos de funções que falharam no autoteste não são enviados."""
         if not self.conectado():
             return False
+        ruins = compat.ruins(self.dados.get("compat"))
+        if ruins:
+            barrados = [l for l in linhas if compat.GRUPO_DO_COMANDO.get((l.split() or [""])[0]) in ruins]
+            if barrados:
+                print("comando barrado (autoteste):", "; ".join(barrados))
+                linhas = [l for l in linhas if l not in barrados]
+                if not linhas:
+                    return False
         with open(self.caminho("cmd.txt"), "a", encoding="utf-8") as f:
             for l in linhas:
                 f.write(l + "\n")
@@ -1596,6 +1606,76 @@ class Companion:
             return {"papel": "trofeu", "motivo": txt, "fonte": "censo"}
         return tag
 
+    # ------------------------------------------------------------ compatibilidade com atualizações do jogo
+    def vigiar_compat(self):
+        """Percebe atualização do jogo (impressão do executável e dos pacotes), pede o autoteste ao mod
+        dentro da reserva, lê o resultado e desliga só as funções que falharam. Também percebe o mod mudo."""
+        try:
+            agora = time.time()
+            c = self.dados.setdefault("compat", {})
+            if agora - getattr(self, "_compat_visto", 0) > 60:
+                self._compat_visto = agora
+                imp, ver = compat.impressao(self.cfg.get("pasta_mod"))
+                if imp and imp != c.get("impressao"):
+                    primeira = c.get("impressao") is None
+                    c.update(impressao=imp, versao_jogo=ver, mudou_em=agora)
+                    if not primeira:
+                        c["precisa_reler"] = True
+                        c.setdefault("historico", []).append({"ts": agora, "versao": ver})
+                        del c["historico"][:-20]
+                        self.aviso_app = {"texto": "O jogo foi atualizado. O app vai conferir a compatibilidade quando você entrar numa reserva "
+                                                   "(Ajustes → Compatibilidade com o jogo).", "ts": agora}
+                    self.salvar_pendente = True
+                # mod mudo: jogo aberto há mais de 90 s sem o mod escrever nada
+                sem_mod = agora - (self.estado_lido_em or 0) > 90
+                self.mod_mudo = bool(self.cfg.get("pasta_mod")) and sem_mod and compat.jogo_rodando()
+                if self.mod_mudo and not getattr(self, "_mod_mudo_avisado", False):
+                    self._mod_mudo_avisado = True
+                    self.aviso_app = {"texto": "O jogo está aberto, mas o mod não respondeu. Se o jogo acabou de atualizar, "
+                                               "o carregador do mod (UE4SS) pode ter parado: procure uma atualização do app.", "ts": agora}
+                    print("compat: mod mudo com o jogo aberto")
+                if not self.mod_mudo:
+                    self._mod_mudo_avisado = False
+                # dados do jogo (diário, catálogo) lidos de novo depois da atualização
+                if c.get("precisa_reler"):
+                    try:
+                        if os.path.getmtime(self.caminho("jogo_dados.json")) > (c.get("mudou_em") or 0):
+                            c["precisa_reler"] = False
+                    except OSError:
+                        pass
+            imp = c.get("impressao")
+            if imp and self.em_reserva() and c.get("autoteste_impressao") != imp and agora - getattr(self, "_at_pedido", 0) > 120:
+                if self.enviar_comando(["autoteste"]):
+                    self._at_pedido = agora
+            at, mt = compat.ler_autoteste(self.caminho("autoteste.json"))
+            if at and mt and mt > (c.get("autoteste_mt") or 0) and mt > getattr(self, "_at_pedido", 0) - 5:
+                c["autoteste_mt"] = mt
+                if at.get("em_reserva"):
+                    c["autoteste"], c["autoteste_impressao"] = at, imp
+                    ruins = compat.ruins(c)
+                    print("autoteste:", "tudo certo" if not ruins else "falhou " + ", ".join(sorted(ruins)))
+                    if ruins:
+                        self.aviso_app = {"texto": "Depois da atualização do jogo, algumas funções do app ficaram desligadas para não "
+                                                   "dar problema: " + ", ".join(compat.NOMES.get(g, g) for g in sorted(ruins)) + ".", "ts": agora}
+                        if self.cfg.get("relatos_auto", False) is True:
+                            self.relatar_compat()
+                    self.escrever_flag_card()
+                    self._hud_txt = None
+                    self.salvar_pendente = True
+        except Exception as e:
+            print("compat:", e)
+
+    def relatar_compat(self):
+        """Manda o resultado do autoteste para quem cuida do app (relato "auto", um por versão do jogo)."""
+        c = self.dados.get("compat") or {}
+        inst, tok = relatos.identidade(self.cfg, lambda: salvar_json(CONFIG_PATH, self.cfg))
+        r = compat.resumo(c, getattr(self, "mod_mudo", False))
+        r["censo_suspeito"] = list(populacao.SUSPEITOS)
+        txt = f"Compatibilidade: jogo {r.get('versao_jogo') or '?'}; " + (("falhou " + ", ".join(r["ruins"])) if r["ruins"] else "tudo certo") \
+            + ("; mod mudo" if r["mod_mudo"] else "") + (("; censo estranho em " + ", ".join(r["censo_suspeito"])) if r["censo_suspeito"] else "")
+        ass = "compat" + hashlib.sha1(str(c.get("impressao")).encode("utf-8")).hexdigest()[:16]
+        return relatos.enviar(inst, tok, VERSAO, "auto", txt, {"compat": r, **relatos.sistema()}, ass)
+
     def vigiar_populacao(self):
         """Relê o save quando o jogo grava (só leitura, fora do jogo). Roda numa thread: leva ~1 s."""
         if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
@@ -2120,7 +2200,9 @@ class Companion:
 
     # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
     def card_no_jogo_ligado(self):
-        return os.name == "nt" and self.cfg.get("card_no_jogo", False) is True and bool(self.cfg.get("pasta_mod"))
+        ruins = compat.ruins(self.dados.get("compat"))
+        return (os.name == "nt" and self.cfg.get("card_no_jogo", False) is True and bool(self.cfg.get("pasta_mod"))
+                and not ({"card", "binoculo"} & ruins))
 
     def escrever_flag_card(self):
         try:
@@ -3248,7 +3330,9 @@ class Companion:
 
     def escrever_hud(self):
         linhas = ["T\tContratos do Velho Earl"]
-        if self.cfg.get("contratos_no_jogo", True) and time.time() > getattr(self, "hud_oculto_ate", 0):
+        if "hud" in compat.ruins(self.dados.get("compat")):
+            linhas = []
+        if linhas and self.cfg.get("contratos_no_jogo", True) and time.time() > getattr(self, "hud_oculto_ate", 0):
             agora = time.time()
             r = self.reserva()
             for m in self.dados["missoes"]:
@@ -3257,7 +3341,7 @@ class Companion:
                 recente = m["status"] == "concluida" or (m["status"] == "paga" and agora - (m.get("pago_em") or 0) < 5)
                 if m["status"] == "ativa" or recente:
                     linhas.append(self.texto_hud(m))
-        if self.cfg.get("manejo_no_jogo", True) and self.em_reserva():
+        if linhas and self.cfg.get("manejo_no_jogo", True) and self.em_reserva():
             try:
                 linhas += self.linhas_hud_manejo()
             except Exception as e:
@@ -3305,6 +3389,7 @@ class Companion:
             self.vigiar_mortos()
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
+            self.vigiar_compat()
             self.marcar_estruturas_perto()
             self.anotar_estrutura()
             self.revisar_calibres()
@@ -3513,6 +3598,8 @@ class Companion:
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "jogo_novo": bool(getattr(self, "novo_jogo_suspeito", False)),
+                "compat": dict(compat.resumo(self.dados.get("compat"), getattr(self, "mod_mudo", False)),
+                               censo_suspeito=list(populacao.SUSPEITOS)),
             }
 
 
@@ -3857,6 +3944,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
         if p == "/api/relatos":
             return self.responder(200, APP.enviar_relato(corpo.get("tipo"), corpo.get("texto"), bool(corpo.get("anexar"))))
+        if p == "/api/compat/testar":
+            with APP.lock:
+                (APP.dados.setdefault("compat", {}))["autoteste_impressao"] = None
+                APP._at_pedido = 0
+            return self.responder(200, {"ok": True, "msg": "O autoteste roda quando você estiver numa reserva (leva alguns segundos)."})
+        if p == "/api/compat/relatar":
+            return self.responder(200, APP.relatar_compat())
         if p == "/api/trofeus/apagar":
             with APP.lock:
                 return self.responder(200, {"ok": APP.apagar_foto(float(corpo.get("ts") or 0))})

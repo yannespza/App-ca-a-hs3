@@ -55,10 +55,34 @@ function desenharInstalacao() {
   const fisc = `<div class="inst-passo"><span class="inst-marca">⚖</span><div><h4>Fiscal do manejo</h4>
       <p>Usa o censo da reserva para multar abates que prejudicam a população: $300 pelo melhor macho do bando (PROTEGER) e $200 por fêmea de espécie com poucas fêmeas. Só cobra se você tiver o dinheiro.</p>
       <label class="opcao-hud"><input type="checkbox" ${fiscOn ? "checked" : ""} onchange="post('/api/config', { chave: 'fiscal_manejo', valor: this.checked })"><span>Multas do fiscal</span></label></div></div>`;
+  const cp = (ultimoEstado || {}).compat || {};
+  const icone = g => g.pulado ? "–" : (g.ok ? "✓" : "✗");
+  const avisosCp = [
+    cp.mod_mudo ? "O jogo está aberto mas o mod não responde. Se o jogo acabou de atualizar, reinstale o mod (botão acima) e reabra o jogo." : "",
+    cp.precisa_reler ? "O jogo mudou desde a última leitura dos dados (armas, munições, roupas). Os nomes e preços novos podem demorar a aparecer." : "",
+    (cp.censo_suspeito || []).length ? "O censo de " + cp.censo_suspeito.join(", ") + " veio num formato que o app não reconhece e foi ignorado (o jogo deve ter mudado o save)." : "",
+    (cp.ruins || []).length ? "Desligado por segurança até a próxima versão do app: " + (cp.grupos || []).filter(g => cp.ruins.includes(g.grupo)).map(g => g.nome).join(", ") + "." : ""
+  ].filter(Boolean);
+  const compatSec = `<div class="inst-passo"><span class="inst-marca">⟳</span><div><h4>Compatibilidade com o jogo</h4>
+      <p>Quando o jogo atualiza, o app confere sozinho (ao entrar numa reserva) se o que ele usa dentro do jogo continua no lugar. O que quebrou é desligado para não fechar o jogo, e o resto continua.</p>
+      <p>Versão do jogo: <b>${esc(cp.versao_jogo || "desconhecida")}</b>${cp.mudou_em ? ` · mudou em ${new Date(cp.mudou_em * 1000).toLocaleDateString("pt-BR")}` : ""}
+      · ${cp.atual && cp.testado_em ? `conferido em ${new Date(cp.testado_em * 1000).toLocaleString("pt-BR")}` : "ainda não conferido nesta versão"}</p>
+      ${avisosCp.map(t => `<p class="compat-aviso">${esc(t)}</p>`).join("")}
+      ${(cp.grupos || []).length ? `<ul class="compat-lista">${cp.grupos.map(g => `<li class="${g.pulado ? "pul" : (g.ok ? "ok" : "ruim")}"><b>${icone(g)}</b> ${esc(g.nome)}${g.pulado ? " <small>(confere dentro da reserva)</small>" : ""}${!g.ok && !g.pulado && g.falhas.length ? ` <small>${esc(g.falhas.slice(0, 2).join(", "))}</small>` : ""}</li>`).join("")}</ul>` : ""}
+      <button class="kit-btn sec" onclick="compatTestar()">Conferir agora</button>
+      <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${relato}${card}${fisc}${mjJogo}${zero}</div>
+    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+}
+async function compatTestar() {
+  const r = await post("/api/compat/testar", {});
+  moAviso(r.msg || "Pedido enviado.");
+}
+async function compatRelatar() {
+  const r = await post("/api/compat/relatar", {});
+  moAviso(r.ok ? "Relatório enviado. Obrigado!" : (r.erro || "Não deu para enviar."), r.ok ? "ok" : "erro");
 }
 async function relCarregar() {
   const el = document.getElementById("rel-lista");

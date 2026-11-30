@@ -1188,6 +1188,12 @@ LoopAsync(1000, function()
                     if not ch then log("municao.lua: " .. tostring(e)); return end
                     local preco, r = line:match("^municao%s*(%d*)%s*(%S*)")
                     if not jaPago("municao", r) then ch().recarregar(ctxScripts(), tonumber(preco) or 0, r) end
+                elseif cmd == "autoteste" then
+                    -- compatibilidade depois de atualização do jogo (só leitura)
+                    local ch, e = loadfile(DIR .. "Scripts\\autoteste.lua")
+                    if not ch then log("autoteste.lua: " .. tostring(e)); return end
+                    local c = ctxScripts()
+                    ch().rodar(c)
                 elseif cmd == "script" and arg ~= "" and arg:match("^[%w_%-]+%.lua$") then
                     local chunk, e = loadfile(DIR .. "dev" .. "\\" .. arg)
                     if not chunk then log("script erro ao carregar: " .. tostring(e)); return end
