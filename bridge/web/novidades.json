@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-11-30b",
+  "titulo": "Aviso de mod corrigido",
+  "itens": [
+   "O app não reclama mais do mod enquanto o jogo ainda está carregando. O aviso só aparece se o jogo ficar mais de 5 minutos aberto sem o mod responder, e some sozinho quando o mod volta."
+  ]
+ },
+ {
   "id": "2026-11-30a",
   "titulo": "Pronto para as atualizações do jogo",
   "itens": [

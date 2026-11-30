@@ -1626,16 +1626,24 @@ class Companion:
                         self.aviso_app = {"texto": "O jogo foi atualizado. O app vai conferir a compatibilidade quando você entrar numa reserva "
                                                    "(Ajustes → Compatibilidade com o jogo).", "ts": agora}
                     self.salvar_pendente = True
-                # mod mudo: jogo aberto há mais de 90 s sem o mod escrever nada
-                sem_mod = agora - (self.estado_lido_em or 0) > 90
-                self.mod_mudo = bool(self.cfg.get("pasta_mod")) and sem_mod and compat.jogo_rodando()
+                # mod mudo: o jogo leva minutos para carregar (intro, shaders, menu) antes de o UE4SS ligar o mod.
+                # Só reclama com o jogo aberto há mais de 5 min (contados pelo app) e o mod sem escrever há 3 min.
+                rodando = bool(self.cfg.get("pasta_mod")) and compat.jogo_rodando()
+                if not rodando:
+                    self._jogo_visto_em = None
+                elif not getattr(self, "_jogo_visto_em", None):
+                    self._jogo_visto_em = agora
+                sem_mod = agora - (self.estado_lido_em or 0) > 180
+                self.mod_mudo = rodando and sem_mod and agora - (self._jogo_visto_em or agora) > 300
                 if self.mod_mudo and not getattr(self, "_mod_mudo_avisado", False):
                     self._mod_mudo_avisado = True
-                    self.aviso_app = {"texto": "O jogo está aberto, mas o mod não respondeu. Se o jogo acabou de atualizar, "
-                                               "o carregador do mod (UE4SS) pode ter parado: procure uma atualização do app.", "ts": agora}
+                    self.aviso_app = {"texto": "O jogo está aberto há alguns minutos, mas o mod não respondeu. Feche e abra o jogo; "
+                                               "se continuar, reinstale o mod em Ajustes e use Enviar relatório.", "ts": agora, "tipo": "mod_mudo"}
                     print("compat: mod mudo com o jogo aberto")
                 if not self.mod_mudo:
                     self._mod_mudo_avisado = False
+                    if (getattr(self, "aviso_app", None) or {}).get("tipo") == "mod_mudo":
+                        self.aviso_app = None
                 # dados do jogo (diário, catálogo) lidos de novo depois da atualização
                 if c.get("precisa_reler"):
                     try:
