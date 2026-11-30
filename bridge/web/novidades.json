@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-11-30j",
+  "titulo": "Correção: jogo fechando ao entrar na reserva",
+  "itens": [
+   "O mod lia os pontos do mapa e a tabela de calibres no instante em que você entrava na reserva, com o save do jogo ainda carregando. Isso podia fechar o jogo. Agora essas leituras esperam a reserva terminar de carregar."
+  ]
+ },
+ {
   "id": "2026-11-30i",
   "titulo": "Uma carreira para cada save",
   "itens": [

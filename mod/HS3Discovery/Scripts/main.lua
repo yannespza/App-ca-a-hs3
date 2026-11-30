@@ -210,19 +210,28 @@ local function readState()
 end
 
 -- qual save está carregado (o app guarda uma carreira para cada save). Lido a cada 10 s; só leitura.
-local slotSave, slotLidoEm = nil, 0
+local slotSave, slotLidoEm, slotLogado = nil, 0, false
 local function lerSlot()
-    if os.time() - slotLidoEm < 10 then return slotSave end
+    -- não lê durante o carregamento (os saves do jogo estão sendo montados) nem mais de 1 vez a cada 10 s
+    if os.time() - slotLidoEm < 10 or os.time() <= calmoAte then return slotSave end
     slotLidoEm = os.time()
+    local achados = {}
     pcall(function()
-        for _, cls in ipairs({ "NavigationSaveData", "HS3StoreSaveGame" }) do
-            local s = FindFirstOf(cls)
-            if valid(s) then
-                local n = s.SaveSlotName:ToString()
-                if n and n ~= "" then slotSave = n; return end
+        for _, o in ipairs(FindAllOf("LocalPlayerSaveGame") or {}) do
+            if valid(o) then
+                local n = ""
+                pcall(function() n = o.SaveSlotName:ToString() end)
+                local cls = "?"
+                pcall(function() cls = o:GetClass():GetFName():ToString() end)
+                achados[#achados + 1] = cls .. "=" .. n
+                if n:lower():find("^saveslot_%d+$") then slotSave = n end
             end
         end
     end)
+    if not slotLogado then
+        slotLogado = true
+        log("save carregado: " .. tostring(slotSave) .. " (" .. table.concat(achados, ", ") .. ")")
+    end
     return slotSave
 end
 
@@ -1017,7 +1026,8 @@ local function periodic()
         calmoAte = os.time() + 90
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
         if f then f:close() else pcall(exportMap) end
-        pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
+        -- pontos e calibres (listas dentro de listas do save) só depois do período calmo, no bloco "zonasFeitas" abaixo:
+        -- ler na entrada da reserva, com o save ainda carregando, fechou o jogo (30/11, ao trocar de save)
         local f2 = io.open(DIR .. "catalogo_v2.json", "rb")
         if f2 then f2:close() else pcall(iniciarCatalogo) end
     end
@@ -1055,7 +1065,7 @@ local function periodic()
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     if curto and os.time() > calmoAte and zonasFeitas ~= curto and ticks % 10 == 0 then
         zonasFeitas = curto
-        pcall(exportPois)
+        pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
     end
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
     if nivelBruto and ticks % 45 == 20 and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
