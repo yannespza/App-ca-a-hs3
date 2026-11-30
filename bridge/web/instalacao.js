@@ -32,8 +32,8 @@ function desenharInstalacao() {
   const carr = (ultimoEstado || {}).carreira;
   const zero = `<div class="inst-passo"><span class="inst-marca">↺</span><div><h4>Carreiras e jogo novo</h4>
       <p>Cada save do jogo tem a sua carreira no app: contratos, abates, troféus, censo, barracas e patente.
-      Ao trocar de save no jogo, o app troca sozinho (um save novo começa do zero). ${carr ? `Carreira em uso: <b>${esc(carr)}</b>.` : "O app descobre o save quando você entra no jogo."}</p>
-      <p>Se você recomeçar um jogo novo no MESMO save, use o botão abaixo: o app guarda uma cópia do histórico desse save e recomeça limpo.
+      Ao trocar de jogo, o app troca sozinho, mesmo que seja outro jogo no mesmo slot ou uma cópia de pasta de save: cada jogo é reconhecido pela data em que foi criado (um jogo que o app não conhece começa do zero). ${carr ? `Carreira em uso: <b>${esc(carr)}</b>.` : "O app descobre o save quando você entra no jogo."}</p>
+      <p>Se quiser recomeçar a carreira do jogo atual sem trocar de jogo, use o botão abaixo: o app guarda uma cópia do histórico e recomeça limpo.
       O jogo, o mod e o Diário não são apagados.</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button></div></div>`;
   const cardOn = (ultimoEstado || {}).config?.card_no_jogo === true;

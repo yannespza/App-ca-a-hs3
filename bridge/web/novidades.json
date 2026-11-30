@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-11-30k",
+  "titulo": "Cada jogo, uma carreira (de verdade)",
+  "itens": [
+   "O app reconhece cada jogo pela data em que ele foi criado no Hunting Simulator 3, além do slot do save.",
+   "Um jogo novo, mesmo no mesmo slot, ou uma cópia de outra pasta de save vira outra carreira (Save 2, Save 3...), começando do zero.",
+   "Voltando para um jogo que o app já conhece, a carreira dele volta inteira: contratos, abates, troféus, censo e barracas."
+  ]
+ },
+ {
   "id": "2026-11-30j",
   "titulo": "Correção: jogo fechando ao entrar na reserva",
   "itens": [

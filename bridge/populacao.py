@@ -55,6 +55,48 @@ def achar_save(slot=None):
     return max(arqs, key=os.path.getmtime) if arqs else None
 
 
+_CRIACAO = {}
+
+
+def criacao(caminho):
+    """Data em que o save foi criado (NSGSaveSlot.CreationDate, ex.: 2026.10.31-09.14.49): identifica o jogo.
+    Um jogo novo tem outra data; uma cópia da pasta do save guarda a data original. Lê só o começo do arquivo."""
+    try:
+        mt = os.path.getmtime(caminho)
+    except OSError:
+        return None
+    if _CRIACAO.get(caminho, (None,))[0] == mt:
+        return _CRIACAO[caminho][1]
+    data = None
+    try:
+        with open(caminho, "rb") as f:
+            d = f.read()
+        p = d.find(TAG)
+        # o 1º bloco já tem o cabeçalho do save; se não achar, junta tudo (raro)
+        for parte in (_primeiro_bloco(d, p), None):
+            raw = parte if parte is not None else descomprimir(d)
+            m = re.search(rb"CreationDate\x00.{0,48}?(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2})", raw, re.S)
+            if m:
+                data = m.group(1).decode("ascii")
+                break
+    except Exception:
+        data = None
+    _CRIACAO[caminho] = (mt, data)
+    return data
+
+
+def _primeiro_bloco(d, p):
+    try:
+        novo = d[p + 4:p + 8] == b"\x22\x22\x22\x22"
+        q = p + 16 + (1 if novo else 0) + 16
+        c, _u = struct.unpack_from("<QQ", d, q)
+        # pula a tabela de tamanhos: acha o início do zlib (0x78) logo depois
+        inicio = d.find(b"\x78", q + 16)
+        return zlib.decompressobj().decompress(d[inicio:inicio + c])
+    except Exception:
+        return b""
+
+
 def descomprimir(d):
     """Junta os blocos zlib do pacote (formato do Unreal: tag, tamanho do bloco, compressor, tamanhos, blocos)."""
     p = d.find(TAG)

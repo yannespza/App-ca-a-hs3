@@ -105,10 +105,6 @@ def usar_carreira(pasta):
     Companion.PASTA_TROFEUS = os.path.join(pasta, "trofeus")
 
 
-def nome_save(slot):
-    """saveslot_0 -> Save 1 (o jogo numera do zero)."""
-    m = re.search(r"(\d+)$", slot or "")
-    return f"Save {int(m.group(1)) + 1}" if m else (slot or "?")
 CENSO_SUJO = [False]
 
 CONFIG_PADRAO = {
@@ -151,7 +147,6 @@ GRUPOS = [
     ("carneiro", "Carneiro / cabra", ["sheep", "bighorn", "goat", "ram", "aoudad", "mouflon"]),
     ("bisao", "Bisão", ["bison", "buffalo"]),
 ]
-
 
 def grupo_de(texto):
     t = (texto or "").lower().replace("_", "")
@@ -628,8 +623,10 @@ class Companion:
         self.lock = threading.Lock()
         self.estado = {}
         self.estado_lido_em = 0
-        if self.cfg.get("carreira_atual"):
-            usar_carreira(pasta_carreira(self.cfg["carreira_atual"]))
+        atual = self.cfg.get("carreira_atual")
+        if atual:
+            info = (self.cfg.get("carreiras") or {}).get(atual)
+            usar_carreira(pasta_carreira(info["pasta"] if info else atual))   # sem registro: versão anterior (pasta = slot)
         self.dados = self._abrir_dados()
         self.gerando = False
         self._pois_cache = (None, 0, [])
@@ -743,34 +740,89 @@ class Companion:
         self.manter_ofertas()
         return {"ok": True, "copia": os.path.basename(copia)}
 
-    # --- uma carreira por save do jogo
+    # --- uma carreira por jogo (save) do Hunting Simulator 3
+    # Identidade do jogo = slot (o mod informa, ex.: SAVESLOT_0) + data de criação do save (lida do arquivo).
+    # Assim um jogo novo no MESMO slot, ou uma cópia de outra pasta de save, vira outra carreira (Save 2, 3...).
+    def _carreiras(self):
+        return self.cfg.setdefault("carreiras", {})
+
+    def nome_carreira(self):
+        info = self._carreiras().get(self.cfg.get("carreira_atual") or "")
+        return (info or {}).get("nome")
+
+    @staticmethod
+    def _mesmo_jogo(pasta, arq):
+        """O censo guardado na carreira bate com o save? True/False; None se não dá para saber."""
+        reg = carregar_json(os.path.join(pasta, "censo_hs3.json"), {})
+        if not reg:
+            return None
+        try:
+            pop = populacao.ler(arq)
+        except Exception:
+            return False
+        comuns = [r for r in pop if (reg.get(r) or {}).get("ultimo")]
+        if not comuns:
+            return False        # a carreira conhece reservas que este save nem tem: é outro jogo (ex.: um do tutorial)
+        for r in comuns:
+            velho, novo = set(reg[r]["ultimo"]), {str(i) for i in pop[r]["animais"]}
+            if len(velho & novo) < 0.3 * min(len(velho), len(novo)):
+                return False
+        return True
+
     def vigiar_carreira(self):
-        """O mod diz qual save está carregado (state.json "slot"). Trocou de save: guarda a carreira atual e abre a
-        daquele save (ou começa uma nova). A 1ª vez que um save aparece, a carreira antiga (sem save) vai para ele.
-        Chamado dentro do lock do ciclo."""
+        """Trocou de jogo: guarda a carreira atual e abre a daquele jogo (ou cria uma nova). Dentro do lock do ciclo."""
         slot = self.estado.get("slot")
-        if not slot or not isinstance(slot, str) or slot == self.cfg.get("carreira_atual"):
+        if not slot or not isinstance(slot, str):
             return
-        antigo = self.cfg.get("carreira_atual")
+        arq = populacao.achar_save(slot)
+        data = populacao.criacao(arq) if arq else None
+        if not data:
+            return                     # ainda não deu para ler o save: decide na próxima volta
+        chave = f"{slot}|{data}"
+        atual = self.cfg.get("carreira_atual")
+        if chave == atual:
+            return
+        reg = self._carreiras()
+        info = reg.get(chave)
+        if not info:
+            # carreira sem jogo conhecido (a de antes desta versão, ou do app antigo): adota se o censo bate
+            orfas = [k for k, v in reg.items() if v.get("orfa")]
+            if not reg:
+                if atual and os.path.isdir(pasta_carreira(atual)):
+                    reg["orfa|" + atual] = {"pasta": atual, "nome": "Save 1", "orfa": True}
+                elif os.path.exists(os.path.join(BASE_DIR, "dados_hs3.json")):
+                    reg["orfa|app"] = {"pasta": "", "nome": "Save 1", "orfa": True}
+                orfas = list(reg)
+            for k in orfas:
+                v = reg[k]
+                pasta = pasta_carreira(v["pasta"]) if v["pasta"] else BASE_DIR
+                if self._mesmo_jogo(pasta, arq) is not False:
+                    info = dict(v, orfa=False)
+                    del reg[k]
+                    break
+            if not info:
+                n = len(reg) + 1
+                while any(v.get("nome") == f"Save {n}" for v in reg.values()):
+                    n += 1
+                info = {"pasta": f"save_{n}", "nome": f"Save {n}"}
+            reg[chave] = info
+            if not info["pasta"]:
+                # o app de antes guardava tudo na pasta dele: muda para a pasta da carreira
+                info["pasta"] = "save_1"
+                destino = pasta_carreira("save_1")
+                os.makedirs(destino, exist_ok=True)
+                for nome in ("dados_hs3.json", "censo_hs3.json", "licencas_todas.json", "trofeus") + tuple(
+                        n for n in os.listdir(BASE_DIR) if re.fullmatch(r"(dados_hs3_ate_.+|zonas_.+)\.json", n)):
+                    if os.path.exists(os.path.join(BASE_DIR, nome)):
+                        try:
+                            shutil.move(os.path.join(BASE_DIR, nome), os.path.join(destino, nome))
+                        except OSError as e:
+                            print("carreira:", e)
         salvar_json(DADOS_PATH, self.dados)
-        destino = pasta_carreira(slot)
-        if not antigo and not os.path.exists(os.path.join(destino, "dados_hs3.json")):
-            # primeira vez com carreiras: o que o app tinha até hoje é deste save
-            os.makedirs(destino, exist_ok=True)
-            for nome in ("dados_hs3.json", "censo_hs3.json", "licencas_todas.json", "trofeus") + tuple(
-                    n for n in os.listdir(BASE_DIR) if re.fullmatch(r"(dados_hs3_ate_.+|zonas_.+)\.json", n)):
-                orig = os.path.join(BASE_DIR, nome)
-                if os.path.exists(orig):
-                    try:
-                        shutil.move(orig, os.path.join(destino, nome))
-                    except OSError as e:
-                        print("carreira:", e)
-        usar_carreira(destino)
+        usar_carreira(pasta_carreira(info["pasta"]))
         existia = os.path.exists(DADOS_PATH)
         self.dados = self._abrir_dados()
-        if not existia:
-            self.dados["eventos_offset"] = 0
-        # eventos do mod que chegaram com outro save não entram nesta carreira
+        # eventos do mod que chegaram com outro jogo não entram nesta carreira
         try:
             self.dados["eventos_offset"] = os.path.getsize(self.caminho("events.jsonl"))
         except OSError:
@@ -781,13 +833,13 @@ class Companion:
                 delattr(self, k)
         self._pop_visto = 0
         self.novo_jogo_suspeito = False
-        self.cfg["carreira_atual"] = slot
+        self.cfg["carreira_atual"], self.cfg["slot_atual"] = chave, slot
         salvar_json(CONFIG_PATH, self.cfg)
         salvar_json(DADOS_PATH, self.dados)
-        if antigo:
-            self.aviso_app = {"texto": f"Você trocou para o {nome_save(slot)}: o app abriu a carreira desse save"
+        if atual:
+            self.aviso_app = {"texto": f"Jogo trocado: o app abriu a carreira {info['nome']}"
                                        + ("." if existia else " (nova, do zero)."), "ts": time.time()}
-        print(f"carreira: {nome_save(slot)} ({'existente' if existia else 'nova'})")
+        print(f"carreira: {info['nome']} ({'existente' if existia else 'nova'}) — {slot}, criado em {data}")
         self.manter_ofertas()
 
     def vigiar_jogo_novo(self):
@@ -1799,7 +1851,7 @@ class Companion:
         if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
             return
         self._pop_visto = time.time()
-        slot = self.cfg.get("carreira_atual")
+        slot = self.cfg.get("slot_atual")
         try:
             arq = populacao.achar_save(slot)
             mt = os.path.getmtime(arq) if arq else None
@@ -1814,7 +1866,7 @@ class Companion:
                 t = time.time()
                 r = populacao.ler(arq)
                 with self.lock:
-                    if self.cfg.get("carreira_atual") != slot:
+                    if self.cfg.get("slot_atual") != slot:
                         return             # trocou de save enquanto lia: a próxima leitura é da carreira nova
                     self.populacao = r
                     self._pop_chave = (arq, mt)
@@ -3720,7 +3772,7 @@ class Companion:
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "jogo_novo": bool(getattr(self, "novo_jogo_suspeito", False)),
-                "carreira": nome_save(self.cfg["carreira_atual"]) if self.cfg.get("carreira_atual") else None,
+                "carreira": self.nome_carreira(),
                 "compat": dict(compat.resumo(self.dados.get("compat"), getattr(self, "mod_mudo", False)),
                                censo_suspeito=list(populacao.SUSPEITOS)),
             }
