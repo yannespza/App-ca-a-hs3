@@ -827,7 +827,7 @@ class Companion:
         except OSError:
             pass
         for k in ("populacao", "_pop_chave", "_mb_cache", "_licencas_todas", "_zonas_cache", "_zonas_salvas",
-                  "_pedido_card", "_hud_txt", "_hud_mj", "aviso_censo"):
+                  "_pedido_card", "_hud_txt", "_hud_mj"):
             if hasattr(self, k):
                 delattr(self, k)
         self._pop_visto = 0
@@ -1898,16 +1898,6 @@ class Companion:
             if ev:
                 mortes = sum(1 for e in ev if e["tipo"] == "morte")
                 print(f"censo {res}: {mortes} mortes, {len(ev) - mortes} novos")
-                if res == self.nivel():
-                    nat = sum(1 for e in ev if e["tipo"] == "morte" and e.get("causa") != "abate")
-                    seus = mortes - nat
-                    partes = [f"{nat} morte{'s' if nat != 1 else ''} natura{'is' if nat != 1 else 'l'}"]
-                    if seus:
-                        partes.append(f"{seus} abate{'s' if seus != 1 else ''} seu{'s' if seus != 1 else ''}")
-                    if len(ev) - mortes:
-                        partes.append(f"{len(ev) - mortes} novo{'s' if len(ev) - mortes != 1 else ''}")
-                    self.aviso_censo = {"ts": time.time(), "texto": ", ".join(partes)}
-                    self._hud_mj = None
             # o ano de manejo começa com a população do censo (base das cotas)
             ano = (self.dados.get("ano_manejo") or {}).get(res)
             if ano and not ano.get("censo_ini"):
@@ -2358,6 +2348,18 @@ class Companion:
                 ab["calibre_compativel"] = extras.carga_serve(linha, cal)
         return ab
 
+    def classe_idade(self, a):
+        """Classe de idade do jogo para um animal: a que o jogo deu no abate ou a estimada pelos dias."""
+        abates = self.dados.get("abates") or []
+        chave = (id(self.dados), len(abates))
+        if getattr(self, "_regua_chave", None) != chave:
+            populacao.calibrar(abates)
+            self._regua_chave = chave
+        esp = a.get("especie")
+        pop = self.pop_aqui(a.get("reserva"))
+        maior = populacao._maiores(pop).get(esp) if pop else None
+        return populacao.classe(a.get("idade_dias"), esp, maior, a.get("faixa_idade"))
+
     def abates_detalhados(self):
         """Todos os abates (mais novo primeiro) com nome de arma, munição e calibre legíveis, para o Histórico."""
         itens = (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []
@@ -2373,6 +2375,7 @@ class Companion:
             a["arma_nome"] = nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ") or None
             cal = a.get("calibre")
             a["calibre_nome"] = extras.nome_calibre(cal) if cal and cal != "None" else None
+            a["idade_classe"] = self.classe_idade(a)
             saida.append(a)
         return saida
 
@@ -2448,6 +2451,10 @@ class Companion:
         a["distancia_m"] = distancia_m(st.get("pos"), a.get("pos"))
         a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
         a["ao_vivo"], a["minutos"] = True, 0
+        try:
+            a["idade_classe"] = self.classe_idade(a)
+        except Exception as e:
+            print("classe de idade:", e)
         try:
             mb = self.manejo_bandos()
             # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
@@ -3464,17 +3471,14 @@ class Companion:
         return "O\t" + limpo(texto) + "\t" + progresso + "\t" + ("1" if feito else "0")
 
     def linhas_hud_manejo(self):
-        """Até 3 linhas de manejo na caixa de objetivos do jogo: defesos, a cota da espécie que você está caçando
-        e o aviso do último censo (por 20 s). Cache de 10 s."""
+        """Até 3 linhas de manejo na caixa de objetivos do jogo: defesos e a cota da espécie que você está caçando.
+        Cache de 10 s."""
         c = getattr(self, "_hud_mj", None)
         if c and time.time() - c[0] < 10:
             return c[1]
         limpo = lambda t: str(t).replace("\t", " ").replace("\n", " ")
         nv, dia = self.nivel(), self.dados.get("dia_jogo", 0)
         out = []
-        aviso = getattr(self, "aviso_censo", None)
-        if aviso and time.time() - aviso["ts"] < 20:
-            out.append("O\t" + limpo(f"Censo: {aviso['texto']}") + "\t\t0")
         for t, d in ((self.dados.get("defeso") or {}).get(nv) or {}).items():
             if d["ate"] >= dia:
                 out.append("O\t" + limpo(f"Manejo: <Target>{(nome_especie(t) or '').lower()}</> em defeso até o dia {d['ate']}") + "\t\t0")

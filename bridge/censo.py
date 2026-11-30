@@ -221,7 +221,8 @@ def nota_bando(membros, maior):
 def membro(a, pop, maior):
     mae = pop["animais"].get(a["mae"]) if a.get("mae") is not None else None
     pai = pop["animais"].get(a["pai"]) if a.get("pai") is not None else None
-    return {"id": a["id"], "sexo": a["sexo"], "faixa": populacao.faixa(a["idade_dias"], maior), "pot": a["potencial"],
+    return {"id": a["id"], "sexo": a["sexo"], "faixa": populacao.faixa(a["idade_dias"], maior),
+            "classe": populacao.classe(a["idade_dias"], a["especie"], maior), "idade_dias": a["idade_dias"], "pot": a["potencial"],
             "chifre": a.get("chifre"), "lendario": bool(a.get("lendario")),
             "mae": None if a.get("mae") is None else ("viva" if mae else "morta"),
             "pai": None if a.get("pai") is None else ("vivo" if pai else "morto")}
@@ -270,7 +271,8 @@ def trofeus(pop, nome):
     chave = lambda a: (a["potencial"], a.get("chifre") or 0)
     item = lambda a: {"id": a["id"], "especie": a["especie"], "especie_nome": nome(a["especie"]), "pot": a["potencial"],
                       "chifre": a.get("chifre"), "lendario": bool(a.get("lendario")), "bando": a["bando"],
-                      "faixa": populacao.faixa(a["idade_dias"], maior.get(a["especie"]))}
+                      "faixa": populacao.faixa(a["idade_dias"], maior.get(a["especie"])),
+                      "classe": populacao.classe(a["idade_dias"], a["especie"], maior.get(a["especie"]))}
     top = sorted(adultos, key=chave, reverse=True)[:10]
     lend = [a for a in pop["animais"].values() if a.get("lendario")]
     prom = sorted((a for a in pop["animais"].values() if a["sexo"] == 0 and a["potencial"] >= 0.7

@@ -6,11 +6,8 @@ const pct = (n) => (n === null || n === undefined) ? "–" : Math.round(n * 100)
 const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toFixed(2).replace(".", ",") + " km" : Math.round(n) + " m");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-function idadeTexto(dias) {
-  if (!dias && dias !== 0) return "–";
-  const anos = dias / 365;
-  return anos >= 1 ? `${anos.toFixed(1).replace(".", ",")} anos (${fmt(dias)} dias)` : `${fmt(dias)} dias`;
-}
+// classe de idade do jogo (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano), calculada pelo app
+const idadeTexto = (a) => a.idade_classe || "idade ?";
 function direcaoTexto(g) {
   if (g === null || g === undefined) return "–";
   const a = Math.abs(g), lr = g > 0 ? "direita" : "esquerda";
@@ -52,7 +49,7 @@ function fichaAnimal(a) {
     <div class="ficha-cab"><div class="ficha-sil">${silhueta(a.grupo, a.especie)}</div>
       <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? " · 👑 Lendário" : ""}</div>
       <div class="ficha-nome">${esc(a.especie_nome || a.grupo_nome)}</div>
-      <div>${esc(a.sexo_nome)} · ${idadeTexto(a.idade_dias)}</div></div></div>
+      <div>${esc(a.sexo_nome)} · ${esc(idadeTexto(a))}</div></div></div>
     <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
     <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
     <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>

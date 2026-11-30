@@ -269,6 +269,59 @@ def faixa(idade_dias, maior=None):
     return "jovem" if r < 0.35 else ("velho" if r > 0.85 else "adulto")
 
 
+# Classes de idade do jogo (EAgeGroupDetailed). O jogo só entrega a classe no abate (AgeGroup);
+# para os vivos o app estima pelos dias de idade, usando os seus abates da mesma espécie como régua.
+CLASSES = ["Filhote", "Jovem", "Adulto jovem", "Adulto", "Adulto maduro", "Veterano"]
+_LIMITES = (0.10, 0.35, 0.72, 0.78, 1.15)      # proporção da idade de referência da espécie (medida nos abates: o jogo deu a classe)
+_REGUA = {}                                    # espécie -> {classe: [dias...]} dos abates
+
+
+def calibrar(abates):
+    """Monta a régua de idade por espécie com os abates (o jogo informou classe e dias de cada um)."""
+    regua = {}
+    for a in abates or []:
+        k, d, e = a.get("faixa_idade"), a.get("idade_dias"), a.get("especie")
+        if e and isinstance(k, int) and 0 <= k < len(CLASSES) and isinstance(d, (int, float)) and d > 0:
+            regua.setdefault(e, {}).setdefault(k, []).append(d)
+    _REGUA.clear()
+    _REGUA.update(regua)
+
+
+def classe_idx(idade_dias, especie=None, maior=None, faixa_jogo=None):
+    """Índice da classe de idade (0 a 5). Usa a do jogo quando há; senão estima."""
+    if isinstance(faixa_jogo, int) and 0 <= faixa_jogo < len(CLASSES):
+        return faixa_jogo
+    if idade_dias is None:
+        return None
+    d = idade_dias
+    r = _REGUA.get(especie) or {}
+    if r:
+        dentro = [k for k, v in r.items() if min(v) <= d <= max(v)]
+        if len(dentro) == 1:
+            return dentro[0]
+        if dentro:          # faixas que se sobrepõem: a de mediana mais perto
+            return min(dentro, key=lambda k: abs(sorted(r[k])[len(r[k]) // 2] - d))
+        abaixo = [k for k, v in r.items() if max(v) < d]
+        acima = [k for k, v in r.items() if min(v) > d]
+        est = None
+        if maior:
+            est = sum(1 for lim in _LIMITES if d / maior >= lim)
+        lo = max(abaixo) if abaixo else 0
+        hi = min(acima) if acima else len(CLASSES) - 1
+        if est is None:
+            return lo if abaixo else hi
+        return max(lo, min(hi, est))
+    if not maior:
+        return None
+    return sum(1 for lim in _LIMITES if d / maior >= lim)
+
+
+def classe(idade_dias, especie=None, maior=None, faixa_jogo=None):
+    """Nome da classe de idade (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano) ou None."""
+    i = classe_idx(idade_dias, especie, maior, faixa_jogo)
+    return None if i is None else CLASSES[i]
+
+
 def _maiores(pop):
     """Idade de referência por espécie: o 95º percentil (um ancião isolado não puxa todo mundo para "jovem")."""
     if pop.get("_maior"):
@@ -287,11 +340,14 @@ def resumo(pop, nome_especie=None, grupo_de=None):
     por, maior = {}, _maiores(pop)
     for a in pop["animais"].values():
         e = por.setdefault(a["especie"], {"especie": a["especie"], "total": 0, "machos": 0, "femeas": 0,
-                                          "jovem": 0, "adulto": 0, "velho": 0, "pot": [], "bandos": set(),
+                                          "jovem": 0, "adulto": 0, "velho": 0, "classes": [0] * len(CLASSES), "pot": [], "bandos": set(),
                                           "lendarios": 0, "top": []})
         e["total"] += 1
         e["machos" if a["sexo"] == 0 else "femeas"] += 1
         e[faixa(a["idade_dias"], maior.get(a["especie"]))] += 1
+        ci = classe_idx(a["idade_dias"], a["especie"], maior.get(a["especie"]))
+        if ci is not None:
+            e["classes"][ci] += 1
         e["pot"].append(a["potencial"])
         e["bandos"].add(a["bando"])
         e["lendarios"] += 1 if a.get("lendario") else 0
@@ -306,6 +362,7 @@ def resumo(pop, nome_especie=None, grupo_de=None):
         e["bons"] = sum(1 for v in pot if v >= 0.6)
         top = sorted(e.pop("top"), key=lambda a: -a["potencial"])[:3]
         e["melhores"] = [{"id": a["id"], "potencial": a["potencial"], "idade_anos": round(a["idade_dias"] / 365, 1),
+                          "classe": classe(a["idade_dias"], a["especie"], maior.get(a["especie"])),
                           "chifre": a.get("chifre")} for a in top]
         e["razao_sexo"] = round(e["machos"] / e["femeas"], 2) if e["femeas"] else None
         if nome_especie:

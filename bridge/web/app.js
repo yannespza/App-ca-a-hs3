@@ -1802,11 +1802,12 @@ function renderHistorico() {
   const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div><span>${rot}</span><b>${v}</b></div>`;
   const card = a => `<details class="hist-i">
     <summary>${silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
-      <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
+      <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
       <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></summary>
     <div class="hist-det">
       ${linha("Reserva", a.reserva ? esc(nomeMapa(a.reserva)) : "")}
       ${linha("Hora no jogo", a.hora_jogo != null ? `${String(Math.floor(a.hora_jogo)).padStart(2, "0")}:${String(Math.round((a.hora_jogo % 1) * 60)).padStart(2, "0")}` : "")}
+      ${linha("Idade", a.idade_classe ? esc(a.idade_classe) + (a.idade_dias ? ` (${fmt(a.idade_dias)} dias)` : "") : a.idade_dias ? fmt(a.idade_dias) + " dias" : "")}
       ${linha("Peso", a.peso_kg ? num1(a.peso_kg) + " kg" : "")}
       ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " ★ lendário" : "") : "")}
       ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
@@ -1887,7 +1888,7 @@ function censoExtraHtml(x) {
       ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p>
       ${(e.lista || []).map(b => `<details class="mj-bando"><summary>Bando ${b.bando} · ${b.n} animais · nota ${b.nota} · potencial médio ${pc(b.pot)}</summary>
         <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Nº</th><th>Sexo</th><th>Idade</th><th>Potencial</th><th>Chifre</th><th>Mãe · pai</th><th></th></tr></thead><tbody>
-        ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " 👑" : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${m.faixa}</td><td>${pc(m.pot)}</td>
+        ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " 👑" : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${esc(m.classe || m.faixa)}</td><td>${pc(m.pot)}</td>
           <td>${m.chifre != null ? pc(m.chifre) : "–"}</td><td>${m.mae || "–"} · ${m.pai || "–"}</td>
           <td>${e.abater.some(t => t.id === m.id) ? `<b class="mj-down">PROCURADO</b>` : e.proteger.some(t => t.id === m.id) ? `<b class="mj-up">PROTEGER</b>` : ""}</td></tr>`).join("")}
         </tbody></table></div></details>`).join("")}</details>`).join("")}</div>
@@ -1896,7 +1897,7 @@ function censoExtraHtml(x) {
     : `<p class="vazio">Sem bandos com machos para comparar.</p>`;
   const tr = x.trofeus || {};
   const card = (t, lend) => `<div class="mj-trof-i ${lend || t.lendario ? "lend" : ""}"><b>${esc(t.especie_nome)}${t.lendario ? " 👑" : ""} <small>bando ${t.bando}</small></b>
-      <span>potencial ${pc(t.pot)}${t.chifre != null ? ` · chifre ${pc(t.chifre)}` : ""}</span></div>`;
+      <span>${t.classe ? esc(t.classe) + " · " : ""}potencial ${pc(t.pot)}${t.chifre != null ? ` · chifre ${pc(t.chifre)}` : ""}</span></div>`;
   const trHtml = tr.top ? `<h4>Os 10 melhores machos adultos</h4><div class="mj-trof">${tr.top.map(t => card(t)).join("")}</div>
       <h4>Lendários vivos: ${tr.lendarios.length}</h4>${tr.lendarios.length ? `<div class="mj-trof">${tr.lendarios.map(t => card(t, true)).join("")}</div>` : `<p class="vazio">Nenhum lendário vivo nesta reserva agora.</p>`}
       <h4>Promessas (jovens com potencial 70%+): deixe crescer</h4>${tr.promessas.length ? `<div class="mj-trof">${tr.promessas.map(t => card(t)).join("")}</div>` : `<p class="vazio">Nenhum jovem com potencial de 70% ou mais.</p>`}
@@ -1925,6 +1926,14 @@ function censoExtraHtml(x) {
     ${rsHtml ? `<h3>Colorado × Texas</h3>${rsHtml}` : ""}`;
 }
 
+// classes de idade do jogo agrupadas para a tabela; o detalhe das 6 classes fica na dica (passar o mouse)
+const CLASSES_IDADE = ["Filhote", "Jovem", "Adulto jovem", "Adulto", "Adulto maduro", "Veterano"];
+function idadesCenso(e) {
+  const k = e.classes;
+  if (!k) return `<td>${e.jovem} · ${e.adulto} · ${e.velho}</td>`;
+  const dica = CLASSES_IDADE.map((n, i) => `${n}: ${k[i]}`).join(" | ");
+  return `<td title="${esc(dica)}">${k[0] + k[1]} · ${k[2] + k[3] + k[4]} · ${k[5]}</td>`;
+}
 function censoHtml(c, x) {
   if (!c) return `<h3>Censo da reserva</h3><p class="vazio">O app lê todos os animais da reserva no save do jogo. Aparece quando o jogo salvar (ao dormir, passar o dia ou sair da reserva).</p>`;
   const hora = new Date(c.lido_em * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -1932,16 +1941,16 @@ function censoHtml(c, x) {
   const hist = {};
   ((x || {}).historico || []).forEach(h => { hist[h.especie] = h.pontos; });
   const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="lendários">${e.lendarios}★</b>` : ""}</td>
-      <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td><td>${e.jovem} · ${e.adulto} · ${e.velho}</td>
+      <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td>${idadesCenso(e)}
       <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small> ${e.delta_pot != null ? deltaPct(e.delta_pot) : ""}</td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
   const al = c.alertas || [];
   const alHtml = al.length ? `<div class="mj-alerta-censo"><b>Alertas do censo</b><ul>${al.map(a => `<li>${esc(a.texto)}</li>`).join("")}</ul>
       <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
   return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${alHtml}
-    <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovem · adulto · velho</th>
+    <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários. A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
-      Aves e bichos pequenos que o jogo cria na hora não entram. A idade é comparada dentro de cada espécie. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
+      Aves e bichos pequenos que o jogo cria na hora não entram. Idade pelas classes do jogo (jovens = filhotes e jovens; adultos = adulto jovem, adulto e adulto maduro); passe o mouse na coluna para ver as 6 classes. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
 }
 
 function manejoBandosHtml(d) {

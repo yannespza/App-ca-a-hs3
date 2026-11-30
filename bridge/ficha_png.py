@@ -104,12 +104,9 @@ def _metros(n):
     return f"{n / 1000:.2f}".replace(".", ",") + " km" if n >= 1000 else f"{round(n)} m"
 
 
-def _idade(dias):
-    if not dias and dias != 0:
-        return "–"
-    anos = dias / 365
-    milhar = f"{dias:,}".replace(",", ".")
-    return f"{anos:.1f}".replace(".", ",") + f" anos ({milhar} dias)" if anos >= 1 else f"{milhar} dias"
+def _idade(a):
+    """Classe de idade do jogo (o app calcula e manda em idade_classe)."""
+    return a.get("idade_classe") or "idade ?"
 
 
 def _direcao(g):
@@ -163,7 +160,7 @@ def desenhar(a, pasta_web):
         nome = a.get("especie_nome") or a.get("grupo_nome") or "Animal"
         grupo = (a.get("grupo_nome") or "") + (" · Lendário" if a.get("lendario") else "")
         linhas_nome = _quebrar(d, nome, rye, tl)
-        sub = f"{a.get('sexo_nome') or '?'} · {_idade(a.get('idade_dias'))}"
+        sub = f"{a.get('sexo_nome') or '?'} · {_idade(a)}"
         linhas_sub = _quebrar(d, sub, corpo(14), tl)
         alt_txt = _s(17.4) + _s(21) * len(linhas_nome) + _s(20.3) * len(linhas_sub)
         alt_cab = max(sil_l, alt_txt)
