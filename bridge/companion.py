@@ -697,6 +697,18 @@ class Companion:
                 self._licencas_todas = {}
             self.novo_jogo_suspeito = False
             salvar_json(DADOS_PATH, self.dados)
+            # o que vinha do save antigo: névoa do mapa e pontos descobertos (o mod refaz) e o censo (relido já)
+            nivel_atual = self.nivel()
+            for arq in os.listdir(self.cfg.get("pasta_mod") or BASE_DIR):
+                if re.fullmatch(r"(nevoa_.+\.bin|pois_.+\.json)", arq):
+                    try:
+                        os.remove(self.caminho(arq))
+                    except OSError:
+                        pass
+            self._pop_chave = None
+            self._pop_visto = 0
+        if nivel_atual and self.em_reserva():
+            self.enviar_comando(["nevoa"])
         self.manter_ofertas()
         return {"ok": True, "copia": os.path.basename(copia)}
 
@@ -1740,6 +1752,15 @@ class Companion:
         """Compara o save novo com o anterior: mortes (abate ou natural), animais novos e a foto do dia."""
         reg = self.dados.setdefault("censo", {})
         dia = self.dados.get("dia_jogo", 0)
+        # save novo (outro jogo): quase nenhum animal em comum com o censo anterior. Não registra nada
+        # (viraria uma "mortandade" com alertas, defesos e multas) e avisa para começar do zero no app.
+        for res, pop in r.items():
+            velho = set((reg.get(res) or {}).get("ultimo") or {})
+            novo = {str(i) for i in pop["animais"]}
+            if len(velho) > 50 and len(novo) > 50 and len(velho & novo) < 0.3 * min(len(velho), len(novo)):
+                self.novo_jogo_suspeito = True
+                print(f"censo {res}: outro save (só {len(velho & novo)} animais em comum); censo pausado até começar do zero")
+                return
         for res, pop in r.items():
             ids = {a.get("id") for a in self.dados.get("abates") or [] if a.get("reserva") in (None, res)}
             ev = censo.registrar(reg, res, pop, dia, ids)

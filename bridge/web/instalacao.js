@@ -139,14 +139,14 @@ async function instZerar() {
   atualizar();
 }
 
-// aviso quando o jogo parece ter começado do zero (reputação despencou)
+// aviso quando o jogo parece ter começado do zero (reputação despencou ou o censo não bate com o save anterior)
 function avisoJogoNovo(sim) {
   const el = document.querySelector(".jogo-novo");
   if (!sim || sessionStorage.getItem("hs3_jogo_novo_nao")) { el?.remove(); return; }
   if (el) return;
   const d = document.createElement("div");
   d.className = "jogo-novo";
-  d.innerHTML = `<span>Parece que você começou um <b>jogo novo</b>. Quer zerar os contratos e a patente do app também?</span>
+  d.innerHTML = `<span>Parece que você começou um <b>jogo novo</b>. Zerar o app também? Contratos, patente, censo, barracas e névoa do mapa recomeçam (uma cópia do histórico fica guardada). Enquanto não zerar, o censo fica parado.</span>
     <button class="kit-btn" onclick="instZerar()">Zerar o app</button>
     <button class="kit-btn sec" onclick="sessionStorage.setItem('hs3_jogo_novo_nao','1');this.parentElement.remove()">Não</button>`;
   document.body.appendChild(d);

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-11-30h",
+  "titulo": "Pronto para um jogo novo",
+  "itens": [
+   "Quando você começa um save novo, o app percebe sozinho (pela reputação e pelo censo da reserva, que deixa de bater) e pergunta se quer zerar.",
+   "Enquanto não zerar, o censo fica parado: os animais do jogo novo não contam como mortes do antigo (sem alertas, defesos ou multas falsas).",
+   "Zerar agora também limpa a névoa do mapa e os pontos descobertos do jogo antigo e relê o censo na hora. Uma cópia do histórico fica guardada."
+  ]
+ },
+ {
   "id": "2026-11-30g",
   "titulo": "Ficha no jogo mais firme",
   "itens": [
