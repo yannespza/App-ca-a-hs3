@@ -1,6 +1,8 @@
 -- Teste visual da barraca 3D: na tela de camuflagem colocada no chão (Esconderijos portáteis), troca a malha pela
--- barraca do acampamento, com metade do tamanho e pintada de verde. Muda só o objeto que está no mundo agora:
+-- barraca do acampamento, com metade do tamanho e lona verde. Muda só o objeto que está no mundo agora:
 -- recolher a tela (E) ou recarregar o jogo desfaz. Resultado em dev\barraca3d_teste.txt.
+-- A sonda (01/12) mostrou: a lona da barraca não tem parâmetro de cor; a cor vem da textura "BC" do material 0
+-- (MI_CanvasWallTent_01, MM_Cloth). Então a lona verde é uma textura nossa (icones\barraca_lona_verde.png).
 local DIR = "ue4ss\\Mods\\HS3Discovery\\"
 pcall(function() local d = debug.getinfo(1, "S").source:match("^@(.*\\)dev\\"); if d then DIR = d end end)
 local OUT = DIR .. "dev\\barraca3d_teste.txt"
@@ -11,7 +13,6 @@ local function nome(o) local s = "?"; pcall(function() s = o:GetFullName() end);
 
 local LETRA = "a"          -- a, b ou c: qual das barracas do acampamento usar
 local ESCALA = 0.5
-local VERDE = { R = 0.10, G = 0.28, B = 0.08, A = 1.0 }
 
 local caminho = "/HS3Core/Structures/CanvasWallTent/SM_CanvasWallTent_" .. LETRA .. ".SM_CanvasWallTent_" .. LETRA
 local tenda = nil
@@ -21,42 +22,61 @@ if not ok(tenda) then pcall(function() tenda = StaticFindObject(caminho) end) en
 if not ok(tenda) then log("a malha da barraca não carregou"); return "sem malha" end
 log("malha: " .. nome(tenda))
 
+local lona = nil
+pcall(function()
+    local pc = FindFirstOf("HS3PlayerController")
+    local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+    lona = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\barraca_lona_verde.png")
+end)
+log("lona verde: " .. (ok(lona) and nome(lona) or "não carregou"))
+
+local CLS_SM = StaticFindObject("/Script/Engine.StaticMeshComponent")
+local function malhasDo(ator)
+    local l = {}
+    pcall(function()
+        local r = {}
+        ator:K2_GetComponentsByClass(CLS_SM, r)
+        for _, c in ipairs(r) do l[#l + 1] = c:get() end
+    end)
+    if #l == 0 then   -- plano B: procura pelos componentes do mundo cujo dono é este ator
+        pcall(function()
+            for _, c in ipairs(FindAllOf("StaticMeshComponent") or {}) do
+                if c:GetOwner():GetFullName() == ator:GetFullName() then l[#l + 1] = c end
+            end
+        end)
+    end
+    return l
+end
+
 local telas = FindAllOf("B_DeployableBlind_C") or {}
 if #telas == 0 then log("nenhuma tela de camuflagem no chão: coloque uma perto de você e rode de novo"); return "sem tela" end
 local feitas = 0
 for _, a in ipairs(telas) do
-    local bm = nil
-    pcall(function() bm = a.BlindMesh end)
-    if ok(bm) then
-        log("tela " .. nome(a))
-        local okM, eM = pcall(function()
-            local s = bm.RelativeScale3D
-            bm:SetStaticMesh(tenda)
-            bm:SetRelativeScale3D({ X = s.X * ESCALA, Y = s.Y * ESCALA, Z = s.Z * ESCALA })
-        end)
-        log("  malha trocada: " .. (okM and "OK" or tostring(eM)))
-        -- pinta: cria uma cópia de cada material só para esta barraca e muda os parâmetros de cor que existirem
-        local n = 0
-        pcall(function() n = tenda.StaticMaterials:GetArrayNum() end)
-        for i = 0, n - 1 do
-            local okP, eP = pcall(function()
-                local mid = bm:CreateDynamicMaterialInstance(i, nil, FName("None"))
-                if not ok(mid) then error("sem cópia do material") end
-                local nomes, ids, pintou = {}, {}, {}
-                mid:GetAllVectorParameterInfo(nomes, ids)
-                for _, inf in ipairs(nomes) do
-                    local pn = inf:get().Name:ToString()
-                    local low = pn:lower()
-                    if low:find("color") or low:find("colour") or low:find("tint") or low:find("albedo") or low:find("base") or low:find("diffuse") then
-                        mid:SetVectorParameterValue(FName(pn), VERDE)
-                        pintou[#pintou + 1] = pn
-                    end
-                end
-                log("  material " .. i .. ": " .. nome(mid) .. " | pintado: " .. (#pintou > 0 and table.concat(pintou, ", ") or "nenhum parâmetro de cor"))
+    log("tela " .. nome(a))
+    local ms = malhasDo(a)
+    log("  componentes de malha: " .. #ms)
+    for _, bm in ipairs(ms) do
+        local atual = "?"
+        pcall(function() atual = nome(bm.StaticMesh) end)
+        log("   - " .. nome(bm) .. " | " .. atual)
+        if atual:find("CamouflageWall") then
+            local okM, eM = pcall(function()
+                local s = bm.RelativeScale3D
+                bm:SetStaticMesh(tenda)
+                bm:SetRelativeScale3D({ X = s.X * ESCALA, Y = s.Y * ESCALA, Z = s.Z * ESCALA })
             end)
-            if not okP then log("  material " .. i .. ": " .. tostring(eP)) end
+            log("     malha trocada: " .. (okM and "OK" or tostring(eM)))
+            if ok(lona) then
+                local okP, eP = pcall(function()
+                    local mid = bm:CreateDynamicMaterialInstance(0, nil, FName("None"))
+                    if not ok(mid) then error("sem cópia do material") end
+                    mid:SetTextureParameterValue(FName("BC"), lona)
+                    mid:SetScalarParameterValue(FName("Detail Base Color Amount"), 0.05)
+                end)
+                log("     lona pintada: " .. (okP and "OK" or tostring(eP)))
+            end
+            feitas = feitas + 1
         end
-        feitas = feitas + 1
     end
 end
 log("telas trocadas: " .. feitas)
