@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-01c",
+  "titulo": "Cards de som e de indício no jogo",
+  "itens": [
+   "Os avisos do jogo de som dos animais (comunicação social, alarme leve, chamado de alarme) viram cards do app: escuros, no estilo do jogo, com um ícone colorido de verde a vermelho conforme o susto, a distância, o que o som quer dizer e o que fazer.",
+   "Os avisos de indício descoberto (áreas de bebida, alimentação, descanso e circulação) também: azul, verde, roxo e marrom, com quantas zonas daquele tipo da espécie você já achou, quantos animais da espécie você marcou por perto e uma dica.",
+   "Se a ficha de um animal aparecer, ela tem prioridade. Se o app demorar a responder, o aviso do jogo volta sozinho.",
+   "Dá para desligar em Ajustes > Ficha do app dentro do jogo. Com o jogo fechado, clique em \"Reinstalar / atualizar o mod\" para valer."
+  ]
+ },
+ {
   "id": "2026-12-01b",
   "titulo": "GPS: rota de carro até o pino",
   "itens": [

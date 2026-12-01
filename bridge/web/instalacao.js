@@ -40,7 +40,10 @@ function desenharInstalacao() {
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
       Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label></div></div>`;
+      <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label>
+      <p>Os avisos de som dos animais (comunicação social, alarme leve, chamado de alarme) e de indício descoberto (áreas de bebida, alimentação, descanso e circulação)
+      também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.</p>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'cards_situacao', valor: this.checked })"><span>Usar os cards de som e de indício do app no jogo</span></label></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
