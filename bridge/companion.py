@@ -124,6 +124,7 @@ CONFIG_PADRAO = {
     "pin": "",                # criado sozinho na primeira vez
     "versao_config": 3,
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
+    "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
@@ -2321,10 +2322,11 @@ class Companion:
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto"):
+        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
+                     "cards_situacao"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
-            if chave == "card_no_jogo":
+            if chave in ("card_no_jogo", "cards_situacao"):
                 self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
@@ -2420,10 +2422,15 @@ class Companion:
         return (os.name == "nt" and self.cfg.get("card_no_jogo", True) is True and bool(self.cfg.get("pasta_mod"))
                 and not ({"card", "binoculo"} & ruins))
 
+    def situacoes_ligadas(self):
+        ruins = compat.ruins(self.dados.get("compat"))
+        return (os.name == "nt" and self.cfg.get("cards_situacao", True) is True and bool(self.cfg.get("pasta_mod"))
+                and not ({"card", "situacoes"} & ruins))
+
     def escrever_flag_card(self):
         try:
             with open(self.caminho("card_jogo.txt"), "w", encoding="utf-8") as f:
-                f.write("1" if self.card_no_jogo_ligado() else "0")
+                f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-"))
         except OSError:
             pass
 
@@ -2457,6 +2464,127 @@ class Companion:
                 self.desenhar_ficha(c[0], ped)
             except Exception as e:
                 print("pedido da ficha:", e)
+
+    # Cards de situação (01/12): o mod acha no jogo o aviso de som ("Alarme leve") ou de indício ("Área de bebida"),
+    # esconde só aquele aviso e pede em cards\\sit_pedido.txt: seq, categoria (som|zona), tipo (texto do jogo),
+    # espécie (nome do jogo) e distância (texto do jogo). O app desenha (situacao_png.py) e responde em sit_pronto.txt.
+    def vigiar_pedidos_situacao(self):
+        visto = None
+        while True:
+            time.sleep(0.06)
+            try:
+                if not self.situacoes_ligadas():
+                    time.sleep(1)
+                    continue
+                arq = os.path.join(self.caminho("cards"), "sit_pedido.txt")
+                try:
+                    mt = os.path.getmtime(arq)
+                except OSError:
+                    continue
+                if mt == visto:
+                    continue
+                visto = mt
+                with open(arq, encoding="utf-8", errors="replace") as f:
+                    c = (f.read().split("\t") + [""] * 5)[:5]
+                if not re.fullmatch(r"\d+", c[0]) or c[1] not in ("som", "zona"):
+                    continue
+                self.desenhar_situacao(c[0], c[1], c[2].strip(), c[3].strip(), c[4].strip())
+            except Exception as e:
+                print("pedido de situação:", e)
+
+    ZONA_TIPO = {"bebida": "Drinking", "alimenta": "Eating", "descanso": "Sleeping", "repouso": "Sleeping",
+                 "dormi": "Sleeping", "circula": "Roaming", "passagem": "Roaming"}
+    ZONA_NOME = {"Drinking": ("bebida", "Espere por perto, contra o vento: eles voltam para beber."),
+                 "Eating": ("alimentação", "Bom lugar para esperar escondido no fim da tarde."),
+                 "Sleeping": ("descanso", "Chegue devagar: animal deitado ouve longe."),
+                 "Roaming": ("circulação", "Caminho de passagem: fique de lado, não no meio dele.")}
+    SOM = [("social", ("comunica", "social", "contato"), "animais tranquilos, se comunicando", "aproxime-se devagar"),
+           ("alarme", ("chamado de alarme", "fuga", "pânico"), "te notaram e vão fugir", "pare e espere uns minutos"),
+           ("leve", ("alarme leve", "alerta", "alarme"), "algo chamou a atenção deles", "fique parado e abaixado"),
+           ("acasalamento", ("acasala", "cio", "berro", "brama"), "macho chamando no cio", "chegue pelo lado do vento")]
+
+    def especie_por_nome(self, nome):
+        """Nome do jogo ("Urso-negro") -> tag da espécie, de preferência uma que vive na reserva atual."""
+        if not nome:
+            return None
+        n = nome.strip().lower()
+        if not TITULOS_JOGO:
+            for a in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("animais", []):
+                t, titulo = a.get("tag"), (a.get("titulo") or "").strip()
+                if t and titulo and not t.endswith(".Hub"):
+                    TITULOS_JOGO[t] = titulo
+        da_reserva = {z.get("especie") for z in self.zonas()}
+        animais = (self.pop_aqui() or {}).get("animais") or []
+        for x in (animais.values() if isinstance(animais, dict) else animais):
+            if isinstance(x, dict):
+                da_reserva.add(x.get("especie"))
+        cand = [t for t in da_reserva if t and (nome_especie(t) or "").lower() == n]
+        if not cand:
+            cand = [t for t, v in TITULOS_JOGO.items() if (v or "").lower() == n]
+        return sorted(cand, key=len)[0] if cand else None
+
+    def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt):
+        t = tipo_txt.lower()
+        esp = self.especie_por_nome(especie_txt)
+        grupo, _ = grupo_de(esp or especie_txt)
+        s = {"categoria": categoria, "titulo": tipo_txt or ("Som de animal" if categoria == "som" else "Indício"),
+             "especie_nome": especie_txt or nome_especie(esp) or "", "silhueta": (grupo, esp), "linhas": []}
+        if categoria == "zona":
+            chave = next((v for k, v in self.ZONA_TIPO.items() if k in t), None)
+            s["tipo"] = chave or "zona"
+            if chave and esp:
+                zs = [z for z in self.zonas() if z.get("tipo") == chave and z.get("especie") == esp]
+                if zs:
+                    achadas = sum(1 for z in zs if z.get("descoberta"))
+                    s["linhas"].append((f"Zonas de {self.ZONA_NOME[chave][0]} da espécie", f"{achadas} de {len(zs)} achadas"))
+            if esp:
+                pos = (self.estado or {}).get("pos")
+                perto = [m for m in (self.dados.get("marcados") or {}).values()
+                         if m.get("especie") == esp and (distancia_m(pos, m.get("pos")) or 1e9) <= 600]
+                s["linhas"].append(("Marcados da espécie por perto", f"{len(perto)} até 600 m" if perto else "nenhum ainda"))
+            if chave:
+                s["linhas"].append(("Dica", self.ZONA_NOME[chave][1]))
+        else:
+            som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
+            s["tipo"] = som[0] if som else "som"
+            if dist_txt:
+                s["linhas"].append(("Distância", dist_txt))
+            if som:
+                s["linhas"].append(("O que é", som[2]))
+                s["linhas"].append(("Faça", som[3]))
+        return s
+
+    def desenhar_situacao(self, seq, categoria, tipo_txt, especie_txt, dist_txt):
+        import situacao_png
+        t0 = time.time()
+        pegou = self.lock.acquire(timeout=0.25)
+        try:
+            s = self.dados_situacao(categoria, tipo_txt, especie_txt, dist_txt)
+        finally:
+            if pegou:
+                self.lock.release()
+        img = situacao_png.desenhar(s, WEB_DIR)
+        pasta = self.caminho("cards")
+        os.makedirs(pasta, exist_ok=True)
+        nome = f"sit_{seq}.png"
+        img.save(os.path.join(pasta, nome))
+        tmp = os.path.join(pasta, "sit_pronto.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"{seq}\t{nome}")
+        for _ in range(20):
+            try:
+                os.replace(tmp, os.path.join(pasta, "sit_pronto.txt"))
+                break
+            except PermissionError:
+                time.sleep(0.02)
+        print(f"card de situação {seq} ({tipo_txt}) pronto em {time.time() - t0:.2f} s")
+        try:
+            velhas = sorted((e for e in os.scandir(pasta) if e.name.startswith("sit_") and e.name.endswith(".png")),
+                            key=lambda e: e.stat().st_mtime)
+            for e in velhas[:-6]:
+                os.remove(e.path)
+        except OSError:
+            pass
 
     def pedir_card(self, id_):
         """Evento 'marcado' (chega ~1 s depois, já com o peso): redesenha a ficha se ela ainda está na tela do jogo."""
@@ -3621,6 +3749,10 @@ class Companion:
                     os.makedirs(self.caminho("cards"), exist_ok=True)
                     self._vigia_card = threading.Thread(target=self.vigiar_pedidos_card, daemon=True)
                     self._vigia_card.start()
+                if self.situacoes_ligadas() and not getattr(self, "_vigia_sit", None):
+                    os.makedirs(self.caminho("cards"), exist_ok=True)
+                    self._vigia_sit = threading.Thread(target=self.vigiar_pedidos_situacao, daemon=True)
+                    self._vigia_sit.start()
             self.revisar_contratos()
             if self.em_reserva():
                 if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):
@@ -3803,6 +3935,7 @@ class Companion:
                 "aviso_teleporte": self.aviso_teleporte,
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
+                           "cards_situacao": self.cfg.get("cards_situacao", True),
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),

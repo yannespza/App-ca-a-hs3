@@ -396,7 +396,7 @@ local function tryHookSpotted()
     -- só instala se estiver ligada no app (card_jogo.txt = "1"); desligada, o card do jogo nem é tocado
     local fc = io.open(DIR .. "card_jogo.txt", "rb")
     local cardLigado = false
-    if fc then cardLigado = (fc:read("*a") or ""):find("1") ~= nil; fc:close() end
+    if fc then local v = fc:read("*a") or ""; cardLigado = v:find("1") ~= nil or v:find("s") ~= nil; fc:close() end
     if ok and cardLigado then
         pcall(function()
             local ch = loadfile(DIR .. "Scripts\\card.lua")

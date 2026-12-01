@@ -46,16 +46,17 @@ local function zonaOcupada()
 end
 
 -- a nossa imagem no HUD do jogo (criada uma vez)
-local function imagemHud()
+local function imagemHud(nomeImg)
+    nomeImg = nomeImg or "HS3CardHud"
     local hud = FindFirstOf("W_HS3DefaultHUDLayout_C"); if not ok(hud) then return nil end
     local tree = hud.WidgetTree; if not ok(tree) then return nil end
     local raiz = tree.RootWidget; if not ok(raiz) then return nil end
     local n = raiz:GetChildrenCount()
     for k = 0, n - 1 do
         local c = raiz:GetChildAt(k)
-        if ok(c) and c:GetFName():ToString():find("HS3CardHud") then return c end
+        if ok(c) and c:GetFName():ToString():find(nomeImg, 1, true) then return c end
     end
-    local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), tree, FName("HS3CardHud"))
+    local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), tree, FName(nomeImg))
     if not ok(img) then return nil end
     img:SetVisibility(RECOLHIDO)
     local slot = raiz:AddChildToOverlay(img)
@@ -66,12 +67,12 @@ local function imagemHud()
     return img
 end
 
-local function esconderFicha()
-    local img = imagemHud(); if ok(img) then img:SetVisibility(RECOLHIDO) end
+local function esconderFicha(nomeImg)
+    local img = imagemHud(nomeImg); if ok(img) then img:SetVisibility(RECOLHIDO) end
 end
 
-local function pintar(arquivo)
-    local img = imagemHud(); if not ok(img) then return false end
+local function pintar(arquivo, nomeImg)
+    local img = imagemHud(nomeImg); if not ok(img) then return false end
     local pc = FindFirstOf("HS3PlayerController"); if not ok(pc) then return false end
     local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"); if not ok(krl) then return false end
     local tex = krl:ImportFileAsTexture2D(pc, arquivo); if not ok(tex) then return false end
@@ -137,11 +138,128 @@ function C.passo(DIR)
     end
 end
 
+-- ===== Cards de situação (01/12): som dos animais e indício descoberto ==================================
+-- Sem gancho: a cada volta do laço olhamos os avisos que o jogo pôs na área de avisos (lista de objetos, sem
+-- structs). Aviso de som ou de indício: some na hora (só ele: SetRenderOpacity 0), lemos os textos que o próprio
+-- jogo escreveu nele e pedimos o nosso card ao app (cards\sit_pedido.txt). Nada de guardar objeto do jogo no Lua
+-- entre uma volta e outra: só o nome do aviso.
+local SIT_CLASSES = { { "W_AnimalVocalizationNotification_C", "som" }, { "B_HS3TraceDiscoveryNotification_C", "zona" } }
+local S = { vistos = {}, fila = {}, atual = nil, seq = 0, ligado = false, lidoEm = -99, limpoEm = 0 }
+C.sit = S
+local TEMPO_SIT, ESPERA_SIT = 6, 2.5
+
+local function sitLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("s") ~= nil end
+
+local function textoDe(w, campo)
+    local r = ""
+    pcall(function() local o = w[campo]; if o and o:IsValid() then r = o:GetText():ToString() end end)
+    return r or ""
+end
+
+local function categoria(nome)
+    for _, par in ipairs(SIT_CLASSES) do
+        if nome:find(par[1], 1, true) == 1 then return par[2] end
+    end
+end
+
+local function sitVarrer(agora)
+    -- FindFirstOf varre todos os objetos do jogo: 20 vezes por segundo pesaria. A área de avisos vive o jogo
+    -- inteiro no HUD; procuramos de novo a cada 3 s (ou se ela deixar de valer, ao trocar de reserva).
+    local z = S.zona
+    if not ok(z) or agora - (S.zonaEm or -99) > 3 then
+        z = FindFirstOf("B_NotificationZoneSingle_C"); S.zona = z; S.zonaEm = agora
+    end
+    if not ok(z) then return end
+    local n = 0
+    pcall(function() n = z.SpawnedNotificationWidgets:GetArrayNum() end)
+    if n == 0 then return end
+    z.SpawnedNotificationWidgets:ForEach(function(_, e)
+        local w = e:get()
+        if not ok(w) then return end
+        local nome = w:GetFName():ToString()
+        local cat = categoria(nome)
+        if not cat then return end
+        local reg = S.vistos[nome]
+        if reg and reg.estado == "feito" then return end
+        if reg and reg.estado == "devolver" then           -- o app não respondeu: o aviso do jogo volta
+            w:SetRenderOpacity(1.0); reg.estado = "feito"; return
+        end
+        if not reg then
+            reg = { estado = "lendo", t0 = agora }
+            S.vistos[nome] = reg
+            w:SetRenderOpacity(0.0)
+        end
+        local tipo, esp, dist
+        if cat == "som" then
+            tipo, esp, dist = textoDe(w, "CallTypeText"), textoDe(w, "ActualAnimalType"), textoDe(w, "ActualDistance")
+        else
+            tipo, esp, dist = textoDe(w, "TraceType"), textoDe(w, "AnimalType"), ""
+        end
+        if tipo ~= "" and esp ~= "" then
+            reg.estado = "feito"
+            local a = S.atual
+            if a and a.tipo == tipo and a.esp == esp then return end     -- o mesmo som repetido: um card basta
+            for _, f in ipairs(S.fila) do if f.tipo == tipo and f.esp == esp then return end end
+            if #S.fila >= 2 then table.remove(S.fila, 1) end
+            S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, nome = nome }
+        elseif agora - reg.t0 > 1 then
+            reg.estado = "feito"; w:SetRenderOpacity(1.0)            -- sem texto: deixa o do jogo
+        end
+    end)
+end
+
+local function sitPedir(DIR, a)
+    local limpo = function(v) return (tostring(v or ""):gsub("[\t\r\n]", " ")) end
+    local linha = table.concat({ tostring(a.seq), a.cat, limpo(a.tipo), limpo(a.esp), limpo(a.dist) }, "\t")
+    local f = io.open(DIR .. "cards\\sit_pedido.tmp", "wb")
+    if f then
+        f:write(linha); f:close()
+        os.remove(DIR .. "cards\\sit_pedido.txt"); os.rename(DIR .. "cards\\sit_pedido.tmp", DIR .. "cards\\sit_pedido.txt")
+    end
+end
+
+local function sitPasso(DIR, agora)
+    if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR) end
+    if not S.ligado then return end
+    if agora - S.limpoEm > 60 then        -- esquece os avisos antigos
+        S.limpoEm = agora
+        for k, v in pairs(S.vistos) do if agora - v.t0 > 60 then S.vistos[k] = nil end end
+    end
+    sitVarrer(agora)
+    local a = S.atual
+    if a then
+        if C.pend then                    -- a ficha do animal tem prioridade: o card de situação sai
+            esconderFicha("HS3SitHud"); S.atual = nil; return
+        end
+        if not a.pedido then sitPedir(DIR, a); a.pedido = true; a.t0 = agora end
+        if not a.desde then
+            local pr = ler(DIR .. "cards\\sit_pronto.txt")
+            local sq, arq = (pr or ""):match("^(%d+)\t(.+)$")
+            if sq == tostring(a.seq) and existe(DIR .. "cards\\" .. arq) and pintar(DIR .. "cards\\" .. arq, "HS3SitHud") then
+                a.desde = agora
+            elseif agora - a.t0 > ESPERA_SIT then
+                S.vistos[a.nome] = { estado = "devolver", t0 = agora }; S.atual = nil
+            end
+        elseif agora - a.desde > TEMPO_SIT then
+            esconderFicha("HS3SitHud"); S.atual = nil
+        end
+        return
+    end
+    if C.pend then return end
+    local prox = table.remove(S.fila, 1)
+    if prox then S.seq = S.seq + 1; prox.seq = S.seq; S.atual = prox end
+end
+
 function M.instalar(ctx)
     if C.instalado then return true end
     -- roda na linha do jogo (ver loopJogo no main.lua): nada de linha paralela mexendo no Lua
     local function passo()
         C.voltas = (C.voltas or 0) + 1
+        local okS, eS = pcall(sitPasso, ctx.DIR, C.voltas * 0.05)
+        if not okS then
+            S.atual = nil
+            if ctx.log and not S.erroLogado then S.erroLogado = true; ctx.log("card de situação: " .. tostring(eS)) end
+        end
         if not C.pend then return end
         local okP, e = pcall(C.passo, ctx.DIR)
         if not okP then
