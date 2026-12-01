@@ -12,8 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 import ficha_png
 
-K = 2.1                    # tamanho no jogo: ~1060 px de largura (o jogo mostra a imagem pixel por pixel; em 4K 1.0 ficou pequeno)
-LARG = 560
+K = 2.1                    # tamanho no jogo: ~1260 px de largura (o jogo mostra a imagem pixel por pixel; em 4K 1.0 ficou pequeno)
+LARG = 600
 
 # chave -> (ícone, cor)
 TIPOS = {
@@ -46,7 +46,7 @@ def _s(v):
 
 def _icone(d, tipo, cx, cy, r, cor, fundo):
     cx, cy, r = _s(cx), _s(cy), _s(r)
-    w = max(2, round(r / 7))
+    w = max(2, round(r / 6))
     if tipo == "agua":
         d.ellipse((cx - r * .62, cy - r * .35, cx + r * .62, cy + r * .85), fill=cor)
         d.polygon([(cx, cy - r * .95), (cx - r * .58, cy + r * .1), (cx + r * .58, cy + r * .1)], fill=cor)
@@ -111,36 +111,36 @@ def desenhar(s, pasta_web):
     icone, cor = TIPOS.get(s.get("tipo"), TIPOS["som" if s.get("categoria") == "som" else "zona"])
     icone, cor = s.get("icone") or icone, tuple(s.get("cor") or cor)
     linhas = [(a, b) for a, b in (s.get("linhas") or []) if b not in (None, "")][:4]
-    H = 58 + 30 * max(2, len(linhas)) + 6
+    PASSO = 40
+    TOPO = 90                # título + nome do animal em linha própria, em destaque
+    H = max(184, TOPO + PASSO * len(linhas) + 10)
     W = LARG
     im = Image.new("RGBA", (_s(W), _s(H)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, 228))
-    d.rectangle((0, 0, _s(6), _s(H)), fill=cor + (255,))
-    # medalhão com o ícone da situação e a silhueta do animal embaixo
-    d.ellipse((_s(22), _s(16), _s(104), _s(98)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2))
-    _icone(d, icone, 63, 57, 26, (255, 255, 255, 255), cor + (255,))
+    d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, 232))
+    d.rectangle((0, 0, _s(7), _s(H)), fill=cor + (255,))
+    # medalhão grande com o ícone da situação e a silhueta do animal embaixo
+    d.ellipse((_s(22), _s(16), _s(126), _s(120)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
+    _icone(d, icone, 74, 68, 34, (255, 255, 255, 255), cor + (255,))
     grupo, esp = s.get("silhueta") or (None, None)
-    sl = _silhueta(pasta_web, grupo, esp, 26, (210, 200, 170))
-    if sl is not None and H >= 130:
-        im.alpha_composite(sl, (_s(63) - sl.width // 2, _s(106)))
-    x, dir_ = 122, W - 16
-    f_tit = _f(pasta_web, "oswald-latin-700-normal", 21)
-    f_esp = _f(pasta_web, "oswald-latin-500-normal", 14)
+    sl = _silhueta(pasta_web, grupo, esp, 42, (226, 214, 180))
+    if sl is not None:
+        im.alpha_composite(sl, (_s(74) - sl.width // 2, _s(130)))
+    x, dir_ = 146, W - 18
+    f_tit = _f(pasta_web, "oswald-latin-700-normal", 25)
+    f_esp = _f(pasta_web, "oswald-latin-700-normal", 23)
     tit = (s.get("titulo") or "").upper()
-    d.text((_s(x), _s(10)), tit, font=f_tit, fill=(236, 228, 200))
-    larg_tit = d.textlength(tit, font=f_tit)
-    esp_txt = _cortar(d, s.get("especie_nome") or "", f_esp, _s(dir_ - x) - larg_tit - _s(14))
-    cor_esp = cor if sum(cor) > 330 else (200, 190, 150)
-    d.text((_s(dir_), _s(15)), esp_txt, font=f_esp, fill=cor_esp, anchor="ra")
-    d.line((_s(x), _s(44), _s(dir_), _s(44)), fill=cor + (255,), width=_s(2))
-    f_rot = _f(pasta_web, "roboto-slab-latin-400-normal", 13)
-    f_val = _f(pasta_web, "oswald-latin-500-normal", 14)
-    y = 52
+    d.text((_s(x), _s(6)), _cortar(d, tit, f_tit, _s(dir_ - x)), font=f_tit, fill=(246, 240, 216))
+    d.text((_s(x), _s(42)), _cortar(d, s.get("especie_nome") or "", f_esp, _s(dir_ - x)), font=f_esp, fill=(236, 204, 110))
+    d.line((_s(x), _s(TOPO - 6), _s(dir_), _s(TOPO - 6)), fill=cor + (255,), width=_s(2.5))
+    f_rot = _f(pasta_web, "roboto-slab-latin-400-normal", 16)
+    f_val = _f(pasta_web, "oswald-latin-700-normal", 21)
+    y = TOPO - 2
     for rot, val in linhas:
-        d.text((_s(x), _s(y)), rot, font=f_rot, fill=(180, 172, 140))
+        meio = _s(y + PASSO / 2 - 2)
+        d.text((_s(x), meio), rot, font=f_rot, fill=(190, 182, 150), anchor="lm")
         larg_rot = d.textlength(rot, font=f_rot)
-        d.text((_s(dir_), _s(y)), _cortar(d, str(val), f_val, _s(dir_ - x) - larg_rot - _s(12)),
-               font=f_val, fill=(240, 234, 214), anchor="ra")
-        y += 30
+        d.text((_s(dir_), meio), _cortar(d, str(val), f_val, _s(dir_ - x) - larg_rot - _s(14)),
+               font=f_val, fill=(250, 246, 230), anchor="rm")
+        y += PASSO
     return im
