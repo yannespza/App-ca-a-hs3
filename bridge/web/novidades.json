@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-01k",
+  "titulo": "Barraca de viagem de verdade no jogo",
+  "itens": [
+   "Os Esconderijos portáteis da loja do jogo viraram a Barraca de viagem: compra única, e a tela que você monta vira uma barraca de lona verde, com física.",
+   "Cada barraca montada aparece no mapa do jogo e no app, com viagem rápida (você chega a 10 m dela). Até 10 por reserva; a 11ª continua tela e o app avisa.",
+   "Para desmontar, recolha com E no jogo: ela volta para a mochila e some do mapa.",
+   "O botão Barraca do app agora só explica como montar. As barracas antigas do app ficam guardadas e voltam se você desligar em Ajustes > Usar a Barraca de viagem no jogo.",
+   "Precisa reinstalar o mod (Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01j",
   "titulo": "Viagem para a barraca: você chega a 10 m dela",
   "itens": [

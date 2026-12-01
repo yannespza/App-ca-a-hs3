@@ -381,6 +381,7 @@ let barracasTexto = "", barracasInfo = { preco: 300, max: 10, n: 0 };
 // a barraca é montada onde você está agora no jogo
 async function modoBarraca() {
   const n = barracasInfo.n;
+  if (barracasInfo.fisica) return perguntar(`A barraca agora é de verdade no jogo.\n\nCompre uma vez a Barraca de viagem na Loja do jogo (no lugar dos Esconderijos portáteis) e monte onde quiser. Ela aparece no mapa do jogo e aqui, com viagem rápida (você chega a 10 m dela).\n\nAté ${barracasInfo.max} por reserva (${n} montadas aqui). Para desmontar, recolha com E no jogo: ela volta para a mochila.`, "Ok");
   if (n >= barracasInfo.max) return perguntar(`Você já tem ${barracasInfo.max} barracas nesta reserva. Desmonte uma primeiro.`, "Ok");
   if (!await perguntar(`Montar uma barraca aqui, onde você está agora, por $${fmt(barracasInfo.preco)}?\n(${n} de ${barracasInfo.max} nesta reserva)\n\nDepois é só clicar nela no mapa e escolher "Ir até a barraca".`, "Montar")) return;
   const r = await post("/api/barraca", { acao: "comprar" }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
@@ -484,10 +485,10 @@ async function barraca(acao, id) {
   else if (acao === "ir") marcarSeguindo(true);
 }
 function desenharBarracas(d) {
-  barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 10, n: (d.barracas || []).length };
+  barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 10, n: (d.barracas || []).length, fisica: !!d.barraca_fisica };
   const cont = $("barraca-n");
   if (cont) cont.textContent = `${barracasInfo.n}/${barracasInfo.max}`;
-  const t = JSON.stringify(d.barracas || []);
+  const t = JSON.stringify(d.barracas || []) + barracasInfo.fisica;
   if (t === barracasTexto) return;
   barracasTexto = t;
   grupoBarracas.clearLayers();
@@ -497,7 +498,7 @@ function desenharBarracas(d) {
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(b.nome)}</b><br>
         <button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="barraca('ir','${esc(b.id)}')">🚶 Ir até a barraca</button><br>
         <button class="btn-papel" style="margin-top:6px" onclick="barraca('carro','${esc(b.id)}')" title="Traz o último carro que você usou, com o setup dele, para o lado da barraca">🚙 Trazer o carro para cá</button><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button></div>`)
+        ${barracasInfo.fisica ? `<small style="display:block;margin-top:6px">Para desmontar, recolha com E no jogo</small>` : `<button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button>`}</div>`)
       .addTo(grupoBarracas);
   }
 }

@@ -1029,6 +1029,7 @@ local ultimoNivel = nil
 local nivelBruto = false
 local nivelDesde = os.time()
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
+local barraca3dMod = nil    -- Scripts\\barraca3d.lua (tela de camuflagem vira barraca de viagem; liga pelo app)
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1080,6 +1081,21 @@ local function periodic()
             if barracasMod then
                 local okB, errB = pcall(barracasMod.sincronizar, { DIR = DIR, log = log, nivel = curto })
                 if not okB and ticks % 30 == 0 then log("barracas: " .. tostring(errB)) end
+            end
+        end
+    end
+    -- barraca de viagem (Scripts\barraca3d.lua): troca a malha da tela colocada; 10 s depois de o mapa trocar
+    if curto and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
+        local f = io.open(DIR .. "barraca3d.txt", "rb")
+        if f then
+            f:close()
+            if barraca3dMod == nil then
+                local chunk, e3 = loadfile(DIR .. "Scripts\\barraca3d.lua")
+                if chunk then barraca3dMod = chunk() else log("barraca3d.lua: " .. tostring(e3)); barraca3dMod = false end
+            end
+            if barraca3dMod then
+                local ok3, err3 = pcall(barraca3dMod.sincronizar, { DIR = DIR, log = log, nivel = curto })
+                if not ok3 and ticks % 30 == 0 then log("barraca3d: " .. tostring(err3)) end
             end
         end
     end
