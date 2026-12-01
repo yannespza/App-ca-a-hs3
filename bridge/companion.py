@@ -2462,6 +2462,22 @@ class Companion:
         return (os.name == "nt" and self.cfg.get("card_no_jogo", True) is True and bool(self.cfg.get("pasta_mod"))
                 and not ({"card", "binoculo"} & ruins))
 
+    def escrever_barracas_jogo(self):
+        """Barracas do app no mapa do jogo, com a viagem rápida do jogo (Scripts\\barracas.lua lê barracas_jogo.txt)."""
+        pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
+        if not pasta or not nivel:
+            return
+        bs = [b for b in self.barracas() if not b.get("pendente")] if self.em_reserva() else []
+        corpo = "".join(f"{b['id']}\t{b['x']:.1f}\t{b['y']:.1f}\t{b.get('z') or 0:.1f}\t{' '.join(str(b.get('nome') or 'Barraca').split())}\n"
+                        for b in bs)
+        versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
+        texto = f"#versao {versao} {nivel}\n{corpo}"
+        if texto == getattr(self, "_barracas_jogo", None):
+            return
+        with open(os.path.join(pasta, "barracas_jogo.txt"), "w", encoding="utf-8") as f:
+            f.write(texto)
+        self._barracas_jogo = texto
+
     def situacoes_ligadas(self):
         ruins = compat.ruins(self.dados.get("compat"))
         return (os.name == "nt" and self.cfg.get("cards_situacao", True) is True and bool(self.cfg.get("pasta_mod"))
@@ -3825,6 +3841,10 @@ class Companion:
                     self._vigia_sit = threading.Thread(target=self.vigiar_pedidos_situacao, daemon=True)
                     self._vigia_sit.start()
             self.revisar_contratos()
+            try:
+                self.escrever_barracas_jogo()
+            except Exception as e:
+                print("barracas no mapa do jogo:", e)
             if self.em_reserva():
                 if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):
                     mudou = True

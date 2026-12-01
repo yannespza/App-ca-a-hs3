@@ -1028,6 +1028,7 @@ end
 local ultimoNivel = nil
 local nivelBruto = false
 local nivelDesde = os.time()
+local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1064,6 +1065,21 @@ local function periodic()
             if chunk then
                 local okH, errH = pcall(function() chunk().sincronizar({ DIR = DIR, log = log }) end)
                 if not okH and ticks % 60 == 0 then log("hud: " .. tostring(errH)) end
+            end
+        end
+    end
+    -- barracas do app no mapa do jogo (Scripts\barracas.lua): só depois do carregamento, com o jogador no mundo
+    if curto and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
+        local f = io.open(DIR .. "barracas_jogo.txt", "rb")
+        if f then
+            f:close()
+            if not barracasMod then
+                local chunk, eB = loadfile(DIR .. "Scripts\\barracas.lua")
+                if chunk then barracasMod = chunk() else log("barracas.lua: " .. tostring(eB)); barracasMod = false end
+            end
+            if barracasMod then
+                local okB, errB = pcall(barracasMod.sincronizar, { DIR = DIR, log = log, nivel = curto })
+                if not okB and ticks % 30 == 0 then log("barracas: " .. tostring(errB)) end
             end
         end
     end

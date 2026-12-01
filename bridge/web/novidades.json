@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-01f",
+  "titulo": "Barracas do app no mapa do jogo",
+  "itens": [
+   "As barracas que você monta no app aparecem no mapa grande do jogo (e no GPS), com o mesmo desenho do app.",
+   "Clique na barraca no mapa do jogo para viajar até ela, como num acampamento do jogo.",
+   "Desmontou no app, some do mapa do jogo. Nada disso vai para o save: ao entrar na reserva o mod coloca de novo.",
+   "Com o jogo fechado, clique em Ajustes > \"Reinstalar / atualizar o mod\" para valer."
+  ]
+ },
+ {
   "id": "2026-12-01e",
   "titulo": "Earl: contratos no estilo dos agentes",
   "itens": [
