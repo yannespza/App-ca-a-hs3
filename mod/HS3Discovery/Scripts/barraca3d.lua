@@ -49,11 +49,25 @@ local CLS_SM = nil
 local function malhas(ator)
     local l = {}
     if not ok(CLS_SM) then CLS_SM = StaticFindObject("/Script/Engine.StaticMeshComponent") end
+    -- K2_GetComponentsByClass recebe só a classe e devolve a lista (com 2 parâmetros dá erro: visto em 01/12)
     pcall(function()
-        local r = {}
-        ator:K2_GetComponentsByClass(CLS_SM, r)
-        for _, c in ipairs(r) do l[#l + 1] = c:get() end
+        local r = ator:K2_GetComponentsByClass(CLS_SM)
+        if type(r) == "table" then
+            for _, c in ipairs(r) do local okg, v = pcall(function() return c:get() end); l[#l + 1] = (okg and v) or c end
+        else
+            r:ForEach(function(_, c) l[#l + 1] = c:get() end)
+        end
     end)
+    if #l == 0 then   -- plano B (o do teste de 01/12, que funcionou): componentes do mundo cujo dono é a tela
+        pcall(function()
+            local nomeAtor = ator:GetFullName()
+            for _, c in ipairs(FindAllOf("StaticMeshComponent") or {}) do
+                local dono = nil
+                pcall(function() dono = c:GetOwner():GetFullName() end)
+                if dono == nomeAtor then l[#l + 1] = c end
+            end
+        end)
+    end
     return l
 end
 
