@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-01b",
+  "titulo": "GPS: rota de carro até o pino",
+  "itens": [
+   "Marque um pino no mapa (no app ou no jogo) e o app desenha em verde o caminho mais curto de carro pelas estradas: as principais e as de terra.",
+   "Os trechos tracejados são a parte fora da estrada: de onde você está até a estrada mais perto e da estrada até o pino.",
+   "A rota se refaz sozinha enquanto você anda. Passe o mouse na linha verde para ver os quilômetros.",
+   "As estradas foram tiradas do próprio mapa do jogo (Colorado e Texas). Uma ou outra trilha de terra bem apagada no mapa pode ficar de fora."
+  ]
+ },
+ {
   "id": "2026-12-01a",
   "titulo": "Correção: jogo fechando ao marcar vários animais",
   "itens": [

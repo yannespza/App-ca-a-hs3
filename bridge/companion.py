@@ -47,6 +47,7 @@ import missoes
 import manejo
 import mapa
 import populacao
+import rotas
 import censo
 import relatos
 import compat
@@ -1542,6 +1543,26 @@ class Companion:
             z = (self.estado.get("pos") or {}).get("z", 0)
             self._pino({"x": float(x), "y": float(y), "z": z}, rotulo)
         return {"ok": True}
+
+    def rota_pino(self):
+        """GPS: rota de carro da sua posição até o pino, pelas estradas da reserva (bridge/rotas.py)."""
+        nivel = self.nivel()
+        pos = self.estado.get("pos") or {}
+        pj = self.estado.get("pino_jogo")
+        pino = pj if isinstance(pj, dict) and pj.get("x") else self.dados.get("pino_app")
+        if not (nivel and pino and pos.get("x") is not None):
+            return {"ok": False}
+        chave = (nivel, round(pos["x"] / 3000), round(pos["y"] / 3000), round(pino["x"] / 500), round(pino["y"] / 500))
+        if getattr(self, "_rota_cache", (None,))[0] == chave:
+            return self._rota_cache[1]
+        try:
+            r = rotas.rota(nivel, (pos["x"], pos["y"]), (pino["x"], pino["y"]))
+        except Exception as e:
+            print("rota:", e)
+            r = None
+        res = dict(r, ok=True) if r else {"ok": False, "sem_estradas": rotas.grafo(nivel) is None}
+        self._rota_cache = (chave, res)
+        return res
 
     def vigiar_pino(self):
         """Se o pino sumiu do jogo (tirado lá dentro), tira também do app."""
@@ -3989,6 +4010,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/pois":
             with APP.lock:
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
+        if caminho == "/api/rota":
+            return self.responder(200, APP.rota_pino())
         if caminho == "/api/zonas":
             with APP.lock:
                 return self.responder(200, APP.zonas())

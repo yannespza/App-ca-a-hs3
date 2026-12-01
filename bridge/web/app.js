@@ -292,6 +292,32 @@ function setaJogador(yaw) {
 }
 
 let pinoPendente = null;
+// GPS: rota de carro até o pino, em verde, pelas estradas (o app calcula; trechos fora da estrada tracejados)
+let rotaCamada = null, rotaBuscaEm = 0, rotaChave = "";
+async function desenharRota(pino, st) {
+  if (!pino || !st || !st.pos) {
+    if (rotaCamada) { mapa.removeLayer(rotaCamada); rotaCamada = null; rotaChave = ""; }
+    return;
+  }
+  if (Date.now() - rotaBuscaEm < 3000) return;
+  rotaBuscaEm = Date.now();
+  let r;
+  try { r = await (await fetch("/api/rota")).json(); } catch (e) { return; }
+  if (!r || !r.ok) { if (rotaCamada) { mapa.removeLayer(rotaCamada); rotaCamada = null; rotaChave = ""; } return; }
+  const chave = JSON.stringify([r.estrada[0], r.estrada[r.estrada.length - 1], r.estrada.length, r.ate_estrada[0]]);
+  if (chave === rotaChave) return;
+  rotaChave = chave;
+  if (rotaCamada) mapa.removeLayer(rotaCamada);
+  const ll = (p) => toLL({ x: p[0], y: p[1] });
+  const linha = r.estrada.map(ll);
+  const km = r.km_estrada >= 1 ? r.km_estrada.toFixed(1).replace(".", ",") + " km" : Math.round(r.km_estrada * 1000) + " m";
+  rotaCamada = L.layerGroup([
+    L.polyline(linha, { color: "#0b3d14", weight: 9, opacity: 0.75, interactive: false }),
+    L.polyline(linha, { color: "#38e05a", weight: 5, opacity: 0.95 }).bindTooltip(`Rota de carro: ${km} pela estrada` + (r.m_fora > 30 ? ` + ${r.m_fora} m fora dela` : ""), { sticky: true }),
+    L.polyline(r.ate_estrada.map(ll), { color: "#38e05a", weight: 3, opacity: 0.9, dashArray: "6 8", interactive: false }),
+    L.polyline(r.da_estrada.map(ll), { color: "#38e05a", weight: 3, opacity: 0.9, dashArray: "6 8", interactive: false }),
+  ]).addTo(mapa);
+}
 // animal clicado: no celular o ícone vai para a esquerda da tela, sobrando espaço para o cartão à direita
 // centraliza o animal com a ficha (que abre à direita do ícone) inteira à vista
 let pausaSeguirAte = 0;
@@ -608,6 +634,7 @@ function atualizarMarcadores(d) {
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
     marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}`);
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
+  desenharRota(pino, st);
   window._rastreados = d.rastreados || [];
   desenharBarracas(d);
   desenharCao(d);
