@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-01h",
+  "titulo": "Mochila: munição e animais mais fáceis de ler",
+  "itens": [
+   "Cada munição da arma virou um botão. Toque na que quiser ver e, se for outra, use \"Mandar para o jogo\".",
+   "Os animais que a munição derruba aparecem em duas colunas, separados por abas de reserva com a contagem (ex.: Colorado 4, Texas 5).",
+   "A munição, a lista e os acessórios ocupam a largura toda do card, sem espremer o texto e sem rolar para o lado."
+  ]
+ },
+ {
   "id": "2026-12-01g",
   "titulo": "Cards de som, indício e pegada maiores",
   "itens": [

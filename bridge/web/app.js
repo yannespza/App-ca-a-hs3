@@ -1006,6 +1006,9 @@ function alternarVertical(forcar) {
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
 const moMunSel = {};   // munição escolhida no carrossel (ainda não mandada para o jogo), por arma
 function moMunPassar(arma, n, passo, k) { moMunSel[arma] = (k + passo + n) % n; renderArmario(true); }
+const moMunRes = {};   // aba de reserva aberta na lista "serve para", por arma
+function moMunEscolher(arma, k) { moMunSel[arma] = k; renderArmario(true); }
+function moMunAba(arma, i) { moMunRes[arma] = i; renderArmario(true); }
 async function renderArmario(forcar) {
   const p = $("painel-armario");
   if (!forcar && (document.querySelector(".mo-modal") || p.contains(document.activeElement) && ["SELECT", "INPUT"].includes(document.activeElement.tagName))) return;
@@ -1093,11 +1096,17 @@ async function renderArmario(forcar) {
         if (k < 0 || k >= ms.length) k = Math.max(0, kAtual);
         const m = ms[k], mudou = k !== kAtual;
         const esp = (m.especies || []);
-        mun = ms.length ? `<div class="mo-municao mo-carrossel ${!m.serve ? "ruim" : ""}" onclick="event.stopPropagation()">
-            <button class="mo-seta" ${ms.length > 1 ? "" : "disabled"} onclick="moMunPassar('${esc(it.id)}', ${ms.length}, -1, ${k})">◀</button>
-            <div class="mo-mun-nome"><b>${m.serve ? "✔" : "✖"} ${esc(m.nome)}</b> <small class="mo-mun-n">${k + 1}/${ms.length}${m.atual ? " · carregada" : ""}</small>
-              <small class="mo-mun-esp">${esp.length ? `Serve para:${(m.por_mapa || []).length ? m.por_mapa.map(g => `<span class="mo-mapa-esp"><b>${esc(g.reserva)}:</b> ${esc(g.especies.join(", "))}</span>`).join("") : " " + esc(esp.join(", "))}` : "Não serve para nenhum animal desta lista"}</small></div>
-            <button class="mo-seta" ${ms.length > 1 ? "" : "disabled"} onclick="moMunPassar('${esc(it.id)}', ${ms.length}, 1, ${k})">▶</button></div>
+        // opção B: um botão por munição + abas por reserva com os animais em 2 colunas
+        const grupos = (m.por_mapa || []).filter(g => (g.especies || []).length);
+        let ga = moMunRes[it.id] ?? 0;
+        if (ga >= grupos.length) ga = 0;
+        const lista = l => `<ul class="mo-esp-lista">${l.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`;
+        const serve = grupos.length
+          ? `${grupos.length > 1 ? `<div class="mo-abas">${grupos.map((g, i) => `<button class="${i === ga ? "sel" : ""}" onclick="moMunAba('${esc(it.id)}', ${i})">${esc(g.reserva)} <b>${g.especies.length}</b></button>`).join("")}</div>` : `<div class="mo-abas"><span class="sel">${esc(grupos[0].reserva)} <b>${grupos[0].especies.length}</b></span></div>`}${lista(grupos[ga].especies)}`
+          : esp.length ? lista(esp) : `<small class="mo-serve-nada">Não serve para nenhum animal desta lista</small>`;
+        mun = ms.length ? `<div class="mo-pilulas" onclick="event.stopPropagation()">${ms.map((x, i) =>
+              `<button class="mo-pil ${i === k ? "sel" : ""} ${x.serve ? "" : "ruim"}" onclick="moMunEscolher('${esc(it.id)}', ${i})">${x.serve ? "✔" : "✖"} ${esc(x.nome)}${x.atual ? ` <small>carregada</small>` : ""}</button>`).join("")}</div>
+            <div class="mo-serve" onclick="event.stopPropagation()">${serve}</div>
             ${mudou ? `<button class="btn-papel verde mo-mun-ok" ${pode ? "" : "disabled"} onclick="event.stopPropagation();delete moMunSel['${esc(it.id)}'];moAcao({acao:'municao',arma:'${esc(it.id)}',municao:'${esc(m.id)}'})">Mandar ${esc(m.nome)} para o jogo</button>` : ""}`
           : `<div class="mo-aviso">Você não tem munição para esta arma</div>`;
       }
@@ -1106,7 +1115,8 @@ async function renderArmario(forcar) {
       cel.push(`<div class="mo-slot ${it.vazio ? "nao" : it.serve ? "serve" : it.serve === false ? "nao" : ""}">${selo}
           ${moFoto(it, T.classe === "armas" ? "larga" : "")}
           <div class="mo-slot-info"><div class="mo-slot-nome">${esc(it.nome)}</div>${moSelo(it)}
-            ${it.motivo ? `<small class="mo-motivo">${esc(it.motivo)}</small>` : ""}${it.vazio ? `<small class="mo-vazio-tag">Acabaram os usos. Compre mais na Loja ou troque o item</small>` : it.usos != null ? `<small class="mo-usos">${it.usos} ${it.usos === 1 ? "uso" : "usos"}</small>` : ""}${mun}${aces}${sug}</div>
+            ${it.motivo ? `<small class="mo-motivo">${esc(it.motivo)}</small>` : ""}${it.vazio ? `<small class="mo-vazio-tag">Acabaram os usos. Compre mais na Loja ou troque o item</small>` : it.usos != null ? `<small class="mo-usos">${it.usos} ${it.usos === 1 ? "uso" : "usos"}</small>` : ""}${sug}</div>
+          ${mun || aces ? `<div class="mo-slot-baixo">${mun}${aces}</div>` : ""}
           ${pode ? `<div class="mo-slot-botoes">${(it.acessorios || []).length ? `<button class="aces" onclick="moAcessorios('${esc(it.item)}')">Acessórios</button>` : ""}<button onclick="moEscolher('${T.tipo}',${k})">Trocar</button>
             <button class="sec" onclick="moAcao({acao:'tirar',item:'${esc(it.item)}'})">Tirar</button></div>` : ""}
         </div>`);

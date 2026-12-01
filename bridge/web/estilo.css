@@ -939,3 +939,24 @@ body.apk .so-apk { display: inline-flex !important; }
 /* dificuldade dos contratos do Earl no estilo dos agentes (01/12) */
 .of-dif { font: 600 11px var(--titulo, inherit); letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; color: #fff; }
 .of-dif.facil { background: #3f6b26; } .of-dif.medio { background: #b07a14; } .of-dif.dificil { background: #9a2a1c; }
+
+/* mochila: munição em botões + abas por reserva (opção B) */
+.mo-slot-baixo { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mo-pilulas { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-pil { cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--linha-2); background: var(--papel-2, var(--casca-2)); color: var(--nevoa); }
+.mo-pil small { font-weight: 400; color: var(--liquen); font-size: 11.5px; }
+.mo-pil.sel { border-color: var(--musgo); box-shadow: inset 0 0 0 1px var(--musgo); background: rgba(110,160,70,0.16); }
+.mo-pil.ruim { color: #c9785a; }
+.mo-pil.ruim.sel { border-color: var(--sangue); box-shadow: inset 0 0 0 1px var(--sangue); background: rgba(150,50,30,0.16); }
+.mo-serve { display: flex; flex-direction: column; gap: 6px; }
+.mo-abas { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-abas button, .mo-abas span { cursor: pointer; font-size: 12.5px; padding: 4px 11px; border-radius: 14px; border: 1px solid var(--linha-2); background: transparent; color: var(--liquen); }
+.mo-abas span { cursor: default; }
+.mo-abas b { font-weight: 700; margin-left: 3px; }
+.mo-abas .sel { background: var(--blaze); border-color: var(--blaze); color: #fff; }
+.mo-esp-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; list-style: none; margin: 0; padding: 0; font-size: 13.5px; color: var(--nevoa); line-height: 1.3; }
+.mo-esp-lista li { min-width: 0; padding-left: 12px; position: relative; }
+.mo-esp-lista li::before { content: "•"; position: absolute; left: 0; color: var(--musgo); }
+.mo-serve-nada { color: var(--liquen); }
+.mo-slot-baixo .mo-mun-ok { margin-top: 0; }
+@media (max-width: 820px) { .mo-pil { font-size: 14px; padding: 8px 12px; } .mo-esp-lista { font-size: 14px; } }
