@@ -1237,6 +1237,10 @@ class Companion:
                         ab["multa_fiscal"] = inf
             except Exception as e:
                 print("nota de manejo:", e)
+            try:
+                self.enriquecer_para_contratos(ab)
+            except Exception as e:
+                print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
             d["abates"].append(ab)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
@@ -1408,6 +1412,10 @@ class Companion:
         reps = [int(r.get("valor") or 0) for r in (self.estado or {}).get("reputacao") or []
                 if self.nivel() and self.nivel() in (r.get("mapa") or "")]
         cap["nivel"] = min(5, max(reps, default=0) // 200)
+        # nível com cada agente (os contratos do Earl no estilo de um agente seguem esse nível)
+        cap["agentes_nivel"] = {r.get("vendedor"): min(5, int(r.get("valor") or 0) // 200)
+                                for r in (self.estado or {}).get("reputacao") or []
+                                if r.get("vendedor") and self.nivel() and self.nivel() in (r.get("mapa") or "")}
         # avistamentos desta reserva (para o "troféu fugitivo")
         cap["avistamentos"] = [dict(a, especie_nome=nome_especie(a.get("especie")))
                                for a in (self.dados.get("avistamentos") or [])[-600:]
@@ -1487,6 +1495,27 @@ class Companion:
         finally:
             self.gerando = False
 
+    def enriquecer_para_contratos(self, ab):
+        """Medalha (pelos pontos de troféu e as faixas da espécie), altura do tiro e zona onde o animal caiu."""
+        pts = ab.get("pontos_trofeu")
+        if isinstance(pts, (int, float)) and pts > 0:
+            dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+            esp = ab.get("especie") or ""
+            for e in dados.get("especies", []):
+                t = e.get("tag") or ""
+                if e.get("medalhas") and (t == esp or esp.startswith(t + ".") or t.startswith(esp + ".")):
+                    ordem = {"Bronze": 1, "Silver": 2, "Gold": 3, "Diamond": 4, "Platinum": 4}
+                    ab["medalha_nivel"] = max([ordem.get(k.split(".")[-1], 0) for k, v in e["medalhas"].items() if pts >= v], default=0)
+                    break
+        o, p = ab.get("origem") or {}, ab.get("pos") or {}
+        if isinstance(o.get("z"), (int, float)) and isinstance(p.get("z"), (int, float)):
+            ab["de_cima_m"] = round((o["z"] - p["z"]) / 100, 1)
+        if p.get("x") is not None:
+            perto = [z for z in self.zonas() if z.get("especie") == ab.get("especie") and z.get("tipo") in ("Eating", "Drinking", "Sleeping")
+                     and (distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) or 1e9) <= 80]
+            if perto:
+                ab["zona_tipo"] = min(perto, key=lambda z: distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}))["tipo"]
+
     def acao_missao(self, acao, id_):
         with self.lock:
             m = next((x for x in self.dados["missoes"] if x["id"] == id_), None)
@@ -1497,6 +1526,17 @@ class Companion:
             if acao == "aceitar" and m["status"] == "oferta":
                 if len(self.por_status("ativa")) >= self.cfg["missoes_ativas"]:
                     return {"ok": False, "erro": f"Você já tem {self.cfg['missoes_ativas']} contratos ativos. Abandone um antes."}
+                taxa = int(m.get("taxa") or 0)
+                if taxa and not m.get("taxa_paga"):
+                    # como os agentes do jogo: contrato com taxa só começa depois de pagar
+                    cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+                    if not self.conectado():
+                        return {"ok": False, "erro": "Abra o jogo para pagar a taxa deste contrato."}
+                    if cred < taxa:
+                        return {"ok": False, "erro": f"A taxa deste contrato é ${taxa} e você tem ${cred}."}
+                    if not self.enviar_comando([f"cobrar {taxa} tx{m['id']}"]):
+                        return {"ok": False, "erro": "Não consegui cobrar a taxa agora. Tente de novo."}
+                    m["taxa_paga"] = taxa
                 m["status"], m["aceita_em"] = "ativa", time.time()
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)

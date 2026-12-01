@@ -200,7 +200,9 @@ def gerar(dados, pois, nome_grupo, grupos_reserva, cap, quantos=1):
             abatidos = {str(a.get("id")) for a in dados.get("abates", [])}
             av = cap.get("avistamentos") or []
             m = especial(grupos, nome_grupo, cap, av, abatidos) or m
-        if m and cap.get("nivel"):
+        if grupos and random.random() < 0.40:      # no estilo de um agente do jogo, na dificuldade do seu nível com ele
+            m = estilo_agente(grupos, nome_grupo, cap) or m
+        elif m and cap.get("nivel"):
             m["creditos"] = int(round(m["creditos"] * (1 + 0.1 * min(5, cap["nivel"])) / 10) * 10)   # mais difícil, paga mais
         if m and m["titulo"] not in usados:
             usados.add(m["titulo"])
@@ -487,6 +489,8 @@ def conta(m, evento, dentro, arma_tipo_de):
         m.setdefault("grupos_feitos", []).append(evento.get("grupo"))
         return True
     if c.get("vital") and not acertou_vital(evento.get("orgaos")):
+        return False
+    if not conta_agente(c, evento):
         return False
     if "perto_presa_m" in c:
         if evento.get("grupo") not in PREDADORES:
@@ -938,3 +942,164 @@ def contratos_censo(censo, nivel=0):
                   "vendedor": "NPC.Vendor.Ranger", "censo": True})
         saida.append(x)
     return saida
+
+
+# ------------------------------------------------------------------ contratos do Earl no estilo dos agentes (01/12)
+# Estudo dos 181 contratos do jogo (tools/dados/contratos_jogo_export.json, doc contratos-agentes-hs3.md):
+# cada agente tem um tema e 3 dificuldades. O Earl copia o tema, e a dificuldade segue o SEU nível com aquele
+# agente na reserva (0-1 fácil, 2-3 médio, 4-5 difícil). Paga mais que o jogo e, como o jogo, cobra uma taxa para aceitar.
+DIFICULDADE = {  # nome, condições, taxa para aceitar, pagamento base, reputação
+    "facil": ("Fácil", 1, 25, 420, 15),
+    "medio": ("Médio", 2, 120, 950, 35),
+    "dificil": ("Difícil", 3, 380, 1750, 70),
+}
+# peso que o jogo pede nos contratos de carne (kg); o app usa como "peso mínimo" do grupo
+PESO_REF = {"alce": 290, "urso": 110, "cervo": 70, "carneiro": 82, "porco": 100, "antilope": 200, "peru": 7, "coelho": 0.95,
+            "roedor": 0.5, "pato": 1.2, "ganso": 4.5, "bisao": 700, "lobo": 45, "felino": 12, "coiote": 14, "antilocapra": 50,
+            "raposa": 6, "faisao": 1.1, "codorna": 0.2, "pomba": 0.12}
+ESTILOS = {
+    "acougueiro": {"tag": "NPC.Vendor.Butcher", "nome": "o açougueiro",
+                   "conds": ["peso", "medalha", "torre", "um_tiro", "quantidade"],
+                   "titulos": ["Carne de primeira", "Peça para o balcão", "Encomenda do açougue", "Mesa do domingo", "Corte nobre"],
+                   "fala": "O açougueiro da vila me pediu carne boa, e ele é exigente."},
+    "guarda": {"tag": "NPC.Vendor.Ranger", "nome": "o guarda-florestal",
+               "conds": ["jovem", "maduro", "genetica_max", "atrair", "zona", "femea"],
+               "titulos": ["Manejo do guarda", "Equilíbrio da reserva", "Ordem do guarda", "Controle da população", "Seleção de campo"],
+               "fala": "O guarda quer ajuda com o manejo da reserva: é o bicho certo, no lugar certo."},
+    "atirador": {"tag": "NPC.Vendor.SportsShooter", "nome": "o atirador esportivo",
+                 "conds": ["dist", "orgao", "movendo", "sem_luneta", "um_tiro", "deitado", "de_cima"],
+                 "titulos": ["Desafio do atirador", "Tiro de campeonato", "Prova de pontaria", "Mão de ferro", "Aposta do clube de tiro"],
+                 "fala": "O pessoal do clube de tiro apostou que você não faz essa."},
+}
+DESC_AGENTE = {
+    "torre": "atirando de uma torre de caça", "um_tiro": "com um único tiro", "atrair": "atraído por chamador ou isca",
+    "sem_luneta": "com rifle de mira aberta (sem luneta)", "movendo": "com o animal em movimento",
+    "deitado": "atirando deitado", "de_cima": "atirando de pelo menos 8 m acima do animal",
+    "jovem": "jovem (filhote ou jovem)", "maduro": "maduro (adulto maduro ou veterano)", "femea": "fêmea (confirme no binóculo)",
+}
+ZONA_PT = {"Eating": "numa área de alimentação", "Drinking": "numa área de bebida", "Sleeping": "numa área de descanso"}
+ORGAO_PT = {"Animals.Organs.Lungs": "no pulmão", "Animals.Organs.Heart": "no coração", "Animals.Organs.Brain": "no cérebro"}
+
+
+def dificuldade_do_nivel(nv):
+    return "facil" if nv <= 1 else "medio" if nv <= 3 else "dificil"
+
+
+def estilo_agente(grupos, nome_grupo, cap, estilo=None):
+    """Um contrato do Earl no estilo de um agente do jogo, na dificuldade do seu nível com ele."""
+    niveis = cap.get("agentes_nivel") or {}
+    if not grupos:
+        return None
+    estilo = estilo or random.choice(list(ESTILOS))
+    e = ESTILOS[estilo]
+    nv = max(0, min(5, int(niveis.get(e["tag"], cap.get("nivel") or 0))))
+    dif = dificuldade_do_nivel(nv)
+    rot, n_cond, taxa, base, rep = DIFICULDADE[dif]
+    # difícil: bicho grande; fácil: qualquer grupo que você consegue caçar
+    pesados = [g for g in grupos if VALOR_GRUPO.get(g, 0) >= 650]
+    grupo = random.choice(pesados if dif == "dificil" and pesados else grupos)
+    nome = _g(nome_grupo(grupo))
+    pequeno = grupo in PEQUENOS
+    cond, partes = {}, []
+    opcoes = list(e["conds"])
+    random.shuffle(opcoes)
+    meta = 1
+    for o in opcoes:
+        if len(partes) >= n_cond:
+            break
+        if o == "peso":
+            ref = PESO_REF.get(grupo)
+            if not ref:
+                continue
+            kg = ref * {"facil": 0.8, "medio": 1.0, "dificil": 1.15}[dif]
+            kg = round(kg, 2) if ref < 3 else int(round(kg))
+            cond["peso_min"] = kg
+            partes.append(f"com {str(kg).replace('.', ',')} kg ou mais")
+        elif o == "medalha":
+            if dif == "facil":
+                continue
+            cond["medalha_min"] = 3 if dif == "dificil" else 2
+            partes.append("com medalha de " + ("ouro" if cond["medalha_min"] == 3 else "prata") + " ou melhor")
+        elif o == "quantidade":
+            meta = {"facil": 2, "medio": 3, "dificil": 4}[dif] + (2 if pequeno else 0)
+        elif o == "torre":
+            if grupo in AVES:
+                continue
+            cond["torre"] = True
+            partes.append(DESC_AGENTE["torre"])
+        elif o in ("um_tiro", "atrair", "sem_luneta", "movendo", "deitado", "de_cima"):
+            if o == "sem_luneta" and (pequeno or "rifle" not in (cap["grupos"].get(grupo) or {}).get("armas", [])):
+                continue
+            if o == "atrair" and not (cap["grupos"].get(grupo) or {}).get("atrair"):
+                continue
+            if o == "de_cima" and grupo in AVES:
+                continue
+            cond[{"movendo": "em_movimento"}.get(o, o)] = True
+            partes.append(DESC_AGENTE[o])
+        elif o in ("jovem", "maduro"):
+            if grupo in AVES or "idade" in cond:
+                continue
+            cond["idade"] = o
+            partes.append(DESC_AGENTE[o])
+        elif o == "femea":
+            if grupo in AVES or cond.get("sexo"):
+                continue
+            cond["sexo"] = "femea"
+            partes.append(DESC_AGENTE["femea"])
+        elif o == "genetica_max":
+            cond["genetica_max"] = 0.45 if dif != "dificil" else 0.40
+            partes.append(f"de genética fraca (até {int(cond['genetica_max'] * 100)}%)")
+        elif o == "zona":
+            z = random.choice(list(ZONA_PT))
+            cond["zona_tipo"] = z
+            partes.append(ZONA_PT[z])
+        elif o == "dist":
+            if pequeno or grupo in AVES:
+                cond["dist_min"] = {"facil": 40, "medio": 60, "dificil": 80}[dif]
+            else:
+                cond["dist_min"] = {"facil": 150, "medio": 250, "dificil": 350}[dif]
+            partes.append(f"a {cond['dist_min']} m ou mais")
+        elif o == "orgao":
+            if grupo in AVES or pequeno:
+                continue
+            org = {"facil": "Animals.Organs.Lungs", "medio": random.choice(["Animals.Organs.Lungs", "Animals.Organs.Heart"]),
+                   "dificil": random.choice(["Animals.Organs.Heart", "Animals.Organs.Brain"])}[dif]
+            cond["orgao"] = org
+            partes.append("com o tiro " + ORGAO_PT[org])
+    if not partes and meta == 1:
+        return None
+    if meta == 1 and dif != "facil" and random.random() < 0.4:
+        meta = 2
+    alvo = f"{meta} {plural(nome, meta)}" if meta > 1 else f"1 {nome}"
+    descricao = f"Abata e recolha {alvo}" + (", " + ", ".join(partes) if partes else "") + "."
+    valor = base * (VALOR_GRUPO.get(grupo, 350) / 450) ** 0.5 * (1 + 0.35 * (meta - 1)) * (1 + 0.08 * nv)
+    valor = int(round(max(250, min(9000, valor)) / 50) * 50)
+    titulo = random.choice(e["titulos"])
+    fala = f"{random.choice(FALAS_ABRE)} {e['fala']} {random.choice(FALAS_FECHA)}".strip()
+    m = _base(titulo, fala, descricao, meta, valor)
+    m.update({"tipo": "combo", "grupo": grupo, "cond": cond, "vendedor": e["tag"], "estilo": estilo,
+              "dificuldade": rot, "nivel_agente": nv, "taxa": taxa, "reputacao": rep + 3 * nv})
+    if "dist_min" in cond:
+        m["dist_min"] = cond["dist_min"]
+    return m
+
+
+def conta_agente(c, evento):
+    """Condições novas dos contratos no estilo dos agentes. True = passou em todas."""
+    if "peso_min" in c and (evento.get("peso_kg") or 0) < c["peso_min"]:
+        return False
+    if "medalha_min" in c and (evento.get("medalha_nivel") or 0) < c["medalha_min"]:
+        return False
+    if c.get("idade"):
+        f = evento.get("faixa_idade")
+        if not isinstance(f, int) or (c["idade"] == "jovem" and f > 1) or (c["idade"] == "maduro" and f < 4):
+            return False
+    if c.get("orgao") and c["orgao"] not in (evento.get("orgaos") or []):
+        return False
+    if c.get("deitado") and evento.get("postura") != 2:
+        return False
+    if c.get("de_cima") and (evento.get("de_cima_m") or 0) < 8:
+        return False
+    if c.get("zona_tipo") and evento.get("zona_tipo") != c["zona_tipo"]:
+        return False
+    return True

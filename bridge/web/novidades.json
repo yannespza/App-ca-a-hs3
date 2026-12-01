@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-01e",
+  "titulo": "Earl: contratos no estilo dos agentes",
+  "itens": [
+   "Li do jogo os 181 contratos dos agentes. Agora parte dos contratos do Earl vem no estilo de um deles: o açougueiro (peso, medalha, torre), o guarda (jovens ou maduros, genética fraca, chamador, área de comer/beber/descansar) e o atirador (distância, órgão, animal em movimento, mira aberta, deitado, de cima).",
+   "A dificuldade segue o seu nível com aquele agente na reserva: nível 0–1 fácil (1 condição), 2–3 médio (2), 4–5 difícil (3, com bichos grandes e medalha de ouro). A etiqueta aparece no cartão.",
+   "Como no jogo, esses contratos cobram uma taxa para aceitar: $25 no fácil, $120 no médio e $380 no difícil. O pagamento é maior que o dos agentes.",
+   "O app confere medalha (pelos pontos de troféu), altura do tiro, postura e a zona onde o animal caiu."
+  ]
+ },
+ {
   "id": "2026-12-01d",
   "titulo": "Amanhecer às 6h20",
   "itens": [

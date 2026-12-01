@@ -665,12 +665,12 @@ function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>
 function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
-      <div class="of-titulo">${esc(m.titulo)}</div>
+      <div class="of-titulo">${esc(m.titulo)}${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
         <span><button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
-        <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">Aceitar</button></span></div>
+        <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
   if (of.length) html = `<div class="of-topo"><span>${of.length} contratos ${d.reserva ? "de " + esc(d.reserva) : "na mesa"}</span><button class="btn-papel cinza" onclick="renovarOfertas()">Trocar todos</button></div>` + html;
   if (!of.length) html = `<div class="vazio">${d.gerando ? "O Velho Earl está pensando em novos contratos…" : (d.em_reserva ? "Sem contratos no momento." : "Entre numa reserva para receber contratos.")}</div>`;
