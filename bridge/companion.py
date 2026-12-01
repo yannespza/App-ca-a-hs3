@@ -3413,10 +3413,10 @@ class Companion:
             if not b:
                 return {"ok": False, "erro": "Barraca não encontrada."}
             self.pausa_pos_ate = time.time() + 15
-            # exatamente onde você estava ao montar (altura conhecida; barracas antigas sem altura: o mod mede o chão)
-            alvo = f"teleport {b['x']:.0f} {b['y']:.0f}" + (f" {b['z']:.0f}" if b.get("z") is not None else "")
+            # 10 m a oeste da barraca (o carro fica 8 m a leste); a altura ali é outra, então o mod mede o chão
+            alvo = f"teleport {b['x'] - 1000:.0f} {b['y']:.0f}"
             self.pausa_pos_ate = time.time() + 45
-            self.vigiar_queda(b["x"], b["y"], b.get("z"))
+            self.vigiar_queda(b["x"] - 1000, b["y"], None)
             if not self.enviar_comando([alvo]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
         else:

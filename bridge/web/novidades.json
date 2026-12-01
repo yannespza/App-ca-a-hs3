@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-01j",
+  "titulo": "Viagem para a barraca: você chega a 10 m dela",
+  "itens": [
+   "Pelo mapa do jogo e pelo botão Ir do app, você aparece a 10 m da barraca, não mais em cima dela.",
+   "Pelo app você chega do lado oeste; o carro (Trazer carro) continua a 8 m do lado leste.",
+   "Precisa reinstalar o mod (botão Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01i",
   "titulo": "Cards de som, indício e pegada mais fáceis de ler",
   "itens": [

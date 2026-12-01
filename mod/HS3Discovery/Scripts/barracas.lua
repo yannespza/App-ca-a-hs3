@@ -62,7 +62,9 @@ local function indice(arr)
 end
 
 local function tf(x, y, z) return { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = z }, Scale3D = { X = 1, Y = 1, Z = 1 } } end
-local OFF = { { 200, 0 }, { -200, 0 }, { 0, 200 }, { 0, -200 } }
+-- viagem pelo mapa: você chega a 10 m da barraca (4 pontos em volta; 2,5 m acima para não nascer dentro de um barranco)
+local OFF = { { -1000, 0 }, { 0, 1000 }, { 0, -1000 }, { 1000, 0 } }
+local ALTO = 250
 
 -- completa as listas internas do item (vazias no item novo: são só dele)
 local function completar(e)
@@ -81,7 +83,7 @@ local function posicionar(e, it)
     e.Transform.Translation.X, e.Transform.Translation.Y, e.Transform.Translation.Z = it.x, it.y, it.z
     local ft = e.FastTravelTransforms
     for i = 1, math.min(4, ft:GetArrayNum()) do
-        ft[i].Translation.X, ft[i].Translation.Y, ft[i].Translation.Z = it.x + OFF[i][1], it.y + OFF[i][2], it.z + 60
+        ft[i].Translation.X, ft[i].Translation.Y, ft[i].Translation.Z = it.x + OFF[i][1], it.y + OFF[i][2], it.z + ALTO
     end
     pcall(function() e.IconNameOverride = FText(it.nome) end)
     e.ParentHash = -1
