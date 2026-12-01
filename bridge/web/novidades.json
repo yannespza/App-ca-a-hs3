@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-11-30p",
+  "titulo": "Correção: jogo fechando depois de uma descoberta",
+  "itens": [
+   "O mod lia o mapa inteiro de pontos e zonas do jogo logo depois de cada descoberta, enquanto o jogo ainda mexia nessa lista, e isso podia fechar o jogo (aconteceu ao ver um uapiti fêmea).",
+   "Agora as posições são lidas uma vez só, quando você entra na reserva. Depois disso só o estado (descoberto ou não) é atualizado, e alguns segundos depois da descoberta.",
+   "Com o jogo fechado, clique em Ajustes > \"Reinstalar / atualizar o mod\" para a correção valer."
+  ]
+ },
+ {
   "id": "2026-11-30o",
   "titulo": "Idade pelas classes do jogo",
   "itens": [

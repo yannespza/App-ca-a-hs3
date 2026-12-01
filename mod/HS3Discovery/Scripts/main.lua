@@ -580,6 +580,7 @@ local function exportMap()
 end
 
 local zonasOk = nil          -- reserva cujas zonas já foram gravadas nesta sessão
+local geo = {}               -- {curto, pois, zonas}: posições lidas uma vez por reserva
 local function exportPois()
     local _, nome, curto = currentLevel()
     if not nome then return end
@@ -596,53 +597,64 @@ local function exportPois()
             end
         end)
     end
-    local lista = {}
-    local content = FindFirstOf("NavigationContentComponent")
-    if valid(content) then
-        content.NavigationActorDataMap:ForEach(function(k, v)
-            local tipo = k:get().PrimaryAssetName:ToString()
-            if tipo ~= "DA_Herd_MapIconData" and tipo ~= "DA_Player_MapIconData" and tipo ~= "DA_PlayerSmell_NavigationIcon" then
-                v:get().ActorDataArray:ForEach(function(_, e)
-                    local a = e:get()
-                    local t = a.Transform.Translation
-                    lista[#lista + 1] = { tipo = tipo, hash = a.Hash, x = t.X, y = t.Y, z = t.Z, estado = estados[a.Hash] }
-                end)
-            end
-        end)
-    end
-    writeFile(DIR .. "pois_" .. curto .. ".json", jsonEncode(lista))
-    if os.time() <= calmoAte then return end
-    -- zonas de necessidade do MAPA TODO (v0.1.62): ficam como "filhas" dos ícones de bando no mapa do jogo
-    -- (NavigationActorDataChildsMap: pai = bando; ExtraTags = espécie + tipo). Antes vinham só dos atores carregados perto.
-    pcall(function()
-        local zonas = {}
-        content.NavigationActorDataChildsMap:ForEach(function(k, v)
-            local bando = k:get()
-            v:get().ActorDataArray:ForEach(function(_, e)
-                local a = e:get()
-                local especie, tipo
-                pcall(function()
-                    a.ExtraTags.GameplayTags:ForEach(function(_, tg)
-                        local n = tg:get().TagName:ToString()
-                        if n:find("^Animals%.Zone%.Type%.") then tipo = n:match("([^%.]+)$")
-                        elseif n:find("^Animals%.Types%.") then especie = n end
+    -- posições de pontos e zonas não mudam: lê os mapas de navegação do jogo UMA vez por reserva e guarda.
+    -- Reler essas listas (mapa -> lista -> lista) logo depois de uma descoberta fechou o jogo (30/11, uapiti).
+    -- Depois disso só o estado (descoberto ou não) é atualizado, pela lista de descobertas do save.
+    if geo.curto ~= curto then
+        if os.time() <= calmoAte then return end
+        local content = FindFirstOf("NavigationContentComponent")
+        if not valid(content) then return end
+        local pois, zonas = {}, {}
+        local okP = pcall(function()
+            content.NavigationActorDataMap:ForEach(function(k, v)
+                local tipo = k:get().PrimaryAssetName:ToString()
+                if tipo ~= "DA_Herd_MapIconData" and tipo ~= "DA_Player_MapIconData" and tipo ~= "DA_PlayerSmell_NavigationIcon" then
+                    v:get().ActorDataArray:ForEach(function(_, e)
+                        local a = e:get()
+                        local t = a.Transform.Translation
+                        pois[#pois + 1] = { tipo = tipo, hash = a.Hash, x = t.X, y = t.Y, z = t.Z }
                     end)
-                end)
-                if tipo and especie and (tipo == "Eating" or tipo == "Drinking" or tipo == "Sleeping" or tipo == "Roaming") then
-                    local t = a.Transform.Translation
-                    zonas[#zonas + 1] = { especie = especie, tipo = tipo, x = t.X, y = t.Y, grupo = bando, hash = a.Hash,
-                        descoberta = estados[a.Hash] == "Map.UI.POI.Discovered" }
                 end
             end)
         end)
-        writeFile(DIR .. "zonas_" .. curto .. ".json", jsonEncode(zonas))
-        zonasOk = curto
-    end)
-    if zonasOk ~= curto then log("zonas: leitura falhou (o mapa ainda carregando?); tenta de novo em 10 s") end
+        -- zonas de necessidade do MAPA TODO: "filhas" dos ícones de bando (pai = bando; ExtraTags = espécie + tipo)
+        local okZ = pcall(function()
+            content.NavigationActorDataChildsMap:ForEach(function(k, v)
+                local bando = k:get()
+                v:get().ActorDataArray:ForEach(function(_, e)
+                    local a = e:get()
+                    local especie, tipo
+                    pcall(function()
+                        a.ExtraTags.GameplayTags:ForEach(function(_, tg)
+                            local n = tg:get().TagName:ToString()
+                            if n:find("^Animals%.Zone%.Type%.") then tipo = n:match("([^%.]+)$")
+                            elseif n:find("^Animals%.Types%.") then especie = n end
+                        end)
+                    end)
+                    if tipo and especie and (tipo == "Eating" or tipo == "Drinking" or tipo == "Sleeping" or tipo == "Roaming") then
+                        local t = a.Transform.Translation
+                        zonas[#zonas + 1] = { especie = especie, tipo = tipo, x = t.X, y = t.Y, grupo = bando, hash = a.Hash }
+                    end
+                end)
+            end)
+        end)
+        if not (okP and okZ and #zonas > 0) then
+            log("zonas: leitura falhou (o mapa ainda carregando?); tenta de novo em 10 s")
+            return
+        end
+        geo = { curto = curto, pois = pois, zonas = zonas }
+        log("pontos e zonas lidos: " .. #pois .. " pontos, " .. #zonas .. " zonas")
+    end
+    for _, p in ipairs(geo.pois) do p.estado = estados[p.hash] end
+    for _, z in ipairs(geo.zonas) do z.descoberta = estados[z.hash] == "Map.UI.POI.Discovered" end
+    writeFile(DIR .. "pois_" .. curto .. ".json", jsonEncode(geo.pois))
+    writeFile(DIR .. "zonas_" .. curto .. ".json", jsonEncode(geo.zonas))
+    zonasOk = curto
 end
 
 -- quantas coisas já estão descobertas neste mapa (só o tamanho da lista: barato). Mudou = exporta zonas na hora.
 local descobertasAntes = nil
+local exportarEm = nil       -- descoberta nova: exporta uns segundos depois (o jogo ainda está mexendo nas listas)
 local function contarDescobertas()
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
@@ -1025,7 +1037,7 @@ local function periodic()
     if curto and (curto:find("Hub") or curto:find("Menu")) then curto = nil end
     if curto and curto ~= ultimoNivel and FindFirstOf("HS3PlayerController") then
         ultimoNivel = curto
-        zonasFeitas = nil
+        zonasFeitas = nil; geo = {}
         calmoAte = os.time() + 90
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
         if f then f:close() else pcall(exportMap) end
@@ -1061,10 +1073,11 @@ local function periodic()
     if curto and ticks % 5 == 2 and os.time() > calmoAte then
         pcall(function()
             local n = contarDescobertas()
-            if n and descobertasAntes and n ~= descobertasAntes then pcall(exportPois) end
+            if n and descobertasAntes and n ~= descobertasAntes then exportarEm = os.time() + 5 end
             descobertasAntes = n
         end)
     end
+    if exportarEm and os.time() >= exportarEm then exportarEm = nil; pcall(exportPois) end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
     if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
