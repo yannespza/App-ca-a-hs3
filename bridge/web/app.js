@@ -517,7 +517,7 @@ function abrirTempo() {
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
     <div class="mo-jan-corpo"><div class="tempo-grade">
       ${op("+1 hora", "um cochilo", { horas: 1 })}${op("+2 horas", "", { horas: 2 })}${op("+4 horas", "", { horas: 4 })}${op("+8 horas", "uma noite de sono", { horas: 8 })}
-      ${op("Amanhecer", "até 5h30, animais ativos", { ate: 5.5 })}${op("Meio-dia", "até 12h", { ate: 12 })}
+      ${op("Amanhecer", "até 6h20, animais ativos", { ate: 6 + 20 / 60 })}${op("Meio-dia", "até 12h", { ate: 12 })}
       ${op("Fim de tarde", "até 17h, animais ativos", { ate: 17 })}${op("Noite", "até 21h", { ate: 21 })}
     </div></div>`);
 }

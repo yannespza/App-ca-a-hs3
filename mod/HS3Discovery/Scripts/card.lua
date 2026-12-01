@@ -143,7 +143,10 @@ end
 -- structs). Aviso de som ou de indício: some na hora (só ele: SetRenderOpacity 0), lemos os textos que o próprio
 -- jogo escreveu nele e pedimos o nosso card ao app (cards\sit_pedido.txt). Nada de guardar objeto do jogo no Lua
 -- entre uma volta e outra: só o nome do aviso.
-local SIT_CLASSES = { { "W_AnimalVocalizationNotification_C", "som" }, { "B_HS3TraceDiscoveryNotification_C", "zona" } }
+local SIT_CLASSES = { { "W_AnimalVocalizationNotification_C", "som" }, { "B_HS3TraceDiscoveryNotification_C", "zona" },
+    { "B_AnimalTrackNotification_C", "rastro" } }
+-- campos do card de rastro (o jogo deixa "{...}" nos que não usa, como a quantidade de sangue numa pegada)
+local RASTRO = { "AnimalSex", "AnimalAge", "TrackAge", "Heading", "TrackAmount_Value", "TrackSize_Value", "Organ_Value" }
 local S = { vistos = {}, fila = {}, atual = nil, seq = 0, ligado = false, lidoEm = -99, limpoEm = 0 }
 C.sit = S
 local TEMPO_SIT, ESPERA_SIT = 6, 2.5
@@ -189,19 +192,32 @@ local function sitVarrer(agora)
             S.vistos[nome] = reg
             w:SetRenderOpacity(0.0)
         end
-        local tipo, esp, dist
+        local tipo, esp, dist, extra = nil, nil, "", ""
         if cat == "som" then
             tipo, esp, dist = textoDe(w, "CallTypeText"), textoDe(w, "ActualAnimalType"), textoDe(w, "ActualDistance")
+        elseif cat == "zona" then
+            tipo, esp = textoDe(w, "TraceType"), textoDe(w, "AnimalType")
         else
-            tipo, esp, dist = textoDe(w, "TraceType"), textoDe(w, "AnimalType"), ""
+            tipo, esp = textoDe(w, "TrackType"), textoDe(w, "AnimalType")
+            if esp == "" then esp = "?" end            -- o jogo pode esconder a espécie de um rastro velho
+            local partes = {}
+            for _, c in ipairs(RASTRO) do
+                local v = textoDe(w, c)
+                if v ~= "" and not v:find("{", 1, true) then partes[#partes + 1] = c .. "=" .. v end
+            end
+            local cid = nil
+            pcall(function() cid = w.CreatureId end)
+            if type(cid) == "number" then partes[#partes + 1] = "CreatureId=" .. string.format("%d", cid) end
+            extra = table.concat(partes, ";")
         end
         if tipo ~= "" and esp ~= "" then
             reg.estado = "feito"
+            local chave = tipo .. "|" .. esp .. "|" .. extra:gsub("TrackAge=[^;]*", "")
             local a = S.atual
-            if a and a.tipo == tipo and a.esp == esp then return end     -- o mesmo som repetido: um card basta
-            for _, f in ipairs(S.fila) do if f.tipo == tipo and f.esp == esp then return end end
+            if a and a.chave == chave then return end                  -- o mesmo aviso repetido: um card basta
+            for _, f in ipairs(S.fila) do if f.chave == chave then return end end
             if #S.fila >= 2 then table.remove(S.fila, 1) end
-            S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, nome = nome }
+            S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome }
         elseif agora - reg.t0 > 1 then
             reg.estado = "feito"; w:SetRenderOpacity(1.0)            -- sem texto: deixa o do jogo
         end
@@ -210,7 +226,7 @@ end
 
 local function sitPedir(DIR, a)
     local limpo = function(v) return (tostring(v or ""):gsub("[\t\r\n]", " ")) end
-    local linha = table.concat({ tostring(a.seq), a.cat, limpo(a.tipo), limpo(a.esp), limpo(a.dist) }, "\t")
+    local linha = table.concat({ tostring(a.seq), a.cat, limpo(a.tipo), limpo(a.esp), limpo(a.dist), limpo(a.extra) }, "\t")
     local f = io.open(DIR .. "cards\\sit_pedido.tmp", "wb")
     if f then
         f:write(linha); f:close()

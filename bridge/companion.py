@@ -2485,10 +2485,10 @@ class Companion:
                     continue
                 visto = mt
                 with open(arq, encoding="utf-8", errors="replace") as f:
-                    c = (f.read().split("\t") + [""] * 5)[:5]
-                if not re.fullmatch(r"\d+", c[0]) or c[1] not in ("som", "zona"):
+                    c = (f.read().split("\t") + [""] * 6)[:6]
+                if not re.fullmatch(r"\d+", c[0]) or c[1] not in ("som", "zona", "rastro"):
                     continue
-                self.desenhar_situacao(c[0], c[1], c[2].strip(), c[3].strip(), c[4].strip())
+                self.desenhar_situacao(c[0], c[1], c[2].strip(), c[3].strip(), c[4].strip(), c[5].strip())
             except Exception as e:
                 print("pedido de situação:", e)
 
@@ -2523,8 +2523,13 @@ class Companion:
             cand = [t for t, v in TITULOS_JOGO.items() if (v or "").lower() == n]
         return sorted(cand, key=len)[0] if cand else None
 
-    def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt):
+    RASTRO_IDADE = {"agora": ("fresco", (62, 130, 60)), "recente": ("fresco", (62, 130, 60)),
+                    "envelhec": ("velho", (190, 140, 30)), "antigo": ("antigo", (130, 120, 105))}
+
+    def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
         t = tipo_txt.lower()
+        if especie_txt == "?":
+            especie_txt = ""
         esp = self.especie_por_nome(especie_txt)
         grupo, _ = grupo_de(esp or especie_txt)
         s = {"categoria": categoria, "titulo": tipo_txt or ("Som de animal" if categoria == "som" else "Indício"),
@@ -2544,6 +2549,32 @@ class Companion:
                 s["linhas"].append(("Marcados da espécie por perto", f"{len(perto)} até 600 m" if perto else "nenhum ainda"))
             if chave:
                 s["linhas"].append(("Dica", self.ZONA_NOME[chave][1]))
+        elif categoria == "rastro":
+            ex = dict(p.split("=", 1) for p in extra.split(";") if "=" in p)
+            idade = (ex.get("TrackAge") or "").lower()
+            fresco = next((v for k, v in self.RASTRO_IDADE.items() if k in idade), ("", (150, 110, 60)))
+            s["tipo"] = "rastro"
+            s["cor"] = fresco[1]
+            s["icone"] = "sangue" if "sangue" in t else "trilha"
+            if "sangue" in t:
+                s["cor"] = (150, 30, 30)
+            animal = " · ".join(v for v in (ex.get("AnimalSex"), ex.get("AnimalAge")) if v)
+            if animal:
+                s["linhas"].append(("Animal", animal))
+            if ex.get("TrackAge"):
+                s["linhas"].append(("Rastro", ex["TrackAge"] + (" · indo para " + ex["Heading"].lower() if ex.get("Heading") else "")))
+            elif ex.get("Heading"):
+                s["linhas"].append(("Indo para", ex["Heading"]))
+            if ex.get("Organ_Value"):
+                s["linhas"].append(("Órgão atingido", ex["Organ_Value"]))
+            if ex.get("TrackAmount_Value") or ex.get("TrackSize_Value"):
+                s["linhas"].append(("Sangue", " · ".join(v for v in (ex.get("TrackAmount_Value"), ex.get("TrackSize_Value")) if v)))
+            m = (self.dados.get("marcados") or {}).get(ex.get("CreatureId") or "")
+            if m:
+                gen = m.get("genetica")
+                s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
+            elif fresco[0] == "fresco":
+                s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
             s["tipo"] = som[0] if som else "som"
@@ -2554,12 +2585,12 @@ class Companion:
                 s["linhas"].append(("Faça", som[3]))
         return s
 
-    def desenhar_situacao(self, seq, categoria, tipo_txt, especie_txt, dist_txt):
+    def desenhar_situacao(self, seq, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
         import situacao_png
         t0 = time.time()
         pegou = self.lock.acquire(timeout=0.25)
         try:
-            s = self.dados_situacao(categoria, tipo_txt, especie_txt, dist_txt)
+            s = self.dados_situacao(categoria, tipo_txt, especie_txt, dist_txt, extra)
         finally:
             if pegou:
                 self.lock.release()

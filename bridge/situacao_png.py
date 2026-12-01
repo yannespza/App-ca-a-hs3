@@ -27,6 +27,7 @@ TIPOS = {
     "acasalamento": ("som1", (160, 70, 120)),
     "som": ("som2", (110, 110, 110)),
     "zona": ("trilha", (110, 110, 110)),
+    "rastro": ("trilha", (150, 110, 60)),
 }
 
 _fontes = {}
@@ -62,6 +63,11 @@ def _icone(d, tipo, cx, cy, r, cor, fundo):
     elif tipo == "descanso":
         d.ellipse((cx - r * .8, cy - r * .8, cx + r * .8, cy + r * .8), fill=cor)
         d.ellipse((cx - r * .4, cy - r * 1.0, cx + r * 1.1, cy + r * .5), fill=fundo)
+    elif tipo == "sangue":           # gotas
+        for dx, dy, k in ((-.35, -.2, .55), (.35, .25, .45), (-.1, .65, .3)):
+            x, y, rr = cx + r * dx, cy + r * dy, r * k
+            d.ellipse((x - rr * .62, y - rr * .35, x + rr * .62, y + rr * .85), fill=cor)
+            d.polygon([(x, y - rr * .95), (x - rr * .58, y + rr * .1), (x + rr * .58, y + rr * .1)], fill=cor)
     elif tipo == "trilha":           # pegadas: duas fileiras de patas
         for i, (dx, dy) in enumerate(((-.45, .55), (.15, .15), (-.25, -.3), (.4, -.7))):
             x, y = cx + r * dx, cy + r * dy
@@ -103,7 +109,8 @@ def _cortar(d, texto, fonte, largura):
 
 def desenhar(s, pasta_web):
     icone, cor = TIPOS.get(s.get("tipo"), TIPOS["som" if s.get("categoria") == "som" else "zona"])
-    linhas = [(a, b) for a, b in (s.get("linhas") or []) if b not in (None, "")][:3]
+    icone, cor = s.get("icone") or icone, tuple(s.get("cor") or cor)
+    linhas = [(a, b) for a, b in (s.get("linhas") or []) if b not in (None, "")][:4]
     H = 58 + 30 * max(2, len(linhas)) + 6
     W = LARG
     im = Image.new("RGBA", (_s(W), _s(H)), (0, 0, 0, 0))
