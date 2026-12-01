@@ -97,9 +97,8 @@ function M.iniciar(ctx)
     progresso(false)
 
     local acabou = false
-    LoopAsync(500, function()
-        if acabou then return true end
-        ExecuteInGameThread(function()
+    local function corpo()
+        do
             if acabou then return end
             local pc = FindFirstOf("HS3PlayerController")
             local okPawn = false
@@ -138,9 +137,18 @@ function M.iniciar(ctx)
             if fl2 then fl2:close() end
             lote = nil
             progresso(false)
+        end
+    end
+    -- linha do jogo (ver loopJogo no main.lua)
+    if _G.HS3_LOOP then
+        local h
+        h = _G.HS3_LOOP(500, function()
+            if acabou then if h and CancelDelayedAction then pcall(CancelDelayedAction, h) end; return end
+            corpo()
         end)
-        return false
-    end)
+    else
+        LoopAsync(500, function() if acabou then return true end; ExecuteInGameThread(corpo); return false end)
+    end
 end
 
 return M

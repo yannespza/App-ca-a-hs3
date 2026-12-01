@@ -519,13 +519,19 @@ local function readKill(info)
     return t
 end
 
+teclaF9, teclaF8, teclaF7 = false, false, false
+local function emitirTeclas()
+    if teclaF9 then teclaF9 = false; emit("foto_trofeu", {}) end
+    if teclaF8 then teclaF8 = false; emit("tecla", { tecla = "carro" }) end
+    if teclaF7 then teclaF7 = false; emit("tecla", { tecla = "marca" }) end
+end
+
 -- F9: print rápido para a Sala de troféus (o app do PC tira o print). Só grava um evento.
 pcall(function()
-    RegisterKeyBind(Key.F9, function()
-        emit("foto_trofeu", {})
-    end)
-    RegisterKeyBind(Key.F8, function() emit("tecla", { tecla = "carro" }) end)   -- trazer o carro para perto
-    RegisterKeyBind(Key.F7, function() emit("tecla", { tecla = "marca" }) end)   -- marcar este lugar no app
+    -- teclas: só anotam o pedido (número simples); quem grava o evento é o laço da linha do jogo
+    RegisterKeyBind(Key.F9, function() teclaF9 = true end)
+    RegisterKeyBind(Key.F8, function() teclaF8 = true end)   -- trazer o carro para perto
+    RegisterKeyBind(Key.F7, function() teclaF7 = true end)   -- marcar este lugar no app
 end)
 
 pcall(function()
@@ -1131,11 +1137,18 @@ end
 HS3 = { log = log, emit = emit, json = jsonEncode, tagName = tagName, valid = valid, dir = DIR }
 
 ------------------------------------------------------------------ laços
-LoopAsync(3000, function() return tryHookSpotted() end)
+-- Tudo roda na linha do jogo (LoopInGameThreadWithDelay, UE4SS 4). O LoopAsync antigo rodava numa linha
+-- paralela que mexia no Lua ao mesmo tempo que os ganchos do jogo: com vários animais marcados de uma vez
+-- isso corrompia o Lua e fechava o jogo (30/11 uapiti, 01/12 coelhos).
+local function loopJogo(ms, fn)
+    if LoopInGameThreadWithDelay then
+        return LoopInGameThreadWithDelay(ms, function() pcall(fn) end)
+    end
+    LoopAsync(ms, function() ExecuteInGameThread(function() pcall(fn) end); return false end)
+end
+_G.HS3_LOOP = loopJogo
 
-LoopAsync(1000, function()
-    ExecuteInGameThread(function() pcall(writeState); pcall(periodic) end)
-
+local function lerComandos()
     local f = io.open(CMD_FILE, "r")
     if not f then return false end
     local text = f:read("*a") or ""
@@ -1244,7 +1257,11 @@ LoopAsync(1000, function()
         end)
     end
     return false
-end)
+end
+
+loopJogo(3000, tryHookSpotted)
+loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
+loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
 
 -- registro muito grande: guarda só o fim
 do

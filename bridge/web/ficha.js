@@ -6,8 +6,9 @@ const pct = (n) => (n === null || n === undefined) ? "–" : Math.round(n * 100)
 const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toFixed(2).replace(".", ",") + " km" : Math.round(n) + " m");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// classe de idade do jogo (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano), calculada pelo app
-const idadeTexto = (a) => a.idade_classe || "idade ?";
+// classe de idade do jogo (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano), calculada pelo app.
+// Caça pequena (coelho, aves...) não entra no censo do jogo: sem régua para comparar, mostra os dias.
+const idadeTexto = (a) => a.idade_classe || (a.idade_dias != null ? `${fmt(a.idade_dias)} dias` : "idade ?");
 function direcaoTexto(g) {
   if (g === null || g === undefined) return "–";
   const a = Math.abs(g), lr = g > 0 ? "direita" : "esquerda";

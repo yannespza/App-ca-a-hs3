@@ -106,7 +106,10 @@ def _metros(n):
 
 def _idade(a):
     """Classe de idade do jogo (o app calcula e manda em idade_classe)."""
-    return a.get("idade_classe") or "idade ?"
+    if a.get("idade_classe"):
+        return a["idade_classe"]
+    d = a.get("idade_dias")      # caça pequena não entra no censo: sem régua, mostra os dias
+    return f"{d:,} dias".replace(",", ".") if isinstance(d, (int, float)) else "idade ?"
 
 
 def _direcao(g):

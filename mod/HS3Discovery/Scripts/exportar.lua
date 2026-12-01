@@ -222,8 +222,8 @@ function M.iniciar(ctx)
 
     local total, i, erros = #fila, 1, 0
     log("exportação dos dados do jogo: " .. total .. " tarefas")
-    LoopAsync(500, function()
-        ExecuteInGameThread(function()
+    local function corpo()
+        do
             if not fila then return end
             if not (pc and pc:IsValid()) then
                 log("exportação interrompida (saiu da reserva). Use o botão no app para continuar.")
@@ -245,9 +245,18 @@ function M.iniciar(ctx)
                     #saida.animais, #saida.especies, #saida.caes, #saida.itens))
                 if ctx.fim then ctx.fim() end
             end
+        end
+    end
+    -- linha do jogo (ver loopJogo no main.lua)
+    if _G.HS3_LOOP then
+        local h
+        h = _G.HS3_LOOP(500, function()
+            if not fila then if h and CancelDelayedAction then pcall(CancelDelayedAction, h) end; return end
+            corpo()
         end)
-        return fila == nil
-    end)
+    else
+        LoopAsync(500, function() ExecuteInGameThread(corpo); return fila == nil end)
+    end
 end
 
 return M

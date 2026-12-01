@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-01a",
+  "titulo": "Correção: jogo fechando ao marcar vários animais",
+  "itens": [
+   "O mod tinha laços rodando numa linha paralela ao jogo, mexendo no mesmo Lua que os ganchos do binóculo. Marcando vários animais de uma vez, os dois lados se atropelavam e o jogo fechava. Agora tudo roda na linha do próprio jogo (recurso novo do UE4SS 4).",
+   "As teclas F7, F8 e F9 só anotam o pedido; o evento é gravado logo em seguida pela linha do jogo.",
+   "Caça pequena (coelho, aves) não entra no censo do jogo, então o app não tinha com o que comparar a idade. A ficha agora mostra os dias nesses casos; depois que você abater alguns da espécie, passa a mostrar a classe.",
+   "Com o jogo fechado, clique em Ajustes > \"Reinstalar / atualizar o mod\" para a correção valer."
+  ]
+ },
+ {
   "id": "2026-11-30p",
   "titulo": "Correção: jogo fechando depois de uma descoberta",
   "itens": [

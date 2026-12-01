@@ -139,20 +139,19 @@ end
 
 function M.instalar(ctx)
     if C.instalado then return true end
-    LoopAsync(50, function()
+    -- roda na linha do jogo (ver loopJogo no main.lua): nada de linha paralela mexendo no Lua
+    local function passo()
         C.voltas = (C.voltas or 0) + 1
-        if C.pend then
-            ExecuteInGameThread(function()
-                local okP, e = pcall(C.passo, ctx.DIR)
-                if not okP then
-                    C.pend = nil
-                    pcall(zonaVisivel, true)
-                    if ctx.log then ctx.log("card no jogo: " .. tostring(e)) end
-                end
-            end)
+        if not C.pend then return end
+        local okP, e = pcall(C.passo, ctx.DIR)
+        if not okP then
+            C.pend = nil
+            pcall(zonaVisivel, true)
+            if ctx.log then ctx.log("card no jogo: " .. tostring(e)) end
         end
-        return false
-    end)
+    end
+    if _G.HS3_LOOP then _G.HS3_LOOP(50, passo)
+    else LoopAsync(50, function() if C.pend then ExecuteInGameThread(passo) end; return false end) end
     C.instalado = true
     if ctx.log then ctx.log("card do app no jogo: pronto") end
     return true
