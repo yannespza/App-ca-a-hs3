@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import ficha_png
 
-K = 1.0                    # tamanho no jogo: largura 560 px, como a ficha (que tem 525)
+K = 2.1                    # tamanho no jogo: ~1060 px de largura (o jogo mostra a imagem pixel por pixel; em 4K 1.0 ficou pequeno)
 LARG = 560
 
 # chave -> (ícone, cor)

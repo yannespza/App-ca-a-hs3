@@ -149,7 +149,7 @@ local SIT_CLASSES = { { "W_AnimalVocalizationNotification_C", "som" }, { "B_HS3T
 local RASTRO = { "AnimalSex", "AnimalAge", "TrackAge", "Heading", "TrackAmount_Value", "TrackSize_Value", "Organ_Value" }
 local S = { vistos = {}, fila = {}, atual = nil, seq = 0, ligado = false, lidoEm = -99, limpoEm = 0 }
 C.sit = S
-local TEMPO_SIT, ESPERA_SIT = 6, 2.5
+local TEMPO_SIT, ESPERA_SIT = 10, 2.5
 
 local function sitLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("s") ~= nil end
 
@@ -183,14 +183,19 @@ local function sitVarrer(agora)
         local cat = categoria(nome)
         if not cat then return end
         local reg = S.vistos[nome]
-        if reg and reg.estado == "feito" then return end
         if reg and reg.estado == "devolver" then           -- o app não respondeu: o aviso do jogo volta
-            w:SetRenderOpacity(1.0); reg.estado = "feito"; return
+            w:SetVisibility(VISIVEL_SEM_TOQUE); w:SetRenderOpacity(1.0); reg.estado = "feito"; reg.oculto = false; return
         end
+        -- o jogo anima o aviso (mexe na opacidade) e ele voltava por trás do nosso card (01/12): recolhido
+        -- (some e não ocupa lugar), reaplicado enquanto o aviso existir
+        if reg and reg.oculto then
+            if w:GetVisibility() ~= RECOLHIDO then w:SetVisibility(RECOLHIDO) end
+        end
+        if reg and reg.estado == "feito" then return end
         if not reg then
-            reg = { estado = "lendo", t0 = agora }
+            reg = { estado = "lendo", t0 = agora, oculto = true }
             S.vistos[nome] = reg
-            w:SetRenderOpacity(0.0)
+            w:SetVisibility(RECOLHIDO)
         end
         local tipo, esp, dist, extra = nil, nil, "", ""
         if cat == "som" then
@@ -219,7 +224,7 @@ local function sitVarrer(agora)
             if #S.fila >= 2 then table.remove(S.fila, 1) end
             S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome }
         elseif agora - reg.t0 > 1 then
-            reg.estado = "feito"; w:SetRenderOpacity(1.0)            -- sem texto: deixa o do jogo
+            reg.estado = "feito"; reg.oculto = false; w:SetVisibility(VISIVEL_SEM_TOQUE)   -- sem texto: deixa o do jogo
         end
     end)
 end

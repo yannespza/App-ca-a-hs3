@@ -2631,6 +2631,7 @@ class Companion:
                 s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
             elif fresco[0] == "fresco":
                 s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
+            s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E")]   # o aviso do jogo (com a tecla) fica escondido
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
             s["tipo"] = som[0] if som else "som"

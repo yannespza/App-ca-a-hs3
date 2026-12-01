@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-01g",
+  "titulo": "Cards de som, indício e pegada maiores",
+  "itens": [
+   "Os cards de som, de indício e de pegada ficaram duas vezes maiores e ficam 10 segundos na tela.",
+   "O aviso do jogo não aparece mais por trás: ele some de vez enquanto o nosso card está na tela.",
+   "No card de pegada aparece \"Rastrear: segure E\", que antes só estava no aviso do jogo."
+  ]
+ },
+ {
   "id": "2026-12-01f",
   "titulo": "Barracas do app no mapa do jogo",
   "itens": [
