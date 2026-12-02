@@ -15,6 +15,30 @@ local LOG_FILE = DIR .. "output.txt"
 local STATE_FILE = DIR .. "state.json"
 local EVENTS_FILE = DIR .. "events.jsonl"
 local CMD_FILE = DIR .. "cmd.txt"
+-- Cache dos objetos únicos do jogo (02/12). FindFirstOf varre todos os objetos do jogo a cada chamada e o mod fazia
+-- dezenas por segundo (só o controle do jogador: 30 lugares); quando o objeto não existe (menu, tela inicial) a
+-- varredura vai até o fim, e o jogo engasgava ao abrir o ESC. Agora: achado vale 10 s (conferido com IsValid a cada
+-- uso); não achado espera 2 s antes de procurar de novo. Troca de mapa limpa tudo (HS3_LIMPAR_CACHE).
+-- Só guarda atores e componentes, que podem ser guardados; texturas nunca (ver descobertas).
+local FindFirstOfJogo = FindFirstOf
+local cacheObj = {}
+function FindFirstOf(nome)
+    local agora = os.time()
+    local c = cacheObj[nome]
+    if c then
+        if c.o then
+            if agora - c.t < 10 and c.o:IsValid() then return c.o end
+        elseif agora - c.t < 2 then
+            return nil
+        end
+    end
+    local o = FindFirstOfJogo(nome)
+    if o ~= nil and not o:IsValid() then o = nil end
+    cacheObj[nome] = { o = o, t = agora }
+    return o
+end
+_G.HS3_LIMPAR_CACHE = function() cacheObj = {} end
+
 local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
 local nomeJogador = nil           -- nome do caçador no jogo (PlayerState:GetPlayerName)
 local VENDOR = "NPC.Vendor.SportsShooter"
@@ -1141,6 +1165,7 @@ local function periodic()
     if curto ~= nivelBruto then
         nivelBruto = curto
         nivelDesde = os.time()
+        cacheObj = {}                         -- mapa novo: objetos novos
         if os.time() + 60 > calmoAte then calmoAte = os.time() + 60 end
         caoCache.ultimo = nil
     end

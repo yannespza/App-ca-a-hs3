@@ -51,8 +51,15 @@ function M.sincronizar(ctx)
     if not painel or not painel:IsValid() then return end
 
     local txt, titulo, itens = lerPedido(ctx.DIR)
-    local atuais = nossos(painel)
-    local mudou = not (#atuais == #itens and estado.assinatura == txt)
+    -- FindAllOf varre o jogo inteiro: sem mudança no pedido, a lista dos nossos objetivos é conferida só a cada 10 s
+    -- (02/12: era a cada 2 s). A caixa do jogo (visível/escondida) continua conferida a cada vez, abaixo.
+    local mudou = false
+    local atuais = {}
+    if estado.assinatura ~= txt or os.time() - (estado.conferido or 0) >= 10 then
+        estado.conferido = os.time()
+        atuais = nossos(painel)
+        mudou = not (#atuais == #itens and estado.assinatura == txt)
+    end
 
     -- refaz: tira os antigos e cria os novos
     if mudou then

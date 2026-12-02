@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02p",
+  "titulo": "Jogo mais leve com o mod",
+  "itens": [
+   "O mod procurava as mesmas peças do jogo dezenas de vezes por segundo, e cada busca varre o jogo inteiro. Agora ele guarda o que achou e só confere se ainda vale.",
+   "No menu (ESC) e na tela inicial, onde algumas peças não existem, a busca repetia 20 vezes por segundo. Agora espera 2 a 3 s entre uma tentativa e outra.",
+   "Os contratos do app na caixa do jogo são conferidos a cada 10 s em vez de 2 s, quando nada mudou."
+  ]
+ },
+ {
   "id": "2026-12-02o",
   "titulo": "Tela de abate mais leve",
   "itens": [

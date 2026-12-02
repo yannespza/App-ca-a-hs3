@@ -214,8 +214,9 @@ end
 local function sitVarrer(agora)
     -- FindFirstOf varre todos os objetos do jogo: 20 vezes por segundo pesaria. A área de avisos vive o jogo
     -- inteiro no HUD; procuramos de novo a cada 3 s (ou se ela deixar de valer, ao trocar de reserva).
+    -- (02/12: sem a área — menu, tela inicial — procurava a cada volta, 20 vezes por segundo: engasgava o ESC)
     local z = S.zona
-    if not ok(z) or agora - (S.zonaEm or -99) > 3 then
+    if (not ok(z) and agora - (S.zonaEm or -99) > 3) or (ok(z) and agora - (S.zonaEm or -99) > 3) then
         z = FindFirstOf("B_NotificationZoneSingle_C"); S.zona = z; S.zonaEm = agora
     end
     if not ok(z) then return end
