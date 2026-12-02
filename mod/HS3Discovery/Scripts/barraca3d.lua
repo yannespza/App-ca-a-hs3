@@ -121,8 +121,30 @@ local function renomearLoja()
     end
 end
 
+-- a tela na mão é um HS3PlaceableActorEquipmentInstance com MaxAmount = 1 (só uma montada). O jogo recria essa
+-- instância cada vez que o item vai para a mão, com 1 de novo (teste de 01/12: subir só uma vez deu "-1" depois),
+-- então o mod acerta para 10 a cada passo. O jogo conta as montadas e mostra quantas restam.
+local previaTentada = {}
+local function liberarDez(ctx)
+    for _, e in ipairs(FindAllOf("B_DeployableBlind_Instance_C") or {}) do
+        pcall(function() if e.MaxAmount ~= MAXIMO then e.MaxAmount = MAXIMO end end)
+        -- a prévia (o contorno enquanto você escolhe o lugar) usa PreviewMesh quando ela existe; tenta uma vez
+        local n = ""
+        pcall(function() n = e:GetFullName() end)
+        if not previaTentada[n] then
+            previaTentada[n] = true
+            local okP, eP = pcall(function()
+                local tenda = StaticFindObject(TENDA)
+                if ok(tenda) then e.PreviewMesh = tenda end
+            end)
+            if not okP then ctx.log("barraca3d: prévia: " .. tostring(eP)) end
+        end
+    end
+end
+
 function M.sincronizar(ctx)
     if not ligado(ctx.DIR) then return end
+    pcall(liberarDez, ctx)
     local reg = registradas(ctx.DIR)
     local novas, linhas = 0, {}
     for _, a in ipairs(FindAllOf("B_DeployableBlind_C") or {}) do

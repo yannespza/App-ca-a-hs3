@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-01m",
+  "titulo": "Barraca de viagem: até 10 montadas",
+  "itens": [
+   "O jogo só deixava montar uma tela por vez. Agora a Barraca de viagem deixa montar até 10 por reserva, e o contador do jogo mostra quantas restam.",
+   "Recolher com E devolve a barraca e libera mais uma.",
+   "Precisa reinstalar o mod (Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01l",
   "titulo": "Correção: a tela agora vira barraca de verdade",
   "itens": [
