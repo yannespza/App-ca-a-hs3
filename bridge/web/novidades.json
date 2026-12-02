@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zz2",
+  "titulo": "Achados do monitoramento (19h02–19h17)",
+  "itens": [
+   "Rota da tocaia no mapa do jogo: as marcas não pulam mais de lugar enquanto você anda. Antes, os 20 pontos da rota eram regravados a cada 8 s; agora ficam parados e só somem os que ficaram para trás.",
+   "Visão do ponto da tocaia: o app parou de pedir ao jogo a visão de um ponto novo a cada poucos segundos quando o vento oscilava (com o ponto já fixo, mede só o ponto dele).",
+   "Arma na mão conferida jogando: guardada no carro, na mão depois de descer.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo (só o app mudou)."
+  ]
+ },
+ {
   "id": "2026-12-02zz",
   "titulo": "Arma na mão lida logo ao entrar",
   "itens": [

@@ -520,6 +520,33 @@ def t_campanha_falhas(c, mod, painel, **_):
     assert v["status"] == "concluida" and v.get("sem_trofeu") and v["creditos"] <= cred, v
 
 
+@regra("Marcas da rota no mapa do jogo ficam paradas enquanto você anda (só somem as que ficaram para trás)")
+def t_marcas_paradas(c, mod, painel, **_):
+    esp = {"x": P["x"] - 120000, "y": P["y"]}
+    def plano(de):     # rota refeita a partir de onde você está, ao longo da mesma linha até o ponto de espera
+        pts, x = [], de["x"]
+        while x > esp["x"]:
+            pts.append({"x": x, "y": P["y"] + (37 if int(x) % 2 else 0)})
+            x -= 1700
+        pts.append(dict(esp))
+        return pts
+    lidas = []
+    for passo_m in (0, 40, 95, 230):
+        pos = {"x": P["x"] - passo_m * 100, "y": P["y"], "z": P["z"] + passo_m * 7}
+        cenario(c, mod, pos=pos)
+        c.emboscada_ativa = {"nivel": NIVEL, "espera": esp, "zona": dict(Z_BEBER, tipo_nome="bebida"), "especie_nome": "Veado",
+                             "rota": plano(pos)}
+        c._emb_jogo_em = 0
+        c.escrever_emboscada_jogo(forcar=True)
+        with open(os.path.join(mod, "emboscada_jogo.txt"), encoding="utf-8") as f:
+            lidas.append({ln.split("\t")[0]: ln.split("\t")[1:4] for ln in f.read().splitlines()[1:] if ln.startswith("emb_r")})
+    for a, b in zip(lidas, lidas[1:]):
+        for k, v in b.items():
+            assert k not in a or a[k] == v, f"marca {k} mudou de lugar: {a.get(k)} -> {v}"
+        assert set(b) <= set(a), f"apareceu marca nova andando para a frente: {set(b) - set(a)}"
+    assert len(lidas[0]) > len(lidas[-1]) > 0, [len(x) for x in lidas]
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

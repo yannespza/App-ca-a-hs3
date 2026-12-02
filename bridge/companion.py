@@ -3437,7 +3437,11 @@ class Companion:
         linhas = []
         if (e and self.cfg.get("emboscada_no_jogo", True) is not False and self.em_reserva()
                 and e.get("nivel") in (None, nivel) and isinstance(pos, dict)):
-            z = pos.get("z") or 0
+            # altura fixa enquanto há tocaia (no mapa ela não importa; mudar com o seu passo regravava tudo)
+            zm = getattr(self, "_emb_z_mapa", None)
+            if not zm or zm[0] != (nivel, e.get("criada")):
+                zm = self._emb_z_mapa = ((nivel, e.get("criada")), round((pos.get("z") or 0) / 1000) * 1000)
+            z = zm[1]
             esp, zona = e["espera"], e["zona"]
             linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Tocaia: espere aqui", "alvo"))
             linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
@@ -3456,17 +3460,29 @@ class Companion:
                         if d(q, pos) < melhor:
                             melhor, ja = d(q, pos), acum + L * t
                     acum += L
-                acum, n, prox = 0.0, 0, 110.0
+                # 02/12 (monitoramento): a rota é refeita a partir de onde você está, e as marcas contadas do começo
+                # mudavam todas de lugar a cada 8 s (o mod regravava 20 itens no mapa do jogo sem parar). Agora as
+                # marcas são contadas do ponto de espera para trás (a ponta da rota não muda) e a posição vai em passos
+                # de 5 m; o nome da marca é a distância até o ponto de espera.
+                total = acum
+                marcas = []
+                k = 1
+                while total - 110.0 * k > ja + 30 and len(marcas) < 20:
+                    marcas.append(total - 110.0 * k)
+                    k += 1
+                marcas.sort()
+                acum, mi = 0.0, 0
                 for i in range(1, len(rota)):
                     a_, b_ = rota[i - 1], rota[i]
                     L = d(a_, b_)
-                    while L > 0 and prox <= acum + L and n < 20:       # um ponto a cada 110 m do caminho
-                        t = (prox - acum) / L
+                    while L > 0 and mi < len(marcas) and marcas[mi] <= acum + L:
+                        t = (marcas[mi] - acum) / L
                         q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
-                        if prox > ja + 30 and d(q, esp) > 50:
-                            n += 1
-                            linhas.append((f"emb_r{int(prox)}", q["x"], q["y"], z, "Rota da tocaia", "rota"))
-                        prox += 110.0
+                        if d(q, esp) > 50:
+                            falta_m = int(round((total - marcas[mi]) / 110.0)) * 110
+                            linhas.append((f"emb_r{falta_m}", round(q["x"] / 500) * 500, round(q["y"] / 500) * 500,
+                                           round(z / 1000) * 1000, "Rota da tocaia", "rota"))
+                        mi += 1
                     acum += L
         corpo = "".join(f"{i}\t{x:.1f}\t{y:.1f}\t{zz:.1f}\t{' '.join(str(nm).split())}\t{t}\n" for i, x, y, zz, nm, t in linhas)
         versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]

@@ -769,9 +769,12 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
         # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
         cands = []
+        # 02/12 (monitoramento): o vento oscila uns graus a cada leitura; com o ângulo exato os candidatos mudavam de
+        # lugar a cada replanejamento e o app pedia a visão de 1 ponto novo a cada ~5 s. Em passos de 5°, ficam parados.
+        vp_c = round(vp / 5) * 5
         for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75):
             for fator in (1.0, 0.8, 1.2, 0.65, 1.45):
-                cands.append((_ponto(z["x"], z["y"], vp + desvio, alcance * fator), None, desvio, fator))
+                cands.append((_ponto(z["x"], z["y"], vp_c + desvio, alcance * fator), None, desvio, fator))
         for e in estruturas:                      # torres e esconderijos foram feitos para ver longe
             d = _dist(e, z)
             if 40 <= d <= max(250, alcance * 1.8):
@@ -784,7 +787,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         avaliados = []
         for p, est, desvio, fator in cands:
             vj = c.visada(p, z) if hasattr(c, "visada") else None
-            if vj is None:
+            if vj is None and not fixo:          # ponto já fixo: os outros candidatos não importam (só o dele)
                 pedir_vis.append((p, z))
             vis = visao(terr, alturas, p, z, vj, c.visada_detalhe(p, z) if hasattr(c, "visada_detalhe") else None)
             penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 25      # visão pesa (02/12)
