@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zz",
+  "titulo": "Arma na mão lida logo ao entrar",
+  "itens": [
+   "A arma na mão passa a ser lida 10 s depois de entrar na reserva (antes esperava ~1 min e meio, e de novo depois de cada viagem rápida).",
+   "Precisa fechar e abrir o jogo uma vez (arquivo do mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-02zy",
   "titulo": "Arma na mão: agora lida do jeito certo",
   "itens": [

@@ -1074,6 +1074,9 @@ local function inventarioJogador()
     local im = FindFirstOf("HS3InventoryManagerComponent")
     local okN, fn = pcall(function() return im:GetFullName() end)
     if valid(im) and okN and not tostring(fn):find("Default__") then return im end
+    -- FindAllOf varre o jogo todo: no máximo a cada 30 s (o FindFirstOf costuma achar o do jogador)
+    if os.time() - (armaMao.procurou or 0) < 30 then return nil end
+    armaMao.procurou = os.time()
     local todos = {}
     pcall(function() todos = FindAllOf("HS3InventoryManagerComponent") or {} end)
     for _, o in ipairs(todos) do
@@ -1332,8 +1335,10 @@ local function periodic()
         zonasFeitas = curto
         pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
     end
-    -- 02/12: arma na mão (a cada 2 s, depois do período calmo)
-    if nivelBruto and ticks % 2 == 1 and os.time() > calmoAte then
+    -- 02/12: arma na mão (a cada 2 s). Pedido do usuário: começa 10 s depois de entrar na reserva, sem esperar o
+    -- período calmo (é só ler uma propriedade de objeto do inventário; o que fechou o jogo no carregamento foram
+    -- listas dentro de listas do save). Viagem rápida no mesmo mapa não recarrega nada: continua lendo.
+    if curto and ticks % 2 == 1 and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
         pcall(lerArmaMao)
     end
     -- 02/12: comandos do cão que o jogo tem agora (para o app mostrar os novos do Advanced Dogs)
