@@ -1029,6 +1029,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .cao-card b, .cao-card small { display: block; } .cao-card p { margin: 4px 0 0; }
 .cao-sem { width: 72px; height: 72px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 34px; background: #0002; }
 .cao-card img { flex: none; }
+.cao-card img.cao-rosto { width: 84px; height: 84px; object-fit: contain; background: radial-gradient(circle at 60% 40%, #8aa57a55, #0002 75%); }
 .pl-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .pl-espaco { color: var(--blaze, #cb4f0b); }
 .pl-acao { display: flex; align-items: center; gap: 8px; flex: none; }

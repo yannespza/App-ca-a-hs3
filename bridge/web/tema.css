@@ -638,3 +638,8 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-urgente { color: #9a2a1a; font-weight: 700; }
 .cao-novo { border-color: #4f7a2a; }
 .cao-novo small { font-size: 10px; color: #4f7a2a; }
+.toc-missoes { display: grid; gap: 8px; margin-bottom: 12px; }
+.toc-missao { border: 2px solid var(--papel-3); border-radius: 6px; padding: 8px 10px; background: var(--papel-2); }
+.toc-missao.urgente { border-color: #9a2a1a; }
+.toc-missao b { font: 700 15px var(--cond); }
+.toc-missao-acoes { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; align-items: center; }

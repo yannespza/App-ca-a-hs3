@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zw",
+  "titulo": "Missões na janela da Tocaia, cartão do alvo no jogo e cães pelo rosto",
+  "itens": [
+   "Janela da Tocaia: as missões de tocaia do Earl aparecem no topo (alvo, zona e prazo), com botão para aceitar ali mesmo e montar a tocaia.",
+   "Teste: cartão pequeno no jogo com a distância, o lado e o vento do alvo da missão do Earl, quando ele está a até 400 m (só quando muda). Se atrapalhar, desligue em Ajustes → \"Cartão do alvo da missão no jogo\" e me avise que eu tiro.",
+   "Aba Cães: a foto de cada cão agora é recortada no rosto (cabeça e peito), em vez do cão inteiro pequenininho. Raças novas (atualização de 9/12) entram no mesmo recorte; se alguma não der certo, volta para a foto inteira.",
+   "Não precisa reinstalar o app do celular. Não precisa fechar o jogo por causa desta parte."
+  ]
+ },
+ {
   "id": "2026-12-02zv",
   "titulo": "Arma na mão, visão por postura e relevo em segundo plano",
   "itens": [

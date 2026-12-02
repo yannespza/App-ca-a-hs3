@@ -133,9 +133,10 @@ CONFIG_PADRAO = {
     "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
-    "relevo_jogo": True,
-    "missao_tocaia_earl": True,
-    "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
+    "relevo_jogo": True,              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
+    "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m
+    "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
+    "card_alvo_missao": True,         # 02/12 (em teste): card no jogo com distância/lado/vento do alvo da missão
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -3042,7 +3043,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl"):
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl", "card_alvo_missao"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -3272,6 +3273,7 @@ class Companion:
     def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None):
         """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo."""
         self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": True}
+        self._aviso_card_em = time.time()
         if titulo and self.situacoes_ligadas():
             try:
                 self.desenhar_abate(None, None, {
@@ -5299,6 +5301,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.rastrear_animais(self)
                 except Exception as e:
                     print("rastrear animais:", e)
+                try:      # 02/12 (em teste): card do alvo da missão no jogo, sem voz
+                    if self.cfg.get("card_alvo_missao", True) is not False and self.situacoes_ligadas():
+                        r = painel.card_alvo(self)
+                        if r:
+                            self.desenhar_abate(None, None, {"categoria": "abate", "tipo": "abate", "icone": "trilha",
+                                                             "cor": (150, 110, 60), "titulo": r[0], "especie_nome": r[1],
+                                                             "silhueta": (None, None), "linhas": r[2]})
+                except Exception as e:
+                    print("card do alvo:", e)
                 try:      # 02/12: missão de tocaia do Earl (oferta sozinha, lendo o alvo antes)
                     self.oferecer_tocaia_earl()
                 except Exception as e:
@@ -5608,7 +5619,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
-                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl")},
+                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl", "card_alvo_missao")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
@@ -5945,7 +5956,14 @@ class Handler(BaseHTTPRequestHandler):
             path = APP.caminho(os.path.join("img", nome))
             if not re.fullmatch(r"[\w\-]+\.png", nome) or not os.path.isfile(path):
                 return self.responder(404, {"erro": "sem imagem"})
-            if "p=1" in self.path:      # versão pequena e recortada (listas, mochila, celular)
+            leve = "p=1" in self.path or "r=1" in self.path
+            if "r=1" in self.path:      # 02/12: foto do cão recortada no rosto (aba Cães); se falhar, cai no ícone comum
+                try:
+                    r = imagens.rosto_cao(path, os.path.join(BASE_DIR, "cache", "img"))
+                    path = r or imagens.icone(path, os.path.join(BASE_DIR, "cache", "img")) or path
+                except Exception as e:
+                    print("rosto do cão falhou:", nome, repr(e))
+            elif "p=1" in self.path:      # versão pequena e recortada (listas, mochila, celular)
                 try:
                     path = imagens.icone(path, os.path.join(BASE_DIR, "cache", "img")) or path
                 except Exception as e:
@@ -5964,7 +5982,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "image/png")
             self.send_header("ETag", marca)
             # versão pequena: o navegador guarda por 10 min (a mochila redesenha os ícones toda hora)
-            self.send_header("Cache-Control", "max-age=600" if "p=1" in self.path else "no-cache")
+            self.send_header("Cache-Control", "max-age=600" if leve else "no-cache")
             self.send_header("Content-Length", str(len(corpo)))
             self.end_headers()
             self.wfile.write(corpo)

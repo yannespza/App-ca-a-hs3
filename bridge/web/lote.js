@@ -349,13 +349,30 @@ async function abrirEmboscada() {
   if (!lista.length) return moAviso("Entre numa reserva para planejar a tocaia.", "erro");
   moModal(`<header class="mo-jan-topo"><div><h3>Tocaia</h3><small>O app usa as zonas do jogo (até as que você não descobriu), o vento e a hora para achar onde esperar</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo"><div id="toc-opcoes"><p class="item-sub">Vendo o que dá para fazer agora…</p></div>
+    <div class="mo-jan-corpo">${missoesTocaiaHtml()}<div id="toc-opcoes"><p class="item-sub">Vendo o que dá para fazer agora…</p></div>
       <details class="emb-det"><summary>Todas as espécies</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
       <div id="emb-plano"></div></div>`);
   carregarOpcoesTocaia();
   // com uma tocaia em uso, a janela já abre nela (02/12: não ficava claro qual era a da vez)
   const ativa = (ultimoEstado || {}).emboscada;
   if (ativa && ativa.especie) planejarEmboscada(ativa.especie, null, null, true);
+}
+// 02/12: missões de tocaia do Earl dentro da janela da Tocaia (aceitar e ver o plano sem ir aos contratos)
+function missoesTocaiaHtml() {
+  const d = ultimoEstado || {};
+  const l = [...(d.ativas || []), ...(d.ofertas || [])].filter(m => m.tocaia_earl);
+  if (!l.length) return "";
+  return `<h4 class="toc-tit">Missões do Earl</h4><div class="toc-missoes">${l.map(m => {
+    const t = m.tocaia;
+    const ver = t ? `<button class="btn-papel" onclick="planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
+    const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;
+    return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
+      ${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
+  }).join("")}</div>`;
+}
+async function aceitarMissaoTocaia(id) {
+  await acao("aceitar", id);
+  setTimeout(() => { if ($("toc-opcoes")) abrirEmboscada(); }, 1200);
 }
 // 02/12: o que dá para fazer agora (sair já e esperar até ~10 min) e o que só mais tarde
 async function carregarOpcoesTocaia() {

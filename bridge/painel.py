@@ -2012,6 +2012,44 @@ def vigiar_alvo_tocaia(c):
     return out[:1]
 
 
+def card_alvo(c):
+    """02/12 (em teste, a pedido do usuário): card pequeno no jogo com o alvo da missão do Earl em uso:
+    distância, lado e vento. Sai a cada ~15 s enquanto ele está a até 400 m e algo mudou (≥15 m ou outro lado).
+    Devolve (titulo, sub, linhas) ou None."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not e.get("missao") or not isinstance(pos, dict):
+        return None
+    m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
+    if not m:
+        return None
+    alvo = str((m.get("cond") or {}).get("alvo_id"))
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return None
+    a = next((x for x in vivos if str(x.get("id")) == alvo and isinstance(x.get("x"), (int, float))), None)
+    if not a:
+        return None
+    d = _dist(a, pos)
+    if d > 400:
+        return None
+    agora = time.time()
+    st = c.__dict__.setdefault("_card_alvo", {"ts": 0, "d": None, "lado": None})
+    lado = _rumo_nome(_rumo_bussola(pos, a))
+    if agora - st["ts"] < 15 or agora - getattr(c, "_aviso_card_em", 0) < 9:
+        return None
+    if st["d"] is not None and abs(st["d"] - d) < 15 and st["lado"] == lado:
+        return None
+    st.update(ts=agora, d=d, lado=lado)
+    vp = _vento_para(c)
+    vento = "leva seu cheiro até ele!" if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) else "a favor"
+    mv = _movimento(c, alvo, pos)
+    indo = "vindo para você" if mv and mv[1] > 0.3 else "se afastando" if mv and mv[1] < -0.3 else "parado ou de lado"
+    return ("Alvo da missão", e.get("especie_nome") or "",
+            [("Distância", f"{round(d)} m"), ("Lado", lado), ("Movimento", indo), ("Vento", vento)])
+
+
 # ------------------------------------------------------------------ 96: dossiê (só animais já vistos)
 def dossie(c, id_):
     id_ = str(id_)

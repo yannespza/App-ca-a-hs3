@@ -64,6 +64,45 @@ def icone(origem, cache_dir, lado=220):
     return dest
 
 
+def rosto_cao(origem, cache_dir, lado=220):
+    """02/12 (pedido do usuário): foto do cão recortada no rosto. As fotos do jogo têm o cão inteiro, pequeno, num
+    quadro transparente (de lado). A cabeça é a parte mais alta do corpo: o recorte quadrado fica centrado no
+    topo do que não é transparente, um pouco abaixo dele, e pega cabeça, pescoço e peito."""
+    if Image is None or not os.path.isfile(origem):
+        return None
+    dest = _destino(cache_dir, origem, f"rosto{lado}.png")
+    if os.path.isfile(dest):
+        return dest
+    with Image.open(origem) as im:
+        im = im.convert("RGBA")
+        a = im.getchannel("A").point(lambda v: 255 if v > 40 else 0)
+        caixa = a.getbbox()
+        if not caixa:
+            return None
+        x0, y0, x1, y1 = caixa
+        alt = y1 - y0
+        faixa = a.crop((x0, y0, x1, y0 + max(1, int(alt * 0.3))))      # o terço de cima: cabeça e orelhas
+        px = faixa.load()
+        soma = n = 0
+        for yy in range(faixa.height):
+            for xx in range(faixa.width):
+                if px[xx, yy]:
+                    soma += xx
+                    n += 1
+        cx = x0 + (soma / n if n else (x1 - x0) / 2)
+        lado_q = max(16, int(min(alt * 0.85, (x1 - x0))))
+        cy = y0 + lado_q * 0.42
+        l, t = int(cx - lado_q / 2), int(cy - lado_q * 0.42)
+        l = max(0, min(l, im.width - lado_q))
+        t = max(0, min(t, im.height - lado_q))
+        im = im.crop((l, t, l + lado_q, t + lado_q))
+        im = im.resize((lado, lado), Image.LANCZOS)
+        tmp = dest + ".tmp"
+        im.save(tmp, "PNG", optimize=True)
+        os.replace(tmp, dest)
+    return dest
+
+
 def _limpar_antigos(cache_dir, base, manter):
     """Apaga versões velhas do mesmo mapa (o jogo exporta de novo quando muda)."""
     for n in os.listdir(cache_dir):
