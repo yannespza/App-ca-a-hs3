@@ -1898,7 +1898,7 @@ function renderCacExtra() {
       : `<p class="item-sub">Jogue uma sessão com o app aberto para ver o balanço aqui.</p>`;
   } else if (cacAbaAtual === "caes") {
     el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
-      ${c.imagem ? `<img src="/api/img/${esc(c.imagem)}?p=1" alt="">` : ""}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
+      ${c.imagem ? `<img src="/api/img/${esc(c.imagem)}?p=1" alt="" onerror="this.remove()">` : ""}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
       <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
       ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
   }
