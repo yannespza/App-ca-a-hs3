@@ -3494,11 +3494,24 @@ class Companion:
         cao_atual = (self.estado or {}).get("cao") or {}
         comprados = {b.get("id") for b in (self.equipamento() or {}).get("comprados") or []}
         vistos_c = set()
+        pasta_img = self.caminho("img")
+
+        def foto_cao(c):
+            """A foto do cão: a da definição; senão a do item da loja (os labradores só têm essa)."""
+            if c.get("imagem") and os.path.isfile(os.path.join(pasta_img, c["imagem"])):
+                return c["imagem"]
+            cid = c.get("id") or ""
+            for nome_arq in (f"item_{cid.replace('_Definition', '_StoreItem').replace('Definition', 'StoreItem')}.png",
+                             f"item_{cid.replace('_Definition', 'StoreItem').replace('Definition', 'StoreItem')}.png"):
+                if os.path.isfile(os.path.join(pasta_img, nome_arq)):
+                    return nome_arq
+            return None
         for c in dados.get("caes", []):
             nome = c.get("nome")
             if nome in vistos_c:
                 continue                                   # variações de pelagem da mesma raça
             vistos_c.add(nome)
+            c = dict(c, imagem=foto_cao(c))
             seu = c.get("id") in comprados or (cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca"))
             lst = [a for a in ab if (a.get("cao") or {}).get("raca") == c.get("raca")] if c.get("raca") else []
             caes.append({"nome": nome, "raca": c.get("raca"), "imagem": c.get("imagem"), "seu": bool(seu),

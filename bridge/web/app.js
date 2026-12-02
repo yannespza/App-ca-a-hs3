@@ -1876,12 +1876,16 @@ function renderCacExtra() {
   if (cacAbaAtual === "semana") {
     const s = d.semana;
     el.innerHTML = `<div class="cac-grade">
-      <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas">
-        <div><span>Abates</span><b>${s.abates}</b></div><div><span>Abates limpos</span><b>${s.limpos}</b></div>
-        <div><span>Tiro mais longo</span><b>${s.maior_distancia ? metros(s.maior_distancia) : "–"}</b></div>
-        <div><span>Contratos pagos</span><b>${s.contratos} · ${dinheiro(s.creditos_contratos)}</b></div>
-        <div><span>Melhor troféu</span><b>${s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"}</b></div></div></section>
-      <section class="cac-bloco"><h3>Por espécie</h3><div class="barras">${s.por_especie.map(([n, q]) => `<div class="barra"><span>${esc(n)}</span><b>${q}</b></div>`).join("") || `<p class="item-sub">Nenhum abate nesta semana.</p>`}</div></section>
+      <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas">${[
+        ["Abates", fmt(s.abates)], ["Abates limpos", fmt(s.limpos)],
+        ["Tiro mais longo", s.maior_distancia ? metros(s.maior_distancia) : "–"],
+        ["Contratos pagos", `${s.contratos} · ${dinheiro(s.creditos_contratos)}`],
+        ["Melhor troféu", s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"],
+      ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div></section>
+      <section class="cac-bloco"><h3>Por espécie</h3><div class="barras">${(() => {
+        const max = Math.max(1, ...s.por_especie.map(x => x[1]));
+        return s.por_especie.map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join("")
+          || `<p class="vazio">Nenhum abate nesta semana.</p>`; })()}</div></section>
       <section class="cac-bloco largo"><h3>Como as populações mudaram (censo)</h3>${s.censo.length ? `<ul class="cac-censo">${s.censo.map(c => `<li><b>${esc(c.especie)}</b> <small>${esc(c.reserva)}</small> <span class="${c.dif > 0 ? "sobe" : "desce"}">${c.dif > 0 ? "+" : ""}${c.dif}</span> <small>agora ${c.total}</small></li>`).join("")}</ul>` : `<p class="item-sub">O app guarda uma foto do censo por dia; em alguns dias aparece aqui o que mudou em cada espécie.</p>`}</section></div>`;
   } else if (cacAbaAtual === "conquistas") {
     const feitas = d.conquistas.filter(c => c.feita).length;
@@ -1898,7 +1902,7 @@ function renderCacExtra() {
       : `<p class="item-sub">Jogue uma sessão com o app aberto para ver o balanço aqui.</p>`;
   } else if (cacAbaAtual === "caes") {
     el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
-      ${c.imagem ? `<img src="/api/img/${esc(c.imagem)}?p=1" alt="" onerror="this.remove()">` : ""}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
+      ${c.imagem ? `<img src="/api/img/${esc(c.imagem)}?p=1" alt="" onerror="this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'">` : `<span class="cao-sem">🐕</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
       <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
       ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
   }
