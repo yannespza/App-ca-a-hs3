@@ -1883,9 +1883,9 @@ class Companion:
                     os.remove(os.path.join(pasta, arq))
                 except OSError:
                     pass
-            with self.lock:
-                self.dados.pop("barracas_fis", None)
-                self.dados.pop("barracas_recolhidas_ts", None)
+            # (já roda dentro do self.lock do ciclo: pegar o lock de novo aqui travou o app em 01/12 21:24)
+            self.dados.pop("barracas_fis", None)
+            self.dados.pop("barracas_recolhidas_ts", None)
             self.cfg["restos_barraca_limpos"] = True
             salvar_json(CONFIG_PATH, self.cfg)
         if not pasta or self.cfg.get("restos_dev_limpos"):

@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-12-01p",
+  "titulo": "Correção: o app travava ao abrir",
+  "itens": [
+   "A limpeza nova travava o app logo depois de abrir, e a tela ficava vazia. Corrigido. Nenhum dado foi apagado."
+  ]
+ },
+ {
   "id": "2026-12-01o",
   "titulo": "Barraca 3D pelo botão do app",
   "itens": [
