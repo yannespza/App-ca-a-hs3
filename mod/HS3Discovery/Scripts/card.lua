@@ -143,6 +143,7 @@ local function ganchoSegura()
 end
 
 function encherAnel(DIR, a)
+    if not SETA.anelLog then SETA.anelLog = true; print("[HS3Companion] anel do E: ativo\n") end
     pcall(ganchoSegura)
     if not ok(SETA.im) then SETA.im = FindFirstOf("HS3PlayerControllerComponent_InteractionManager") end
     if not SETA.total then
@@ -296,6 +297,40 @@ local function textoDe(w, campo)
     return r or ""
 end
 
+-- 02/12: o aviso de rastro do jogo é quem cuida do "segure E para rastrear" (a pegada fica azul). Recolhido
+-- (SetVisibility), ele parava de contar o E e o rastrear não ligava. Agora ele continua vivo e só fica
+-- transparente pela cor (ColorAndOpacity alfa 0); os outros avisos seguem recolhidos como antes.
+local function sumirAviso(w, cat)
+    if cat == "rastro" then
+        pcall(function() w:SetColorAndOpacity({ R = 1.0, G = 1.0, B = 1.0, A = 0.0 }) end)
+    else
+        if w:GetVisibility() ~= RECOLHIDO then w:SetVisibility(RECOLHIDO) end
+    end
+end
+local function voltarAviso(w, cat)
+    if cat == "rastro" then pcall(function() w:SetColorAndOpacity({ R = 1.0, G = 1.0, B = 1.0, A = 1.0 }) end) end
+    w:SetVisibility(VISIVEL_SEM_TOQUE); w:SetRenderOpacity(1.0)
+end
+-- uma vez por sessão: os nomes dos campos e funções do aviso de rastro vão para o registro (só leitura), para
+-- achar onde o jogo guarda o tempo do "segure E" e animar o anel do nosso card
+local function listarAviso(w)
+    if _G.HS3_AVISO_LISTADO then return end
+    _G.HS3_AVISO_LISTADO = true
+    local nomes = {}
+    pcall(function()
+        w:GetClass():ForEachProperty(function(pr)
+            local n = pr:GetFName():ToString()
+            local v = nil
+            pcall(function() v = w[n] end)
+            nomes[#nomes + 1] = n .. ((type(v) == "number" or type(v) == "boolean") and ("=" .. tostring(v)) or "")
+        end)
+    end)
+    local fns = {}
+    pcall(function() w:GetClass():ForEachFunction(function(f) fns[#fns + 1] = f:GetFName():ToString() end) end)
+    print("[HS3Companion] aviso de rastro, campos: " .. table.concat(nomes, ", ") .. "\n")
+    print("[HS3Companion] aviso de rastro, funções: " .. table.concat(fns, ", ") .. "\n")
+end
+
 local function categoria(nome)
     for _, par in ipairs(SIT_CLASSES) do
         if nome:find(par[1], 1, true) == 1 then return par[2] end
@@ -322,18 +357,17 @@ local function sitVarrer(agora)
         if not cat or (S.off and S.off[cat]) then return end
         local reg = S.vistos[nome]
         if reg and reg.estado == "devolver" then           -- o app não respondeu: o aviso do jogo volta
-            w:SetVisibility(VISIVEL_SEM_TOQUE); w:SetRenderOpacity(1.0); reg.estado = "feito"; reg.oculto = false; return
+            voltarAviso(w, cat); reg.estado = "feito"; reg.oculto = false; return
         end
         -- o jogo anima o aviso (mexe na opacidade) e ele voltava por trás do nosso card (01/12): recolhido
         -- (some e não ocupa lugar), reaplicado enquanto o aviso existir
-        if reg and reg.oculto then
-            if w:GetVisibility() ~= RECOLHIDO then w:SetVisibility(RECOLHIDO) end
-        end
+        if reg and reg.oculto then sumirAviso(w, cat) end
         if reg and reg.estado == "feito" then return end
         if not reg then
             reg = { estado = "lendo", t0 = agora, oculto = true }
             S.vistos[nome] = reg
-            w:SetVisibility(RECOLHIDO)
+            sumirAviso(w, cat)
+            if cat == "rastro" then pcall(listarAviso, w) end
         end
         local tipo, esp, dist, extra = nil, nil, "", ""
         if cat == "som" then
@@ -361,7 +395,7 @@ local function sitVarrer(agora)
             -- vale sempre o último (02/12, pedido do usuário): o aviso novo toma o lugar do que estiver na fila
             S.fila = { { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome } }
         elseif agora - reg.t0 > 1 then
-            reg.estado = "feito"; reg.oculto = false; w:SetVisibility(VISIVEL_SEM_TOQUE)   -- sem texto: deixa o do jogo
+            reg.estado = "feito"; reg.oculto = false; voltarAviso(w, cat)   -- sem texto: deixa o do jogo
         end
     end)
 end

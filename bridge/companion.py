@@ -2907,6 +2907,10 @@ class Companion:
                 s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
             elif fresco[0] == "fresco":
                 s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
+            if "sangue" in t:      # 02/12: trilha de sangue diz onde o tiro pegou e se é fatal (vem na frente)
+                tiro = self.tiro_do_rastro(ex)
+                if tiro:
+                    s["linhas"] = tiro + [l for l in s["linhas"] if l[0] == "Rumo"]
             s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E", {"anel_e": True})]   # o aviso do jogo (com a tecla) fica escondido
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
@@ -2924,6 +2928,47 @@ class Companion:
                 s["linhas"].append(("Faça", som[3]))
                 s["linhas"].append(("O que é", som[2]))
         return s
+
+    LENTOS = ("liver", "stomach", "guts", "intestin", "bowel", "kidney")
+
+    def tiro_do_rastro(self, ex):
+        """Trilha de sangue: onde o seu tiro pegou (carne, osso, órgãos) e se é fatal, pelo animal alvejado
+        (alvejados.json, gravado pelo mod). Sem o id do animal, usa o seu último tiro neste mapa."""
+        alv = self.alvejados()
+        a = alv.get(str(ex.get("CreatureId") or "")) if ex.get("CreatureId") else None
+        ultimo = False
+        if not a and alv:
+            a = max(alv.values(), key=lambda v: v.get("hora") or 0)
+            ultimo = True
+        orgaos = [str(o) for o in (a or {}).get("orgaos") or []]
+        if not orgaos:
+            return [("Tiro", ex["Organ_Value"])] if ex.get("Organ_Value") else None
+        low = [o.lower() for o in orgaos]
+        nomes = []
+        for o in orgaos:
+            n = missoes.nome_orgao(o)
+            if n not in nomes:
+                nomes.append(n)
+        internos = [n for n in nomes if n not in ("Carne", "Músculo", "Osso", "Costelas")]
+        if internos:
+            onde = "órgão: " + ", ".join(internos[:3]).lower()
+        elif any("bone" in o or "rib" in o for o in low):
+            onde = "osso" + (" (costelas)" if any("rib" in o for o in low) else "") + " e carne"
+        else:
+            onde = "só na carne"
+        sit = self.situacao_alvejado(a, {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]})
+        if sit["estado"] == "fatal":
+            fatal = "sim: ele já morreu, siga o sangue"
+        elif missoes.acertou_vital(orgaos):
+            fatal = "sim: órgão vital, deve cair logo"
+        elif any(any(k in o for k in self.LENTOS) for o in low):
+            fatal = "sim, mas demora: espere uns minutos antes de seguir"
+        elif onde.startswith("osso"):
+            fatal = "não: ferido no osso, pode fugir longe"
+        else:
+            fatal = "não: só carne, o sangue some logo"
+        tiros = sit.get("tiros") or 0
+        return [("Seu último tiro" if ultimo else "Tiro", onde + (f" ({tiros} acertos)" if tiros > 1 else "")), ("Fatal", fatal)]
 
     # --- vento e barulho para o card de som (02/12)
     # WindAngle = de onde o vento VEM (yaw do mundo). Conferido em 02/12 na foto: com True a seta apontava

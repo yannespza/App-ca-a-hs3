@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02y",
+  "titulo": "Rastrear a pegada de novo e trilha de sangue com o tiro",
+  "itens": [
+   "Segurar E para rastrear a pegada (as pegadas ficam azuis) voltou a funcionar com o card do app: o aviso de rastro do jogo agora fica vivo por trás do card, só transparente (antes ele era recolhido e o jogo parava de contar o E).",
+   "Card de trilha de sangue: mostra onde o seu tiro pegou (só na carne, osso, ou o órgão: pulmão, coração, fígado…) e se é fatal (deve cair logo, fatal mas demora, ou não é fatal), pelo animal que você alvejou."
+  ]
+ },
+ {
   "id": "2026-12-02x",
   "titulo": "Emboscada longe de outras zonas e voz no celular",
   "itens": [
