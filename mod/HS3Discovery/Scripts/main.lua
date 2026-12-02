@@ -16,6 +16,7 @@ local STATE_FILE = DIR .. "state.json"
 local EVENTS_FILE = DIR .. "events.jsonl"
 local CMD_FILE = DIR .. "cmd.txt"
 local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
+local nomeJogador = nil           -- nome do caçador no jogo (PlayerState:GetPlayerName)
 local VENDOR = "NPC.Vendor.SportsShooter"
 
 ------------------------------------------------------------------ utilidades
@@ -89,6 +90,15 @@ local function readState()
         s.mapa_caminho = full:match("%s(/[^%.]+)%.")
         s.mapa = s.mapa_caminho and s.mapa_caminho:match("([^/]+)$")
     end)
+
+    -- nome do caçador no jogo (o mesmo da tela de abate, "Atirador"): lido uma vez e guardado como texto (02/12)
+    if not nomeJogador then
+        pcall(function()
+            local n = pc.PlayerState:GetPlayerName():ToString()
+            if n and n ~= "" then nomeJogador = n end
+        end)
+    end
+    s.jogador = nomeJogador
 
     -- posição e direção
     pcall(function()

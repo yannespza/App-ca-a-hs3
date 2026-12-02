@@ -481,7 +481,7 @@ function vigiarAvisos(d) {
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { tocarAviso("tecla"); moAviso(at.texto, "ok"); }
   teclaVista = at ? at.ts : null;
   const bn = d.boletim_novo;
-  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia! O boletim do dia ${bn.dia} está na aba Manejo.`, "ok");
+  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${bn.dia} está na aba Manejo.`, "ok");
   boletimVisto = bn ? bn.ts : null;
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
@@ -753,6 +753,7 @@ $("chat-form").onsubmit = async (e) => {
 
 // ------------------------------------------------------------------ atualização do programa
 let ultimaAtualizacao = null, atualizando = false, versaoAntes = null;
+let nomeJogador = null;          // nome do caçador no jogo (ex.: Fulano_Silva), vindo do mod
 function mostrarAtualizacao(a, versao) {
   ultimaAtualizacao = a;
   $("versao").textContent = "v" + versao;
@@ -826,7 +827,10 @@ async function atualizar() {
   mostrarAtualizacao(d.atualizacao, d.versao);
   const st = d.estado || {};
   $("led").className = "led " + (d.em_reserva ? "on" : d.conectado ? "meio" : "");
-  $("conexao-txt").textContent = d.em_reserva ? "Conectado ao jogo" : d.conectado ? "Jogo aberto, fora da reserva" : "Jogo fechado";
+  nomeJogador = d.jogador || nomeJogador;
+  $("conexao-txt").textContent = d.em_reserva ? (nomeJogador ? `${nomeJogador} na reserva` : "Conectado ao jogo") : d.conectado ? "Jogo aberto, fora da reserva" : "Jogo fechado";
+  const tc = document.querySelector("#pag-cacadas .pag-topo h2, .pag-topo h2[data-ajuda='cacadas']");
+  if (tc && nomeJogador) tc.textContent = `Caçadas de ${nomeJogador}`;
   $("nome-reserva").textContent = d.em_reserva ? nomeMapa(st.mapa) : d.conectado ? "No acampamento" : "Aguardando o jogo";
 
   // placas
@@ -1811,6 +1815,7 @@ async function cardSemana() {
   g.strokeStyle = tinta; g.lineWidth = 6; g.strokeRect(58, 58, W - 116, H - 116);
   g.lineWidth = 2; g.strokeRect(72, 72, W - 144, H - 144);
   g.textAlign = "center"; g.fillStyle = tinta;
+  if (nomeJogador) { g.font = "500 28px Oswald, sans-serif"; g.fillStyle = ferrugem; g.fillText(`CAÇADOR: ${nomeJogador.toUpperCase()}`, W / 2, 112); g.fillStyle = tinta; }
   g.font = "64px Rye, serif"; g.fillText("Painel do Caçador HS3", W / 2, 170);
   g.font = "700 34px Oswald, sans-serif"; g.fillStyle = ferrugem;
   const dIni = Math.max(0, d.dia - 6);

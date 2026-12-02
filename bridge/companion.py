@@ -4466,6 +4466,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     pass
             self.ler_estado()
             self.vigiar_carreira()
+            # nome do caçador no jogo (02/12): guardado para o app chamar você pelo nome mesmo com o jogo fechado
+            nome = (self.estado or {}).get("jogador")
+            if isinstance(nome, str) and nome.strip() and self.dados.get("jogador") != nome.strip():
+                self.dados["jogador"] = nome.strip()
+                self.salvar_pendente = True
             if getattr(self, "_nevoa_pedir_em", 0) and time.time() > self._nevoa_pedir_em and self.em_reserva():
                 self._nevoa_pedir_em = 0
                 self.enviar_comando(["nevoa"])
@@ -4727,7 +4732,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
-                "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None),
+                "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),
                 "marcas": (self.dados.get("marcas") or {}).get(self.nivel()) or [],
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),
                 "ofertas": [m for m in lista if m["status"] == "oferta"],

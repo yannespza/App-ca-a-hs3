@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02l",
+  "titulo": "O app chama você pelo seu nome do jogo",
+  "itens": [
+   "O app lê o seu nome de caçador do jogo (o mesmo que aparece como Atirador na tela de abate).",
+   "Ele aparece no alto do app quando você está na reserva, no título de Caçadas, no bom-dia do boletim e no card da semana."
+  ]
+ },
+ {
   "id": "2026-12-02k",
   "titulo": "Cão longe e 15 barracas",
   "itens": [
