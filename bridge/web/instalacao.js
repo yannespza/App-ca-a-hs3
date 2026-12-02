@@ -44,9 +44,9 @@ function desenharInstalacao() {
       <p>Os avisos de som dos animais (comunicação social, alarme leve, chamado de alarme) e de indício descoberto (áreas de bebida, alimentação, descanso e circulação)
       também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'cards_situacao', valor: this.checked })"><span>Usar os cards de som e de indício do app no jogo</span></label>
-      <p>Barraca de viagem: a tela de camuflagem do jogo (Esconderijos portáteis) vira uma barraca de lona verde. Montada, ela aparece no mapa do jogo e no app, com viagem rápida.
-      Até 10 por reserva; recolha com E. Desligado, a tela volta a ser tela e o botão "Barraca" do app volta a montar a barraca só do app.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Usar a Barraca de viagem no jogo</span></label></div></div>`;
+      <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
+      Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>

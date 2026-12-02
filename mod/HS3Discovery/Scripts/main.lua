@@ -1020,14 +1020,36 @@ local function passoMochila()
         else log("mochila: comando inválido: " .. line) end
     end)
 end
+local contratosMod = nil    -- Scripts\\contratos.lua, carregado uma vez (antes era recompilado a cada 10 s)
 local function lerContratosJogo()
-    local chunk = loadfile(DIR .. "Scripts\\contratos.lua")
-    if chunk then pcall(function() chunk().ler(ctxScripts()) end) end
+    if contratosMod == nil then
+        local chunk, e = loadfile(DIR .. "Scripts\\contratos.lua")
+        contratosMod = chunk and chunk() or false
+        if not chunk then log("contratos.lua: " .. tostring(e)) end
+    end
+    if contratosMod then pcall(contratosMod.ler, ctxScripts()) end
 end
 
 local ultimoNivel = nil
 local nivelBruto = false
 local nivelDesde = os.time()
+-- módulos de Scripts\\ carregados uma vez por sessão (antes hud/mortos/trofeus eram recompilados do disco a cada poucos s)
+local modulos = {}
+local function modulo(nome)
+    local m = modulos[nome]
+    if m == nil then
+        local ch, e = loadfile(DIR .. "Scripts\\" .. nome)
+        if ch then
+            local okM, r = pcall(ch)
+            m = okM and r or false
+            if not okM then log(nome .. ": " .. tostring(r)) end
+        else
+            log(nome .. ": " .. tostring(e)); m = false
+        end
+        modulos[nome] = m
+    end
+    return m or nil
+end
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
 local barraca3dMod = nil    -- Scripts\\barraca3d.lua (tela de camuflagem vira barraca de viagem; liga pelo app)
 local function periodic()
@@ -1062,9 +1084,9 @@ local function periodic()
         local f = io.open(DIR .. "hud.txt", "rb")
         if f then
             f:close()
-            local chunk = loadfile(DIR .. "Scripts\\hud.lua")
-            if chunk then
-                local okH, errH = pcall(function() chunk().sincronizar({ DIR = DIR, log = log }) end)
+            local H = modulo("hud.lua")
+            if H then
+                local okH, errH = pcall(H.sincronizar, { DIR = DIR, log = log })
                 if not okH and ticks % 60 == 0 then log("hud: " .. tostring(errH)) end
             end
         end
@@ -1084,8 +1106,9 @@ local function periodic()
             end
         end
     end
-    -- barraca de viagem (Scripts\barraca3d.lua): troca a malha da tela colocada; 10 s depois de o mapa trocar
-    if curto and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
+    -- barraca 3D (Scripts\barraca3d.lua): cria a barraca de lona das barracas do app; só depois do calmo
+    -- (criar objeto com a reserva carregando fecha o jogo)
+    if curto and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
         local f = io.open(DIR .. "barraca3d.txt", "rb")
         if f then
             f:close()
@@ -1125,9 +1148,9 @@ local function periodic()
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
     if nivelBruto and ticks % 45 == 20 and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
         pcall(function()
-            local ch = loadfile(DIR .. "Scripts\\trofeus.lua")
-            if not ch then return end
-            local total, porNivel = ch().contar()
+            local T = modulo("trofeus.lua")
+            if not T then return end
+            local total, porNivel = T.contar()
             if not total then return end
             if trofeusAntes and total > trofeusAntes then
                 emit("empalhado", { total = total, antes = trofeusAntes, por_nivel = porNivel })
@@ -1138,9 +1161,8 @@ local function periodic()
     -- animais mortos no mapa (natural = sem tiro do jogador); só regrava quando a lista muda (v0.1.43)
     if curto and ticks % 30 == 5 and os.time() > calmoAte then
         pcall(function()
-            local ch = loadfile(DIR .. "Scripts\\mortos.lua")
-            if not ch then return end
-            local M = ch()
+            local M = modulo("mortos.lua")
+            if not M then return end
             local lista, ass = M.ler()
             if ass ~= mortosAssinatura then
                 mortosAssinatura = ass
@@ -1151,9 +1173,8 @@ local function periodic()
     -- animais alvejados neste mapa (feridos ou mortos) para o card do app; só regrava quando muda
     if curto and ticks % 10 == 7 and os.time() > calmoAte then
         pcall(function()
-            local ch = loadfile(DIR .. "Scripts\\mortos.lua")
-            if not ch then return end
-            local M = ch()
+            local M = modulo("mortos.lua")
+            if not M then return end
             local ids = {}
             for _, m in ipairs((M.ler())) do ids[m.id] = true end
             local lista, ass = M.alvejados(curto, ids)

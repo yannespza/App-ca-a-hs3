@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-01o",
+  "titulo": "Barraca 3D pelo botão do app",
+  "itens": [
+   "O botão Barraca do app volta a montar a barraca, agora 10 m à sua frente. No jogo ela aparece como uma barraca de lona verde, com colisão, e vale para a viagem rápida.",
+   "Desmontar no app tira a barraca do jogo. A cada reserva carregada, o mod monta de novo as que você tem.",
+   "Os Esconderijos portáteis saíram da loja do jogo e do app. A tela que você já tem continua sendo só uma tela.",
+   "Para desligar: Ajustes > Mostrar as barracas do app no jogo (3D).",
+   "Limpeza: saíram os restos da tentativa com a tela de camuflagem, e o mod deixou de recarregar do disco alguns arquivos a cada poucos segundos.",
+   "Precisa reinstalar o mod (Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01n",
   "titulo": "Correção: o jogo fechava ao pegar a barraca na mão",
   "itens": [

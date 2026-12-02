@@ -126,7 +126,7 @@ CONFIG_PADRAO = {
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
-    "barraca_fisica": True,   # a tela de camuflagem do jogo vira a Barraca de viagem (01/12); desligada, volta a barraca do app
+    "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
@@ -1876,6 +1876,18 @@ class Companion:
     # (cancelada em 30/11) e os arquivos de teste (dev) na pasta do mod, e os perfis do Edge da ficha antiga
     def limpar_restos(self):
         pasta = self.cfg.get("pasta_mod")
+        if pasta and not self.cfg.get("restos_barraca_limpos"):
+            # a tela de camuflagem como barraca (01/12, trocada pelo plano B: barraca 3D do botão do app)
+            for arq in ("barracas_fisicas.txt", "barracas_recolhidas.txt", os.path.join("img", "item_barraca_viagem.png")):
+                try:
+                    os.remove(os.path.join(pasta, arq))
+                except OSError:
+                    pass
+            with self.lock:
+                self.dados.pop("barracas_fis", None)
+                self.dados.pop("barracas_recolhidas_ts", None)
+            self.cfg["restos_barraca_limpos"] = True
+            salvar_json(CONFIG_PATH, self.cfg)
         if not pasta or self.cfg.get("restos_dev_limpos"):
             return
         for arq in ["gps.txt", "mapa_app.txt", os.path.join("Scripts", "gps.lua"), os.path.join("Scripts", "mapa_app.lua")] + \
@@ -1884,7 +1896,7 @@ class Companion:
                 os.remove(os.path.join(pasta, arq))
             except OSError:
                 pass
-        shutil.rmtree(os.path.join(pasta, "icones"), ignore_errors=True)
+        # (a pasta icones\\ voltou a ser usada em 01/12: barraca.png e a lona da barraca 3D; não apagar)
         # perfis do Edge do jeito antigo da ficha no jogo (foto da página /cartao; hoje a ficha é desenhada com Pillow)
         for velho in ("perfil_card", "perfil_card_b"):
             shutil.rmtree(os.path.join(BASE_DIR, velho), ignore_errors=True)
@@ -2373,32 +2385,16 @@ class Companion:
         return {"ok": False}
 
     # --- armário, loja, enciclopédia
-    BARRACA_LOJA = "DA_DeployableBlind_Store"
+    TELA_LOJA = "DA_DeployableBlind_Store"     # Esconderijos portáteis: sai da loja com a barraca 3D ligada
 
     def catalogo(self):
         cat = self.cache.json(self.caminho("catalogo_v2.json"), [])
         if not self.barraca_fisica() or not isinstance(cat, list):
             return cat
-        # a tela de camuflagem vira a Barraca de viagem também na Loja e na Mochila do app
         if getattr(self, "_cat_fonte", None) is not cat:
             self._cat_fonte = cat
-            self._cat_barraca = [dict(c, nome="Barraca de viagem", icone=self.icone_barraca(),
-                                      descricao="Barraca de lona verde. Monte onde quiser: vira ponto de viagem rápida no mapa, e você chega a 10 m dela. "
-                                                "Até 10 por reserva. Recolha com E e ela volta para a mochila. Compra única.")
-                                 if c.get("id") == self.BARRACA_LOJA else c for c in cat]
-        return self._cat_barraca
-
-    def icone_barraca(self):
-        """Foto da barraca verde (web/barraca_viagem.png) copiada para a pasta de imagens do mod."""
-        nome = "item_barraca_viagem.png"
-        destino = self.caminho(os.path.join("img", nome))
-        if not os.path.isfile(destino):
-            try:
-                os.makedirs(os.path.dirname(destino), exist_ok=True)
-                shutil.copyfile(os.path.join(WEB_DIR, "barraca_viagem.png"), destino)
-            except OSError:
-                return None
-        return nome
+            self._cat_sem_tela = [c for c in cat if c.get("id") != self.TELA_LOJA]
+        return self._cat_sem_tela
 
     def equipamento(self):
         e = self.cache.json(self.caminho("equipamento.json"), {})
@@ -2520,80 +2516,9 @@ class Companion:
         except OSError:
             pass
 
-    # --- Barraca de viagem (01/12): a tela de camuflagem do jogo vira barraca (Scripts\barraca3d.lua);
-    # o mod lista as barracas carregadas em barracas_fisicas.txt e o app guarda a lista por reserva
+    # --- Barraca 3D (01/12, plano B): as barracas do botão do app aparecem no jogo (Scripts\\barraca3d.lua)
     def barraca_fisica(self):
         return os.name == "nt" and self.cfg.get("barraca_fisica", True) is True and bool(self.cfg.get("pasta_mod"))
-
-    MAX_FISICAS = 10      # 10 por reserva
-
-    def sincronizar_barracas_fisicas(self):
-        if not self.barraca_fisica() or not self.em_reserva():
-            return
-        path = self.caminho("barracas_fisicas.txt")
-        try:
-            if time.time() - os.path.getmtime(path) > 20:
-                return
-            with open(path, encoding="utf-8") as f:
-                linhas = f.read().splitlines()
-        except OSError:
-            return
-        if not linhas or linhas[0].split()[1:2] != [self.nivel()]:
-            return
-        vistas, excesso = [], 0
-        for l in linhas[1:]:
-            c = l.split("\t")
-            if len(c) >= 4:
-                try:
-                    x, y, z = float(c[0]), float(c[1]), float(c[2])
-                except ValueError:
-                    continue
-                if c[3] == "excesso":
-                    excesso += 1
-                else:
-                    vistas.append((x, y, z))
-        lista = self.dados.setdefault("barracas_fis", {}).setdefault(self.reserva(), [])
-        mudou = False
-        perto = lambda b, x, y: (b["x"] - x) ** 2 + (b["y"] - y) ** 2 <= 300 ** 2
-        for x, y, z in vistas:
-            b = next((b for b in lista if perto(b, x, y)), None)
-            if b:
-                if abs(b["x"] - x) + abs(b["y"] - y) + abs(b["z"] - z) > 5:
-                    b.update(x=x, y=y, z=z)
-                    mudou = True
-            elif len(lista) < self.MAX_FISICAS:
-                usados = {b.get("nome") for b in lista}
-                n = next(i for i in range(1, 99) if f"Barraca {i}" not in usados)
-                lista.append({"id": "f" + uuid.uuid4().hex[:6], "x": x, "y": y, "z": z, "nome": f"Barraca {n}", "ts": time.time()})
-                mudou = True
-        # recolhida com E: o mod anota em barracas_recolhidas.txt (vista nesta sessão e sumiu com você perto).
-        # Não sumir só porque não apareceu: ao abrir o save, a barraca pode demorar a carregar (01/12 21:13 sumiram todas).
-        try:
-            with open(self.caminho("barracas_recolhidas.txt"), encoding="utf-8") as f:
-                eventos = f.read().splitlines()
-        except OSError:
-            eventos = []
-        visto = self.dados.get("barracas_recolhidas_ts", 0)
-        for ev in eventos:
-            c = ev.split("\t")
-            try:
-                ts, x, y = int(c[0]), float(c[1]), float(c[2])
-            except (ValueError, IndexError):
-                continue
-            if ts <= visto:
-                continue
-            visto = ts
-            antes = len(lista)
-            lista[:] = [b for b in lista if not perto(b, x, y)]
-            mudou = mudou or len(lista) != antes
-        if visto != self.dados.get("barracas_recolhidas_ts", 0):
-            self.dados["barracas_recolhidas_ts"] = visto
-            mudou = True
-        if excesso and time.time() - getattr(self, "_aviso_excesso", 0) > 120:
-            self._aviso_excesso = time.time()
-            self.aviso_app = {"texto": f"Você já tem {self.MAX_FISICAS} barracas nesta reserva. A nova continua como tela de camuflagem: recolha uma barraca com E para montar outra.", "ts": time.time()}
-        if mudou:
-            salvar_json(DADOS_PATH, self.dados)
 
     # O mod pede a ficha em cards\\pedido.txt na hora em que o animal é marcado (com os números do binóculo);
     # o app desenha com Pillow (ficha_png.py, ~0,05 s) e responde em cards\\pronto.txt.
@@ -3479,8 +3404,6 @@ class Companion:
     PRECO_BARRACA, MAX_BARRACAS = 300, 10
 
     def barracas(self):
-        if self.barraca_fisica():
-            return list((self.dados.get("barracas_fis") or {}).get(self.reserva() or "", []))
         return [b for b in (self.dados.get("barracas") or {}).get(self.reserva() or "", []) if not b.get("falhou")]
 
     def acao_barraca(self, corpo):
@@ -3488,26 +3411,22 @@ class Companion:
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
         reserva = self.reserva()
         acao = corpo.get("acao")
-        if self.barraca_fisica():
-            if acao == "comprar":
-                return {"ok": False, "erro": "A barraca agora é de verdade: compre a Barraca de viagem na Loja do jogo e monte com ela. Até 10 por reserva."}
-            if acao == "desmontar":
-                return {"ok": False, "erro": "Recolha a barraca no jogo, com E. Ela volta para a mochila."}
-            lista = self.dados.setdefault("barracas_fis", {}).setdefault(reserva, [])
-        else:
-            lista = self.dados.setdefault("barracas", {}).setdefault(reserva, [])
-            lista[:] = [b for b in lista if not b.get("falhou")]
+        lista = self.dados.setdefault("barracas", {}).setdefault(reserva, [])
+        lista[:] = [b for b in lista if not b.get("falhou")]
         if acao == "comprar":
             if len(lista) >= self.MAX_BARRACAS:
                 return {"ok": False, "erro": f"Você já tem {self.MAX_BARRACAS} barracas nesta reserva. Desmonte uma primeiro."}
             cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
             if cred < self.PRECO_BARRACA:
                 return {"ok": False, "erro": "Créditos insuficientes."}
-            # a barraca é montada onde o caçador está (posição real, com a altura do chão)
+            # a barraca é montada 10 m à sua frente (com a barraca 3D ligada o mod mede o chão ali)
             p = (self.estado or {}).get("pos")
             if not p or self.estado.get("chao") is False:
                 return {"ok": False, "erro": "Fique parado no chão para montar a barraca."}
             x, y, z = float(p["x"]), float(p["y"]), float(p.get("z") or 0)
+            if self.barraca_fisica():
+                yaw = math.radians((self.estado or {}).get("yaw") or 0)
+                x, y = x + math.cos(yaw) * 1000, y + math.sin(yaw) * 1000
             ref = uuid.uuid4().hex[:6]
             if not self.enviar_comando([f"cobrar {self.PRECO_BARRACA} {ref}"]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
@@ -3566,7 +3485,7 @@ class Companion:
         return {"ok": True, "ref": ref}
 
     def dados_kit(self, tag):
-        dados = self.com_barraca(self.cache.json(self.caminho("jogo_dados.json"), None))
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None)
         if not dados:
             return {"pronto": False}
         lida = self._lida_mochila()
@@ -3579,22 +3498,9 @@ class Companion:
         r["sugestao"] = extras.sugestao_kit(r)
         return r
 
-    def com_barraca(self, dados):
-        """jogo_dados com a tela de camuflagem já como Barraca de viagem (nome e foto), quando ligada."""
-        if not dados or not self.barraca_fisica():
-            return dados
-        if getattr(self, "_jd_fonte", None) is not dados:
-            self._jd_fonte = dados
-            cat = {c.get("id"): c for c in self.catalogo() if c.get("id") == self.BARRACA_LOJA}
-            b = cat.get(self.BARRACA_LOJA) or {}
-            self._jd_barraca = dict(dados, itens=[dict(i, nome=b.get("nome", i.get("nome")), icone=b.get("icone") or i.get("icone"),
-                                                         descricao=b.get("descricao", i.get("descricao")))
-                                                  if i.get("id") == self.BARRACA_LOJA else i for i in dados.get("itens", [])])
-        return self._jd_barraca
-
     def dados_mochila(self, ids=None, especies=None):
         agora = time.time()
-        dados = self.com_barraca(self.cache.json(self.caminho("jogo_dados.json"), None))
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None)
         lida = self._lida_mochila()
         do_jogo = self.contratos_jogo()
         with self.lock:
@@ -3970,7 +3876,6 @@ class Companion:
                     self._vigia_sit.start()
             self.revisar_contratos()
             try:
-                self.sincronizar_barracas_fisicas()
                 self.escrever_barracas_jogo()
             except Exception as e:
                 print("barracas no mapa do jogo:", e)
@@ -4132,8 +4037,7 @@ class Companion:
                 "rastreados": rastreados, "ultimo_marcado": getattr(self, "ultimo_marcado", None),
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
-                "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_FISICAS if self.barraca_fisica() else self.MAX_BARRACAS,
-                "barraca_fisica": self.barraca_fisica(),
+                "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
