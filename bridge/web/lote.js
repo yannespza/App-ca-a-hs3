@@ -415,6 +415,7 @@ async function carregarOpcoesTocaia() {
 // 02/12 (pedido do usuário): viagem rápida até o ponto de viagem mais perto da tocaia (agente, acampamento, torre
 // ou barraca do app). Depois de chegar, refaz a lista e o plano aberto a partir de lá.
 let embUltimo = null;
+let embMedirTimer = null, embMedirN = 0, embMedirChave = "";
 async function viajarTocaia(x, y, z, nome) {
   let r;
   try { r = await post("/api/ir", { x, y, z }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
@@ -441,6 +442,12 @@ async function planejarEmboscada(tag, zx, zy, ativa) {
   try { p = await (await fetch(url)).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
   if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
   embUltimo = { tag, zx: p.zona.x, zy: p.zona.y, ativa: !!p.em_uso };
+  // 02/12: o mod está medindo o relevo e a visão no jogo: refaz o plano quando a medida chegar (até 4 vezes)
+  clearTimeout(embMedirTimer);
+  const chaveMed = `${tag}|${zx}|${zy}|${ativa ? 1 : 0}`;
+  embMedirN = embMedirChave === chaveMed ? embMedirN + 1 : 0;
+  embMedirChave = chaveMed;
+  if (p.medindo && embMedirN < 4) embMedirTimer = setTimeout(() => { if ($("emb-plano")) planejarEmboscada(tag, zx, zy, ativa); }, 7000);
   if (!p.em_uso) desenharEmboscada(Object.assign({ previa: true }, p));
   el.innerHTML = cartaoEmboscada(p, tag);
 }
@@ -471,6 +478,7 @@ function cartaoEmboscada(p, tag) {
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
     <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar tocaia</button>` : ""}</div>
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>
+    ${p.medindo ? `<p class="toc-medindo">Medindo no jogo o relevo e a visão do ponto… o plano se ajusta sozinho em alguns segundos.</p>` : ""}
     <div class="emb-quadros">
       ${vr ? quadro("Sair", vr.ja ? "agora" : esc(vr.sair), `com viagem rápida · a pé: ${p.ja ? "agora" : esc(p.sair)}`)
            : quadro("Sair", p.ja ? "agora" : esc(p.sair))}

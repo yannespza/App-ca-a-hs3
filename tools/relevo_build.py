@@ -9,6 +9,7 @@ from scipy import ndimage as nd
 Image.MAX_IMAGE_PIXELS = None
 png, out_rel, out_mata = sys.argv[1:4]
 SO_CAPAO = "--so-capao" in sys.argv     # Texas: o chão aberto é salmão; marrom ali não é mata
+MATA_ESCURA = "--mata-escura" in sys.argv   # Colorado: pinheiral fechado sai verde-oliva bem escuro no mapa
 a = np.asarray(Image.open(png).convert('RGB').resize((2048, 2048), Image.BILINEAR)).astype(np.float32)
 r, g, b = a[..., 0], a[..., 1], a[..., 2]
 mx, mn = a.max(axis=2), a.min(axis=2)
@@ -28,6 +29,12 @@ capao = ((fundo - lum) > 9) & (sat > 0.25)
 marrom_px = ((r > g + 14) & (lum < 125)) if not SO_CAPAO else np.zeros_like(capao)
 mata = (capao | marrom_px) & ~agua & ~estrada
 mata = nd.uniform_filter(mata.astype(np.float32), 9)
+if MATA_ESCURA:
+    # 02/12 (foto F9 do usuário: ponto "visão boa" dentro do pinheiral escuro, sem ver nada): o verde-oliva escuro
+    # (luminância < ~40) do Colorado é mata fechada; prado aberto fica acima de ~45
+    escura = np.clip((40 - nd.uniform_filter(lum, 7)) / 12, 0, 1)
+    escura[agua | estrada] = 0
+    mata = np.maximum(mata, nd.uniform_filter(escura.astype(np.float32), 9))
 for img, nome in ((relevo, out_rel), (mata, out_mata)):
     m = img.reshape(1024, 2, 1024, 2).mean(axis=(1, 3))
     Image.fromarray(np.clip(m * 255, 0, 255).astype(np.uint8)).save(nome, optimize=True)

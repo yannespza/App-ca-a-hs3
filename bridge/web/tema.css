@@ -641,3 +641,4 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-vr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; padding: 8px 10px; border: 2px solid #4f7a2a; background: #4f7a2a12; border-radius: 6px; }
 .toc-vr b { display: block; font: 700 15px var(--cond); }
 .toc-vr small { font-size: 12px; color: var(--tinta-2); }
+.toc-medindo { margin: 4px 0 8px; font-size: 13px; color: var(--tinta-2); font-style: italic; }

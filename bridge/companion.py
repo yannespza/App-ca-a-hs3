@@ -133,6 +133,7 @@ CONFIG_PADRAO = {
     "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
+    "relevo_jogo": True,              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
     "voz_earl": False,         # 02/12: conversar com o Earl por voz (segure N no jogo); baixa o HS3Voz na 1ª vez
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
@@ -945,6 +946,146 @@ class Companion:
             except Exception as e:
                 print("alturas iniciais:", e)
         return cache[nv]
+
+    # ------------------------------------------------------------ 02/12: relevo e visada medidos no jogo (tocaia)
+    RELEVO_PASSO = 1000           # grade de 10 m
+
+    def relevo_obj(self):
+        nv = self.nivel()
+        if not nv or "Hub" in nv:
+            return None
+        cache = self.__dict__.setdefault("_relevo", {})
+        if nv not in cache:
+            cache[nv] = rotas.Relevo(carregar_json(os.path.join(BASE_DIR, f"relevo_{nv}.json"), {}) or {}, self.RELEVO_PASSO)
+        return cache[nv]
+
+    def _mod_ocupado(self):
+        """Pedido de relevo/visada esperando resposta do mod (um de cada vez). Depois de 2 sem resposta (mod antigo,
+        jogo não reiniciado depois de atualizar) para de pedir por 10 min."""
+        pend = getattr(self, "_relevo_pend", None)
+        if pend and time.time() - pend["ts"] > 45:
+            self._relevo_pend = None
+            self._relevo_falhas = getattr(self, "_relevo_falhas", 0) + 1
+            self._relevo_falhou_em = time.time()
+            print("relevo/visada: o mod não respondeu", pend.get("tipo"))
+            pend = None
+        if getattr(self, "_relevo_falhas", 0) >= 2 and time.time() - getattr(self, "_relevo_falhou_em", 0) < 600:
+            return True
+        return pend is not None
+
+    def pedir_relevo(self, xmin, ymin, xmax, ymax, passo=None):
+        """Pede ao mod as alturas do chão na caixa (cm). Devolve "ok" (já medido), "lendo" ou None (sem como medir)."""
+        if self.cfg.get("relevo_jogo", True) is False or not self.em_reserva():
+            return None
+        rel = self.relevo_obj()
+        if rel is None:
+            return None
+        passo = passo or self.RELEVO_PASSO
+        if rel.cobertura(xmin, ymin, xmax, ymax, passo) >= 0.92:
+            return "ok"
+        if self._mod_ocupado():
+            return "lendo" if getattr(self, "_relevo_pend", None) else None
+        x0, y0 = math.floor(xmin / passo) * passo, math.floor(ymin / passo) * passo
+        nx, ny = int((xmax - x0) // passo) + 2, int((ymax - y0) // passo) + 2
+        while nx * ny > 30000:
+            passo *= 2
+            x0, y0 = math.floor(xmin / passo) * passo, math.floor(ymin / passo) * passo
+            nx, ny = int((xmax - x0) // passo) + 2, int((ymax - y0) // passo) + 2
+        id_ = str(int(time.time() * 1000) % 1000000000)
+        if not self.enviar_comando([f"relevo {id_} {x0:.0f} {y0:.0f} {nx} {ny} {passo:.0f}"]):
+            return None
+        self._relevo_pend = {"tipo": "relevo", "id": id_, "ts": time.time(), "nivel": self.nivel()}
+        return "lendo"
+
+    def visada(self, p, z):
+        """Fração (0 a 1) das linhas de visada livres do ponto p até a zona z, medida no jogo; None se não mediu."""
+        cache = self.__dict__.setdefault("_visadas", {})
+        v = cache.get((self.nivel(), round(p["x"] / 500), round(p["y"] / 500), round(z["x"] / 500), round(z["y"] / 500)))
+        return v if v is not None and v >= 0 else None
+
+    def pedir_visada(self, pares):
+        """Pede ao mod as linhas de visada de cada ponto candidato até a sua zona (traços do olho até 5 pontos da
+        zona). Só pontos a até 800 m de você (o jogo só tem o chão carregado por perto)."""
+        if self.cfg.get("relevo_jogo", True) is False or not self.em_reserva() or not pares:
+            return None
+        pos = (self.estado or {}).get("pos") or {}
+        vistos, lista = set(), []
+        cache = self.__dict__.setdefault("_visadas", {})
+        for p, z in pares:
+            if (self.nivel(), round(p["x"] / 500), round(p["y"] / 500), round(z["x"] / 500), round(z["y"] / 500)) in cache:
+                continue
+            if math.hypot(p["x"] - pos.get("x", 0), p["y"] - pos.get("y", 0)) > 80000:
+                continue
+            k = (round(p["x"] / 500), round(p["y"] / 500), round(z["x"] / 500), round(z["y"] / 500))
+            if k not in vistos:
+                vistos.add(k)
+                lista.append((p, z))
+        if not lista:
+            return "ok"
+        if self._mod_ocupado():
+            return "lendo" if getattr(self, "_relevo_pend", None) else None
+        lista = lista[:400]
+        id_ = str(int(time.time() * 1000) % 1000000000)
+        linhas = [id_]
+        for p, z in lista:
+            linhas.append(f"{p['x']:.0f} {p['y']:.0f} {z['x']:.0f} {z['y']:.0f}")
+        try:
+            with open(self.caminho("visada_pedido.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(linhas) + "\n")
+        except OSError:
+            return None
+        if not self.enviar_comando([f"visada {id_}"]):
+            return None
+        self._relevo_pend = {"tipo": "visada", "id": id_, "ts": time.time(), "nivel": self.nivel()}
+        return "lendo"
+
+    def ler_relevo(self):
+        """Lê a resposta do mod (relevo.txt / visada.txt) do pedido em andamento."""
+        pend = getattr(self, "_relevo_pend", None)
+        if not pend:
+            return
+        nome = "relevo.txt" if pend["tipo"] == "relevo" else "visada.txt"
+        path = self.caminho(nome)
+        try:
+            if os.path.getmtime(path) < pend["ts"] - 1:
+                return
+            with open(path, encoding="utf-8") as f:
+                linhas = f.read().split("\n")
+        except OSError:
+            return
+        cab = linhas[0].split()
+        if not cab or cab[0] != pend["id"]:
+            return
+        self._relevo_pend = None
+        self._relevo_falhas = 0
+        if pend["tipo"] == "relevo":
+            _, x0, y0, nx, ny, passo = cab[:6]
+            zs = [None if v == "n" else int(v) for v in (linhas[1].split() if len(linhas) > 1 else [])]
+            rel = self.relevo_obj()
+            if rel is None or len(zs) != int(nx) * int(ny):
+                return
+            n = rel.juntar(float(x0), float(y0), int(nx), int(ny), float(passo), zs)
+            print(f"relevo: {n} pontos medidos")
+            try:
+                salvar_json(os.path.join(BASE_DIR, f"relevo_{pend['nivel']}.json"), rel.dados())
+            except Exception as e:
+                print("relevo (gravar):", e)
+        else:
+            cache = self.__dict__.setdefault("_visadas", {})
+            n = 0
+            for ln in linhas[1:]:
+                v = ln.split()
+                if len(v) < 6:
+                    continue
+                px, py, zx, zy, livres, total = (float(t) for t in v[:6])
+                # total 0: sem chão carregado ali; guarda -1 (não pede de novo, conta como "não mediu")
+                cache[(pend["nivel"], round(px / 500), round(py / 500), round(zx / 500), round(zy / 500))] = \
+                    livres / total if total > 0 else -1
+                n += 1
+            print(f"visada: {n} pontos medidos")
+        e = getattr(self, "emboscada_ativa", None)
+        if e:
+            e["refazer"] = True              # a tocaia em uso se ajusta ao que o jogo mostrou
 
     def anotar_alturas(self, vivos=None):
         if not self.em_reserva() or "Hub" in (self.nivel() or ""):
@@ -2634,7 +2775,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto",
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo",
                      "voz_earl"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -4840,6 +4981,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     print("desafio:", e)
             self._passo("vigiar_mortos", self.vigiar_mortos)
             self._passo("anotar_movimento", self.anotar_movimento)
+            self._passo("ler_relevo", self.ler_relevo)
             if time.time() - getattr(self, "_lote_dez", 0) > 3:
                 self._lote_dez = time.time()
                 try:      # 88 (02/12): cópia automática do save do jogo a cada gravação
@@ -5155,7 +5297,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
-                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto")},
+                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo")},
                            "voz_earl": self.cfg.get("voz_earl", False) is True,
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 

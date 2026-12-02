@@ -1176,6 +1176,7 @@ local function modulo(nome)
     end
     return m or nil
 end
+local relevoAtivo = false   -- 02/12: Scripts\\relevo.lua medindo o chão (comando "relevo")
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
 local barraca3dMod = nil    -- Scripts\\barraca3d.lua (tela de camuflagem vira barraca de viagem; liga pelo app)
 local function periodic()
@@ -1367,6 +1368,21 @@ local function lerComandos()
                     if not curto or curto:find("Hub") or curto:find("Menu") or not FindFirstOf("HS3PlayerController") then
                         log("exportar_dados: entre numa reserva primeiro")
                     else exportarDados(true) end
+                elseif cmd == "relevo" then
+                    -- 02/12: alturas do chão numa grade (só leitura) para a rota da tocaia
+                    local id, x0, y0, nx, ny, passo = line:match("^relevo%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
+                    local m = modulo("relevo.lua")
+                    if m then
+                        m.pedir(ctxScripts(), id, tonumber(x0), tonumber(y0), tonumber(nx), tonumber(ny), tonumber(passo))
+                        relevoAtivo = m.ativo()
+                    end
+                elseif cmd == "visada" then
+                    -- 02/12: linhas de visada dos pontos de espera até a zona (só leitura)
+                    local m = modulo("relevo.lua")
+                    if m and arg ~= "" then
+                        m.pedirVisada(ctxScripts(), arg)
+                        relevoAtivo = m.ativo()
+                    end
                 elseif cmd == "teleport" then
                     local x, y, z = line:match("^teleport%s+(%S+)%s+(%S+)%s*(%S*)")
                     teleportar(tonumber(x), tonumber(y), tonumber(z))
@@ -1484,6 +1500,13 @@ end
 loopJogo(3000, tryHookSpotted)
 loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
 loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
+loopJogo(100, function()             -- 02/12: relevo para a tocaia, em pedaços (só quando o app pediu)
+    if not relevoAtivo then return end
+    local m = modulo("relevo.lua")
+    if not m then relevoAtivo = false; return end
+    m.passo()
+    if not m.ativo() then relevoAtivo = false end
+end)
 
 -- registro muito grande: guarda só o fim
 do

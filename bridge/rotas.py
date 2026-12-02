@@ -377,3 +377,113 @@ def caminhada(nivel, mundo, a, b, extra=None, vento_para=None):
             if q in t.trilha:
                 trilha += math.dist(pts[i], pts[i + 1])
     return {"pontos": pts, "trilha_m": round(trilha / 100)}
+
+
+# ------------------------------------------------------------------ 02/12: relevo medido no jogo (traços no chão)
+def custo_declive(g):
+    """Custo extra de uma célula pela inclinação (subida/distância). Encosta forte pesa; paredão (foto F9 do usuário,
+    02/12: pedras e mata numa encosta impossível de subir) fica praticamente fechado."""
+    if g is None or g < 0.3:
+        return 0.0
+    if g < 0.55:
+        return (g - 0.3) * 16            # até ~4
+    if g < 0.8:
+        return 4 + (g - 0.55) * 200      # até ~54
+    return 500.0                         # paredão: só passa se não houver volta nenhuma
+
+
+class Relevo:
+    """Alturas do chão (cm) numa grade de `passo` cm, medidas pelo mod (relevo.lua) por onde a tocaia passa."""
+
+    def __init__(self, dados=None, passo=1000):
+        dados = dados or {}
+        self.passo = int(dados.get("passo") or passo)
+        self.z = {}
+        for k, v in (dados.get("z") or {}).items():
+            try:
+                ix, iy = k.split(",")
+                self.z[(int(ix), int(iy))] = v
+            except ValueError:
+                pass
+        self._dc = {}
+
+    def dados(self):
+        return {"passo": self.passo, "z": {f"{ix},{iy}": v for (ix, iy), v in self.z.items()}}
+
+    def juntar(self, x0, y0, nx, ny, passo, zs):
+        """Junta uma grade medida (zs em ordem linha a linha; None onde não achou chão). Tira picos de árvore:
+        ponto mais de 3 m acima da mediana dos vizinhos vira a mediana."""
+        def g(ix, iy):
+            if 0 <= ix < nx and 0 <= iy < ny:
+                return zs[iy * nx + ix]
+            return None
+        n = 0
+        for iy in range(ny):
+            for ix in range(nx):
+                v = g(ix, iy)
+                if v is None:
+                    continue
+                viz = sorted(w for w in (g(ix + dx, iy + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) if w is not None)
+                if len(viz) >= 5:
+                    med = viz[len(viz) // 2]
+                    if v - med > 300:
+                        v = med
+                k = (round((x0 + ix * passo) / self.passo), round((y0 + iy * passo) / self.passo))
+                self.z[k] = int(v)
+                n += 1
+        self._dc = {}
+        return n
+
+    def em(self, x, y):
+        ix, iy = round(x / self.passo), round(y / self.passo)
+        v = self.z.get((ix, iy))
+        if v is not None:
+            return v
+        for r in (1, 2):
+            vs = [self.z.get((ix + dx, iy + dy)) for dx in range(-r, r + 1) for dy in range(-r, r + 1)]
+            vs = [w for w in vs if w is not None]
+            if vs:
+                return sum(vs) / len(vs)
+        return None
+
+    def cobertura(self, xmin, ymin, xmax, ymax, passo):
+        """Fração (0 a 1) dos pontos da grade `passo` dentro da caixa que já têm altura (perto de um ponto medido)."""
+        tot = ok = 0
+        x = xmin
+        while x <= xmax:
+            y = ymin
+            while y <= ymax:
+                tot += 1
+                ix, iy = round(x / self.passo), round(y / self.passo)
+                r = max(0, round(passo / self.passo) - 1)
+                if any((ix + dx, iy + dy) in self.z for dx in range(-r, r + 1) for dy in range(-r, r + 1)):
+                    ok += 1
+                y += passo * 3
+            x += passo * 3
+        return ok / tot if tot else 1.0
+
+    def declive(self, x, y, meia=1200):
+        """Maior inclinação (subida/distância) entre pontos medidos vizinhos dentro da caixa de lado 2×meia em volta
+        de (x, y). None sem pontos suficientes."""
+        chave = (round(x / 600), round(y / 600), meia)
+        if chave in self._dc:
+            return self._dc[chave]
+        p = self.passo
+        ix0, ix1 = math.floor((x - meia) / p), math.ceil((x + meia) / p)
+        iy0, iy1 = math.floor((y - meia) / p), math.ceil((y + meia) / p)
+        gmax, n = None, 0
+        for ix in range(ix0, ix1 + 1):
+            for iy in range(iy0, iy1 + 1):
+                a = self.z.get((ix, iy))
+                if a is None:
+                    continue
+                n += 1
+                for dx, dy in ((1, 0), (0, 1), (1, 1), (1, -1), (2, 0), (0, 2)):
+                    b = self.z.get((ix + dx, iy + dy))
+                    if b is not None:
+                        g = abs(a - b) / (math.hypot(dx, dy) * p)
+                        if gmax is None or g > gmax:
+                            gmax = g
+        r = gmax if n >= 3 else None
+        self._dc[chave] = r
+        return r

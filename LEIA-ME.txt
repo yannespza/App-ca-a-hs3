@@ -77,6 +77,10 @@ O que tem em cada aba:
     perto do ponto). Com a tocaia em uso, se o bando for visto parado em outra zona da
     espécie a até 750 m, o app muda a tocaia para lá sozinho e avisa (dá para desligar
     em Ajustes).
+    O mod mede no jogo o relevo (altura do chão) e a visão do ponto de espera (linhas do
+    olho até a zona): a rota desvia de encosta forte e paredão, e ponto com árvore ou
+    morro tapando a zona não é escolhido. Só lê o jogo, não muda nada (Ajustes › "Medir
+    no jogo o relevo e a visão…").
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
 - Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,

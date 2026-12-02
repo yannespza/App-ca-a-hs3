@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zm",
+  "titulo": "Tocaia pelo terreno e com visão medida no jogo",
+  "itens": [
+   "O mod mede a altura do chão por onde a tocaia passa (traços verticais, só leitura). A rota desvia de encosta forte e paredão, e os últimos metros até o ponto de espera também seguem o terreno (antes eram uma reta).",
+   "A visão do ponto de espera agora é medida no próprio jogo: linhas do olho (1,5 m) até 5 pontos da zona. Árvore ou morro tapando = ponto descartado. O cartão mostra \"(medida no jogo)\".",
+   "O mapa do Colorado passou a contar o pinheiral escuro como mata fechada (era o que deixava o app achar \"boa\" a visão de dentro da floresta).",
+   "Com a tocaia em uso, quando a medida chega o app escolhe de novo o ponto de espera (a zona fica) e avisa se ele mudou.",
+   "Precisa fechar e abrir o jogo uma vez depois desta atualização (arquivos novos do mod). Dá para desligar em Ajustes › \"Medir no jogo o relevo e a visão…\"."
+  ]
+ },
+ {
   "id": "2026-12-02zl",
   "titulo": "Tocaia segue o bando que o jogo mostra",
   "itens": [
