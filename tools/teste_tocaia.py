@@ -48,10 +48,16 @@ def montar():
     return tmp, app, mod
 
 
+_ULTIMO_MT = [0.0]
+
+
 def escrever(mod, nome, dados):
+    """Grava e garante uma data de modificação sempre maior que a anterior: o cache do app compara a data e, no
+    Windows, o relógio anda de ~15 ms em ~15 ms (dois testes seguidos davam a mesma data e o app lia o arquivo velho)."""
     with open(os.path.join(mod, nome), "w", encoding="utf-8") as f:
         json.dump(dados, f)
-    t = time.time() + 0.01
+    t = max(time.time() + 0.01, _ULTIMO_MT[0] + 0.05)
+    _ULTIMO_MT[0] = t
     os.utime(os.path.join(mod, nome), (t, t))
 
 
