@@ -107,6 +107,99 @@ class Grafo:
         }
 
 
+# --- trecho a pé (02/12): sai da estrada e vai até o pino desviando de rios e lagos (máscara da imagem do mapa,
+# tools/agua_build.py; 1024 x 1024, ~12 m por célula). Morros não: o app não tem a altura do terreno.
+_agua = {}
+
+
+class Agua:
+    def __init__(self, img, mundo):
+        self.n = img.size[0]
+        self.mundo = mundo
+        self.m = img.convert("L").load()
+
+    def cel(self, x, y):
+        n = self.n
+        return (min(n - 1, max(0, int((x / self.mundo + 0.5) * n))), min(n - 1, max(0, int((y / self.mundo + 0.5) * n))))
+
+    def mundo_de(self, cx, cy):
+        n = self.n
+        return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
+
+    def agua(self, cx, cy):
+        return self.m[cx, cy] > 127
+
+    def caminho(self, a, b, margem=40, limite=60000):
+        """A* em 8 direções, só numa caixa em volta dos dois pontos. Devolve pontos do mundo ou None."""
+        (ax, ay), (bx, by) = self.cel(*a), self.cel(*b)
+        if (ax, ay) == (bx, by):
+            return None
+        x0, x1 = max(0, min(ax, bx) - margem), min(self.n - 1, max(ax, bx) + margem)
+        y0, y1 = max(0, min(ay, by) - margem), min(self.n - 1, max(ay, by) + margem)
+        h = lambda x, y: math.hypot(x - bx, y - by)
+        fila, custo, ant, vistos = [(h(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
+        passos = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+        while fila:
+            _, c, x, y = heapq.heappop(fila)
+            if (x, y) == (bx, by):
+                break
+            vistos += 1
+            if vistos > limite:
+                return None
+            if c > custo.get((x, y), math.inf):
+                continue
+            for dx, dy, w in passos:
+                nx_, ny_ = x + dx, y + dy
+                if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
+                    continue
+                pen = 40 if self.agua(nx_, ny_) and (nx_, ny_) != (bx, by) else 1   # água só se não tiver outro jeito
+                nc = c + w * pen
+                if nc < custo.get((nx_, ny_), math.inf):
+                    custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
+                    heapq.heappush(fila, (nc + h(nx_, ny_), nc, nx_, ny_))
+        if (bx, by) not in ant:
+            return None
+        cel, u = [], (bx, by)
+        while u is not None:
+            cel.append(u)
+            u = ant[u]
+        cel.reverse()
+        # só os pontos onde a direção muda
+        pts = [cel[0]]
+        for i in range(1, len(cel) - 1):
+            d1 = (cel[i][0] - cel[i - 1][0], cel[i][1] - cel[i - 1][1])
+            d2 = (cel[i + 1][0] - cel[i][0], cel[i + 1][1] - cel[i][1])
+            if d1 != d2:
+                pts.append(cel[i])
+        pts.append(cel[-1])
+        desvio = any(self.agua(x, y) for x, y in _linha(cel[0], cel[-1]))
+        return {"pontos": [list(a)] + [self.mundo_de(x, y) for x, y in pts[1:-1]] + [list(b)], "desvia_agua": desvio}
+
+
+def _linha(a, b):
+    n = max(abs(b[0] - a[0]), abs(b[1] - a[1]), 1)
+    return [(round(a[0] + (b[0] - a[0]) * i / n), round(a[1] + (b[1] - a[1]) * i / n)) for i in range(n + 1)]
+
+
+def agua(nivel, mundo):
+    if nivel not in _agua:
+        try:
+            from PIL import Image
+            _agua[nivel] = Agua(Image.open(os.path.join(_PASTA, f"agua_{nivel}.png")), mundo)
+        except Exception:
+            _agua[nivel] = None
+    return _agua[nivel]
+
+
+def a_pe(nivel, mundo, a, b):
+    """Trecho a pé de a até b desviando da água; se não der, a linha reta."""
+    if math.dist(a, b) < 5000:           # menos de 50 m: reto
+        return [list(a), list(b)]
+    m = agua(nivel, mundo)
+    r = m.caminho(a, b) if m else None
+    return r["pontos"] if r else [list(a), list(b)]
+
+
 def grafo(nivel):
     if nivel not in _cache:
         caminho = os.path.join(_PASTA, f"estradas_{nivel}.json")
@@ -118,6 +211,13 @@ def grafo(nivel):
     return _cache[nivel]
 
 
-def rota(nivel, origem, destino):
+def rota(nivel, origem, destino, mundo=None):
     g = grafo(nivel)
-    return g.rota(origem, destino) if g else None
+    r = g.rota(origem, destino) if g else None
+    if r and mundo:
+        try:
+            r["ate_estrada"] = a_pe(nivel, mundo, r["ate_estrada"][0], r["ate_estrada"][1])
+            r["da_estrada"] = a_pe(nivel, mundo, r["da_estrada"][0], r["da_estrada"][1])
+        except Exception as e:
+            print("rota a pé:", e)
+    return r

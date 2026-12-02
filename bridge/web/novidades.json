@@ -1,5 +1,21 @@
 [
  {
+  "id": "2026-12-02a",
+  "titulo": "Muitas novidades: card de abate, plano de caçada, melhor hora e mais",
+  "itens": [
+   "Card de abate no jogo: quando o animal que você acertou cai morto, aparece o tiro (distância, órgãos, tiros), o animal e o seu recorde. Ao recolher um troféu de ouro, diamante ou recorde novo, outro card mostra a medalha e se vale empalhar.",
+   "Card de pegada: o rumo do rastro em relação a você (à sua frente, à direita…), com uma seta.",
+   "Card de som: avisa se você está correndo (ele pode ouvir) e se o vento leva o seu cheiro até o animal.",
+   "Diário > espécie: Melhor hora para caçar, com a zona de mais chance (bando, avistamentos, abates, distância) e o botão Levar (rota).",
+   "Mochila > Plano de caçada: para cada contrato, as armas suas e da loja, munição, chamarizes, quando levar o cão e a licença que falta. A decisão é sua.",
+   "Mapa: as zonas com animais nesta hora do jogo ficam maiores. A rota a pé até o pino desvia de rios e lagos.",
+   "Aviso de munição: quando a arma tem 5 tiros ou menos no total.",
+   "Caçadas: abas Semana, Conquistas, Dinheiro (entrou e saiu por sessão) e Cães; e o Álbum de troféus para salvar em PDF.",
+   "Se o app travar, ele se reinicia (e se atualiza) sozinho em uns 2 minutos.",
+   "Precisa reinstalar o mod (Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01q",
   "titulo": "Cards de som, zona e pegada: o animal em destaque",
   "itens": [

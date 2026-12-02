@@ -1609,7 +1609,8 @@ class Companion:
         if getattr(self, "_rota_cache", (None,))[0] == chave:
             return self._rota_cache[1]
         try:
-            r = rotas.rota(nivel, (pos["x"], pos["y"]), (pino["x"], pino["y"]))
+            mundo = (carregar_json(self.caminho(f"mapa_{nivel}.json"), {}) or {}).get("tamanho_mundo") or 1224000
+            r = rotas.rota(nivel, (pos["x"], pos["y"]), (pino["x"], pino["y"]), mundo)
         except Exception as e:
             print("rota:", e)
             r = None
