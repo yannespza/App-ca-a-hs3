@@ -28,6 +28,7 @@ TIPOS = {
     "som": ("som2", (110, 110, 110)),
     "zona": ("trilha", (110, 110, 110)),
     "rastro": ("trilha", (150, 110, 60)),
+    "abate": ("estrela", (74, 128, 52)),
 }
 
 _fontes = {}
@@ -68,6 +69,13 @@ def _icone(d, tipo, cx, cy, r, cor, fundo):
             x, y, rr = cx + r * dx, cy + r * dy, r * k
             d.ellipse((x - rr * .62, y - rr * .35, x + rr * .62, y + rr * .85), fill=cor)
             d.polygon([(x, y - rr * .95), (x - rr * .58, y + rr * .1), (x + rr * .58, y + rr * .1)], fill=cor)
+    elif tipo == "estrela":          # abate: estrela de 5 pontas
+        pts = []
+        for i in range(10):
+            ang = math.radians(-90 + i * 36)
+            rr = r * (0.95 if i % 2 == 0 else 0.42)
+            pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+        d.polygon(pts, fill=cor)
     elif tipo == "trilha":           # pegadas: duas fileiras de patas
         for i, (dx, dy) in enumerate(((-.45, .55), (.15, .15), (-.25, -.3), (.4, -.7))):
             x, y = cx + r * dx, cy + r * dy

@@ -126,6 +126,7 @@ CONFIG_PADRAO = {
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
+    "cards_abate": True,      # card do app no jogo quando um animal que você acertou cai morto (02/12)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
@@ -1243,7 +1244,13 @@ class Companion:
             except Exception as e:
                 print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
+            anteriores = [x for x in d["abates"] if x.get("especie") == especie and isinstance(x.get("pontos_trofeu"), (int, float))]
             d["abates"].append(ab)
+            # ao recolher: card do troféu com a medalha de verdade (ouro/diamante = vale empalhar; recorde novo)
+            try:
+                self.card_trofeu(ab, anteriores)
+            except Exception as e:
+                print("card do troféu:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm só do F9
@@ -2376,10 +2383,10 @@ class Companion:
 
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
-                     "cards_situacao", "barraca_fisica"):
+                     "cards_situacao", "barraca_fisica", "cards_abate"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica"):
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "cards_abate"):
                 self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
@@ -2504,10 +2511,123 @@ class Companion:
         return (os.name == "nt" and self.cfg.get("cards_situacao", True) is True and bool(self.cfg.get("pasta_mod"))
                 and not ({"card", "situacoes"} & ruins))
 
+    def abate_card_ligado(self):
+        ruins = compat.ruins(self.dados.get("compat"))
+        return (os.name == "nt" and self.cfg.get("cards_abate", True) is True and bool(self.cfg.get("pasta_mod"))
+                and not ({"card", "situacoes"} & ruins))
+
+    # --- card de abate (02/12): quando um animal que você acertou cai morto (alvejados.json, a cada 4 s)
+    def vigiar_abates_card(self):
+        if not self.abate_card_ligado() or not self.em_reserva():
+            return
+        nv = self.nivel()
+        lista = self.alvejados()
+        if getattr(self, "_abc_nivel", None) != nv:          # mapa novo: o que já estava lá não vira card
+            self._abc_nivel, self._abc_vistos = nv, {k for k in lista}
+            return
+        for id_, a in lista.items():
+            if id_ in self._abc_vistos:
+                continue
+            if a.get("vivo") is True:
+                continue                                       # ferido: espera morrer (ou some)
+            if a.get("vivo") is False:
+                self._abc_vistos.add(id_)
+                try:
+                    self.desenhar_abate(id_, a)
+                except Exception as e:
+                    print("card de abate:", e)
+
+    def dados_abate_card(self, id_, a):
+        esp = a.get("especie")
+        marc = (self.dados.get("marcados") or {}).get(id_) or {}
+        esp = marc.get("especie") or esp
+        grupo, gnome = grupo_de(esp)
+        nome = nome_especie(esp) or gnome or "Animal"
+        orgaos = list(dict.fromkeys(n for n in (missoes.nome_orgao(o) for o in a.get("orgaos") or []) if n))
+        vital = missoes.acertou_vital(a.get("orgaos"))
+        tiros = a.get("tiros") or 0
+        limpo = vital and tiros == 1
+        dist = None
+        if isinstance(a.get("origem"), dict) and isinstance(a.get("pos"), dict):
+            dist = math.hypot(a["pos"]["x"] - a["origem"]["x"], a["pos"]["y"] - a["origem"]["y"]) / 100
+        sub = " · ".join(v for v in (nome, marc.get("sexo_nome") or SEXO.get(marc.get("sexo")),
+                                     self.classe_idade(marc) if marc else None) if v)
+        s = {"categoria": "abate", "tipo": "abate", "titulo": "Abate limpo" if limpo else "Abatido", "especie_nome": sub,
+             "silhueta": (grupo, esp), "icone": "estrela", "cor": (74, 128, 52) if limpo else (176, 120, 40), "linhas": []}
+        s["linhas"].append(("Tiro", " · ".join(v for v in (f"{dist:.0f} m" if dist else None, ", ".join(orgaos[:2]) or None,
+                                                         f"{tiros} {'tiro' if tiros == 1 else 'tiros'}") if v)))
+        info = []
+        if isinstance(marc.get("genetica"), (int, float)):
+            info.append(f"genética {round(marc['genetica'] * 100)}%")
+        pf = marc.get("peso_faixa")
+        if isinstance(pf, (list, tuple)) and len(pf) == 2 and all(isinstance(v, (int, float)) for v in pf):
+            info.append(f"{pf[0]:.0f}–{pf[1]:.0f} kg" if round(pf[0]) != round(pf[1]) else f"{pf[0]:.0f} kg")
+        if info:
+            s["linhas"].append(("Animal", " · ".join(info)))
+        ant = [x for x in self.dados.get("abates") or [] if x.get("especie") == esp and isinstance(x.get("pontos_trofeu"), (int, float))]
+        if ant:
+            melhor = max(ant, key=lambda x: x["pontos_trofeu"])
+            s["linhas"].append(("Seu recorde", f"{melhor['pontos_trofeu']:.0f} pts" + (f" · {melhor['peso_kg']:.0f} kg" if isinstance(melhor.get("peso_kg"), (int, float)) else "")))
+        else:
+            s["linhas"].append(("Seu recorde", "primeiro desta espécie!"))
+        contratos = [m.get("titulo") for m in self.por_status("ativa")
+                     if (m.get("especie") and m.get("especie") == esp) or (m.get("grupo") and m.get("grupo") == grupo)]
+        pot = marc.get("potencial")
+        if isinstance(pot, (int, float)) and pot >= 0.75:
+            s["linhas"].append(("Empalhar", "troféu promissor: vale empalhar"))
+        elif contratos:
+            s["linhas"].append(("Contrato", contratos[0] + (f" (+{len(contratos) - 1})" if len(contratos) > 1 else "")))
+        return s
+
+    MEDALHAS = {1: ("Bronze", (150, 98, 52)), 2: ("Prata", (140, 150, 160)), 3: ("Ouro", (196, 150, 30)), 4: ("Diamante", (90, 170, 200))}
+
+    def card_trofeu(self, ab, anteriores):
+        pts = ab.get("pontos_trofeu")
+        if not self.abate_card_ligado() or not isinstance(pts, (int, float)) or pts <= 0:
+            return
+        nivel = ab.get("medalha_nivel") or 0
+        recorde = not anteriores or pts > max(x["pontos_trofeu"] for x in anteriores)
+        if nivel < 3 and not recorde:
+            return                                  # troféu comum: o jogo já mostra; sem card
+        med, cor = self.MEDALHAS.get(nivel, ("Sem medalha", (110, 110, 110)))
+        s = {"categoria": "abate", "tipo": "abate", "icone": "estrela", "cor": cor,
+             "titulo": ("Novo recorde · " if recorde and anteriores else "") + f"Troféu {med.lower()}" if nivel else "Novo recorde",
+             "especie_nome": " · ".join(v for v in (ab.get("especie_nome"), ab.get("sexo_nome")) if v),
+             "silhueta": (ab.get("grupo"), ab.get("especie")), "linhas": []}
+        s["linhas"].append(("Pontos", f"{pts:.0f} pts" + (f" · {ab['peso_kg']:.0f} kg" if isinstance(ab.get("peso_kg"), (int, float)) else "")))
+        if anteriores:
+            melhor = max(x["pontos_trofeu"] for x in anteriores)
+            s["linhas"].append(("Recorde anterior", f"{melhor:.0f} pts"))
+        if nivel >= 3:
+            s["linhas"].append(("Empalhar", "vale empalhar este troféu"))
+        self.desenhar_abate(None, None, s)
+
+    def desenhar_abate(self, id_, a, s=None):
+        import situacao_png
+        s = s or self.dados_abate_card(id_, a)
+        img = situacao_png.desenhar(s, WEB_DIR)
+        pasta = self.caminho("cards")
+        os.makedirs(pasta, exist_ok=True)
+        self._abc_seq = getattr(self, "_abc_seq", int(time.time()) % 100000) + 1
+        nome = f"abate_{self._abc_seq}.png"
+        img.save(os.path.join(pasta, nome))
+        tmp = os.path.join(pasta, "abate_pronto.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"{self._abc_seq}\t{nome}")
+        os.replace(tmp, os.path.join(pasta, "abate_pronto.txt"))
+        for velho in glob.glob(os.path.join(pasta, "abate_*.png")):
+            if os.path.basename(velho) != nome and time.time() - os.path.getmtime(velho) > 120:
+                try:
+                    os.remove(velho)
+                except OSError:
+                    pass
+        print(f"card de abate {id_ or 'troféu'} pronto")
+
     def escrever_flag_card(self):
         try:
             with open(self.caminho("card_jogo.txt"), "w", encoding="utf-8") as f:
-                f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-"))
+                f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-")
+                        + ("a" if self.abate_card_ligado() else "-"))
         except OSError:
             pass
         try:
@@ -2692,10 +2812,71 @@ class Companion:
             s["tipo"] = som[0] if som else "som"
             if dist_txt:
                 s["linhas"].append(("Distância", dist_txt))
+            # você está fazendo barulho? (correndo nos últimos segundos)
+            if self.velocidade_recente() > 3.5:
+                s["linhas"].append(("Atenção", "você está correndo: ele pode ouvir"))
+            # o vento leva o seu cheiro até ele? (o animal da espécie que está àquela distância)
+            v = self.vento_para_animal(esp, dist_txt)
+            if v:
+                s["linhas"].append(("Vento", v))
             if som:
-                s["linhas"].append(("O que é", som[2]))
                 s["linhas"].append(("Faça", som[3]))
+                s["linhas"].append(("O que é", som[2]))
         return s
+
+    # --- vento e barulho para o card de som (02/12)
+    VENTO_SOPRA_PARA = True    # WindAngle = para onde o vento vai (yaw do mundo). Se o jogo mostrar o contrário, trocar.
+
+    def anotar_movimento(self):
+        p = (self.estado or {}).get("pos")
+        if not isinstance(p, dict):
+            return
+        h = getattr(self, "_mov", [])
+        h.append((time.time(), p["x"], p["y"]))
+        self._mov = [x for x in h if time.time() - x[0] <= 6][-12:]
+
+    def velocidade_recente(self):
+        """Maior velocidade (m/s) nos últimos ~5 s, pelas posições do jogador."""
+        h = getattr(self, "_mov", [])
+        v = 0.0
+        for (t0, x0, y0), (t1, x1, y1) in zip(h, h[1:]):
+            if t1 - t0 > 0.3:
+                v = max(v, math.hypot(x1 - x0, y1 - y0) / 100 / (t1 - t0))
+        return v
+
+    def vento_para_animal(self, esp, dist_txt):
+        vento = (self.estado or {}).get("vento") or {}
+        ang = vento.get("angulo")
+        pos = (self.estado or {}).get("pos")
+        m = re.search(r"(\d+)", dist_txt or "")
+        if not isinstance(ang, (int, float)) or not pos or not esp or not m:
+            return None
+        dist = float(m.group(1))
+        try:
+            with open(self.caminho("animais.json"), encoding="utf-8") as f:
+                vivos = json.load(f).get("animais", [])
+        except Exception:
+            return None
+        g = grupo_de(esp)[0]
+        cands = []
+        for a in vivos:
+            e = a.get("especie") or ""
+            if not (e == esp or e.startswith(esp) or esp.startswith(e) or grupo_de(e)[0] == g):
+                continue
+            d = math.hypot(a["x"] - pos["x"], a["y"] - pos["y"]) / 100
+            if abs(d - dist) <= max(40, dist * 0.5):
+                cands.append((abs(d - dist), a))
+        if not cands:
+            return None
+        a = min(cands, key=lambda c: c[0])[1]
+        rumo = math.degrees(math.atan2(a["y"] - pos["y"], a["x"] - pos["x"]))
+        para = ang if self.VENTO_SOPRA_PARA else ang + 180
+        dif = abs((para - rumo + 540) % 360 - 180)
+        if dif <= 50:
+            return "leva seu cheiro até ele: dê a volta"
+        if dif >= 130:
+            return "a seu favor: ele não sente seu cheiro"
+        return "de lado: cuidado ao chegar perto"
 
     def desenhar_situacao(self, seq, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
         import situacao_png
@@ -3873,6 +4054,13 @@ class Companion:
                 except Exception as e:
                     print("desafio:", e)
             self.vigiar_mortos()
+            self.anotar_movimento()
+            if time.time() - getattr(self, "_abc_visto", 0) > 2:
+                self._abc_visto = time.time()
+                try:
+                    self.vigiar_abates_card()
+                except Exception as e:
+                    print("card de abate:", e)
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
             self.vigiar_compat()
@@ -4114,6 +4302,7 @@ class Companion:
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
+                           "cards_abate": self.cfg.get("cards_abate", True),
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),

@@ -96,6 +96,23 @@ local function readState()
         local rot = pc:GetControlRotation()
         s.yaw = rot.Yaw
     end)
+    -- vento (para o card de som: o vento leva o seu cheiro até o animal?) e o quanto você está sendo ouvido
+    -- (02/12). Lidos a cada 3 s (FindFirstOf varre os objetos do jogo); só os números ficam guardados.
+    if os.time() - (ventoCache.t or 0) >= 3 then
+        ventoCache.t = os.time()
+        pcall(function()
+            local env = FindFirstOf("EnvironmentManagerComponent")
+            if env and env:IsValid() then
+                ventoCache.vento = { angulo = env.WindAngle }
+                pcall(function() ventoCache.vento.forca = env.WindSpeed end)
+            end
+        end)
+        pcall(function()
+            local d = FindFirstOf("HS3AttributeSet_Detection")
+            if d and d:IsValid() then ventoCache.ruido = d.SoundDetectionFactor.CurrentValue end
+        end)
+    end
+    s.vento, s.ruido = ventoCache.vento, ventoCache.ruido
 
     -- moedas
     local store = FindFirstOf("HS3StoreSaveGame")
@@ -235,6 +252,7 @@ local function lerSlot()
     return slotSave
 end
 
+local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
 local function writeState()
     local ok, st = pcall(readState)
     if not ok then st = { ok = false, erro = tostring(st), ts = os.time() } end
@@ -396,7 +414,7 @@ local function tryHookSpotted()
     -- só instala se estiver ligada no app (card_jogo.txt = "1"); desligada, o card do jogo nem é tocado
     local fc = io.open(DIR .. "card_jogo.txt", "rb")
     local cardLigado = false
-    if fc then local v = fc:read("*a") or ""; cardLigado = v:find("1") ~= nil or v:find("s") ~= nil; fc:close() end
+    if fc then local v = fc:read("*a") or ""; cardLigado = v:find("1") ~= nil or v:find("s") ~= nil or v:find("a") ~= nil; fc:close() end
     if ok and cardLigado then
         pcall(function()
             local ch = loadfile(DIR .. "Scripts\\card.lua")
@@ -1170,8 +1188,9 @@ local function periodic()
             end
         end)
     end
-    -- animais alvejados neste mapa (feridos ou mortos) para o card do app; só regrava quando muda
-    if curto and ticks % 10 == 7 and os.time() > calmoAte then
+    -- animais alvejados neste mapa (feridos ou mortos) para o card do app e o card de abate; só regrava quando muda
+    -- (a cada 4 s: o card de abate aparece logo depois que o animal cai)
+    if curto and ticks % 4 == 3 and os.time() > calmoAte then
         pcall(function()
             local M = modulo("mortos.lua")
             if not M then return end

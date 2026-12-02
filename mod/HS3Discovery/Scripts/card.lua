@@ -152,6 +152,9 @@ C.sit = S
 local TEMPO_SIT, ESPERA_SIT = 10, 2.5
 
 local function sitLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("s") ~= nil end
+-- card de abate (02/12): o app desenha quando um animal alvejado por você morre e avisa em cards\abate_pronto.txt
+local function abateLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("a") ~= nil end
+local TEMPO_ABATE = 10
 
 local function textoDe(w, campo)
     local r = ""
@@ -240,17 +243,35 @@ local function sitPedir(DIR, a)
 end
 
 local function sitPasso(DIR, agora)
-    if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR) end
-    if not S.ligado then return end
+    if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR); S.abateOn = abateLigado(DIR) end
+    if not S.ligado and not S.abateOn and not S.atual then return end
+    -- card de abate pronto? entra na frente da fila (a 1ª leitura só anota, para não mostrar um antigo)
+    if S.abateOn and agora - (S.abateLido or -99) > 0.5 then
+        S.abateLido = agora
+        local sq, arq = (ler(DIR .. "cards\\abate_pronto.txt") or ""):match("^(%d+)\t(.+)$")
+        if sq and sq ~= S.abateSeq then
+            if S.abateSeq ~= nil then table.insert(S.fila, 1, { abate = true, arq = arq, nome = "abate" .. sq }) end
+            S.abateSeq = sq
+        end
+    end
     if agora - S.limpoEm > 60 then        -- esquece os avisos antigos
         S.limpoEm = agora
         for k, v in pairs(S.vistos) do if agora - v.t0 > 60 then S.vistos[k] = nil end end
     end
-    sitVarrer(agora)
+    if S.ligado then sitVarrer(agora) end
     local a = S.atual
     if a then
         if C.pend then                    -- a ficha do animal tem prioridade: o card de situação sai
             esconderFicha("HS3SitHud"); S.atual = nil; return
+        end
+        if a.abate then
+            if not a.desde then
+                if existe(DIR .. "cards\\" .. a.arq) and pintar(DIR .. "cards\\" .. a.arq, "HS3SitHud") then a.desde = agora
+                else S.atual = nil end
+            elseif agora - a.desde > TEMPO_ABATE then
+                esconderFicha("HS3SitHud"); S.atual = nil
+            end
+            return
         end
         if not a.pedido then sitPedir(DIR, a); a.pedido = true; a.t0 = agora end
         if not a.desde then
