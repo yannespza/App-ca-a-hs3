@@ -1637,11 +1637,18 @@ function desenharCao(d) {
   const c = (d.estado || {}).cao;
   if (!c || !d.em_reserva || c.estado === 10) { if (marcCao) { mapa.removeLayer(marcCao); marcCao = null; } return; }
   const txt = `<b>${esc(c.nome || "Seu cão")}</b><br>${esc(ESTADO_CAO[c.estado] || "em campo")}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${d.estado.pos ? ` · ${metros(distancia(d.estado.pos, c))}` : ""}`;
+  // colado em você (até 12 m) o ícone ficava escondido embaixo da sua seta (02/12): desloca para o lado e fica por cima
+  const dist = d.estado.pos ? distancia(d.estado.pos, c) : null;
+  const colado = dist != null && dist < 12;
+  const icone = (lado) => L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: lado ? [-8, -8] : [13, 13] });
   if (!marcCao) {
-    marcCao = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 950 }).addTo(mapa);
+    marcCao = L.marker(toLL(c), { icon: icone(colado), zIndexOffset: 1100 }).addTo(mapa);
     marcCao.bindPopup(popupCao, { minWidth: 230 });
+    marcCao._colado = colado;
+  } else if (marcCao._colado !== colado) {
+    marcCao.setIcon(icone(colado)); marcCao._colado = colado;
   }
-  caoAtual = Object.assign({}, c, { dist: d.estado.pos ? distancia(d.estado.pos, c) : null });
+  caoAtual = Object.assign({}, c, { dist });
   marcCao.setLatLng(toLL(c)).bindTooltip(txt);
 }
 // comandos do cão pelo app (02/12): valem também dentro da torre e do esconderijo, onde o jogo desliga a roda

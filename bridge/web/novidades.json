@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-12-02n",
+  "titulo": "Cão visível perto de você",
+  "itens": [
+   "Quando o cão está colado em você, o ícone dele ficava escondido embaixo da sua seta no mapa. Agora ele aparece ao lado e por cima, e dá para tocar nele."
+  ]
+ },
+ {
   "id": "2026-12-02m",
   "titulo": "Cão parado longe agora vem",
   "itens": [
