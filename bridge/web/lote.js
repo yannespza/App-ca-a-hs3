@@ -43,7 +43,7 @@ function loteAvisos(d) {
       if (falta < 0.1 && loteVisto.sair !== chave) { loteVisto.sair = chave; falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok"); }
     }
   }
-  desenharEmboscada(e);
+  if (e || !emboscadaPrevia) desenharEmboscada(e);   // a prévia do plano (janela aberta) fica até usar ou fechar
 }
 
 // ---------------------------------------------------------------- 86: comprar licença pela ficha
@@ -307,7 +307,7 @@ function mostrarZonasAnimal(id) {
 
 // ---------------------------------------------------------------- 93-95: emboscada
 const grupoEmboscada = L.layerGroup().addTo(mapa);
-let emboscadaAssin = "";
+let emboscadaAssin = "", emboscadaPrevia = false;
 async function abrirEmboscada() {
   let zs = [];
   try { zs = await (await fetch("/api/zonas")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
@@ -328,13 +328,47 @@ async function planejarEmboscada(tag) {
   if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
   desenharEmboscada(Object.assign({ previa: true }, p));
   el.innerHTML = `<div class="emb-plano"><h4>${esc(p.especie_nome)} · zona de ${esc(p.zona.tipo_nome)}${p.zona.descoberta ? "" : " (ainda não descoberta)"}</h4>
-    <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais`],
+    <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
       ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? ` · ${esc(p.espera.estrutura)}` : ""}`],
+      ["Visão da zona", p.espera.visao ? `${esc(p.espera.visao.texto)} <small>(estimada pelo mapa)</small>${p.espera.visao.altura ? ` · ${esc(p.espera.visao.altura)}` : ""}` : "–"],
       ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–")]].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
     <ol>${p.passos.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
+    ${equipEmboscadaHtml(p.equipamento, tag)}
     ${p.avisos.length ? `<p class="item-sub">${p.avisos.map(esc).join(" ")}</p>` : ""}
     <div style="text-align:right"><button class="btn-papel verde" onclick="usarEmboscada('${esc(tag)}')">Usar este plano</button></div>
-    <p class="item-sub">Com o plano em uso, a rota fica no mapa e o app avisa (no jogo e falando) se o vento virar enquanto você espera.</p></div>`;
+    <p class="item-sub">Com o plano em uso, a rota fica no mapa e acompanha você: se você mudar de lugar, a rota e a hora de sair são refeitas a partir de onde está. O app avisa (no jogo e falando) se o vento virar enquanto você espera.</p></div>`;
+}
+// armas, munição, chamadores e licença para a emboscada
+function equipEmboscadaHtml(q, tag) {
+  if (!q) return "";
+  const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
+  const linhas = [];
+  if (q.comprar_armas) linhas.push(`<li class="en-ineficaz">Nenhuma arma sua serve para esta espécie. Veja no Diário › espécie quais servem e quanto custam.</li>`);
+  else if (q.troca) linhas.push(`<li><b>Troque para ${esc(q.troca.nome)}</b> com ${esc(q.troca.municao)}: ${esc(q.troca.texto)} a ${q.dist_tiro} m (<span class="en-${q.troca.nivel}">${NIV[q.troca.nivel]}</span>)${q.na_mochila ? `. A da mochila (${esc(q.na_mochila.nome)}) fica <span class="en-${q.na_mochila.nivel}">${NIV[q.na_mochila.nivel]}</span>` : ". Nenhuma arma da mochila serve"}.${q.troca.municao_montada ? "" : " Monte essa munição na arma."}</li>`);
+  else if (q.na_mochila) linhas.push(`<li>Arma da mochila: <b>${esc(q.na_mochila.nome)}</b> com ${esc(q.na_mochila.municao)}: ${esc(q.na_mochila.texto)} a ${q.dist_tiro} m (<span class="en-${q.na_mochila.nivel}">${NIV[q.na_mochila.nivel]}</span>).${q.na_mochila.municao_montada ? "" : " Monte essa munição na arma."}</li>`);
+  if (q.mochila_nao_serve && q.mochila_nao_serve.length) linhas.push(`<li>Não serve para esta espécie: ${q.mochila_nao_serve.map(esc).join(", ")}.</li>`);
+  const fora = (q.atrair || []).filter(o => !o.na_mochila), dentro = (q.atrair || []).filter(o => o.na_mochila);
+  if (dentro.length) linhas.push(`<li>Na mochila para atrair: ${dentro.map(o => esc(o.nome)).join(", ")}.</li>`);
+  if (fora.length) linhas.push(`<li>Leve também (você tem): ${fora.map(o => `${esc(o.nome)} <small>(${o.papel})</small>`).join(", ")}.</li>`);
+  const l = q.licenca;
+  if (l && l.falta) linhas.push(`<li class="en-ineficaz">Sem licença para esta espécie${l.preco ? ` ($${fmt(l.preco)})` : ""}.${l.comprar_aqui ? ` <button class="btn-papel verde" onclick="comprarLicencaFicha('${esc(tag)}', ${l.preco || 0})">Comprar</button>` : ""}</li>`);
+  else if (l && l.restam === 1) linhas.push(`<li class="en-fraca">Última vaga da licença desta espécie.</li>`);
+  const montar = q.troca || fora.length;
+  return `<h4>Equipamento</h4><ul class="emb-equip">${linhas.join("") || "<li>A mochila já está pronta para esta emboscada.</li>"}</ul>
+    ${montar ? `<button class="btn-papel" onclick="montarEmboscada('${esc(tag)}')">Arrumar a mochila para esta espécie</button>` : ""}`;
+}
+async function montarEmboscada(tag) {
+  let r;
+  try { r = await post("/api/mochila", { acao: "kit_previa", tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  if (!r.resumo.length) return moAviso("A mochila já está pronta para esta espécie.", "ok");
+  const txt = r.resumo.map(x => `${x.onde}: ${x.sai ? x.sai + " → " : ""}${x.entra}`).join("\n");
+  if (!await perguntar(`Arrumar a mochila no jogo?\n\n${txt}`, "Arrumar")) return;
+  let e;
+  try { e = await post("/api/mochila", { acao: "kit", tag, escolha: r.escolha }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!e.ok) return moAviso(e.erro || "Não deu certo.", "erro");
+  moAviso(e.nada ? "Nada para mudar: já está assim no jogo." : `Enviando ${e.trocas || 1} troca(s) para o jogo…`, "ok");
+  setTimeout(() => planejarEmboscada(tag), ((e.segundos || 3) + 2) * 1000);
 }
 async function usarEmboscada(tag) {
   const r = await post("/api/emboscada_usar", { especie: tag });
@@ -344,6 +378,7 @@ async function usarEmboscada(tag) {
 }
 async function pararEmboscada() { await post("/api/emboscada_usar", { parar: true }); grupoEmboscada.clearLayers(); emboscadaAssin = ""; }
 function desenharEmboscada(e) {
+  emboscadaPrevia = !!(e && e.previa);
   const btn = $("btn-emb-parar");
   if (btn) btn.style.display = e && !e.previa ? "" : "none";
   const assin = e ? JSON.stringify([e.rota, e.espera, e.zona && e.zona.x]) : "";

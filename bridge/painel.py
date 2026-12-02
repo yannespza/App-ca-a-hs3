@@ -14,6 +14,7 @@ import time
 import balistica
 import extras
 import populacao
+import rotas
 
 nome_especie = grupo_de = distancia_m = nome_grupo = None
 NOME_ZONA_TIPO = {}
@@ -481,10 +482,63 @@ def _hora_txt(h):
     return f"{int(h)}h{int(round((h % 1) * 60)):02d}".replace("h60", "h59")
 
 
-def emboscada(c, tag, arma_tipo=None):
+def visao(terr, alturas, p, z):
+    """Visão estimada do ponto até a zona (0 a 1): pouca mata no caminho do olhar, chão sem rocha no ponto e,
+    quando o app já conhece a altura dos dois lugares (anotada por onde você e os animais passaram), ponto mais alto
+    que a zona e nenhum morro conhecido no meio. Estimativa: o app não tem o relevo completo."""
+    if not terr:
+        return {"nota": 0.6, "texto": "sem dados do mapa"}
+    mata = [terr.valor("mata", p["x"] + (z["x"] - p["x"]) * k / 12, p["y"] + (z["y"] - p["y"]) * k / 12) for k in range(1, 12)]
+    aberto = 1 - min(1.0, sum(mata) / len(mata) * 2.2)
+    rocha = terr.valor("relevo", p["x"], p["y"])
+    nota = aberto * 0.8 + (1 - rocha) * 0.2
+    altura_txt = None
+    hp, hz = altura_em(alturas, p), altura_em(alturas, z)
+    if hp is not None and hz is not None:
+        dif = (hp - hz) / 100
+        nota += max(-0.2, min(0.2, dif / 40))
+        altura_txt = f"{abs(round(dif))} m {'acima' if dif >= 0 else 'abaixo'} da zona"
+        for k in range(2, 11):          # morro conhecido no meio do olhar
+            t = k / 12
+            hm = altura_em(alturas, {"x": p["x"] + (z["x"] - p["x"]) * t, "y": p["y"] + (z["y"] - p["y"]) * t})
+            if hm is not None and hm > hp + (hz - hp) * t + 300:
+                nota -= 0.35
+                altura_txt += ", com um morro no meio"
+                break
+    nota = max(0.0, min(1.0, nota))
+    texto = "boa" if nota >= 0.7 else "média" if nota >= 0.45 else "ruim"
+    return {"nota": round(nota, 2), "texto": texto, "altura": altura_txt}
+
+
+CEL_ALTURA = 5000          # 50 m
+
+
+def altura_em(alturas, p):
+    if not alturas:
+        return None
+    v = alturas.get(f"{int(p['x'] // CEL_ALTURA)},{int(p['y'] // CEL_ALTURA)}")
+    return v[0] / v[1] if v else None
+
+
+def anotar_altura(alturas, x, y, z):
+    k = f"{int(x // CEL_ALTURA)},{int(y // CEL_ALTURA)}"
+    v = alturas.get(k)
+    if v is None:
+        alturas[k] = [z, 1]
+        return True
+    if v[1] < 20:
+        v[0] += z
+        v[1] += 1
+        return True
+    return False
+
+
+def emboscada(c, tag, arma_tipo=None, fixo=None):
     """93: onde esperar a espécie: a zona ativa (agora ou na próxima janela), um ponto a favor do vento a uma boa
     distância (perto de torre ou esconderijo, se houver), a rota que chega por trás do vento, longe da água e de
-    outros bandos, e a hora de sair. 95: zona cansada (abates recentes) fica de fora."""
+    outros bandos, e a hora de sair. 95: zona cansada (abates recentes) fica de fora.
+    fixo = {"zona": {...}, "espera": {...}}: replaneja só a rota e a hora a partir de onde você está agora
+    (o plano em uso acompanha você; a zona e o ponto de espera não mudam)."""
     st = c.estado or {}
     pos, h = st.get("pos"), st.get("hora")
     if not c.em_reserva() or not isinstance(pos, dict) or not isinstance(h, (int, float)):
@@ -512,6 +566,9 @@ def emboscada(c, tag, arma_tipo=None):
     for z in livres:
         z.setdefault("horas_brutas", z.get("horas") or None)
     melhor = None
+    if fixo:
+        fz = fixo["zona"]
+        livres = [min(alvo, key=lambda z: (z["x"] - fz["x"]) ** 2 + (z["y"] - fz["y"]) ** 2)]
     for z in livres:
         viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S       # horas do jogo andando até lá
         espera_h = _falta(z, (h + viagem + 0.25) % 24)                 # depois de chegar, quanto falta para o bando vir
@@ -520,52 +577,90 @@ def emboscada(c, tag, arma_tipo=None):
         nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5
         if melhor is None or nota > melhor[0]:
             melhor = (nota, z, viagem + 0.25 + espera_h)
+    if not melhor and fixo:
+        z = livres[0]
+        melhor = (0, z, _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S + 0.25 + (_falta(z, h) or 0))
     if not melhor:
         return {"ok": False, "erro": "Nenhuma zona dessa espécie fica ativa a tempo (nas próximas 8 horas do jogo)."}
     _, z, falta = melhor
-    # ponto de espera: atrás do vento (o vento vai da zona para você), a `alcance` metros
+    nivel, mundo = c.nivel(), c.mundo_cm()
+    terr = rotas.terreno(nivel, mundo) if mundo else None
+    alturas = c.alturas() if hasattr(c, "alturas") else {}
+    # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
+    # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
     cands = []
-    for desvio in (0, -25, 25, -45, 45):
-        for fator in (1.0, 0.8, 1.2):
-            p = _ponto(z["x"], z["y"], vp + desvio, alcance * fator)
-            est = min(estruturas, key=lambda e: _dist(e, p), default=None)
-            perto_est = est and _dist(est, p) <= 60
-            if perto_est:
-                p = {"x": est["x"], "y": est["y"]}
-            penal = abs(desvio) / 15 + abs(1 - fator) * 4
-            penal += sum(3 for o in outras if _dist(o, p) < 120)
-            penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
-            if _cheiro_chega(p, z, vp):
-                penal += 20
-            if perto_est:
-                penal -= 4
-            cands.append((penal, p, est if perto_est else None, desvio))
-    penal, espera, est, desvio = min(cands, key=lambda x: x[0])
-    # rota: do jogador a um ponto de aproximação mais atrás do vento, e de lá até a espera
-    rotas = []
+    for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60):
+        for fator in (1.0, 0.8, 1.2, 0.65):
+            cands.append((_ponto(z["x"], z["y"], vp + desvio, alcance * fator), None, desvio, fator))
+    for e in estruturas:                      # torres e esconderijos foram feitos para ver longe
+        d = _dist(e, z)
+        if 40 <= d <= max(250, alcance * 1.8):
+            rumo = math.degrees(math.atan2(e["y"] - z["y"], e["x"] - z["x"]))
+            desvio = (rumo - vp + 540) % 360 - 180
+            if abs(desvio) <= 70:
+                cands.append(({"x": e["x"], "y": e["y"]}, e, desvio, d / alcance))
+    avaliados = []
+    for p, est, desvio, fator in cands:
+        vis = visao(terr, alturas, p, z)
+        penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 12
+        penal += sum(3 for o in outras if _dist(o, p) < 120)
+        penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
+        if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
+            penal += 50
+        if _cheiro_chega(p, z, vp):
+            penal += 20
+        if est:
+            penal -= 5
+        avaliados.append((penal, p, est, vis))
+    penal, espera, est, vis = min(avaliados, key=lambda x: x[0])
+    if fixo:
+        espera = {"x": fixo["espera"]["x"], "y": fixo["espera"]["y"]}
+        est = next((e for e in estruturas if _dist(e, espera) < 5), None)
+        vis = visao(terr, alturas, espera, z)
+    # rota: pelas trilhas do mapa até um ponto de aproximação atrás do vento, desviando de morro, água, outros bandos
+    # e dos lugares de onde o vento leva o seu cheiro até a zona; de lá, os últimos metros com o vento no rosto
+    def extra(x, y):
+        pt = {"x": x, "y": y}
+        v = 0.0
+        if _cheiro_chega(pt, z, vp):
+            v += 8
+        if any(_dist(o, pt) < 90 for o in outras_perto):
+            v += 4
+        return v
+    meio = {"x": (pos["x"] + espera["x"]) / 2, "y": (pos["y"] + espera["y"]) / 2}
+    raio_busca = _dist(pos, espera) / 2 + 300
+    outras_perto = [o for o in outras if _dist(o, meio) <= raio_busca]
+    rotas_c = []
     for giro in (0, -35, 35, -70, 70):
-        aprox = _ponto(espera["x"], espera["y"], vp + giro, 180)
-        segs = [(pos, aprox), (aprox, espera)]
-        pen = giro and abs(giro) / 20 or 0
-        for a, b in segs:
-            pen += sum(4 for o in outras if _dist_segmento(o, a, b) < 100)
-            pen += sum(2 for w in aguas if _dist_segmento(w, a, b) < 50)
-            for k in range(0, 11):
-                t = k / 10
-                pt = {"x": a["x"] + (b["x"] - a["x"]) * t, "y": a["y"] + (b["y"] - a["y"]) * t}
-                if _cheiro_chega(pt, z, vp):
-                    pen += 6
-                    break
-        rotas.append((pen, aprox))
-    pen_rota, aprox = min(rotas, key=lambda x: x[0])
-    metros = _dist(pos, aprox) + _dist(aprox, espera)
+        aprox = _ponto(espera["x"], espera["y"], vp + giro, 120)
+        pen = abs(giro) / 20 + max(0.0, _dist(pos, aprox) - _dist(pos, espera)) / 40   # sem passar do ponto e voltar
+        if terr and terr.agua[terr.cel(aprox["x"], aprox["y"])] > 127:
+            pen += 30
+        if terr:
+            pen += terr.valor("relevo", aprox["x"], aprox["y"]) * 10
+        if _cheiro_chega(aprox, z, vp):
+            pen += 10
+        rotas_c.append((pen, aprox))
+    pen_aprox, aprox = min(rotas_c, key=lambda x: x[0])
+    trilha_m = 0
+    try:
+        cam = rotas.caminhada(nivel, mundo, (pos["x"], pos["y"]), (aprox["x"], aprox["y"]), extra) if mundo else None
+    except Exception as e_:
+        print("rota da emboscada:", e_)
+        cam = None
+    pontos = (cam or {}).get("pontos") or [[pos["x"], pos["y"]], [aprox["x"], aprox["y"]]]
+    trilha_m = (cam or {}).get("trilha_m") or 0
+    rota = [{"x": p_[0], "y": p_[1]} for p_ in pontos] + [{"x": espera["x"], "y": espera["y"]}]
+    metros = sum(_dist(rota[k], rota[k + 1]) for k in range(len(rota) - 1))
+    pen_rota = pen_aprox + sum(1 for k in range(0, len(rota), max(1, len(rota) // 20)) if extra(rota[k]["x"], rota[k]["y"]) >= 8)
     viagem_h = metros / VEL_ANDAR / HORA_JOGO_S
     chegada = (h + falta) % 24
     sair = (chegada - viagem_h - 0.25) % 24
     ja = ((sair - h) % 24) > 12 or falta - viagem_h - 0.25 <= 0
     rumo_espera = _rumo_bussola(espera, z)
+    ate_aprox = round(metros - _dist(aprox, espera))
     passos = [
-        f"Vá até o ponto de aproximação ({round(_dist(pos, aprox))} m, rumo {_rumo_nome(_rumo_bussola(pos, aprox))}).",
+        f"Vá até o ponto de aproximação ({ate_aprox} m pela rota do mapa{f', {round(trilha_m)} m por trilha ou estrada' if trilha_m else ''}).",
         f"De lá, entre devagar até o ponto de espera ({round(_dist(aprox, espera))} m), com o vento no rosto.",
         f"Espere olhando para o {_rumo_nome(rumo_espera)}: a zona de {NOME_ZONA_TIPO.get(z.get('tipo'), '')} fica a {round(_dist(espera, z))} m.",
     ]
@@ -574,20 +669,96 @@ def emboscada(c, tag, arma_tipo=None):
     avisos = []
     if tiradas:
         avisos.append(f"{tiradas} zona(s) cansada(s) ficaram de fora (abates recentes).")
-    if pen_rota >= 6:
-        avisos.append("Não achei rota totalmente limpa: passe com cuidado perto de outros bandos.")
+    if pen_rota >= 3:
+        avisos.append("Em alguns trechos o vento pode levar o seu cheiro até a zona: passe rápido e agachado.")
+    if vis["nota"] < 0.45:
+        avisos.append("Visão estimada ruim (muita mata entre o ponto e a zona). Se puder, chegue mais perto pelo mesmo lado.")
     if not z.get("descoberta"):
         avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
-    return {"ok": True, "especie": tag, "especie_nome": nome_especie(tag),
+    equip = None
+    if not fixo:
+        try:
+            equip = equipamento_emboscada(c, tag, _dist(espera, z))
+        except Exception as e_:
+            print("equipamento da emboscada:", e_)
+    return {"ok": True, "especie": tag, "especie_nome": nome_especie(tag), "equipamento": equip,
+            "origem": {"x": pos["x"], "y": pos["y"]},
             "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                      "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z)},
-            "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome")},
+            "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome"),
+                       "visao": vis},
             "aproximacao": {"x": aprox["x"], "y": aprox["y"]},
-            "rota": [{"x": pos["x"], "y": pos["y"]}, {"x": aprox["x"], "y": aprox["y"]}, {"x": espera["x"], "y": espera["y"]}],
+            "rota": rota, "trilha_m": round(trilha_m),
             "metros": round(metros), "viagem_min_reais": round(metros / VEL_ANDAR / 60),
             "hora": h, "chegada": _hora_txt(chegada), "sair": "agora" if ja else _hora_txt(sair), "ja": ja,
             "vento_para": vp, "vento_rumo": _rumo_nome((vp + 90) % 360), "alcance": alcance,
             "passos": passos, "avisos": avisos}
+
+
+def equipamento_emboscada(c, tag, dist_tiro):
+    """Armas, munição, chamadores e licença para a emboscada: o que está na mochila serve? Qual das suas armas é
+    melhor para a espécie à distância do tiro (energia)? Sugere a troca quando a da mochila não serve ou é fraca."""
+    dados = _dados_jogo(c)
+    if not dados:
+        return None
+    lic_mod, todas = c.licencas()
+    k = extras.kit_especie(dados, c.tabela_calibres(), c.equipamento(), c._lida_mochila(pedir=False), tag, nome_especie, lic_mod, todas)
+    if not k:
+        return None
+    por_id = {i.get("id"): i for i in dados.get("itens") or []}
+    cal_de = lambda mid: next((t for t in (por_id.get(mid) or {}).get("compat") or [] if t.startswith("Inventory.Ammo")), None)
+    ordem = {"boa": 0, "fraca": 1, "ineficaz": 2}
+    armas = []
+    for a in k["armas"]:
+        if not a.get("tem"):
+            continue
+        mun = next((m for m in a["municoes"] if m.get("atual")), None) or next((m for m in a["municoes"] if m.get("tem")), None)
+        if not mun:
+            continue
+        nota = balistica.avaliar(cal_de(mun["id"]), dist_tiro, tag, True)
+        if not nota:
+            continue
+        armas.append({"nome": a["nome"], "na_mochila": a.get("slot") is not None, "indicada": a.get("indicada"),
+                      "municao": mun["nome"], "municao_montada": bool(mun.get("atual")), "nivel": nota["nivel"],
+                      "texto": nota["texto"], "energia": nota.get("energia")})
+    armas.sort(key=lambda x: (ordem[x["nivel"]], not x["indicada"], not x["na_mochila"], -(x["energia"] or 0)))
+    na_mochila = [a for a in armas if a["na_mochila"]]
+    melhor = armas[0] if armas else None
+    melhor_mochila = na_mochila[0] if na_mochila else None
+    troca = None
+    if melhor and (not melhor_mochila or ordem[melhor_mochila["nivel"]] > ordem[melhor["nivel"]]):
+        troca = melhor
+    # mochila: arma das suas (que não serve aqui) também conta como "fora" para o aviso
+    mochila_nao_serve = [x["nome"] for x in armas_mochila(c) if not any(a["nome"] == x["nome"] for a in na_mochila)]
+    atrair = [{"nome": o["nome"], "papel": o["papel"], "na_mochila": o.get("slot") is not None}
+              for o in k.get("objetos") or [] if o.get("tem")][:3]
+    lic = k.get("licenca") or {}
+    falta_lic = bool(lic) and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0)
+    return {"dist_tiro": round(dist_tiro), "armas": armas[:4], "na_mochila": melhor_mochila, "troca": troca,
+            "mochila_nao_serve": mochila_nao_serve, "atrair": atrair, "comprar_armas": not armas,
+            "licenca": {"falta": falta_lic, "restam": lic.get("restam"), "preco": lic.get("preco"),
+                        "comprar_aqui": lic.get("comprar_aqui")} if lic else None}
+
+
+def atualizar_emboscada(c):
+    """O plano em uso acompanha você: andou mais de 60 m (ou o vento girou 25°+) desde o último cálculo, refaz a rota
+    e a hora de sair a partir de onde você está (zona e ponto de espera ficam)."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not isinstance(pos, dict) or not c.em_reserva():
+        return False
+    vp = _vento_para(c)
+    mudou_pos = _dist(pos, e.get("origem") or pos) > 60
+    mudou_vento = vp is not None and e.get("vento_para") is not None and abs((vp - e["vento_para"] + 540) % 360 - 180) >= 25
+    if not (mudou_pos or mudou_vento) or time.time() - e.get("calc_em", 0) < 5:
+        return False
+    pl = emboscada(c, e["especie"], fixo={"zona": e["zona"], "espera": e["espera"]})
+    e["calc_em"] = time.time()
+    if not pl.get("ok"):
+        return False
+    e.update(rota=pl["rota"], sair=pl["sair"], chegada=pl["chegada"], origem=pl["origem"], vento_para=pl["vento_para"],
+             metros=pl["metros"], passos=pl["passos"])
+    return True
 
 
 def vigiar_vento_emboscada(c):

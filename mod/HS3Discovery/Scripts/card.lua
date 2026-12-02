@@ -121,15 +121,42 @@ local SETA = {}
 -- tempo segurado (HS3PlayerControllerComponent_InteractionManager:GetCurrentHoldInteractionTime) e troca os quadros
 -- cards\anel_00..12.png por cima do anel, como o círculo que enche no jogo. Uma imagem nova só quando o quadro muda.
 local ANEL_QUADROS = 12
+-- 02/12 (2ª versão): o tempo segurado vem do próprio aviso do jogo. GetCurrentHoldInteractionTime() ficou em 0 enquanto
+-- o usuário segurava E; o aviso de interação do jogo (W_HS3InteractionPrompt) recebe o tempo em
+-- OnCurrentHoldTimeUpdated(float), que é o que enche o círculo dele. O gancho só lê o número (nada é escrito no jogo).
+local function ganchoSegura()
+    if _G.HS3_SEGURA_GANCHO then return end
+    local w = FindFirstOf("W_HS3InteractionPrompt_C")
+    if not ok(w) then return end
+    _G.HS3_SEGURA_GANCHO = true
+    local okH, err = pcall(RegisterHook, "/HS3Core/UI/Interaction/W_HS3InteractionPrompt.W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated",
+        function(_, t)
+            local v = 0
+            pcall(function() v = t:get() end)
+            _G.HS3_SEGURA = { t = tonumber(v) or 0, em = (C.voltas or 0) * 0.05 }
+            if (_G.HS3_SEGURA_LOG or 0) < 6 and v and v > 0 then
+                _G.HS3_SEGURA_LOG = (_G.HS3_SEGURA_LOG or 0) + 1
+                print("[HS3Companion] segure E: " .. string.format("%.2f", v) .. " s\n")
+            end
+        end)
+    print("[HS3Companion] gancho do segure E: " .. tostring(okH) .. (okH and "" or (" " .. tostring(err))) .. "\n")
+end
+
 function encherAnel(DIR, a)
+    pcall(ganchoSegura)
     if not ok(SETA.im) then SETA.im = FindFirstOf("HS3PlayerControllerComponent_InteractionManager") end
-    if not ok(SETA.im) then return end
     if not SETA.total then
-        pcall(function() SETA.total = FindFirstOf("HS3GameplayAbility_Interact").HoldTimeForHoldInteract end)
-        if not SETA.total or SETA.total <= 0 then SETA.total = 1.0 end
+        pcall(function() SETA.total = FindFirstOf("GA_HS3Interact_C").HoldTimeForHoldInteract end)
+        if not SETA.total or SETA.total <= 0 then pcall(function() SETA.total = FindFirstOf("HS3GameplayAbility_Interact").HoldTimeForHoldInteract end) end
+        if not SETA.total or SETA.total <= 0 then SETA.total = 0.5 end
     end
     local t = 0
-    pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end)
+    local sg = _G.HS3_SEGURA
+    if sg and (C.voltas or 0) * 0.05 - sg.em <= 0.3 then
+        t = sg.t                                   -- valor do aviso do jogo (atualizado enquanto segura)
+    elseif ok(SETA.im) then
+        pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end)
+    end
     local q = 0
     if t > 0 then q = math.min(ANEL_QUADROS, math.max(1, math.floor(t / SETA.total * ANEL_QUADROS + 0.5))) end
     if q == a.anel.q then return end

@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-02u",
+  "titulo": "Emboscada pelas trilhas e com a mochila certa",
+  "itens": [
+   "A rota da emboscada segue as trilhas e estradas do mapa do jogo e contorna morros, rocha, neve e água, em vez de ir em linha reta.",
+   "O ponto de espera é escolhido pela visão da zona: pouca mata no caminho do olhar, chão firme e, quando dá, uma torre ou esconderijo. A janela mostra a visão estimada.",
+   "A janela da emboscada mostra o equipamento: se a arma da mochila serve e a energia dela na distância do tiro, qual arma sua trocar quando a da mochila não serve, chamadores e iscas, e a licença. Tem botão para arrumar a mochila.",
+   "O plano em uso acompanha você: se você mudar de lugar, a rota e a hora de sair são refeitas a partir de onde está.",
+   "O app passa a anotar a altura do terreno por onde você e os animais passam; com o tempo, a emboscada prefere pontos mais altos que a zona.",
+   "Anel do E no card de pegada: agora lê o tempo do próprio aviso do jogo (precisa reabrir o jogo)."
+  ]
+ },
+ {
   "id": "2026-12-02t",
   "titulo": "Emboscada, estande, coleção, lucro e mais",
   "itens": [

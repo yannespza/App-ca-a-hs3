@@ -221,3 +221,155 @@ def rota(nivel, origem, destino, mundo=None):
         except Exception as e:
             print("rota a pé:", e)
     return r
+
+
+# --- rota a pé da emboscada (02/12): trilhas e estradas do mapa quando a distância é grande; fora delas, A* que
+# evita água, rocha/neve e encostas fortes (máscaras tiradas da imagem do mapa: tools/relevo_build.py) e aceita um
+# custo extra por ponto (ex.: lugares de onde o vento leva o seu cheiro para a zona). O terreno é estimado pela
+# imagem do mapa: o app não tem a altura de verdade.
+_terreno = {}
+
+
+class Terreno:
+    def __init__(self, nivel, mundo, n=512):
+        from PIL import Image
+        self.mundo, self.n = mundo, n
+        carregar = lambda nome: Image.open(os.path.join(_PASTA, f"{nome}_{nivel}.png")).convert("L").resize((n, n), Image.BILINEAR).load()
+        self.agua = carregar("agua")
+        try:
+            self.relevo = carregar("relevo")
+        except OSError:
+            self.relevo = None
+        try:
+            self.mata = carregar("mata")
+        except OSError:
+            self.mata = None
+        # trilhas e estradas do mapa viram células baratas: o A* passa a seguir as trilhas sozinho
+        self.trilha = set()
+        try:
+            with open(os.path.join(_PASTA, f"estradas_{nivel}.json"), encoding="utf-8") as f:
+                ed = json.load(f)
+            for a, b, _c, meio in ed["arestas"]:
+                linha = [ed["nos"][a]] + meio + [ed["nos"][b]]
+                for i in range(len(linha) - 1):
+                    c1, c2 = self.cel(*linha[i]), self.cel(*linha[i + 1])
+                    for q in _linha(c1, c2):
+                        self.trilha.add(q)
+        except (OSError, ValueError, KeyError):
+            pass
+        try:      # trilhas a pé tiradas da imagem do mapa (tools/trilhas_build.py; só onde a cor é confiável)
+            tr = Image.open(os.path.join(_PASTA, f"trilhas_{nivel}.png")).convert("L").resize((n, n), Image.BOX).load()
+            for cx in range(n):
+                for cy in range(n):
+                    if tr[cx, cy] > 40:
+                        self.trilha.add((cx, cy))
+        except OSError:
+            pass
+
+    def cel(self, x, y):
+        n = self.n
+        return (min(n - 1, max(0, int((x / self.mundo + 0.5) * n))), min(n - 1, max(0, int((y / self.mundo + 0.5) * n))))
+
+    def mundo_de(self, cx, cy):
+        n = self.n
+        return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
+
+    def valor(self, camada, x, y):
+        m = getattr(self, camada)
+        if m is None:
+            return 0.0
+        cx, cy = self.cel(x, y)
+        return m[cx, cy] / 255.0
+
+    def custo(self, cx, cy):
+        if (cx, cy) in self.trilha and self.agua[cx, cy] <= 127:
+            return 0.55                  # na trilha: anda mais fácil e mais rápido
+        c = 1.0
+        if self.agua[cx, cy] > 127:
+            c += 40
+        if self.relevo is not None:
+            r = self.relevo[cx, cy] / 255.0
+            c += r * 5 + r * r * 12  # rocha, neve e encosta (sombra marrom do mapa): contorna pelo vale ou pela trilha
+        return c
+
+    def caminho(self, a, b, extra=None, margem=40, limite=150000):
+        (ax, ay), (bx, by) = self.cel(*a), self.cel(*b)
+        if (ax, ay) == (bx, by):
+            return [list(a), list(b)]
+        x0, x1 = max(0, min(ax, bx) - margem), min(self.n - 1, max(ax, bx) + margem)
+        y0, y1 = max(0, min(ay, by) - margem), min(self.n - 1, max(ay, by) + margem)
+        hz = lambda x, y: math.hypot(x - bx, y - by)
+        fila, custo, ant, vistos = [(hz(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
+        passos = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+        memo = {}
+
+        def c_cel(x, y):
+            k = (x, y)
+            if k not in memo:
+                v = self.custo(x, y)
+                if extra:
+                    v += extra(*self.mundo_de(x, y))
+                memo[k] = v
+            return memo[k]
+        while fila:
+            _, c, x, y = heapq.heappop(fila)
+            if (x, y) == (bx, by):
+                break
+            vistos += 1
+            if vistos > limite:
+                return None
+            if c > custo.get((x, y), math.inf):
+                continue
+            for dx, dy, w in passos:
+                nx_, ny_ = x + dx, y + dy
+                if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
+                    continue
+                nc = c + w * (c_cel(nx_, ny_) if (nx_, ny_) != (bx, by) else 1)
+                if nc < custo.get((nx_, ny_), math.inf):
+                    custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
+                    heapq.heappush(fila, (nc + hz(nx_, ny_), nc, nx_, ny_))
+        if (bx, by) not in ant:
+            return None
+        cel, u = [], (bx, by)
+        while u is not None:
+            cel.append(u)
+            u = ant[u]
+        cel.reverse()
+        pts = [cel[0]]
+        for i in range(1, len(cel) - 1):
+            d1 = (cel[i][0] - cel[i - 1][0], cel[i][1] - cel[i - 1][1])
+            d2 = (cel[i + 1][0] - cel[i][0], cel[i + 1][1] - cel[i][1])
+            if d1 != d2:
+                pts.append(cel[i])
+        pts.append(cel[-1])
+        return [list(a)] + [self.mundo_de(x, y) for x, y in pts[1:-1]] + [list(b)]
+
+
+def terreno(nivel, mundo):
+    if nivel not in _terreno:
+        try:
+            _terreno[nivel] = Terreno(nivel, mundo)
+        except Exception as e:
+            print("terreno:", e)
+            _terreno[nivel] = None
+    return _terreno[nivel]
+
+
+def _comprimento(pts):
+    return sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def caminhada(nivel, mundo, a, b, extra=None):
+    """Rota a pé de a até b pelo terreno: segue trilhas e estradas do mapa quando estão no caminho (custam ~metade),
+    desvia de água, rocha/neve e encosta forte, e do custo `extra`. Devolve {"pontos", "trilha_m"}."""
+    t = terreno(nivel, mundo)
+    a, b = tuple(a), tuple(b)
+    pts = t.caminho(a, b, extra) if t else None
+    if not pts:
+        return {"pontos": [list(a), list(b)], "trilha_m": 0}
+    trilha = 0.0
+    for i in range(len(pts) - 1):
+        for q in _linha(t.cel(*pts[i]), t.cel(*pts[i + 1]))[:1]:
+            if q in t.trilha:
+                trilha += math.dist(pts[i], pts[i + 1])
+    return {"pontos": pts, "trilha_m": round(trilha / 100)}

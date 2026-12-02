@@ -910,12 +910,68 @@ class Companion:
                 pass
         return eventos
 
+    def mundo_cm(self):
+        nivel = self.nivel()
+        c = getattr(self, "_mundo_cache", None)
+        if c and c[0] == nivel:
+            return c[1]
+        m = (carregar_json(self.caminho(f"mapa_{nivel}.json"), {}) or {}).get("tamanho_mundo") or 1224000 if nivel else None
+        self._mundo_cache = (nivel, m)
+        return m
+
+    # alturas do terreno (02/12): o app anota a altura por onde você e os animais passam (células de 50 m), para a
+    # emboscada saber quando um ponto é mais alto que a zona (visão melhor). Arquivo alturas_<nivel>.json (vale para toda carreira).
+    def alturas(self, nivel=None):
+        nv = nivel or self.nivel()
+        if not nv:
+            return {}
+        cache = self.__dict__.setdefault("_alturas", {})
+        if nv not in cache:
+            cache[nv] = carregar_json(os.path.join(BASE_DIR, f"alturas_{nv}.json"), {}) or {}
+            try:      # estruturas e lugares do mapa, animais marcados e abates já trazem a altura
+                for p in self.pois():
+                    if isinstance(p.get("z"), (int, float)):
+                        painel.anotar_altura(cache[nv], p["x"], p["y"], p["z"])
+                for a in (self.dados.get("avistamentos") or []) + (self.dados.get("abates") or []):
+                    q = a.get("pos")
+                    if a.get("reserva") == nv and isinstance(q, dict) and isinstance(q.get("z"), (int, float)):
+                        painel.anotar_altura(cache[nv], q["x"], q["y"], q["z"])
+            except Exception as e:
+                print("alturas iniciais:", e)
+        return cache[nv]
+
+    def anotar_alturas(self, vivos=None):
+        if not self.em_reserva():
+            return
+        nv, agora = self.nivel(), time.time()
+        alt = self.alturas(nv)
+        mudou = False
+        st = self.estado or {}
+        p = st.get("pos")
+        if isinstance(p, dict) and st.get("chao") and agora - getattr(self, "_alt_eu", 0) > 2:
+            self._alt_eu = agora
+            mudou |= painel.anotar_altura(alt, p["x"], p["y"], p.get("z") or 0)
+        if vivos and agora - getattr(self, "_alt_bichos", 0) > 10:
+            self._alt_bichos = agora
+            for a in vivos:
+                if isinstance(a.get("z"), (int, float)):
+                    mudou |= painel.anotar_altura(alt, a["x"], a["y"], a["z"])
+        if mudou:
+            self._alt_mudou = True
+        if getattr(self, "_alt_mudou", False) and agora - getattr(self, "_alt_salvo", 0) > 60:
+            self._alt_salvo, self._alt_mudou = agora, False
+            salvar_json(os.path.join(BASE_DIR, f"alturas_{nv}.json"), alt)
+
     def ler_animais(self):
         try:
             with open(self.caminho("animais.json"), encoding="utf-8") as f:
                 vivos = json.load(f)
         except Exception:
             return
+        try:
+            self.anotar_alturas(vivos.get("animais") or [])
+        except Exception as e:
+            print("alturas:", e)
         marcados = self.dados["marcados"]
         for a in vivos.get("animais", []):
             id_ = str(a.get("id"))
@@ -4521,6 +4577,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.copiar_save(self, os.path.join(BASE_DIR, "copias_do_save"))
                 except Exception as e:
                     print("cópia do save:", e)
+                try:      # a emboscada em uso acompanha você (rota e hora de sair a partir de onde está)
+                    painel.atualizar_emboscada(self)
+                except Exception as e:
+                    print("emboscada (atualizar):", e)
                 try:      # 94: o vento virou na emboscada
                     txt = painel.vigiar_vento_emboscada(self)
                     if txt:
@@ -5248,7 +5308,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.responder(200, pl)
                 APP.emboscada_ativa = {"criada": time.time(), "especie": tag, "especie_nome": pl["especie_nome"],
                                        "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
-                                       "rota": pl["rota"]}
+                                       "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
+                                       "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time()}
                 return self.responder(200, {"ok": True, "plano": pl})
         if p == "/api/licenca":
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))

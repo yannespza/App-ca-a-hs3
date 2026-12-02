@@ -584,3 +584,4 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .emb-esp { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .emb-plano { border-top: 2px solid var(--tinta); padding-top: 10px; } .emb-plano ol { margin: 8px 0 8px 20px; }
 .emb-mk { font-size: 20px; line-height: 26px; text-align: center; filter: drop-shadow(0 1px 2px #000); }
+.emb-equip { margin: 4px 0 8px 18px; } .emb-equip li { margin: 3px 0; }
