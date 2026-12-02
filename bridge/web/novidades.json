@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02k",
+  "titulo": "Cão longe e 15 barracas",
+  "itens": [
+   "No cão do mapa aparece a distância. Passou de 70 m (o jogo não aceita comando assim), o app avisa.",
+   "Com o cão longe, o comando que você der faz o app chamar ele para perto; quando ele chega, o comando vai sozinho.",
+   "Agora cabem 15 barracas por reserva."
+  ]
+ },
+ {
   "id": "2026-12-02j",
   "titulo": "Plano com fotos grandes e equipamentos que sempre servem",
   "itens": [

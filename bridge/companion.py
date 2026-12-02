@@ -3910,13 +3910,50 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
     CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho"}
 
+    # O jogo só aceita comando com o cão a até ~70 m de você (o usuário mediu em 02/12). "Ir até o ponto" vale
+    # de qualquer distância: com o cão longe, o app primeiro o chama para perto e aplica o comando quando ele chega.
+    CAO_ALCANCE_M, CAO_PERTO_M, CAO_ESPERA_S = 70, 25, 90
+
+    def dist_cao(self):
+        c, p = (self.estado or {}).get("cao") or {}, (self.estado or {}).get("pos") or {}
+        if not all(isinstance(v.get(k), (int, float)) for v in (c, p) for k in ("x", "y")):
+            return None
+        return math.hypot(c["x"] - p["x"], c["y"] - p["y"]) / 100
+
+    def chamar_cao_perto(self):
+        """Manda o cão até 4 m de você (ao lado), pela ordem de ir até um ponto."""
+        p = (self.estado or {}).get("pos") or {}
+        yaw = math.radians(((self.estado or {}).get("yaw") or 0) + 90)
+        x, y = p["x"] + math.cos(yaw) * 400, p["y"] + math.sin(yaw) * 400
+        return self.enviar_comando([f"cao_ir {x:.0f} {y:.0f}"])
+
+    def vigiar_cao_pendente(self):
+        """Comando guardado enquanto o cão vinha de longe: aplica quando ele chega perto (ou desiste)."""
+        pend = getattr(self, "_cao_pend", None)
+        if not pend:
+            return
+        d = self.dist_cao()
+        if d is not None and d <= self.CAO_PERTO_M:
+            self._cao_pend = None
+            self.enviar_comando([f"cao {pend['acao']}"])
+        elif time.time() - pend["ts"] > self.CAO_ESPERA_S or not self.em_reserva():
+            self._cao_pend = None
+            self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {self.CAO_COMANDOS.get(pend['acao'], pend['acao'])} não foi (ele não chegou perto a tempo)."}
+
     def comando_cao(self, corpo):
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
         if not ((self.estado or {}).get("cao")):
             return {"ok": False, "erro": "Seu cão não está em campo."}
         acao = str(corpo.get("acao") or "")
+        self._cao_pend = None                     # comando novo substitui o que estava esperando
         if acao in self.CAO_COMANDOS:
+            d = self.dist_cao()
+            if d is not None and d > self.CAO_ALCANCE_M:
+                if not self.chamar_cao_perto():
+                    return {"ok": False, "erro": "O jogo não está respondendo."}
+                self._cao_pend = {"acao": acao, "ts": time.time()}
+                return {"ok": True, "aviso": f"{self.CAO_COMANDOS[acao]}: o cão está a {d:.0f} m (o jogo só aceita até {self.CAO_ALCANCE_M} m). Chamei ele para perto; o comando vai quando ele chegar."}
             linha = f"cao {acao}"
         elif acao == "mira":
             linha = "cao_mira"
@@ -4005,7 +4042,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         salvar_json(DADOS_PATH, d)
 
     # ------------------------------------------------------------ barracas (Loja do Earl)
-    PRECO_BARRACA, MAX_BARRACAS = 300, 10
+    PRECO_BARRACA, MAX_BARRACAS = 300, 15          # 02/12: 10 -> 15 por reserva (pedido do usuário)
 
     def barracas(self):
         return [b for b in (self.dados.get("barracas") or {}).get(self.reserva() or "", []) if not b.get("falhou")]
@@ -4466,6 +4503,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.vigiar_abates_card()
                 except Exception as e:
                     print("card de abate:", e)
+                try:
+                    self.vigiar_cao_pendente()
+                except Exception as e:
+                    print("comando do cão guardado:", e)
             self.vigiar_contratos_jogo()
             self.vigiar_populacao()
             self.vigiar_compat()

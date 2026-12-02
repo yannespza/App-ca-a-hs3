@@ -386,7 +386,7 @@ async function confirmarPino(ev) {
 }
 mapa.on("click", (e) => perguntarPino(e.latlng, "Meu pino"));
 
-// ---- barracas (Loja do Earl): até 10 por reserva, pagas com o dinheiro do jogo, viram ponto de viagem
+// ---- barracas (Loja do Earl): até 15 por reserva, pagas com o dinheiro do jogo, viram ponto de viagem
 const grupoBarracas = L.layerGroup().addTo(mapa);
 let barracasTexto = "", barracasInfo = { preco: 300, max: 10, n: 0 };
 // a barraca é montada onde você está agora no jogo
@@ -495,7 +495,7 @@ async function barraca(acao, id) {
   else if (acao === "ir") marcarSeguindo(true);
 }
 function desenharBarracas(d) {
-  barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 10, n: (d.barracas || []).length };
+  barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 15, n: (d.barracas || []).length };
   const cont = $("barraca-n");
   if (cont) cont.textContent = `${barracasInfo.n}/${barracasInfo.max}`;
   const t = JSON.stringify(d.barracas || []);
@@ -1637,15 +1637,18 @@ function desenharCao(d) {
     marcCao = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 950 }).addTo(mapa);
     marcCao.bindPopup(popupCao, { minWidth: 230 });
   }
-  caoAtual = c;
+  caoAtual = Object.assign({}, c, { dist: d.estado.pos ? distancia(d.estado.pos, c) : null });
   marcCao.setLatLng(toLL(c)).bindTooltip(txt);
 }
 // comandos do cão pelo app (02/12): valem também dentro da torre e do esconderijo, onde o jogo desliga a roda
 let caoAtual = null;
+const CAO_ALCANCE = 70;
 const CAO_BOTOES = [["Callback", "Vem"], ["Heel", "Junto"], ["Stay", "Fica"], ["Retrieve", "Traz"], ["Trail", "Rastrear"], ["Treat", "Carinho"]];
 function popupCao() {
   const c = caoAtual || {};
-  return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}
+  const longe = c.dist != null && c.dist > CAO_ALCANCE;
+  return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
+    ${longe ? `<p class="cao-longe">Longe demais: o jogo só aceita comandos até ${CAO_ALCANCE} m. Ao tocar num comando, o app chama ele para perto e manda o comando quando ele chegar.</p>` : ""}
     <div class="cao-cmds">${CAO_BOTOES.map(([k, n]) => `<button class="btn-papel" onclick="mandarCao('${k}')">${n}</button>`).join("")}
       <button class="btn-papel verde cao-mira" onclick="mandarCao('mira')">Lá: onde você mira</button></div>
     <small>Funciona também dentro da torre e do esconderijo. Para mandar a um ponto, toque no mapa.</small></div>`;
@@ -1655,6 +1658,7 @@ async function mandarCao(acao, ev, ponto) {
   const r = await post("/api/cao", Object.assign({ acao }, ponto || {})).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
   mapa.closePopup();
   if (!r.ok) moAviso(r.erro || "O cão não recebeu o comando.", "erro");
+  else if (r.aviso) moAviso(r.aviso, "ok");
 }
 function caoAqui(ev) {
   if (!pinoPendente) return;
