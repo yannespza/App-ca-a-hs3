@@ -128,14 +128,65 @@ def _cortar(d, texto, fonte, largura):
     return texto + "…"
 
 
+def _quebrar(d, texto, fonte, largura, max_linhas=3):
+    """Quebra o texto em até max_linhas que caibam na largura (a última leva … se ainda sobrar)."""
+    palavras, linhas, atual = str(texto).split(), [], ""
+    for p in palavras:
+        t = (atual + " " + p).strip()
+        if d.textlength(t, font=fonte) <= largura or not atual:
+            atual = t
+        else:
+            linhas.append(atual)
+            atual = p
+    if atual:
+        linhas.append(atual)
+    if len(linhas) > max_linhas:
+        linhas = linhas[:max_linhas - 1] + [_cortar(d, " ".join(linhas[max_linhas - 1:]), fonte, largura)]
+    return [_cortar(d, l, fonte, largura) for l in linhas]
+
+
+SETA_R = 12          # raio do ponteiro da seta (unidades do card, antes do K)
+SETA_LADO = 30       # lado da imagem da seta viva (seta.png)
+
+
+def desenhar_seta_viva():
+    """Ponteiro sozinho (fundo transparente, apontando para cima). O mod põe por cima do card e gira com a câmera."""
+    lado = _s(SETA_LADO)
+    im = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r, c = _s(SETA_R), lado / 2
+    d.polygon([(c, c - r), (c + r * 0.62, c + r * 0.55), (c, c + r * 0.25), (c - r * 0.62, c + r * 0.55)],
+              fill=(250, 246, 230, 255))
+    return im
+
+
 def desenhar(s, pasta_web):
+    """Desenha o card. Se uma linha tiver seta ({"rumo": graus da bússola}), o card leva só o anel e anota em
+    s["_seta"] = (cx, cy, rumo) em pixels da imagem: o ponteiro é uma imagem à parte que o mod gira (02/12)."""
     icone, cor = TIPOS.get(s.get("tipo"), TIPOS["som" if s.get("categoria") == "som" else "zona"])
     icone, cor = s.get("icone") or icone, tuple(s.get("cor") or cor)
     linhas = [tuple(l) for l in (s.get("linhas") or []) if l[1] not in (None, "")][:4]
-    PASSO = 40
+    PASSO, PASSO_EXTRA = 40, 30
     TOPO = 90                # título + nome do animal em linha própria, em destaque
-    H = max(184, TOPO + PASSO * len(linhas) + 10)
     W = LARG
+    x, dir_ = 146, W - 18
+    f_rot = _f(pasta_web, "roboto-slab-latin-400-normal", 16)
+    f_val = _f(pasta_web, "oswald-latin-700-normal", 21)
+    # 1º passo: onde cada valor cabe. Valor comprido desce para as linhas de baixo, quebrado (02/12: a dica cortava)
+    medida = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    plano = []
+    for lin in linhas:
+        rot, val = lin[0], str(lin[1])
+        seta = lin[2] if len(lin) > 2 and isinstance(lin[2], dict) else None
+        larg_rot = medida.textlength(rot, font=f_rot)
+        extra_seta = _s(40) if seta else 0
+        espaco = _s(dir_ - x) - larg_rot - _s(14) - extra_seta
+        if medida.textlength(val, font=f_val) <= espaco:
+            plano.append((rot, [val], seta, False))
+        else:
+            plano.append((rot, _quebrar(medida, val, f_val, _s(dir_ - x - 12)), seta, True))
+    alt_linhas = sum(PASSO + (PASSO_EXTRA * len(v) - 6 if quebrado else 0) for _, v, _, quebrado in plano)
+    H = max(184, TOPO + alt_linhas + 10)
     im = Image.new("RGBA", (_s(W), _s(H)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, 232))
@@ -152,27 +203,31 @@ def desenhar(s, pasta_web):
     else:                                  # sem silhueta conhecida: o ícone da situação ocupa o medalhão
         d.ellipse((_s(22), _s(16), _s(126), _s(120)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
         _icone(d, icone, 74, 68, 34, (255, 255, 255, 255), cor + (255,))
-    x, dir_ = 146, W - 18
     f_tit = _f(pasta_web, "oswald-latin-700-normal", 25)
     f_esp = _f(pasta_web, "oswald-latin-700-normal", 23)
     tit = (s.get("titulo") or "").upper()
     d.text((_s(x), _s(6)), _cortar(d, tit, f_tit, _s(dir_ - x)), font=f_tit, fill=(246, 240, 216))
     d.text((_s(x), _s(42)), _cortar(d, s.get("especie_nome") or "", f_esp, _s(dir_ - x)), font=f_esp, fill=(236, 204, 110))
     d.line((_s(x), _s(TOPO - 6), _s(dir_), _s(TOPO - 6)), fill=cor + (255,), width=_s(2.5))
-    f_rot = _f(pasta_web, "roboto-slab-latin-400-normal", 16)
-    f_val = _f(pasta_web, "oswald-latin-700-normal", 21)
     y = TOPO - 2
-    for lin in linhas:
-        rot, val = lin[0], lin[1]
-        seta = lin[2] if len(lin) > 2 else None      # rumo relativo (graus): 0 = à frente, 90 = direita
+    s.pop("_seta", None)
+    for rot, vals, seta, quebrado in plano:
         meio = _s(y + PASSO / 2 - 2)
         d.text((_s(x), meio), rot, font=f_rot, fill=(190, 182, 150), anchor="lm")
         larg_rot = d.textlength(rot, font=f_rot)
-        espaco = _s(dir_ - x) - larg_rot - _s(14) - (_s(34) if seta is not None else 0)
-        texto = _cortar(d, str(val), f_val, espaco)
-        d.text((_s(dir_), meio), texto, font=f_val, fill=(250, 246, 230), anchor="rm")
-        if seta is not None:
-            cx = _s(dir_) - d.textlength(texto, font=f_val) - _s(20)
-            _seta(d, cx, meio, _s(12), seta, cor + (255,))
-        y += PASSO
+        if seta is not None and "_seta" not in s:          # anel logo depois do rótulo; o ponteiro gira no jogo
+            r = _s(SETA_R)
+            cx = _s(x) + larg_rot + _s(10) + r * 1.25
+            d.ellipse((cx - r * 1.25, meio - r * 1.25, cx + r * 1.25, meio + r * 1.25), outline=cor + (255,),
+                      width=max(2, round(r / 5)))
+            s["_seta"] = (round(cx), round(meio), float(seta.get("rumo") or 0))
+        if not quebrado:
+            d.text((_s(dir_), meio), vals[0], font=f_val, fill=(250, 246, 230), anchor="rm")
+            y += PASSO
+        else:
+            yy = y + PASSO - 4
+            for v in vals:
+                d.text((_s(x + 12), _s(yy + PASSO_EXTRA / 2)), v, font=f_val, fill=(250, 246, 230), anchor="lm")
+                yy += PASSO_EXTRA
+            y += PASSO + PASSO_EXTRA * len(vals) - 6
     return im

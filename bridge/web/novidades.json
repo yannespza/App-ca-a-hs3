@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02f",
+  "titulo": "Seta que gira com você e texto que não corta",
+  "itens": [
+   "A seta do rumo da pegada e a nova seta do vento, no card de som, giram conforme você vira, como o GPS do jogo.",
+   "A linha do rumo mostra só a direção (ex.: sudeste); a seta diz para que lado ela fica.",
+   "Texto comprido no card (dica, vento) quebra em mais linhas em vez de ser cortado com \"...\"."
+  ]
+ },
+ {
   "id": "2026-12-02e",
   "titulo": "Card de abate corrigido",
   "itens": [

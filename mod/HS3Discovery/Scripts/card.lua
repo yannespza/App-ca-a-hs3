@@ -71,6 +71,7 @@ local function esconderFicha(nomeImg)
     local img = imagemHud(nomeImg); if ok(img) then img:SetVisibility(RECOLHIDO) end
 end
 
+
 local function pintar(arquivo, nomeImg)
     local img = imagemHud(nomeImg); if not ok(img) then return false end
     local pc = FindFirstOf("HS3PlayerController"); if not ok(pc) then return false end
@@ -79,6 +80,46 @@ local function pintar(arquivo, nomeImg)
     img:SetBrushFromTexture(tex, true)
     img:SetVisibility(VISIVEL_SEM_TOQUE)
     return true
+end
+
+-- seta viva (02/12): o ponteiro do rumo/vento é uma imagem à parte, posta sobre o anel do card de situação e girada
+-- com a câmera a cada volta do laço (como o GPS do jogo). O app manda a posição do anel e o rumo da bússola.
+local function esconderSeta()
+    local img = imagemHud("HS3SitSeta"); if ok(img) then img:SetVisibility(RECOLHIDO) end
+end
+local function esconderSit() esconderFicha("HS3SitHud"); esconderSeta() end
+
+-- info = { w, h, cx, cy, lado, rumo } em pixels do card (o card fica à direita, no meio da altura)
+local function porSeta(DIR, info)
+    if not existe(DIR .. "cards\\seta.png") then return false end
+    local img = imagemHud("HS3SitSeta"); if not ok(img) then return false end
+    if not pintar(DIR .. "cards\\seta.png", "HS3SitSeta") then return false end
+    local slot = img.Slot
+    if ok(slot) then
+        local dy = info.cy - info.h / 2              -- alinhado ao meio: a margem de cima desloca metade
+        pcall(function()
+            slot:SetPadding({ Left = 0, Right = info.w - info.cx - info.lado / 2,
+                              Top = dy > 0 and 2 * dy or 0, Bottom = dy < 0 and -2 * dy or 0 })
+        end)
+    end
+    pcall(function() img:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
+    return true
+end
+
+-- rumo da bússola (0 = norte) -> ângulo na tela (0 = para cima, cresce no sentido horário). Yaw do jogo:
+-- 0 = leste (+X), 90 = sul (+Y); então bússola da câmera = yaw + 90
+-- roda a cada 50 ms: nada de FindFirstOf aqui (varre o jogo todo); controle e imagem ficam guardados e são
+-- conferidos com IsValid (widgets e atores podem ser guardados; só texturas não — ver descobertas)
+local SETA = {}
+local function girarSeta(a)
+    if not ok(SETA.pc) then SETA.pc = FindFirstOf("HS3PlayerController") end
+    if not ok(a.setaImg) then a.setaImg = imagemHud("HS3SitSeta") end
+    if not ok(SETA.pc) or not ok(a.setaImg) then return end
+    local yaw = SETA.pc:GetControlRotation().Yaw
+    local ang = ((a.seta.rumo - (yaw + 90)) % 360 + 360) % 360
+    if a.setaAng and math.abs(ang - a.setaAng) < 0.5 then return end
+    a.setaAng = ang
+    a.setaImg:SetRenderTransformAngle(ang)
 end
 
 local function num(v) return v == nil and "" or tostring(v) end
@@ -258,7 +299,7 @@ local function sitPasso(DIR, agora)
             table.insert(S.fila, 1, { abate = true, arq = arq, nome = "abate" .. sq })
             S.abateSeq = sq
             if S.atual and not S.atual.abate then        -- o abate passa na frente do card de situação na tela
-                esconderFicha("HS3SitHud"); S.atual = nil
+                esconderSit(); S.atual = nil
             end
         end
     end
@@ -269,7 +310,7 @@ local function sitPasso(DIR, agora)
         pcall(function() local l = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation(); p = { x = l.X, y = l.Y } end)
         if not S.tela then
             S.tela = { t0 = agora, p = p }
-            esconderFicha("HS3SitHud")
+            esconderSit()
             if S.atual then
                 if S.atual.abate then S.atual.desde = nil; table.insert(S.fila, 1, S.atual) end
                 S.atual = nil
@@ -292,28 +333,37 @@ local function sitPasso(DIR, agora)
     local a = S.atual
     if a then
         if C.pend then                    -- a ficha do animal tem prioridade: o card de situação sai
-            esconderFicha("HS3SitHud"); S.atual = nil; return
+            esconderSit(); S.atual = nil; return
         end
         if a.abate then
             if not a.desde then
                 if existe(DIR .. "cards\\" .. a.arq) and pintar(DIR .. "cards\\" .. a.arq, "HS3SitHud") then a.desde = agora
                 else S.atual = nil end
             elseif agora - a.desde > TEMPO_ABATE then
-                esconderFicha("HS3SitHud"); S.atual = nil
+                esconderSit(); S.atual = nil
             end
             return
         end
         if not a.pedido then sitPedir(DIR, a); a.pedido = true; a.t0 = agora end
         if not a.desde then
             local pr = ler(DIR .. "cards\\sit_pronto.txt")
-            local sq, arq = (pr or ""):match("^(%d+)\t(.+)$")
+            local sq, arq, resto = (pr or ""):match("^(%d+)\t([^\t]+)\t?(.*)$")
             if sq == tostring(a.seq) and existe(DIR .. "cards\\" .. arq) and pintar(DIR .. "cards\\" .. arq, "HS3SitHud") then
                 a.desde = agora
+                local w, h, cx, cy, lado, rumo = (resto or ""):match("^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t([%d%.%-]+)")
+                esconderSeta()
+                if w then
+                    local info = { w = tonumber(w), h = tonumber(h), cx = tonumber(cx), cy = tonumber(cy),
+                                   lado = tonumber(lado), rumo = tonumber(rumo) }
+                    if pcall(porSeta, DIR, info) then a.seta = info; girarSeta(a) end
+                end
             elseif agora - a.t0 > ESPERA_SIT then
                 S.vistos[a.nome] = { estado = "devolver", t0 = agora }; S.atual = nil
             end
         elseif agora - a.desde > TEMPO_SIT then
-            esconderFicha("HS3SitHud"); S.atual = nil
+            esconderSit(); S.atual = nil
+        elseif a.seta then
+            pcall(girarSeta, a)
         end
         return
     end

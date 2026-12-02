@@ -2740,24 +2740,6 @@ class Companion:
     RUMOS = {"norte": 0, "nordeste": 45, "leste": 90, "sudeste": 135, "sul": 180, "sudoeste": 225, "oeste": 270, "noroeste": 315,
              "north": 0, "northeast": 45, "east": 90, "southeast": 135, "south": 180, "southwest": 225, "west": 270, "northwest": 315}
 
-    def rumo_relativo(self, rumo_txt):
-        """Rumo do jogo ("Sudeste") em relação a para onde você olha: 0 = frente, 90 = direita, -90 = esquerda.
-        No mundo o norte é -Y e o leste +X (igual ao mapa do app); o yaw do jogo cresce de +X para +Y."""
-        r = self.RUMOS.get((rumo_txt or "").strip().lower().replace("-", ""))
-        yaw = (self.estado or {}).get("yaw")
-        if r is None or yaw is None:
-            return None
-        return ((r - 90) - yaw + 540) % 360 - 180
-
-    @staticmethod
-    def lado_relativo(rel):
-        a = abs(rel)
-        if a <= 30:
-            return "para a sua frente"
-        if a >= 150:
-            return "para trás de você"
-        return "para a sua " + ("direita" if rel > 0 else "esquerda")
-
     def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
         t = tipo_txt.lower()
         if especie_txt == "?":
@@ -2793,14 +2775,12 @@ class Companion:
             animal = " · ".join(v for v in (ex.get("AnimalSex"), ex.get("AnimalAge")) if v)
             if animal:
                 s["linhas"].append(("Animal", animal))
-            rel = self.rumo_relativo(ex.get("Heading"))
-            onde = ""
-            if ex.get("Heading"):
-                onde = (self.lado_relativo(rel).replace("para a sua ", "à sua ").replace("para trás de você", "atrás de você") + " · " + ex["Heading"].lower()) if rel is not None else ex["Heading"]
+            # rumo do rastro: a seta gira no jogo conforme você vira (02/12), então o texto fica só com a direção
+            rumo = self.RUMOS.get((ex.get("Heading") or "").strip().lower().replace("-", ""))
             if ex.get("TrackAge"):
                 s["linhas"].append(("Rastro", ex["TrackAge"]))
-            if onde:
-                s["linhas"].append(("Rumo", onde) + ((rel,) if rel is not None else ()))
+            if ex.get("Heading"):
+                s["linhas"].append(("Rumo", ex["Heading"].lower()) + (({"rumo": rumo},) if rumo is not None else ()))
             if ex.get("Organ_Value"):
                 s["linhas"].append(("Órgão atingido", ex["Organ_Value"]))
             if ex.get("TrackAmount_Value") or ex.get("TrackSize_Value"):
@@ -2823,7 +2803,7 @@ class Companion:
             # o vento leva o seu cheiro até ele? (o animal da espécie que está àquela distância)
             v = self.vento_para_animal(esp, dist_txt)
             if v:
-                s["linhas"].append(("Vento", v))
+                s["linhas"].append(("Vento", v) + ((self.seta_vento(),) if self.seta_vento() else ()))
             if som:
                 s["linhas"].append(("Faça", som[3]))
                 s["linhas"].append(("O que é", som[2]))
@@ -2831,6 +2811,14 @@ class Companion:
 
     # --- vento e barulho para o card de som (02/12)
     VENTO_SOPRA_PARA = True    # WindAngle = para onde o vento vai (yaw do mundo). Se o jogo mostrar o contrário, trocar.
+
+    def seta_vento(self):
+        """Para onde o vento vai, em graus da bússola (0 = norte), para a seta viva do card."""
+        ang = ((self.estado or {}).get("vento") or {}).get("angulo")
+        if not isinstance(ang, (int, float)):
+            return None
+        para = ang if self.VENTO_SOPRA_PARA else ang + 180
+        return {"rumo": (para + 90) % 360}      # yaw do mundo (0 = leste, 90 = sul) -> bússola
 
     def anotar_movimento(self):
         p = (self.estado or {}).get("pos")
@@ -2898,8 +2886,17 @@ class Companion:
         nome = f"sit_{seq}.png"
         img.save(os.path.join(pasta, nome))
         tmp = os.path.join(pasta, "sit_pronto.tmp")
+        # seta viva (02/12): o card leva só o anel; o mod põe o ponteiro (cards\\seta.png) em cima e gira com a câmera.
+        # Linha: seq, arquivo, largura, altura, centro x, centro y, lado da seta, rumo da bússola (0 = norte)
+        linha = f"{seq}\t{nome}"
+        if s.get("_seta"):
+            cx, cy, rumo = s["_seta"]
+            arq_seta = os.path.join(pasta, "seta.png")
+            if not os.path.exists(arq_seta):
+                situacao_png.desenhar_seta_viva().save(arq_seta)
+            linha += f"\t{img.width}\t{img.height}\t{cx}\t{cy}\t{situacao_png._s(situacao_png.SETA_LADO)}\t{rumo:.1f}"
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(f"{seq}\t{nome}")
+            f.write(linha)
         for _ in range(20):
             try:
                 os.replace(tmp, os.path.join(pasta, "sit_pronto.txt"))
