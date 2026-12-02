@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02s",
+  "titulo": "Cards: anel do E, tipos à escolha e foto sem interface",
+  "itens": [
+   "No card de pegada, a linha \"Rastrear\" tem um anel com a letra E. Enquanto você segura E para seguir o rastro, o anel enche junto com o do jogo.",
+   "Em Ajustes dá para escolher quais cards aparecem: sons, pegadas, zonas e o aviso de animal correndo. Todos vêm ligados.",
+   "A foto do F9 sai sem a interface do jogo: o HUD some por um instante na hora da foto e volta sozinho."
+  ]
+ },
+ {
   "id": "2026-12-02r",
   "titulo": "Ficha: linha da genética corrigida",
   "itens": [

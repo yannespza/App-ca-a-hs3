@@ -150,6 +150,23 @@ SETA_R = 12          # raio do ponteiro da seta (unidades do card, antes do K)
 SETA_LADO = 30       # lado da imagem da seta viva (seta.png)
 
 
+ANEL_QUADROS = 12   # quadros do anel do "segure E" (0 = vazio ... 12 = cheio)
+
+
+def desenhar_anel_quadro(i, cor=(214, 178, 74)):
+    """Anel do "segure E" com i/ANEL_QUADROS preenchido, como o do jogo. O mod troca os quadros enquanto você segura E."""
+    lado = _s(SETA_LADO)
+    im = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    r = _s(SETA_R) * 1.25
+    c = lado / 2
+    larg = max(3, round(r / 3.2))
+    box = (c - r, c - r, c + r, c + r)     # mesmo raio do anel cinza do card (a linha cresce para dentro)
+    if i > 0:
+        d.arc(box, -90, -90 + 360 * min(1, i / ANEL_QUADROS), fill=cor + (255,), width=larg)
+    return im
+
+
 def desenhar_seta_viva():
     """Ponteiro sozinho (fundo transparente, apontando para cima). O mod põe por cima do card e gira com a câmera."""
     lado = _s(SETA_LADO)
@@ -213,11 +230,20 @@ def desenhar(s, pasta_web):
     d.line((_s(x), _s(TOPO - 6), _s(dir_), _s(TOPO - 6)), fill=cor + (255,), width=_s(2.5))
     y = TOPO - 2
     s.pop("_seta", None)
+    s.pop("_anel", None)
     for rot, vals, seta, quebrado in plano:
         meio = _s(y + PASSO / 2 - 2)
         d.text((_s(x), meio), rot, font=f_rot, fill=(190, 182, 150), anchor="lm")
         larg_rot = d.textlength(rot, font=f_rot)
-        if seta is not None and "_seta" not in s:          # anel logo depois do rótulo; o ponteiro gira no jogo
+        if seta is not None and seta.get("anel_e") and "_anel" not in s:
+            # 02/12: anel do "segure E" com a letra; o mod enche o anel enquanto você segura E (como no jogo)
+            r = _s(SETA_R)
+            cx = _s(x) + larg_rot + _s(10) + r * 1.25
+            d.ellipse((cx - r * 1.25, meio - r * 1.25, cx + r * 1.25, meio + r * 1.25), outline=(120, 112, 90, 255),
+                      width=max(3, round(r * 1.25 / 3.2)))
+            d.text((cx, meio), "E", font=_f(pasta_web, "oswald-latin-700-normal", 15), fill=(246, 240, 216), anchor="mm")
+            s["_anel"] = (round(cx), round(meio))
+        elif seta is not None and "rumo" in seta and "_seta" not in s:     # anel logo depois do rótulo; o ponteiro gira no jogo
             r = _s(SETA_R)
             cx = _s(x) + larg_rot + _s(10) + r * 1.25
             d.ellipse((cx - r * 1.25, meio - r * 1.25, cx + r * 1.25, meio + r * 1.25), outline=cor + (255,),

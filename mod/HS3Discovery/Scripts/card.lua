@@ -87,7 +87,10 @@ end
 local function esconderSeta()
     local img = imagemHud("HS3SitSeta"); if ok(img) then img:SetVisibility(RECOLHIDO) end
 end
-local function esconderSit() esconderFicha("HS3SitHud"); esconderSeta() end
+local function esconderAnel()
+    local img = imagemHud("HS3SitAnel"); if ok(img) then img:SetVisibility(RECOLHIDO) end
+end
+local function esconderSit() esconderFicha("HS3SitHud"); esconderSeta(); esconderAnel() end
 
 -- info = { w, h, cx, cy, lado, rumo } em pixels do card (o card fica à direita, no meio da altura)
 local function porSeta(DIR, info)
@@ -113,6 +116,37 @@ end
 -- roda a cada 50 ms: nada de FindFirstOf aqui (varre o jogo todo); controle e imagem ficam guardados e são
 -- conferidos com IsValid (widgets e atores podem ser guardados; só texturas não — ver descobertas)
 local SETA = {}
+
+-- anel do "segure E" (02/12): o card de pegada leva um anel com a letra E; enquanto você segura E, o mod lê o
+-- tempo segurado (HS3PlayerControllerComponent_InteractionManager:GetCurrentHoldInteractionTime) e troca os quadros
+-- cards\anel_00..12.png por cima do anel, como o círculo que enche no jogo. Uma imagem nova só quando o quadro muda.
+local ANEL_QUADROS = 12
+function encherAnel(DIR, a)
+    if not ok(SETA.im) then SETA.im = FindFirstOf("HS3PlayerControllerComponent_InteractionManager") end
+    if not ok(SETA.im) then return end
+    if not SETA.total then
+        pcall(function() SETA.total = FindFirstOf("HS3GameplayAbility_Interact").HoldTimeForHoldInteract end)
+        if not SETA.total or SETA.total <= 0 then SETA.total = 1.0 end
+    end
+    local t = 0
+    pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end)
+    local q = 0
+    if t > 0 then q = math.min(ANEL_QUADROS, math.max(1, math.floor(t / SETA.total * ANEL_QUADROS + 0.5))) end
+    if q == a.anel.q then return end
+    a.anel.q = q
+    local img = imagemHud("HS3SitAnel")
+    if not ok(img) then return end
+    if q == 0 then img:SetVisibility(RECOLHIDO); return end
+    if not pintar(DIR .. string.format("cards\\anel_%02d.png", q), "HS3SitAnel") then return end
+    if not a.anel.posto then
+        a.anel.posto = true
+        pcall(function()
+            local dy = a.anel.cy - a.anel.h / 2
+            img.Slot:SetPadding({ Left = 0, Right = a.anel.w - a.anel.cx - a.anel.lado / 2,
+                                  Top = dy > 0 and dy or 0, Bottom = dy < 0 and -dy or 0 })
+        end)
+    end
+end
 local function girarSeta(a)
     if not ok(SETA.pc) then SETA.pc = FindFirstOf("HS3PlayerController") end
     if not ok(a.setaImg) then a.setaImg = imagemHud("HS3SitSeta") end
@@ -197,6 +231,12 @@ local TEMPO_SIT, ESPERA_SIT = 7, 2.5          -- 02/12: 10 -> 7 s
 local function sitLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("s") ~= nil end
 -- card de abate (02/12): o app desenha quando um animal alvejado por você morre e avisa em cards\abate_pronto.txt
 local function abateLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("a") ~= nil end
+-- tipos de card desligados no app (" -som -rastro -zona"): o aviso do jogo aparece normal (02/12)
+local function tiposDesligados(DIR)
+    local v, off = ler(DIR .. "card_jogo.txt") or "", {}
+    for t in v:gmatch("%-(%a+)") do off[t] = true end
+    return off
+end
 local TEMPO_ABATE = 8                           -- 02/12: 10 -> 8 s
 
 local function textoDe(w, campo)
@@ -228,7 +268,7 @@ local function sitVarrer(agora)
         if not ok(w) then return end
         local nome = w:GetFName():ToString()
         local cat = categoria(nome)
-        if not cat then return end
+        if not cat or (S.off and S.off[cat]) then return end
         local reg = S.vistos[nome]
         if reg and reg.estado == "devolver" then           -- o app não respondeu: o aviso do jogo volta
             w:SetVisibility(VISIVEL_SEM_TOQUE); w:SetRenderOpacity(1.0); reg.estado = "feito"; reg.oculto = false; return
@@ -286,7 +326,7 @@ local function sitPedir(DIR, a)
 end
 
 local function sitPasso(DIR, agora)
-    if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR); S.abateOn = abateLigado(DIR) end
+    if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR); S.abateOn = abateLigado(DIR); S.off = tiposDesligados(DIR) end
     if not S.ligado and not S.abateOn and not S.atual then return end
     -- card de abate pronto? entra na frente da fila. A 1ª leitura só anota o que já estava lá (para não mostrar
     -- um antigo); sem arquivo na 1ª leitura, anota "" — antes ficava nil e o 1º abate da sessão sumia (02/12)
@@ -344,7 +384,7 @@ local function sitPasso(DIR, agora)
         if p and not p.fim then esconderFicha(); p.fim = agora end   -- aviso depois da ficha: a ficha sai
         if S.atual then
             -- troca sem piscar: a imagem atual fica até a nova ficar pronta (ou some se a nova falhar)
-            esconderSeta(); S.atual = nil; S.trocando = true
+            esconderSeta(); esconderAnel(); S.atual = nil; S.trocando = true
         end
     end
     local a = S.atual
@@ -368,12 +408,16 @@ local function sitPasso(DIR, agora)
             local sq, arq, resto = (pr or ""):match("^(%d+)\t([^\t]+)\t?(.*)$")
             if sq == tostring(a.seq) and existe(DIR .. "cards\\" .. arq) and pintar(DIR .. "cards\\" .. arq, "HS3SitHud") then
                 a.desde = agora; S.trocando = nil
-                local w, h, cx, cy, lado, rumo = (resto or ""):match("^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t([%d%.%-]+)")
-                esconderSeta()
-                if w then
+                local w, h, cx, cy, lado, rumo = (resto or ""):match("^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t([%w%.%-]+)")
+                esconderSeta(); esconderAnel()
+                if w and tonumber(rumo) then
                     local info = { w = tonumber(w), h = tonumber(h), cx = tonumber(cx), cy = tonumber(cy),
                                    lado = tonumber(lado), rumo = tonumber(rumo) }
                     if pcall(porSeta, DIR, info) then a.seta = info; girarSeta(a) end
+                end
+                local ex, ey = (resto or ""):match("E=(%d+),(%d+)")
+                if w and ex then
+                    a.anel = { w = tonumber(w), h = tonumber(h), cx = tonumber(ex), cy = tonumber(ey), lado = tonumber(lado), q = -1 }
                 end
             elseif agora - a.t0 > ESPERA_SIT then
                 S.vistos[a.nome] = { estado = "devolver", t0 = agora }; S.atual = nil
@@ -381,8 +425,9 @@ local function sitPasso(DIR, agora)
             end
         elseif agora - a.desde > TEMPO_SIT then
             esconderSit(); S.atual = nil
-        elseif a.seta then
-            pcall(girarSeta, a)
+        else
+            if a.seta then pcall(girarSeta, a) end
+            if a.anel then pcall(encherAnel, DIR, a) end
         end
         return
     end

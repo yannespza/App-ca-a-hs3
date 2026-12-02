@@ -44,8 +44,10 @@ function desenharInstalacao() {
       <p>Os avisos de som dos animais (comunicação social, alarme leve, chamado de alarme) e de indício descoberto (áreas de bebida, alimentação, descanso e circulação)
       também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'cards_situacao', valor: this.checked })"><span>Usar os cards de som e de indício do app no jogo</span></label>
-      <p>Card de abate: quando um animal que você acertou cai morto, aparece o tiro (distância, órgãos, tiros), o animal e o seu recorde da espécie.
-      Ao recolher um troféu de ouro, diamante ou recorde novo, outro card mostra a medalha e se vale empalhar.</p>
+      <p>Escolha quais cards aparecem. Um tipo desligado volta a mostrar o aviso normal do jogo.</p>
+      ${[["card_tipo_som", "Card de som dos animais"], ["card_tipo_rastro", "Card de pegada e rastro"], ["card_tipo_zona", "Card de zona (comer, beber, descansar)"],
+         ["card_aviso_correndo", "Aviso \"você está correndo\" no card de som"]].map(([k, t]) =>
+        `<label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.[k] !== false ? "checked" : ""} onchange="post('/api/config', { chave: '${k}', valor: this.checked })"><span>${t}</span></label>`).join("")}
       <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
       Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;

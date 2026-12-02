@@ -125,6 +125,8 @@ CONFIG_PADRAO = {
     "versao_config": 3,
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
+    # 02/12 (ideia 90): cada tipo de card liga e desliga; desligado, o aviso normal do jogo aparece
+    "card_tipo_som": True, "card_tipo_rastro": True, "card_tipo_zona": True, "card_aviso_correndo": True,
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -1291,7 +1293,8 @@ class Companion:
             return []
         elif tipo == "foto_trofeu":
             # F9 no jogo: print rápido, vira uma foto nova na Sala de troféus
-            alvo = {"ts": time.time(), "dia": d.get("dia_jogo"), "reserva": self.nivel(), "origem": "f9"}
+            alvo = {"ts": time.time(), "dia": d.get("dia_jogo"), "reserva": self.nivel(), "origem": "f9",
+                    "sem_hud": bool(ev.get("sem_hud"))}
             d.setdefault("trofeus", []).append(alvo)
             # na hora (antes esperava ~3 s para tirar os contratos do app da tela; ficava lento demais)
             threading.Thread(target=self.print_trofeu, args=(alvo,), daemon=True).start()
@@ -2401,10 +2404,11 @@ class Companion:
 
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
-                     "cards_situacao", "barraca_fisica"):
+                     "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica"):
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
                 self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
@@ -2597,8 +2601,10 @@ class Companion:
     def escrever_flag_card(self):
         try:
             with open(self.caminho("card_jogo.txt"), "w", encoding="utf-8") as f:
+                # tipos desligados vão como "-som", "-rastro", "-zona": o mod deixa o aviso do jogo aparecer (02/12)
+                off = "".join(f" -{t}" for t in ("som", "rastro", "zona") if self.cfg.get(f"card_tipo_{t}", True) is False)
                 f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-")
-                        + ("a" if self.abate_card_ligado() else "-"))
+                        + ("a" if self.abate_card_ligado() else "-") + off)
         except OSError:
             pass
         try:
@@ -2757,14 +2763,14 @@ class Companion:
                 s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
             elif fresco[0] == "fresco":
                 s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
-            s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E")]   # o aviso do jogo (com a tecla) fica escondido
+            s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E", {"anel_e": True})]   # o aviso do jogo (com a tecla) fica escondido
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
             s["tipo"] = som[0] if som else "som"
             if dist_txt:
                 s["linhas"].append(("Distância", dist_txt))
             # você está fazendo barulho? (correndo nos últimos segundos)
-            if self.velocidade_recente() > 3.5:
+            if self.cfg.get("card_aviso_correndo", True) is not False and self.velocidade_recente() > 3.5:
                 s["linhas"].append(("Atenção", "você está correndo: ele pode ouvir"))
             # o vento leva o seu cheiro até ele? (o animal da espécie que está àquela distância)
             v = self.vento_para_animal(esp, dist_txt)
@@ -2856,13 +2862,23 @@ class Companion:
         tmp = os.path.join(pasta, "sit_pronto.tmp")
         # seta viva (02/12): o card leva só o anel; o mod põe o ponteiro (cards\\seta.png) em cima e gira com a câmera.
         # Linha: seq, arquivo, largura, altura, centro x, centro y, lado da seta, rumo da bússola (0 = norte)
-        linha = f"{seq}\t{nome}"
+        # Linha (02/12): seq, arquivo, largura, altura, seta cx, cy, lado, rumo ("x" sem seta), e "E=cx,cy" do anel do E
+        lado = situacao_png._s(situacao_png.SETA_LADO)
+        linha = f"{seq}\t{nome}\t{img.width}\t{img.height}"
         if s.get("_seta"):
             cx, cy, rumo = s["_seta"]
             arq_seta = os.path.join(pasta, "seta.png")
             if not os.path.exists(arq_seta):
                 situacao_png.desenhar_seta_viva().save(arq_seta)
-            linha += f"\t{img.width}\t{img.height}\t{cx}\t{cy}\t{situacao_png._s(situacao_png.SETA_LADO)}\t{rumo:.1f}"
+            linha += f"\t{cx}\t{cy}\t{lado}\t{rumo:.1f}"
+        else:
+            linha += f"\t0\t0\t{lado}\tx"
+        if s.get("_anel"):
+            for i in range(situacao_png.ANEL_QUADROS + 1):
+                arq = os.path.join(pasta, f"anel_{i:02d}.png")
+                if not os.path.exists(arq) or os.path.getmtime(arq) < 1796200000:
+                    situacao_png.desenhar_anel_quadro(i).save(arq)
+            linha += f"\tE={s['_anel'][0]},{s['_anel'][1]}"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(linha)
         for _ in range(20):
@@ -3815,7 +3831,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             from PIL import ImageGrab
             os.makedirs(self.PASTA_TROFEUS, exist_ok=True)
             nome = time.strftime("trofeu_%Y%m%d_%H%M%S.jpg")
+            if reg.get("sem_hud"):
+                time.sleep(0.15)             # o mod acabou de esconder o HUD: espera o jogo desenhar um quadro sem ele
             img = ImageGrab.grab(all_screens=False).convert("RGB")
+            if reg.get("sem_hud"):
+                self.enviar_comando(["hud_volta"])
             img.save(os.path.join(self.PASTA_TROFEUS, nome), quality=88)
             with self.lock:
                 reg["arquivo"] = nome
@@ -4703,6 +4723,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "cards_situacao": self.cfg.get("cards_situacao", True),
+                           **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
+                                                                  "card_aviso_correndo", "zonas_por_animal", "avisos_falados")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),

@@ -573,8 +573,29 @@ local function readKill(info)
 end
 
 teclaF9, teclaF8, teclaF7 = false, false, false
+-- F9 sem interface (02/12, ideia 61): esconde o HUD do jogo (e os cards do app, que moram nele) na hora da foto.
+-- Volta quando o app avisa que tirou (comando hud_volta) ou em 4 s.
+local hudFoto = nil
+local function hudVolta()
+    if hudFoto then
+        pcall(function() if hudFoto.w:IsValid() then hudFoto.w:SetRenderOpacity(hudFoto.op or 1.0) end end)
+        hudFoto = nil
+    end
+end
+_G.HS3_HUD_VOLTA = hudVolta
 local function emitirTeclas()
-    if teclaF9 then teclaF9 = false; emit("foto_trofeu", {}) end
+    if teclaF9 then
+        teclaF9 = false
+        pcall(function()
+            local w = FindFirstOf("W_HS3DefaultHUDLayout_C")
+            if w and w:IsValid() and not hudFoto then
+                hudFoto = { w = w, op = w:GetRenderOpacity(), ate = os.time() + 4 }
+                w:SetRenderOpacity(0.0)
+            end
+        end)
+        emit("foto_trofeu", { sem_hud = hudFoto ~= nil })
+    end
+    if hudFoto and os.time() >= hudFoto.ate then hudVolta() end
     if teclaF8 then teclaF8 = false; emit("tecla", { tecla = "carro" }) end
     if teclaF7 then teclaF7 = false; emit("tecla", { tecla = "marca" }) end
 end
@@ -1364,6 +1385,8 @@ local function lerComandos()
                             log("carro trazido: " .. (ok and "OK" or tostring(e)))
                         end
                     end
+                elseif cmd == "hud_volta" then
+                    hudVolta()
                 elseif cmd == "cao" then
                     -- cao <Comando>: Callback (vem), Heel (junto), Stay (fica), Retrieve (traz), Trail (rastrear), Treat
                     local okC, e = caoComando(arg)
