@@ -19,7 +19,7 @@ _G.HS3_CARDJ = _G.HS3_CARDJ or { pend = nil, instalado = false }
 local C = _G.HS3_CARDJ
 local VISIVEL_SEM_TOQUE, RECOLHIDO = 4, 1
 local DIREITA, CENTRO = 3, 2          -- EHorizontalAlignment / EVerticalAlignment (0 = esticar)
-local TEMPO = 7                       -- segundos que a ficha fica na tela
+local TEMPO = 5                       -- segundos que a ficha fica na tela (02/12: 7 -> 5, pedido do usuário)
 local ESPERA = 2.5                    -- sem resposta do app nesse tempo: devolve o card do jogo
 local LIMITE_ZONA = 12                -- segundos no máximo esperando o card do jogo sumir sozinho
 
@@ -190,12 +190,12 @@ local SIT_CLASSES = { { "W_AnimalVocalizationNotification_C", "som" }, { "B_HS3T
 local RASTRO = { "AnimalSex", "AnimalAge", "TrackAge", "Heading", "TrackAmount_Value", "TrackSize_Value", "Organ_Value" }
 local S = { vistos = {}, fila = {}, atual = nil, seq = 0, ligado = false, lidoEm = -99, limpoEm = 0 }
 C.sit = S
-local TEMPO_SIT, ESPERA_SIT = 10, 2.5
+local TEMPO_SIT, ESPERA_SIT = 7, 2.5          -- 02/12: 10 -> 7 s
 
 local function sitLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("s") ~= nil end
 -- card de abate (02/12): o app desenha quando um animal alvejado por você morre e avisa em cards\abate_pronto.txt
 local function abateLigado(DIR) local v = ler(DIR .. "card_jogo.txt"); return v ~= nil and v:find("a") ~= nil end
-local TEMPO_ABATE = 10
+local TEMPO_ABATE = 8                           -- 02/12: 10 -> 8 s
 
 local function textoDe(w, campo)
     local r = ""
@@ -264,11 +264,8 @@ local function sitVarrer(agora)
             local chave = tipo .. "|" .. esp .. "|" .. extra:gsub("TrackAge=[^;]*", "")
             local a = S.atual
             if a and a.chave == chave then return end                  -- o mesmo aviso repetido: um card basta
-            for _, f in ipairs(S.fila) do if f.chave == chave then return end end
-            local nSit, iVelho = 0, nil         -- no máximo 2 de situação na fila; os de abate não saem
-            for i, f in ipairs(S.fila) do if not f.abate then nSit = nSit + 1; iVelho = iVelho or i end end
-            if nSit >= 2 then table.remove(S.fila, iVelho) end
-            S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome }
+            -- vale sempre o último (02/12, pedido do usuário): o aviso novo toma o lugar do que estiver na fila
+            S.fila = { { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome } }
         elseif agora - reg.t0 > 1 then
             reg.estado = "feito"; reg.oculto = false; w:SetVisibility(VISIVEL_SEM_TOQUE)   -- sem texto: deixa o do jogo
         end
@@ -296,11 +293,8 @@ local function sitPasso(DIR, agora)
         if S.abateSeq == nil then
             S.abateSeq = sq or ""
         elseif sq and sq ~= S.abateSeq then
-            table.insert(S.fila, 1, { abate = true, arq = arq, nome = "abate" .. sq })
+            S.fila = { { abate = true, arq = arq, nome = "abate" .. sq } }   -- o último vale (troca na hora, abaixo)
             S.abateSeq = sq
-            if S.atual and not S.atual.abate then        -- o abate passa na frente do card de situação na tela
-                esconderSit(); S.atual = nil
-            end
         end
     end
     -- tela de abate do jogo aberta (popup de recolher, main.lua liga HS3_TELA_ABATE): nenhum card por cima do
@@ -330,15 +324,31 @@ local function sitPasso(DIR, agora)
         for k, v in pairs(S.vistos) do if agora - v.t0 > 60 then S.vistos[k] = nil end end
     end
     if S.ligado then sitVarrer(agora) end
+    -- O que chegou por último entra na hora (02/12): ficha do animal marcado, som, pegada, zona ou abate.
+    -- Ficha nova (você marcou um animal): tira o card de situação e esquece a fila.
+    if C.pend and C.pend ~= S.fichaVista then
+        S.fichaVista = C.pend
+        if S.atual then esconderSit(); S.atual = nil end
+        S.fila = {}
+    end
+    if #S.fila > 0 then
+        local p = C.pend
+        if p and not p.fim then esconderFicha(); p.fim = agora end   -- aviso depois da ficha: a ficha sai
+        if S.atual then
+            -- troca sem piscar: a imagem atual fica até a nova ficar pronta (ou some se a nova falhar)
+            esconderSeta(); S.atual = nil; S.trocando = true
+        end
+    end
     local a = S.atual
     if a then
-        if C.pend then                    -- a ficha do animal tem prioridade: o card de situação sai
-            esconderSit(); S.atual = nil; return
-        end
         if a.abate then
             if not a.desde then
-                if existe(DIR .. "cards\\" .. a.arq) and pintar(DIR .. "cards\\" .. a.arq, "HS3SitHud") then a.desde = agora
-                else S.atual = nil end
+                if existe(DIR .. "cards\\" .. a.arq) and pintar(DIR .. "cards\\" .. a.arq, "HS3SitHud") then
+                    a.desde = agora; S.trocando = nil
+                else
+                    if S.trocando then esconderSit(); S.trocando = nil end
+                    S.atual = nil
+                end
             elseif agora - a.desde > TEMPO_ABATE then
                 esconderSit(); S.atual = nil
             end
@@ -349,7 +359,7 @@ local function sitPasso(DIR, agora)
             local pr = ler(DIR .. "cards\\sit_pronto.txt")
             local sq, arq, resto = (pr or ""):match("^(%d+)\t([^\t]+)\t?(.*)$")
             if sq == tostring(a.seq) and existe(DIR .. "cards\\" .. arq) and pintar(DIR .. "cards\\" .. arq, "HS3SitHud") then
-                a.desde = agora
+                a.desde = agora; S.trocando = nil
                 local w, h, cx, cy, lado, rumo = (resto or ""):match("^(%d+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)\t([%d%.%-]+)")
                 esconderSeta()
                 if w then
@@ -359,6 +369,7 @@ local function sitPasso(DIR, agora)
                 end
             elseif agora - a.t0 > ESPERA_SIT then
                 S.vistos[a.nome] = { estado = "devolver", t0 = agora }; S.atual = nil
+                if S.trocando then esconderSit(); S.trocando = nil end
             end
         elseif agora - a.desde > TEMPO_SIT then
             esconderSit(); S.atual = nil
@@ -367,7 +378,7 @@ local function sitPasso(DIR, agora)
         end
         return
     end
-    if C.pend then return end
+    if C.pend and not C.pend.fim then return end
     local prox = table.remove(S.fila, 1)
     if prox then S.seq = S.seq + 1; prox.seq = S.seq; S.atual = prox end
 end

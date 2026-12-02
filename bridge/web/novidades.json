@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02g",
+  "titulo": "Cards: vale sempre o último",
+  "itens": [
+   "O card novo entra na hora no lugar do que estiver na tela: pegada, som, zona, abate ou a ficha do animal que você marcou.",
+   "Sem fila: o aviso que chega por último é o que aparece.",
+   "Os cards ficam menos tempo na tela: situação 7 s, abate 8 s e ficha do animal 5 s."
+  ]
+ },
+ {
   "id": "2026-12-02f",
   "titulo": "Seta que gira com você e texto que não corta",
   "itens": [
