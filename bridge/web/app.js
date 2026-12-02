@@ -1487,7 +1487,33 @@ function desenharDiario() {
   const busca = p.querySelector(".dm-busca");
   busca.oninput = () => { diarioBusca = busca.value; const pos = busca.selectionStart; desenharDiario(); const n = $("painel-enciclopedia").querySelector(".dm-busca"); n.focus(); n.setSelectionRange(pos, pos); };
   const sel = p.querySelector(".dm-item.sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
-  if (cat.id === "animais" && it) carregarKit(it.tag);
+  if (cat.id === "animais" && it) { carregarKit(it.tag); carregarMelhorHora(it.tag); }
+}
+
+// 12 (02/12): melhor hora e a zona com mais chance de achar a espécie
+async function carregarMelhorHora(tag) {
+  const caixa = $("melhor-hora");
+  if (!caixa || caixa.dataset.tag !== tag) return;
+  let d;
+  try { d = await (await fetch("/api/melhor_hora?especie=" + encodeURIComponent(tag))).json(); } catch { return; }
+  if (!$("melhor-hora") || $("melhor-hora").dataset.tag !== tag) return;
+  if (!d.ok) { caixa.innerHTML = ""; return; }
+  if (!d.melhor) { caixa.innerHTML = `<section class="dp-sec mh"><h4>Melhor hora para caçar</h4><p class="item-sub">${esc(d.dica || "")}</p></section>`; return; }
+  const m = d.melhor, h = typeof d.hora === "number" ? `${Math.floor(d.hora)}h${String(Math.round((d.hora % 1) * 60)).padStart(2, "0")}` : "";
+  const quando = m.falta_h === 0 ? "<b>agora</b>" : m.falta_h != null ? `daqui a ${m.falta_h < 1 ? Math.round(m.falta_h * 60) + " min" : m.falta_h.toFixed(1).replace(".", ",") + " h"} de jogo (≈ ${d.falta_real_min} min reais)` : "horário ainda desconhecido";
+  const linha = (z, i) => `<li><b>${i + 1}.</b> Área de ${esc(z.tipo_nome || "")} · ${z.bando ? `${z.bando} no bando` : `${z.vistos} vistos`}${z.faixas.length ? ` · ${esc(z.faixas.join(", "))}` : ""}${z.dist ? ` · ${metros(z.dist)}` : ""}
+      <button class="btn-papel" onclick='levarAZona(${JSON.stringify({ x: z.x, y: z.y })}, ${JSON.stringify("Melhor zona: " + (d.especie_nome || ""))})'>Levar</button></li>`;
+  caixa.innerHTML = `<section class="dp-sec mh"><h4>Melhor hora para caçar ${h ? `<small>· agora ${h} no jogo</small>` : ""}</h4>
+    <p class="mh-melhor">Melhor aposta: <b>área de ${esc(m.tipo_nome || "")}</b>${m.bando ? `, ${m.bando} ${esc((d.especie_nome || "").toLowerCase())} no bando` : ""}${m.dist ? `, a ${metros(m.dist)}` : ""}.<br>
+      ${m.faixas.length ? `Horário: ${esc(m.faixas.join(" e "))} · ` : ""}${quando}</p>
+    <button class="btn-papel verde" onclick='levarAZona(${JSON.stringify({ x: m.x, y: m.y })}, ${JSON.stringify("Melhor zona: " + (d.especie_nome || ""))})'>Levar até lá (rota)</button>
+    ${d.zonas.length > 1 ? `<details><summary>Outras zonas</summary><ol class="mh-lista">${d.zonas.slice(1).map((z, i) => linha(z, i + 1)).join("")}</ol></details>` : ""}</section>`;
+}
+// põe o pino na zona (a rota verde pelas estradas vai até ele) e abre o mapa
+async function levarAZona(p, rotulo) {
+  await post("/api/pino", { x: p.x, y: p.y, rotulo });
+  verNoMapa(Object.assign({ txt: rotulo }, p));
+  atualizar();
 }
 
 function secao(titulo, corpo) { return corpo ? `<section class="dp-sec"><h4>${esc(titulo)}</h4>${corpo}</section>` : ""; }
@@ -1509,6 +1535,7 @@ function paginaAnimal(a) {
         <div>${(a.reservas || []).map(r => `<span class="chip latao">${esc(r)}</span>`).join("")}</div>
         ${a.descricao ? `<p class="dp-desc">${esc(a.descricao)}</p>` : ""}</div>
     </header>
+    <div id="melhor-hora" class="melhor-hora" data-tag="${esc(a.tag)}"></div>
     <div id="kit" class="kit" data-tag="${esc(a.tag)}"><div class="kit-carregando">Montando a lista do que serve para esta espécie…</div></div>
     <div class="dp-colunas">
       <div>

@@ -964,3 +964,9 @@ body.apk .so-apk { display: inline-flex !important; }
 /* zona ativa agora (animais vistos nesta hora do jogo): maior e com brilho */
 .mk-zona.ativa { width: 40px; height: 40px; border: 3px solid #ffe7a3; box-shadow: 0 0 0 4px #ffd25a55, 0 2px 8px #000a; }
 .mk-zona.ativa svg, .mk-zona.ativa .sil-img { width: 30px; height: 28px; }
+
+/* melhor hora para caçar (Diário) */
+.melhor-hora .mh-melhor { margin: 4px 0 8px; line-height: 1.45; }
+.melhor-hora .mh-lista { margin: 6px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.melhor-hora .mh-lista li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.melhor-hora .mh-lista button { margin-left: auto; padding: 4px 10px; }

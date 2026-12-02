@@ -221,6 +221,7 @@ def nome_especie(tag):
 
 
 SEXO = {0: "Macho", 1: "Fêmea", 2: "Indefinido"}
+NOME_ZONA_TIPO = {"Drinking": "bebida", "Eating": "alimentação", "Sleeping": "descanso", "Roaming": "circulação"}
 AGENTES = (("NPC.Vendor.SportsShooter", "Atirador esportivo"), ("NPC.Vendor.Ranger", "Guarda-florestal"),
            ("NPC.Vendor.Butcher", "Açougueiro"), ("NPC.Vendor.DogHandler", "Adestrador de cães"))
 ACOES = {0: "Descartado", 1: "Vendido (danificado)", 2: "Vendido", 3: "Taxidermia"}
@@ -3279,6 +3280,64 @@ class Companion:
                           "x": z["x"], "y": z["y"]}
         return sorted(out.values(), key=lambda a: (a["falta_h"], a["dist"] or 1e9))[:5]
 
+    @staticmethod
+    def faixas_horas(horas):
+        """[17, 18, 19, 6, 7] -> ["6h–8h", "17h–20h"] (cada hora vista vale até a hora seguinte)."""
+        hs = sorted(set(int(h) % 24 for h in horas))
+        if not hs:
+            return []
+        grupos, ini, ant = [], hs[0], hs[0]
+        for h in hs[1:]:
+            if h != ant + 1:
+                grupos.append((ini, ant)); ini = h
+            ant = h
+        grupos.append((ini, ant))
+        if len(grupos) > 1 and grupos[0][0] == 0 and grupos[-1][1] == 23:   # passa da meia-noite
+            grupos = [(grupos[-1][0], grupos[0][1])] + grupos[1:-1]
+        return [f"{a}h–{(b + 1) % 24}h" for a, b in grupos]
+
+    def melhor_hora(self, tag):
+        """12 (02/12): para a espécie, a próxima janela boa e a zona com mais chance de achar o bando.
+        Chance = tamanho do bando da zona (censo) + avistamentos ali + seus abates perto − distância."""
+        h = (self.estado or {}).get("hora")
+        pos = (self.estado or {}).get("pos")
+        if not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva para ver a melhor hora."}
+        mesma = lambda e: bool(e) and (e == tag or e.startswith(tag + ".") or tag.startswith(e + "."))
+        pop = self.pop_aqui() or {}
+        bandos = {}
+        for a in (pop.get("animais") or {}).values():
+            if mesma(a.get("especie")):
+                bandos[a.get("bando")] = bandos.get(a.get("bando"), 0) + 1
+        abates = [a for a in self.dados.get("abates") or [] if mesma(a.get("especie")) and isinstance(a.get("pos"), dict)
+                  and a.get("reserva") == self.nivel()]
+        opcoes = []
+        for z in self.zonas():
+            if not z.get("descoberta") or not mesma(z.get("especie")):
+                continue
+            dist = distancia_m(pos, {"x": z["x"], "y": z["y"], "z": 0}) if pos else None
+            tam = bandos.get(z.get("bando"), 0)
+            perto = sum(1 for a in abates if (distancia_m(a["pos"], {"x": z["x"], "y": z["y"], "z": a["pos"].get("z", 0)}) or 1e9) < 300)
+            falta = None
+            if isinstance(h, (int, float)) and z.get("horas"):
+                falta = min(((x - h) % 24) for x in z["horas"])
+                if any(min(abs(x - int(h)), 24 - abs(x - int(h))) <= 0 for x in z["horas"]):
+                    falta = 0.0
+            nota = tam * 2 + (z.get("vistos") or 0) + perto - (dist or 0) / 1000 * 0.8
+            if falta is not None:
+                nota += max(0, 6 - falta)            # janela perto vale mais
+            opcoes.append({"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                           "bando": tam, "vistos": z.get("vistos") or 0, "abates_perto": perto, "dist": round(dist) if dist else None,
+                           "faixas": self.faixas_horas(z.get("horas") or []), "falta_h": round(falta, 1) if falta is not None else None,
+                           "nota": round(nota, 1)})
+        if not opcoes:
+            return {"ok": True, "especie_nome": nome_especie(tag), "zonas": [],
+                    "dica": "Ainda não há zonas descobertas desta espécie aqui. Ache uma (bebida, comida ou descanso) para o app calcular."}
+        opcoes.sort(key=lambda o: -o["nota"])
+        m = opcoes[0]
+        return {"ok": True, "especie_nome": nome_especie(tag), "hora": h, "melhor": m, "zonas": opcoes[:5],
+                "falta_real_min": round(m["falta_h"] * 15) if m.get("falta_h") is not None else None}
+
     def municao_baixa(self):
         """Armas da mochila com 5 tiros ou menos no total (pente + câmara + reserva; lido do jogo a cada 15 s)."""
         if not self.em_reserva():
@@ -4512,6 +4571,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
+        if caminho == "/api/melhor_hora":
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            tag = (q.get("especie", [""])[0])
+            if not re.fullmatch(r"[\w.]+", tag or ""):
+                return self.responder(400, {"erro": "espécie inválida"})
+            with APP.lock:
+                return self.responder(200, APP.melhor_hora(tag))
         if caminho == "/api/zonas":
             with APP.lock:
                 return self.responder(200, APP.zonas())
