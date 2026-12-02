@@ -15,6 +15,7 @@ local LOG_FILE = DIR .. "output.txt"
 local STATE_FILE = DIR .. "state.json"
 local EVENTS_FILE = DIR .. "events.jsonl"
 local CMD_FILE = DIR .. "cmd.txt"
+local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
 local VENDOR = "NPC.Vendor.SportsShooter"
 
 ------------------------------------------------------------------ utilidades
@@ -252,7 +253,6 @@ local function lerSlot()
     return slotSave
 end
 
-local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
 local function writeState()
     local ok, st = pcall(readState)
     if not ok then st = { ok = false, erro = tostring(st), ts = os.time() } end
