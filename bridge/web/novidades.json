@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02i",
+  "titulo": "Comandos do cão pelo app, até dentro da torre",
+  "itens": [
+   "Toque no cão no mapa: Vem, Junto, Fica, Traz, Rastrear, Carinho e \"Lá: onde você mira\".",
+   "Toque num ponto do mapa e use \"Mandar o cão aqui\".",
+   "Funciona também dentro da torre e do esconderijo, onde a roda de comandos do jogo fica desligada."
+  ]
+ },
+ {
   "id": "2026-12-02h",
   "titulo": "Seta do vento certa e carro só nos pontos de viagem",
   "itens": [

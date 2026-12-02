@@ -966,6 +966,57 @@ local function alturaChao(x, y)
     return z
 end
 
+-- ===== comandos do cão (02/12) ==============================================================================
+-- Nas estruturas de caça o jogo desliga a roda de comandos do cão: as zonas DA_OpenHuntingStructureZoneActionSet e
+-- DA_EnclosedHuntingStructureZoneActionSet têm um GameplayAction_DisableCompanionCommands com todos os comandos
+-- (sonda_cao, 02/12). Não mexemos nas zonas: chamamos a função da própria habilidade do comando
+-- (GiveCommandToCompanions), que manda a ordem ao cão sem passar pela roda.
+local CAO_OK = { Callback = true, Heel = true, Stay = true, Retrieve = true, Trail = true, Follow = true, Treat = true }
+local function caoComando(nome)
+    if not CAO_OK[nome] then return false, "comando desconhecido" end
+    local tag = "Companion.Commands." .. nome
+    local feito = false
+    for _, a in ipairs(FindAllOf("HS3GameplayAbility_CompanionCommand") or {}) do
+        if not feito and a:IsValid() and a.CommandTag.TagName:ToString() == tag then
+            a:GiveCommandToCompanions({ TagName = FName(tag) })
+            feito = true
+        end
+    end
+    if not feito then return false, "sem a habilidade (cão não está com você?)" end
+    pcall(function() FindFirstOf("HS3PlayerStateComponent_Companion"):SetLastPlayerRequestedCommand({ TagName = FName(tag) }) end)
+    return true
+end
+
+-- ponto onde você está mirando (traço da câmera para a frente, até 300 m; começa 2 m à frente para não
+-- bater na própria estrutura)
+local function pontoDaMira()
+    local r
+    pcall(function()
+        local pc = FindFirstOf("HS3PlayerController")
+        local cam = pc.PlayerCameraManager
+        local loc, rot = cam:GetCameraLocation(), cam:GetCameraRotation()
+        local KML = StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
+        local f = KML:GetForwardVector(rot)
+        local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        local a = { X = loc.X + f.X * 200, Y = loc.Y + f.Y * 200, Z = loc.Z + f.Z * 200 }
+        local b = { X = loc.X + f.X * 30000, Y = loc.Y + f.Y * 30000, Z = loc.Z + f.Z * 30000 }
+        local hit = {}
+        local ok = KSL:LineTraceSingle(pc.Pawn, a, b, 0, false, {}, 0, hit, true,
+            { R = 0, G = 0, B = 0, A = 0 }, { R = 0, G = 0, B = 0, A = 0 }, 0)
+        if ok and hit.Location then r = { X = hit.Location.X, Y = hit.Location.Y, Z = hit.Location.Z } end
+    end)
+    return r
+end
+
+local function caoIr(x, y, z)
+    if not z then z = alturaChao(x, y) end
+    if not z then return false, "sem altura do chão no destino" end
+    local ok, e = pcall(function()
+        FindFirstOf("HS3PlayerStateComponent_Companion"):Server_RequestCompanionsGoTo({ X = x, Y = y, Z = z })
+    end)
+    return ok, e
+end
+
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
     -- sem altura (barracas, pontos com afastamento): usa a do chão para não cair do céu
@@ -1266,6 +1317,26 @@ local function lerComandos()
                             log("carro trazido: " .. (ok and "OK" or tostring(e)))
                         end
                     end
+                elseif cmd == "cao" then
+                    -- cao <Comando>: Callback (vem), Heel (junto), Stay (fica), Retrieve (traz), Trail (rastrear), Treat
+                    local okC, e = caoComando(arg)
+                    log("cão " .. arg .. ": " .. (okC and "OK" or tostring(e)))
+                    emit("cao_comando", { comando = arg, ok = okC and true or false, erro = (not okC) and tostring(e) or nil })
+                elseif cmd == "cao_ir" or cmd == "cao_mira" then
+                    -- cao_ir x y [z]: manda o cão até o ponto do mapa; cao_mira: até onde você está mirando
+                    local x, y, z
+                    if cmd == "cao_ir" then
+                        x, y, z = line:match("^cao_ir%s+(%S+)%s+(%S+)%s*(%S*)")
+                        x, y, z = tonumber(x), tonumber(y), tonumber(z)
+                    else
+                        local m = pontoDaMira()
+                        if m then x, y, z = m.X, m.Y, m.Z end
+                    end
+                    local okC, e = false, "sem ponto"
+                    if x and y then okC, e = caoIr(x, y, z) end
+                    log(cmd .. ": " .. (okC and "OK" or tostring(e)))
+                    emit("cao_comando", { comando = cmd == "cao_ir" and "GotoLocation" or "Mira", ok = okC and true or false,
+                                          erro = (not okC) and tostring(e) or nil, x = x, y = y })
                 elseif cmd == "cobrar" then
                     -- cobrar <créditos> <ref>: itens do app (barracas, câmeras...) pagos com o dinheiro do jogo
                     local valor, r = line:match("^cobrar%s+(%d+)%s*(%S*)")

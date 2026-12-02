@@ -1259,6 +1259,10 @@ class Companion:
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm só do F9
             return []
+        elif tipo == "cao_comando":
+            nome = self.CAO_COMANDOS.get(ev.get("comando")) or {"GotoLocation": "Lá (ponto do mapa)", "Mira": "Lá (onde você mira)"}.get(ev.get("comando"), ev.get("comando"))
+            self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {nome}" + ("" if ev.get("ok") else f" não foi ({ev.get('erro') or 'o jogo recusou'})")}
+            return []
         elif tipo == "tecla":
             pos = (self.estado or {}).get("pos") or {}
             if not pos or not self.em_reserva():
@@ -3903,6 +3907,31 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 alerta.append({"tag": l["tag"], "especie_nome": nome_especie(l["tag"]), "restam": info["restam"], "max": info["max"]})
         self.licencas_alerta = sorted(alerta, key=lambda x: (x["restam"], x["especie_nome"]))
 
+    # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
+    CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho"}
+
+    def comando_cao(self, corpo):
+        if not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        if not ((self.estado or {}).get("cao")):
+            return {"ok": False, "erro": "Seu cão não está em campo."}
+        acao = str(corpo.get("acao") or "")
+        if acao in self.CAO_COMANDOS:
+            linha = f"cao {acao}"
+        elif acao == "mira":
+            linha = "cao_mira"
+        elif acao == "ir":
+            try:
+                x, y = float(corpo["x"]), float(corpo["y"])
+            except (KeyError, TypeError, ValueError):
+                return {"ok": False, "erro": "Ponto inválido."}
+            linha = f"cao_ir {x:.0f} {y:.0f}"
+        else:
+            return {"ok": False, "erro": "Comando desconhecido."}
+        if not self.enviar_comando([linha]):
+            return {"ok": False, "erro": "O jogo não está respondendo."}
+        return {"ok": True}
+
     CARRO_RAIO_M = 60
 
     def ponto_viagem_perto(self, pos):
@@ -5083,6 +5112,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.acao_barraca(corpo))
         if p == "/api/carro":
             return self.responder(200, APP.trazer_carro(corpo))
+        if p == "/api/cao":
+            return self.responder(200, APP.comando_cao(corpo))
         if p == "/api/ir":
             return self.responder(200, APP.ir_ate(corpo))
         if p == "/api/municao":

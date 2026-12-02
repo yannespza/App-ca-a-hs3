@@ -366,7 +366,8 @@ function perguntarPino(ll, rotulo, destino) {
   const html = `<div class="pp-caixa" style="text-align:center"><b>${esc(rotulo || "Novo pino")}</b><br>
     <button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 Colocar pino aqui</button>
     ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
-    ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}</div>`;
+    ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
+    ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">🐕 Mandar o cão aqui</button>` : ""}</div>`;
   // no celular a telemetria fica no alto: o mapa se ajeita para o balão não ficar escondido atrás dela
   const celular = window.matchMedia("(max-width: 820px)").matches;
   L.popup({ autoPanPaddingTopLeft: celular ? [12, 180] : [12, 12], autoPanPaddingBottomRight: celular ? [12, 150] : [12, 12] })
@@ -1630,8 +1631,33 @@ function desenharCao(d) {
   const c = (d.estado || {}).cao;
   if (!c || !d.em_reserva || c.estado === 10) { if (marcCao) { mapa.removeLayer(marcCao); marcCao = null; } return; }
   const txt = `<b>${esc(c.nome || "Seu cão")}</b><br>${esc(ESTADO_CAO[c.estado] || "em campo")}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${d.estado.pos ? ` · ${metros(distancia(d.estado.pos, c))}` : ""}`;
-  if (!marcCao) marcCao = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 950 }).addTo(mapa);
+  if (!marcCao) {
+    marcCao = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 950 }).addTo(mapa);
+    marcCao.bindPopup(popupCao, { minWidth: 230 });
+  }
+  caoAtual = c;
   marcCao.setLatLng(toLL(c)).bindTooltip(txt);
+}
+// comandos do cão pelo app (02/12): valem também dentro da torre e do esconderijo, onde o jogo desliga a roda
+let caoAtual = null;
+const CAO_BOTOES = [["Callback", "Vem"], ["Heel", "Junto"], ["Stay", "Fica"], ["Retrieve", "Traz"], ["Trail", "Rastrear"], ["Treat", "Carinho"]];
+function popupCao() {
+  const c = caoAtual || {};
+  return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}
+    <div class="cao-cmds">${CAO_BOTOES.map(([k, n]) => `<button class="btn-papel" onclick="mandarCao('${k}')">${n}</button>`).join("")}
+      <button class="btn-papel verde cao-mira" onclick="mandarCao('mira')">Lá: onde você mira</button></div>
+    <small>Funciona também dentro da torre e do esconderijo. Para mandar a um ponto, toque no mapa.</small></div>`;
+}
+async function mandarCao(acao, ev, ponto) {
+  ev?.stopPropagation();
+  const r = await post("/api/cao", Object.assign({ acao }, ponto || {})).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  mapa.closePopup();
+  if (!r.ok) moAviso(r.erro || "O cão não recebeu o comando.", "erro");
+}
+function caoAqui(ev) {
+  if (!pinoPendente) return;
+  const w = fromLL(pinoPendente.ll);
+  mandarCao("ir", ev, { x: w.x, y: w.y });
 }
 // ---- marcas do F7 no mapa
 const grupoMarcas = L.layerGroup().addTo(mapa);
