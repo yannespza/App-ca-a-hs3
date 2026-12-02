@@ -81,7 +81,7 @@ def _icone(d, tipo, cx, cy, r, cor, fundo):
             d.arc((cx - rr, cy - rr, cx + rr, cy + rr), -45, 45, fill=cor if k < n else cor[:3] + (70,), width=w)
 
 
-def _silhueta(pasta_web, grupo, especie, h, cor):
+def _silhueta(pasta_web, grupo, especie, h, cor, max_w=None):
     try:
         m = ficha_png._silhueta(pasta_web, grupo, especie)
     except Exception:
@@ -92,8 +92,12 @@ def _silhueta(pasta_web, grupo, especie, h, cor):
     bb = a.getbbox()
     if bb:
         a = a.crop(bb)
-    w = max(1, round(a.width * _s(h) / max(1, a.height)))
-    a = a.resize((w, _s(h)), Image.LANCZOS)
+    alt = _s(h)
+    w = max(1, round(a.width * alt / max(1, a.height)))
+    if max_w and w > _s(max_w):            # bicho comprido: limita pela largura
+        w = _s(max_w)
+        alt = max(1, round(a.height * w / max(1, a.width)))
+    a = a.resize((w, alt), Image.LANCZOS)
     im = Image.new("RGBA", a.size, cor + (0,))
     im.putalpha(a)
     return im
@@ -119,13 +123,18 @@ def desenhar(s, pasta_web):
     d = ImageDraw.Draw(im)
     d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, 232))
     d.rectangle((0, 0, _s(7), _s(H)), fill=cor + (255,))
-    # medalhão grande com o ícone da situação e a silhueta do animal embaixo
-    d.ellipse((_s(22), _s(16), _s(126), _s(120)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
-    _icone(d, icone, 74, 68, 34, (255, 255, 255, 255), cor + (255,))
+    # medalhão grande com a silhueta do animal; o ícone da situação (som, zona, pegada) num selo pequeno
+    # no canto (01/12: o usuário pediu a espécie maior que o ícone)
     grupo, esp = s.get("silhueta") or (None, None)
-    sl = _silhueta(pasta_web, grupo, esp, 42, (226, 214, 180))
+    sl = _silhueta(pasta_web, grupo, esp, 66, (240, 232, 204), max_w=88)
     if sl is not None:
-        im.alpha_composite(sl, (_s(74) - sl.width // 2, _s(130)))
+        d.ellipse((_s(18), _s(14), _s(130), _s(126)), fill=(40, 48, 30, 255), outline=cor + (255,), width=_s(3.5))
+        im.alpha_composite(sl, (_s(74) - sl.width // 2, _s(72) - sl.height // 2))
+        d.ellipse((_s(92), _s(110), _s(140), _s(158)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
+        _icone(d, icone, 116, 134, 15, (255, 255, 255, 255), cor + (255,))
+    else:                                  # sem silhueta conhecida: o ícone da situação ocupa o medalhão
+        d.ellipse((_s(22), _s(16), _s(126), _s(120)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
+        _icone(d, icone, 74, 68, 34, (255, 255, 255, 255), cor + (255,))
     x, dir_ = 146, W - 18
     f_tit = _f(pasta_web, "oswald-latin-700-normal", 25)
     f_esp = _f(pasta_web, "oswald-latin-700-normal", 23)

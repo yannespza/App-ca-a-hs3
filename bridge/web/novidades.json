@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-01q",
+  "titulo": "Cards de som, zona e pegada: o animal em destaque",
+  "itens": [
+   "A silhueta do animal agora ocupa o círculo grande do card. O ícone do som, da zona ou da pegada virou um selo pequeno no canto.",
+   "Quando o jogo não diz qual é o animal, o ícone continua grande, como antes."
+  ]
+ },
+ {
   "id": "2026-12-01p",
   "titulo": "Correção: o app travava ao abrir",
   "itens": [
