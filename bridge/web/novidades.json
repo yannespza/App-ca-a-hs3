@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-12-02ze",
+  "titulo": "Voz do Earl masculina e mais rápida",
+  "itens": [
+   "O Earl responde por voz com a mesma voz masculina dos avisos (a janela do app no PC fala), um pouco mais rápido. Se a janela do app estiver fechada, a voz do Windows responde. Na primeira vez, a voz é atualizada sozinha (~115 MB); o modelo de fala não é baixado de novo."
+  ]
+ },
+ {
   "id": "2026-12-02zd",
   "titulo": "Converse com o Earl por voz (tecla N)",
   "itens": [

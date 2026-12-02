@@ -93,7 +93,7 @@ class Fala:
                     escolha = vozes.Item(i)
         if escolha or pt:
             self.v.Voice = escolha or pt
-        self.v.Rate = 0
+        self.v.Rate = 2                       # um pouco mais rápido que o normal
 
     def falar(self, texto):
         self.v.Speak(texto, 1 | 2)            # assíncrono e cortando o que estiver falando
@@ -200,7 +200,8 @@ def responder(modelo, audio, prompt):
             FILA_FALA.put("Não entendi, rapaz. Fala de novo.")
             return
         r = api("/api/chat", {"texto": texto, "voz": True}, timeout=30)
-        FILA_FALA.put(r.get("fala") or r.get("resposta") or "Não sei, rapaz.")
+        if not r.get("falar_pc"):      # a janela do app no PC fala com a voz masculina dos avisos; sem ela, a do Windows
+            FILA_FALA.put(r.get("fala") or r.get("resposta") or "Não sei, rapaz.")
     except Exception as e:
         print("resposta:", e, flush=True)
         FILA_FALA.put("Deu um problema aqui, tenta de novo.")

@@ -1764,17 +1764,19 @@ class Companion:
         except Exception as e:
             print("Earl com dados do jogo:", e)
         resposta = resposta or missoes.dica(texto)
-        if voz:     # pergunta falada (HS3Voz): o celular e o PC mostram a transcrição
-            self.voz_conversa = {"ts": time.time(), "pergunta": texto, "resposta": resposta}
+        if voz:     # pergunta falada (HS3Voz): o celular e o PC mostram a transcrição; a janela do PC fala
+            self.voz_conversa = {"ts": time.time(), "pergunta": texto, "resposta": resposta, "fala": painel.para_fala(resposta)}
         with self.lock:
             agora = time.time()
             self.dados["chat"] = (self.dados["chat"] + [{"role": "user", "content": texto, "ts": agora},
                                                         {"role": "assistant", "content": resposta, "ts": agora}])[-40:]
             self.salvar_pendente = True
-        return {"ok": True, "resposta": resposta, "fala": painel.para_fala(resposta)}
+        # com a janela do app aberta no PC, quem fala é ela (a mesma voz masculina dos avisos); sem ela, o HS3Voz
+        falar_pc = voz and time.time() - getattr(self, "_web_pc_visto", 0) < 5
+        return {"ok": True, "resposta": resposta, "fala": painel.para_fala(resposta), "falar_pc": falar_pc}
 
     # --- Earl por voz (02/12): HS3Voz.exe, um programa à parte (Whisper offline + voz do Windows)
-    VOZ_VERSAO = "1"
+    VOZ_VERSAO = "2"     # 2: a janela do PC fala (voz masculina dos avisos); o HS3Voz só fala sem ela
 
     def voz_pasta(self):
         return os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "HS3Companion", "voz")
@@ -5315,6 +5317,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "endereco": f"http://{ip}:{porta}" if ip else None,
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
         if caminho == "/api/estado":
+            if self.local():
+                APP._web_pc_visto = time.time()     # a janela do app no PC está aberta (ela fala a resposta do Earl por voz)
             return self.responder(200, APP.snapshot())
         if caminho == "/api/pois":
             with APP.lock:
