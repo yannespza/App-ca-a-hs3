@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zi",
+  "titulo": "Nova janela da emboscada",
+  "itens": [
+   "A janela da emboscada virou um cartão de missão: selo verde \"Em uso\" (ou \"Prévia\") no alto, os quatro números que importam (sair, espera no ponto, visão do ponto e arma), os passos e o resto (equipamento, outras zonas, avisos, mais detalhes) recolhido.",
+   "Com uma emboscada em uso, a janela já abre nela, com o botão Tirar emboscada."
+  ]
+ },
+ {
   "id": "2026-12-02zh",
   "titulo": "Emboscada só com boa visada; aviso de sair uma vez",
   "itens": [

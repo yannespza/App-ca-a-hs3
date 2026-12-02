@@ -5387,6 +5387,17 @@ class Handler(BaseHTTPRequestHandler):
                         return self.responder(400, {"ok": False, "erro": "espécie inválida"})
                     zx, zy = (q.get("zx") or [""])[0], (q.get("zy") or [""])[0]
                     ze = {"x": float(zx), "y": float(zy)} if re.fullmatch(r"-?[\d.]+", zx or "") and re.fullmatch(r"-?[\d.]+", zy or "") else None
+                    e = getattr(APP, "emboscada_ativa", None)
+                    if (q.get("ativa") or [""])[0] == "1" and e and e.get("especie") == tag:
+                        # o plano em uso, do jeito que está (zona e ponto de espera fixos), para a janela da emboscada
+                        pl = painel.emboscada(APP, tag, fixo={"zona": e["zona"], "espera": e["espera"]})
+                        if pl.get("ok"):
+                            try:
+                                pl["equipamento"] = painel.equipamento_emboscada(APP, tag, pl["espera"]["dist_zona"])
+                            except Exception as e_:
+                                print("equipamento (plano em uso):", e_)
+                            pl.update(em_uso=True, criada=e.get("criada"))
+                        return self.responder(200, pl)
                     return self.responder(200, painel.emboscada(APP, tag, zona_escolhida=ze))
             except Exception as e:
                 print(caminho, e)
