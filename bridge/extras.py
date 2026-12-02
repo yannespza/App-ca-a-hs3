@@ -736,17 +736,19 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
             if atrai:
                 d["serve"] = bool(alvo_atrai) or (not req["grupos"] and "atrair" in req["tipos"])
                 d["motivo"] = ("atrai " + ", ".join(grupo_nome(g) for g in (alvo_atrai or atrai)))
-            elif papel in ("odor", "vento", "esconderijo"):
-                d["serve"] = bool({"nao_detectado", "atrair"} & req["tipos"])
-                d["motivo"] = "ajuda a não ser percebido"
+            # binóculo, telêmetro e disfarçador de odor servem para qualquer contrato (02/12, pedido do usuário)
+            elif papel == "odor":
+                d["serve"], d["motivo"] = True, "serve para todo contrato: ajuda a não ser percebido"
             elif papel == "telemetro":
-                d["serve"] = "distancia" in req["tipos"]
-                d["motivo"] = "mede a distância do tiro"
+                d["serve"], d["motivo"] = True, "serve para todo contrato: mede a distância do tiro"
             elif papel in ("binoculo", "gps"):
                 d["serve"], d["motivo"] = True, "essencial"
+            elif papel in ("vento", "esconderijo"):
+                d["serve"] = bool({"nao_detectado", "atrair"} & req["tipos"])
+                d["motivo"] = "ajuda a não ser percebido"
             else:
                 d["serve"], d["motivo"] = False, ""
-            if not missoes and papel not in ("binoculo", "gps"):
+            if not missoes and papel not in ("binoculo", "gps", "telemetro", "odor"):
                 d["serve"] = None          # sem contrato: nada a cobrar dos equipamentos
         possuidos.append(d)
 

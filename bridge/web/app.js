@@ -967,6 +967,8 @@ const MO_TIPOS = [
 let moAssinatura = "", moOcupadoAte = 0;
 const moTxtIdade = (s) => s == null ? "" : s < 60 ? `há ${s} s` : `há ${Math.round(s / 60)} min`;
 // ícones pequenos e já recortados pelo programa (?p=1): leve no celular, sem recorte no navegador
+// foto do item sem a borda vazia (o app recorta com ?p=1, como na Mochila): no Plano as armas ficavam minúsculas
+const imgRecortada = (src) => !src || !src.startsWith("/api/img/") || /[?&]p=1/.test(src) ? src : src + (src.includes("?") ? "&" : "?") + "p=1";
 const moFoto = (i, cls) => `<div class="mo-foto ${cls || ""}">${i && i.imagem ? `<img src="${i.imagem}?p=1" alt="" loading="lazy" decoding="async" onload="this.parentElement.classList.add('tem')" onerror="this.remove()">` : ""}
   <span class="mo-foto-ini">${esc(((i && i.nome) || "?").trim()[0] || "?")}</span></div>`;
 const moSelo = (i) => i.vazio ? `<span class="mo-selo nao">vazio</span>` : i.serve ? `<span class="mo-selo sim">✔ serve</span>` : i.serve === false ? `<span class="mo-selo nao">não serve</span>` : "";
@@ -2143,13 +2145,13 @@ async function abrirPlano() {
   fundo.className = "plano-fundo";
   fundo.onclick = (e) => { if (e.target === fundo) fundo.remove(); };
   const J = v => esc(JSON.stringify(v));
-  const arma = (a, loja, tag) => `<li class="pl-arma">${a.imagem ? `<img src="${esc(a.imagem)}" alt="" onerror="this.outerHTML='<span class=&quot;pl-sem&quot;></span>'">` : `<span class="pl-sem"></span>`}
+  const arma = (a, loja, tag) => `<li class="pl-arma">${a.imagem ? `<img src="${esc(imgRecortada(a.imagem))}" alt="" onerror="this.outerHTML='<span class=&quot;pl-sem&quot;></span>'">` : `<span class="pl-sem"></span>`}
       <span class="pl-info"><b>${esc(a.nome)}</b>
         <small>${loja ? esc((a.calibres || []).join(", ")) : a.municao ? `munição: ${esc(a.municao)}` : `${esc((a.calibres || []).join(", "))} · sem munição`}</small>
         ${loja ? "" : `<small class="pl-espaco">${a.na_mochila ? `já está no espaço ${a.espaco}` : a.espaco ? `iria para o espaço ${a.espaco}${a.sai ? ` (sai ${esc(a.sai)})` : " (livre)"}` : ""}</small>`}</span>
       ${loja ? `<span class="pl-acao"><em>$${fmt(a.preco)}</em><button class="btn-papel" onclick="comprarItem(${J(a.id)}, ${J(a.nome)}, ${a.preco || 0})">Comprar</button></span>`
              : `<span class="pl-acao"><button class="btn-papel verde" onclick="planoArma(${J(tag)}, ${J(a.id)})">${a.na_mochila ? "Munição e espaço" : "Escolher"}</button></span>`}</li>`;
-  const atrairLi = (o, tag) => `<li class="pl-arma">${o.imagem ? `<img src="${esc(o.imagem)}" alt="" class="pl-obj" onerror="this.remove()">` : `<span class="pl-sem"></span>`}
+  const atrairLi = (o, tag) => `<li class="pl-arma">${o.imagem ? `<img src="${esc(imgRecortada(o.imagem))}" alt="" class="pl-obj" onerror="this.remove()">` : `<span class="pl-sem"></span>`}
       <span class="pl-info"><b>${esc(o.nome)}</b><small>${o.papel}${o.na_mochila ? ` · já está no espaço ${o.espaco}` : o.tem ? " · você tem" : ""}</small></span>
       <span class="pl-acao">${o.na_mochila ? "" : o.tem ? `<button class="btn-papel verde" onclick="planoObjeto(${J(tag)}, ${J(o.item)})">Levar</button>`
         : o.preco ? `<em>$${fmt(o.preco)}</em><button class="btn-papel" onclick="comprarItem(${J(o.id)}, ${J(o.nome)}, ${o.preco || 0})">Comprar</button>` : ""}</span></li>`;
