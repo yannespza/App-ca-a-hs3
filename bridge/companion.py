@@ -1441,7 +1441,10 @@ class Companion:
                     if inf_a:
                         ab["censo_info"] = inf_a
                 # fiscal do manejo: multa por abater o melhor macho do bando ou fêmea de espécie com poucas fêmeas
-                if pop and self.cfg.get("fiscal_manejo", True):
+                # 02/12 (usuário): o veterano da missão urgente é exceção (troféu): sem multa de defeso nem de "melhor macho"
+                urgente = any(m.get("urgente") and m.get("status") == "ativa"
+                              and str((m.get("cond") or {}).get("alvo_id")) == id_ for m in d["missoes"])
+                if pop and self.cfg.get("fiscal_manejo", True) and not urgente:
                     inf = censo.infracao(pop, ab, et_c)
                     dfz = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), ab.get("especie"), self.dados.get("dia_jogo", 0))
                     if dfz and not inf:
@@ -1984,7 +1987,6 @@ class Companion:
             return
         maiores = populacao._maiores(pop)
         feitos = set(str(x) for x in d.get("veteranos_missao") or [])
-        defeso = (d.get("defeso") or {}).get(self.nivel())
         cands = []
         for a in pop["animais"].values():
             id_ = str(a["id"])
@@ -2003,8 +2005,7 @@ class Companion:
                 pass
             if not ((a.get("potencial") or 0) >= 0.75 or a.get("lendario") or top3):
                 continue
-            if censo.defeso_ativo(defeso, a["especie"], d.get("dia_jogo", 0)):
-                continue
+            # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
             cands.append(((a.get("lendario") and 1 or 0), a.get("potencial") or 0, a))
         if not cands:
             return

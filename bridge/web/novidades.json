@@ -6,7 +6,8 @@
    "Quando um animal de potencial troféu (75% ou mais, lendário ou entre os 3 melhores da espécie na reserva) já é veterano no censo do save, o Earl manda uma missão URGENTE (com aviso falado): abater aquele animal e empalhar, antes que ele morra de velhice.",
    "Vale em qualquer lugar do mapa. A tocaia é marcada onde ele foi visto agora, onde o app viu ele por último, onde você marcou ele ou onde o bando dele foi visto. Se ninguém sabe onde ele está, o Earl avisa e marca a tocaia quando ele aparecer a até 750 m de você.",
    "Duas etapas: abate (aquele animal) e taxidermia. O pagamento inclui o preço da taxidermia. Se ele morrer de velhice antes (some do censo), a missão é perdida e o app avisa.",
-   "Uma missão urgente por vez em cada reserva, começando pelo melhor veterano. Usa a mesma opção de Ajustes das missões de tocaia do Earl."
+   "Uma missão urgente por vez em cada reserva, começando pelo melhor veterano. Usa a mesma opção de Ajustes das missões de tocaia do Earl.",
+   "Exceção de troféu: a missão urgente sai mesmo com a espécie em defeso, e abater o veterano da missão não gera multa do fiscal (nem de defeso, nem de \"melhor macho do bando\")."
   ]
  },
  {

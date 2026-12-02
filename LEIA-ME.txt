@@ -94,7 +94,8 @@ O que tem em cada aba:
     velhice. O Earl manda uma missão urgente: abater aquele animal e empalhar
     (taxidermia). Vale em qualquer lugar do mapa; a tocaia é marcada onde ele (ou o bando
     dele) foi visto por último, ou quando ele aparecer perto de você. Se ele morrer de
-    velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia.
+    velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia. Sai
+    mesmo em defeso (exceção de troféu) e esse abate não leva multa do fiscal.
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
 - Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,
