@@ -547,6 +547,21 @@ def t_marcas_paradas(c, mod, painel, **_):
     assert len(lidas[0]) > len(lidas[-1]) > 0, [len(x) for x in lidas]
 
 
+@regra("Janela da zona acabando: quem chega depois do fim não é 'Agora' e o plano não manda sair já (espera de horas)")
+def t_janela_acabando(c, mod, painel, **_):
+    cenario(c, mod, hora=16.95, zonas=[zona(Z_BEBER)])   # só a bebida (até as 17h); a pé, ~300 m: chega depois das 17h
+    v = next((o for o in painel.opcoes_tocaia(c) if o["especie"] == ESP), None)
+    assert v and not v["agora"], f"chegando depois do fim da janela não podia ser 'agora': {v}"
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    assert pl.get("ok"), pl
+    assert pl["sair"] != "agora", f"mandou sair já para esperar até a próxima janela: sair={pl['sair']} chegada={pl.get('chegada')}"
+    # saindo na hora indicada, a espera no ponto fica em até ~10 min reais
+    sair_h = pl.get("sair_usar_h", pl.get("sair_h"))
+    if isinstance(sair_h, (int, float)):
+        h_cheg = float(str(pl["chegada"]).replace("h", ".")[:5]) if isinstance(pl.get("chegada"), str) else None
+        assert h_cheg is None or ((h_cheg - sair_h) % 24) * painel.HORA_JOGO_S / 60 < 40, (sair_h, pl["chegada"])
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

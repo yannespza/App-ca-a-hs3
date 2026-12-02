@@ -929,7 +929,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     viagem_h = metros / VEL_ANDAR / HORA_JOGO_S
     chegada = (h + falta) % 24
     sair = (chegada - viagem_h - 0.25) % 24
-    ja = ((sair - h) % 24) > 12 or falta - viagem_h - 0.25 <= 0
+    # 02/12 (usuário: chegou e o app mandou esperar 223 min): "sair já" só quando a hora de sair já chegou. A regra
+    # antiga ("sair" mais de 12 h à frente = já passou) virava "agora" quando a próxima janela da zona era no dia
+    # seguinte (janela das 15–17h acabando, próxima às 9h).
+    ja = falta - viagem_h - 0.25 <= 0
     medindo = False
     if hasattr(c, "pedir_relevo"):
         try:
@@ -946,7 +949,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         vr = viagem_rapida_para(c, espera, z, pos, vp, pv)
         if vr and vr["viagem_h"] < viagem_h:
             sair_v = (chegada - vr["viagem_h"] - 0.25) % 24
-            ja_v = ((sair_v - h) % 24) > 12 or falta - vr["viagem_h"] - 0.25 <= 0
+            ja_v = falta - vr["viagem_h"] - 0.25 <= 0
             rv = {"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr["z"], "metros": vr["metros"],
                   "min_reais": vr["min_reais"], "sair": "agora" if ja_v else _hora_txt(sair_v), "sair_h": round(sair_v, 2),
                   "ja": ja_v, "poupa_min": max(0, round((viagem_h - vr["viagem_h"]) * HORA_JOGO_S / 60))}
@@ -1219,9 +1222,12 @@ def opcoes_tocaia(c):
                 if vivo:
                     fonte, bando_h, nivel = "bando a caminho", vivo["eta_h"], 1
                 else:
-                    f = _falta(z, h)
-                    if f is None:
+                    # 02/12: o horário vale na hora em que você CHEGA (às 16h59 a janela das 15–17h ainda "está
+                    # no horário", mas quem chega às 17h15 encontra a zona vazia até o dia seguinte)
+                    fc = _falta(z, (h + viagem + 0.25) % 24)
+                    if fc is None:
                         continue
+                    f = viagem + 0.25 + fc
                     parado_longe = any(_dist(g, z) < 900 for g in bandos)
                     fonte, bando_h = ("horário (bando visto parado em outro lugar)" if parado_longe else "horário"), f
                     if parado_longe:

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zz4",
+  "titulo": "Tocaia: nunca mais \"sair agora\" para esperar horas",
+  "itens": [
+   "Erro corrigido: quando a janela da zona estava acabando (ex.: bebida das 15h às 17h, às 16h59), o app punha a espécie em \"Dá para fazer agora\" e o plano mandava sair já, mas você chegava depois das 17h e a próxima janela era às 9h do dia seguinte (223 min de espera).",
+   "Agora o horário da zona é conferido na hora em que você CHEGA, e \"sair agora\" só aparece quando a espera no ponto fica em até ~10 min. Se a próxima janela for mais tarde, o cartão mostra \"sair às …\" e o botão de passar o tempo.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz3",
   "titulo": "Janela da Tocaia sem piscar",
   "itens": [
