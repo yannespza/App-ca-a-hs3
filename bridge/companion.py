@@ -3304,11 +3304,22 @@ class Companion:
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva para ver a melhor hora."}
         mesma = lambda e: bool(e) and (e == tag or e.startswith(tag + ".") or tag.startswith(e + "."))
-        pop = self.pop_aqui() or {}
-        bandos = {}
-        for a in (pop.get("animais") or {}).values():
-            if mesma(a.get("especie")):
-                bandos[a.get("bando")] = bandos.get(a.get("bando"), 0) + 1
+        pop = self.pop_aqui()
+        # o bando que usa cada zona: os animais marcados perto dela, e o tamanho do bando deles no censo
+        avs = [a for a in self.dados.get("avistamentos") or [] if a.get("reserva") == self.nivel() and mesma(a.get("especie"))
+               and isinstance(a.get("pos"), dict)]
+
+        def bando_da_zona(z):
+            raio = (z.get("raio") or 3000) + 3000
+            maior = 0
+            vistos = {a.get("id"): a for a in avs if (a["pos"]["x"] - z["x"]) ** 2 + (a["pos"]["y"] - z["y"]) ** 2 <= raio * raio}
+            for id_, a in list(vistos.items())[:30]:
+                try:
+                    membros = populacao.bando_de(pop, id_, a.get("especie")) if pop else None
+                except Exception:
+                    membros = None
+                maior = max(maior, len(membros) if membros else 0)
+            return maior
         abates = [a for a in self.dados.get("abates") or [] if mesma(a.get("especie")) and isinstance(a.get("pos"), dict)
                   and a.get("reserva") == self.nivel()]
         opcoes = []
@@ -3316,7 +3327,7 @@ class Companion:
             if not z.get("descoberta") or not mesma(z.get("especie")):
                 continue
             dist = distancia_m(pos, {"x": z["x"], "y": z["y"], "z": 0}) if pos else None
-            tam = bandos.get(z.get("bando"), 0)
+            tam = bando_da_zona(z)
             perto = sum(1 for a in abates if (distancia_m(a["pos"], {"x": z["x"], "y": z["y"], "z": a["pos"].get("z", 0)}) or 1e9) < 300)
             falta = None
             if isinstance(h, (int, float)) and z.get("horas"):
@@ -3337,6 +3348,58 @@ class Companion:
         m = opcoes[0]
         return {"ok": True, "especie_nome": nome_especie(tag), "hora": h, "melhor": m, "zonas": opcoes[:5],
                 "falta_real_min": round(m["falta_h"] * 15) if m.get("falta_h") is not None else None}
+
+    # --- 16 (02/12): plano de caçada — armas (suas e da loja), munição e chamarizes por contrato,
+    # o cão para aves e bichos pequenos, e a licença que falta. A decisão continua sua (só sugere).
+    CAO_BUSCA = {"pato", "ganso", "peru", "faisao", "codorna", "pomba", "coelho", "roedor"}
+
+    def plano_cacada(self, ids=None):
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None)
+        if not dados or not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva para montar o plano."}
+        lida = self._lida_mochila(pedir=False)
+        lic_mod, lic_todas = self.licencas()
+        nivel = (self.nivel() or "").lower().split("_")[0]
+        aqui = [a for a in dados.get("animais", []) if any(nivel and nivel in (mp or "").lower() for mp in a.get("mapas", []))]
+        contratos = self.por_status("ativa") + self.contratos_jogo()
+        if ids:
+            contratos = [c for c in contratos if c.get("id") in ids]
+        saida, kits = [], {}
+        for c in contratos[:8]:
+            grupo = c.get("grupo") or (grupo_de(c.get("especie"))[0] if c.get("especie") else None)
+            tags = [c["especie"]] if c.get("especie") else [a["tag"] for a in aqui if grupo and grupo_de(a.get("tag"))[0] == grupo]
+            item = {"id": c.get("id"), "titulo": c.get("titulo"), "do_jogo": bool(c.get("do_jogo")),
+                    "creditos": c.get("creditos"), "prazo_dia": c.get("prazo_dia"), "especies": []}
+            for tag in tags[:2]:
+                if tag not in kits:
+                    try:
+                        kits[tag] = extras.kit_especie(dados, self.tabela_calibres(), self.equipamento(), lida, tag, nome_especie, lic_mod, lic_todas)
+                    except Exception as e:
+                        print("plano:", tag, e)
+                        kits[tag] = None
+                k = kits[tag]
+                if not k:
+                    continue
+                suas = [a for a in k["armas"] if a.get("tem")][:3]
+                loja = sorted([a for a in k["armas"] if not a.get("tem") and a.get("indicada") and a.get("preco")],
+                              key=lambda a: a.get("preco") or 0)[:2]
+                arma_txt = lambda a: {"id": a["id"], "nome": a["nome"], "preco": a.get("preco"), "moeda": a.get("moeda"),
+                                      "calibres": a.get("calibres"), "na_mochila": a.get("slot") is not None,
+                                      "municao": next((m["nome"] for m in a.get("municoes") or [] if m.get("tem")), None),
+                                      "imagem": a.get("imagem")}
+                atrair = [o for o in k["objetos"] if o["papel"] in ("chamador", "chamariz")]
+                lic = k.get("licenca") or {}
+                falta_lic = bool(lic) and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0)
+                item["especies"].append({
+                    "tag": tag, "nome": k.get("nome"),
+                    "armas_suas": [arma_txt(a) for a in suas], "armas_loja": [arma_txt(a) for a in loja],
+                    "atrair": [{"nome": o["nome"], "papel": o["papel"], "tem": o["tem"], "na_mochila": o.get("slot") is not None,
+                                "preco": o.get("preco")} for o in atrair[:3]],
+                    "cao": grupo_de(tag)[0] in self.CAO_BUSCA,
+                    "licenca": {"falta": falta_lic, "preco": lic.get("preco"), "comprar_aqui": lic.get("comprar_aqui"),
+                                "restam": lic.get("restam")} if lic else None})
+            saida.append(item)
+        return {"ok": True, "contratos": saida}
 
     def municao_baixa(self):
         """Armas da mochila com 5 tiros ou menos no total (pente + câmara + reserva; lido do jogo a cada 15 s)."""
@@ -4571,6 +4634,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
+        if caminho == "/api/plano":
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            ids = [x for x in (q.get("ids", [""])[0]).split(",") if x]
+            with APP.lock:
+                return self.responder(200, APP.plano_cacada(ids))
         if caminho == "/api/melhor_hora":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             tag = (q.get("especie", [""])[0])

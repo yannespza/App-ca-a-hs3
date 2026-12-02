@@ -970,3 +970,25 @@ body.apk .so-apk { display: inline-flex !important; }
 .melhor-hora .mh-lista { margin: 6px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .melhor-hora .mh-lista li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .melhor-hora .mh-lista button { margin-left: auto; padding: 4px 10px; }
+
+/* plano de caçada */
+.plano-fundo { position: fixed; inset: 0; background: #0009; z-index: 3000; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 24px 10px; }
+.plano-janela { background: var(--abeto, #e4dabd); color: var(--nevoa, #3a2316); border-radius: 12px; max-width: 760px; width: 100%; padding: 14px 18px; box-shadow: 0 8px 30px #000a; }
+.plano-janela header { display: flex; align-items: center; justify-content: space-between; }
+.plano-janela header button { font-size: 22px; background: none; border: 0; cursor: pointer; color: inherit; }
+.pl-contrato { border-top: 1px solid var(--linha, #cfc099); padding-top: 10px; margin-top: 10px; }
+.pl-contrato h4 small { font-weight: 400; opacity: .7; margin-left: 6px; }
+.pl-esp h5 { margin: 6px 0; font-size: 15px; }
+.pl-esp h6 { margin: 8px 0 4px; font-size: 12px; text-transform: uppercase; opacity: .7; }
+.pl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .pl-cols { grid-template-columns: 1fr; } }
+.pl-esp ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pl-arma { display: flex; align-items: center; gap: 8px; }
+.pl-arma img { width: 64px; height: 32px; object-fit: contain; }
+.pl-arma span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pl-arma small, .pl-atrair small { opacity: .75; }
+.pl-arma em { font-style: normal; font-weight: 700; }
+.pl-lic { color: var(--sangue, #a64430); font-weight: 600; margin: 4px 0; }
+.pl-cao { color: var(--musgo, #657e44); font-weight: 600; margin: 4px 0; }
+.pl-nada { opacity: .6; }
+.mo-plano-btn { margin-left: 8px; }

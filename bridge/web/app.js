@@ -1137,7 +1137,8 @@ async function renderArmario(forcar) {
   p.innerHTML = `<div class="mochila">
     <div class="mo-topo">
       <div><h2>Mochila ${ajuda("mochila")}</h2>${status}${d.em_reserva ? ` <button class="btn-papel mo-recarregar" onclick="moRecarregar()" title="Enche a reserva de munição das armas da mochila até o máximo do jogo">↻ Recarregar munição</button>` : ""}</div>
-      <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}</div>
+      <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}
+        <button class="btn-papel mo-plano-btn" onclick="abrirPlano()" title="Armas, munição e chamarizes que servem para cada contrato ativo">🗺 Plano de caçada</button></div>
       <div class="mo-setups">
         <button class="btn-papel" ${pode && d.tem_anterior ? "" : "disabled"} onclick="moAcao({acao:'setup_voltar'})" title="Desfaz a última troca feita pelo app">↶ Setup anterior</button>
         ${(d.setups || []).map((n, i) => `<span class="mo-setup"><button class="btn-papel" ${pode ? "" : "disabled"} onclick="moAcao({acao:'setup_aplicar', idx:${i}})" title="Enviar este setup para a mochila">${esc(n)}</button><button class="mo-setup-x" onclick="moSetup('apagar', ${i})" title="Apagar">×</button></span>`).join("")}
@@ -2057,4 +2058,30 @@ function manejoBandosHtml(d) {
     ${nts ? `<h3>Nota dos últimos abates</h3>${nts}<p class="item-sub">Pior macho do bando +3, macho maduro de genética fraca +2, troféu maduro +1, abate limpo +1; melhor do bando −3, jovem −2, fêmea de bando pequeno −1. A nota também soma na patente.</p>` : ""}
     <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes." : "Ligado (desligue em Ajustes). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Só cobra se você tiver o dinheiro."}</p>${multas}
     ${rels ? `<h3>Relatórios anuais</h3>${rels}` : ""}`;
+}
+
+// ---- 16 (02/12): plano de caçada. Por contrato: armas suas e da loja, munição, chamarizes, cão e licença.
+// Só sugere: quem escolhe e monta a mochila é você.
+async function abrirPlano() {
+  const ids = (typeof mochilaMissoes !== "undefined" && mochilaMissoes) ? mochilaMissoes.join(",") : "";
+  let d;
+  try { d = await (await fetch("/api/plano" + (ids ? "?ids=" + encodeURIComponent(ids) : ""))).json(); } catch { return; }
+  const fundo = document.createElement("div");
+  fundo.className = "plano-fundo";
+  fundo.onclick = (e) => { if (e.target === fundo) fundo.remove(); };
+  const arma = (a, loja) => `<li class="pl-arma">${a.imagem ? `<img src="${esc(a.imagem)}" alt="">` : ""}<span><b>${esc(a.nome)}</b>
+      <small>${a.municao ? `munição: ${esc(a.municao)}` : (a.calibres || []).length ? esc(a.calibres.join(", ")) + (loja ? "" : " · sem munição") : ""}${a.na_mochila ? " · na mochila" : ""}</small></span>
+      ${loja && a.preco ? `<em>$${fmt(a.preco)}</em>` : ""}</li>`;
+  const especie = (e) => `<div class="pl-esp"><h5>${esc(e.nome || "")}</h5>
+      ${e.licenca && e.licenca.falta ? `<p class="pl-lic">📜 Falta licença${e.licenca.preco ? ` ($${fmt(e.licenca.preco)})` : ""}: compre no Diário antes de sair</p>` : ""}
+      ${e.cao ? `<p class="pl-cao">🐕 Leve o cão: ele busca ${/pato|ganso|peru|faisao|codorna|pomba/.test(e.tag.toLowerCase()) || /Bird/.test(e.tag) ? "as aves abatidas" : "os bichos pequenos abatidos"}</p>` : ""}
+      <div class="pl-cols"><div><h6>Suas armas que servem</h6><ul>${e.armas_suas.map(a => arma(a, false)).join("") || `<li class="pl-nada">nenhuma das suas serve</li>`}</ul></div>
+      <div><h6>Na loja</h6><ul>${e.armas_loja.map(a => arma(Object.assign({}, a, { municao: null, na_mochila: false }), true)).join("") || `<li class="pl-nada">—</li>`}</ul></div></div>
+      ${e.atrair.length ? `<h6>Chamarizes e chamadores</h6><ul class="pl-atrair">${e.atrair.map(o => `<li>${esc(o.nome)} <small>${o.tem ? (o.na_mochila ? "na mochila" : "você tem") : o.preco ? "$" + fmt(o.preco) : ""}</small></li>`).join("")}</ul>` : ""}</div>`;
+  fundo.innerHTML = `<div class="plano-janela"><header><h3>Plano de caçada</h3><button onclick="this.closest('.plano-fundo').remove()">×</button></header>
+    ${!d.ok ? `<p>${esc(d.erro || "Não deu para montar o plano.")}</p>` : !d.contratos.length ? `<p>Nenhum contrato ativo. Aceite contratos na aba Earl ou escolha na Mochila.</p>` :
+      d.contratos.map(c => `<section class="pl-contrato"><h4>${esc(c.titulo || "")} <small>${c.do_jogo ? "JOGO" : "EARL"}${c.creditos ? ` · $${fmt(c.creditos)}` : ""}</small></h4>
+        ${c.especies.length ? c.especies.map(especie).join("") : `<p class="item-sub">Vale para qualquer animal: leve o setup que preferir.</p>`}</section>`).join("")}
+    <p class="item-sub">É só sugestão: você escolhe as armas e monta a mochila como quiser.</p></div>`;
+  document.body.appendChild(fundo);
 }
