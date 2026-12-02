@@ -53,6 +53,8 @@ jobs:
         run: pip install pyinstaller certifi pillow
 
       - name: Testes das regras da tocaia (a versão não sai se alguma regra quebrar)
+        env:
+          PYTHONIOENCODING: utf-8
         run: python tools/teste_tocaia.py
 
       - name: Gravar versão

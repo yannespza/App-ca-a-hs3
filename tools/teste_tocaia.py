@@ -365,6 +365,11 @@ TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_re
 
 
 def main():
+    for f in (sys.stdout, sys.stderr):            # console do Windows (cp1252) não escreve ≥, ç etc.
+        try:
+            f.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     tmp, app, mod = montar()
     falhas = 0
     try:
