@@ -280,6 +280,15 @@ def t_avisos_alvo(c, mod, painel, **_):
     c.dados.setdefault("missoes", []).append({"id": "mv", "status": "ativa", "cond": {"alvo_id": 55}})
     c.emboscada_ativa = {"criada": 1, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mv"}
     falas = []
+    vivos_agora = []
+    cache_real = c.cache
+
+    class CacheTeste:                      # animais lidos da memória (no Windows o mtime do arquivo pode empatar)
+        def json(self, path, padrao):
+            if str(path).endswith("animais.json"):
+                return {"ts": time.time(), "animais": list(vivos_agora)}
+            return cache_real.json(path, padrao)
+    c.cache = CacheTeste()
     caminho = [Z_BEBER, {"x": Z_BEBER["x"] + 12000, "y": Z_BEBER["y"] + 500},
                {"x": Z_BEBER["x"] + 9000, "y": Z_BEBER["y"] + 3000}, {"x": P["x"] - 8000, "y": P["y"] - 1000},
                {"x": P["x"] - 20000, "y": P["y"] - 3000}]
@@ -292,13 +301,14 @@ def t_avisos_alvo(c, mod, painel, **_):
             y = ant["y"] + (alvo["y"] - ant["y"]) * k / 3
             tr = c.__dict__.setdefault("_trilhas_animais", {}).setdefault("55", {"pts": []})
             tr["pts"] = [q for q in tr["pts"] + [(t, x, y)] if t - q[0] <= 12]
-        escrever(mod, "animais.json", {"ts": time.time(), "animais": [{"id": 55, "especie": ESP, "x": x, "y": y}]})
+        vivos_agora[:] = [{"id": 55, "especie": ESP, "x": x, "y": y}]
         ant = alvo
         if getattr(c, "_alvo_vigia", None):
             c._alvo_vigia["ultimo"] = 0
         falas += [f for f, _ in painel.vigiar_alvo_tocaia(c)]
+    c.cache = cache_real
     texto = " | ".join(falas)
-    assert "saiu da zona" in texto, texto
+    assert "saiu da zona" in texto, f"falas: {texto!r} estado: {getattr(c, '_alvo_vigia', None)}"
     assert "vindo na sua direção" in texto, texto
     assert "raio da missão" not in texto, "voltou a falar em raio da missão"
     c.emboscada_ativa = None
