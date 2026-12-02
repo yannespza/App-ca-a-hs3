@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02d",
+  "titulo": "Contratos do jogo: só a espécie que o contrato pede",
+  "itens": [
+   "Quando o contrato do jogo cita a espécie (ex.: queixada-de-coleira), a Mochila e o Plano usam só ela, e não o grupo todo (javali/queixada).",
+   "Com isso, o \"serve\" das armas e munições passa a valer para a espécie certa."
+  ]
+ },
+ {
   "id": "2026-12-02c",
   "titulo": "Plano de caçada com botões",
   "itens": [

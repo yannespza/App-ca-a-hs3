@@ -625,8 +625,9 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
         g = grupo_de(linha.get("animal"))[0]
         especies_grupo.setdefault(g, []).append(linha)
     # espécie escolhida (Mochila) vale só ela; contrato de grupo vale o grupo todo
-    alvo_especies = [m["especie"] for m in missoes if m.get("especie")]
-    grupos_contrato = [m.get("grupo") for m in missoes if m.get("grupo") and not m.get("especie")]
+    # contrato que cita espécies pelo nome (os do jogo: "queixada-de-coleira") vale só elas, não o grupo todo
+    alvo_especies = [m["especie"] for m in missoes if m.get("especie")] + [t for m in missoes if not m.get("especie") for t in m.get("especies") or []]
+    grupos_contrato = [m.get("grupo") for m in missoes if m.get("grupo") and not m.get("especie") and not m.get("especies")]
     # cada alvo (espécie escolhida ou grupo de um contrato) é coberto à parte: o setup inteiro
     # (2 armas, cada uma com a sua munição) é que precisa cobrir todos, não cada munição sozinha
     alvos_u = []

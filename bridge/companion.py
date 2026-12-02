@@ -3040,6 +3040,21 @@ class Companion:
                    ("coelho", ["coelho", "lebre"]), ("urso", ["urso"]), ("carneiro", ["carneiro", "cabra"]), ("bisao", ["bisão"])]
     VENDEDORES = {"Ranger": "Guarda-florestal", "SportsShooter": "Atirador esportivo", "Hunter": "Caçador", "Guide": "Guia"}
 
+    def especies_citadas(self, texto):
+        """Espécies da reserva atual cujo nome aparece no texto (ex.: "queixada-de-coleira", "peru-selvagem")."""
+        texto = (texto or "").lower()
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        nivel = (self.nivel() or "").lower().split("_")[0]
+        achadas = []
+        for a in dados.get("animais", []):
+            if not nivel or not any(nivel in (mp or "").lower() for mp in a.get("mapas", [])):
+                continue
+            n = (nome_especie(a.get("tag")) or "").lower()
+            chave = n.split(" ")[0] if n else ""
+            if len(chave) >= 4 and chave in texto and a["tag"] not in achadas:
+                achadas.append(a["tag"])
+        return achadas
+
     def contratos_jogo(self):
         d = self.cache.json(self.caminho("contratos_jogo.json"), None)
         if not d or not self.em_reserva() or time.time() - (d.get("ts") or 0) > 120:
@@ -3064,9 +3079,10 @@ class Companion:
             dist = re.search(r"(\d{2,4})\s*m(?:etros)?\b", texto)
             tipo = "atrair" if re.search(r"apito|chamad|atrai|isca|chamariz", texto) else \
                 ("distancia" if dist and re.search(r"dist|longe|mais de|alcance", texto) else ("abater_grupo" if grupo else "abater_qualquer"))
+            especies_txt = self.especies_citadas(texto)
             saida.append({"id": "jogo:" + str(c.get("id") or len(saida)), "titulo": limpo(c.get("titulo")) or "Contrato do jogo",
                           "descricao": limpo(c.get("descricao")), "vendedor": self.VENDEDORES.get(vend, vend or "Jogo"), "vendedor_tag": c.get("vendedor"),
-                          "rastreado": bool(c.get("rastreado")), "objetivos": objs, "do_jogo": True,
+                          "rastreado": bool(c.get("rastreado")), "objetivos": objs, "do_jogo": True, "especies": especies_txt,
                           "tempo_min": round(tempo / 60) if isinstance(tempo, (int, float)) and c.get("limitado") and tempo > 0 else None,
                           "tipo": tipo, "grupo": grupo, "dist_min": int(dist.group(1)) if tipo == "distancia" else 0})
         return saida
