@@ -1756,7 +1756,13 @@ class Companion:
         texto = (texto or "").strip()[:300]
         if not texto:
             return {"ok": False}
-        resposta = missoes.dica(texto)
+        resposta = None
+        try:      # 02/12: o Earl olha o jogo (onde você está, a zona, o bicho indo para lá, o horário) antes da dica pronta
+            with self.lock:
+                resposta = painel.earl_responder(self, texto)
+        except Exception as e:
+            print("Earl com dados do jogo:", e)
+        resposta = resposta or missoes.dica(texto)
         with self.lock:
             agora = time.time()
             self.dados["chat"] = (self.dados["chat"] + [{"role": "user", "content": texto, "ts": agora},
@@ -4700,6 +4706,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.atualizar_emboscada(self)
                 except Exception as e:
                     print("emboscada (atualizar):", e)
+                try:      # 02/12: rumo e velocidade dos animais (para a chegada na zona e as respostas do Earl)
+                    painel.rastrear_animais(self)
+                except Exception as e:
+                    print("rastrear animais:", e)
+                try:      # 10 min no ponto e nada do bando: avisa uma vez
+                    txt = painel.vigiar_espera_emboscada(self)
+                    if txt:
+                        self.avisar(txt, titulo="O bando não veio", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                except Exception as e:
+                    print("espera na emboscada:", e)
                 try:      # o animal da emboscada está chegando ou chegou à zona (aviso falado)
                     if self.cfg.get("aviso_chegada_emboscada", True) is not False:
                         for txt, tit in painel.vigiar_chegada_emboscada(self):

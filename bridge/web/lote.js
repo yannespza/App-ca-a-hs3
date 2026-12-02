@@ -357,6 +357,7 @@ async function planejarEmboscada(tag, zx, zy) {
   el.innerHTML = `<div class="emb-plano"><h4>${esc(p.especie_nome)} · zona de ${esc(p.zona.tipo_nome)}${p.zona.descoberta ? "" : " (ainda não descoberta)"}${p.zona_aberta != null ? ` · ${p.zona_aberta >= 0.65 ? "campo aberto" : p.zona_aberta >= 0.4 ? "meio fechada" : "dentro da mata"}` : ""}</h4>
     ${alt}
     <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
+      ["Espera no ponto", p.previsao ? esc(p.previsao) : "–"],
       ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? ` · ${esc(p.espera.estrutura)}` : ""}`],
       ["Visão da zona", p.espera.visao ? `${esc(p.espera.visao.texto)} <small>(estimada pelo mapa)</small>${p.espera.visao.altura ? ` · ${esc(p.espera.visao.altura)}` : ""}` : "–"],
       ["Bando vem de", p.vem_de ? `lado ${esc(p.vem_de.rumo)} · ${esc(p.vem_de.texto)}${p.vem_de.fonte === "horario" ? " <small>(pelo horário)</small>" : ""}` : "não dá para saber (sem horários do bando)"],

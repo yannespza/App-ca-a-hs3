@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zc",
+  "titulo": "Earl olha o jogo, emboscada com espera curta e nas estruturas",
+  "itens": [
+   "Pergunte ao Earl sobre um animal ou uma zona (ex.: \"quanto tempo até o puma chegar na zona de bebida?\"): ele responde com a zona mais perto de você, se tem algum animal indo para lá (com o tempo estimado de chegada, em minutos reais e na hora do jogo), se está parado, o horário do bando e o vento. Também responde \"como está o vento?\".",
+   "O app passa a acompanhar o rumo e a velocidade dos animais que o jogo mostra (as últimas posições de cada um).",
+   "Emboscada planejada para você esperar pouco: animal vindo para a zona agora tem prioridade, a janela mostra \"Espera no ponto\" (quanto tempo e de onde vem a previsão) e, se passarem 10 minutos no ponto sem o bicho aparecer, o app avisa (falando e no jogo) para escolher outra zona.",
+   "Horário do bando: a hora em que você está conta como \"já no horário\" (antes dizia que faltava meia hora).",
+   "Estruturas de caça: com uma torre ou esconderijo perto da zona, ao alcance da arma e com o vento a favor, a emboscada manda esperar nela (desde que não esteja em cima da zona de outro bando). Se houver outra boa por perto, a janela avisa."
+  ]
+ },
+ {
   "id": "2026-12-02zb",
   "titulo": "Emboscada sabe de onde o bando vem",
   "itens": [
