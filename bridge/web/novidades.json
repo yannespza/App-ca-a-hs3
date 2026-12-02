@@ -5,7 +5,7 @@
   "itens": [
    "O card novo entra na hora no lugar do que estiver na tela: pegada, som, zona, abate ou a ficha do animal que você marcou.",
    "Sem fila: o aviso que chega por último é o que aparece.",
-   "Os cards ficam menos tempo na tela: situação 7 s, abate 8 s e ficha do animal 5 s."
+   "Os cards de situação e de abate ficam menos tempo na tela (7 s e 8 s). A ficha do animal continua com 7 s."
   ]
  },
  {
