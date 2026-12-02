@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zp",
+  "titulo": "Tocaia lê o alvo e avisa por voz",
+  "itens": [
+   "Com uma missão de tocaia do Earl em uso, o app acompanha no jogo o animal da missão e avisa falando: saiu da zona, voltando para a zona, voltou, vindo na sua direção (distância e lado), chegando a 100 e 60 m, se afastando e quando sai da leitura do jogo.",
+   "Quando ele vem para você, diz se você está dentro do raio da missão (40 m do ponto) ou quanto falta para voltar, e se o vento está a seu favor ou leva o seu cheiro até ele.",
+   "Na tocaia comum: avisa quando um animal da espécie vem na sua direção (a menos de 200 m) fora da zona.",
+   "Usa a mesma opção de Ajustes dos avisos da tocaia (\"Avisar quando o animal chegar à zona da tocaia\"). No máximo um aviso a cada 10 s."
+  ]
+ },
+ {
   "id": "2026-12-02zo",
   "titulo": "Conversa por voz com o Earl saiu",
   "itens": [

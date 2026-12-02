@@ -87,6 +87,8 @@ O que tem em cada aba:
     o alvo no censo do save antes (sexo, idade, potencial, manejo, defeso, licença). Só
     vale aquele animal e com o tiro saindo do ponto de espera. Ao aceitar, a tocaia entra
     em uso. Dá para desligar em Ajustes.
+    Com a missão em uso, o app acompanha o animal e avisa falando quando ele sai ou volta
+    para a zona, vem na sua direção (distância, lado e vento) ou se afasta.
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
 - Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,

@@ -1679,8 +1679,8 @@ def vigiar_chegada_emboscada(c):
     (a menos de 250 m) e quando chega nela (a menos de 60 m). Um aviso por animal e por etapa; se ele se afastar
     (mais de 400 m), o próximo retorno avisa de novo. Usa os animais que o jogo mostra perto de você."""
     e = getattr(c, "emboscada_ativa", None)
-    if not e or not isinstance(e.get("zona"), dict):
-        return []
+    if not e or not isinstance(e.get("zona"), dict) or e.get("missao"):
+        return []                             # missão do Earl: quem avisa é vigiar_alvo_tocaia (o animal da missão)
     try:
         vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
     except Exception:
@@ -1711,6 +1711,140 @@ def vigiar_chegada_emboscada(c):
         else:
             out.append((f"{nome} se aproximando da zona, a {round(d)} m, pelo lado {rumo}.{de_voce}", "Animal se aproximando"))
     return out[:2]
+
+
+def vigiar_alvo_tocaia(c):
+    """02/12 (pedido do usuário: "esse tipo de leitura o app deve fazer e avisar por voz"): com a tocaia em uso, lê
+    no jogo o alvo e avisa quando muda o que ele está fazendo:
+    - missão do Earl: o animal da missão (id) — saiu da zona, voltando para a zona, vindo na sua direção (com a
+      distância e o lado), a 150/100/60 m de você, se afastando, sumiu da leitura; e se você está fora do raio da
+      missão quando ele chega perto;
+    - tocaia comum: animal da espécie vindo na sua direção (fora da zona) a menos de 200 m.
+    Sempre diz se o vento leva o seu cheiro até ele. No máximo um aviso a cada 10 s. Devolve [(texto, título)]."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict):
+        return []
+    agora = time.time()
+    st = getattr(c, "_alvo_vigia", None)
+    if not st or st.get("_plano") != e.get("criada"):
+        st = c._alvo_vigia = {"_plano": e.get("criada"), "ids": {}, "ultimo": 0}
+    if agora - st["ultimo"] < 10:
+        return []
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return []
+    vp = _vento_para(c)
+    z, esp = e["zona"], e.get("espera") or e["zona"]
+    nome = (e.get("especie_nome") or "O animal")
+    alvo_id = None
+    if e.get("missao"):
+        m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
+        alvo_id = str(((m or {}).get("cond") or {}).get("alvo_id")) if m else None
+    raio_missao = 40
+
+    def cheiro(a):
+        return " Cuidado: o vento leva o seu cheiro até ele." if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) \
+            else " O vento está a seu favor."
+
+    def lado(a):
+        return _rumo_nome(_rumo_bussola(pos, a))
+
+    out = []
+    if alvo_id:
+        a = next((x for x in vivos if str(x.get("id")) == alvo_id and isinstance(x.get("x"), (int, float))), None)
+        s = st["ids"].setdefault(alvo_id, {"na_zona": None, "mov": None, "volta": False, "marcos": set(), "visto": agora,
+                                            "sumiu": False, "vindo_ts": 0, "vindo_d": 1e9})
+        nm = f"O {nome.lower()} da missão"
+        if not a:
+            if not s["sumiu"] and s["na_zona"] is not None and agora - s["visto"] > 30:
+                s["sumiu"] = True
+                out.append((f"{nm} saiu da leitura do jogo, a mais de 750 metros de você.", "Alvo fora de vista"))
+        else:
+            s["visto"], s["sumiu"] = agora, False
+            dz, dv = _dist(a, z), _dist(a, pos)
+            mz, mv = _movimento(c, alvo_id, z), _movimento(c, alvo_id, pos)
+            vz = mz[1] if mz else 0.0
+            vv = mv[1] if mv else 0.0
+            frases, titulo = [], None
+            # 1) entrou/saiu da zona (60 m para dentro, 80 m para fora)
+            na = dz < 60 if s["na_zona"] is None else (dz < 60 if not s["na_zona"] else dz < 80)
+            if s["na_zona"] is not None and na != s["na_zona"]:
+                if na:
+                    frases.append(f"{nm} voltou para a zona, a {round(dv)} metros de você.")
+                    titulo = "Alvo na zona"
+                else:
+                    frases.append(f"{nm} saiu da zona, está a {round(dz)} metros dela e a {round(dv)} de você, ao {lado(a)}.")
+                    titulo = "Alvo saiu da zona"
+                s["volta"] = False
+            s["na_zona"] = na
+            # 2) vindo na sua direção / se afastando (fora da zona)
+            mov = "vindo" if vv > 0.3 and dv < 400 else "afastando" if vv < -0.3 else s["mov"]
+            if not na and mov != s["mov"]:
+                if mov == "vindo" and (agora - s["vindo_ts"] > 60 or dv < s["vindo_d"] - 40):
+                    frases.append(f"{'Ele' if frases else nm} está vindo na sua direção, a {round(dv)} metros, ao {lado(a)}.")
+                    if dv < 200:
+                        fora = _dist(pos, esp) - raio_missao
+                        frases.append(f"Você está {round(fora)} metros fora do raio da missão: volte para o ponto antes de atirar."
+                                      if fora > 0 else "Fique onde está: você está dentro do raio da missão.")
+                    titulo = titulo or "Alvo vindo para você"
+                    s["vindo_ts"], s["vindo_d"] = agora, dv
+                    s["marcos"].update(k for k in (60, 100, 150) if dv < k + 10 and k >= 100)
+                elif mov == "afastando" and s["mov"] == "vindo":
+                    if dv <= 60:
+                        mov = "vindo"                 # ainda colado em você: espera ele abrir distância para avisar
+                    else:
+                        frases.append(f"{'Ele' if frases else nm} está se afastando, a {round(dv)} metros de você, ao {lado(a)}.")
+                        titulo = titulo or "Alvo se afastando"
+            s["mov"] = mov
+            # 3) voltando para a zona
+            if not na and vz > 0.3 and not s["volta"] and mov != "vindo":
+                s["volta"] = True
+                frases.append(f"{'Ele' if frases else nm} está voltando para a zona, a {round(dz)} metros dela.")
+                titulo = titulo or "Alvo voltando"
+            elif vz < 0:
+                s["volta"] = False
+            # 4) chegando perto de você: 150, 100 e 60 m (cada marco uma vez; vale de novo se ele se afastar)
+            if mov == "vindo" and not na:
+                for marco in (60, 100, 150):
+                    if dv < marco and marco not in s["marcos"]:
+                        s["marcos"].update(k for k in (60, 100, 150) if k >= marco)
+                        if not frases:
+                            fora = _dist(pos, esp) - raio_missao
+                            frases.append(f"{nm} a {round(dv)} metros de você, ao {lado(a)}.")
+                            if marco >= 100:
+                                frases.append(f"Você está {round(fora)} metros fora do raio da missão: volte para o ponto antes de atirar."
+                                              if fora > 0 else "Você está dentro do raio da missão.")
+                            if marco == 60:
+                                frases.append("Prepare o tiro.")
+                            titulo = "Alvo chegando"
+                        break
+            for marco in (60, 100, 150):
+                if dv > marco + 60:
+                    s["marcos"].discard(marco)
+            if frases:
+                if mov == "vindo" or dv < 200:
+                    frases.append(cheiro(a).strip())
+                out.append((" ".join(frases), titulo))
+    else:
+        for a in vivos:
+            if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), e.get("especie")):
+                continue
+            id_ = str(a.get("id"))
+            dv = _dist(a, pos)
+            mv = _movimento(c, id_, pos)
+            s = st["ids"].setdefault(id_, {"avisou": False})
+            if dv > 300:
+                s["avisou"] = False
+                continue
+            if not s["avisou"] and dv < 200 and _dist(a, z) > 80 and mv and mv[1] > 0.3:
+                s["avisou"] = True
+                out.append((f"{nome} vindo na sua direção, a {round(dv)} metros, ao {lado(a)}.{cheiro(a)}", "Animal vindo para você"))
+                break
+    if out:
+        st["ultimo"] = agora
+    return out[:1]
 
 
 # ------------------------------------------------------------------ 96: dossiê (só animais já vistos)
