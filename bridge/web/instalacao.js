@@ -59,6 +59,7 @@ function desenharInstalacao() {
       <p>Avisos falados: o app fala os avisos importantes (vento virou na tocaia, hora de sair, licença acabou, animal bom à vista). Cada aparelho escolhe se fala; de fábrica, só o celular fala.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.avisos_falados !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'avisos_falados', valor: this.checked })"><span>Avisos falados ligados</span></label>
       <label class="opcao-hud"><input type="checkbox" ${falarAqui() ? "checked" : ""} onchange="falarAquiTrocar(this.checked)"><span>Falar neste aparelho</span></label>
+      ${window.HS3 && HS3.ligarFundo ? `<label class="opcao-hud"><input type="checkbox" ${HS3.fundoLigado() ? "checked" : ""} onchange="HS3.ligarFundo(this.checked)"><span>Avisar com o app fora da tela (segundo plano: voz e notificação)</span></label>` : ""}
       <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
       Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;

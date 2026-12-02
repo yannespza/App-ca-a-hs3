@@ -33,29 +33,9 @@ function loteAvisos(d) {
   const at = d.aviso_tecla;
   if (loteVisto.tecla !== undefined && at && at.ts !== loteVisto.tecla && at.falar) falar(at.texto);
   loteVisto.tecla = at ? at.ts : null;
-  // licença que acabou agora
-  const zeradas = (d.licencas_alerta || []).filter(l => l.restam === 0).map(l => l.especie_nome).sort().join(",");
-  if (loteVisto.lic !== undefined && zeradas && zeradas !== loteVisto.lic) falar(`Acabou a licença de ${zeradas.split(",").join(" e ")}.`);
-  loteVisto.lic = zeradas;
-  // tocaia: hora de sair
-  const e = d.emboscada, h = (d.estado || {}).hora;
-  if (e && e.sair && e.sair !== "agora" && h != null) {
-    const m = /^(\d+)h(\d+)$/.exec(e.sair);
-    if (m) {
-      const alvo = +m[1] + +m[2] / 60, falta = ((alvo - h) % 24 + 24) % 24;
-      // uma vez só por plano (02/12: a hora de sair muda quando a rota é refeita e o aviso repetia); guardado no
-      // aparelho para não repetir depois que o app atualiza e a página recarrega
-      const chave = String(e.criada);
-      let ja = loteVisto.sair === chave;
-      try { ja = ja || localStorage.getItem("hs3_sair_avisado") === chave; } catch (x) {}
-      const eu = (d.estado || {}).pos, noPonto = eu && e.espera && Math.hypot(eu.x - e.espera.x, eu.y - e.espera.y) / 100 < 100;
-      if (falta < 0.1 && !ja && !noPonto) {      // já no ponto de espera: não precisa do "hora de sair"
-        loteVisto.sair = chave;
-        try { localStorage.setItem("hs3_sair_avisado", chave); } catch (x) {}
-        falar(`Hora de sair para a tocaia de ${e.especie_nome}${e.viagem ? `. Viagem rápida até ${e.viagem}` : ""}.`); moAviso(`Hora de sair para a tocaia (${e.especie_nome}).`, "ok");
-      }
-    }
-  }
+  // licença que acabou e hora de sair para a tocaia: 02/12 o app do PC avisa (aviso_tecla, acima) para o celular
+  // avisar também em segundo plano; a página não fala de novo
+  const e = d.emboscada;
   if (e || !emboscadaPrevia) desenharEmboscada(e);   // a prévia do plano (janela aberta) fica até usar ou fechar
 }
 

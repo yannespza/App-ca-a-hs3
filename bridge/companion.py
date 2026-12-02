@@ -3660,6 +3660,10 @@ class Companion:
         """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo. falar=False: só o texto, sem voz
         nem som (02/12, usuário: oferta de tocaia comum ele lê e decide; voz só para o veterano troféu)."""
         self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
+        # 02/12 (usuário: "o app do celular avisar mesmo em segundo plano"): o serviço do app Android lê /api/avisos
+        fila = self.__dict__.setdefault("_fila_avisos", [])
+        fila.append({"ts": self.aviso_tecla["ts"], "texto": texto, "titulo": titulo or "", "falar": bool(falar)})
+        del fila[:-40]
         self._aviso_card_em = time.time()
         if titulo and self.situacoes_ligadas():
             try:
@@ -5009,6 +5013,31 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self.salvar_pendente = True
         return True
 
+    def vigiar_hora_sair(self):
+        """02/12: "Hora de sair para a tocaia" (uma vez por plano), agora no app do PC para o celular avisar também
+        em segundo plano. Não fala se você já está no círculo da tocaia."""
+        e = getattr(self, "emboscada_ativa", None)
+        st = self.estado or {}
+        h, pos = st.get("hora"), st.get("pos")
+        if not e or not isinstance(h, (int, float)) or not isinstance(pos, dict):
+            return
+        sair = str(e.get("sair") or "")
+        m_ = re.fullmatch(r"(\d+)h(\d+)", sair)
+        if not m_:
+            return
+        chave = str(e.get("criada"))
+        if self.dados.get("sair_avisado") == chave:
+            return
+        falta = ((int(m_.group(1)) + int(m_.group(2)) / 60 - h) % 24 + 24) % 24
+        esp = e.get("espera") or {}
+        no_ponto = "x" in esp and math.hypot(pos["x"] - esp["x"], pos["y"] - esp["y"]) / 100 < missoes.RAIO_TOCAIA_M
+        if falta < 0.1 and not no_ponto:
+            self.dados["sair_avisado"] = chave
+            self.salvar_pendente = True
+            self.avisar(f"Hora de sair para a tocaia de {e.get('especie_nome') or 'animais'}"
+                        + (f". Viagem rápida até {e['viagem']}" if e.get("viagem") else "") + ".",
+                        titulo="Hora de sair", sub=e.get("especie_nome"), icone="trilha")
+
     def vigiar_licencas(self):
         """Espécies da reserva atual com 1 ou 0 animal restante na licença (aviso no mapa)."""
         if not self.em_reserva() or time.time() - getattr(self, "_lic_vista", 0) < 5:
@@ -5021,6 +5050,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if info and info.get("restam") is not None and info["restam"] <= 1:
                 alerta.append({"tag": l["tag"], "especie_nome": nome_especie(l["tag"]), "restam": info["restam"], "max": info["max"]})
         self.licencas_alerta = sorted(alerta, key=lambda x: (x["restam"], x["especie_nome"]))
+        zeradas = sorted({x["especie_nome"] for x in alerta if x["restam"] == 0 and x["especie_nome"]})
+        antes = getattr(self, "_lic_zeradas", None)
+        self._lic_zeradas = zeradas
+        novas = [n for n in zeradas if antes is not None and n not in antes]
+        if novas:
+            self.avisar(f"Acabou a licença de {' e '.join(novas)}.", titulo="Licença acabou", icone="trilha")
 
     # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
     CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho"}
@@ -5717,6 +5752,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.vigiar_rumo_alvo()
                 except Exception as e:
                     print("rumo do alvo:", e)
+                try:      # 02/12: hora de sair para a tocaia (no PC: o celular avisa também em segundo plano)
+                    self.vigiar_hora_sair()
+                except Exception as e:
+                    print("hora de sair:", e)
                 try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)
@@ -6351,6 +6390,17 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/abates":
             with APP.lock:
                 return self.responder(200, APP.abates_detalhados())
+        if caminho == "/api/avisos":
+            # 02/12: o serviço do app Android (segundo plano) pergunta os avisos novos desde `desde`
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            try:
+                desde = float((q.get("desde") or ["0"])[0])
+            except ValueError:
+                desde = 0.0
+            fala = APP.cfg.get("avisos_falados", True) is not False
+            with APP.lock:
+                l = [dict(a, falar=a["falar"] and fala) for a in getattr(APP, "_fila_avisos", []) if a["ts"] > desde]
+            return self.responder(200, {"agora": time.time(), "avisos": l, "jogo": APP.conectado()})
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])

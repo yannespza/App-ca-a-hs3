@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zz11",
+  "titulo": "Celular avisa mesmo com o app fora da tela",
+  "itens": [
+   "Com o app do celular em segundo plano (outro app aberto ou tela apagada), os avisos continuam: a voz do Android fala os avisos com voz e cada aviso aparece como notificação (as ofertas sem voz aparecem só como notificação, sem som).",
+   "Fica uma notificação fixa \"Avisos da caçada ligados\" com o botão Desligar. Com o app na tela, quem fala é a própria tela (sem repetir).",
+   "No celular: Ajustes → \"Avisar com o app fora da tela\" liga e desliga. Na primeira vez o Android pede licença para mostrar notificações: aceite.",
+   "\"Hora de sair\" e \"Acabou a licença\" agora saem do app do PC (antes só a tela do celular falava), para valerem também em segundo plano.",
+   "PRECISA REINSTALAR o app do celular (versão nova do APK). Não precisa fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz10",
   "titulo": "\"Voltando para a zona\" só quando o jogo mostra",
   "itens": [

@@ -346,12 +346,6 @@ def t_sem_trajetoria(c, mod, painel, **_):
     assert not any("vem d" in p.lower() or "trajet" in p.lower() for p in pl["passos"]), pl["passos"]
 
 
-@regra("'Hora de sair' fala uma vez só por plano (guardado no aparelho)")
-def t_sair_uma_vez(c, mod, painel, **_):
-    js = open(os.path.join(RAIZ, "bridge", "web", "lote.js"), encoding="utf-8").read()
-    assert "hs3_sair_avisado" in js and "String(e.criada)" in js, "o aviso de sair não está preso ao plano"
-
-
 @regra("Missão urgente do veterano: sai mesmo em defeso; missão comum nunca mira o melhor macho do bando")
 def t_veterano_e_fiscal(c, mod, painel, **_):
     perto = {"id": 501, "especie": ESP, "x": P["x"] - 5000, "y": P["y"] + 2000}
@@ -757,6 +751,29 @@ def t_voltando_pelo_jogo(c, mod, painel, **_):
     assert any("voltando para a zona" in f for f in falas), falas
     c.emboscada_ativa = None
     c.dados["missoes"] = []
+
+
+@regra("'Hora de sair' no app do PC: uma vez por plano, não no ponto; avisos vão para a fila do celular (segundo plano)")
+def t_hora_sair_servidor(c, mod, painel, **_):
+    cenario(c, mod, hora=8.95)
+    falas = []
+    avisar_real = type(c).avisar
+    c.avisar = lambda texto, **k: (falas.append(texto), avisar_real(c, texto, **k))
+    c.dados.pop("sair_avisado", None)
+    c.emboscada_ativa = {"criada": 77.0, "sair": "9h00", "especie_nome": "Veado", "espera": {"x": P["x"] - 60000, "y": P["y"]},
+                         "zona": Z_BEBER, "viagem": None}
+    c.vigiar_hora_sair()
+    assert falas and falas[-1].startswith("Hora de sair"), falas
+    c.vigiar_hora_sair()
+    assert len(falas) == 1, f"falou duas vezes: {falas}"
+    fila = getattr(c, "_fila_avisos", [])
+    assert fila and fila[-1]["texto"].startswith("Hora de sair") and fila[-1]["falar"], fila[-1:]
+    # outro plano, mas você já está no círculo: não fala
+    c.emboscada_ativa = dict(c.emboscada_ativa, criada=78.0, espera={"x": P["x"] + 2000, "y": P["y"]})
+    c.vigiar_hora_sair()
+    assert len(falas) == 1, falas
+    c.avisar = lambda *a, **k: None
+    c.emboscada_ativa = None
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

@@ -75,6 +75,26 @@ public class MainActivity extends Activity {
         });
         String salvo = prefs.getString("url", "");
         web.loadUrl(salvo.isEmpty() ? INICIO : salvo);
+        // 02/12: avisos em segundo plano precisam mostrar notificação (Android 13+ pede licença uma vez)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        }
+    }
+
+    // 02/12: na tela, quem fala é a página; fora da tela (outro app, tela apagada), o serviço AvisosService.
+    // A página fica parada fora da tela para não falar junto com o serviço.
+    @Override
+    protected void onStart() {
+        super.onStart();
+        AvisosService.desligar(this);
+        if (web != null) { web.onResume(); web.resumeTimers(); }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (web != null) { web.onPause(); web.pauseTimers(); }
+        if (prefs.getBoolean("fundo", true) && !prefs.getString("url", "").isEmpty()) AvisosService.ligar(this);
     }
 
     @Override
@@ -112,6 +132,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean podeFalar() { return vozPronta; }
+
+        // 02/12: liga/desliga os avisos em segundo plano (Ajustes do app no celular)
+        @JavascriptInterface
+        public boolean fundoLigado() { return prefs.getBoolean("fundo", true); }
+
+        @JavascriptInterface
+        public void ligarFundo(boolean sim) { prefs.edit().putBoolean("fundo", sim).apply(); }
 
         @JavascriptInterface
         public void falar(String texto) {
