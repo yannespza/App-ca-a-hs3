@@ -686,6 +686,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             v += 25 * (1 - dz / 200) + 4
         if any(_dist(o, pt) < 110 for o in outras_perto):
             v += 6
+        if vem and _dist_segmento(pt, vem, z) < 90:     # não cruzar o caminho do bando até a zona
+            v += 8
         for b in bichos:                    # animais vivos perto do caminho (o lince da manhã): passa longe
             db = _dist(b, pt)
             if db < 150:
@@ -735,9 +737,6 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     ]
     if est:
         passos[1] = f"De lá, entre devagar até a {est.get('nome', 'estrutura').lower()} ({round(_dist(aprox, espera))} m), com o vento no rosto."
-    if vem:
-        passos.append(f"O bando deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))} da zona ({vem['texto']}): "
-                      f"fique de olho para o {_rumo_nome(_rumo_bussola(espera, vem))} e espere ele entrar na zona antes de atirar.")
     avisos = []
     if tiradas:
         avisos.append(f"{tiradas} zona(s) cansada(s) ficaram de fora (abates recentes).")
@@ -754,8 +753,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         avisos.append(f"Tem também {(b.get('nome') or 'uma estrutura').lower()} a {round(_dist(b, z))} m da zona, lado "
                       f"{_rumo_nome(_rumo_bussola(z, b))}, com o vento a favor: dá para esperar lá.")
     if vem and _cruza_cheiro(espera, vem, z, vp):
-        avisos.append(f"O bando deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))}, que é por onde o vento leva o seu cheiro: "
-                      "ele pode sentir você antes de chegar. Se puder, escolha outra zona ou espere o vento virar.")
+        avisos.append("O vento pode levar o seu cheiro para o caminho do bando: ele pode sentir você antes de chegar. "
+                      "Se puder, escolha outra zona ou espere o vento virar.")
     viz = min(((_dist(o, espera), o) for o in vizinhas), key=lambda t: t[0], default=None)
     if viz and viz[0] < 150:
         o = viz[1]
@@ -1115,9 +1114,8 @@ def _resumo_emboscada(c, tag):
     z, e = pl["zona"], pl["espera"]
     onde = f"na {e['estrutura'].lower()}" if e.get("estrutura") else f"a {e['dist_zona']} m da zona"
     sair = "agora" if pl.get("ja") else f"às {pl['sair']}"
-    vem = f" O bando vem pelo lado {pl['vem_de']['rumo']}." if pl.get("vem_de") else ""
     return (f"Para {pl['especie_nome'].lower()}: zona de {(z.get('tipo_nome') or '').lower()}, espere {onde}, "
-            f"saia {sair} e chegue até {pl['chegada']}. Caminhada de {pl['metros']} m.{vem} "
+            f"saia {sair} e chegue até {pl['chegada']}. Caminhada de {pl['metros']} m. "
             "Abra a Emboscada no app para usar o plano e ver a rota.")
 
 

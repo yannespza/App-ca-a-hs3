@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zf",
+  "titulo": "Correção urgente e trajetória do bando escondida",
+  "itens": [
+   "Corrigido um erro da v0.1.203 que travava uma parte da tela do app (emboscada, avisos falados e a voz do Earl na janela).",
+   "A trajetória do bando até a zona não aparece mais no mapa nem na janela da emboscada: o app usa essa informação só por dentro, para a sua rota não cruzar o caminho dos animais."
+  ]
+ },
+ {
   "id": "2026-12-02ze",
   "titulo": "Voz do Earl masculina e mais rápida",
   "itens": [
