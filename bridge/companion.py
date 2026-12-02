@@ -2525,7 +2525,7 @@ class Companion:
     def barraca_fisica(self):
         return os.name == "nt" and self.cfg.get("barraca_fisica", True) is True and bool(self.cfg.get("pasta_mod"))
 
-    MAX_FISICAS, RAIO_RETIRADA = 10, 4000      # 10 por reserva; some da lista se você está a 40 m e ela não está lá
+    MAX_FISICAS = 10      # 10 por reserva
 
     def sincronizar_barracas_fisicas(self):
         if not self.barraca_fisica() or not self.em_reserva():
@@ -2566,15 +2566,29 @@ class Companion:
                 n = next(i for i in range(1, 99) if f"Barraca {i}" not in usados)
                 lista.append({"id": "f" + uuid.uuid4().hex[:6], "x": x, "y": y, "z": z, "nome": f"Barraca {n}", "ts": time.time()})
                 mudou = True
-        # recolhida com E: perto de você e não está mais no mundo
-        p = (self.estado or {}).get("pos") or {}
-        if "x" in p:
-            px, py = float(p["x"]), float(p["y"])
-            fora = [b for b in lista if (b["x"] - px) ** 2 + (b["y"] - py) ** 2 <= self.RAIO_RETIRADA ** 2
-                    and not any(perto(b, x, y) for x, y, _ in vistas)]
-            if fora:
-                lista[:] = [b for b in lista if b not in fora]
-                mudou = True
+        # recolhida com E: o mod anota em barracas_recolhidas.txt (vista nesta sessão e sumiu com você perto).
+        # Não sumir só porque não apareceu: ao abrir o save, a barraca pode demorar a carregar (01/12 21:13 sumiram todas).
+        try:
+            with open(self.caminho("barracas_recolhidas.txt"), encoding="utf-8") as f:
+                eventos = f.read().splitlines()
+        except OSError:
+            eventos = []
+        visto = self.dados.get("barracas_recolhidas_ts", 0)
+        for ev in eventos:
+            c = ev.split("\t")
+            try:
+                ts, x, y = int(c[0]), float(c[1]), float(c[2])
+            except (ValueError, IndexError):
+                continue
+            if ts <= visto:
+                continue
+            visto = ts
+            antes = len(lista)
+            lista[:] = [b for b in lista if not perto(b, x, y)]
+            mudou = mudou or len(lista) != antes
+        if visto != self.dados.get("barracas_recolhidas_ts", 0):
+            self.dados["barracas_recolhidas_ts"] = visto
+            mudou = True
         if excesso and time.time() - getattr(self, "_aviso_excesso", 0) > 120:
             self._aviso_excesso = time.time()
             self.aviso_app = {"texto": f"Você já tem {self.MAX_FISICAS} barracas nesta reserva. A nova continua como tela de camuflagem: recolha uma barraca com E para montar outra.", "ts": time.time()}

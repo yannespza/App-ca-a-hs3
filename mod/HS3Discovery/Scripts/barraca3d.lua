@@ -124,33 +124,49 @@ end
 -- a tela na mão é um HS3PlaceableActorEquipmentInstance com MaxAmount = 1 (só uma montada). O jogo recria essa
 -- instância cada vez que o item vai para a mão, com 1 de novo (teste de 01/12: subir só uma vez deu "-1" depois),
 -- então o mod acerta para 10 a cada passo. O jogo conta as montadas e mostra quantas restam.
-local previaTentada = {}
-local function liberarDez(ctx)
+-- NUNCA escrever em PreviewMesh (propriedade "soft"): e.PreviewMesh = malha fechou o jogo em 01/12 21:12
+-- (ACCESS_VIOLATION em push_softobjectproperty, que o pcall não segura).
+local function liberarDez()
     for _, e in ipairs(FindAllOf("B_DeployableBlind_Instance_C") or {}) do
         pcall(function() if e.MaxAmount ~= MAXIMO then e.MaxAmount = MAXIMO end end)
-        -- a prévia (o contorno enquanto você escolhe o lugar) usa PreviewMesh quando ela existe; tenta uma vez
-        local n = ""
-        pcall(function() n = e:GetFullName() end)
-        if not previaTentada[n] then
-            previaTentada[n] = true
-            local okP, eP = pcall(function()
-                local tenda = StaticFindObject(TENDA)
-                if ok(tenda) then e.PreviewMesh = tenda end
-            end)
-            if not okP then ctx.log("barraca3d: prévia: " .. tostring(eP)) end
+    end
+end
+
+-- recolhida com E: uma barraca vista nesta sessão some do mundo com você a menos de 40 m dela.
+-- (Ao abrir o save, as que não aparecem não contam: o app só tira da lista o que foi recolhido de verdade.)
+local vistas = {}
+local function posJogador()
+    local p = nil
+    pcall(function() p = FindFirstOf("HS3PlayerController"):K2_GetPawn():K2_GetActorLocation() end)
+    return p
+end
+local function anotarRecolhidas(ctx, atuais)
+    local eu = nil
+    for nome, v in pairs(vistas) do
+        if not atuais[nome] then
+            eu = eu or posJogador()
+            if eu and (v.x - eu.X) ^ 2 + (v.y - eu.Y) ^ 2 <= 4000 ^ 2 then
+                local f = io.open(ctx.DIR .. "barracas_recolhidas.txt", "a")
+                if f then f:write(string.format("%d\t%.0f\t%.0f\n", os.time(), v.x, v.y)); f:close() end
+            end
+            vistas[nome] = nil
         end
     end
 end
 
 function M.sincronizar(ctx)
     if not ligado(ctx.DIR) then return end
-    pcall(liberarDez, ctx)
+    pcall(liberarDez)
     local reg = registradas(ctx.DIR)
-    local novas, linhas = 0, {}
+    local novas, linhas, atuais = 0, {}, {}
     for _, a in ipairs(FindAllOf("B_DeployableBlind_C") or {}) do
         local p = nil
         pcall(function() p = a:K2_GetActorLocation() end)
         if p then
+            local nomeA = ""
+            pcall(function() nomeA = a:GetFullName() end)
+            atuais[nomeA] = true
+            vistas[nomeA] = { x = p.X, y = p.Y }
             local ja = perto(reg, p)
             local pode = ja or (#reg + novas < MAXIMO)
             local virou = false
@@ -161,6 +177,7 @@ function M.sincronizar(ctx)
             linhas[#linhas + 1] = string.format("%.0f\t%.0f\t%.0f\t%s", p.X, p.Y, p.Z, pode and (virou and "ok" or "trocando") or "excesso")
         end
     end
+    pcall(anotarRecolhidas, ctx, atuais)
     -- a prévia que aparece enquanto você escolhe onde montar
     for _, a in ipairs(FindAllOf("B_DeployableBlind_DisplayModel_C") or {}) do pcall(trocar, a, ctx) end
     table.sort(linhas)

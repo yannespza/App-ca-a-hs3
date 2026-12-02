@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-01n",
+  "titulo": "Correção: o jogo fechava ao pegar a barraca na mão",
+  "itens": [
+   "O mod tentava trocar o contorno de montar pela forma da barraca, e isso fechava o jogo. Tirado: o contorno continua o da tela.",
+   "As barracas não somem mais do mapa ao abrir o save. Só saem quando você recolhe com E.",
+   "Precisa reinstalar o mod (Reinstalar / atualizar o mod, com o jogo fechado)."
+  ]
+ },
+ {
   "id": "2026-12-01m",
   "titulo": "Barraca de viagem: até 10 montadas",
   "itens": [
