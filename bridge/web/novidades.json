@@ -1,5 +1,12 @@
 [
  {
+  "id": "2026-12-02zj",
+  "titulo": "Dia do jogo no Mapa",
+  "itens": [
+   "O botão do relógio, no alto do Mapa, mostra o dia do jogo junto com a hora (ex.: \"Dia 13 · 10h47\"). Fica fácil comparar com o defeso das espécies (\"em defeso até o dia 17\")."
+  ]
+ },
+ {
   "id": "2026-12-02zi",
   "titulo": "Nova janela da emboscada",
   "itens": [

@@ -5122,6 +5122,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "novidade_vista": self.dados.get("novidade_vista"),
                 "temporada": self._temporada_snap(),
                 "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
+                "dia_jogo": self.dados.get("dia_jogo"),       # 02/12: o dia do jogo aparece no botão do relógio do Mapa
                 "voz_conversa": getattr(self, "voz_conversa", None),
                 "voz_status": self.voz_status() if self.cfg.get("voz_earl") else None,
                 "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),

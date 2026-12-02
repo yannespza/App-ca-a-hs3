@@ -641,7 +641,7 @@ function atualizarMarcadores(d) {
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
-  if (st.hora != null) $("btn-tempo-hora").textContent = horaTexto(st.hora);
+  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
