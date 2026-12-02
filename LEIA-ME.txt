@@ -50,20 +50,66 @@ COMO USAR
 2. Abra o HS3Companion.exe (antes ou depois do jogo, tanto faz).
    O app abre numa janela própria. Arraste para o segundo monitor se tiver.
 3. Entre numa reserva (Texas ou Colorado). O app mostra "Conectado ao jogo".
+   (A rota a pé da emboscada usa os mapas de terreno do Texas e do Colorado.)
 4. Na primeira vez: abra a aba "Diário" e clique em "Ler dados do jogo".
    Leva de 10 a 15 minutos, aos poucos, sem travar o jogo. Só precisa uma vez.
 5. Para fechar o programa use o botão "Fechar" no alto do app.
    Se fechar só a janela, o programa continua rodando: abra o .exe de novo para reabrir.
 
 O que tem em cada aba:
-- Mapa: sua posição, animais marcados no binóculo, pontos da reserva. Clique no mapa
-  para pôr um pino (aparece também no mapa do jogo). A névoa (áreas exploradas) só é
-  lida quando você clica em "↻ névoa", porque essa leitura dá uma travadinha no jogo.
+- Mapa: sua posição, animais marcados no binóculo, zonas de cada animal, pontos da
+  reserva, estruturas que faltam descobrir. Clique no mapa para pôr um pino (aparece
+  também no mapa do jogo). A névoa (áreas exploradas) só é lida quando você clica em
+  "↻ névoa", porque essa leitura dá uma travadinha no jogo.
+  · Barraca: monte até 15 por reserva. Aparecem em 3D no jogo e no mapa do jogo, com
+    viagem rápida até elas.
+  · Emboscada: escolha a espécie e o app monta o plano: a zona (prefere campo aberto e
+    bando que está chegando agora), o ponto de espera (contra o vento, ao alcance da
+    arma, de lado para o caminho do bando, numa torre ou esconderijo quando o vento
+    ajuda, longe das zonas de outros animais), a hora de sair (para esperar pouco), a
+    rota a pé pelas trilhas e contra o vento, e a arma/munição certa. A rota acompanha
+    você em tempo real e aparece também no mapa do jogo (sem viagem rápida). O app avisa
+    falando quando o animal se aproxima ou chega à zona, quando o vento vira e se você
+    esperar 10 minutos sem o bicho aparecer.
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
+- Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,
   chamadores, chamarizes, iscas e a licença (com botão de compra quando acaba).
-- Caçadas: estatísticas.
-- Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento) e dicas.
+- Manejo: censo da reserva, gráfico da população, plano de abate, boletins.
+- Caçadas: estatísticas, recordes, estande (onde você acerta), coleção, lucro, dossiês,
+  maturação, Sala de troféus (fotos do F9) e o bloco Compartilhar (card da semana,
+  último troféu, álbum). No celular, Compartilhar abre a lista do Android (WhatsApp...).
+- Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento) e o chat
+  do Earl: pergunte em português normal ("quanto falta pro puma chegar na zona de
+  bebida?", "tem bicho aqui perto?", "qual o melhor calibre pra cervo?") e ele responde
+  com os dados do jogo.
+
+
+TECLAS NO JOGO (o app e o jogo abertos)
+- F7: marca o lugar onde você está no mapa do app.
+- F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
+- F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).
+- E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
+- N (segurar): conversar com o Earl por voz, se estiver ligado em Ajustes (veja abaixo).
+
+
+CARDS NO JOGO
+Os avisos do jogo (animal avistado, som, pegada, trilha de sangue, zona) ganham um card
+do app com mais informação: ficha do animal (genética, energia da sua arma, licença,
+zonas do bando), rumo da pegada com seta que gira, onde o tiro pegou e se é fatal.
+Cada tipo liga e desliga em Ajustes.
+
+
+EARL POR VOZ (opcional)
+1. Ajustes > "Conversar com o Earl por voz". Na primeira vez o app baixa a voz
+   (~115 MB) e o modelo de fala (~480 MB). Depois funciona sem internet.
+2. No jogo, segure N, espere o bipe, fale normal e solte. O Earl responde falando no PC;
+   o PC e o celular mostram a conversa escrita.
+3. Se ele não ouvir: Configurações do Windows > Privacidade > Microfone > ligue
+   "Permitir que aplicativos da área de trabalho acessem o microfone".
+4. A voz do Earl é a voz em português do Windows. Se ele falar com sotaque inglês,
+   instale o idioma "Português (Brasil)" com a opção de fala em Configurações >
+   Hora e idioma > Idioma.
 
 
 USAR NO CELULAR (segunda tela)
