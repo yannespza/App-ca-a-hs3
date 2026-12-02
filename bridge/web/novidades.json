@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02c",
+  "titulo": "Plano de caçada com botões",
+  "itens": [
+   "Fotos das armas maiores.",
+   "Cada arma sua tem o botão Escolher: abre a escolha do espaço, da munição e dos acessórios, e manda para a mochila do jogo.",
+   "O plano mostra em qual espaço a arma iria e o que sai de lá.",
+   "Chamarizes e chamadores: Levar (se você tem) ou Comprar. Armas da loja também têm Comprar."
+  ]
+ },
+ {
   "id": "2026-12-02b",
   "titulo": "Caçadas: Semana arrumada e fotos dos cães",
   "itens": [

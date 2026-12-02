@@ -238,5 +238,7 @@ async function kitEnviar(corpo) {
   moAviso(r.trocas > 1 ? `Enviando ${r.trocas} trocas para o jogo…` : "Enviado para o jogo…", "ok");
   desenharKit();
   setTimeout(() => { kitOcupadoAte = 0; carregarKit(kitTag, true); }, (seg + 1.5) * 1000);
+  // aberto pelo Plano de caçada: atualiza o plano quando a mochila do jogo mudar
+  if (document.querySelector(".plano-fundo")) setTimeout(() => { if (document.querySelector(".plano-fundo")) { document.querySelector(".plano-fundo").remove(); abrirPlano(); } }, (seg + 2.5) * 1000);
   setTimeout(() => carregarKit(kitTag, true), (seg + 6) * 1000);
 }

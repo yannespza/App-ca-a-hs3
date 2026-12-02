@@ -2116,15 +2116,23 @@ async function abrirPlano() {
   const fundo = document.createElement("div");
   fundo.className = "plano-fundo";
   fundo.onclick = (e) => { if (e.target === fundo) fundo.remove(); };
-  const arma = (a, loja) => `<li class="pl-arma">${a.imagem ? `<img src="${esc(a.imagem)}" alt="">` : ""}<span><b>${esc(a.nome)}</b>
-      <small>${a.municao ? `munição: ${esc(a.municao)}` : (a.calibres || []).length ? esc(a.calibres.join(", ")) + (loja ? "" : " · sem munição") : ""}${a.na_mochila ? " · na mochila" : ""}</small></span>
-      ${loja && a.preco ? `<em>$${fmt(a.preco)}</em>` : ""}</li>`;
+  const J = v => esc(JSON.stringify(v));
+  const arma = (a, loja, tag) => `<li class="pl-arma">${a.imagem ? `<img src="${esc(a.imagem)}" alt="">` : `<span class="pl-sem"></span>`}
+      <span class="pl-info"><b>${esc(a.nome)}</b>
+        <small>${loja ? esc((a.calibres || []).join(", ")) : a.municao ? `munição: ${esc(a.municao)}` : `${esc((a.calibres || []).join(", "))} · sem munição`}</small>
+        ${loja ? "" : `<small class="pl-espaco">${a.na_mochila ? `já está no espaço ${a.espaco}` : a.espaco ? `iria para o espaço ${a.espaco}${a.sai ? ` (sai ${esc(a.sai)})` : " (livre)"}` : ""}</small>`}</span>
+      ${loja ? `<span class="pl-acao"><em>$${fmt(a.preco)}</em><button class="btn-papel" onclick="comprarItem(${J(a.id)}, ${J(a.nome)}, ${a.preco || 0})">Comprar</button></span>`
+             : `<span class="pl-acao"><button class="btn-papel verde" onclick="planoArma(${J(tag)}, ${J(a.id)})">${a.na_mochila ? "Munição e espaço" : "Escolher"}</button></span>`}</li>`;
+  const atrairLi = (o, tag) => `<li class="pl-arma">${o.imagem ? `<img src="${esc(o.imagem)}" alt="" class="pl-obj">` : `<span class="pl-sem"></span>`}
+      <span class="pl-info"><b>${esc(o.nome)}</b><small>${o.papel}${o.na_mochila ? ` · já está no espaço ${o.espaco}` : o.tem ? " · você tem" : ""}</small></span>
+      <span class="pl-acao">${o.na_mochila ? "" : o.tem ? `<button class="btn-papel verde" onclick="planoObjeto(${J(tag)}, ${J(o.item)})">Levar</button>`
+        : o.preco ? `<em>$${fmt(o.preco)}</em><button class="btn-papel" onclick="comprarItem(${J(o.id)}, ${J(o.nome)}, ${o.preco || 0})">Comprar</button>` : ""}</span></li>`;
   const especie = (e) => `<div class="pl-esp"><h5>${esc(e.nome || "")}</h5>
       ${e.licenca && e.licenca.falta ? `<p class="pl-lic">📜 Falta licença${e.licenca.preco ? ` ($${fmt(e.licenca.preco)})` : ""}: compre no Diário antes de sair</p>` : ""}
-      ${e.cao ? `<p class="pl-cao">🐕 Leve o cão: ele busca ${/pato|ganso|peru|faisao|codorna|pomba/.test(e.tag.toLowerCase()) || /Bird/.test(e.tag) ? "as aves abatidas" : "os bichos pequenos abatidos"}</p>` : ""}
-      <div class="pl-cols"><div><h6>Suas armas que servem</h6><ul>${e.armas_suas.map(a => arma(a, false)).join("") || `<li class="pl-nada">nenhuma das suas serve</li>`}</ul></div>
-      <div><h6>Na loja</h6><ul>${e.armas_loja.map(a => arma(Object.assign({}, a, { municao: null, na_mochila: false }), true)).join("") || `<li class="pl-nada">—</li>`}</ul></div></div>
-      ${e.atrair.length ? `<h6>Chamarizes e chamadores</h6><ul class="pl-atrair">${e.atrair.map(o => `<li>${esc(o.nome)} <small>${o.tem ? (o.na_mochila ? "na mochila" : "você tem") : o.preco ? "$" + fmt(o.preco) : ""}</small></li>`).join("")}</ul>` : ""}</div>`;
+      ${e.cao ? `<p class="pl-cao">🐕 Leve o cão: ele busca ${/Bird/.test(e.tag) ? "as aves abatidas" : "os bichos pequenos abatidos"}</p>` : ""}
+      <h6>Suas armas que servem</h6><ul>${e.armas_suas.map(a => arma(a, false, e.tag)).join("") || `<li class="pl-nada">nenhuma das suas serve</li>`}</ul>
+      ${e.armas_loja.length ? `<h6>Na loja</h6><ul>${e.armas_loja.map(a => arma(a, true, e.tag)).join("")}</ul>` : ""}
+      ${e.atrair.length ? `<h6>Chamarizes e chamadores</h6><ul>${e.atrair.map(o => atrairLi(o, e.tag)).join("")}</ul>` : ""}</div>`;
   fundo.innerHTML = `<div class="plano-janela"><header><h3>Plano de caçada</h3><button onclick="this.closest('.plano-fundo').remove()">×</button></header>
     ${!d.ok ? `<p>${esc(d.erro || "Não deu para montar o plano.")}</p>` : !d.contratos.length ? `<p>Nenhum contrato ativo. Aceite contratos na aba Earl ou escolha na Mochila.</p>` :
       d.contratos.map(c => `<section class="pl-contrato"><h4>${esc(c.titulo || "")} <small>${c.do_jogo ? "JOGO" : "EARL"}${c.creditos ? ` · $${fmt(c.creditos)}` : ""}</small></h4>
@@ -2132,3 +2140,13 @@ async function abrirPlano() {
     <p class="item-sub">É só sugestão: você escolhe as armas e monta a mochila como quiser.</p></div>`;
   document.body.appendChild(fundo);
 }
+
+// botões do plano: abrem a mesma escolha da tela da espécie (espaço, munição, acessórios) com a mochila do jogo
+async function planoKit(tag) {
+  let d;
+  try { d = await (await fetch("/api/kit?tag=" + encodeURIComponent(tag))).json(); } catch { moAviso("O app não respondeu.", "erro"); return false; }
+  kit = d; kitTag = tag;
+  return true;
+}
+async function planoArma(tag, id) { if (await planoKit(tag)) kitArma(id); }
+async function planoObjeto(tag, item) { if (await planoKit(tag)) kitPorObjeto(item); }

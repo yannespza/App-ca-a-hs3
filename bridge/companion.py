@@ -3387,18 +3387,32 @@ class Companion:
                 suas = [a for a in k["armas"] if a.get("tem")][:3]
                 loja = sorted([a for a in k["armas"] if not a.get("tem") and a.get("indicada") and a.get("preco")],
                               key=lambda a: a.get("preco") or 0)[:2]
-                arma_txt = lambda a: {"id": a["id"], "nome": a["nome"], "preco": a.get("preco"), "moeda": a.get("moeda"),
-                                      "calibres": a.get("calibres"), "na_mochila": a.get("slot") is not None,
-                                      "municao": next((m["nome"] for m in a.get("municoes") or [] if m.get("tem")), None),
-                                      "imagem": a.get("imagem")}
+                # em que espaço a arma iria (o mesmo critério da tela da espécie): o dela, um livre, um que não serve, o último
+                armas_sl = [x for x in k.get("slots") or [] if x.get("tipo") == "Inventory.Weapon"]
+                servem = {x.get("item") for x in k["armas"] if x.get("slot")}
+
+                def espaco(a):
+                    if a.get("slot"):
+                        return a["slot"], None
+                    alvo = next((x for x in armas_sl if not x.get("item")), None) or next((x for x in armas_sl if x.get("item") not in servem), None) \
+                        or (armas_sl[-1] if armas_sl else None)
+                    return (alvo.get("n"), alvo.get("nome") if alvo and alvo.get("item") else None) if alvo else (None, None)
+
+                def arma_txt(a):
+                    n, sai = espaco(a)
+                    return {"id": a["id"], "nome": a["nome"], "preco": a.get("preco"), "moeda": a.get("moeda"),
+                            "calibres": a.get("calibres"), "na_mochila": a.get("slot") is not None, "espaco": n, "sai": sai,
+                            "municao": next((m["nome"] for m in a.get("municoes") or [] if m.get("tem")), None),
+                            "imagem": a.get("imagem")}
                 atrair = [o for o in k["objetos"] if o["papel"] in ("chamador", "chamariz")]
                 lic = k.get("licenca") or {}
                 falta_lic = bool(lic) and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0)
                 item["especies"].append({
                     "tag": tag, "nome": k.get("nome"),
                     "armas_suas": [arma_txt(a) for a in suas], "armas_loja": [arma_txt(a) for a in loja],
-                    "atrair": [{"nome": o["nome"], "papel": o["papel"], "tem": o["tem"], "na_mochila": o.get("slot") is not None,
-                                "preco": o.get("preco")} for o in atrair[:3]],
+                    "atrair": [{"nome": o["nome"], "item": o.get("item"), "id": o.get("id"), "papel": o["papel"], "tem": o["tem"],
+                                "na_mochila": o.get("slot") is not None, "espaco": o.get("slot"), "preco": o.get("preco"),
+                                "imagem": o.get("imagem")} for o in atrair[:3]],
                     "cao": grupo_de(tag)[0] in self.CAO_BUSCA,
                     "licenca": {"falta": falta_lic, "preco": lic.get("preco"), "comprar_aqui": lic.get("comprar_aqui"),
                                 "restam": lic.get("restam")} if lic else None})
