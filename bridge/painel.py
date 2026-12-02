@@ -2083,7 +2083,7 @@ def vigiar_chegada_emboscada(c):
 COMP_PT = {"Eating": "comendo", "EatWalking": "comendo e andando", "Walking": "andando", "Running": "correndo",
            "Sniffing": "farejando", "SniffWalking": "farejando", "Ruminating": "ruminando", "Sitting": "sentado",
            "Cleaning": "se limpando", "Scratching": "se coçando", "Sleeping": "dormindo", "Resting": "descansando",
-           "Drinking": "bebendo", "Lying": "deitado", "Standing": "parado", "Idle": "parado"}
+           "Drinking": "bebendo", "Lying": "deitado", "Standing": "parado", "Idle": "parado", "Idling": "parado"}
 PREDADOR_CHAVE = ("Cougar", "Bear", "Wolf", "Coyote", "Lynx", "Bobcat", "Fox")
 
 
@@ -2107,9 +2107,9 @@ def _lado_de_voce(c, pos, alvo):
     return "atrás de você"
 
 
-def briefing_tocaia(c, raio=60):
+def briefing_tocaia(c, raio=100):
     """02/12 (usuário: "esse tipo de informação deve ser dado por voz assim que eu entro no círculo da tocaia, pra
-    eu saber se espero ou não"). Uma vez por plano, ao chegar a até 60 m do ponto de espera (de novo só depois de
+    eu saber se espero ou não"). Uma vez por plano, ao chegar a até 100 m do ponto de espera (o círculo da tocaia) (de novo só depois de
     sair a mais de 200 m): o que tem na zona, onde está o alvo (missão) ou o bicho da espécie mais perto, o que ele
     está fazendo, se está indo para a zona e em quanto tempo, predador por perto, e se vale esperar. Texto ou None."""
     e = getattr(c, "emboscada_ativa", None)

@@ -654,7 +654,7 @@ def t_nao_cruzar_caminho(c, mod, painel, **_):
 @regra("Chegou no círculo da tocaia: resumo por voz uma vez (zona, alvo, lado, se vem e se vale esperar)")
 def t_briefing_chegada(c, mod, painel, **_):
     esp = _rumo(Z_COMER, P, 120)
-    eu = {"x": esp["x"] + 1500, "y": esp["y"], "z": P["z"]}           # a 15 m do ponto
+    eu = {"x": esp["x"] + 8000, "y": esp["y"], "z": P["z"]}           # a 80 m do ponto (círculo de 100 m)
     longe = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
     a = _bicho(71, longe, _rumo(longe, Z_COMER, 70))
     cenario(c, mod, pos=eu, hora=7.0, animais=[a])

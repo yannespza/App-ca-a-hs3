@@ -1979,6 +1979,11 @@ class Companion:
         if getattr(self, "_toc_corrigidas", False):
             return
         self._toc_corrigidas = True
+        for m in self.dados.get("missoes") or []:      # 02/12: círculo da tocaia maior (40 → 100 m)
+            loc = m.get("local") or {}
+            if m.get("status") in ("oferta", "ativa") and loc.get("nome") == "Ponto sugerido da tocaia" and loc.get("raio_m", 0) < missoes.RAIO_TOCAIA_M:
+                loc["raio_m"] = missoes.RAIO_TOCAIA_M
+                self.salvar_pendente = True
         abates = {str(a.get("id")): a for a in self.dados.get("abates") or []}
         for m in self.dados.get("missoes") or []:
             if not m.get("tocaia_earl") or m.get("status") != "abandonada" or "fora do ponto" not in str(m.get("motivo_fim") or ""):
@@ -2064,7 +2069,7 @@ class Companion:
                     if pl.get("ok"):
                         aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
                         aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
-                                           "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+                                           "nome": "Ponto sugerido da tocaia", "raio_m": missoes.RAIO_TOCAIA_M}
                         if aberta["status"] == "ativa":
                             self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
                         self.salvar_pendente = True
@@ -2318,7 +2323,7 @@ class Companion:
                         continue
                     if pl.get("ok"):
                         m["tocaia"] = {"especie": m["alvo"]["especie"], "zona": {"x": z["x"], "y": z["y"]}}
-                        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+                        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": missoes.RAIO_TOCAIA_M}
                         m["horas_vistas"] = horas
                         if not getattr(self, "emboscada_ativa", None):
                             self.usar_tocaia(m["alvo"]["especie"], m["tocaia"]["zona"], missao=m["id"])
@@ -2387,7 +2392,7 @@ class Companion:
                     pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
                     if pl_.get("ok"):
                         m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
-                                      "raio_m": 40}
+                                      "raio_m": missoes.RAIO_TOCAIA_M}
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:

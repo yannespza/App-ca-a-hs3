@@ -1111,6 +1111,9 @@ def conta_agente(c, evento):
 
 
 # ------------------------------------------------------------------ 02/12: missão de tocaia do Earl
+# 02/12 (usuário: "aumente o raio da tocaia pra eu poder me posicionar melhor"): círculo do ponto sugerido
+RAIO_TOCAIA_M = 100
+
 TITULOS_TOCAIA = {
     "trofeu": ["Tocaia do veterano", "O velho da zona", "Troféu de tocaia", "Paciência paga", "O rei da encosta"],
     "descarte": ["Tocaia de manejo", "Limpando o bando", "Seleção do bando", "Serviço de guarda-caça"],
@@ -1150,7 +1153,7 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
               "tocaia": {"especie": animal["especie"], "zona": {"x": z["x"], "y": z["y"]}},
               "alvo": {"id": animal["id"], "especie": animal["especie"], "sexo": sexo, "idade": idade, "potencial": pot,
                        "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))},
-              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}})
+              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": RAIO_TOCAIA_M}})
     m["aviso"] = (f"O Earl tem um serviço de tocaia: {nome_esp.lower()} {sexo} {idade}"
                   + (f", potencial {pot}%" if tipo != "predador" else "") + f", na {zona_txt}. Ponto com visão {vis}. "
                   "Veja nos contratos.")
@@ -1184,7 +1187,7 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
                        "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))}})
     if pl:
         m["tocaia"] = {"especie": info["especie"], "zona": {"x": pl["zona"]["x"], "y": pl["zona"]["y"]}}
-        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": RAIO_TOCAIA_M}
     m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
                   "Abata e empalhe. Veja nos contratos.")
     return m
