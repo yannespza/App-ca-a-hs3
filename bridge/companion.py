@@ -5457,7 +5457,7 @@ class Handler(BaseHTTPRequestHandler):
                 APP.emboscada_ativa = {"criada": time.time(), "nivel": APP.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
                                        "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
                                        "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
-                                       "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time()}
+                                       "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time(), "vem_de": pl.get("vem_de")}
                 APP.dados["emboscada"] = APP.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
                 APP.salvar_pendente = True
                 APP._emb_jogo_em = 0

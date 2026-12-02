@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zb",
+  "titulo": "Emboscada sabe de onde o bando vem",
+  "itens": [
+   "A emboscada calcula de onde o bando chega à zona: pelos animais da espécie que o jogo mostra perto (até 900 m) ou, sem eles, pela zona do mesmo bando onde ele costuma estar logo antes da hora (os horários que você viu ou o padrão de cada tipo de zona).",
+   "O ponto de espera nunca fica no caminho de chegada: fica de lado para ele, para você ver o bando chegando e ter tiro de lado. Evita também o lado oposto, onde o bando viria andando de frente para você.",
+   "Se o caminho do bando passar por onde o vento leva o seu cheiro, a janela avisa.",
+   "Na janela aparece \"Bando vem de\" e um passo novo dizendo para onde olhar. No mapa do app, uma linha vermelha com seta mostra de onde ele vem."
+  ]
+ },
+ {
   "id": "2026-12-02za",
   "titulo": "Compartilhar num lugar só (e pelo celular)",
   "itens": [

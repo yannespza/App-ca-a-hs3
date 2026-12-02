@@ -359,6 +359,7 @@ async function planejarEmboscada(tag, zx, zy) {
     <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
       ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? ` · ${esc(p.espera.estrutura)}` : ""}`],
       ["Visão da zona", p.espera.visao ? `${esc(p.espera.visao.texto)} <small>(estimada pelo mapa)</small>${p.espera.visao.altura ? ` · ${esc(p.espera.visao.altura)}` : ""}` : "–"],
+      ["Bando vem de", p.vem_de ? `lado ${esc(p.vem_de.rumo)} · ${esc(p.vem_de.texto)}${p.vem_de.fonte === "horario" ? " <small>(pelo horário)</small>" : ""}` : "não dá para saber (sem horários do bando)"],
       ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–")]].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
     <ol>${p.passos.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
     ${equipEmboscadaHtml(p.equipamento, tag)}
@@ -413,12 +414,21 @@ function desenharEmboscada(e) {
   // o que ficou para trás some: a linha começa em você, no ponto da rota mais perto de onde está (02/12)
   const eu = e.previa ? null : ((ultimoEstado || {}).estado || {}).pos;
   const rota = eu ? rotaDaqui(e.rota, eu) : e.rota;
-  const assin = JSON.stringify([e.espera, e.zona && e.zona.x, e.previa]);
+  const assin = JSON.stringify([e.espera, e.zona && e.zona.x, e.previa, e.vem_de && e.vem_de.x]);
   if (assin !== emboscadaAssin) {
     emboscadaAssin = assin;
     grupoEmboscada.clearLayers();
     emboscadaLinha = L.polyline(rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
     L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(`Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
+    if (e.vem_de) {        // de onde o bando chega: seta vermelha até a zona (02/12)
+      const a = L.latLng(toLL(e.vem_de)), b = L.latLng(toLL(e.zona));
+      L.polyline([a, b], { color: "#b8402a", weight: 3, dashArray: "2 7", opacity: 0.9 }).bindTooltip(`O bando vem daqui · ${esc(e.vem_de.texto || "")}`).addTo(grupoEmboscada);
+      const p1 = mapa.latLngToLayerPoint(a), p2 = mapa.latLngToLayerPoint(b);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+      const meio = L.latLng((a.lat * 0.35 + b.lat * 0.65), (a.lng * 0.35 + b.lng * 0.65));
+      L.marker(meio, { interactive: false, icon: L.divIcon({ className: "mov", html: `<div class="emb-seta" style="transform:rotate(${ang}deg)">➤</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(grupoEmboscada);
+      L.circleMarker(a, { radius: 6, color: "#b8402a", weight: 2, fillOpacity: 0.6 }).bindTooltip(`O bando vem daqui · ${esc(e.vem_de.texto || "")}`).addTo(grupoEmboscada);
+    }
     emboscadaAlvo = L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
       .bindTooltip("").addTo(grupoEmboscada);
     if (e.previa) mapa.fitBounds(L.latLngBounds(e.rota.map(toLL).concat([toLL(e.zona)])).pad(0.3));

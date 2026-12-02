@@ -600,6 +600,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     nivel, mundo = c.nivel(), c.mundo_cm()
     terr = rotas.terreno(nivel, mundo) if mundo else None
     alturas = c.alturas() if hasattr(c, "alturas") else {}
+    vem = _de_onde_vem(c, z, tag, todas, (h + falta) % 24)
     # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
     # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
     cands = []
@@ -631,6 +632,18 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             penal += 50
         if _cheiro_chega(p, z, vp):
             penal += 20
+        if vem:
+            # 02/12: de onde o bando vem. Nada de esperar no caminho dele (passaria por você antes da zona);
+            # de lado para o caminho é o melhor (vê chegar e tem tiro de lado); se o caminho cruza o seu cheiro, ruim
+            dc = _dist_segmento(p, vem, z)
+            if dc < 90:
+                penal += 40 * (1 - dc / 90) + 15
+            ang_g = _angulo_entre(p, z, vem)
+            penal += abs(math.cos(math.radians(ang_g))) * 6
+            if ang_g > 125:
+                penal += 6          # do outro lado da zona: o bando vem andando de frente para você
+            if _cruza_cheiro(p, vem, z, vp):
+                penal += 15
         if est:
             penal -= 5
         avaliados.append((penal, p, est, vis))
@@ -700,6 +713,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     ]
     if est:
         passos[1] = f"De lá, entre devagar até a {est.get('nome', 'estrutura').lower()} ({round(_dist(aprox, espera))} m), com o vento no rosto."
+    if vem:
+        passos.append(f"O bando deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))} da zona ({vem['texto']}): "
+                      f"fique de olho para o {_rumo_nome(_rumo_bussola(espera, vem))} e espere ele entrar na zona antes de atirar.")
     avisos = []
     if tiradas:
         avisos.append(f"{tiradas} zona(s) cansada(s) ficaram de fora (abates recentes).")
@@ -709,6 +725,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         avisos.append("Visão estimada ruim (muita mata entre o ponto e a zona). Se puder, chegue mais perto pelo mesmo lado.")
     if not z.get("descoberta"):
         avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
+    if vem and _cruza_cheiro(espera, vem, z, vp):
+        avisos.append(f"O bando deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))}, que é por onde o vento leva o seu cheiro: "
+                      "ele pode sentir você antes de chegar. Se puder, escolha outra zona ou espere o vento virar.")
     viz = min(((_dist(o, espera), o) for o in vizinhas), key=lambda t: t[0], default=None)
     if viz and viz[0] < 150:
         o = viz[1]
@@ -734,10 +753,71 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                        "visao": vis},
             "aproximacao": {"x": aprox["x"], "y": aprox["y"]},
             "rota": rota, "trilha_m": round(trilha_m),
+            "vem_de": ({"x": vem["x"], "y": vem["y"], "fonte": vem["fonte"], "rumo": _rumo_nome(_rumo_bussola(z, vem)),
+                        "dist": round(_dist(vem, z)), "texto": vem["texto"]} if vem else None),
             "metros": round(metros), "viagem_min_reais": round(metros / VEL_ANDAR / 60),
             "hora": h, "chegada": _hora_txt(chegada), "sair": "agora" if ja else _hora_txt(sair), "ja": ja,
             "vento_para": vp, "vento_rumo": _rumo_nome((vp + 90) % 360), "alcance": alcance,
             "passos": passos, "avisos": avisos}
+
+
+def _angulo_entre(p, z, o):
+    """Ângulo (graus, 0–180) em z entre a direção de p e a de o."""
+    a1 = math.atan2(p["y"] - z["y"], p["x"] - z["x"])
+    a2 = math.atan2(o["y"] - z["y"], o["x"] - z["x"])
+    return abs((math.degrees(a1 - a2) + 540) % 360 - 180)
+
+
+def _cruza_cheiro(p, o, z, vp):
+    """O caminho do bando (de o até z) passa por onde o vento leva o cheiro de quem está em p?"""
+    if vp is None:
+        return False
+    for k in range(0, 11):
+        q = {"x": o["x"] + (z["x"] - o["x"]) * k / 10, "y": o["y"] + (z["y"] - o["y"]) * k / 10}
+        if _cheiro_chega(p, q, vp, alcance=300):
+            return True
+    return False
+
+
+def _de_onde_vem(c, z, tag, todas, hora_chegada):
+    """02/12: de onde o bando chega à zona alvo. 1º) animais da espécie que o jogo mostra perto (até 900 m da zona):
+    o meio deles; 2º) a zona do mesmo bando (mesmo grupo do jogo) onde ele costuma estar logo antes da hora de
+    chegada (horários vistos por você ou o padrão do tipo de zona); empate: a mais perto. None se não der."""
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        vivos = []
+    perto = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)
+             and 60 < _dist(a, z) < 900]
+    if perto:
+        x = sum(a["x"] for a in perto) / len(perto)
+        y = sum(a["y"] for a in perto) / len(perto)
+        n = len(perto)
+        return {"x": x, "y": y, "fonte": "animais",
+                "texto": f"{n} {'animal' if n == 1 else 'animais'} da espécie a {round(_dist({'x': x, 'y': y}, z))} m da zona agora"}
+    g = z.get("grupo")
+    if g is None:
+        return None
+    irmas = [o for o in todas if o.get("grupo") == g and 30 < _dist(o, z) < 1500]   # longe demais não é "a parada de antes"
+    melhor = None
+    for o in irmas:
+        if o.get("tipo") == z.get("tipo") and not o.get("horas"):
+            continue        # outra zona do mesmo tipo, sem horário visto: no padrão teria a mesma hora da alvo
+        hs = o.get("horas_brutas") or o.get("horas") or HORARIO_PADRAO.get(o.get("tipo"), [])
+        hs = [x for x in hs if isinstance(x, (int, float))]
+        if not hs:
+            continue
+        antes = min(((hora_chegada - x) % 24 for x in hs if (hora_chegada - x) % 24 > 0), default=None)
+        if antes is None or antes > 8:
+            continue
+        chave = (round(antes), _dist(o, z))
+        if melhor is None or chave < melhor[0]:
+            melhor = (chave, o)
+    if not melhor:
+        return None
+    o = melhor[1]
+    nome = (NOME_ZONA_TIPO.get(o.get("tipo"), o.get("tipo")) or "outra zona").lower()
+    return {"x": o["x"], "y": o["y"], "fonte": "horario", "texto": f"da zona de {nome} do mesmo bando, a {round(_dist(o, z))} m"}
 
 
 def equipamento_emboscada(c, tag, dist_tiro):
@@ -804,6 +884,7 @@ def atualizar_emboscada(c):
     e["calc_em"] = time.time()
     if not pl.get("ok"):
         return False
+    e.update(vem_de=pl.get("vem_de"))
     e.update(rota=pl["rota"], sair=pl["sair"], chegada=pl["chegada"], origem=pl["origem"], vento_para=pl["vento_para"],
              metros=pl["metros"], passos=pl["passos"])
     return True
