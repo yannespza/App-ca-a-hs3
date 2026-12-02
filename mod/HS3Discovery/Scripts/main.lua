@@ -789,16 +789,64 @@ local function exportCalibres()
     end
 end
 
+-- 02/12 (sonda_destino, 19h50): o que cada bicho está fazendo e para onde está andando (só leitura).
+-- AnimalBehaviourComp.BehaviourStateValue + nome amigável do enum (Eating, Walking, EatWalking, Sniffing...),
+-- bIsAlerted e o destino do trecho que ele está andando (AIController:GetPathFollowingComponent():GetPathDestination()).
+-- O bando anda em trechos de 25–150 m que apontam para a zona; o último termina dentro dela.
+-- Só bichos médios e grandes (sem aves, coelhos e roedores) a até 800 m de você.
+local nomeEstado = {}          -- "enum|valor" -> nome amigável (não muda: guarda)
+local function comportamento(a)
+    local r = {}
+    pcall(function()
+        local b = a.AnimalBehaviourComp
+        local v = b.BehaviourStateValue
+        r.alerta = b.bIsAlerted and true or false
+        local en = b.BehaviourStateEnum
+        local chave = tostring(en:GetFName():ToString()) .. "|" .. tostring(v)
+        local nome = nomeEstado[chave]
+        if nome == nil then
+            nome = false
+            pcall(function()
+                local lib = StaticFindObject("/Script/Engine.Default__KismetNodeHelperLibrary")
+                local n = lib:GetEnumeratorUserFriendlyName(en, v)
+                nome = type(n) == "string" and n or n:ToString()
+            end)
+            nomeEstado[chave] = nome
+        end
+        r.comp = nome or tostring(v)
+        if b.PathFollowingStatus == 3 then          -- 3 = andando um caminho
+            local ctl = a:GetController()
+            if valid(ctl) then
+                local pf = ctl:GetPathFollowingComponent()
+                if valid(pf) then
+                    local d = pf:GetPathDestination()
+                    if d and (d.X ~= 0 or d.Y ~= 0) then r.dx, r.dy = d.X, d.Y end
+                end
+            end
+        end
+    end)
+    return r
+end
+local PEQUENO = { "Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel" }
 local function writeAnimals()
     local lista = {}
+    local eu
+    pcall(function() eu = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation() end)
     for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
         pcall(function()
             local loc = a:K2_GetActorLocation()
             local rot = a:K2_GetActorRotation()
             local esp
             pcall(function() esp = a.SpeciesTag.TagName:ToString() end)
-            lista[#lista + 1] = { id = a.EcoSimCreatureId, classe = a:GetClass():GetFName():ToString(), especie = esp,
+            local item = { id = a.EcoSimCreatureId, classe = a:GetClass():GetFName():ToString(), especie = esp,
                 x = loc.X, y = loc.Y, z = loc.Z, yaw = rot.Yaw }
+            local pequeno = false
+            for _, k in ipairs(PEQUENO) do if esp and esp:find(k) then pequeno = true end end
+            if not pequeno and eu and ((loc.X - eu.X) ^ 2 + (loc.Y - eu.Y) ^ 2) <= 80000 ^ 2 then
+                local c = comportamento(a)
+                item.comp, item.alerta, item.dx, item.dy = c.comp, c.alerta, c.dx, c.dy
+            end
+            lista[#lista + 1] = item
         end)
     end
     writeFile(DIR .. "animais.json", jsonEncode({ ts = os.time(), animais = lista }))

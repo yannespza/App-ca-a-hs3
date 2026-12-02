@@ -433,8 +433,16 @@ def t_campanha_confianca(c, mod, painel, **_):
     c.dados["campanha_ultima"] = 0
     c._camp_olhou = 0
     c.campanha_earl()
+    falas = []
+    c.avisar = lambda *a, **k: falas.append(k.get("falar", True))
+    c.dados["missoes"] = _servicos(3)
+    c.dados["campanha_ultima"] = 0
+    c._camp_olhou = 0
+    c.campanha_earl()
+    c.avisar = lambda *a, **k: None
     camp = [m for m in c.dados["missoes"] if m.get("campanha_earl")]
     assert len(camp) == 1 and camp[0]["alvo"]["id"] == 500, camp
+    assert falas == [False], f"oferta de campanha não pode falar (só o veterano troféu): {falas}"
 
 
 @regra("Campanha: rastro → estudo (horários 3 h separados) → tocaia → troféu; paga no fim")
@@ -560,6 +568,87 @@ def t_janela_acabando(c, mod, painel, **_):
     if isinstance(sair_h, (int, float)):
         h_cheg = float(str(pl["chegada"]).replace("h", ".")[:5]) if isinstance(pl.get("chegada"), str) else None
         assert h_cheg is None or ((h_cheg - sair_h) % 24) * painel.HORA_JOGO_S / 60 < 40, (sair_h, pl["chegada"])
+
+
+# ------------------------------------------------------------------ 02/12 20h: destino lido do jogo
+def _bicho(id_, pos, dest=None, comp="Walking", alerta=False, esp=ESP):
+    a = {"id": id_, "especie": esp, "x": pos["x"], "y": pos["y"], "comp": comp, "alerta": alerta}
+    if dest:
+        a["dx"], a["dy"] = dest["x"], dest["y"]
+    return a
+
+
+def _rumo(de, para, m):
+    d = math.hypot(para["x"] - de["x"], para["y"] - de["y"])
+    return {"x": de["x"] + (para["x"] - de["x"]) / d * m * 100, "y": de["y"] + (para["y"] - de["y"]) / d * m * 100}
+
+
+@regra("Destino lido do jogo: trechos apontando para a zona = indo para ela; parado ou em alerta não conta; sem trilha de rumo")
+def t_destino_do_jogo(c, mod, painel, **_):
+    longe = _rumo(Z_COMER, {"x": Z_COMER["x"] + 40000, "y": Z_COMER["y"] - 30000}, 420)     # 420 m da comida
+    for k in range(2):                                   # dois trechos seguidos para a comida (~80 m cada)
+        a = _bicho(51, longe, _rumo(longe, Z_COMER, 80))
+        cenario(c, mod, animais=[a]) if k == 0 else (escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]}), None)
+        painel.rastrear_animais(c)
+        c._trilhas_animais["51"]["pernas"][-1] = (time.time() - (30 if k == 0 else 0),) + tuple(c._trilhas_animais["51"]["pernas"][-1][1:])
+    zi = painel.indo_para(c, 51, ESP)
+    assert zi is not None and dist(zi, Z_COMER) < 5, f"não viu o bicho indo para a comida: {zi}"
+    ac = painel.a_caminho(c, zona(Z_COMER, tipo="Eating"), ESP)
+    assert ac and ac["fonte"] == "jogo" and abs(ac["dist"] - 420) < 15, ac
+    assert painel.a_caminho(c, zona(Z_BEBER), ESP) is None, "contou a bebida (o trecho aponta para a comida)"
+    # em alerta: não conta
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(51, longe, _rumo(longe, Z_COMER, 80), alerta=True)]})
+    painel.rastrear_animais(c)
+    assert painel.indo_para(c, 51, ESP) is None, "bicho em alerta contou como indo para a zona"
+    # comendo parado (sem destino) e sem pernas recentes: não está indo, e a trilha de rumo não é usada
+    c.__dict__.pop("_trilhas_animais", None)
+    cenario(c, mod, animais=[_bicho(52, longe, None, comp="Eating")])
+    fim = andando(c, 52, longe, Z_COMER, 1.0)
+    c._trilhas_animais["52"]["comp"] = "Eating"
+    assert painel.a_caminho(c, zona(Z_COMER, tipo="Eating"), ESP) is None, "usou o rumo da trilha com o jogo dizendo que ele está parado"
+
+
+@regra("Tempo a pé: correndo até 200 m do ponto e agachado no fim; a corrida medida nos seus passos")
+def t_tempo_correndo(c, mod, painel, **_):
+    c.dados.pop("vel_correr", None)
+    s1000 = painel.segundos_a_pe(c, 1000)
+    assert abs(s1000 - (800 / painel.VEL_CORRER_PADRAO + 200 / painel.VEL_ANDAR)) < 0.5, s1000
+    assert painel.segundos_a_pe(c, 150) == 150 / painel.VEL_ANDAR
+    # medir: 3 leituras correndo a 6 m/s
+    t0 = time.time()
+    for k in range(4):
+        c.estado = {"pos": {"x": P["x"] + k * 1800, "y": P["y"], "z": P["z"]}, "ts": t0 + k * 3, "chao": True}
+        painel.medir_meu_passo(c)
+    assert painel.vel_correr(c) > painel.VEL_CORRER_PADRAO + 0.5, c.dados.get("vel_correr")
+    # carro (20 m/s) não conta
+    v = painel.vel_correr(c)
+    c.estado = {"pos": {"x": P["x"] + 9000, "y": P["y"], "z": P["z"]}, "ts": t0 + 12 + 3, "chao": True}
+    c._passo_ant = (t0 + 12, P["x"] + 3000, P["y"])
+    painel.medir_meu_passo(c)
+    assert painel.vel_correr(c) == v
+    c.dados.pop("vel_correr", None)
+
+
+@regra("Rota e ponto de espera longe do caminho de um bicho até a zona (nunca cruzar)")
+def t_nao_cruzar_caminho(c, mod, painel, **_):
+    # um bicho vindo do lado de onde você está, andando para a bebida: o caminho dele fica entre você e a zona
+    eu = {"x": Z_BEBER["x"] + 60000, "y": Z_BEBER["y"] + 2000, "z": P["z"]}
+    bicho = {"x": Z_BEBER["x"] + 35000, "y": Z_BEBER["y"] + 30000}
+    a = _bicho(61, bicho, _rumo(bicho, Z_BEBER, 90))
+    cenario(c, mod, pos=eu, vento=180.0, animais=[a])
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["61"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])       # o mesmo trecho visto há 30 s: confirmado
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+    painel.rastrear_animais(c)
+    tr = painel.trajetos_bichos(c, eu)
+    assert tr, "não montou o caminho do bicho"
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    assert pl.get("ok"), pl
+    dt_esp = min(painel._dist_segmento(pl["espera"], b, z) for b, z, _ in tr)
+    assert dt_esp >= 60, f"ponto de espera em cima do caminho do bicho ({dt_esp:.0f} m)"
+    assert pl["cruza"] is False or any("caminho de um bicho" in x for x in pl["avisos"]), pl.get("cruza_caminho_m")
+    assert pl.get("cruza_caminho_m") is None or pl["cruza_caminho_m"] >= 60 or pl["cruza"], pl.get("cruza_caminho_m")
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

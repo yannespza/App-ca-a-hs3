@@ -353,10 +353,14 @@ async function abrirEmboscada() {
       <details class="emb-det"><summary>Todas as espécies</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
       <div id="emb-plano"></div></div>`);
   carregarOpcoesTocaia();
+  // 02/12: aberta pelo "Ver tocaia" de uma missão: mostra o plano dela (prévia, antes de aceitar)
+  if (embAbrirCom) { const q = embAbrirCom; embAbrirCom = null; planejarEmboscada(q.tag, q.x, q.y, false); return; }
   // com uma tocaia em uso, a janela já abre nela (02/12: não ficava claro qual era a da vez)
   const ativa = (ultimoEstado || {}).emboscada;
   if (ativa && ativa.especie) planejarEmboscada(ativa.especie, null, null, true);
 }
+let embAbrirCom = null;
+function verTocaiaMissao(tag, x, y) { embAbrirCom = { tag, x, y }; abrirEmboscada(); }
 // 02/12: missões de tocaia do Earl dentro da janela da Tocaia (aceitar e ver o plano sem ir aos contratos)
 function missoesTocaiaHtml() {
   const d = ultimoEstado || {};
@@ -368,8 +372,9 @@ function missoesTocaiaHtml() {
     const t = m.tocaia;
     const ver = t ? `<button class="btn-papel" onclick="planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
     const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;
+    const indo = m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : "";
     return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
-      ${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
+      ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
   }).join("")}</div>`;
 }
 async function aceitarMissaoTocaia(id) {
@@ -463,12 +468,14 @@ function cartaoEmboscada(p, tag) {
   const quadro = (rot, val, sub2) => `<div class="emb-q"><span>${rot}</span><b>${val}</b>${sub2 ? `<small>${sub2}</small>` : ""}</div>`;
   const alts = (p.alternativas || []).map(a => `<button class="btn-papel" onclick="planejarEmboscada('${esc(tag)}', ${a.x}, ${a.y})">${esc(a.tipo_nome)} · ${esc(a.aberta)} · ${metros(a.dist)}${a.faixas && a.faixas.length ? ` · ${esc(a.faixas[0])}` : ""}</button>`).join("");
   const det = [["Chegar até", p.chegada], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? " · " + esc(p.espera.estrutura) : ""}`],
-    ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
+    ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais (correndo e agachado nos últimos 200 m)${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
     ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–") + (p.zona.horas_fonte ? ` <small>(${esc(p.zona.horas_fonte)})</small>` : "")],
     ...(p.zona.historico ? [["Suas tocaias aqui", `${p.zona.historico.veio} de ${p.zona.historico.total} com o bando`]] : [])].map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
     <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar tocaia</button>` : ""}</div>
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>
+    ${p.indo ? `<p class="toc-indo">🐾 ${esc(p.indo.texto)}</p>` : ""}
+    ${p.cruza ? `<p class="toc-cruza">⚠ A rota passa a ${p.cruza_caminho_m} m do caminho de um bicho até a zona: pode espantar.</p>` : ""}
     ${p.medindo ? `<p class="toc-medindo">Medindo no jogo o relevo e a visão do ponto… o plano se ajusta sozinho em alguns segundos.</p>` : ""}
     <div class="emb-quadros">
       ${vr ? quadro("Sair", vr.ja ? "agora" : esc(vr.sair), `com viagem rápida · a pé: ${p.ja ? "agora" : esc(p.sair)}`)

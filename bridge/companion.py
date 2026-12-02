@@ -1925,25 +1925,34 @@ class Companion:
             zs = [z for z in self.zonas() if z.get("especie") == esp]
             if not zs:
                 continue
-            # 02/12 (regra da tocaia): a zona para onde ele está indo (a 200 m+) é a melhor; senão a mais perto dele
-            indo = []
-            for zz in zs:
-                dzz = math.hypot(zz["x"] - a["x"], zz["y"] - a["y"]) / 100
-                mv = painel._movimento(self, a["id"], zz)
-                if 200 <= dzz <= 900 and mv and mv[1] >= 0.3:
-                    indo.append((dzz / mv[1], zz))
-            if indo:
-                z = min(indo, key=lambda t: t[0])[1]
+            # 02/12 (usuário): o jogo diz para onde o bicho anda (trechos até a zona). A missão só sai com ele INDO
+            # para uma zona, a 150 m ou mais dela; o aviso diz a distância. Sem a leitura do jogo (mod antigo), o rumo.
+            z, dzz = None, None
+            if painel.tem_leitura_destino(self, a["id"]):
+                zi = painel.indo_para(self, a["id"], esp)
+                if zi is not None:
+                    dzz = math.hypot(zi["x"] - a["x"], zi["y"] - a["y"]) / 100
+                    if 150 <= dzz <= 900:
+                        z = zi
             else:
-                z = min(zs, key=lambda z: math.hypot(z["x"] - a["x"], z["y"] - a["y"]))
-                if math.hypot(z["x"] - a["x"], z["y"] - a["y"]) / 100 > 300:
-                    continue                               # longe de qualquer zona dele: sem tocaia que faça sentido
+                indo = []
+                for zz in zs:
+                    d_ = math.hypot(zz["x"] - a["x"], zz["y"] - a["y"]) / 100
+                    mv = painel._movimento(self, a["id"], zz)
+                    if 200 <= d_ <= 900 and mv and mv[1] >= 0.3:
+                        indo.append((d_ / mv[1], zz, d_))
+                if indo:
+                    _, z, dzz = min(indo, key=lambda t: t[0])
+            if z is None:
+                continue                                   # não está indo para nenhuma zona: sem missão
             pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
             if pl.get("ok") and pl.get("medindo"):
                 self._toc_earl_olhou = agora - 30          # o mod está medindo relevo/visão: tenta de novo em ~15 s
                 return
             if not pl.get("ok") or (pl["espera"].get("visao") or {}).get("nota", 0) < 0.55:
                 continue                                   # regra da tocaia: só ponto com boa visão
+            if pl.get("cruza"):
+                continue                                   # 02/12: a rota cruzaria o caminho de um bicho: espantaria
             m = missoes.tocaia_earl(tipo, info, a, pl, nome_especie(esp) or esp, chave, fx,
                                     populacao.classe(info["idade_dias"], esp, maiores.get(esp)), self.dados.get("dia_jogo", 0))
             m["reserva"] = r
@@ -1951,10 +1960,16 @@ class Companion:
             if conf["mult"] > 1:                       # 02/12: quanto mais o Earl confia, melhor ele paga
                 m["creditos"] = round(m["creditos"] * conf["mult"] / 10) * 10
                 m["bonus_confianca"] = conf["nome"]
+            m["indo"] = {"dist": round(dzz), "zona": (z.get("tipo_nome") or "").lower()}
+            al_ = m.get("alvo") or {}
+            quem = " ".join(x for x in ((nome_especie(esp) or esp).lower(), al_.get("sexo"), al_.get("idade")) if x)
+            m["aviso"] = (f"O Earl tem uma tocaia: {quem} a {round(dzz)} m da zona de "
+                          f"{(z.get('tipo_nome') or '').lower()} e indo para ela. Veja o plano antes de aceitar.")
             d["missoes"].append(m)
             d["tocaia_earl_ultima"] = agora
             self.salvar_pendente = True
-            self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha")
+            # 02/12 (usuário): oferta de tocaia comum sem voz nem som; ele lê o plano e decide
+            self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha", falar=False)
             return
 
     def corrigir_missoes_tocaia(self):
@@ -2339,7 +2354,7 @@ class Companion:
         d["missoes"].append(m)
         d["campanha_ultima"] = agora
         self.salvar_pendente = True
-        self.avisar(m["aviso"], titulo="Campanha do Earl", sub=nome_especie(a["especie"]), icone="trilha")
+        self.avisar(m["aviso"], titulo="Campanha do Earl", sub=nome_especie(a["especie"]), icone="trilha", falar=False)
 
     def dia_jogo_passou(self, m):
         return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
@@ -3542,9 +3557,10 @@ class Companion:
         return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
 
     # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
-    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None):
-        """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo."""
-        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": True}
+    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=True):
+        """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo. falar=False: só o texto, sem voz
+        nem som (02/12, usuário: oferta de tocaia comum ele lê e decide; voz só para o veterano troféu)."""
+        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
         self._aviso_card_em = time.time()
         if titulo and self.situacoes_ligadas():
             try:
@@ -5573,6 +5589,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.rastrear_animais(self)
                 except Exception as e:
                     print("rastrear animais:", e)
+                try:      # 02/12: a sua velocidade de corrida (tempo até a tocaia)
+                    painel.medir_meu_passo(self)
+                except Exception as e:
+                    print("medir passo:", e)
                 try:      # 02/12 (em teste): card do alvo da missão no jogo, sem voz
                     if self.cfg.get("card_alvo_missao", True) is not False and self.situacoes_ligadas():
                         r = painel.card_alvo(self)

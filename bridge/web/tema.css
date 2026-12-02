@@ -652,3 +652,7 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .camp-passo.pulou { opacity: .8; text-decoration: line-through; }
 .camp-notas { font-size: 12px; }
 .toc-conf { margin: 0 0 6px; }
+
+/* 02/12: bicho indo para a zona (lido do jogo) e rota que cruza o caminho dele */
+.toc-indo { margin: 4px 0; font-size: 13px; color: var(--musgo, #657e44); }
+.toc-cruza { margin: 4px 0; font-size: 13px; color: var(--sangue, #a64430); }

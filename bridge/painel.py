@@ -540,6 +540,44 @@ def _falta(z, h):
 # ------------------------------------------------------------------ 93, 95: tocaia
 ALCANCE_ARMA = {"Rifle": 120, "Arma curta": 50, "Espingarda": 30, "Arco": 30, "Besta": 35, "Arma": 100}
 VEL_ANDAR = 1.2           # m/s agachado e com cuidado
+# 02/12 (usuário): "vou sempre CORRENDO até perto da zona; só agacho a uns 200 m". Tempo a pé = correndo até 200 m
+# do ponto + agachado nos últimos 200 m. A velocidade de corrida é medida nos seus próprios passos no jogo.
+VEL_CORRER_PADRAO = 4.5   # m/s (até o app medir a sua)
+AGACHADO_M = 200
+
+
+def vel_correr(c):
+    v = ((getattr(c, "dados", None) or {}).get("vel_correr") or {}).get("v")
+    return v if isinstance(v, (int, float)) and 2.5 <= v <= 9 else VEL_CORRER_PADRAO
+
+
+def segundos_a_pe(c, metros):
+    """Segundos reais para andar `metros`: correndo até faltar 200 m, agachado no fim."""
+    m = max(0.0, metros)
+    return max(0.0, m - AGACHADO_M) / vel_correr(c) + min(m, AGACHADO_M) / VEL_ANDAR
+
+
+def horas_a_pe(c, metros):
+    return segundos_a_pe(c, metros) / HORA_JOGO_S
+
+
+def medir_meu_passo(c):
+    """Mede a sua velocidade de corrida pelas posições do jogo (a pé, no chão, entre 2,5 e 9 m/s; carro passa disso)."""
+    st = c.estado or {}
+    p, ts = st.get("pos"), st.get("ts")
+    if not isinstance(p, dict) or not isinstance(ts, (int, float)) or not st.get("chao"):
+        c.__dict__.pop("_passo_ant", None)
+        return
+    ant = getattr(c, "_passo_ant", None)
+    c._passo_ant = (ts, p["x"], p["y"])
+    if not ant or ts - ant[0] < 2 or ts - ant[0] > 6:
+        return
+    v = math.hypot(p["x"] - ant[1], p["y"] - ant[2]) / 100 / (ts - ant[0])
+    if 2.5 <= v <= 9:
+        vc = c.dados.setdefault("vel_correr", {"v": VEL_CORRER_PADRAO, "n": 0})
+        vc["n"] = vc.get("n", 0) + 1
+        a = 0.2 if vc["n"] > 5 else 0.5
+        vc["v"] = round(vc["v"] * (1 - a) + v * a, 2)
 HORA_JOGO_S = 900         # 1 hora do jogo = 15 min reais
 
 
@@ -705,7 +743,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     opcoes = []
     pv = pontos_viagem(c, todas)                                   # 02/12: viagem rápida conta no tempo até a zona
     for z in livres:
-        viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S       # horas do jogo andando até lá
+        viagem = horas_a_pe(c, _dist(pos, z) * 1.15)                 # horas do jogo correndo/agachado até lá
         vr_z = viagem_rapida_para(c, z, z, pos, vp, pv)
         if vr_z and vr_z["viagem_h"] < viagem:
             viagem = vr_z["viagem_h"]
@@ -753,7 +791,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     if not melhor and fz:
         z = livres[0]
         vr_z = viagem_rapida_para(c, z, z, pos, vp, pv)
-        vg = min(_dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S, vr_z["viagem_h"] if vr_z else 99)
+        vg = min(horas_a_pe(c, _dist(pos, z) * 1.15), vr_z["viagem_h"] if vr_z else 99)
         melhor = (0, z, vg + 0.25 + (_falta(z, (h + vg + 0.25) % 24) or 0))
     if not melhor:
         return {"ok": False, "erro": "Nenhuma zona dessa espécie fica ativa a tempo (nas próximas 8 horas do jogo)."}
@@ -763,6 +801,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
 
     rel = c.relevo_obj() if hasattr(c, "relevo_obj") else None
     pedir_vis = []
+    trajetos = trajetos_bichos(c, pos)          # 02/12: caminhos dos bichos até as zonas (não cruzar)
+
+    def perto_trajeto(pt):
+        return min((_dist_segmento(pt, b, zz) for b, zz, _ in trajetos), default=1e9)
 
     def ponto_de_espera(z, falta):
         vem = _de_onde_vem(c, z, tag, todas, (h + falta) % 24)
@@ -800,6 +842,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                 elif do < 200:
                     penal += 6 * (1 - (do - 120) / 80)
             penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
+            dt = perto_trajeto(p)
+            if dt < 100:                      # 02/12: esperar em cima do caminho de um bicho espanta ele
+                penal += 40 * (1 - dt / 100) + 10
             if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
                 penal += 50
             if _cheiro_chega(p, z, vp):
@@ -871,6 +916,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             db = _dist(b, pt)
             if db < 150:
                 v += 10 * (1 - db / 150) + 2
+        if trajetos:                        # 02/12 (regra do usuário): nunca cruzar o caminho de um bicho até a zona
+            dt = perto_trajeto(pt)
+            if dt < 150:
+                v += 60 * (1 - dt / 150) + 15
         if rel is not None:                 # 02/12: relevo medido no jogo (encosta forte e paredão)
             v += rotas.custo_declive(rel.declive(x, y))
         return v
@@ -882,6 +931,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             db = _dist(b, {"x": x, "y": y})
             if db < 100:
                 v += 8 * (1 - db / 100)
+        if trajetos:
+            dt = perto_trajeto({"x": x, "y": y})
+            if dt < 90:
+                v += 40 * (1 - dt / 90) + 10
         if rel is not None:
             v += rotas.custo_declive(rel.declive(x, y))
         return v
@@ -925,8 +978,18 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     fim_pts = (fim or {}).get("pontos") or [[aprox["x"], aprox["y"]], [espera["x"], espera["y"]]]
     rota = [{"x": p_[0], "y": p_[1]} for p_ in pontos] + [{"x": p_[0], "y": p_[1]} for p_ in fim_pts[1:]]
     metros = sum(_dist(rota[k], rota[k + 1]) for k in range(len(rota) - 1))
+    # 02/12: a rota (inteira, menos os últimos metros junto do ponto) passa a menos de 60 m do caminho de um bicho?
+    cruza_m = None
+    if trajetos and len(rota) >= 2:
+        amostra = []
+        for k in range(len(rota) - 1):
+            a_, b_ = rota[k], rota[k + 1]
+            n_ = max(1, int(_dist(a_, b_) // 20))
+            amostra += [{"x": a_["x"] + (b_["x"] - a_["x"]) * t / n_, "y": a_["y"] + (b_["y"] - a_["y"]) * t / n_} for t in range(n_)]
+        amostra = [q for q in amostra if _dist(q, espera) > 40]
+        cruza_m = min((perto_trajeto(q) for q in amostra), default=None)
     pen_rota = pen_aprox + sum(1 for k in range(0, len(rota), max(1, len(rota) // 20)) if extra(rota[k]["x"], rota[k]["y"]) >= 8)
-    viagem_h = metros / VEL_ANDAR / HORA_JOGO_S
+    viagem_h = horas_a_pe(c, metros)
     chegada = (h + falta) % 24
     sair = (chegada - viagem_h - 0.25) % 24
     # 02/12 (usuário: chegou e o app mandou esperar 223 min): "sair já" só quando a hora de sair já chegou. A regra
@@ -973,6 +1036,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         avisos.append("Visão estimada ruim (muita mata entre o ponto e a zona). Se puder, chegue mais perto pelo mesmo lado.")
     if not z.get("descoberta"):
         avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
+    if cruza_m is not None and cruza_m < 80:
+        avisos.append(f"Atenção: não há rota que fique longe do caminho de um bicho até a zona (passa a {round(cruza_m)} m). "
+                      "Se puder, espere ele passar.")
     boas = [e for e in estruturas if 40 <= _dist(e, z) <= max(250, alcance * 1.8) and _dist(e, espera) > 15
             and not _cheiro_chega(e, z, vp, alcance=max(350, _dist(e, z) + 50)) and all(_dist(o, e) >= 60 for o in vizinhas)]
     if boas:
@@ -1011,7 +1077,11 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             "rota": rota, "trilha_m": round(trilha_m),
             "vem_de": ({"x": vem["x"], "y": vem["y"], "fonte": vem["fonte"], "rumo": _rumo_nome(_rumo_bussola(z, vem)),
                         "dist": round(_dist(vem, z)), "texto": vem["texto"]} if vem else None),
-            "metros": round(metros), "viagem_min_reais": round(metros / VEL_ANDAR / 60),
+            "cruza_caminho_m": round(cruza_m) if cruza_m is not None and cruza_m < 1e8 else None,
+            "cruza": bool(cruza_m is not None and cruza_m < 80),
+            "indo": _indo_txt(c, z, tag),
+            "vel_correr": vel_correr(c),
+            "metros": round(metros), "viagem_min_reais": round(segundos_a_pe(c, metros) / 60),
             "hora": h, "chegada": _hora_txt(chegada), "sair": "agora" if ja else _hora_txt(sair), "ja": ja,
             "sair_h": round(sair, 2), "viagem_rapida": rv, "medindo": medindo,
             "sair_usar": rv["sair"] if rv else ("agora" if ja else _hora_txt(sair)),
@@ -1041,6 +1111,17 @@ def rastrear_animais(c):
         lst["visto"] = agora
         lst["pts"].append((agora, a["x"], a["y"]))
         lst["pts"] = [q for q in lst["pts"] if agora - q[0] <= TRILHA_S]
+        # 02/12: o que ele está fazendo e o trecho que está andando (o mod lê do jogo; sem isso, só a trilha)
+        if "comp" in a:
+            lst["comp"], lst["alerta"] = a.get("comp"), bool(a.get("alerta"))
+            if isinstance(a.get("dx"), (int, float)):
+                z = _zona_do_trecho(c, a)
+                if z is not None:
+                    pernas = lst.setdefault("pernas", [])
+                    chave = (round(z["x"]), round(z["y"]))
+                    if not pernas or pernas[-1][1] != chave or agora - pernas[-1][0] > 20:
+                        pernas.append((agora, chave, _dist({"x": a["dx"], "y": a["dy"]}, z)))
+                    lst["pernas"] = [q for q in pernas if agora - q[0] <= 240][-6:]
     # 02/12: último lugar onde o jogo mostrou cada animal (para achar o veterano da missão urgente depois)
     try:
         nv = c.nivel()
@@ -1054,6 +1135,92 @@ def rastrear_animais(c):
         pass
     for k in [k for k, v in tr.items() if agora - v.get("visto", 0) > 120]:
         tr.pop(k, None)
+
+
+def _zona_do_trecho(c, a):
+    """02/12 (sonda no jogo): o trecho que o bicho está andando (destino dx, dy) aponta para qual zona da espécie?
+    O bando anda em trechos de 25–150 m; o último termina dentro da zona. Vale a zona da espécie a até 1 km que o
+    trecho aproxima mais na direção dela (rumo até ~35°), ou a zona onde o trecho termina (até 60 m)."""
+    dest = {"x": a["dx"], "y": a["dy"]}
+    passo = _dist(a, dest)
+    melhor, nota_m = None, None
+    for z in c.zonas():
+        if not _mesma(z.get("especie"), a.get("especie")):
+            continue
+        dz = _dist(a, z)
+        if dz > 1000:
+            continue
+        fim = _dist(dest, z)
+        if fim <= 60 and dz > 30:
+            nota = 2.0 - fim / 100                 # o trecho termina na zona
+        else:
+            if passo < 8 or dz < 60:
+                continue
+            qx, qy, vx, vy = z["x"] - a["x"], z["y"] - a["y"], dest["x"] - a["x"], dest["y"] - a["y"]
+            cos = (qx * vx + qy * vy) / (math.hypot(qx, qy) * math.hypot(vx, vy) or 1)
+            if cos < 0.82 or dz - fim < passo * 0.6:
+                continue
+            nota = cos - dz / 5000
+        if nota_m is None or nota > nota_m:
+            melhor, nota_m = z, nota
+    return melhor
+
+
+def indo_para(c, id_, especie=None):
+    """Zona para onde o bicho está indo pelos trechos lidos do jogo: o último trecho termina nela, ou os 2 últimos
+    apontam para ela. Bicho em alerta não conta. Devolve a zona (dict) ou None."""
+    v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(id_))
+    if not v or v.get("alerta"):
+        return None
+    pernas = [q for q in v.get("pernas") or [] if time.time() - q[0] <= 120]
+    if not pernas:
+        return None
+    alvo = None
+    if pernas[-1][2] <= 60:
+        alvo = pernas[-1][1]
+    elif len(pernas) >= 2 and pernas[-1][1] == pernas[-2][1]:
+        alvo = pernas[-1][1]
+    if alvo is None:
+        return None
+    return next((z for z in c.zonas() if (round(z["x"]), round(z["y"])) == alvo
+                 and (especie is None or _mesma(z.get("especie"), especie))), None)
+
+
+def trajetos_bichos(c, perto, raio_m=1500):
+    """02/12 (regra do usuário): o caminho de cada bicho que o jogo mostra indo para uma zona (dele até a zona).
+    O seu caminho nunca cruza nem passa perto: espantado, ele demora muito mais para voltar a seguir.
+    Lista de (ponto do bicho, zona, id)."""
+    out = []
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return out
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)) or "comp" not in a or _dist(a, perto) > raio_m:
+            continue
+        zi = indo_para(c, a.get("id"))
+        if zi is not None:
+            out.append(({"x": a["x"], "y": a["y"]}, zi, a.get("id")))
+    return out
+
+
+def _indo_txt(c, z, tag):
+    """O bicho que o jogo mostra indo para esta zona: {"dist","min_reais","fonte","texto"} ou None."""
+    try:
+        ac = a_caminho(c, z, tag, min_m=60, max_m=1000)
+    except Exception:
+        return None
+    if not ac:
+        return None
+    nome = (nome_especie(tag) or "O animal")
+    return {"dist": ac["dist"], "min_reais": max(1, round(ac["eta_s"] / 60)), "fonte": ac.get("fonte"),
+            "texto": f"{nome} a {ac['dist']} m da zona e indo para ela (chega em ~{max(1, round(ac['eta_s'] / 60))} min)"
+                     + ("" if ac.get("fonte") == "jogo" else ", pelo rumo")}
+
+
+def tem_leitura_destino(c, id_):
+    v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(id_))
+    return bool(v and "comp" in v)
 
 
 def _movimento(c, id_, alvo):
@@ -1104,6 +1271,18 @@ def a_caminho(c, z, tag, min_m=200, max_m=900):
         d = _dist(a, z)
         if d < min_m or d > max_m:
             continue
+        if tem_leitura_destino(c, a.get("id")):
+            # 02/12: o jogo diz para onde ele anda (trechos até a zona): só conta se for ESTA zona
+            zi = indo_para(c, a.get("id"), tag)
+            if zi is None or _dist(zi, z) > 5:
+                continue
+            mv = _movimento(c, a.get("id"), z)
+            vel = mv[1] if mv and mv[1] >= 0.3 else 0.6      # o bando come andando e para: ~0,6 m/s de média
+            eta = d / vel
+            if melhor is None or eta < melhor["eta_s"]:
+                melhor = {"id": a.get("id"), "dist": round(d), "vel": round(vel, 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S,
+                          "fonte": "jogo", "x": a["x"], "y": a["y"]}
+            continue
         mv = _movimento(c, a.get("id"), z)
         if not mv or mv[1] < 0.3:
             continue
@@ -1127,7 +1306,8 @@ def a_caminho(c, z, tag, min_m=200, max_m=900):
                 continue
         eta = d / max(mv[1], 0.3)
         if melhor is None or eta < melhor["eta_s"]:
-            melhor = {"id": a.get("id"), "dist": round(d), "vel": round(mv[1], 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S}
+            melhor = {"id": a.get("id"), "dist": round(d), "vel": round(mv[1], 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S,
+                      "fonte": "trilha", "x": a["x"], "y": a["y"]}
     return melhor
 
 
@@ -1168,8 +1348,8 @@ def viagem_rapida_para(c, alvo, zona, pos, vp=None, pontos=None):
         if melhor is None or m < melhor["metros"]:
             melhor = {**p, "metros": round(m)}
     if melhor:
-        melhor["viagem_h"] = melhor["metros"] / VEL_ANDAR / HORA_JOGO_S + 0.02     # + o mapa carregar
-        melhor["min_reais"] = max(1, round(melhor["metros"] / VEL_ANDAR / 60))
+        melhor["viagem_h"] = horas_a_pe(c, melhor["metros"]) + 0.02     # + o mapa carregar
+        melhor["min_reais"] = max(1, round(segundos_a_pe(c, melhor["metros"]) / 60))
     return melhor
 
 
@@ -1200,7 +1380,7 @@ def opcoes_tocaia(c):
         vivos_esp = _vivos_da(c, tag)
         melhor = None
         for z in zs:
-            viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S
+            viagem = horas_a_pe(c, _dist(pos, z) * 1.15)
             vr = viagem_rapida_para(c, z, z, pos, vp, pontos)
             if vr and vr["viagem_h"] < viagem:
                 viagem = vr["viagem_h"]

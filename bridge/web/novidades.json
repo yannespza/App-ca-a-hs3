@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-02zz5",
+  "titulo": "Tocaia pelo que o jogo diz: para onde o bicho está indo",
+  "itens": [
+   "O mod lê do jogo o que cada bicho está fazendo (comendo, andando, farejando, ruminando, sentado…), se está em alerta e o trecho que ele está andando. O bando anda em trechos de 25 a 150 m que apontam para a zona; o app junta os trechos e sabe para qual zona ele vai.",
+   "Missão de tocaia do Earl só sai com o bicho INDO para a zona (a 150 m ou mais dela), e o texto diz: \"a tantos metros da zona e indo para ela\". Bicho em alerta não conta.",
+   "Seu caminho nunca cruza nem passa perto do caminho de um bicho até a zona (desvia com folga de 150 m); o ponto de espera fica fora do caminho dele. Se não houver como, o plano avisa e o Earl não oferece a missão.",
+   "Tempo até a tocaia contando que você vai correndo e só agacha nos últimos 200 m. A sua velocidade de corrida é medida nos seus passos no jogo.",
+   "Ver antes de aceitar: as ofertas de tocaia (na janela da Tocaia e nos Contratos) têm \"Ver tocaia\" com o plano completo, sem voz. Ofertas de tocaia comum e de campanha chegam só por texto (sem voz nem som). Voz para missão nova: só o veterano troféu. Depois de aceitar, os avisos falados continuam.",
+   "Precisa fechar e abrir o jogo uma vez (o mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-02zz4",
   "titulo": "Tocaia: nunca mais \"sair agora\" para esperar horas",
   "itens": [

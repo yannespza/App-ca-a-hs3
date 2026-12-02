@@ -478,7 +478,7 @@ function vigiarAvisos(d) {
   if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto enviada para a Sala de troféus.", "ok"); }
   fotoVista = fn ? fn.ts : null;
   const at = d.aviso_tecla;
-  if (teclaVista !== undefined && at && at.ts !== teclaVista) { tocarAviso("tecla"); moAviso(at.texto, "ok"); }
+  if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
   teclaVista = at ? at.ts : null;
   const bn = d.boletim_novo;
   if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${bn.dia} está na aba Manejo.`, "ok");
@@ -708,8 +708,10 @@ function renderOfertas(d) {
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
       ${alvoTocaia(m)}
+      ${m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : ""}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
-        <span><button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
+        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y})">Ver tocaia</button>` : ""}
+        <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
   if (of.length) html = `<div class="of-topo"><span>${of.length} contratos ${d.reserva ? "de " + esc(d.reserva) : "na mesa"}</span><button class="btn-papel cinza" onclick="renovarOfertas()">Trocar todos</button></div>` + html;
