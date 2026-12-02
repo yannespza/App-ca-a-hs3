@@ -88,19 +88,38 @@ function seloContrato(m) {
 }
 
 // ---------------------------------------------------------------- 58: troféu para compartilhar
+// Compartilhar uma imagem (02/12): no app do celular pela lista do Android (e fica na Galeria, Imagens/HS3);
+// no navegador que sabe compartilhar, pelo dele; no PC, baixa o arquivo.
+function blobParaBase64(blob) {
+  return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(blob); });
+}
+async function compartilharImagem(blob, nome, titulo) {
+  if (window.HS3 && HS3.compartilharImagem) {
+    HS3.compartilharImagem(await blobParaBase64(blob), nome, titulo || "");
+    return;
+  }
+  const arq = new File([blob], nome, { type: blob.type || "image/jpeg" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], title: titulo }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  moAviso("Imagem salva nos Downloads.", "ok");
+}
 async function compartilharTrofeu(arquivo) {
   const url = "/api/trofeu_card/" + encodeURIComponent(arquivo);
   try {
     const blob = await (await fetch(url)).blob();
-    const arq = new File([blob], arquivo.replace(".jpg", "_card.jpg"), { type: "image/jpeg" });
-    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
-      await navigator.share({ files: [arq], title: "Meu troféu no Hunting Simulator 3" });
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = arq.name; document.body.appendChild(a); a.click(); a.remove();
-    moAviso("Imagem do troféu salva nos Downloads.", "ok");
+    await compartilharImagem(blob, arquivo.replace(".jpg", "_card.jpg"), "Meu troféu no Hunting Simulator 3");
   } catch (e) { window.open(url, "_blank"); }
+}
+// bloco "Compartilhar" no topo de Caçadas: tudo que vira imagem para mandar num lugar só
+async function compartilharUltimoTrofeu() {
+  let l = [];
+  try { l = await (await fetch("/api/trofeus")).json(); } catch (e) {}
+  const t = (l || []).filter(x => x.arquivo).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  if (!t) return moAviso("Ainda não há foto de troféu. Aperte F9 no jogo com o animal abatido ou no estande.", "erro");
+  compartilharTrofeu(t.arquivo);
 }
 
 // ---------------------------------------------------------------- Caçadas: Estande · Coleção · Lucro · Dossiês · Maturação

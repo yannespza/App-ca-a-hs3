@@ -1,6 +1,13 @@
 package com.hs3.companion;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.widget.Toast;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -14,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -108,6 +116,42 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void falar(String texto) {
             if (vozPronta && texto != null) voz.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "hs3");
+        }
+
+        // 02/12: compartilhar imagem (card da semana, troféu). O WebView não tem o "compartilhar" do navegador:
+        // a imagem vai para a Galeria (Imagens/HS3) e abre a lista do Android (WhatsApp, Instagram…).
+        @JavascriptInterface
+        public void compartilharImagem(String base64, String nome, String titulo) {
+            try {
+                String b64 = base64.contains(",") ? base64.substring(base64.indexOf(',') + 1) : base64;
+                byte[] dados = Base64.decode(b64, Base64.DEFAULT);
+                boolean png = nome != null && nome.toLowerCase().endsWith(".png");
+                String tipo = png ? "image/png" : "image/jpeg";
+                Uri uri;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Images.Media.DISPLAY_NAME, nome);
+                    v.put(MediaStore.Images.Media.MIME_TYPE, tipo);
+                    v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HS3");
+                    uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) throw new Exception("sem espaço na galeria");
+                    try (OutputStream o = getContentResolver().openOutputStream(uri)) { o.write(dados); }
+                } else {
+                    android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(dados, 0, dados.length);
+                    String u = MediaStore.Images.Media.insertImage(getContentResolver(), bm, nome, titulo);
+                    if (u == null) throw new Exception("galeria indisponível");
+                    uri = Uri.parse(u);
+                }
+                Intent it = new Intent(Intent.ACTION_SEND);
+                it.setType(tipo);
+                it.putExtra(Intent.EXTRA_STREAM, uri);
+                if (titulo != null) it.putExtra(Intent.EXTRA_TEXT, titulo);
+                it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Intent esc = Intent.createChooser(it, "Compartilhar");
+                runOnUiThread(() -> startActivity(esc));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Não deu para compartilhar: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
         }
 
         @JavascriptInterface

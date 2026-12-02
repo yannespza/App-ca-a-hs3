@@ -587,3 +587,7 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .emb-equip { margin: 4px 0 8px 18px; } .emb-equip li { margin: 3px 0; }
 .emb-alt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
 .emb-alt .btn-papel { font-size: 12px; padding: 3px 8px; }
+
+/* 02/12: bloco Compartilhar em Caçadas e botões do card da semana */
+.partilhar-botoes, .cs-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.partilhar-botoes .btn-papel, .cs-botoes .btn-papel { text-decoration: none; }

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02za",
+  "titulo": "Compartilhar num lugar só (e pelo celular)",
+  "itens": [
+   "Novo bloco Compartilhar no topo de Caçadas: Card da semana, Último troféu e Álbum de troféus. Antes o card da semana ficava escondido no fim da aba Manejo.",
+   "Card da semana com botão Compartilhar. Nome de espécie comprido não sai mais cortado e o gráfico não fica em cima da frase do Earl.",
+   "No app do celular, Compartilhar salva a imagem na Galeria (Imagens/HS3) e abre a lista do Android para mandar (WhatsApp, Instagram…). Precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-02z",
   "titulo": "App mais leve no PC",
   "itens": [

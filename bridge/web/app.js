@@ -1846,16 +1846,25 @@ async function cardSemana() {
   g.textAlign = "left"; let y = 560;
   const linha = (rot, val) => {
     g.font = "500 30px Oswald, sans-serif"; g.fillStyle = ferrugem; g.fillText(rot.toUpperCase(), 140, y);
-    g.font = "700 40px Slab, serif"; g.fillStyle = tinta; g.fillText(val, 140, y + 46); y += 100;
+    // valor comprido (02/12: "Ganso-canadense-gigante" saía cortado na borda): diminui a letra e, se ainda
+    // não couber, corta com reticências
+    const larg = W - 280;
+    let tam = 40;
+    g.fillStyle = tinta;
+    do { g.font = `700 ${tam}px Slab, serif`; } while (g.measureText(val).width > larg && (tam -= 2) >= 28);
+    let v = val;
+    while (g.measureText(v).width > larg && v.length > 4) v = v.slice(0, -2).trimEnd() + "…";
+    g.fillText(v, 140, y + 46); y += 100;
   };
   if (d.melhor) linha("Melhor troféu", `${d.melhor.especie} · ${fmt(Math.round(d.melhor.pontos))} pts${d.melhor.peso_kg ? " · " + Math.round(d.melhor.peso_kg) + " kg" : ""}`);
-  if (d.especies.length) linha("Espécies abatidas", d.especies.map(([n, q]) => `${n} ${q}`).join(" · ").slice(0, 52));
+  if (d.especies.length) linha("Espécies abatidas", d.especies.map(([n, q]) => `${n} ${q}`).join(" · "));
   linha("Índice de manejo", d.indice == null ? "ainda sem dados" : `${d.indice} de 100${d.selo ? " · Reserva Modelo" : ""}`);
   if (d.patente) linha("Patente", d.patente);
   // gráfico dos últimos 7 dias: avistados (claro) e abates (ferrugem)
   const sem = d.semana || [];
   if (sem.length) {
-    const gx = 140, gy = Math.max(y + 40, 900), gw = 560, gh = 150, mx = Math.max(1, ...sem.map(x => Math.max(x.abates, x.avistados)));
+    // a legenda do gráfico ficava em cima da frase do Earl quando havia 4 linhas: o gráfico sobe e encolhe
+    const gh = 120, gx = 140, gw = 560, gy = Math.min(Math.max(y + 40, 900), H - 170 - 63 - gh), mx = Math.max(1, ...sem.map(x => Math.max(x.abates, x.avistados)));
     g.font = "500 28px Oswald, sans-serif"; g.fillStyle = ferrugem; g.textAlign = "left"; g.fillText("ÚLTIMOS 7 DIAS", gx, gy - 16);
     const col = gw / 7;
     sem.forEach((x, i) => {
@@ -1878,7 +1887,7 @@ async function cardSemana() {
     g.restore();
   }
   g.textAlign = "center"; g.fillStyle = tinta; g.font = "38px Yellowtail, cursive";
-  g.fillText("“O vento não mente. Quem mente é caçador apressado.” — Earl", W / 2, H - 120);
+  g.fillText("“O vento não mente. Quem mente é caçador apressado.” — Earl", W / 2, H - 104);
   const png = c.toDataURL("image/png");
   const nome = `semana-${NOME_RESERVA(d.reserva)}-dia${d.dia}`;
   const r = await post("/api/salvar_card", { png, nome }).catch(() => ({ ok: false }));
@@ -1886,10 +1895,12 @@ async function cardSemana() {
   div.className = "mo-modal";
   div.innerHTML = `<div class="mo-janela card-semana"><button class="mo-x" onclick="this.closest('.mo-modal').remove()">✕</button>
     <h3>Card da semana</h3><img src="${png}" alt="Card da semana">
-    <p class="item-sub">${r.ok ? `Salvo no PC em <b>${esc(r.arquivo)}</b>.` : "Não deu para salvar no PC."} No celular, toque e segure a imagem para guardar.</p>
-    <a class="btn-papel" href="${png}" download="${nome}.png">Baixar imagem</a></div>`;
+    <p class="item-sub">${r.ok ? `Salvo no PC em <b>${esc(r.arquivo)}</b>.` : "Não deu para salvar no PC."}</p>
+    <div class="cs-botoes"><button class="btn-papel" id="cs-partilhar">📤 Compartilhar</button>
+    <a class="btn-papel" href="${png}" download="${nome}.png">Baixar imagem</a></div></div>`;
   div.onclick = e => { if (e.target === div) div.remove(); };
   document.body.appendChild(div);
+  div.querySelector("#cs-partilhar").onclick = async () => compartilharImagem(await (await fetch(png)).blob(), nome + ".png", "Boletim da semana · Painel do Caçador HS3");
 }
 
 // No celular (WebView), tocar num botão de uma fileira que rola de lado faz o navegador "rolar" a caixa do mapa,
