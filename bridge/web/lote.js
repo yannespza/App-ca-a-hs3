@@ -381,14 +381,37 @@ function desenharEmboscada(e) {
   emboscadaPrevia = !!(e && e.previa);
   const btn = $("btn-emb-parar");
   if (btn) btn.style.display = e && !e.previa ? "" : "none";
-  const assin = e ? JSON.stringify([e.rota, e.espera, e.zona && e.zona.x]) : "";
-  if (assin === emboscadaAssin) return;
-  emboscadaAssin = assin;
-  grupoEmboscada.clearLayers();
-  if (!e || !e.rota) return;
-  L.polyline(e.rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
-  L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(`Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
-  L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
-    .bindTooltip(`Esperar aqui${e.sair ? ` · sair ${e.sair === "agora" ? "agora" : "às " + e.sair}` : ""}`).addTo(grupoEmboscada);
-  if (e.previa) mapa.fitBounds(L.latLngBounds(e.rota.map(toLL).concat([toLL(e.zona)])).pad(0.3));
+  if (!e || !e.rota) { if (emboscadaAssin) { grupoEmboscada.clearLayers(); emboscadaAssin = ""; } emboscadaLinha = null; return; }
+  // o que ficou para trás some: a linha começa em você, no ponto da rota mais perto de onde está (02/12)
+  const eu = e.previa ? null : ((ultimoEstado || {}).estado || {}).pos;
+  const rota = eu ? rotaDaqui(e.rota, eu) : e.rota;
+  const assin = JSON.stringify([e.espera, e.zona && e.zona.x, e.previa]);
+  if (assin !== emboscadaAssin) {
+    emboscadaAssin = assin;
+    grupoEmboscada.clearLayers();
+    emboscadaLinha = L.polyline(rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
+    L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(`Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
+    emboscadaAlvo = L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+      .bindTooltip("").addTo(grupoEmboscada);
+    if (e.previa) mapa.fitBounds(L.latLngBounds(e.rota.map(toLL).concat([toLL(e.zona)])).pad(0.3));
+  } else if (emboscadaLinha) {
+    emboscadaLinha.setLatLngs(rota.map(toLL));
+  }
+  if (emboscadaAlvo) {
+    const falta = rota.reduce((s, p, i) => i ? s + distancia(rota[i - 1], p) : 0, 0);
+    emboscadaAlvo.setTooltipContent(`Esperar aqui${e.sair ? ` · sair ${e.sair === "agora" ? "agora" : "às " + e.sair}` : ""}${eu ? ` · faltam ${metros(falta)}` : ""}`);
+  }
+}
+let emboscadaLinha = null, emboscadaAlvo = null;
+// a rota a partir de onde você está: projeta sua posição no trecho mais perto e descarta o que vem antes
+function rotaDaqui(rota, eu) {
+  if (!rota || rota.length < 2) return rota || [];
+  let melhor = { d: Infinity, i: 0, p: rota[0] };
+  for (let i = 0; i < rota.length - 1; i++) {
+    const a = rota[i], b = rota[i + 1], dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((eu.x - a.x) * dx + (eu.y - a.y) * dy) / l2));
+    const p = { x: a.x + t * dx, y: a.y + t * dy }, d = Math.hypot(eu.x - p.x, eu.y - p.y);
+    if (d < melhor.d) melhor = { d, i, p };
+  }
+  return [{ x: eu.x, y: eu.y }, melhor.p].concat(rota.slice(melhor.i + 1));
 }

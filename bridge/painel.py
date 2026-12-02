@@ -624,6 +624,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None):
         v = 0.0
         if _cheiro_chega(pt, z, vp):
             v += 8
+        dz = _dist(pt, z)
+        if dz < 200:                      # passar pela zona espanta o bando: contorna
+            v += 25 * (1 - dz / 200) + 4
         if any(_dist(o, pt) < 90 for o in outras_perto):
             v += 4
         return v
@@ -747,10 +750,13 @@ def atualizar_emboscada(c):
     pos = (c.estado or {}).get("pos")
     if not e or not isinstance(pos, dict) or not c.em_reserva():
         return False
+    if _dist(pos, e["espera"]) < 15:
+        return False                      # chegou: a rota acabou
     vp = _vento_para(c)
-    mudou_pos = _dist(pos, e.get("origem") or pos) > 60
+    fora = min((_dist_segmento(pos, e["rota"][k], e["rota"][k + 1]) for k in range(len(e["rota"]) - 1)), default=0)
+    mudou_pos = _dist(pos, e.get("origem") or pos) > 25 or fora > 30
     mudou_vento = vp is not None and e.get("vento_para") is not None and abs((vp - e["vento_para"] + 540) % 360 - 180) >= 25
-    if not (mudou_pos or mudou_vento) or time.time() - e.get("calc_em", 0) < 5:
+    if not (mudou_pos or mudou_vento) or time.time() - e.get("calc_em", 0) < 4:
         return False
     pl = emboscada(c, e["especie"], fixo={"zona": e["zona"], "espera": e["espera"]})
     e["calc_em"] = time.time()
@@ -770,6 +776,7 @@ def vigiar_vento_emboscada(c):
         return None
     if time.time() - e.get("criada", 0) > 3 * 3600:
         c.emboscada_ativa = None
+        c.dados.pop("emboscada", None)
         return None
     if _dist(pos, e["espera"]) > 60:
         return None

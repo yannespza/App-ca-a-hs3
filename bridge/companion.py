@@ -941,7 +941,7 @@ class Companion:
         return cache[nv]
 
     def anotar_alturas(self, vivos=None):
-        if not self.em_reserva():
+        if not self.em_reserva() or "Hub" in (self.nivel() or ""):
             return
         nv, agora = self.nivel(), time.time()
         alt = self.alturas(nv)
@@ -4578,6 +4578,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 except Exception as e:
                     print("cópia do save:", e)
                 try:      # a emboscada em uso acompanha você (rota e hora de sair a partir de onde está)
+                    if not hasattr(self, "emboscada_ativa"):
+                        self.emboscada_ativa = self.dados.get("emboscada")
                     painel.atualizar_emboscada(self)
                 except Exception as e:
                     print("emboscada (atualizar):", e)
@@ -4651,6 +4653,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             try:
                 self.ciclo()
             except Exception as e:  # nunca derruba a ponte
+                msg = str(e)
+                if msg != getattr(self, "_erro_ciclo", None):      # 02/12: o lugar exato do erro vai para o registro (uma vez)
+                    self._erro_ciclo = msg
+                    import traceback
+                    print("erro no ciclo (detalhe):", traceback.format_exc())
                 print("erro no ciclo:", e)
             self._pulso = time.time()
             time.sleep(0.5)
@@ -4827,7 +4834,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
                 "temporada": self._temporada_snap(),
-                "emboscada": getattr(self, "emboscada_ativa", None),
+                "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
                 "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),
                 "marcas": (self.dados.get("marcas") or {}).get(self.nivel()) or [],
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),
@@ -5299,6 +5306,8 @@ class Handler(BaseHTTPRequestHandler):
             with APP.lock:
                 if corpo.get("parar"):
                     APP.emboscada_ativa = None
+                    APP.dados.pop("emboscada", None)
+                    APP.salvar_pendente = True
                     return self.responder(200, {"ok": True})
                 tag = str(corpo.get("especie") or "")
                 if not re.fullmatch(r"[\w.]+", tag):
@@ -5310,6 +5319,8 @@ class Handler(BaseHTTPRequestHandler):
                                        "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
                                        "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
                                        "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time()}
+                APP.dados["emboscada"] = APP.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
+                APP.salvar_pendente = True
                 return self.responder(200, {"ok": True, "plano": pl})
         if p == "/api/licenca":
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))

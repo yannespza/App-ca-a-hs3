@@ -283,7 +283,7 @@ class Terreno:
 
     def custo(self, cx, cy):
         if (cx, cy) in self.trilha and self.agua[cx, cy] <= 127:
-            return 0.55                  # na trilha: anda mais fácil e mais rápido
+            return 0.85                  # na trilha: um pouco mais fácil; atalho pelo vale ganha quando encurta
         c = 1.0
         if self.agua[cx, cy] > 127:
             c += 40

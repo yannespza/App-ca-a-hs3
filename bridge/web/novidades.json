@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02v",
+  "titulo": "Emboscada: rota que encurta e acompanha você",
+  "itens": [
+   "A rota corta pelos vales quando encurta o caminho (a trilha só ganha quando está no caminho) e contorna a zona dos animais em vez de passar por ela.",
+   "A linha tracejada acompanha você em tempo real: o que ficou para trás some, e se você sair da rota (mais de 30 m) ou andar 25 m, o app traça de novo a partir de onde está. No alvo aparece quanto falta.",
+   "O plano em uso fica guardado: continua no mapa mesmo depois de o app se atualizar."
+  ]
+ },
+ {
   "id": "2026-12-02u",
   "titulo": "Emboscada pelas trilhas e com a mochila certa",
   "itens": [
