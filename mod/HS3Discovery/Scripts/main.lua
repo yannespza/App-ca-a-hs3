@@ -1332,6 +1332,14 @@ local function lerComandos()
                     local okC, e = caoComando(arg)
                     log("cão " .. arg .. ": " .. (okC and "OK" or tostring(e)))
                     emit("cao_comando", { comando = arg, ok = okC and true or false, erro = (not okC) and tostring(e) or nil })
+                elseif cmd == "cao_teleporte" then
+                    -- traz o cão para o seu lado (a mesma função que o jogo usa depois de uma viagem rápida): para quando
+                    -- ele está em "fica" e longe demais (mais de ~70 m o jogo ignora "vem", e em "fica" ignora "ir até")
+                    local okC, e = pcall(function()
+                        FindFirstOf("HS3PlayerStateComponent_Companion"):Server_TeleportCompanionToActor(FindFirstOf("HS3PlayerController").Pawn)
+                    end)
+                    log("cão trazido para perto: " .. (okC and "OK" or tostring(e)))
+                    emit("cao_comando", { comando = "Teleporte", ok = okC and true or false, erro = (not okC) and tostring(e) or nil })
                 elseif cmd == "cao_ir" or cmd == "cao_mira" then
                     -- cao_ir x y [z]: manda o cão até o ponto do mapa; cao_mira: até onde você está mirando
                     local x, y, z

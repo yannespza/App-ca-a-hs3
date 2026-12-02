@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02m",
+  "titulo": "Cão parado longe agora vem",
+  "itens": [
+   "Se o cão está em \"fica\" e longe, ele não obedecia nem ao chamado do app.",
+   "Agora, se em 8 s ele não sair do lugar, o app traz o cão para o seu lado (como o jogo faz depois de uma viagem rápida) e aplica o comando que você deu."
+  ]
+ },
+ {
   "id": "2026-12-02l",
   "titulo": "O app chama você pelo seu nome do jogo",
   "itens": [

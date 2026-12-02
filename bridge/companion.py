@@ -1260,7 +1260,8 @@ class Companion:
             # sem foto automática: as fotos da Sala de troféus vêm só do F9
             return []
         elif tipo == "cao_comando":
-            nome = self.CAO_COMANDOS.get(ev.get("comando")) or {"GotoLocation": "Lá (ponto do mapa)", "Mira": "Lá (onde você mira)"}.get(ev.get("comando"), ev.get("comando"))
+            nome = self.CAO_COMANDOS.get(ev.get("comando")) or {"GotoLocation": "Lá (ponto do mapa)", "Mira": "Lá (onde você mira)",
+                                                                "Teleporte": "não saiu do lugar, trouxe para o seu lado"}.get(ev.get("comando"), ev.get("comando"))
             self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {nome}" + ("" if ev.get("ok") else f" não foi ({ev.get('erro') or 'o jogo recusou'})")}
             return []
         elif tipo == "tecla":
@@ -3936,6 +3937,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if d is not None and d <= self.CAO_PERTO_M:
             self._cao_pend = None
             self.enviar_comando([f"cao {pend['acao']}"])
+        elif (d is not None and not pend.get("teleporte") and time.time() - pend["ts"] > 8
+              and d > (pend.get("d0") or d) - 5):
+            # 8 s e ele não saiu do lugar (em "fica" o jogo ignora "ir até"): traz para o seu lado
+            pend["teleporte"] = True
+            self.enviar_comando(["cao_teleporte"])
         elif time.time() - pend["ts"] > self.CAO_ESPERA_S or not self.em_reserva():
             self._cao_pend = None
             self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {self.CAO_COMANDOS.get(pend['acao'], pend['acao'])} não foi (ele não chegou perto a tempo)."}
@@ -3952,7 +3958,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if d is not None and d > self.CAO_ALCANCE_M:
                 if not self.chamar_cao_perto():
                     return {"ok": False, "erro": "O jogo não está respondendo."}
-                self._cao_pend = {"acao": acao, "ts": time.time()}
+                self._cao_pend = {"acao": acao, "ts": time.time(), "d0": d}
                 return {"ok": True, "aviso": f"{self.CAO_COMANDOS[acao]}: o cão está a {d:.0f} m (o jogo só aceita até {self.CAO_ALCANCE_M} m). Chamei ele para perto; o comando vai quando ele chegar."}
             linha = f"cao {acao}"
         elif acao == "mira":
