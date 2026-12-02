@@ -1812,6 +1812,8 @@ class Companion:
                         proc.terminate()
                     except Exception:
                         pass
+                else:
+                    self.voz_fechar_antigo()
                 threading.Thread(target=self.voz_instalar, daemon=True).start()
             return
         if not vivo and time.time() - getattr(self, "_voz_aberto", 0) > 30:
@@ -1823,6 +1825,14 @@ class Companion:
                 print("voz do Earl: aberta")
             except Exception as e:
                 print("voz do Earl:", e)
+
+    def voz_fechar_antigo(self):
+        """Um HS3Voz aberto por uma versão anterior do app (o app reiniciou ao atualizar): fecha pelo nome."""
+        try:
+            subprocess.run(["taskkill", "/IM", "HS3Voz.exe", "/F"], capture_output=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception:
+            pass
 
     def voz_instalar(self):
         import zipfile
@@ -1849,7 +1859,11 @@ class Companion:
                 novo2 = os.path.join(novo, "HS3Voz")
             else:
                 novo2 = novo
-            shutil.rmtree(alvo, ignore_errors=True)
+            for _ in range(10):          # a versão antiga pode estar fechando ainda (arquivos presos)
+                shutil.rmtree(alvo, ignore_errors=True)
+                if not os.path.exists(alvo):
+                    break
+                time.sleep(1)
             shutil.move(novo2, alvo)
             shutil.rmtree(novo, ignore_errors=True)
             with open(os.path.join(alvo, "voz_versao.txt"), "w", encoding="utf-8") as f:
