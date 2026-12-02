@@ -1,6 +1,6 @@
 // Lote de 02/12: avisos falados (54), temporada do Earl (57) e preço pelo censo (99), troféu para compartilhar (58),
 // estande (59), gráfico da população (62), comparar armas (66), coleção (72), lucro (73), licença na ficha (86),
-// zonas do animal no mapa (92), emboscada (93-95), dossiê (96) e calendário de maturação (97).
+// zonas do animal no mapa (92), tocaia (93-95), dossiê (96) e calendário de maturação (97).
 
 // ---------------------------------------------------------------- 54: avisos falados
 // O app do PC diz se os avisos falados estão ligados; cada aparelho escolhe se fala (padrão: o celular fala, o PC não).
@@ -75,7 +75,7 @@ function loteAvisos(d) {
   const zeradas = (d.licencas_alerta || []).filter(l => l.restam === 0).map(l => l.especie_nome).sort().join(",");
   if (loteVisto.lic !== undefined && zeradas && zeradas !== loteVisto.lic) falar(`Acabou a licença de ${zeradas.split(",").join(" e ")}.`);
   loteVisto.lic = zeradas;
-  // emboscada: hora de sair
+  // tocaia: hora de sair
   const e = d.emboscada, h = (d.estado || {}).hora;
   if (e && e.sair && e.sair !== "agora" && h != null) {
     const m = /^(\d+)h(\d+)$/.exec(e.sair);
@@ -90,7 +90,7 @@ function loteAvisos(d) {
       if (falta < 0.1 && !ja && !noPonto) {      // já no ponto de espera: não precisa do "hora de sair"
         loteVisto.sair = chave;
         try { localStorage.setItem("hs3_sair_avisado", chave); } catch (x) {}
-        falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok");
+        falar(`Hora de sair para a tocaia de ${e.especie_nome}${e.viagem ? `. Viagem rápida até ${e.viagem}` : ""}.`); moAviso(`Hora de sair para a tocaia (${e.especie_nome}).`, "ok");
       }
     }
   }
@@ -375,7 +375,7 @@ function mostrarZonasAnimal(id) {
   zonasAnimalTimer = setTimeout(() => grupoZonasAnimal.clearLayers(), 45000);
 }
 
-// ---------------------------------------------------------------- 93-95: emboscada
+// ---------------------------------------------------------------- 93-95: tocaia
 const grupoEmboscada = L.layerGroup().addTo(mapa);
 let emboscadaAssin = "", emboscadaPrevia = false;
 async function abrirEmboscada() {
@@ -384,14 +384,52 @@ async function abrirEmboscada() {
   const esp = {};
   zs.forEach(z => { if (z.especie && !/Bird|Rabbit|Hare/.test(z.especie)) esp[z.especie] = z.especie_nome || z.especie; });
   const lista = Object.entries(esp).sort((a, b) => a[1].localeCompare(b[1]));
-  if (!lista.length) return moAviso("Entre numa reserva para planejar a emboscada.", "erro");
-  moModal(`<header class="mo-jan-topo"><div><h3>Emboscada</h3><small>O app usa as zonas do jogo (até as que você não descobriu), o vento e a hora para achar onde esperar</small></div>
+  if (!lista.length) return moAviso("Entre numa reserva para planejar a tocaia.", "erro");
+  moModal(`<header class="mo-jan-topo"><div><h3>Tocaia</h3><small>O app usa as zonas do jogo (até as que você não descobriu), o vento e a hora para achar onde esperar</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo"><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div>
+    <div class="mo-jan-corpo"><div id="toc-opcoes"><p class="item-sub">Vendo o que dá para fazer agora…</p></div>
+      <details class="emb-det"><summary>Todas as espécies</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
       <div id="emb-plano"></div></div>`);
-  // com uma emboscada em uso, a janela já abre nela (02/12: não ficava claro qual era a da vez)
+  carregarOpcoesTocaia();
+  // com uma tocaia em uso, a janela já abre nela (02/12: não ficava claro qual era a da vez)
   const ativa = (ultimoEstado || {}).emboscada;
   if (ativa && ativa.especie) planejarEmboscada(ativa.especie, null, null, true);
+}
+// 02/12: o que dá para fazer agora (sair já e esperar até ~10 min) e o que só mais tarde
+async function carregarOpcoesTocaia() {
+  const el = $("toc-opcoes");
+  let r;
+  try { r = await (await fetch("/api/tocaia_opcoes")).json(); } catch { el.innerHTML = ""; return; }
+  const l = (r && r.lista) || [];
+  if (!el) return;
+  if (!l.length) { el.innerHTML = `<p class="item-sub">Nenhuma zona a menos de ~18 min a pé. Escolha em "Todas as espécies".</p>`; return; }
+  const agora = l.filter(o => o.agora), depois = l.filter(o => !o.agora).slice(0, 8);
+  const chip = o => `<div class="toc-item"><button class="toc-chip${o.agora ? " agora" : ""}" onclick="planejarEmboscada('${esc(o.especie)}', ${o.zx}, ${o.zy})"><b>${esc(o.nome)}</b>
+    <small>${o.agora ? `${esc(o.fonte)} · bicho em ~${o.min_ate_bando} min` : `sair às ${esc(o.sair)} · ${esc(o.fonte)}`}</small>
+    ${o.viagem ? `<small class="toc-vr-linha">contando a viagem rápida até ${esc(o.viagem.nome)}</small>` : ""}</button>
+    ${o.viagem ? `<button class="toc-ir" title="Viagem rápida" onclick="viajarTocaia(${o.viagem.x}, ${o.viagem.y}, ${o.viagem.z || 0}, '${esc(o.viagem.nome)}')">Viajar<small>+${o.viagem.min_reais} min a pé</small></button>` : ""}</div>`;
+  el.innerHTML = (agora.length ? `<h4 class="toc-tit">Dá para fazer agora</h4><div class="toc-lista">${agora.map(chip).join("")}</div>`
+    : `<p class="item-sub">Agora nenhuma espécie perto está no horário. As próximas:</p>`)
+    + (depois.length ? `<h4 class="toc-tit">Mais tarde</h4><div class="toc-lista">${depois.map(chip).join("")}</div>` : "");
+}
+// 02/12 (pedido do usuário): viagem rápida até o ponto de viagem mais perto da tocaia (agente, acampamento, torre
+// ou barraca do app). Depois de chegar, refaz a lista e o plano aberto a partir de lá.
+let embUltimo = null;
+async function viajarTocaia(x, y, z, nome) {
+  let r;
+  try { r = await post("/api/ir", { x, y, z }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  if (!r.ok) return moAviso(r.erro || "Não deu para viajar.", "erro");
+  moAviso(`Viajando até ${nome}…`, "ok");
+  if (typeof marcarSeguindo === "function") marcarSeguindo(true);
+  setTimeout(() => {
+    if (!$("toc-opcoes")) return;                 // janela fechada
+    carregarOpcoesTocaia();
+    if (embUltimo) planejarEmboscada(embUltimo.tag, embUltimo.zx, embUltimo.zy, embUltimo.ativa);
+  }, 9000);
+}
+async function passarAteSair(h) {
+  const r = await post("/api/tempo", { ate: h });
+  moAviso(r.ok ? `Passando ${r.horas} h no jogo…` : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
 }
 let embZona = null;
 async function planejarEmboscada(tag, zx, zy, ativa) {
@@ -402,6 +440,7 @@ async function planejarEmboscada(tag, zx, zy, ativa) {
   const url = "/api/emboscada?especie=" + encodeURIComponent(tag) + (embZona ? `&zx=${zx}&zy=${zy}` : "") + (ativa ? "&ativa=1" : "");
   try { p = await (await fetch(url)).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
   if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
+  embUltimo = { tag, zx: p.zona.x, zy: p.zona.y, ativa: !!p.em_uso };
   if (!p.em_uso) desenharEmboscada(Object.assign({ previa: true }, p));
   el.innerHTML = cartaoEmboscada(p, tag);
 }
@@ -410,7 +449,8 @@ async function planejarEmboscada(tag, zx, zy, ativa) {
 function cartaoEmboscada(p, tag) {
   const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
   const aberta = p.zona_aberta == null ? "" : p.zona_aberta >= 0.65 ? "campo aberto" : p.zona_aberta >= 0.4 ? "meio fechada" : "dentro da mata";
-  const sub = [`zona de ${esc(p.zona.tipo_nome)}`, aberta, `${p.metros >= 1000 ? (p.metros / 1000).toFixed(1).replace(".", ",") + " km" : p.metros + " m"} a pé`,
+  const sub = [`zona de ${esc(p.zona.tipo_nome)}`, aberta, p.viagem_rapida ? `viagem rápida + ${p.viagem_rapida.metros} m a pé`
+      : `${p.metros >= 1000 ? (p.metros / 1000).toFixed(1).replace(".", ",") + " km" : p.metros + " m"} a pé`,
     p.zona.descoberta ? "" : "ainda não descoberta"].filter(Boolean).join(" · ");
   const desde = p.criada ? new Date(p.criada * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const selo = p.em_uso ? `<span class="emb-selo uso">Em uso${desde ? " · desde " + desde : ""}</span>`
@@ -421,20 +461,26 @@ function cartaoEmboscada(p, tag) {
   const q = p.equipamento || {}, arma = q.troca || q.na_mochila;
   const armaTxt = q.comprar_armas ? `<span class="en-ineficaz">nenhuma serve</span>`
     : arma ? `<span class="en-${arma.nivel}">${esc(arma.municao)} · ${NIV[arma.nivel]}</span>${q.troca ? `<small>troque para ${esc(q.troca.nome)}</small>` : ""}` : "–";
+  const vr = p.viagem_rapida;
+  const sairJa = vr ? vr.ja : p.ja, sairH = vr ? vr.sair_h : p.sair_h, sairTx = vr ? vr.sair : p.sair;
   const quadro = (rot, val, sub2) => `<div class="emb-q"><span>${rot}</span><b>${val}</b>${sub2 ? `<small>${sub2}</small>` : ""}</div>`;
   const alts = (p.alternativas || []).map(a => `<button class="btn-papel" onclick="planejarEmboscada('${esc(tag)}', ${a.x}, ${a.y})">${esc(a.tipo_nome)} · ${esc(a.aberta)} · ${metros(a.dist)}${a.faixas && a.faixas.length ? ` · ${esc(a.faixas[0])}` : ""}</button>`).join("");
   const det = [["Chegar até", p.chegada], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? " · " + esc(p.espera.estrutura) : ""}`],
     ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
     ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–")]].map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
-    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar emboscada</button>` : ""}</div>
+    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar tocaia</button>` : ""}</div>
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>
     <div class="emb-quadros">
-      ${quadro("Sair", p.ja ? "agora" : esc(p.sair))}
+      ${vr ? quadro("Sair", vr.ja ? "agora" : esc(vr.sair), `com viagem rápida · a pé: ${p.ja ? "agora" : esc(p.sair)}`)
+           : quadro("Sair", p.ja ? "agora" : esc(p.sair))}
       ${quadro("Espera no ponto", esc(espera), esc(esperaSub))}
       ${quadro("Visão do ponto", `<span class="${vcl}">${esc((p.espera.visao || {}).texto || "–")}</span>`, p.espera.estrutura ? esc(p.espera.estrutura) : "")}
       ${quadro("Arma", armaTxt)}
     </div>
+    ${vr ? `<div class="toc-vr"><div><b>Viagem rápida: ${esc(vr.nome)}</b><small>de lá, ~${vr.min_reais} min a pé até o ponto${vr.poupa_min ? ` · poupa ~${vr.poupa_min} min` : ""}</small></div>
+      <button class="btn-papel verde" onclick="viajarTocaia(${vr.x}, ${vr.y}, ${vr.z || 0}, '${esc(vr.nome)}')">Viajar</button></div>` : ""}
+    ${!sairJa && sairH != null ? `<div class="toc-dica">O bando só vem mais tarde: saia às <b>${esc(sairTx)}</b>${vr ? " (depois da viagem rápida)" : ""}. Se já estiver perto, dá para <button class="btn-papel" onclick="passarAteSair(${sairH})">passar o tempo até ${esc(sairTx)}</button></div>` : ""}
     <ol class="emb-passos">${(p.passos || []).map(t => `<li>${esc(t)}</li>`).join("")}</ol>
     <details class="emb-det"><summary>Equipamento e mochila</summary>${equipEmboscadaHtml(p.equipamento, tag)}</details>
     ${alts ? `<details class="emb-det"><summary>Outras zonas (${p.alternativas.length})</summary><div class="emb-alt">${alts}</div></details>` : ""}
@@ -443,7 +489,7 @@ function cartaoEmboscada(p, tag) {
     ${p.em_uso ? "" : `<div class="emb-acao"><button class="btn-papel verde" onclick="usarEmboscada('${esc(tag)}')">Usar este plano</button></div>`}
   </div>`;
 }
-// armas, munição, chamadores e licença para a emboscada
+// armas, munição, chamadores e licença para a tocaia
 function equipEmboscadaHtml(q, tag) {
   if (!q) return "";
   const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
@@ -459,7 +505,7 @@ function equipEmboscadaHtml(q, tag) {
   if (l && l.falta) linhas.push(`<li class="en-ineficaz">Sem licença para esta espécie${l.preco ? ` ($${fmt(l.preco)})` : ""}.${l.comprar_aqui ? ` <button class="btn-papel verde" onclick="comprarLicencaFicha('${esc(tag)}', ${l.preco || 0})">Comprar</button>` : ""}</li>`);
   else if (l && l.restam === 1) linhas.push(`<li class="en-fraca">Última vaga da licença desta espécie.</li>`);
   const montar = q.troca || fora.length;
-  return `<ul class="emb-equip">${linhas.join("") || "<li>A mochila já está pronta para esta emboscada.</li>"}</ul>
+  return `<ul class="emb-equip">${linhas.join("") || "<li>A mochila já está pronta para esta tocaia.</li>"}</ul>
     ${montar ? `<button class="btn-papel" onclick="montarEmboscada('${esc(tag)}')">Arrumar a mochila para esta espécie</button>` : ""}`;
 }
 async function montarEmboscada(tag) {
@@ -479,7 +525,7 @@ async function usarEmboscada(tag) {
   const r = await post("/api/emboscada_usar", { especie: tag, zona: embZona });
   if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
   moFecharModal();
-  moAviso("Emboscada no mapa. Boa caçada!", "ok");
+  moAviso("Tocaia no mapa. Boa caçada!", "ok");
 }
 async function pararEmboscada() { await post("/api/emboscada_usar", { parar: true }); grupoEmboscada.clearLayers(); emboscadaAssin = ""; }
 function desenharEmboscada(e) {

@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zk",
+  "titulo": "Emboscada agora é Tocaia: o que dá para fazer já e viagem rápida",
+  "itens": [
+   "A emboscada passou a se chamar Tocaia em todo o app (botões, janela, avisos e o Earl).",
+   "A janela da Tocaia abre com \"Dá para fazer agora\": as espécies em que você sai já e espera até uns 10 minutos no ponto (bando na zona, bando a caminho ou no horário). As outras ficam em \"Mais tarde\", com a hora de sair. \"Todas as espécies\" continua lá embaixo.",
+   "Viagem rápida: o app procura o agente, acampamento, torre ou barraca sua mais perto da tocaia (fora de zonas de animais e sem levar o seu cheiro até a zona) e já conta a hora de sair por ele. O botão Viajar fica do lado de cada espécie e no cartão do plano; depois da viagem o plano se refaz de onde você chegou.",
+   "Quando o bando só vem mais tarde, o cartão tem o botão \"Passar o tempo até…\" a hora de sair.",
+   "O aviso \"Hora de sair\" usa a hora com viagem rápida e diz para onde viajar."
+  ]
+ },
+ {
   "id": "2026-12-02zj",
   "titulo": "Dia do jogo no Mapa",
   "itens": [

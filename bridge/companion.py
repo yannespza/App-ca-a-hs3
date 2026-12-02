@@ -130,8 +130,8 @@ CONFIG_PADRAO = {
     "card_tipo_som": True, "card_tipo_rastro": True, "card_tipo_zona": True, "card_aviso_correndo": True,
     "zonas_por_animal": True,  # 92: zonas do bando na ficha e no mapa
     "avisos_falados": True,    # 54: avisos falados (cada aparelho escolhe se fala, em Ajustes)
-    "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da emboscada no mapa do jogo (sem viagem rápida)
-    "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da emboscada
+    "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
+    "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "voz_earl": False,         # 02/12: conversar com o Earl por voz (segure N no jogo); baixa o HS3Voz na 1ª vez
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
@@ -923,7 +923,7 @@ class Companion:
         return m
 
     # alturas do terreno (02/12): o app anota a altura por onde você e os animais passam (células de 50 m), para a
-    # emboscada saber quando um ponto é mais alto que a zona (visão melhor). Arquivo alturas_<nivel>.json (vale para toda carreira).
+    # tocaia saber quando um ponto é mais alto que a zona (visão melhor). Arquivo alturas_<nivel>.json (vale para toda carreira).
     def alturas(self, nivel=None):
         nv = nivel or self.nivel()
         if not nv:
@@ -1910,7 +1910,7 @@ class Companion:
 
     def voz_config(self):
         nomes = sorted({nome_especie(z.get("especie")) for z in self.zonas() if z.get("especie")} - {None, ""})
-        prompt = ("Earl, " + ", ".join(nomes[:30]) + ". Zona de bebida, alimentação, descanso. Emboscada, vento, rastro, "
+        prompt = ("Earl, " + ", ".join(nomes[:30]) + ". Zona de bebida, alimentação, descanso. Tocaia, vento, rastro, "
                   "quanto tempo falta, de onde ele vem, onde estou.")
         return {"ligado": self.cfg.get("voz_earl") is True, "tecla": "N", "vk": 0x4E, "prompt": prompt[:600]}
 
@@ -2758,7 +2758,7 @@ class Companion:
         self._barracas_jogo = texto
 
     def escrever_emboscada_jogo(self, forcar=False):
-        """02/12: a emboscada do app no mapa do jogo (Scripts\\barracas.lua lê emboscada_jogo.txt): o ponto de espera,
+        """02/12: a tocaia do app no mapa do jogo (Scripts\\barracas.lua lê emboscada_jogo.txt): o ponto de espera,
         a zona e pontos da rota que ainda falta andar. Sem viagem rápida. Os pontos da rota ficam em distâncias fixas
         ao longo do caminho (não andam com você); os que ficaram para trás somem."""
         pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
@@ -2774,7 +2774,7 @@ class Companion:
                 and e.get("nivel") in (None, nivel) and isinstance(pos, dict)):
             z = pos.get("z") or 0
             esp, zona = e["espera"], e["zona"]
-            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Emboscada: espere aqui", "alvo"))
+            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Tocaia: espere aqui", "alvo"))
             linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
             rota = [p for p in e.get("rota") or [] if isinstance(p, dict) and "x" in p]
             d = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
@@ -2800,7 +2800,7 @@ class Companion:
                         q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
                         if prox > ja + 30 and d(q, esp) > 50:
                             n += 1
-                            linhas.append((f"emb_r{int(prox)}", q["x"], q["y"], z, "Rota da emboscada", "rota"))
+                            linhas.append((f"emb_r{int(prox)}", q["x"], q["y"], z, "Rota da tocaia", "rota"))
                         prox += 110.0
                     acum += L
         corpo = "".join(f"{i}\t{x:.1f}\t{y:.1f}\t{zz:.1f}\t{' '.join(str(nm).split())}\t{t}\n" for i, x, y, zz, nm, t in linhas)
@@ -4845,12 +4845,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.copiar_save(self, os.path.join(BASE_DIR, "copias_do_save"))
                 except Exception as e:
                     print("cópia do save:", e)
-                try:      # a emboscada em uso acompanha você (rota e hora de sair a partir de onde está)
+                try:      # a tocaia em uso acompanha você (rota e hora de sair a partir de onde está)
                     if not hasattr(self, "emboscada_ativa"):
                         self.emboscada_ativa = self.dados.get("emboscada")
                     painel.atualizar_emboscada(self)
                 except Exception as e:
-                    print("emboscada (atualizar):", e)
+                    print("tocaia (atualizar):", e)
                 try:      # 02/12: rumo e velocidade dos animais (para a chegada na zona e as respostas do Earl)
                     painel.rastrear_animais(self)
                 except Exception as e:
@@ -4860,19 +4860,19 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     if txt:
                         self.avisar(txt, titulo="O bando não veio", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
                 except Exception as e:
-                    print("espera na emboscada:", e)
-                try:      # o animal da emboscada está chegando ou chegou à zona (aviso falado)
+                    print("espera na tocaia:", e)
+                try:      # o animal da tocaia está chegando ou chegou à zona (aviso falado)
                     if self.cfg.get("aviso_chegada_emboscada", True) is not False:
                         for txt, tit in painel.vigiar_chegada_emboscada(self):
                             self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
                 except Exception as e:
-                    print("chegada na emboscada:", e)
-                try:      # 94: o vento virou na emboscada
+                    print("chegada na tocaia:", e)
+                try:      # 94: o vento virou na tocaia
                     txt = painel.vigiar_vento_emboscada(self)
                     if txt:
                         self.avisar(txt, titulo="O vento virou", sub="Seu cheiro vai para a zona", icone="vento")
                 except Exception as e:
-                    print("vento da emboscada:", e)
+                    print("vento da tocaia:", e)
             if time.time() - getattr(self, "_censo_snap", 0) > 600:
                 self._censo_snap = time.time()
                 try:
@@ -5390,7 +5390,7 @@ class Handler(BaseHTTPRequestHandler):
                     ze = {"x": float(zx), "y": float(zy)} if re.fullmatch(r"-?[\d.]+", zx or "") and re.fullmatch(r"-?[\d.]+", zy or "") else None
                     e = getattr(APP, "emboscada_ativa", None)
                     if (q.get("ativa") or [""])[0] == "1" and e and e.get("especie") == tag:
-                        # o plano em uso, do jeito que está (zona e ponto de espera fixos), para a janela da emboscada
+                        # o plano em uso, do jeito que está (zona e ponto de espera fixos), para a janela da tocaia
                         pl = painel.emboscada(APP, tag, fixo={"zona": e["zona"], "espera": e["espera"]})
                         if pl.get("ok"):
                             try:
@@ -5444,6 +5444,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
             return self.responder(200, APP.dados_manejo())
+        if caminho == "/api/tocaia_opcoes":
+            with APP.lock:
+                try:
+                    return self.responder(200, {"ok": True, "lista": painel.opcoes_tocaia(APP)})
+                except Exception as e:
+                    print("opções de tocaia:", e)
+                    return self.responder(200, {"ok": False, "lista": []})
         if caminho == "/api/voz_config":
             return self.responder(200, APP.voz_config())
         if caminho == "/api/card_semana":
@@ -5636,7 +5643,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not pl.get("ok"):
                     return self.responder(200, pl)
                 APP.emboscada_ativa = {"criada": time.time(), "nivel": APP.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
-                                       "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
+                                       "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
+                                       "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
                                        "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
                                        "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time(), "vem_de": pl.get("vem_de")}
                 APP.dados["emboscada"] = APP.emboscada_ativa     # guardada: o plano continua depois de atualizar o app

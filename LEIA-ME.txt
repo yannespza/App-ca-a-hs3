@@ -50,7 +50,7 @@ COMO USAR
 2. Abra o HS3Companion.exe (antes ou depois do jogo, tanto faz).
    O app abre numa janela própria. Arraste para o segundo monitor se tiver.
 3. Entre numa reserva (Texas ou Colorado). O app mostra "Conectado ao jogo".
-   (A rota a pé da emboscada usa os mapas de terreno do Texas e do Colorado.)
+   (A rota a pé da tocaia usa os mapas de terreno do Texas e do Colorado.)
 4. Na primeira vez: abra a aba "Diário" e clique em "Ler dados do jogo".
    Leva de 10 a 15 minutos, aos poucos, sem travar o jogo. Só precisa uma vez.
 5. Para fechar o programa use o botão "Fechar" no alto do app.
@@ -63,7 +63,7 @@ O que tem em cada aba:
   "↻ névoa", porque essa leitura dá uma travadinha no jogo.
   · Barraca: monte até 15 por reserva. Aparecem em 3D no jogo e no mapa do jogo, com
     viagem rápida até elas.
-  · Emboscada: escolha a espécie e o app monta o plano: a zona (prefere campo aberto e
+  · Tocaia: escolha a espécie e o app monta o plano: a zona (prefere campo aberto e
     bando que está chegando agora), o ponto de espera (contra o vento, ao alcance da
     arma, de lado para o caminho do bando, numa torre ou esconderijo quando o vento
     ajuda, longe das zonas de outros animais), a hora de sair (para esperar pouco), a

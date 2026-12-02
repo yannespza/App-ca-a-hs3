@@ -621,3 +621,23 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 @media (max-width: 720px) { .emb-quadros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .emb-q b span { font: inherit; }
 .emb-cartao h4.emb-nome { font-size: 22px; }
+/* 02/12: tocaia — o que dá para fazer agora */
+.toc-tit { margin: 4px 0 6px; font: 600 15px var(--cond); }
+.toc-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.toc-chip { text-align: left; border: 2px solid var(--papel-3); background: var(--papel-2); border-radius: 6px; padding: 8px 10px; cursor: pointer; color: var(--tinta); }
+.toc-chip b { display: block; font: 700 16px var(--cond); }
+.toc-chip small { font-size: 12px; color: var(--tinta-2); }
+.toc-chip.agora { border-color: #4f7a2a; background: #4f7a2a14; }
+.toc-chip:hover { border-color: var(--tinta); }
+.toc-dica { margin: 10px 0 0; padding: 8px 10px; background: var(--papel-2); border-left: 4px solid var(--ferrugem); font-size: 14px; }
+.toc-dica .btn-papel { font-size: 12px; padding: 2px 8px; margin-left: 4px; }
+/* 02/12: viagem rápida na tocaia */
+.toc-item { display: flex; gap: 4px; align-items: stretch; }
+.toc-item .toc-chip { flex: 1; min-width: 0; }
+.toc-vr-linha { display: block; color: #4f7a2a !important; }
+.toc-ir { flex: 0 0 auto; width: 70px; border: 2px solid #4f7a2a; background: #4f7a2a; color: #fff; border-radius: 6px; cursor: pointer; font: 700 14px var(--cond); padding: 4px; }
+.toc-ir small { display: block; font: 400 11px var(--corpo, inherit); opacity: .9; }
+.toc-ir:hover { filter: brightness(1.1); }
+.toc-vr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 0; padding: 8px 10px; border: 2px solid #4f7a2a; background: #4f7a2a12; border-radius: 6px; }
+.toc-vr b { display: block; font: 700 15px var(--cond); }
+.toc-vr small { font-size: 12px; color: var(--tinta-2); }
