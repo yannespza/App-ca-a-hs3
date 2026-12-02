@@ -1264,6 +1264,21 @@ class Companion:
             if not pos or not self.em_reserva():
                 return []
             if ev.get("tecla") == "carro":       # F8: carro a ~10 m, do lado direito de onde você olha
+                # regra (02/12): só perto de um ponto de viagem (agente, acampamento, torre ou barraca do app)
+                perto = self.ponto_viagem_perto(pos)
+                if not perto or perto[1] > self.CARRO_RAIO_M:
+                    onde = f"{perto[0]} a {perto[1]:.0f} m" if perto else "nenhum descoberto nesta reserva"
+                    self.aviso_tecla = {"ts": time.time(), "texto": f"F8: o carro só vem até {self.CARRO_RAIO_M} m de um agente, acampamento, torre ou barraca. Mais perto: {onde}."}
+                    try:      # no jogo, pelo mesmo caminho do card de abate
+                        self.desenhar_abate(None, None, {
+                            "categoria": "abate", "tipo": "abate", "icone": "trilha", "cor": (150, 110, 60),
+                            "titulo": "O carro não veio", "especie_nome": "Chame perto de um ponto de viagem",
+                            "silhueta": (None, None),
+                            "linhas": [("Onde vale", f"até {self.CARRO_RAIO_M} m de agente, acampamento, torre ou barraca"),
+                                       ("Mais perto", onde)]})
+                    except Exception as e:
+                        print("card do carro:", e)
+                    return []
                 yaw = math.radians(((self.estado or {}).get("yaw") or 0) + 90)
                 x, y = pos["x"] + math.cos(yaw) * 1000, pos["y"] + math.sin(yaw) * 1000
                 self.enviar_comando([f"carro {x:.0f} {y:.0f}"])
@@ -2810,7 +2825,9 @@ class Companion:
         return s
 
     # --- vento e barulho para o card de som (02/12)
-    VENTO_SOPRA_PARA = True    # WindAngle = para onde o vento vai (yaw do mundo). Se o jogo mostrar o contrário, trocar.
+    # WindAngle = de onde o vento VEM (yaw do mundo). Conferido em 02/12 na foto: com True a seta apontava
+    # ao contrário do cone de cheiro do GPS do jogo.
+    VENTO_SOPRA_PARA = False
 
     def seta_vento(self):
         """Para onde o vento vai, em graus da bússola (0 = norte), para a seta viva do card."""
@@ -3885,6 +3902,23 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if info and info.get("restam") is not None and info["restam"] <= 1:
                 alerta.append({"tag": l["tag"], "especie_nome": nome_especie(l["tag"]), "restam": info["restam"], "max": info["max"]})
         self.licencas_alerta = sorted(alerta, key=lambda x: (x["restam"], x["especie_nome"]))
+
+    CARRO_RAIO_M = 60
+
+    def ponto_viagem_perto(self, pos):
+        """O ponto de viagem rápida mais perto: agente, acampamento ou torre descobertos, ou
+        uma barraca do app. Os mesmos lugares para onde o app deixa viajar (PODE_IR no app.js)."""
+        if not isinstance(pos, dict) or "x" not in pos:
+            return None
+        cands = [(p.get("nome") or p.get("categoria"), p) for p in self.pois()
+                 if p.get("categoria") in ("npc", "acampamento", "torre") and p.get("descoberto") and "x" in p]
+        cands += [(b.get("nome") or "Barraca", b) for b in self.barracas() if not b.get("pendente") and "x" in b]
+        melhor = None
+        for nome, p in cands:
+            d = math.hypot(p["x"] - pos["x"], p["y"] - pos["y"]) / 100
+            if melhor is None or d < melhor[1]:
+                melhor = (nome, d)
+        return melhor            # (nome, metros) do mais perto, mesmo longe; quem chama confere o raio
 
     def trazer_carro(self, corpo):
         """Traz o último carro usado para ~12 m de um ponto (acampamento), do lado de onde você vem."""

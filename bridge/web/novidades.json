@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02h",
+  "titulo": "Seta do vento certa e carro só nos pontos de viagem",
+  "itens": [
+   "A seta do vento agora aponta para onde o vento leva seu cheiro, igual ao cone do GPS do jogo. A dica \"a favor/contra\" também foi corrigida.",
+   "A seta que gira fica dentro do círculo do card.",
+   "F8 (trazer o carro) só funciona até 60 m de um agente, acampamento, torre ou barraca. Longe deles, aparece um aviso no jogo com o ponto mais perto."
+  ]
+ },
+ {
   "id": "2026-12-02g",
   "titulo": "Cards: vale sempre o último",
   "itens": [

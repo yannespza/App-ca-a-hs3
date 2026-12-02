@@ -96,10 +96,12 @@ local function porSeta(DIR, info)
     if not pintar(DIR .. "cards\\seta.png", "HS3SitSeta") then return false end
     local slot = img.Slot
     if ok(slot) then
-        local dy = info.cy - info.h / 2              -- alinhado ao meio: a margem de cima desloca metade
+        -- alinhado ao meio: no jogo a margem de cima desloca a imagem inteira (02/12: com 2*dy a seta ficou
+        -- dy abaixo do anel, medido na foto)
+        local dy = info.cy - info.h / 2
         pcall(function()
             slot:SetPadding({ Left = 0, Right = info.w - info.cx - info.lado / 2,
-                              Top = dy > 0 and 2 * dy or 0, Bottom = dy < 0 and -2 * dy or 0 })
+                              Top = dy > 0 and dy or 0, Bottom = dy < 0 and -dy or 0 })
         end)
     end
     pcall(function() img:SetRenderTransformPivot({ X = 0.5, Y = 0.5 }) end)
