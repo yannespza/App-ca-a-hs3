@@ -606,7 +606,11 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         ocupada = next((g for g in bandos if _dist(g, z) < 120), None) or (na_zona(c, tag, z, vivos=vivos_esp) > 0)
         longe_parado = not ocupada and not vivo and any(_dist(g, z) < 900 and g["zona_perto"] is not z for g in bandos)
         no_alcance = _dist(pos, z) <= LEITURA_M          # o jogo mostra os animais dela: sabemos o que está acontecendo
-        if ocupada:
+        ac = a_caminho(c, z, tag)                       # 02/12: bando a 200 m+ vindo para a zona
+        antes = bool(ac) and ac["eta_h"] >= viagem + 0.25  # você chega antes dele e monta a tocaia
+        if antes:
+            espera_h = max(0.0, ac["eta_h"] - viagem - 0.25)
+        elif ocupada:
             espera_h = 0.0
         elif vivo:
             espera_h = max(0.0, vivo["eta_h"] - viagem - 0.25)
@@ -617,8 +621,11 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5 + aberta * 4
         if no_alcance:
             nota += 6                                      # 02/12 (pedido do usuário): zonas dentro dos 750 m primeiro
-        if ocupada:
-            nota += 14                                     # o bando está lá agora (visto pelo jogo)
+        if antes:
+            # 02/12 (regra do usuário): bando a caminho e você chega antes; quanto mais direto e perto ele vem, melhor
+            nota += 18 - min(6.0, ac["eta_h"] * 6) + min(3.0, ac["vel"] * 2)
+        elif ocupada:
+            nota += 8                                      # o bando já está lá (dá, mas chega com ele na zona)
         elif vivo and not atrasado:
             nota += 10                                     # chegada vista agora: espera curta garantida
         elif atrasado:
@@ -970,6 +977,23 @@ def previsao_viva(c, z, tag, raio=900):
     return melhor
 
 
+def a_caminho(c, z, tag, min_m=200, max_m=900):
+    """02/12 (regra do usuário): animal da espécie a pelo menos 200 m da zona e andando para ela (o jogo mostra).
+    O melhor para a tocaia: dá para chegar antes do bando e montar a espera. {"id","dist","vel","eta_h"} ou None."""
+    melhor = None
+    for a in _vivos_da(c, tag):
+        d = _dist(a, z)
+        if d < min_m or d > max_m:
+            continue
+        mv = _movimento(c, a.get("id"), z)
+        if not mv or mv[1] < 0.3:
+            continue
+        eta = d / max(mv[1], 0.3)
+        if melhor is None or eta < melhor["eta_s"]:
+            melhor = {"id": a.get("id"), "dist": round(d), "vel": round(mv[1], 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S}
+    return melhor
+
+
 def pontos_viagem(c, zonas=None):
     """Os lugares para onde o app deixa viajar: agentes, acampamentos e torres descobertos e as barracas do app
     (marcas de tocaia NÃO entram). Com zonas: tira os que ficam a menos de 60 m de alguma zona de animal."""
@@ -1047,12 +1071,19 @@ def opcoes_tocaia(c):
                 vr = None
             if viagem > 1.2:                          # mais de ~18 min reais a pé: fica de fora da lista rápida
                 continue
-            if any(_dist(g, z) < 120 for g in bandos) or na_zona(c, tag, z, vivos=vivos_esp):
-                fonte, bando_h = "bando na zona agora", 0.0
+            ac = a_caminho(c, z, tag)
+            ocupada = any(_dist(g, z) < 120 for g in bandos) or na_zona(c, tag, z, vivos=vivos_esp)
+            nivel = 3
+            if ac and ac["eta_h"] >= viagem + 0.25:
+                fonte, bando_h, nivel = f"bando a caminho ({ac['dist']} m da zona), você chega antes", ac["eta_h"], 0
+            elif ac:
+                fonte, bando_h, nivel = f"bando a caminho ({ac['dist']} m da zona), chega antes de você", ac["eta_h"], 1
+            elif ocupada:
+                fonte, bando_h, nivel = "bando na zona agora", 0.0, 2
             else:
                 vivo = previsao_viva(c, z, tag)
                 if vivo:
-                    fonte, bando_h = "bando a caminho", vivo["eta_h"]
+                    fonte, bando_h, nivel = "bando a caminho", vivo["eta_h"], 1
                 else:
                     f = _falta(z, h)
                     if f is None:
@@ -1066,22 +1097,22 @@ def opcoes_tocaia(c):
             sair_em = max(0.0, espera - dez_min)      # saindo mais tarde, a espera fica em até 10 min
             perto = _dist(pos, z) <= LEITURA_M
             # 02/12: dentro dos 750 m (o jogo mostra os animais) vem antes; bando visto antes do horário
-            nota = (round(sair_em, 1), 0 if perto else 1, 0 if fonte.startswith("bando") else 1,
-                    chegada + max(0.0, espera - sair_em))
+            # 02/12 (regra do usuário): bando a caminho e você chegando antes > bando a caminho > bando na zona > horário
+            nota = (round(sair_em, 1), nivel, 0 if perto else 1, chegada + max(0.0, espera - sair_em))
             if melhor is None or nota < melhor[0]:
-                melhor = (nota, z, fonte, sair_em, chegada, espera, vr)
+                melhor = (nota, z, fonte, sair_em, chegada, espera, vr, nivel)
         if not melhor:
             continue
-        nota, z, fonte, sair_em, chegada, espera, vr = melhor
+        nota, z, fonte, sair_em, chegada, espera, vr, nivel = melhor
         out.append({"especie": tag, "nome": nome_especie(tag), "agora": sair_em <= 0.01, "fonte": fonte,
                     "zona": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")), "zx": z["x"], "zy": z["y"],
-                    "perto": _dist(pos, z) <= LEITURA_M, "dist": round(_dist(pos, z)),
+                    "perto": _dist(pos, z) <= LEITURA_M, "dist": round(_dist(pos, z)), "nivel": nivel,
                     "min_ate_bando": round((chegada + max(0.0, espera - sair_em)) * HORA_JOGO_S / 60) if sair_em <= 0.01 else None,
                     "sair": _hora_txt((h + sair_em) % 24) if sair_em > 0.01 else "agora",
                     "sair_h": round((h + sair_em) % 24, 2), "ordem": sair_em + (chegada + espera) / 100,
                     "viagem": ({"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr["z"], "min_reais": vr["min_reais"]}
                                if vr else None)})
-    out.sort(key=lambda o: (not o["agora"], not o["perto"], o["ordem"]))
+    out.sort(key=lambda o: (not o["agora"], o["nivel"], not o["perto"], o["ordem"]))
     return out
 
 

@@ -1869,9 +1869,19 @@ class Companion:
             zs = [z for z in self.zonas() if z.get("especie") == esp]
             if not zs:
                 continue
-            z = min(zs, key=lambda z: math.hypot(z["x"] - a["x"], z["y"] - a["y"]))
-            if math.hypot(z["x"] - a["x"], z["y"] - a["y"]) / 100 > 300:
-                continue                                   # longe de qualquer zona dele: sem tocaia que faça sentido
+            # 02/12 (regra da tocaia): a zona para onde ele está indo (a 200 m+) é a melhor; senão a mais perto dele
+            indo = []
+            for zz in zs:
+                dzz = math.hypot(zz["x"] - a["x"], zz["y"] - a["y"]) / 100
+                mv = painel._movimento(self, a["id"], zz)
+                if 200 <= dzz <= 900 and mv and mv[1] >= 0.3:
+                    indo.append((dzz / mv[1], zz))
+            if indo:
+                z = min(indo, key=lambda t: t[0])[1]
+            else:
+                z = min(zs, key=lambda z: math.hypot(z["x"] - a["x"], z["y"] - a["y"]))
+                if math.hypot(z["x"] - a["x"], z["y"] - a["y"]) / 100 > 300:
+                    continue                               # longe de qualquer zona dele: sem tocaia que faça sentido
             pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
             if pl.get("ok") and pl.get("medindo"):
                 self._toc_earl_olhou = agora - 30          # o mod está medindo relevo/visão: tenta de novo em ~15 s

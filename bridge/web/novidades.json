@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zs",
+  "titulo": "Tocaia: chegar antes do bando",
+  "itens": [
+   "Nova regra da tocaia: o app prefere zonas para onde um animal da espécie está indo agora, a pelo menos 200 m dela, e onde você consegue chegar antes dele para montar a espera.",
+   "Na janela da Tocaia, \"Dá para fazer agora\" mostra primeiro \"bando a caminho (… m da zona), você chega antes\"; depois \"bando a caminho, chega antes de você\"; depois \"bando na zona agora\"; e por último só pelo horário.",
+   "As missões de tocaia do Earl também marcam a zona para onde o alvo está indo, quando ele está a caminho de uma."
+  ]
+ },
+ {
   "id": "2026-12-02zr",
   "titulo": "Missão urgente do veterano",
   "itens": [
