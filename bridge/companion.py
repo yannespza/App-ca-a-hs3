@@ -135,7 +135,6 @@ CONFIG_PADRAO = {
     "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
     "relevo_jogo": True,
     "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
-    "voz_earl": False,         # 02/12: conversar com o Earl por voz (segure N no jogo); baixa o HS3Voz na 1ª vez
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -2025,7 +2024,7 @@ class Companion:
         return {"ok": True}
 
     # --- dicas do Earl (respostas prontas, sem IA)
-    def conversar(self, texto, voz=False):
+    def conversar(self, texto):
         texto = (texto or "").strip()[:300]
         if not texto:
             return {"ok": False}
@@ -2036,155 +2035,37 @@ class Companion:
         except Exception as e:
             print("Earl com dados do jogo:", e)
         resposta = painel.personalizar(self, resposta or missoes.dica(texto))
-        if voz:     # pergunta falada (HS3Voz): o celular e o PC mostram a transcrição; a janela do PC fala
-            self.voz_conversa = {"ts": time.time(), "pergunta": texto, "resposta": resposta, "fala": painel.para_fala(resposta)}
         with self.lock:
             agora = time.time()
             self.dados["chat"] = (self.dados["chat"] + [{"role": "user", "content": texto, "ts": agora},
                                                         {"role": "assistant", "content": resposta, "ts": agora}])[-40:]
             self.salvar_pendente = True
-        # com a janela do app aberta no PC, quem fala é ela (a mesma voz masculina dos avisos); sem ela, o HS3Voz
-        falar_pc = voz and time.time() - getattr(self, "_web_pc_visto", 0) < 5
-        return {"ok": True, "resposta": resposta, "fala": painel.para_fala(resposta), "falar_pc": falar_pc}
+        return {"ok": True, "resposta": resposta}
 
-    # --- Earl por voz (02/12): HS3Voz.exe, um programa à parte (Whisper offline + voz do Windows)
-    VOZ_VERSAO = "3"     # 2: a janela do PC fala (voz masculina dos avisos); 3: sem "rapaz", avisos curtos pela janela
-
-    def voz_pasta(self):
-        return os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "HS3Companion", "voz")
-
-    def voz_status(self):
-        st = carregar_json(os.path.join(self.voz_pasta(), "status.json"), {}) or {}
-        b = getattr(self, "_voz_baixando", None)
-        if b:
-            st = {"estado": "instalando", "msg": b}
-        return st
-
-    def voz_cuidar(self):
-        """Liga/desliga o HS3Voz conforme Ajustes: baixa (uma vez por versão da voz), abre e mantém aberto."""
-        if os.name != "nt" or time.time() - getattr(self, "_voz_visto", 0) < 5:
+    # --- 02/12: a conversa por voz com o Earl saiu (pedido do usuário). Limpa o que ela instalou no PC, uma vez:
+    # fecha o HS3Voz e apaga %LOCALAPPDATA%\HS3Companion\voz (programa e modelo de fala, ~630 MB).
+    def voz_remover(self):
+        if getattr(self, "_voz_removida", False):
             return
-        self._voz_visto = time.time()
-        proc = getattr(self, "_voz_proc", None)
-        vivo = proc is not None and proc.poll() is None
-        if self.cfg.get("voz_earl") is not True:
-            if vivo:
-                try:
-                    proc.terminate()
-                except Exception:
-                    pass
+        self._voz_removida = True
+        if self.cfg.pop("voz_earl", None) is not None:
+            salvar_json(CONFIG_PATH, self.cfg)
+        if os.name != "nt":
             return
-        exe = os.path.join(self.voz_pasta(), "HS3Voz", "HS3Voz.exe")
-        ver = os.path.join(self.voz_pasta(), "HS3Voz", "voz_versao.txt")
-        instalado = os.path.exists(exe) and (open(ver, encoding="utf-8").read().strip() if os.path.exists(ver) else "") == self.VOZ_VERSAO
-        if not instalado:
-            if not getattr(self, "_voz_baixando", None) and VERSAO != "dev" and time.time() - getattr(self, "_voz_falhou", 0) > 300:
-                if vivo:
-                    try:
-                        proc.terminate()
-                    except Exception:
-                        pass
-                else:
-                    self.voz_fechar_antigo()
-                threading.Thread(target=self.voz_instalar, daemon=True).start()
+        pasta = os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "HS3Companion", "voz")
+        if not os.path.isdir(pasta):
             return
-        if not vivo and self._voz_pid_vivo():
-            return                    # um HS3Voz já está aberto (de antes de o app reiniciar): ele segue valendo
-        if not vivo and time.time() - getattr(self, "_voz_aberto", 0) > 30:
-            self._voz_aberto = time.time()
-            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-            try:
-                self._voz_proc = subprocess.Popen([exe, str(self.cfg.get("porta") or 8765)], cwd=os.path.dirname(exe), env=env,
-                                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                print("voz do Earl: aberta")
-            except Exception as e:
-                print("voz do Earl:", e)
 
-    def _voz_pid_vivo(self):
-        """O HS3Voz que gravou o status.json ainda está rodando? (sem mexer nele)"""
-        pid = (carregar_json(os.path.join(self.voz_pasta(), "status.json"), {}) or {}).get("pid")
-        if not isinstance(pid, int) or os.name != "nt":
-            return False
-        try:
-            import ctypes
-            k = ctypes.windll.kernel32
-            h = k.OpenProcess(0x1000, False, pid)
-            if not h:
-                return False
-            codigo = ctypes.c_ulong()
-            ok = k.GetExitCodeProcess(h, ctypes.byref(codigo))
-            k.CloseHandle(h)
-            return bool(ok) and codigo.value == 259          # STILL_ACTIVE
-        except Exception:
-            return False
-
-    def voz_fechar_antigo(self):
-        """Um HS3Voz aberto por uma versão anterior do app (o app reiniciou ao atualizar): fecha pelo nome."""
-        try:
-            subprocess.run(["taskkill", "/IM", "HS3Voz.exe", "/F"], capture_output=True, timeout=10,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        except Exception:
-            pass
-
-    def voz_instalar(self):
-        import zipfile
-        self._voz_baixando = "Baixando a voz do Earl (~150 MB)…"
-        try:
-            url = f"https://github.com/{REPO}/releases/download/v{VERSAO}/HS3Voz.bin"
-            destino = os.path.join(self.voz_pasta(), "HS3Voz.bin")
-            os.makedirs(self.voz_pasta(), exist_ok=True)
+        def limpar():
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "HS3Companion"}),
-                                            timeout=120, context=CTX_SSL) as r, open(destino + ".tmp", "wb") as f:
-                    shutil.copyfileobj(r, f, 1 << 20)
-            except Exception as e1:
-                print("voz (download direto):", e1)
-                _curl_windows(url, destino=destino + ".tmp", headers={"User-Agent": "HS3Companion"})
-            os.replace(destino + ".tmp", destino)
-            self._voz_baixando = "Instalando a voz do Earl…"
-            alvo = os.path.join(self.voz_pasta(), "HS3Voz")
-            novo = alvo + "_novo"
-            shutil.rmtree(novo, ignore_errors=True)
-            with zipfile.ZipFile(destino) as z:
-                z.extractall(novo)
-            if os.path.isdir(os.path.join(novo, "HS3Voz")):         # o zip traz a pasta dentro
-                novo2 = os.path.join(novo, "HS3Voz")
-            else:
-                novo2 = novo
-            for _ in range(10):          # a versão antiga pode estar fechando ainda (arquivos presos)
-                shutil.rmtree(alvo, ignore_errors=True)
-                if not os.path.exists(alvo):
-                    break
-                time.sleep(1)
-            shutil.move(novo2, alvo)
-            shutil.rmtree(novo, ignore_errors=True)
-            with open(os.path.join(alvo, "voz_versao.txt"), "w", encoding="utf-8") as f:
-                f.write(self.VOZ_VERSAO)
-            os.remove(destino)
-            print("voz do Earl: instalada")
-        except Exception as e:
-            self._voz_falhou = time.time()
-            print("voz do Earl (instalar):", e)
-            st = os.path.join(self.voz_pasta(), "status.json")
-            try:
-                with open(st, "w", encoding="utf-8") as f:
-                    json.dump({"estado": "erro", "msg": f"Não deu para baixar a voz: {e}"}, f, ensure_ascii=False)
-            except OSError:
+                subprocess.run(["taskkill", "/IM", "HS3Voz.exe", "/F"], capture_output=True, timeout=10,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except Exception:
                 pass
-        finally:
-            self._voz_baixando = None
-
-    def voz_aviso(self, texto):
-        """Frase curta do HS3Voz (não entendeu, erro): vai para a tela e a janela do PC fala, como as respostas."""
-        texto = painel.personalizar(self, str(texto or "")[:200])
-        self.voz_conversa = {"ts": time.time(), "pergunta": "…", "resposta": texto, "fala": painel.para_fala(texto)}
-        return {"ok": True, "falar_pc": time.time() - getattr(self, "_web_pc_visto", 0) < 5, "fala": painel.para_fala(texto)}
-
-    def voz_config(self):
-        nomes = sorted({nome_especie(z.get("especie")) for z in self.zonas() if z.get("especie")} - {None, ""})
-        prompt = ("Earl, " + ", ".join(nomes[:30]) + ". Zona de bebida, alimentação, descanso. Tocaia, vento, rastro, "
-                  "quanto tempo falta, de onde ele vem, onde estou.")
-        return {"ligado": self.cfg.get("voz_earl") is True, "tecla": "N", "vk": 0x4E, "prompt": prompt[:600]}
+            time.sleep(2)
+            shutil.rmtree(pasta, ignore_errors=True)
+            print("voz do Earl: removida" if not os.path.isdir(pasta) else "voz do Earl: sobrou algo na pasta")
+        threading.Thread(target=limpar, daemon=True).start()
 
     # --- voltar ao último local
     def vigiar_mortos(self):
@@ -2905,8 +2786,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl",
-                     "voz_earl"):
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -5196,7 +5076,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self._vigia_sit.start()
             self._passo("revisar_contratos", self.revisar_contratos)
             self._passo("escrever_emboscada_jogo", self.escrever_emboscada_jogo)
-            self._passo("voz_cuidar", self.voz_cuidar)
+            self._passo("voz_remover", self.voz_remover)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -5407,8 +5287,6 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "temporada": self._temporada_snap(),
                 "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
                 "dia_jogo": self.dados.get("dia_jogo"),       # 02/12: o dia do jogo aparece no botão do relógio do Mapa
-                "voz_conversa": getattr(self, "voz_conversa", None),
-                "voz_status": self.voz_status() if self.cfg.get("voz_earl") else None,
                 "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),
                 "marcas": (self.dados.get("marcas") or {}).get(self.nivel()) or [],
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),
@@ -5432,7 +5310,6 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl")},
-                           "voz_earl": self.cfg.get("voz_earl", False) is True,
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
@@ -5642,8 +5519,6 @@ class Handler(BaseHTTPRequestHandler):
                                         "endereco": f"http://{ip}:{porta}" if ip else None,
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
         if caminho == "/api/estado":
-            if self.local():
-                APP._web_pc_visto = time.time()     # a janela do app no PC está aberta (ela fala a resposta do Earl por voz)
             return self.responder(200, APP.snapshot())
         if caminho == "/api/pois":
             with APP.lock:
@@ -5735,8 +5610,6 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     print("opções de tocaia:", e)
                     return self.responder(200, {"ok": False, "lista": []})
-        if caminho == "/api/voz_config":
-            return self.responder(200, APP.voz_config())
         if caminho == "/api/card_semana":
             return self.responder(200, APP.card_semana())
         if caminho == "/api/instalacao":
@@ -5945,9 +5818,7 @@ class Handler(BaseHTTPRequestHandler):
                 APP.salvar_pendente = True
             return self.responder(200, {"ok": True})
         if p == "/api/chat":
-            return self.responder(200, APP.conversar(corpo.get("texto"), voz=bool(corpo.get("voz"))))
-        if p == "/api/voz_aviso":
-            return self.responder(200, APP.voz_aviso(corpo.get("texto")))
+            return self.responder(200, APP.conversar(corpo.get("texto")))
         if p == "/api/exportar_dados":
             if not APP.em_reserva():
                 return self.responder(200, {"ok": False, "erro": "Entre numa reserva no jogo primeiro."})

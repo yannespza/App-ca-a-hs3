@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zo",
+  "titulo": "Conversa por voz com o Earl saiu",
+  "itens": [
+   "A conversa por voz com o Earl (tecla N e o programa HS3Voz) saiu do app. O app fecha o HS3Voz e apaga a pasta da voz no PC (programa e modelo de fala, ~630 MB) sozinho, uma vez.",
+   "Continuam: a caixa de mensagens das dicas do Earl (com os dados do jogo), todos os avisos falados automáticos e as missões de tocaia do Earl."
+  ]
+ },
+ {
   "id": "2026-12-02zn",
   "titulo": "Missões de tocaia do Earl",
   "itens": [

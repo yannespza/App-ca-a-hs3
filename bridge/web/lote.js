@@ -12,27 +12,6 @@ function falarAqui() {
   return window.matchMedia("(max-width: 820px)").matches;
 }
 function falarAquiTrocar(sim) { localStorage.setItem(FALAR_CHAVE, sim ? "1" : "0"); if (sim) falar("Avisos falados ligados neste aparelho."); }
-// voz do Earl (02/12): masculina e um pouco mais rápida; o usuário gostou da voz dos avisos (Antonio, do Edge)
-const VOZES_EARL = /antonio|daniel|donato|fabio|humberto|julio|nicolau|valerio|leonardo/i;
-function vozEarl() {
-  const vs = speechSynthesis.getVoices().filter(v => /pt[-_]BR/i.test(v.lang));
-  return vs.find(v => VOZES_EARL.test(v.name)) || vs[0] || null;
-}
-function falarEarl(texto, rate) {
-  if (!texto) return;
-  try { if (window.HS3 && HS3.falar) { HS3.falar(String(texto)); return; } } catch (e) {}
-  if (!("speechSynthesis" in window)) return;
-  try {
-    const u = new SpeechSynthesisUtterance(String(texto).replace(/\s+/g, " "));
-    u.lang = "pt-BR";
-    const v = vozEarl();
-    if (v) u.voice = v;
-    u.rate = rate || 1.2;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  } catch (e) {}
-}
-const JANELA_DO_PC = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 function falar(texto) {
   if (!texto) return;
   if ((ultimoEstado || {}).config?.avisos_falados === false || !falarAqui()) return;
@@ -49,25 +28,8 @@ function falar(texto) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-let loteVisto = { tecla: undefined, lic: undefined, sair: null, voz: undefined };
-// Earl por voz (02/12): a pergunta falada (tecla N no jogo) e a resposta aparecem escritas em todos os aparelhos;
-// quem fala é o PC (HS3Voz), então aqui não sai voz
-function mostrarConversaVoz(v) {
-  document.querySelectorAll(".voz-balao").forEach(e => e.remove());
-  const b = document.createElement("div");
-  b.className = "voz-balao";
-  b.innerHTML = `<button class="voz-x" onclick="this.parentNode.remove()">✕</button>
-    <p class="voz-eu">🎙 <b>Você:</b> ${esc(v.pergunta)}</p><p class="voz-earl"><b>Earl:</b> ${esc(v.resposta)}</p>`;
-  document.body.appendChild(b);
-  setTimeout(() => b.remove(), 25000);
-}
+let loteVisto = { tecla: undefined, lic: undefined, sair: null };
 function loteAvisos(d) {
-  const vz = d.voz_conversa;
-  if (loteVisto.voz !== undefined && vz && vz.ts !== loteVisto.voz) {
-    mostrarConversaVoz(vz);
-    if (JANELA_DO_PC) falarEarl(vz.fala || vz.resposta, 1.2);      // a janela do PC fala; o celular só mostra
-  }
-  loteVisto.voz = vz ? vz.ts : null;
   const at = d.aviso_tecla;
   if (loteVisto.tecla !== undefined && at && at.ts !== loteVisto.tecla && at.falar) falar(at.texto);
   loteVisto.tecla = at ? at.ts : null;

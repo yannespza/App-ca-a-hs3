@@ -106,7 +106,6 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
 - F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
-- N (segurar): conversar com o Earl por voz, se estiver ligado em Ajustes (veja abaixo).
 
 
 CARDS NO JOGO
@@ -114,18 +113,6 @@ Os avisos do jogo (animal avistado, som, pegada, trilha de sangue, zona) ganham 
 do app com mais informação: ficha do animal (genética, energia da sua arma, licença,
 zonas do bando), rumo da pegada com seta que gira, onde o tiro pegou e se é fatal.
 Cada tipo liga e desliga em Ajustes.
-
-
-EARL POR VOZ (opcional)
-1. Ajustes > "Conversar com o Earl por voz". Na primeira vez o app baixa a voz
-   (~115 MB) e o modelo de fala (~480 MB). Depois funciona sem internet.
-2. No jogo, segure N, espere o bipe, fale normal e solte. O Earl responde falando no PC;
-   o PC e o celular mostram a conversa escrita.
-3. Se ele não ouvir: Configurações do Windows > Privacidade > Microfone > ligue
-   "Permitir que aplicativos da área de trabalho acessem o microfone".
-4. A voz do Earl é a voz em português do Windows. Se ele falar com sotaque inglês,
-   instale o idioma "Português (Brasil)" com a opção de fala em Configurações >
-   Hora e idioma > Idioma.
 
 
 USAR NO CELULAR (segunda tela)
