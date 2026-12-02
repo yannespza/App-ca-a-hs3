@@ -52,6 +52,9 @@ jobs:
       - name: Instalar PyInstaller
         run: pip install pyinstaller certifi pillow
 
+      - name: Testes das regras da tocaia (a versão não sai se alguma regra quebrar)
+        run: python tools/teste_tocaia.py
+
       - name: Gravar versão
         shell: pwsh
         run: Set-Content -Path bridge/versao.txt -Value "0.1.${{ github.run_number }}" -NoNewline

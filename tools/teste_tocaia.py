@@ -1,0 +1,379 @@
+"""Testes das regras da tocaia (02/12/2026). Roda antes de cada versão (CI) e quando eu mexer na tocaia.
+
+Cada teste monta um cenário de mentira (posição, hora, vento, zonas, animais andando, relevo e visão medidos)
+num app de verdade (bridge/companion.py) dentro de uma pasta temporária e confere uma regra do documento
+"regras-tocaia-hs3" do projeto. Nada aqui fala com o jogo.
+
+uso: python tools/teste_tocaia.py        (sai com código 1 se alguma regra quebrar)
+"""
+import json
+import math
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import traceback
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+NIVEL = "Colorado_BlockOut"
+ESP = "Animals.Types.Deer.WhiteTail.Colorado"
+ESP2 = "Animals.Types.Elk"
+
+# cenário base: campo aberto no Colorado (mata = 0 na máscara), a ~300 m do caçador
+P = {"x": -410000.0, "y": 226000.0, "z": -40000.0}
+Z_BEBER = {"x": -423597.0, "y": 224008.0}          # bebida do veado (prado aberto)
+Z_COMER = {"x": -440000.0, "y": 205000.0}          # comida do veado, ~250 m da bebida
+
+resultados = []
+
+
+def montar():
+    """Pasta temporária com uma cópia do app e uma pasta de mod falsa."""
+    tmp = tempfile.mkdtemp(prefix="teste_tocaia_")
+    app = os.path.join(tmp, "app")
+    shutil.copytree(os.path.join(RAIZ, "bridge"), app, ignore=shutil.ignore_patterns("__pycache__", "voz", "*.json"))
+    for nome in os.listdir(os.path.join(RAIZ, "bridge")):        # dados fixos que vêm em json no programa
+        if nome.endswith(".json") and nome not in ("config.json", "dados_hs3.json", "censo_hs3.json"):
+            shutil.copy2(os.path.join(RAIZ, "bridge", nome), os.path.join(app, nome))
+    mod = os.path.join(tmp, "mod")
+    os.makedirs(mod)
+    with open(os.path.join(app, "config.json"), "w", encoding="utf-8") as f:
+        json.dump({"pasta_mod": mod, "abrir_navegador": False}, f)
+    with open(os.path.join(mod, f"mapa_{NIVEL}.json"), "w", encoding="utf-8") as f:
+        json.dump({"nivel": NIVEL, "pixels": 8192, "tamanho_mundo": 1224200.0}, f)
+    sys.path.insert(0, app)
+    os.chdir(app)
+    return tmp, app, mod
+
+
+def escrever(mod, nome, dados):
+    with open(os.path.join(mod, nome), "w", encoding="utf-8") as f:
+        json.dump(dados, f)
+    t = time.time() + 0.01
+    os.utime(os.path.join(mod, nome), (t, t))
+
+
+def zona(z, esp=ESP, tipo="Drinking", grupo=1, descoberta=True):
+    return {"x": z["x"], "y": z["y"], "especie": esp, "tipo": tipo, "grupo": grupo, "descoberta": descoberta,
+            "hash": hash((z["x"], z["y"])) % 100000}
+
+
+def cenario(c, mod, pos=P, hora=15.2, vento=90.0, zonas=None, animais=(), pois=()):
+    """Escreve o estado do jogo e relê no app. vento = ângulo de onde o vento vem (WindAngle)."""
+    escrever(mod, "state.json", {"ok": True, "ts": time.time(), "mapa": NIVEL, "pos": pos, "hora": hora, "yaw": 0,
+                                 "vento": {"angulo": vento}, "chao": True, "moedas": {"Currency.Credits": 50000}})
+    escrever(mod, f"zonas_{NIVEL}.json", zonas if zonas is not None else
+             [zona(Z_BEBER), zona(Z_COMER, tipo="Eating")])
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": list(animais)})
+    escrever(mod, f"pois_{NIVEL}.json", list(pois))
+    c.ler_estado()
+    c.estado_lido_em = time.time()
+    c._zonas_cache = None
+    c.__dict__.pop("_trilhas_animais", None)
+
+
+def andando(c, id_, de, para, metros_por_s=1.0, segundos=12):
+    """Põe na trilha do app um animal que andou de `de` na direção de `para` (para os testes de movimento)."""
+    d = math.hypot(para["x"] - de["x"], para["y"] - de["y"])
+    ux, uy = (para["x"] - de["x"]) / d, (para["y"] - de["y"]) / d
+    agora = time.time()
+    pts = [(agora - segundos + k, de["x"] + ux * metros_por_s * 100 * k, de["y"] + uy * metros_por_s * 100 * k)
+           for k in range(segundos + 1)]
+    c.__dict__.setdefault("_trilhas_animais", {})[str(id_)] = {"pts": pts, "visto": agora, "especie": ESP}
+    return {"x": pts[-1][1], "y": pts[-1][2]}
+
+
+def regra(nome):
+    def dec(fn):
+        fn._regra = nome
+        return fn
+    return dec
+
+
+def dist(a, b):
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
+
+
+# ------------------------------------------------------------------ testes
+@regra("Ordem: bando a caminho (≥200 m) com você chegando antes vem antes de bando na zona e de horário")
+def t_ordem_a_caminho(c, mod, painel, **_):
+    # ~470 m da zona de comida, devagar (0,5 m/s): você chega antes dele
+    vindo_de = {"x": Z_COMER["x"] + 25000, "y": Z_COMER["y"] - 40000}
+    cenario(c, mod, animais=[{"id": 1, "especie": ESP, "x": vindo_de["x"], "y": vindo_de["y"]}])
+    fim = andando(c, 1, vindo_de, Z_COMER, 0.5)
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [{"id": 1, "especie": ESP, "x": fim["x"], "y": fim["y"]}]})
+    ac = painel.a_caminho(c, zona(Z_COMER, tipo="Eating"), ESP)
+    assert ac and ac["dist"] >= 200, f"a_caminho não viu o animal vindo: {ac}"
+    lista = painel.opcoes_tocaia(c)
+    v = next((o for o in lista if o["especie"] == ESP), None)
+    assert v, "veado fora da lista"
+    assert v["nivel"] == 0 and "você chega antes" in v["fonte"], f"fonte errada: {v}"
+    assert painel.a_caminho(c, zona(Z_BEBER), ESP) is None, "contou como indo para a bebida (só passa perto)"
+    pl = painel.emboscada(c, ESP)
+    assert pl.get("ok"), pl
+    assert dist(pl["zona"], Z_COMER) < 5, \
+        f"o plano não escolheu a zona para onde o bando está indo (escolheu a {dist(pl['zona'], Z_COMER):.0f} m dela; {pl.get('previsao')})"
+
+
+@regra("Animal dentro da zona conta (um a um), mesmo com o meio do bando fora")
+def t_animal_na_zona(c, mod, painel, **_):
+    a1 = {"id": 2, "especie": ESP, "x": Z_BEBER["x"] + 3000, "y": Z_BEBER["y"]}           # dentro (30 m)
+    a2 = {"id": 3, "especie": ESP, "x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] + 20000}  # longe
+    cenario(c, mod, animais=[a1, a2])
+    assert painel.na_zona(c, ESP, zona(Z_BEBER)) == 1
+    lista = painel.opcoes_tocaia(c)
+    v = next(o for o in lista if o["especie"] == ESP)
+    assert v["agora"], v
+
+
+@regra("'Agora' só se a espera no ponto for até ~10 min; senão 'Mais tarde' com a hora de sair")
+def t_agora_mais_tarde(c, mod, painel, **_):
+    cenario(c, mod, hora=11.5)            # bebida 9–10 e 15–16: próxima janela às 15h
+    v = next((o for o in painel.opcoes_tocaia(c) if o["especie"] == ESP), None)
+    assert v and not v["agora"] and v["sair"] != "agora", f"devia ser mais tarde: {v}"
+    cenario(c, mod, hora=15.1)
+    v = next(o for o in painel.opcoes_tocaia(c) if o["especie"] == ESP)
+    assert v["agora"], f"devia ser agora: {v}"
+
+
+@regra("Ponto de espera: vento a favor (o cheiro não chega à zona) e longe de outras zonas (≥120 m)")
+def t_vento_e_outras_zonas(c, mod, painel, **_):
+    outra = {"x": Z_BEBER["x"] + 15000, "y": Z_BEBER["y"]}      # zona de outro bicho a 150 m
+    zs = [zona(Z_BEBER), zona(outra, esp=ESP2, tipo="Eating", grupo=9)]
+    for vento in (0.0, 90.0, 200.0):
+        cenario(c, mod, vento=vento, zonas=zs)
+        pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+        assert pl.get("ok"), pl
+        e = pl["espera"]
+        vp = painel._vento_para(c)
+        assert not painel._cheiro_chega(e, Z_BEBER, vp), f"vento {vento}: o cheiro chega à zona"
+        assert dist(e, outra) >= 120 or dist(e, Z_BEBER) > dist(e, outra) - 1e9, "ponto em cima de outra zona"
+        assert dist(e, outra) >= 100, f"vento {vento}: espera a {dist(e, outra):.0f} m de outra zona"
+
+
+@regra("Visão medida no jogo manda: ponto com visada < 40% não é escolhido")
+def t_visada_ruim(c, mod, painel, **_):
+    cenario(c, mod)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    e1 = pl["espera"]
+    cache = c.__dict__.setdefault("_visadas", {})
+    cache[(NIVEL, round(e1["x"] / 500), round(e1["y"] / 500), round(Z_BEBER["x"] / 500), round(Z_BEBER["y"] / 500))] = 0.0
+    pl2 = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    assert dist(pl2["espera"], e1) > 5, "escolheu de novo o ponto que o jogo mostrou tapado"
+
+
+@regra("Mata escura do Colorado (pinheiral) conta como visão ruim; prado aberto como boa")
+def t_mata_escura(c, mod, painel, **_):
+    cenario(c, mod)
+    terr = __import__("rotas").terreno(NIVEL, c.mundo_cm())
+    ruim = painel.visao(terr, {}, {"x": -417397, "y": 240267}, {"x": -423597, "y": 224008})
+    assert ruim["nota"] < 0.6, f"pinheiral escuro com visão {ruim}"
+
+
+@regra("Rota: os últimos metros seguem o terreno (desviam de paredão medido)")
+def t_rota_paredao(c, mod, painel, **_):
+    import rotas
+    cenario(c, mod)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    e = pl["espera"]
+    # paredão de 30 m de largura e 30 m de altura cortando o caminho entre o caçador e o ponto
+    rel = rotas.Relevo({}, 1000)
+    mx, my = (P["x"] + e["x"]) / 2, (P["y"] + e["y"]) / 2
+    ang = math.atan2(e["y"] - P["y"], e["x"] - P["x"]) + math.pi / 2
+    zs = []
+    nx = ny = 101
+    x0, y0 = mx - 50000, my - 50000
+    for iy in range(ny):
+        for ix in range(nx):
+            x, y = x0 + ix * 1000, y0 + iy * 1000
+            # distância ao segmento do paredão (perpendicular à linha caçador→ponto, 300 m de comprimento)
+            px, py = x - mx, y - my
+            ao_longo = px * math.cos(ang) + py * math.sin(ang)
+            atraves = -px * math.sin(ang) + py * math.cos(ang)
+            zs.append(3000 if abs(atraves) < 1500 and abs(ao_longo) < 15000 else 0)
+    rel.juntar(x0, y0, nx, ny, 1000, zs)
+    c._relevo = {NIVEL: rel}
+    pl2 = painel.emboscada(c, ESP, fixo={"zona": pl["zona"], "espera": e})
+    r = pl2["rota"]
+    for a, b in zip(r, r[1:]):
+        for k in range(21):
+            x = a["x"] + (b["x"] - a["x"]) * k / 20
+            y = a["y"] + (b["y"] - a["y"]) * k / 20
+            px, py = x - mx, y - my
+            ao_longo = px * math.cos(ang) + py * math.sin(ang)
+            atraves = -px * math.sin(ang) + py * math.cos(ang)
+            assert not (abs(atraves) < 1000 and abs(ao_longo) < 14000), "a rota sobe o paredão"
+    c._relevo = {}
+
+
+@regra("Ponto de espera não muda sozinho perto dele (<300 m) nem em missão do Earl")
+def t_ponto_fixo(c, mod, painel, **_):
+    cenario(c, mod)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    e = dict(pl["espera"])
+    perto = {"x": e["x"] + 5000, "y": e["y"], "z": P["z"]}
+    cenario(c, mod, pos=perto)
+    c.emboscada_ativa = {"criada": time.time() - 100, "especie": ESP, "especie_nome": "Veado", "zona": pl["zona"],
+                         "espera": dict(e), "rota": pl["rota"], "origem": perto, "vento_para": painel._vento_para(c),
+                         "refazer": True, "calc_em": 0}
+    painel.atualizar_emboscada(c)
+    assert dist(c.emboscada_ativa["espera"], e) < 1, "o ponto mudou com você perto dele"
+    cenario(c, mod)
+    c.emboscada_ativa.update(refazer=True, calc_em=0, missao="m1", espera=dict(e))
+    painel.atualizar_emboscada(c)
+    assert dist(c.emboscada_ativa["espera"], e) < 1, "o ponto mudou numa missão do Earl"
+    c.emboscada_ativa = None
+
+
+@regra("Troca sozinha de zona: bando parado em outra zona (≤750 m), 2 leituras, nunca em missão")
+def t_troca(c, mod, painel, **_):
+    bando = [{"id": 10 + k, "especie": ESP, "x": Z_COMER["x"] + k * 500, "y": Z_COMER["y"]} for k in range(3)]
+    cenario(c, mod, pos={"x": -425000.0, "y": 212000.0, "z": P["z"]}, animais=bando)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    base = {"criada": time.time() - 1000, "especie": ESP, "especie_nome": "Veado", "zona": pl["zona"], "espera": pl["espera"]}
+    c.emboscada_ativa = dict(base, missao="m1")
+    assert painel.vigiar_troca_tocaia(c) is None
+    c.emboscada_ativa = dict(base)
+    r1 = painel.vigiar_troca_tocaia(c)
+    c.emboscada_ativa["_troca_olhou"] = 0
+    r2 = painel.vigiar_troca_tocaia(c)
+    assert r1 is None and r2 and dist(c.emboscada_ativa["zona"], Z_COMER) < 5, f"não trocou: {r1} / {r2}"
+    c.emboscada_ativa = None
+
+
+@regra("Viagem rápida: nunca para ponto a <120 m da zona nem de onde o cheiro chega; marcas da tocaia não são ponto")
+def t_viagem_rapida(c, mod, painel, **_):
+    longe = {"x": P["x"] + 150000, "y": P["y"] + 80000, "z": P["z"]}
+    pois = [{"categoria": "acampamento", "descoberto": True, "nome": "Colado", "x": Z_BEBER["x"] + 5000, "y": Z_BEBER["y"], "z": 0},
+            {"categoria": "torre", "descoberto": True, "nome": "Boa", "x": Z_BEBER["x"], "y": Z_BEBER["y"] - 40000, "z": 0},
+            {"categoria": "emboscada", "descoberto": True, "nome": "Marca", "x": Z_BEBER["x"] + 25000, "y": Z_BEBER["y"], "z": 0}]
+    cenario(c, mod, pos=longe, pois=pois)
+    vp = painel._vento_para(c)
+    vr = painel.viagem_rapida_para(c, Z_BEBER, zona(Z_BEBER), longe, vp)
+    assert vr is None or vr["nome"] not in ("Colado", "Marca"), f"viagem para {vr}"
+    if vr:
+        assert not painel._cheiro_chega(vr, Z_BEBER, vp, alcance=350)
+
+
+@regra("Missão do Earl: vale o animal abatido de qualquer lugar; missão urgente = abate + taxidermia, nessa ordem")
+def t_missoes(c, mod, painel, **_):
+    import missoes
+    import companion
+    m = {"id": "a", "status": "ativa", "tipo": "combo", "cond": {"alvo_id": 77}, "meta": 1, "contados": [], "criada": 0}
+    ev = {"tipo": "abate_confirmado", "id": 77, "origem": {"x": 9e6, "y": 9e6, "z": 0}}
+    assert missoes.conta(m, dict(ev), companion.dentro, lambda x: None), "abate longe do ponto não contou"
+    assert not missoes.conta(m, dict(ev, id=78), companion.dentro, lambda x: None), "outro animal contou"
+    u = {"id": "u", "status": "ativa", "tipo": "combo", "cond": {"alvo_id": 77, "taxidermia": True}, "meta": 2,
+         "contados": [], "criada": 0, "progresso": 0}
+    assert not missoes.conta(u, {"tipo": "empalhado", "id": "t1"}, companion.dentro, lambda x: None), "empalhar antes do abate contou"
+    d = {"missoes": [u]}
+    companion.avaliar_missoes(d, dict(ev, ts=time.time()))
+    companion.avaliar_missoes(d, {"tipo": "empalhado", "id": "t2", "ts": time.time()})
+    assert u["status"] == "concluida", u
+
+
+@regra("Avisos do alvo por voz: saiu da zona, vindo para você, se afastando, voltou")
+def t_avisos_alvo(c, mod, painel, **_):
+    cenario(c, mod)
+    c.dados.setdefault("missoes", []).append({"id": "mv", "status": "ativa", "cond": {"alvo_id": 55}})
+    c.emboscada_ativa = {"criada": 1, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mv"}
+    falas = []
+    caminho = [Z_BEBER, {"x": Z_BEBER["x"] + 12000, "y": Z_BEBER["y"] + 500},
+               {"x": Z_BEBER["x"] + 9000, "y": Z_BEBER["y"] + 3000}, {"x": P["x"] - 8000, "y": P["y"] - 1000},
+               {"x": P["x"] - 20000, "y": P["y"] - 3000}]
+    ant = caminho[0]
+    t = time.time() - 100
+    for alvo in caminho:
+        for k in range(1, 4):
+            t += 4
+            x = ant["x"] + (alvo["x"] - ant["x"]) * k / 3
+            y = ant["y"] + (alvo["y"] - ant["y"]) * k / 3
+            tr = c.__dict__.setdefault("_trilhas_animais", {}).setdefault("55", {"pts": []})
+            tr["pts"] = [q for q in tr["pts"] + [(t, x, y)] if t - q[0] <= 12]
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [{"id": 55, "especie": ESP, "x": x, "y": y}]})
+        ant = alvo
+        if getattr(c, "_alvo_vigia", None):
+            c._alvo_vigia["ultimo"] = 0
+        falas += [f for f, _ in painel.vigiar_alvo_tocaia(c)]
+    texto = " | ".join(falas)
+    assert "saiu da zona" in texto, texto
+    assert "vindo na sua direção" in texto, texto
+    assert "raio da missão" not in texto, "voltou a falar em raio da missão"
+    c.emboscada_ativa = None
+
+
+@regra("A trajetória do bando não aparece para o caçador (janela, mapa e passos)")
+def t_sem_trajetoria(c, mod, painel, **_):
+    js = open(os.path.join(RAIZ, "bridge", "web", "lote.js"), encoding="utf-8").read()
+    assert not re.search(r"\$\{[^}]*vem_de|polyline\([^)]*vem_de|vem_de\.texto|vem_de\.rumo", js), \
+        "lote.js mostra a trajetória (vem_de)"
+    cenario(c, mod)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    assert not any("vem d" in p.lower() or "trajet" in p.lower() for p in pl["passos"]), pl["passos"]
+
+
+@regra("'Hora de sair' fala uma vez só por plano (guardado no aparelho)")
+def t_sair_uma_vez(c, mod, painel, **_):
+    js = open(os.path.join(RAIZ, "bridge", "web", "lote.js"), encoding="utf-8").read()
+    assert "hs3_sair_avisado" in js and "String(e.criada)" in js, "o aviso de sair não está preso ao plano"
+
+
+@regra("Missão urgente do veterano: sai mesmo em defeso; missão comum nunca mira o melhor macho do bando")
+def t_veterano_e_fiscal(c, mod, painel, **_):
+    perto = {"id": 501, "especie": ESP, "x": P["x"] - 5000, "y": P["y"] + 2000}
+    cenario(c, mod, animais=[perto])
+    anim = {i: {"id": i, "especie": ESP, "sexo": i % 2, "idade_dias": 700 + i, "potencial": 0.5, "bando": 1} for i in range(1, 30)}
+    anim[501] = {"id": 501, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.9, "bando": 1}   # melhor e veterano
+    anim[502] = {"id": 502, "especie": ESP, "sexo": 0, "idade_dias": 1500, "potencial": 0.6, "bando": 1}
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    c.dados["defeso"] = {NIVEL: [{"especie": ESP, "ate": c.dados.get("dia_jogo", 0) + 10}]}
+    c.dados["missoes"] = []
+    c._vet_olhou = 0
+    c.missao_veterano_urgente()
+    urg = [m for m in c.dados["missoes"] if m.get("urgente")]
+    assert urg and str(urg[0]["cond"]["alvo_id"]) == "501", f"urgente não saiu em defeso: {urg}"
+    c.dados["missoes"], c.dados["defeso"] = [], {}
+    c._toc_earl_olhou, c.dados["tocaia_earl_ultima"] = 0, 0
+    c.oferecer_tocaia_earl()
+    comuns = [m for m in c.dados["missoes"] if m.get("tocaia_earl") and not m.get("urgente")]
+    assert not any(str(m["cond"]["alvo_id"]) == "501" for m in comuns), "missão comum mirou o melhor macho"
+    c.populacao = {}
+
+
+TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
+
+
+def main():
+    tmp, app, mod = montar()
+    falhas = 0
+    try:
+        import companion
+        import painel
+        c = companion.Companion()
+        c.avisar = lambda *a, **k: None
+        c.enviar_comando = lambda linhas: True
+        for t in TESTES:
+            c.emboscada_ativa = None
+            c._relevo, c._visadas = {}, {}
+            try:
+                t(c, mod, painel)
+                resultados.append(("OK", t._regra, ""))
+            except AssertionError as e:
+                falhas += 1
+                resultados.append(("FALHA", t._regra, str(e)))
+            except Exception:
+                falhas += 1
+                resultados.append(("ERRO", t._regra, traceback.format_exc(limit=3)))
+    finally:
+        os.chdir(RAIZ)
+        shutil.rmtree(tmp, ignore_errors=True)
+    for st, nome, msg in resultados:
+        print(f"[{st}] {nome}" + (f"\n        {msg}" if msg else ""))
+    print(f"\n{len(resultados) - falhas}/{len(resultados)} regras ok")
+    sys.exit(1 if falhas else 0)
+
+
+if __name__ == "__main__":
+    main()

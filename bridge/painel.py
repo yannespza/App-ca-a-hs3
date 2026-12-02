@@ -988,6 +988,24 @@ def a_caminho(c, z, tag, min_m=200, max_m=900):
         mv = _movimento(c, a.get("id"), z)
         if not mv or mv[1] < 0.3:
             continue
+        # indo PARA esta zona: o rumo dele aponta para ela (até ~25°), não só "chegando mais perto" de passagem
+        v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(a.get("id"))) or {}
+        pts = v.get("pts") or []
+        if len(pts) >= 2 and pts[-1][0] > pts[0][0]:
+            dx, dy = pts[-1][1] - pts[0][1], pts[-1][2] - pts[0][2]
+            vel = math.hypot(dx, dy) / 100 / (pts[-1][0] - pts[0][0])
+            if vel > 0 and mv[1] / vel < 0.9:
+                continue
+            # duas zonas no mesmo rumo: vale a que ele mira mais direto (e, empatando, a mais perto)
+            def mira(q):
+                qx, qy = q["x"] - a["x"], q["y"] - a["y"]
+                n = math.hypot(qx, qy) * math.hypot(dx, dy)
+                return (qx * dx + qy * dy) / n if n else -1
+            minha = mira(z)
+            if any(_dist(q, z) > 50 and min_m <= _dist(a, q) <= max_m and
+                   (mira(q) > minha + 0.02 or (abs(mira(q) - minha) <= 0.02 and _dist(a, q) < d))
+                   for q in c.zonas() if _mesma(q.get("especie"), tag)):
+                continue
         eta = d / max(mv[1], 0.3)
         if melhor is None or eta < melhor["eta_s"]:
             melhor = {"id": a.get("id"), "dist": round(d), "vel": round(mv[1], 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S}
