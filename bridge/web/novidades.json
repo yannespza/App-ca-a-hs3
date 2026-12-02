@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zz10",
+  "titulo": "\"Voltando para a zona\" só quando o jogo mostra",
+  "itens": [
+   "Erro corrigido: o aviso \"o alvo está voltando para a zona\" saía só porque ele chegou um pouco mais perto dela (comendo e andando), sem estar indo para lá. Agora, com a leitura do jogo, o aviso só sai quando os trechos que ele anda apontam para a zona da sua tocaia.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz9",
   "titulo": "Tocaia de missão na zona para onde o alvo vai",
   "itens": [

@@ -2295,12 +2295,19 @@ def vigiar_alvo_tocaia(c):
                         frases.append(f"{'Ele' if frases else nm} está se afastando, a {round(dv)} metros de você, ao {lado(a)}.")
                         titulo = titulo or "Alvo se afastando"
             s["mov"] = mov
-            # 3) voltando para a zona
-            if not na and vz > 0.3 and not s["volta"] and mov != "vindo":
+            # 3) voltando para a zona. 02/12 (usuário: "o app tinha dito que ele estava voltando pra zona aqui" e ele foi
+            # para outra): com a leitura do jogo, só conta se os trechos que ele anda apontam para ESTA zona; a
+            # aproximação pela trilha (passos de farejar, comer andando) não basta.
+            if tem_leitura_destino(c, alvo_id):
+                zi = indo_para(c, alvo_id, e.get("especie"))
+                vindo_zona = zi is not None and _dist(zi, z) < 5
+            else:
+                vindo_zona = vz > 0.3
+            if not na and vindo_zona and not s["volta"] and mov != "vindo":
                 s["volta"] = True
                 frases.append(f"{'Ele' if frases else nm} está voltando para a zona, a {round(dz)} metros dela.")
                 titulo = titulo or "Alvo voltando"
-            elif vz < 0:
+            elif not vindo_zona and (tem_leitura_destino(c, alvo_id) or vz < 0):
                 s["volta"] = False
             # 4) chegando perto de você: 150, 100 e 60 m (cada marco uma vez; vale de novo se ele se afastar)
             if mov == "vindo" and not na:

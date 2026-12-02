@@ -731,6 +731,34 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.cfg["relevo_jogo"] = rel_antes
 
 
+@regra("Alvo 'voltando para a zona' só com os trechos do jogo apontando para ela (comer andando na direção dela não basta)")
+def t_voltando_pelo_jogo(c, mod, painel, **_):
+    cenario(c, mod, pos={"x": P["x"] + 60000, "y": P["y"], "z": P["z"]})     # você longe (> 400 m): não é "vindo para você"
+    c.dados.setdefault("missoes", []).append({"id": "mw", "status": "ativa", "cond": {"alvo_id": 56}})
+    c.emboscada_ativa = {"criada": 2, "zona": Z_BEBER, "espera": _rumo(Z_BEBER, P, 120), "especie": ESP, "especie_nome": "Veado", "missao": "mw"}
+    longe = _rumo(Z_BEBER, {"x": Z_BEBER["x"] - 30000, "y": Z_BEBER["y"] + 40000}, 300)
+    # trilha chegando perto da bebida (comendo e andando), mas o trecho do jogo aponta para a comida
+    agora = time.time()
+    perto = _rumo(longe, Z_BEBER, 25)         # 2 m/s chegando perto da bebida (a regra antiga diria "voltando")
+    c.__dict__.setdefault("_trilhas_animais", {})["56"] = {
+        "pts": [(agora - 12, longe["x"], longe["y"]), (agora, perto["x"], perto["y"])], "comp": "EatWalking", "alerta": False,
+        "pernas": [(agora - 30, (round(Z_COMER["x"]), round(Z_COMER["y"])), 300), (agora, (round(Z_COMER["x"]), round(Z_COMER["y"])), 280)]}
+    escrever(mod, "animais.json", {"ts": agora, "animais": [{"id": 56, "especie": ESP, "x": perto["x"], "y": perto["y"], "comp": "EatWalking"}]})
+    c._alvo_vigia = None
+    falas = [f for f, _ in painel.vigiar_alvo_tocaia(c)]
+    c._alvo_vigia["ultimo"] = 0
+    falas += [f for f, _ in painel.vigiar_alvo_tocaia(c)]
+    assert not any("voltando para a zona" in f for f in falas), falas
+    # agora os trechos apontam para a bebida: aí sim
+    c._trilhas_animais["56"]["pernas"] = [(agora - 30, (round(Z_BEBER["x"]), round(Z_BEBER["y"])), 250),
+                                          (agora, (round(Z_BEBER["x"]), round(Z_BEBER["y"])), 230)]
+    c._alvo_vigia["ultimo"] = 0
+    falas = [f for f, _ in painel.vigiar_alvo_tocaia(c)]
+    assert any("voltando para a zona" in f for f in falas), falas
+    c.emboscada_ativa = None
+    c.dados["missoes"] = []
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
