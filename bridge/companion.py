@@ -42,6 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import extras
 import imagens
+import painel
 import instalador
 import missoes
 import manejo
@@ -127,6 +128,8 @@ CONFIG_PADRAO = {
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     # 02/12 (ideia 90): cada tipo de card liga e desliga; desligado, o aviso normal do jogo aparece
     "card_tipo_som": True, "card_tipo_rastro": True, "card_tipo_zona": True, "card_aviso_correndo": True,
+    "zonas_por_animal": True,  # 92: zonas do bando na ficha e no mapa
+    "avisos_falados": True,    # 54: avisos falados (cada aparelho escolhe se fala, em Ajustes)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -963,6 +966,7 @@ class Companion:
         for z in lista:
             z["especie_nome"] = nome_especie(z.get("especie")) or z.get("especie")
             bando = z.get("grupo")
+            z["bando_jogo"] = bando          # 02/12: o bando do jogo de toda zona (descoberta ou não): zonas de cada animal
             z["grupo"] = grupo_de(z.get("especie"))[0]
             if not z.get("descoberta"):
                 continue
@@ -1507,6 +1511,20 @@ class Companion:
                         dem[l["grupo"]] = max(dem.get(l["grupo"], 0), l["demanda"])
                 except Exception:
                     dem = {}
+                # 57 e 99 (02/12): temporada do Earl (+30% na espécie da vez) e preço pelo censo
+                try:
+                    temp = painel.temporada(self, list(grupos))
+                    fe = painel.fatores_earl(self)
+                    if temp and temp["grupo"] in grupos and not any(
+                            m.get("temporada") and m.get("status") in ("oferta", "ativa") for m in self.dados["missoes"]) \
+                            and not any(m.get("grupo") == temp["grupo"] for m in novas) and novas:
+                        extra_t = missoes.gerar(self.dados, self.pois(), nome_grupo, [temp["grupo"]], cap, 1)
+                        if extra_t:
+                            novas[random.randrange(len(novas))] = extra_t[0]
+                    for m in novas:
+                        painel.ajustar_oferta(self, m, temp, fe)
+                except Exception as e:
+                    print("temporada/censo no Earl:", e)
                 for m in novas:
                     m["reserva"] = reserva
                     f = dem.get(m.get("grupo"))
@@ -2577,6 +2595,17 @@ class Companion:
         return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
 
     # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
+    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None):
+        """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo."""
+        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": True}
+        if titulo and self.situacoes_ligadas():
+            try:
+                self.desenhar_abate(None, None, {
+                    "categoria": "abate", "tipo": "abate", "icone": icone, "cor": (150, 110, 60), "titulo": titulo,
+                    "especie_nome": sub or "", "silhueta": (None, None), "linhas": linhas or [("Aviso", texto)]})
+            except Exception as e:
+                print("card de aviso:", e)
+
     # Os cards de abate e de troféu saíram em 02/12 (pedido do usuário); "vale empalhar" foi para a ficha do avistamento.
     def desenhar_abate(self, id_, a, s):
         import situacao_png
@@ -2947,6 +2976,14 @@ class Companion:
             tx = self.taxidermia_possivel(a, id_, esp)
             if tx:
                 a["taxidermia"] = tx
+            # 02/12: energia da bala no animal (68), licenças que restam (86) e as zonas do bando (92)
+            try:
+                a["energia"] = painel.energia_ficha(self, a)
+            except Exception as e:
+                print("energia na ficha:", e)
+            a["licenca"] = painel.licenca_ficha(self, esp)
+            if self.cfg.get("zonas_por_animal", True) and a.get("pos"):
+                a["zonas_bando"] = painel.zonas_do_animal(self, a["pos"], esp)
             self.dilema_contrato(a, id_)
             self.crescimento(a, id_)
             alv = self.alvejados().get(id_)
@@ -4364,7 +4401,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         desc = re.sub(r"\s+\([^)]*\)", "", (m.get("descricao") or m.get("titulo") or "")).strip().rstrip(".")
         desc = re.sub(r"\s+nº\s*\d+", " que você marcou", desc)      # contratos antigos traziam o número interno do animal
         desc = re.sub(r"(\d+(?:[–-]\d+)?(?:\s*m\b|%)?)", r"<Target>\1</>", desc, count=1)
-        texto = f"Earl: {desc}"
+        texto = ("Earl (temporada): " if m.get("temporada") else "Earl: ") + desc
         meta = int(m.get("meta") or 1)
         prog = min(int(m.get("progresso") or 0), meta)
         feito = m["status"] != "ativa"
@@ -4430,6 +4467,13 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             except OSError:
                 pass
 
+    def _temporada_snap(self):
+        try:
+            return painel.temporada(self) if self.em_reserva() else None
+        except Exception as e:
+            print("temporada:", e)
+            return None
+
     def ciclo(self):
         with self.lock:
             self.escrever_hud()
@@ -4471,6 +4515,18 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     print("desafio:", e)
             self.vigiar_mortos()
             self.anotar_movimento()
+            if time.time() - getattr(self, "_lote_dez", 0) > 3:
+                self._lote_dez = time.time()
+                try:      # 88 (02/12): cópia automática do save do jogo a cada gravação
+                    painel.copiar_save(self, os.path.join(BASE_DIR, "copias_do_save"))
+                except Exception as e:
+                    print("cópia do save:", e)
+                try:      # 94: o vento virou na emboscada
+                    txt = painel.vigiar_vento_emboscada(self)
+                    if txt:
+                        self.avisar(txt, titulo="O vento virou", sub="Seu cheiro vai para a zona", icone="vento")
+                except Exception as e:
+                    print("vento da emboscada:", e)
             if time.time() - getattr(self, "_censo_snap", 0) > 600:
                 self._censo_snap = time.time()
                 try:
@@ -4625,6 +4681,13 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 item["distancia_m"] = distancia_m(pos, item.get("pos"))
                 item["direcao"] = direcao(pos, item.get("pos"), yaw)
                 item["minutos"] = round((agora - m.get("visto_em", agora)) / 60, 1)
+                try:      # 02/12: energia (68), licença (86) e zonas do bando (92) também na ficha do mapa
+                    item["energia"] = painel.energia_ficha(self, item)
+                    item["licenca"] = painel.licenca_ficha(self, item.get("especie"))
+                    if self.cfg.get("zonas_por_animal", True) and item.get("pos"):
+                        item["zonas_bando"] = painel.zonas_do_animal(self, item["pos"], item.get("especie"))
+                except Exception as e:
+                    print("ficha do mapa (lote 02/12):", e)
                 rastreados.append(item)
             # animal baleado que já morreu e ainda não foi recolhido (o jogo marca no mapa): ícone de abatido
             try:
@@ -4703,6 +4766,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
+                "temporada": self._temporada_snap(),
+                "emboscada": getattr(self, "emboscada_ativa", None),
                 "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),
                 "marcas": (self.dados.get("marcas") or {}).get(self.nivel()) or [],
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),
@@ -4936,6 +5001,39 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
+        if caminho in ("/api/estande", "/api/colecao", "/api/lucro", "/api/pop_grafico", "/api/armas_comparar",
+                       "/api/dossies", "/api/calendario"):
+            fn = {"/api/estande": painel.estande, "/api/colecao": painel.colecao, "/api/lucro": painel.lucro,
+                  "/api/pop_grafico": painel.pop_grafico, "/api/armas_comparar": painel.comparar_armas,
+                  "/api/dossies": painel.dossies, "/api/calendario": painel.calendario}[caminho]
+            try:
+                with APP.lock:
+                    return self.responder(200, fn(APP))
+            except Exception as e:
+                print(caminho, e)
+                return self.responder(200, {"ok": False, "erro": "Não consegui montar esta tela agora."})
+        if caminho in ("/api/dossie", "/api/emboscada"):
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            try:
+                with APP.lock:
+                    if caminho == "/api/dossie":
+                        return self.responder(200, painel.dossie(APP, (q.get("id") or [""])[0]))
+                    tag = (q.get("especie") or [""])[0]
+                    if not re.fullmatch(r"[\w.]+", tag or ""):
+                        return self.responder(400, {"ok": False, "erro": "espécie inválida"})
+                    return self.responder(200, painel.emboscada(APP, tag))
+            except Exception as e:
+                print(caminho, e)
+                return self.responder(200, {"ok": False, "erro": "Não consegui calcular agora."})
+        if caminho.startswith("/api/trofeu_card/"):
+            nome = caminho.rsplit("/", 1)[1]
+            if not re.fullmatch(r"trofeu_\w+\.jpg", nome) or not os.path.isfile(os.path.join(Companion.PASTA_TROFEUS, nome)):
+                return self.responder(404, {"erro": "sem imagem"})
+            with APP.lock:
+                img = painel.cartao_trofeu(APP, nome, Companion.PASTA_TROFEUS, WEB_DIR)
+            if not img:
+                return self.responder(404, {"erro": "sem imagem"})
+            return self.responder(200, img, "image/jpeg")
         if caminho == "/api/cacadas_extra":
             with APP.lock:
                 return self.responder(200, APP.cacadas_extra())
@@ -5137,6 +5235,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.ir_ate(corpo))
         if p == "/api/municao":
             return self.responder(200, APP.recarregar_municao())
+        if p == "/api/emboscada_usar":
+            with APP.lock:
+                if corpo.get("parar"):
+                    APP.emboscada_ativa = None
+                    return self.responder(200, {"ok": True})
+                tag = str(corpo.get("especie") or "")
+                if not re.fullmatch(r"[\w.]+", tag):
+                    return self.responder(400, {"ok": False})
+                pl = painel.emboscada(APP, tag)
+                if not pl.get("ok"):
+                    return self.responder(200, pl)
+                APP.emboscada_ativa = {"criada": time.time(), "especie": tag, "especie_nome": pl["especie_nome"],
+                                       "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
+                                       "rota": pl["rota"]}
+                return self.responder(200, {"ok": True, "plano": pl})
         if p == "/api/licenca":
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))
         if p == "/api/comprar":
@@ -5164,6 +5277,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": APP.enviar_comando(["export_map"])})
         self.responder(404, {"erro": "não encontrado"})
 
+
+
+painel.ligar(nome_especie=nome_especie, grupo_de=grupo_de, distancia_m=distancia_m, nome_grupo=nome_grupo,
+             NOME_ZONA_TIPO=NOME_ZONA_TIPO)
 
 def main():
     global APP, ATUALIZADOR

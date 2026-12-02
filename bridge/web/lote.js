@@ -1,0 +1,359 @@
+// Lote de 02/12: avisos falados (54), temporada do Earl (57) e preço pelo censo (99), troféu para compartilhar (58),
+// estande (59), gráfico da população (62), comparar armas (66), coleção (72), lucro (73), licença na ficha (86),
+// zonas do animal no mapa (92), emboscada (93-95), dossiê (96) e calendário de maturação (97).
+
+// ---------------------------------------------------------------- 54: avisos falados
+// O app do PC diz se os avisos falados estão ligados; cada aparelho escolhe se fala (padrão: o celular fala, o PC não).
+const FALAR_CHAVE = "hs3_falar_aqui";
+function falarAqui() {
+  const v = localStorage.getItem(FALAR_CHAVE);
+  if (v !== null) return v === "1";
+  return window.matchMedia("(max-width: 820px)").matches;
+}
+function falarAquiTrocar(sim) { localStorage.setItem(FALAR_CHAVE, sim ? "1" : "0"); if (sim) falar("Avisos falados ligados neste aparelho."); }
+function falar(texto) {
+  if (!texto || !("speechSynthesis" in window)) return;
+  if ((ultimoEstado || {}).config?.avisos_falados === false || !falarAqui()) return;
+  try {
+    const u = new SpeechSynthesisUtterance(String(texto).replace(/\$/g, " ").replace(/\s+/g, " "));
+    u.lang = "pt-BR";
+    const voz = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
+    if (voz) u.voice = voz;
+    u.rate = 1.05;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+let loteVisto = { tecla: undefined, lic: undefined, sair: null };
+function loteAvisos(d) {
+  const at = d.aviso_tecla;
+  if (loteVisto.tecla !== undefined && at && at.ts !== loteVisto.tecla && at.falar) falar(at.texto);
+  loteVisto.tecla = at ? at.ts : null;
+  // licença que acabou agora
+  const zeradas = (d.licencas_alerta || []).filter(l => l.restam === 0).map(l => l.especie_nome).sort().join(",");
+  if (loteVisto.lic !== undefined && zeradas && zeradas !== loteVisto.lic) falar(`Acabou a licença de ${zeradas.split(",").join(" e ")}.`);
+  loteVisto.lic = zeradas;
+  // emboscada: hora de sair
+  const e = d.emboscada, h = (d.estado || {}).hora;
+  if (e && e.sair && e.sair !== "agora" && h != null) {
+    const m = /^(\d+)h(\d+)$/.exec(e.sair);
+    if (m) {
+      const alvo = +m[1] + +m[2] / 60, falta = ((alvo - h) % 24 + 24) % 24;
+      const chave = e.criada + ":" + e.sair;
+      if (falta < 0.1 && loteVisto.sair !== chave) { loteVisto.sair = chave; falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok"); }
+    }
+  }
+  desenharEmboscada(e);
+}
+
+// ---------------------------------------------------------------- 86: comprar licença pela ficha
+async function comprarLicencaFicha(tag, preco) {
+  if (!await perguntar(`Comprar a licença de ${nomeEspecieTag(tag)} por $${fmt(preco)}?`, "Comprar")) return;
+  let r;
+  try { r = await post("/api/licenca", { tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moAviso("Comprando a licença no jogo…");
+  for (let i = 0; i < 12; i++) {
+    await new Promise(ok => setTimeout(ok, 1000));
+    let s;
+    try { s = await (await fetch("/api/compra?ref=" + r.ref)).json(); } catch { continue; }
+    if (!s.pronto) continue;
+    return moAviso(s.ok ? `Licença comprada. Saldo agora $${fmt(s.saldo)}.` : "O jogo não aceitou a compra da licença.", s.ok ? "ok" : "erro");
+  }
+  moAviso("O jogo não confirmou a compra. Confira as licenças no jogo.", "erro");
+}
+function nomeEspecieTag(tag) {
+  const a = (window._rastreados || []).find(x => x.especie === tag);
+  return a ? (a.especie_nome || a.grupo_nome) : "esta espécie";
+}
+
+// ---------------------------------------------------------------- 57 e 99: temporada do Earl e preço pelo censo
+function temporadaHtml(t) {
+  if (!t) return "";
+  return `<div class="earl-temporada"><div class="et-selo">TEMPORADA</div>
+    <div><b>${esc(t.nome)}</b><small>+${Math.round(t.bonus * 100)}% nos contratos desta espécie · ${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${t.fim})${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
+}
+function seloContrato(m) {
+  const s = [];
+  if (m.temporada) s.push(`<span class="of-temporada">temporada</span>`);
+  if (m.fator_censo) {
+    const p = Math.round((m.fator_censo.fator - 1) * 100);
+    s.push(`<span class="of-censo ${p > 0 ? "sobe" : "desce"}" title="${esc(m.fator_censo.motivo || "")}">${p > 0 ? "+" : ""}${p}% censo</span>`);
+  }
+  return s.join(" ");
+}
+
+// ---------------------------------------------------------------- 58: troféu para compartilhar
+async function compartilharTrofeu(arquivo) {
+  const url = "/api/trofeu_card/" + encodeURIComponent(arquivo);
+  try {
+    const blob = await (await fetch(url)).blob();
+    const arq = new File([blob], arquivo.replace(".jpg", "_card.jpg"), { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+      await navigator.share({ files: [arq], title: "Meu troféu no Hunting Simulator 3" });
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = arq.name; document.body.appendChild(a); a.click(); a.remove();
+    moAviso("Imagem do troféu salva nos Downloads.", "ok");
+  } catch (e) { window.open(url, "_blank"); }
+}
+
+// ---------------------------------------------------------------- Caçadas: Estande · Coleção · Lucro · Dossiês · Maturação
+const ABAS_LOTE = ["estande", "colecao", "lucro", "dossies", "maturacao"];
+async function carregarLote(aba) {
+  const el = $("cac-extra");
+  if (!el) return;
+  if (!el.dataset.aba || el.dataset.aba !== aba) el.innerHTML = `<p class="item-sub">Carregando…</p>`;
+  el.dataset.aba = aba;
+  const rota = { estande: "/api/estande", colecao: "/api/colecao", lucro: "/api/lucro", dossies: "/api/dossies", maturacao: "/api/calendario" }[aba];
+  let d;
+  try { d = await (await fetch(rota)).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
+  if (cacAbaAtual !== aba) return;
+  el.innerHTML = ({ estande: estandeHtml, colecao: colecaoHtml, lucro: lucroHtml, dossies: dossiesHtml, maturacao: maturacaoHtml }[aba])(d);
+}
+const pctv = v => v == null ? "–" : v + "%";
+function barraPct(v) { return `<span class="lt-barra"><i style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>`; }
+
+function estandeHtml(d) {
+  if (d.vazio) return `<p class="vazio">Faça alguns abates para o estande mostrar como você atira.</p>`;
+  const tab = (cab, linhas) => `<div class="tabela-rola"><table class="tabela"><thead><tr>${cab.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div>`;
+  const t = d.tendencia || {};
+  return `<div class="cac-grade">
+    <section class="cac-bloco"><h3>Seu estande</h3><div class="tele-linhas">${[
+      ["Abates contados", fmt(d.abates)], ["Tiros", fmt(d.tiros)], ["Um tiro só", pctv(d.um_tiro)], ["Órgão vital", pctv(d.vitais)],
+      ["Abate limpo (1 tiro no vital)", pctv(d.limpos)], ["Distância média", metros(d.dist_media)], ["Tiro mais longo", metros(d.dist_max)],
+      ["Tempo até cair (mediana)", d.tempo_mediano != null ? num1(d.tempo_mediano) + " s" : "–"],
+      ["Feridos que fugiram agora", fmt(d.feridos_vivos)],
+    ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
+    ${t.ultimos != null ? `<p class="item-sub">Últimos 10 abates: ${pctv(t.ultimos)} limpos${t.antes != null ? `, contra ${pctv(t.antes)} nos 10 anteriores ${t.ultimos >= t.antes ? "(melhorou)" : "(piorou)"}` : ""}.</p>` : ""}</section>
+    <section class="cac-bloco largo"><h3>Por distância</h3>${tab(["Faixa", "Abates", "Limpos", "Tiros por abate"],
+      d.faixas.map(f => `<tr><td>${f.faixa}</td><td>${f.abates}</td><td>${f.abates ? barraPct(f.limpos) + " " + pctv(f.limpos) : "–"}</td><td>${f.tiros_por_abate ?? "–"}</td></tr>`))}</section>
+    <section class="cac-bloco largo"><h3>Por arma</h3>${tab(["Arma", "Abates", "Limpos", "Distância média", "Mais longe"],
+      d.armas.map(a => `<tr><td><b>${esc(a.arma)}</b></td><td>${a.abates}</td><td>${barraPct(a.limpos)} ${pctv(a.limpos)}</td><td>${metros(a.dist_media)}</td><td>${metros(a.dist_max)}</td></tr>`))}</section>
+    <section class="cac-bloco"><h3>Como você estava</h3>${tab(["Posição", "Abates", "Limpos", "Distância média"],
+      d.posturas.map(p => `<tr><td>${p.postura}</td><td>${p.abates}</td><td>${pctv(p.limpos)}</td><td>${metros(p.dist_media)}</td></tr>`)
+        .concat([`<tr><td>Em torre ou esconderijo</td><td>${d.estrutura.abates}</td><td>${pctv(d.estrutura.limpos)}</td><td></td></tr>`,
+                 `<tr><td>No chão</td><td>${d.chao.abates}</td><td>${pctv(d.chao.limpos)}</td><td></td></tr>`,
+                 `<tr><td>Animal correndo</td><td>${d.movendo.abates}</td><td>${pctv(d.movendo.limpos)}</td><td></td></tr>`]))}</section>
+    <section class="cac-bloco"><h3>Onde a bala pegou</h3><div class="barras">${(() => {
+      const max = Math.max(1, ...d.orgaos.map(o => o[1]));
+      return d.orgaos.map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join(""); })()}</div></section>
+  </div><p class="item-sub">Abate limpo = um tiro só e acerto em órgão vital (coração, pulmão, cérebro…). Só contam os abates em que o jogo informou os órgãos.</p>`;
+}
+
+function colecaoHtml(d) {
+  const MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", diamante: "💎" };
+  const estado = { abatida: "Abatida", vista: "Vista, falta abater", falta: "Ainda não vista" };
+  return `<p class="item-sub">${d.abatidas} de ${d.total} espécies abatidas · ${d.vistas} já vistas · ${d.medalhas} medalhas diferentes.</p>
+    <div class="col-grade">${d.especies.map(e => `<div class="col-i ${e.estado}">
+      <div class="col-foto">${e.imagem ? `<img src="/api/img/${esc(e.imagem)}?p=1" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
+      <div class="col-txt"><b>${esc(e.nome)}</b><small>${esc(e.reservas.join(", "))}</small>
+        <span class="col-estado">${estado[e.estado]}</span>
+        ${e.abates ? `<small>${e.abates} abate${e.abates === 1 ? "" : "s"}${e.melhor_pts != null ? ` · melhor ${num1(e.melhor_pts)} pts` : ""}</small>` : ""}
+        ${e.medalhas.length ? `<span class="col-med">${e.medalhas.map(m => `<span title="${m}">${MED[m] || m}</span>`).join("")}</span>` : ""}</div></div>`).join("")}</div>`;
+}
+
+function lucroHtml(d) {
+  const din = v => (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v || 0)));
+  if (!d.especies || !d.especies.length) return `<p class="vazio">Faça abates para ver quanto cada espécie rende.</p>`;
+  const max = Math.max(1, ...d.especies.map(e => Math.abs(e.lucro)));
+  return `<p class="item-sub">Saldo de todas as espécies: <b class="${d.total >= 0 ? "sobe" : "desce"}">${din(d.total)}</b>. ${esc(d.nota)}</p>
+    <div class="tabela-rola"><table class="tabela lucro"><thead><tr><th>Espécie</th><th>Abates</th><th>Jogo</th><th>Contratos</th><th>Licenças</th><th>Multas</th><th>Lucro</th><th>Por abate</th></tr></thead>
+    <tbody>${d.especies.map(e => `<tr><td><b>${esc(e.nome)}</b></td><td>${e.abates}</td><td>${din(e.jogo)}</td><td>${din(e.contratos)}</td>
+      <td>${e.licencas ? "−" + din(e.licencas) : e.ilimitada ? "ilimitada" : "–"}</td><td>${e.multas ? "−" + din(e.multas) : "–"}</td>
+      <td><span class="lt-lucro ${e.lucro >= 0 ? "sobe" : "desce"}"><i style="width:${Math.round(100 * Math.abs(e.lucro) / max)}%"></i>${din(e.lucro)}</span></td>
+      <td>${e.por_abate != null ? din(e.por_abate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+let dossieFiltro = "";
+function dossiesHtml(l) {
+  if (!Array.isArray(l) || !l.length) return `<p class="vazio">Marque animais no binóculo: cada um que você vê ganha um dossiê aqui.</p>`;
+  window._dossies = l;
+  return `<div class="ds-busca"><input id="ds-filtro" placeholder="Filtrar por espécie ou número" value="${esc(dossieFiltro)}" oninput="dossieFiltro=this.value;filtrarDossies()"></div>
+    <div id="ds-lista" class="ds-lista">${dossiesLinhas(l)}</div>
+    <p class="item-sub">Só os animais que você já marcou no binóculo. Toque num para abrir o dossiê.</p>`;
+}
+function dossiesLinhas(l) {
+  const f = dossieFiltro.trim().toLowerCase();
+  return l.filter(a => !f || (a.especie_nome || "").toLowerCase().includes(f) || String(a.id).includes(f)).slice(0, 150).map(a =>
+    `<button class="ds-i ${a.abatido ? "morto" : ""}" onclick="abrirDossie('${esc(a.id)}')"><b>${esc(a.especie_nome || "?")}</b>
+      <span>${a.sexo === 0 ? "♂" : a.sexo === 1 ? "♀" : ""} nº ${esc(a.id)} · ${esc(a.reserva_nome || "")}</span>
+      <small>${a.vezes}× · último dia ${a.ultimo_dia ?? "–"}${a.potencial != null ? ` · potencial ${pct(a.potencial)}` : ""}${a.abatido ? " · abatido" : ""}</small></button>`).join("");
+}
+function filtrarDossies() { const el = $("ds-lista"); if (el) el.innerHTML = dossiesLinhas(window._dossies || []); }
+async function abrirDossie(id) {
+  let d;
+  try { d = await (await fetch("/api/dossie?id=" + encodeURIComponent(id))).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!d.ok) return moAviso(d.erro || "Sem dossiê.", "erro");
+  const N = { Eating: "comer", Drinking: "beber", Sleeping: "dormir", Roaming: "circular" };
+  const ult = d.vistos[d.vistos.length - 1];
+  moModal(`<header class="mo-jan-topo"><div><h3>Dossiê · ${esc(d.especie_nome)}${d.lendario ? " 👑" : ""}</h3>
+      <small>${d.sexo === 0 ? "Macho" : d.sexo === 1 ? "Fêmea" : ""} nº ${esc(d.id)} · ${esc(d.reserva)} · ${d.abatido ? "abatido" : d.vivo === false ? "não está mais no censo" : "vivo"}</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo ds-corpo"><div class="tele-linhas">${[
+      ["Classe de idade", esc(d.classe || "–")], ["Genética", pct(d.genetica)], ["Potencial", pct(d.potencial)],
+      ["Visto", `${d.vezes}× desde o dia ${d.primeiro_dia ?? "–"}`], ["Horários em que aparece", esc((d.horarios || []).join(", ") || "–")],
+      d.bando ? ["Bando", `${d.bando.n} animais · ${d.bando.machos}♂ ${d.bando.femeas}♀${d.bando.melhor_macho != null ? ` · melhor ♂ ${pct(d.bando.melhor_macho)}` : ""}`] : null,
+      d.maturacao ? ["Maturação", d.maturacao.maduro ? "já é adulto maduro" : `adulto maduro no dia ${d.maturacao.dia} (≈${d.maturacao.anos} ano${d.maturacao.anos === 1 ? "" : "s"} do jogo)`] : null,
+      d.abate ? ["Abate", `dia ${d.abate.dia_jogo ?? "–"} · ${metros(d.abate.distancia_m)}${d.abate.pontos_trofeu ? ` · ${num1(d.abate.pontos_trofeu)} pts` : ""}`] : null,
+    ].filter(Boolean).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
+    ${d.zonas && d.zonas.length ? `<h4>Zonas do bando</h4><ul class="ds-zonas">${d.zonas.map(z => `<li>${N[z.tipo] || z.tipo} · ${metros(z.dist)} da última vez que foi visto${z.horas && z.horas.length ? ` · ${esc(z.horas.join(", "))}` : ""}${z.descoberta ? "" : " · zona ainda não descoberta"}</li>`).join("")}</ul>` : ""}
+    <h4>Genética a cada vez que foi visto</h4><div class="ds-gen">${d.vistos.map(v => `<span title="dia ${v.dia}, ${v.hora != null ? horaTexto(v.hora) : ""}"><i style="height:${Math.round((v.genetica || 0) * 100)}%"></i></span>`).join("")}</div>
+    ${ult && ult.x != null ? `<div style="text-align:right;margin-top:10px"><button class="btn-papel" onclick='moFecharModal();verNoMapa(${JSON.stringify({ x: ult.x, y: ult.y, txt: "Último lugar onde foi visto" })})'>Ver no mapa</button></div>` : ""}
+    </div>`);
+}
+
+function maturacaoHtml(d) {
+  if (!d.ok) return `<p class="vazio">${esc(d.erro || "Sem censo.")}</p>`;
+  if (!d.dias.length) return `<p class="vazio">Nenhum macho bom (potencial 55%+) fica maduro nos próximos 40 dias do jogo.</p><p class="item-sub">${esc(d.nota)}</p>`;
+  return `<p class="item-sub">Hoje é o dia ${d.dia} do jogo. ${esc(d.nota)}</p><div class="mt-lista">${d.dias.map(x => `<section class="mt-dia">
+      <header><b>Dia ${x.dia}</b><small>${x.faltam === 1 ? "amanhã" : `em ${x.faltam} dias`}</small></header>
+      ${x.especies.map(e => `<div class="mt-esp"><b>${esc(e.nome)}</b><span>${e.n} macho${e.n === 1 ? "" : "s"} · melhor ${pct(e.melhor)}</span>
+        <small>${e.animais.map(a => `nº ${a.id} ${pct(a.pot)}${a.lendario ? " 👑" : ""}${a.visto ? " · já visto" : ""}`).join(" · ")}</small></div>`).join("")}</section>`).join("")}</div>`;
+}
+
+// ---------------------------------------------------------------- 62: gráfico da população (Manejo)
+let popGraf = null, popEsp = "";
+async function carregarPopGrafico() {
+  const el = $("mj-pop");
+  if (!el) return;
+  try { popGraf = await (await fetch("/api/pop_grafico")).json(); } catch { return; }
+  desenharPopGrafico();
+}
+function desenharPopGrafico() {
+  const el = $("mj-pop");
+  if (!el || !popGraf) return;
+  const l = popGraf.especies || [];
+  if (!l.length) { el.innerHTML = `<p class="vazio">O gráfico aparece depois de dois saves lidos do censo.</p>`; return; }
+  if (!l.some(e => e.especie === popEsp)) popEsp = l[0].especie;
+  const e = l.find(x => x.especie === popEsp);
+  const p = e.pontos, W = 640, H = 220, M = { l: 40, r: 12, t: 12, b: 26 };
+  const max = Math.max(1, ...p.map(x => x.total)), n = p.length;
+  const X = i => M.l + (n === 1 ? 0.5 : i / (n - 1)) * (W - M.l - M.r), Y = v => H - M.b - v / max * (H - M.t - M.b);
+  const linha = (k, cls) => `<polyline class="${cls}" points="${p.map((x, i) => `${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(" ")}"/>`;
+  const marcas = [0, Math.round(max / 2), max].map(v => `<line class="pg-grade" x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="pg-eixo" x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const dias = p.map((x, i) => `<text class="pg-eixo" x="${X(i)}" y="${H - 8}" text-anchor="middle">dia ${x.dia}</text>`).join("");
+  el.innerHTML = `<div class="pg-topo"><select onchange="popEsp=this.value;desenharPopGrafico()">${l.map(x => `<option value="${esc(x.especie)}" ${x.especie === popEsp ? "selected" : ""}>${esc(x.nome)}${x.alertas.length ? " ⚠" : ""}</option>`).join("")}</select>
+      <span class="pg-leg"><i class="t"></i>total <i class="m"></i>machos <i class="f"></i>fêmeas</span></div>
+    <svg class="pg" viewBox="0 0 ${W} ${H}" role="img" aria-label="População de ${esc(e.nome)} por dia">${marcas}${linha("total", "pg-t")}${linha("machos", "pg-m")}${linha("femeas", "pg-f")}${dias}</svg>
+    ${e.alertas.length ? `<div class="mj-alerta-censo"><b>Alertas</b><ul>${e.alertas.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : `<p class="item-sub">Sem alertas para esta espécie.</p>`}`;
+}
+
+// ---------------------------------------------------------------- 66: comparar armas (com energia em joules)
+let armasCmp = null, cmpSel = [null, null];
+async function abrirComparar() {
+  try { armasCmp = await (await fetch("/api/armas_comparar")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!armasCmp.armas || !armasCmp.armas.length) return moAviso("Leia os dados do jogo no Diário primeiro.", "erro");
+  const suas = armasCmp.armas.filter(a => a.tem);
+  cmpSel = [(suas[0] || armasCmp.armas[0]).id + "|0", (suas[1] || armasCmp.armas[1] || armasCmp.armas[0]).id + "|0"];
+  moModal(`<header class="mo-jan-topo"><div><h3>Comparar armas</h3><small>Energia da bala (joules) pela distância: quanto maior, mais forte</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header><div class="mo-jan-corpo" id="cmp-corpo"></div>`);
+  desenharComparar();
+}
+function cmpOpcoes(sel) {
+  return armasCmp.armas.map(a => a.municoes.map((m, i) => `<option value="${esc(a.id)}|${i}" ${sel === a.id + "|" + i ? "selected" : ""}>${a.tem ? "★ " : ""}${esc(a.nome)} · ${esc(m.nome)}</option>`).join("")).join("");
+}
+function cmpPegar(v) {
+  const [id, i] = v.split("|"), a = armasCmp.armas.find(x => x.id === id);
+  return a ? { arma: a, mun: a.municoes[+i] || a.municoes[0] } : null;
+}
+function desenharComparar() {
+  const el = $("cmp-corpo");
+  if (!el) return;
+  const A = cmpPegar(cmpSel[0]), B = cmpPegar(cmpSel[1]);
+  const dists = A.mun.curva.map(c => c[0]);
+  const max = Math.max(...A.mun.curva.map(c => c[1]), ...B.mun.curva.map(c => c[1]), 1);
+  const W = 620, H = 230, M = { l: 52, r: 14, t: 12, b: 28 };
+  const X = d => M.l + d / dists[dists.length - 1] * (W - M.l - M.r), Y = v => H - M.b - v / max * (H - M.t - M.b);
+  const pl = (c, cls) => `<polyline class="${cls}" points="${c.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`;
+  const lim = armasCmp.limites.bala;
+  const faixas = [["grande", "animal grande"], ["medio", "animal médio"]].map(([k, n]) => lim[k][0] <= max
+    ? `<line class="cmp-lim" x1="${M.l}" x2="${W - M.r}" y1="${Y(lim[k][0])}" y2="${Y(lim[k][0])}"/><text class="pg-eixo" x="${W - M.r}" y="${Y(lim[k][0]) - 4}" text-anchor="end">bom para ${n}</text>` : "").join("");
+  const eixoY = [0, Math.round(max / 2), Math.round(max)].map(v => `<text class="pg-eixo" x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("");
+  const eixoX = dists.map(d => `<text class="pg-eixo" x="${X(d)}" y="${H - 8}" text-anchor="middle">${d} m</text>`).join("");
+  const a200 = A.mun.curva.find(c => c[0] === 200)[1], b200 = B.mun.curva.find(c => c[0] === 200)[1];
+  const forte = a200 === b200 ? null : a200 > b200 ? A : B, dif = Math.abs(a200 - b200);
+  const chumbo = A.mun.tipo === "chumbo" || B.mun.tipo === "chumbo", flecha = A.mun.tipo === "flecha" || B.mun.tipo === "flecha";
+  el.innerHTML = `<div class="cmp-sel"><label class="cmp-a">A <select onchange="cmpSel[0]=this.value;desenharComparar()">${cmpOpcoes(cmpSel[0])}</select></label>
+      <label class="cmp-b">B <select onchange="cmpSel[1]=this.value;desenharComparar()">${cmpOpcoes(cmpSel[1])}</select></label></div>
+    <svg class="pg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Energia das duas armas pela distância">${faixas}${eixoY}${eixoX}${pl(A.mun.curva, "cmp-la")}${pl(B.mun.curva, "cmp-lb")}</svg>
+    <div class="tabela-rola"><table class="tabela"><thead><tr><th></th>${dists.map(d => `<th>${d} m</th>`).join("")}</tr></thead><tbody>
+      <tr><td><b class="cmp-a">A</b> ${esc(A.arma.nome)}</td>${A.mun.curva.map(c => `<td>${fmt(c[1])} J</td>`).join("")}</tr>
+      <tr><td><b class="cmp-b">B</b> ${esc(B.arma.nome)}</td>${B.mun.curva.map(c => `<td>${fmt(c[1])} J</td>`).join("")}</tr></tbody></table></div>
+    <p class="cmp-veredito">${forte ? `<b>${esc(forte.arma.nome)} (${esc(forte.mun.nome)})</b> é a mais forte: ${fmt(dif)} J a mais a 200 m.` : "As duas têm a mesma força a 200 m."}</p>
+    <p class="item-sub">${chumbo ? "Cartucho de chumbo vale pelo alcance (bom até 30–35 m), não pela energia total. " : ""}${flecha ? "Flecha e virote têm pouca energia, mas cortam: o app usa limites próprios para eles no card. " : ""}${esc(armasCmp.nota)} ★ = sua.</p>`;
+}
+
+// ---------------------------------------------------------------- 92: zonas do animal no mapa
+const grupoZonasAnimal = L.layerGroup().addTo(mapa);
+let zonasAnimalTimer = null;
+function mostrarZonasAnimal(id) {
+  grupoZonasAnimal.clearLayers();
+  clearTimeout(zonasAnimalTimer);
+  if ((ultimoEstado || {}).config?.zonas_por_animal === false) return;
+  const a = rastreadoPorId(id);
+  if (!a || !a.pos || !(a.zonas_bando || []).length) return;
+  const COR = { Eating: "#7fb24a", Drinking: "#3f8fd0", Sleeping: "#a77bd6", Roaming: "#d8a23a" };
+  const N = { Eating: "comer", Drinking: "beber", Sleeping: "dormir", Roaming: "circular" };
+  for (const z of a.zonas_bando) {
+    L.polyline([toLL(a.pos), toLL(z)], { color: COR[z.tipo] || "#ccc", weight: 2, dashArray: "4 6", opacity: 0.9, interactive: false }).addTo(grupoZonasAnimal);
+    L.circleMarker(toLL(z), { radius: 9, color: COR[z.tipo] || "#ccc", weight: 3, fillOpacity: z.descoberta ? 0.45 : 0.12 })
+      .bindTooltip(`${N[z.tipo] || z.tipo} · ${metros(z.dist)}${z.horas && z.horas.length ? "<br>" + esc(z.horas.join(", ")) : ""}${z.descoberta ? "" : "<br><small>zona ainda não descoberta</small>"}`, { direction: "top" })
+      .addTo(grupoZonasAnimal);
+  }
+  zonasAnimalTimer = setTimeout(() => grupoZonasAnimal.clearLayers(), 45000);
+}
+
+// ---------------------------------------------------------------- 93-95: emboscada
+const grupoEmboscada = L.layerGroup().addTo(mapa);
+let emboscadaAssin = "";
+async function abrirEmboscada() {
+  let zs = [];
+  try { zs = await (await fetch("/api/zonas")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
+  const esp = {};
+  zs.forEach(z => { if (z.especie && !/Bird|Rabbit|Hare/.test(z.especie)) esp[z.especie] = z.especie_nome || z.especie; });
+  const lista = Object.entries(esp).sort((a, b) => a[1].localeCompare(b[1]));
+  if (!lista.length) return moAviso("Entre numa reserva para planejar a emboscada.", "erro");
+  moModal(`<header class="mo-jan-topo"><div><h3>Emboscada</h3><small>O app usa as zonas do jogo (até as que você não descobriu), o vento e a hora para achar onde esperar</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo"><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div>
+      <div id="emb-plano"></div></div>`);
+}
+async function planejarEmboscada(tag) {
+  const el = $("emb-plano");
+  el.innerHTML = `<p class="item-sub">Calculando…</p>`;
+  let p;
+  try { p = await (await fetch("/api/emboscada?especie=" + encodeURIComponent(tag))).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
+  if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
+  desenharEmboscada(Object.assign({ previa: true }, p));
+  el.innerHTML = `<div class="emb-plano"><h4>${esc(p.especie_nome)} · zona de ${esc(p.zona.tipo_nome)}${p.zona.descoberta ? "" : " (ainda não descoberta)"}</h4>
+    <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais`],
+      ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? ` · ${esc(p.espera.estrutura)}` : ""}`],
+      ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–")]].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
+    <ol>${p.passos.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
+    ${p.avisos.length ? `<p class="item-sub">${p.avisos.map(esc).join(" ")}</p>` : ""}
+    <div style="text-align:right"><button class="btn-papel verde" onclick="usarEmboscada('${esc(tag)}')">Usar este plano</button></div>
+    <p class="item-sub">Com o plano em uso, a rota fica no mapa e o app avisa (no jogo e falando) se o vento virar enquanto você espera.</p></div>`;
+}
+async function usarEmboscada(tag) {
+  const r = await post("/api/emboscada_usar", { especie: tag });
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moFecharModal();
+  moAviso("Emboscada no mapa. Boa caçada!", "ok");
+}
+async function pararEmboscada() { await post("/api/emboscada_usar", { parar: true }); grupoEmboscada.clearLayers(); emboscadaAssin = ""; }
+function desenharEmboscada(e) {
+  const btn = $("btn-emb-parar");
+  if (btn) btn.style.display = e && !e.previa ? "" : "none";
+  const assin = e ? JSON.stringify([e.rota, e.espera, e.zona && e.zona.x]) : "";
+  if (assin === emboscadaAssin) return;
+  emboscadaAssin = assin;
+  grupoEmboscada.clearLayers();
+  if (!e || !e.rota) return;
+  L.polyline(e.rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
+  L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(`Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
+  L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+    .bindTooltip(`Esperar aqui${e.sair ? ` · sair ${e.sair === "agora" ? "agora" : "às " + e.sair}` : ""}`).addTo(grupoEmboscada);
+  if (e.previa) mapa.fitBounds(L.latLngBounds(e.rota.map(toLL).concat([toLL(e.zona)])).pad(0.3));
+}

@@ -44,6 +44,29 @@ function censoFichaHtml(c) {
   return lin.join("");
 }
 
+// 68: energia da bala no animal (verde boa, amarelo fraca, vermelho não serve)
+function energiaHtml(e) {
+  if (!e) return "";
+  const t = e.energia != null ? `${esc(e.texto)} · ${{ boa: "boa", fraca: "fraca", ineficaz: "não mata" }[e.nivel] || ""}` : esc(e.texto);
+  return `<div class="ficha-lin"><span>Energia</span><b class="en-${e.nivel}">${t}</b></div>
+    <div class="ficha-peso-ant">${esc(e.arma || "")}${e.outra ? ` · melhor: ${esc(e.outra)}` : ""}</div>`;
+}
+// 86: licenças que restam; sem licença, botão para comprar
+function licencaHtml(l) {
+  if (!l || l.ilimitada) return "";
+  if (!l.tem || l.restam === 0)
+    return `<div class="ficha-lin"><span>Licença</span><b class="en-ineficaz">Sem licença</b></div>
+      ${l.comprar_aqui ? `<button class="btn-papel verde ficha-lic" onclick="comprarLicencaFicha('${esc(l.tag)}', ${l.preco || 0})">Comprar licença · $${fmt(l.preco)}</button>` : ""}`;
+  return `<div class="ficha-lin"><span>Licença</span><b class="${l.restam === 1 ? "en-fraca" : ""}">${l.restam} de ${l.max}</b></div>`;
+}
+// 92: zonas do bando deste animal
+function zonasBandoHtml(z) {
+  if (!z || !z.length) return "";
+  const N = { Eating: "comer", Drinking: "beber", Sleeping: "dormir", Roaming: "circular" };
+  return `<div class="ficha-lin"><span>Zonas do bando</span><b></b></div><div class="ficha-peso-ant">${z.slice(0, 4).map(x =>
+    `${N[x.tipo] || "?"} ${metros(x.dist)}${x.horas && x.horas.length ? ` (${esc(x.horas[0])})` : ""}`).join(" · ")}</div>`;
+}
+
 function fichaAnimal(a) {
   const pot = a.potencial ?? a.genetica;
   return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
@@ -63,6 +86,9 @@ function fichaAnimal(a) {
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}
     <div class="ficha-lin"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>
+    ${energiaHtml(a.energia)}
+    ${licencaHtml(a.licenca)}
+    ${zonasBandoHtml(a.zonas_bando)}
     <div class="ficha-lin"><span>Direção</span><b>${direcaoTexto(a.direcao)}</b></div>
     <div class="ficha-lin"><span>Posição</span><b>${a.ao_vivo ? "🟢 ao vivo" : "⚪ última conhecida"}</b></div>
     <div class="ficha-lin"><span>Marcado há</span><b>${a.minutos} min</b></div>

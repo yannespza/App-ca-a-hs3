@@ -48,6 +48,11 @@ function desenharInstalacao() {
       ${[["card_tipo_som", "Card de som dos animais"], ["card_tipo_rastro", "Card de pegada e rastro"], ["card_tipo_zona", "Card de zona (comer, beber, descansar)"],
          ["card_aviso_correndo", "Aviso \"você está correndo\" no card de som"]].map(([k, t]) =>
         `<label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.[k] !== false ? "checked" : ""} onchange="post('/api/config', { chave: '${k}', valor: this.checked })"><span>${t}</span></label>`).join("")}
+      <p>Zonas de cada animal: a ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.</p>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.zonas_por_animal !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'zonas_por_animal', valor: this.checked })"><span>Mostrar as zonas de cada animal</span></label>
+      <p>Avisos falados: o app fala os avisos importantes (vento virou na emboscada, hora de sair, licença acabou, animal bom à vista). Cada aparelho escolhe se fala; de fábrica, só o celular fala.</p>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.avisos_falados !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'avisos_falados', valor: this.checked })"><span>Avisos falados ligados</span></label>
+      <label class="opcao-hud"><input type="checkbox" ${falarAqui() ? "checked" : ""} onchange="falarAquiTrocar(this.checked)"><span>Falar neste aparelho</span></label>
       <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
       Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;

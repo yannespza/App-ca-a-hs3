@@ -1,0 +1,833 @@
+"""Lote de 02/12: estande de tiro, coleção, lucro por espécie, gráfico da população, temporada do Earl,
+preço do Earl pelo censo, comparação de armas, energia e licença no card, zonas de cada animal, emboscada,
+dossiê, calendário de maturação, troféu para compartilhar e cópia automática do save.
+
+As funções recebem o Companion (c). Os ajudantes do companion (nome_especie, grupo_de, distancia_m...) são postos
+aqui por ele ao iniciar (painel.ligar(...)), para não importar o companion de volta.
+"""
+import math
+import os
+import random
+import shutil
+import time
+
+import balistica
+import extras
+import populacao
+
+nome_especie = grupo_de = distancia_m = nome_grupo = None
+NOME_ZONA_TIPO = {}
+AVES, PREDADORES_G = set(), set()
+
+
+def ligar(**kw):
+    globals().update(kw)
+
+
+def _mesma(a, b):
+    return bool(a and b) and (a == b or a.startswith(b + ".") or b.startswith(a + "."))
+
+
+def _dados_jogo(c):
+    return c.cache.json(c.caminho("jogo_dados.json"), None) or {}
+
+
+def _abates(c):
+    return [a for a in c.dados.get("abates") or [] if not a.get("natural")]
+
+
+def _nome_arma(itens_por_item, arma_id):
+    if not arma_id:
+        return None
+    a = str(arma_id).removesuffix("_C")
+    it = itens_por_item.get("HS3InventoryItemDefinition:" + a)
+    return (it or {}).get("nome") or a.replace("ID_", "").replace("_", " ")
+
+
+# ------------------------------------------------------------------ armas na mochila e energia no card (66, 68)
+def armas_mochila(c):
+    """Armas que estão na mochila, com a munição montada (armas.json) ou a primeira que a arma aceita."""
+    dados = _dados_jogo(c)
+    itens = dados.get("itens") or []
+    por_item = {i.get("item"): i for i in itens}
+    por_id = {i.get("id"): i for i in itens}
+    eq = c.equipamento() or {}
+    montadas = (c.cache.json(c.caminho("armas.json"), None) or {}).get("municao") or {}
+    out = []
+    for m in eq.get("mochila") or []:
+        if not str(m.get("tipo") or "").startswith("Inventory.Weapon"):
+            continue
+        it = por_item.get(m.get("item"))
+        if not it:
+            continue
+        cals = [t for t in it.get("compat") or [] if t.startswith("Inventory.Ammo")]
+        mun = None
+        for a in montadas.get(it["id"]) or []:
+            ai = por_id.get(a)
+            if ai and str(ai.get("tipo") or "").endswith("Attachments.Ammo"):
+                mun = next((t for t in ai.get("compat") or [] if t.startswith("Inventory.Ammo")), None)
+        out.append({"id": it["id"], "item": it["item"], "nome": it.get("nome"), "calibre": mun or (cals[0] if cals else None),
+                    "calibres": cals, "icone": it.get("icone")})
+    return out
+
+
+def _arma_recente(c):
+    """Arma do último tiro (abate ou animal alvejado) nos últimos 30 min."""
+    agora = time.time()
+    tiros = [(a.get("ts") or 0, a.get("arma")) for a in (c.dados.get("abates") or [])[-15:] if a.get("arma")]
+    for a in (c.alvejados() or {}).values():
+        if a.get("arma"):
+            tiros.append((a.get("ts") or 0, a.get("arma")))
+    tiros = [t for t in tiros if agora - t[0] <= 1800]
+    return str(max(tiros)[1]).removesuffix("_C") if tiros else None
+
+
+def energia_ficha(c, a):
+    """68: energia da bala no animal, pela distância. Arma: a do último tiro; senão a melhor da mochila para a espécie."""
+    esp, dist = a.get("especie"), a.get("distancia_m")
+    if not esp or not isinstance(dist, (int, float)):
+        return None
+    armas = [x for x in armas_mochila(c) if x.get("calibre")]
+    if not armas:
+        return None
+    linha = next((l for l in c.tabela_calibres() if l.get("animal") == esp), None) \
+        or next((l for l in c.tabela_calibres() if _mesma(l.get("animal"), esp)), None)
+    serve = (lambda cal: extras.carga_serve(linha, cal)) if linha else (lambda cal: None)
+    notas = []
+    for x in armas:
+        r = balistica.avaliar(x["calibre"], dist, esp, serve(x["calibre"]))
+        if r:
+            notas.append((x, r))
+    if not notas:
+        return None
+    recente = _arma_recente(c)
+    ordem = {"boa": 0, "fraca": 1, "ineficaz": 2}
+    escolhida = next((n for n in notas if recente and n[0]["item"].endswith(":" + recente)), None) \
+        or min(notas, key=lambda n: (ordem[n[1]["nivel"]], -(n[1].get("energia") or 0)))
+    x, r = escolhida
+    out = dict(r, arma=x["nome"])
+    melhor = min(notas, key=lambda n: (ordem[n[1]["nivel"]], -(n[1].get("energia") or 0)))
+    if ordem[melhor[1]["nivel"]] < ordem[r["nivel"]]:
+        out["outra"] = melhor[0]["nome"]
+    return out
+
+
+def licenca_ficha(c, tag):
+    """86: licenças que restam da espécie (None = espécie sem licença no jogo)."""
+    try:
+        lic_mod, todas = c.licencas()
+        info = extras.licenca_da_especie(tag, lic_mod, todas)
+    except Exception:
+        return None
+    if not info:
+        return None
+    return {"restam": info.get("restam"), "max": info.get("max"), "ilimitada": info.get("ilimitada"), "tem": info.get("tem"),
+            "preco": info.get("preco"), "comprar_aqui": info.get("comprar_aqui"), "tag": tag}
+
+
+def comparar_armas(c):
+    """66: todas as armas do jogo com as munições, energia na boca e a 100/200/300 m, e as suas."""
+    dados = _dados_jogo(c)
+    itens = dados.get("itens") or []
+    tem = extras.Posse(c.equipamento(), itens).tem
+    out = []
+    for it in itens:
+        if not str(it.get("tipo") or "").startswith("Inventory.Weapon") or it.get("desativado"):
+            continue
+        cals = [t for t in it.get("compat") or [] if t.startswith("Inventory.Ammo")]
+        muns = []
+        for cal in cals:
+            inf = balistica.info(cal)
+            if inf:
+                muns.append({"calibre": cal, "nome": inf["nome"], "tipo": inf["tipo"], "curva": balistica.curva(cal)})
+        if not muns:
+            continue
+        tipo = extras._nome_tipo_arma(it.get("tipo"))
+        out.append({"id": it["id"], "nome": it.get("nome"), "tipo": tipo, "preco": it.get("preco"), "tem": bool(tem(it)),
+                    "icone": it.get("icone"), "municoes": muns, "max_j": max(m["curva"][0][1] for m in muns)})
+    out.sort(key=lambda a: (not a["tem"], -a["max_j"]))
+    return {"armas": out, "limites": balistica.LIMITES,
+            "nota": "Energia de referência das cargas de fábrica de cada calibre; o jogo não mostra estes números."}
+
+
+# ------------------------------------------------------------------ 59: estande (estatísticas de tiro)
+def estande(c):
+    dados = _dados_jogo(c)
+    por_item = {i.get("item"): i for i in dados.get("itens") or []}
+    ab = [a for a in _abates(c) if a.get("orgaos") is not None or "vital" in a]   # abates antigos não têm os órgãos
+    if not ab:
+        return {"vazio": True}
+    limpo = lambda a: bool(a.get("vital")) and (a.get("tiros") or 0) == 1
+    pct = lambda n, d: round(100 * n / d) if d else None
+    faixas = [(0, 50, "até 50 m"), (50, 100, "50–100 m"), (100, 200, "100–200 m"), (200, 300, "200–300 m"), (300, 1e9, "300 m ou mais")]
+    dist = []
+    for lo, hi, nome in faixas:
+        f = [a for a in ab if isinstance(a.get("distancia_m"), (int, float)) and lo <= a["distancia_m"] < hi]
+        dist.append({"faixa": nome, "abates": len(f), "limpos": pct(sum(1 for a in f if limpo(a)), len(f)),
+                     "tiros_por_abate": round(sum(a.get("tiros") or 1 for a in f) / len(f), 2) if f else None})
+    armas = {}
+    for a in ab:
+        n = _nome_arma(por_item, a.get("arma")) or "?"
+        armas.setdefault(n, []).append(a)
+    por_arma = sorted(({"arma": n, "abates": len(l), "limpos": pct(sum(1 for a in l if limpo(a)), len(l)),
+                        "dist_media": round(sum(a.get("distancia_m") or 0 for a in l) / len(l)),
+                        "dist_max": round(max(a.get("distancia_m") or 0 for a in l))} for n, l in armas.items()), key=lambda x: -x["abates"])
+    posturas = {0: "Em pé", 1: "Agachado", 2: "Deitado"}
+    por_postura = []
+    for k, nome in posturas.items():
+        l = [a for a in ab if a.get("postura") == k]
+        if l:
+            por_postura.append({"postura": nome, "abates": len(l), "limpos": pct(sum(1 for a in l if limpo(a)), len(l)),
+                                "dist_media": round(sum(a.get("distancia_m") or 0 for a in l) / len(l))})
+    estrut = [a for a in ab if a.get("estrutura_tipo")]
+    chao = [a for a in ab if not a.get("estrutura_tipo")]
+    movendo = [a for a in ab if (a.get("vel_animal") or 0) >= 2]
+    orgaos = {}
+    for a in ab:
+        for o in a.get("orgaos_nome") or []:
+            orgaos[o] = orgaos.get(o, 0) + 1
+    tempos = sorted(a["segundos_ate_morte"] for a in ab if isinstance(a.get("segundos_ate_morte"), (int, float)) and a["segundos_ate_morte"] < 3600)
+    ult, ant = ab[-10:], ab[-20:-10]
+    feridos = sum(1 for a in (c.alvejados() or {}).values() if (a.get("estado") or "") == "ferido")
+    return {
+        "abates": len(ab), "tiros": sum(a.get("tiros") or 1 for a in ab),
+        "um_tiro": pct(sum(1 for a in ab if (a.get("tiros") or 1) == 1), len(ab)),
+        "vitais": pct(sum(1 for a in ab if a.get("vital")), len(ab)),
+        "limpos": pct(sum(1 for a in ab if limpo(a)), len(ab)),
+        "dist_media": round(sum(a.get("distancia_m") or 0 for a in ab) / len(ab)),
+        "dist_max": round(max(a.get("distancia_m") or 0 for a in ab)),
+        "tempo_mediano": round(tempos[len(tempos) // 2], 1) if tempos else None,
+        "faixas": dist, "armas": por_arma[:8], "posturas": por_postura,
+        "estrutura": {"abates": len(estrut), "limpos": pct(sum(1 for a in estrut if limpo(a)), len(estrut))},
+        "chao": {"abates": len(chao), "limpos": pct(sum(1 for a in chao if limpo(a)), len(chao))},
+        "movendo": {"abates": len(movendo), "limpos": pct(sum(1 for a in movendo if limpo(a)), len(movendo))},
+        "orgaos": sorted(orgaos.items(), key=lambda x: -x[1])[:8],
+        "tendencia": {"ultimos": pct(sum(1 for a in ult if limpo(a)), len(ult)), "antes": pct(sum(1 for a in ant if limpo(a)), len(ant)) if ant else None},
+        "feridos_vivos": feridos,
+    }
+
+
+# ------------------------------------------------------------------ 72: coleção de espécies
+def colecao(c):
+    dados = _dados_jogo(c)
+    ab = _abates(c)
+    vistas = set(c.dados.get("especies_vistas") or {})
+    med_nome = {1: "bronze", 2: "prata", 3: "ouro", 4: "diamante"}
+    lista = []
+    por_tag = {}
+    for an in dados.get("animais") or []:      # a mesma espécie aparece uma vez por reserva no Diário: junta
+        tag = an.get("tag") or ""
+        if not tag or tag.endswith(".Hub"):
+            continue
+        r = sorted({extras.nome_mapa(m) for m in an.get("mapas") or []} - {"Rancho", ""})
+        if not r:
+            continue
+        if tag in por_tag:
+            por_tag[tag][1].update(r)
+        else:
+            por_tag[tag] = (an, set(r))
+    for tag, (an, rs) in por_tag.items():
+        reservas = sorted(rs)
+        meus = [a for a in ab if _mesma(a.get("especie"), tag)]
+        pts = [a["pontos_trofeu"] for a in meus if isinstance(a.get("pontos_trofeu"), (int, float))]
+        meds = sorted({a.get("medalha_nivel") for a in meus if a.get("medalha_nivel")})
+        visto = any(_mesma(v, tag) for v in vistas)
+        lista.append({"tag": tag, "nome": nome_especie(tag) or an.get("titulo"), "imagem": an.get("imagem"), "reservas": reservas,
+                      "estado": "abatida" if meus else "vista" if visto else "falta",
+                      "abates": len(meus), "melhor_pts": round(max(pts), 1) if pts else None,
+                      "medalhas": [med_nome[m] for m in meds if m in med_nome],
+                      "machos": sum(1 for a in meus if a.get("sexo") == 0), "femeas": sum(1 for a in meus if a.get("sexo") == 1),
+                      "primeiro": min((a.get("ts") or 0 for a in meus), default=None)})
+    lista.sort(key=lambda e: ({"abatida": 0, "vista": 1, "falta": 2}[e["estado"]], e["nome"] or ""))
+    return {"especies": lista, "abatidas": sum(1 for e in lista if e["estado"] == "abatida"),
+            "vistas": sum(1 for e in lista if e["estado"] != "falta"), "total": len(lista),
+            "medalhas": sum(len(e["medalhas"]) for e in lista)}
+
+
+# ------------------------------------------------------------------ 73: lucro por espécie
+def lucro(c):
+    ab = _abates(c)
+    lic_mod, todas = c.licencas()
+    por = {}
+
+    def linha(tag):
+        k = tag or "?"
+        if k not in por:
+            info = extras.licenca_da_especie(tag, lic_mod, todas) if tag else None
+            por[k] = {"tag": tag, "nome": nome_especie(tag) or "?", "abates": 0, "jogo": 0, "contratos": 0, "multas": 0,
+                      "licencas": 0, "preco_licenca": (info or {}).get("preco_base") or (info or {}).get("preco"),
+                      "ilimitada": (info or {}).get("ilimitada")}
+        return por[k]
+    for a in ab:
+        l = linha(a.get("especie"))
+        l["abates"] += 1
+        l["jogo"] += a.get("creditos_jogo") or 0
+        l["multas"] += (a.get("multa_fiscal") or {}).get("valor") or 0
+    for l in por.values():
+        if l["preco_licenca"] and not l["ilimitada"]:
+            l["licencas"] = l["abates"] * l["preco_licenca"]      # cada abate gasta uma vaga da licença
+    for m in c.dados.get("missoes") or []:
+        if m.get("status") != "paga":
+            continue
+        tag = (m.get("cond") or {}).get("especie") or m.get("especie")
+        if not tag and m.get("grupo"):
+            cand = [k for k in por if k != "?" and grupo_de(k)[0] == m["grupo"]]
+            tag = max(cand, key=lambda k: por[k]["abates"]) if cand else None
+        if tag:
+            linha(tag)["contratos"] += m.get("creditos_pagos") or m.get("creditos") or 0
+    out = []
+    por.pop("?", None)          # abates antigos sem a espécie gravada
+    for l in por.values():
+        l["receita"] = l["jogo"] + l["contratos"]
+        l["custo"] = l["licencas"] + l["multas"]
+        l["lucro"] = l["receita"] - l["custo"]
+        l["por_abate"] = round(l["lucro"] / l["abates"]) if l["abates"] else None
+        out.append(l)
+    out.sort(key=lambda l: -l["lucro"])
+    return {"especies": out, "total": sum(l["lucro"] for l in out),
+            "nota": "Receita: o que o jogo pagou no abate + contratos pagos. Custo: uma vaga de licença por abate (preço da loja) e multas do fiscal."}
+
+
+# ------------------------------------------------------------------ 62: gráfico da população
+def pop_grafico(c, nivel=None):
+    import censo
+    nv = nivel or c.nivel()
+    reg = (c.dados.get("censo") or {}).get(nv) or {}
+    fotos = reg.get("fotos") or []
+    series = {}
+    for f in fotos:
+        for t, v in (f.get("especies") or {}).items():
+            series.setdefault(t, []).append({"dia": f.get("dia"), "ts": f.get("ts"), "total": v[0], "machos": v[1], "femeas": v[2],
+                                             "pot": v[3] if len(v) > 3 else None})
+    try:
+        al = censo.alertas(reg, nome_especie, lambda t: grupo_de(t)[0], set())
+    except Exception:
+        al = []
+    defesos = (c.dados.get("defeso") or {}).get(nv) or {}
+    dia = c.dados.get("dia_jogo", 0)
+    out = []
+    for t, s in series.items():
+        if max(p["total"] for p in s) < 2:
+            continue
+        a = [x["texto"] for x in al if x.get("especie") == t]
+        if len(s) >= 2:
+            fim = s[-1]["total"]
+            if fim and s[-1]["machos"] / max(1, fim) >= 0.5 and fim >= 8:
+                a.append("Machos demais: metade ou mais da população")
+            if s[-1]["femeas"] <= 2 and fim >= 5:
+                a.append("Poucas fêmeas: a espécie pode não repor")
+        d = defesos.get(t)
+        if d and d.get("ate", -1) >= dia:
+            a.append(f"Em defeso até o dia {d['ate']}")
+        out.append({"especie": t, "nome": nome_especie(t) or t, "pontos": s, "alertas": a})
+    out.sort(key=lambda e: (not e["alertas"], e["nome"]))
+    return {"reserva": nv, "especies": out, "fotos": len(fotos)}
+
+
+# ------------------------------------------------------------------ 99 e 57: preço do Earl pelo censo e temporada
+def fatores_earl(c):
+    """{grupo: (fator, motivo)}: espécie sobrando paga mais (o Earl quer tirar), espécie em queda paga menos."""
+    out = {}
+    for t, f in (getattr(c, "fatores_censo", {}) or {}).items():
+        lic = f.get("licenca") or 1.0
+        fe = max(0.7, min(1.3, round(1 / lic, 2)))
+        if abs(fe - 1) < 0.05:
+            continue
+        g = grupo_de(t)[0]
+        if g not in out or abs(fe - 1) > abs(out[g][0] - 1):
+            out[g] = (fe, f.get("motivo"))
+    return out
+
+
+DIAS_TEMPORADA = 4      # o jogo vira o ano a cada 4 dias (idade dos animais sobe 365 de uma vez; medido no censo)
+BONUS_TEMPORADA = 0.30
+
+
+def temporada(c, grupos=None):
+    """57: a espécie da temporada do Earl na reserva atual (muda a cada 4 dias do jogo). Prefere a que o censo diz que
+    está sobrando."""
+    nv = c.nivel()
+    if not nv or not c.em_reserva():
+        return None
+    dia = c.dados.get("dia_jogo", 0)
+    ini = dia - (dia - 1) % DIAS_TEMPORADA
+    regs = c.dados.setdefault("temporada", {})
+    t = regs.get(nv)
+    if t and t.get("inicio") == ini:
+        return dict(t, dias_restantes=t["fim"] - dia + 1)
+    if grupos is None:
+        try:
+            grupos = list(c.info_gerador()[0])
+        except Exception:
+            grupos = []
+    if not grupos:
+        return None
+    fe = fatores_earl(c)
+    sobrando = [g for g in grupos if fe.get(g, (1, None))[0] > 1]
+    anterior = (t or {}).get("grupo")
+    candidatos = [g for g in (sobrando or grupos) if g != anterior] or grupos
+    g = random.Random(f"{nv}-{ini}").choice(sorted(candidatos))
+    t = {"grupo": g, "nome": nome_grupo(g) if nome_grupo else g, "inicio": ini, "fim": ini + DIAS_TEMPORADA - 1,
+         "bonus": BONUS_TEMPORADA, "motivo": (fe.get(g) or (None, None))[1]}
+    regs[nv] = t
+    c.salvar_pendente = True
+    return dict(t, dias_restantes=t["fim"] - dia + 1)
+
+
+def ajustar_oferta(c, m, temp, fe):
+    """Aplica a temporada (+30%, selo) e o fator do censo (99) num contrato novo do Earl."""
+    g = m.get("grupo") or (grupo_de((m.get("cond") or {}).get("especie"))[0] if (m.get("cond") or {}).get("especie") else None)
+    if not g or not m.get("creditos"):
+        return m
+    f = 1.0
+    if temp and g == temp.get("grupo"):
+        m["temporada"] = True
+        f *= 1 + temp["bonus"]
+    if g in fe and m.get("vendedor") != "NPC.Vendor.Butcher":     # o Açougueiro já usa o preço da carne
+        f *= fe[g][0]
+        m["fator_censo"] = {"fator": fe[g][0], "motivo": fe[g][1]}
+    if abs(f - 1) >= 0.05:
+        m["creditos"] = int(round(m["creditos"] * f / 10) * 10)
+    return m
+
+
+# ------------------------------------------------------------------ 92: zonas de cada animal
+def zonas_do_animal(c, pos, especie):
+    """As zonas do bando do animal: a zona da espécie mais perto dele dá o bando (grupo do jogo) e daí todas as dele."""
+    if not isinstance(pos, dict) or not especie:
+        return []
+    zs = [z for z in c.zonas() if _mesma(z.get("especie"), especie)]
+    if not zs:
+        return []
+    perto = min(zs, key=lambda z: (z["x"] - pos["x"]) ** 2 + (z["y"] - pos["y"]) ** 2)
+    if math.hypot(perto["x"] - pos["x"], perto["y"] - pos["y"]) / 100 > 900:
+        return []
+    chave = perto.get("bando_jogo")
+    mesmas = [z for z in zs if z.get("especie") == perto.get("especie") and z.get("bando_jogo") == chave] if chave is not None else [perto]
+    out = []
+    for z in mesmas or [perto]:
+        out.append({"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                    "descoberta": bool(z.get("descoberta")), "horas": horario_zona(c, z),
+                    "dist": round(math.hypot(z["x"] - pos["x"], z["y"] - pos["y"]) / 100)})
+    return sorted(out, key=lambda z: z["dist"])
+
+
+HORARIO_PADRAO = {"Eating": [5, 6, 7, 8, 17, 18, 19], "Drinking": [9, 10, 15, 16], "Sleeping": [11, 12, 13, 14, 22, 23, 0, 1, 2, 3],
+                  "Roaming": [4, 20, 21]}
+
+
+def horario_zona(c, z):
+    """Horas em que o bando costuma estar na zona: as vistas pelo app, senão o padrão do tipo de zona."""
+    if z.get("horas"):
+        return c.faixas_horas(z["horas"])
+    return c.faixas_horas(HORARIO_PADRAO.get(z.get("tipo"), []))
+
+
+def _falta(z, h):
+    hs = z.get("horas_brutas") or HORARIO_PADRAO.get(z.get("tipo"), [])
+    return min((((x - h) % 24) for x in hs), default=None)
+
+
+# ------------------------------------------------------------------ 93, 95: emboscada
+ALCANCE_ARMA = {"Rifle": 120, "Arma curta": 50, "Espingarda": 30, "Arco": 30, "Besta": 35, "Arma": 100}
+VEL_ANDAR = 1.2           # m/s agachado e com cuidado
+HORA_JOGO_S = 900         # 1 hora do jogo = 15 min reais
+
+
+def _vento_para(c):
+    ang = ((c.estado or {}).get("vento") or {}).get("angulo")
+    if not isinstance(ang, (int, float)):
+        return None
+    return (ang if c.VENTO_SOPRA_PARA else ang + 180) % 360
+
+
+def _ponto(x, y, ang, m):
+    r = math.radians(ang)
+    return {"x": x + math.cos(r) * m * 100, "y": y + math.sin(r) * m * 100}
+
+
+def _dist(a, b):
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
+
+
+def _dist_segmento(p, a, b):
+    ax, ay, bx, by, px, py = a["x"], a["y"], b["x"], b["y"], p["x"], p["y"]
+    dx, dy = bx - ax, by - ay
+    t = 0 if dx == dy == 0 else max(0, min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx - px, ay + t * dy - py) / 100
+
+
+def _cheiro_chega(ponto, alvo, vento_para, alcance=350):
+    """O vento leva o cheiro de `ponto` até `alvo`?"""
+    d = _dist(ponto, alvo)
+    if d > alcance or d < 1:
+        return False
+    rumo = math.degrees(math.atan2(alvo["y"] - ponto["y"], alvo["x"] - ponto["x"]))
+    return abs((vento_para - rumo + 540) % 360 - 180) <= 40
+
+
+def _rumo_bussola(a, b):
+    ang = math.degrees(math.atan2(b["y"] - a["y"], b["x"] - a["x"]))
+    return (ang + 90) % 360
+
+
+def _rumo_nome(graus):
+    nomes = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"]
+    return nomes[int(((graus % 360) + 22.5) // 45) % 8]
+
+
+def _hora_txt(h):
+    h = h % 24
+    return f"{int(h)}h{int(round((h % 1) * 60)):02d}".replace("h60", "h59")
+
+
+def emboscada(c, tag, arma_tipo=None):
+    """93: onde esperar a espécie: a zona ativa (agora ou na próxima janela), um ponto a favor do vento a uma boa
+    distância (perto de torre ou esconderijo, se houver), a rota que chega por trás do vento, longe da água e de
+    outros bandos, e a hora de sair. 95: zona cansada (abates recentes) fica de fora."""
+    st = c.estado or {}
+    pos, h = st.get("pos"), st.get("hora")
+    if not c.em_reserva() or not isinstance(pos, dict) or not isinstance(h, (int, float)):
+        return {"ok": False, "erro": "Entre numa reserva para planejar a emboscada."}
+    vp = _vento_para(c)
+    if vp is None:
+        return {"ok": False, "erro": "O jogo ainda não mandou o vento."}
+    todas = c.zonas()
+    alvo = [z for z in todas if _mesma(z.get("especie"), tag)]
+    if not alvo:
+        return {"ok": False, "erro": "O jogo não exportou zonas dessa espécie nesta reserva."}
+    cansadas = c.zonas_cansadas()
+    livres = [z for z in alvo if not any(math.hypot(z["x"] - k["x"], z["y"] - k["y"]) / 100 < 50 for k in cansadas)]
+    tiradas = len(alvo) - len(livres)
+    if not livres:
+        return {"ok": False, "erro": "Todas as zonas conhecidas dessa espécie estão cansadas (abates recentes). Volte em 2 dias do jogo."}
+    alcance = ALCANCE_ARMA.get(arma_tipo or "", None)
+    if alcance is None:
+        armas = armas_mochila(c)
+        tipos = [extras._nome_tipo_arma(next((i.get("tipo") for i in _dados_jogo(c).get("itens") or [] if i.get("id") == a["id"]), "")) for a in armas]
+        alcance = max((ALCANCE_ARMA.get(t, 100) for t in tipos), default=100)
+    aguas = [z for z in todas if z.get("tipo") == "Drinking"]
+    outras = [z for z in todas if not _mesma(z.get("especie"), tag) and z.get("tipo") in ("Eating", "Sleeping")]
+    estruturas = [p for p in c.pois() if p.get("categoria") in ("torre", "estrutura")]
+    for z in livres:
+        z.setdefault("horas_brutas", z.get("horas") or None)
+    melhor = None
+    for z in livres:
+        viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S       # horas do jogo andando até lá
+        espera_h = _falta(z, (h + viagem + 0.25) % 24)                 # depois de chegar, quanto falta para o bando vir
+        if espera_h is None or viagem + espera_h > 8:
+            continue
+        nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5
+        if melhor is None or nota > melhor[0]:
+            melhor = (nota, z, viagem + 0.25 + espera_h)
+    if not melhor:
+        return {"ok": False, "erro": "Nenhuma zona dessa espécie fica ativa a tempo (nas próximas 8 horas do jogo)."}
+    _, z, falta = melhor
+    # ponto de espera: atrás do vento (o vento vai da zona para você), a `alcance` metros
+    cands = []
+    for desvio in (0, -25, 25, -45, 45):
+        for fator in (1.0, 0.8, 1.2):
+            p = _ponto(z["x"], z["y"], vp + desvio, alcance * fator)
+            est = min(estruturas, key=lambda e: _dist(e, p), default=None)
+            perto_est = est and _dist(est, p) <= 60
+            if perto_est:
+                p = {"x": est["x"], "y": est["y"]}
+            penal = abs(desvio) / 15 + abs(1 - fator) * 4
+            penal += sum(3 for o in outras if _dist(o, p) < 120)
+            penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
+            if _cheiro_chega(p, z, vp):
+                penal += 20
+            if perto_est:
+                penal -= 4
+            cands.append((penal, p, est if perto_est else None, desvio))
+    penal, espera, est, desvio = min(cands, key=lambda x: x[0])
+    # rota: do jogador a um ponto de aproximação mais atrás do vento, e de lá até a espera
+    rotas = []
+    for giro in (0, -35, 35, -70, 70):
+        aprox = _ponto(espera["x"], espera["y"], vp + giro, 180)
+        segs = [(pos, aprox), (aprox, espera)]
+        pen = giro and abs(giro) / 20 or 0
+        for a, b in segs:
+            pen += sum(4 for o in outras if _dist_segmento(o, a, b) < 100)
+            pen += sum(2 for w in aguas if _dist_segmento(w, a, b) < 50)
+            for k in range(0, 11):
+                t = k / 10
+                pt = {"x": a["x"] + (b["x"] - a["x"]) * t, "y": a["y"] + (b["y"] - a["y"]) * t}
+                if _cheiro_chega(pt, z, vp):
+                    pen += 6
+                    break
+        rotas.append((pen, aprox))
+    pen_rota, aprox = min(rotas, key=lambda x: x[0])
+    metros = _dist(pos, aprox) + _dist(aprox, espera)
+    viagem_h = metros / VEL_ANDAR / HORA_JOGO_S
+    chegada = (h + falta) % 24
+    sair = (chegada - viagem_h - 0.25) % 24
+    ja = ((sair - h) % 24) > 12 or falta - viagem_h - 0.25 <= 0
+    rumo_espera = _rumo_bussola(espera, z)
+    passos = [
+        f"Vá até o ponto de aproximação ({round(_dist(pos, aprox))} m, rumo {_rumo_nome(_rumo_bussola(pos, aprox))}).",
+        f"De lá, entre devagar até o ponto de espera ({round(_dist(aprox, espera))} m), com o vento no rosto.",
+        f"Espere olhando para o {_rumo_nome(rumo_espera)}: a zona de {NOME_ZONA_TIPO.get(z.get('tipo'), '')} fica a {round(_dist(espera, z))} m.",
+    ]
+    if est:
+        passos[1] = f"De lá, entre devagar até a {est.get('nome', 'estrutura').lower()} ({round(_dist(aprox, espera))} m), com o vento no rosto."
+    avisos = []
+    if tiradas:
+        avisos.append(f"{tiradas} zona(s) cansada(s) ficaram de fora (abates recentes).")
+    if pen_rota >= 6:
+        avisos.append("Não achei rota totalmente limpa: passe com cuidado perto de outros bandos.")
+    if not z.get("descoberta"):
+        avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
+    return {"ok": True, "especie": tag, "especie_nome": nome_especie(tag),
+            "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                     "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z)},
+            "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome")},
+            "aproximacao": {"x": aprox["x"], "y": aprox["y"]},
+            "rota": [{"x": pos["x"], "y": pos["y"]}, {"x": aprox["x"], "y": aprox["y"]}, {"x": espera["x"], "y": espera["y"]}],
+            "metros": round(metros), "viagem_min_reais": round(metros / VEL_ANDAR / 60),
+            "hora": h, "chegada": _hora_txt(chegada), "sair": "agora" if ja else _hora_txt(sair), "ja": ja,
+            "vento_para": vp, "vento_rumo": _rumo_nome((vp + 90) % 360), "alcance": alcance,
+            "passos": passos, "avisos": avisos}
+
+
+def vigiar_vento_emboscada(c):
+    """94: com uma emboscada ativa e você perto do ponto de espera, avisa quando o vento virar e levar o seu cheiro
+    para a zona. Devolve o texto do aviso (uma vez por virada) ou None."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not isinstance(pos, dict):
+        return None
+    if time.time() - e.get("criada", 0) > 3 * 3600:
+        c.emboscada_ativa = None
+        return None
+    if _dist(pos, e["espera"]) > 60:
+        return None
+    vp = _vento_para(c)
+    if vp is None:
+        return None
+    ruim = _cheiro_chega(pos, e["zona"], vp, alcance=max(400, _dist(pos, e["zona"]) + 50))
+    if ruim and not e.get("avisado"):
+        e["avisado"] = True
+        novo = _ponto(e["zona"]["x"], e["zona"]["y"], vp, _dist(e["espera"], e["zona"]))
+        e["novo_ponto"] = novo
+        return (f"O vento virou: agora ele leva o seu cheiro para a zona de {e['zona'].get('tipo_nome') or ''}. "
+                f"Mude para o lado {_rumo_nome(_rumo_bussola(e['zona'], novo))} da zona, a uns {round(_dist(e['espera'], e['zona']))} m.")
+    if not ruim and e.get("avisado"):
+        e["avisado"] = False
+    return None
+
+
+# ------------------------------------------------------------------ 96: dossiê (só animais já vistos)
+def dossie(c, id_):
+    id_ = str(id_)
+    avs = [a for a in c.dados.get("avistamentos") or [] if str(a.get("id")) == id_]
+    marc = (c.dados.get("marcados") or {}).get(id_)
+    abat = next((a for a in c.dados.get("abates") or [] if str(a.get("id")) == id_), None)
+    if not avs and not marc and not abat:
+        return {"ok": False, "erro": "Você ainda não viu este animal."}
+    base = dict(marc or {})
+    if avs:
+        base.update({k: v for k, v in avs[-1].items() if v is not None})
+    esp = base.get("especie") or (abat or {}).get("especie")
+    reserva = base.get("reserva") or (abat or {}).get("reserva")
+    vistos = [{"dia": a.get("dia"), "hora": a.get("hora"), "genetica": a.get("genetica"), "x": (a.get("pos") or {}).get("x"),
+               "y": (a.get("pos") or {}).get("y")} for a in avs[-20:]]
+    out = {"ok": True, "id": id_, "especie": esp, "especie_nome": nome_especie(esp), "sexo": base.get("sexo"),
+           "reserva": extras.nome_mapa(reserva or ""), "potencial": base.get("potencial"), "genetica": base.get("genetica"),
+           "idade_dias": base.get("idade_dias"), "lendario": bool(base.get("lendario")), "vezes": len(avs), "vistos": vistos,
+           "primeiro_dia": min((a.get("dia") for a in avs if a.get("dia") is not None), default=None),
+           "abatido": bool(abat), "abate": abat and {k: abat.get(k) for k in ("dia_jogo", "distancia_m", "pontos_trofeu", "medalha_nivel", "peso_kg", "ts")}}
+    try:
+        out["classe"] = c.classe_idade(dict(base, reserva=reserva))
+    except Exception:
+        pass
+    horas = sorted({int(a["hora"]) for a in avs if isinstance(a.get("hora"), (int, float))})
+    out["horarios"] = c.faixas_horas(horas)
+    pop = c.pop_aqui(reserva) if reserva else None
+    if pop:
+        try:
+            a = pop["animais"].get(int(id_))
+        except (ValueError, TypeError):
+            a = None
+        out["vivo"] = a is not None if not abat else False
+        if a:
+            membros = populacao.bando_de(pop, int(id_), a["especie"]) or []
+            out["bando"] = {"n": len(membros), "machos": sum(1 for b in membros if b["sexo"] == 0),
+                            "femeas": sum(1 for b in membros if b["sexo"] == 1),
+                            "melhor_macho": max((b["potencial"] for b in membros if b["sexo"] == 0), default=None)}
+            mat = maturacao_animal(c, pop, a)
+            if mat:
+                out["maturacao"] = mat
+            out["idade_dias"] = a.get("idade_dias")
+    if avs and avs[-1].get("pos") and reserva == c.nivel():
+        out["zonas"] = zonas_do_animal(c, avs[-1]["pos"], esp)
+    return out
+
+
+def dossies(c):
+    """Lista curta dos animais que você já viu (para a aba)."""
+    vistos = {}
+    for a in c.dados.get("avistamentos") or []:
+        k = str(a.get("id"))
+        v = vistos.setdefault(k, {"id": k, "especie": a.get("especie"), "sexo": a.get("sexo"), "vezes": 0, "reserva": a.get("reserva")})
+        v["vezes"] += 1
+        v["ultimo_dia"], v["potencial"] = a.get("dia"), a.get("potencial")
+    mortos = {str(a.get("id")) for a in c.dados.get("abates") or []}
+    out = []
+    for v in vistos.values():
+        v["especie_nome"] = nome_especie(v["especie"])
+        v["reserva_nome"] = extras.nome_mapa(v.get("reserva") or "")
+        v["abatido"] = v["id"] in mortos
+        out.append(v)
+    out.sort(key=lambda v: (-(v.get("ultimo_dia") or 0), -(v["vezes"])))
+    return out[:300]
+
+
+# ------------------------------------------------------------------ 97: calendário de maturação
+def _proxima_virada(dia):
+    d = dia + 1
+    while (d - 1) % DIAS_TEMPORADA:
+        d += 1
+    return d
+
+
+def maturacao_animal(c, pop, a):
+    maior = populacao._maiores(pop).get(a["especie"])
+    if not maior or a.get("sexo") != 0:
+        return None
+    alvo = 0.78 * maior                      # "Adulto maduro" (régua do app)
+    idade = a.get("idade_dias") or 0
+    if idade >= alvo:
+        return {"maduro": True}
+    anos = math.ceil((alvo - idade) / 365)
+    dia = c.dados.get("dia_jogo", 0)
+    dia_mat = _proxima_virada(dia) + (anos - 1) * DIAS_TEMPORADA
+    return {"maduro": False, "anos": anos, "dia": dia_mat}
+
+
+def calendario(c, nivel=None):
+    nv = nivel or c.nivel()
+    pop = c.pop_aqui(nv)
+    if not pop:
+        return {"ok": False, "erro": "O censo desta reserva ainda não foi lido (aparece quando o jogo salvar)."}
+    dia = c.dados.get("dia_jogo", 0)
+    por_dia = {}
+    vistos = {str(a.get("id")) for a in c.dados.get("avistamentos") or []}
+    for a in pop["animais"].values():
+        if a.get("sexo") != 0 or (a.get("potencial") or 0) < 0.55:
+            continue
+        m = maturacao_animal(c, pop, a)
+        if not m or m.get("maduro") or m["dia"] - dia > 40:
+            continue
+        item = {"id": a["id"], "especie": a["especie"], "especie_nome": nome_especie(a["especie"]), "pot": a["potencial"],
+                "lendario": bool(a.get("lendario")), "visto": str(a["id"]) in vistos}
+        por_dia.setdefault(m["dia"], []).append(item)
+    dias = []
+    for d in sorted(por_dia):
+        l = sorted(por_dia[d], key=lambda x: -x["pot"])
+        por_esp = {}
+        for x in l:
+            por_esp.setdefault(x["especie_nome"], []).append(x)
+        dias.append({"dia": d, "faltam": d - dia, "especies": [{"nome": n, "n": len(v), "melhor": v[0]["pot"], "animais": v[:5]}
+                                                               for n, v in sorted(por_esp.items(), key=lambda kv: -kv[1][0]["pot"])]})
+    return {"ok": True, "dia": dia, "dias": dias[:12],
+            "nota": f"Estimativa: o jogo envelhece os animais um ano a cada {DIAS_TEMPORADA} dias. Machos com potencial de 55% ou mais que viram adulto maduro (a idade boa de troféu)."}
+
+
+# ------------------------------------------------------------------ 58: troféu para compartilhar
+def cartao_trofeu(c, arquivo, pasta_trofeus, pasta_web):
+    """Foto do F9 com uma faixa embaixo: espécie, pontos, medalha, distância, arma, data e o caçador."""
+    from PIL import Image, ImageDraw, ImageFont
+    t = next((x for x in c.dados.get("trofeus") or [] if x.get("arquivo") == arquivo), None)
+    if not t:
+        return None
+    im = Image.open(os.path.join(pasta_trofeus, arquivo)).convert("RGB")
+    W = 1600
+    im = im.resize((W, round(im.height * W / im.width)))
+    ab = _abates(c)
+    perto = [a for a in ab if 0 <= (t.get("ts") or 0) - (a.get("ts") or 0) <= 1800 and (not t.get("reserva") or a.get("reserva") == t.get("reserva"))]
+    a = max(perto, key=lambda a: a.get("ts") or 0) if perto else {}
+    por_item = {i.get("item"): i for i in _dados_jogo(c).get("itens") or []}
+    fonte = lambda n, px: ImageFont.truetype(os.path.join(pasta_web, "fontes", n + ".ttf"), px)
+    faixa_h = 230
+    out = Image.new("RGB", (W, im.height + faixa_h), (28, 34, 22))
+    out.paste(im, (0, 0))
+    d = ImageDraw.Draw(out)
+    y0 = im.height
+    MED = {1: ("BRONZE", (176, 112, 60)), 2: ("PRATA", (190, 196, 204)), 3: ("OURO", (214, 178, 74)), 4: ("DIAMANTE", (150, 214, 236))}
+    med = MED.get(a.get("medalha_nivel"))
+    d.rectangle((0, y0, W, y0 + 8), fill=(med or ("", (150, 110, 60)))[1])
+    nome = a.get("especie_nome") or a.get("grupo_nome") or "Troféu"
+    d.text((48, y0 + 30), nome, font=fonte("rye-latin-400-normal", 64), fill=(246, 240, 216))
+    sub = " · ".join(x for x in [a.get("sexo_nome"), a.get("idade_classe"),
+                                 f"{a['peso_kg']:.0f} kg" if isinstance(a.get("peso_kg"), (int, float)) else None] if x)
+    d.text((50, y0 + 112), sub, font=fonte("roboto-slab-latin-400-normal", 34), fill=(205, 196, 168))
+    tiro = " · ".join(x for x in [f"{a['distancia_m']:.0f} m" if isinstance(a.get("distancia_m"), (int, float)) else None,
+                                  _nome_arma(por_item, a.get("arma"))] if x)
+    d.text((50, y0 + 160), tiro, font=fonte("roboto-slab-latin-400-normal", 30), fill=(170, 162, 136))
+    # pontos e medalha à direita
+    if isinstance(a.get("pontos_trofeu"), (int, float)):
+        pts = f"{a['pontos_trofeu']:.1f}".replace(".", ",")
+        f_p = fonte("oswald-latin-700-normal", 92)
+        w = d.textlength(pts, font=f_p)
+        d.text((W - 48 - w, y0 + 18), pts, font=f_p, fill=(246, 240, 216))
+        rot = "PONTOS" + (f"  ·  {med[0]}" if med else "")
+        f_r = fonte("oswald-latin-700-normal", 30)
+        w = d.textlength(rot, font=f_r)
+        d.text((W - 48 - w, y0 + 132), rot, font=f_r, fill=med[1] if med else (205, 196, 168))
+    quando = time.strftime("%d/%m/%Y", time.localtime(t.get("ts") or 0))
+    rod = " · ".join(x for x in [c.dados.get("jogador"), extras.nome_mapa(t.get("reserva") or ""), quando] if x)
+    f_q = fonte("roboto-slab-latin-400-normal", 26)
+    w = d.textlength(rod, font=f_q)
+    d.text((W - 48 - w, y0 + 182), rod, font=f_q, fill=(150, 142, 118))
+    import io
+    buf = io.BytesIO()
+    out.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
+# ------------------------------------------------------------------ 88: cópia automática do save
+def copiar_save(c, pasta_destino, guardar=12):
+    """Copia o save do jogo (saveslot_N.sav e o saveslotinfo.sav) toda vez que ele muda, depois de 20 s parado
+    (o jogo terminou de gravar). Guarda as `guardar` últimas cópias de cada slot. Não mexe no save original."""
+    agora = time.time()
+    if agora - getattr(c, "_save_visto", 0) < 30:
+        return
+    c._save_visto = agora
+    base = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "SaveGames")
+    if not os.path.isdir(base):
+        return
+    feitas = c.dados.setdefault("copias_save", {})
+    for conta in os.listdir(base):
+        pasta = os.path.join(base, conta)
+        if not os.path.isdir(pasta):
+            continue
+        for nome in os.listdir(pasta):
+            if not (nome.lower().startswith("saveslot_") and nome.lower().endswith(".sav")):
+                continue
+            arq = os.path.join(pasta, nome)
+            try:
+                mt = os.path.getmtime(arq)
+            except OSError:
+                continue
+            chave = f"{conta}/{nome}"
+            if feitas.get(chave) == mt or agora - mt < 20:
+                continue
+            slot = nome[:-4]
+            dest = os.path.join(pasta_destino, slot)
+            try:
+                os.makedirs(dest, exist_ok=True)
+                carimbo = time.strftime("%Y-%m-%d_%H%M%S", time.localtime(mt))
+                shutil.copy2(arq, os.path.join(dest, f"{slot}_{carimbo}.sav"))
+                info = os.path.join(pasta, "saveslotinfo.sav")
+                if os.path.isfile(info):
+                    shutil.copy2(info, os.path.join(dest, f"saveslotinfo_{carimbo}.sav"))
+                for prefixo in (slot + "_", "saveslotinfo_"):
+                    velhas = sorted(f for f in os.listdir(dest) if f.startswith(prefixo))
+                    for f in velhas[:-guardar]:
+                        os.remove(os.path.join(dest, f))
+                feitas[chave] = mt
+                c.salvar_pendente = True
+                print("cópia do save:", slot, carimbo)
+            except Exception as e:
+                print("cópia do save falhou:", e)

@@ -189,10 +189,10 @@ def desenhar(a, pasta_web):
         elementos.append((lambda yy=y: d.line([x0, yy, x1, yy], fill=LINHA, width=max(1, _s(1))), 0, 0))
         y += _s(1) + _s(8)
 
-        def linha(rot, val, yy):
+        def linha(rot, val, yy, cor=TINTA):
             d.text((x0, yy + _s(3)), rot, font=corpo(14), fill=TINTA)
             w = d.textlength(val, font=cond(14))
-            d.text((x1 - w, yy + _s(3) - _s(1)), val, font=cond(14), fill=TINTA)
+            d.text((x1 - w, yy + _s(3) - _s(1)), val, font=cond(14), fill=cor)
             fim = yy + _s(26)
             for xx in range(int(x0), int(x1), max(2, _s(2))):
                 d.point((xx, fim), fill=PONTILHADO)
@@ -299,6 +299,35 @@ def desenhar(a, pasta_web):
                     d.text((x0 + _s(12), zz), l, font=corpo(11.5), fill=TINTA); zz += _s(16.7)
             elementos.append((bloco_a, 0, 0)); y += h + _s(6)
         elementos.append((lambda yy=y: linha("Distância", _metros(a.get("distancia_m")), yy), 0, 0)); y += _s(27)
+        en = a.get("energia")
+        if en:      # 68 (02/12): verde = boa, amarelo = fraca, vermelho = não serve
+            cor_e = {"boa": (47, 120, 40), "fraca": (176, 128, 10), "ineficaz": (190, 40, 24)}.get(en.get("nivel"), TINTA)
+            txt_e = (en.get("texto") or "") + ({"boa": " · boa", "fraca": " · fraca", "ineficaz": " · não mata"}.get(en.get("nivel"), "")
+                                               if en.get("energia") is not None else "")
+            elementos.append((lambda yy=y, t=txt_e, c_=cor_e: linha("Energia", t, yy, c_), 0, 0)); y += _s(27)
+            sub_e = (en.get("arma") or "") + (f" · melhor: {en['outra']}" if en.get("outra") else "")
+            if sub_e:
+                w_e = d.textlength(sub_e, font=corpo(11.5))
+                elementos.append((lambda yy=y, t=sub_e, w=w_e: d.text((x1 - w, yy - _s(2)), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(16)
+        lic = a.get("licenca")
+        if lic and not lic.get("ilimitada"):     # 86: licenças que restam; vermelho quando acabou
+            if not lic.get("tem") or lic.get("restam") == 0:
+                txt_l, cor_l = ("Sem licença · compre no app" + (f" ${lic['preco']}" if lic.get("preco") else "")), (190, 40, 24)
+            else:
+                txt_l, cor_l = f"{lic['restam']} de {lic['max']}", (176, 128, 10) if lic["restam"] == 1 else TINTA
+            elementos.append((lambda yy=y, t=txt_l, c_=cor_l: linha("Licença", t, yy, c_), 0, 0)); y += _s(27)
+        zb = a.get("zonas_bando") or []
+        if zb:      # 92: as zonas do bando deste animal
+            NOMES_Z = {"Eating": "comer", "Drinking": "beber", "Sleeping": "dormir", "Roaming": "circular"}
+            partes = []
+            for z in zb[:3]:
+                partes.append(f"{NOMES_Z.get(z.get('tipo'), '?')} {_metros(z.get('dist'))}")
+            txt_z = " · ".join(partes)
+            linhas_z = _quebrar(d, txt_z, corpo(12), larg)
+            elementos.append((lambda yy=y: d.text((x0, yy + _s(3)), "Zonas do bando", font=corpo(14), fill=TINTA), 0, 0)); y += _s(22)
+            for l in linhas_z:
+                elementos.append((lambda yy=y, t=l: d.text((x0, yy), t, font=corpo(12), fill=LIQUEN), 0, 0)); y += _s(18)
+            y += _s(6)
         elementos.append((lambda yy=y: linha("Direção", _direcao(a.get("direcao")), yy), 0, 0)); y += _s(27)
         vivo = a.get("ao_vivo")
 

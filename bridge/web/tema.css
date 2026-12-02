@@ -515,3 +515,72 @@ body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,
 .compat-lista li.pul { opacity: .65; }
 @media (max-width: 600px) { .compat-lista { columns: 1; } }
 
+
+/* ---------- lote de 02/12 ---------- */
+.en-boa { color: var(--musgo); } .en-fraca { color: var(--ambar); } .en-ineficaz { color: var(--sangue); }
+.ficha-lic { display: block; width: 100%; margin: 2px 0 6px; }
+.sobe { color: var(--musgo); font-weight: 700; } .desce { color: var(--sangue); font-weight: 700; }
+/* Earl: temporada e preço pelo censo */
+.earl-temporada { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--tinta);
+  border-radius: var(--r); background: linear-gradient(90deg, rgba(240,196,90,.35), rgba(240,196,90,.08)); }
+.earl-temporada b { font: 700 19px var(--cond); display: block; }
+.earl-temporada small { display: block; color: var(--liquen); }
+.et-selo { font: 700 12px var(--cond); letter-spacing: 1.2px; padding: 5px 8px; border-radius: 4px; background: var(--tinta); color: var(--ouro); white-space: nowrap; }
+.of-temporada, .of-censo { font: 700 11px var(--cond); letter-spacing: .6px; padding: 1px 6px; border-radius: 3px; vertical-align: middle; white-space: nowrap; }
+.of-temporada { background: var(--ouro); color: var(--tinta); }
+.of-censo.sobe { background: rgba(79,125,42,.18); } .of-censo.desce { background: rgba(163,48,30,.14); }
+/* Sala de troféus */
+.sala-partilhar { position: absolute; left: 6px; top: 6px; font: 700 12px var(--cond); padding: 3px 8px; border-radius: 4px;
+  border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta); cursor: pointer; opacity: .92; }
+.sala-partilhar:hover { background: var(--tinta); color: var(--papel); }
+/* estande, lucro */
+.lt-barra { display: inline-block; width: 70px; height: 7px; border-radius: 4px; background: var(--linha); vertical-align: middle; overflow: hidden; }
+.lt-barra i { display: block; height: 100%; background: var(--musgo); }
+.lt-lucro { position: relative; display: inline-block; min-width: 110px; padding: 1px 6px; z-index: 0; }
+.lt-lucro i { position: absolute; inset: 0 auto 0 0; z-index: -1; border-radius: 3px; background: rgba(79,125,42,.22); }
+.lt-lucro.desce i { background: rgba(163,48,30,.2); }
+/* coleção */
+.col-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.col-i { display: flex; gap: 10px; padding: 8px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel-2); }
+.col-i.falta { opacity: .55; border-style: dashed; } .col-i.falta .col-foto img { filter: grayscale(1) brightness(.4); }
+.col-i.vista { border-color: var(--liquen); }
+.col-foto { width: 64px; height: 64px; flex: none; border-radius: 6px; background: var(--papel-3); overflow: hidden; }
+.col-foto img { width: 100%; height: 100%; object-fit: cover; }
+.col-txt { display: flex; flex-direction: column; min-width: 0; }
+.col-txt b { font: 700 15px var(--cond); } .col-txt small { color: var(--liquen); }
+.col-estado { font: 700 11px var(--cond); text-transform: uppercase; letter-spacing: .6px; }
+.col-i.abatida .col-estado { color: var(--musgo); } .col-med { font-size: 17px; }
+/* dossiês */
+.ds-busca input { width: 100%; max-width: 360px; padding: 6px 10px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel); font: inherit; }
+.ds-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+.ds-i { text-align: left; display: flex; flex-direction: column; padding: 8px 10px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel-2); color: var(--tinta); cursor: pointer; font: inherit; }
+.ds-i:hover { background: var(--papel-3); } .ds-i.morto { opacity: .6; }
+.ds-i b { font: 700 15px var(--cond); } .ds-i small { color: var(--liquen); }
+.ds-zonas { margin: 4px 0 8px 18px; }
+.ds-gen { display: flex; align-items: flex-end; gap: 3px; height: 60px; padding: 4px; border: 1px solid var(--linha); border-radius: 4px; }
+.ds-gen span { flex: 1; height: 100%; display: flex; align-items: flex-end; } .ds-gen i { width: 100%; background: var(--musgo); border-radius: 2px 2px 0 0; }
+/* maturação */
+.mt-lista { display: grid; gap: 10px; }
+.mt-dia { border: 2px solid var(--tinta); border-radius: var(--r); padding: 8px 12px; background: var(--papel-2); }
+.mt-dia header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--linha); margin-bottom: 6px; }
+.mt-dia header b { font: 700 18px var(--cond); } .mt-esp { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; }
+.mt-esp small { flex-basis: 100%; color: var(--liquen); }
+/* gráfico da população e comparar armas */
+.pg { width: 100%; height: auto; max-width: 680px; display: block; }
+.pg polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.pg-t { stroke: var(--tinta); } .pg-m { stroke: var(--agua); } .pg-f { stroke: var(--ferrugem); }
+.pg-grade { stroke: var(--linha); stroke-width: 1; } .pg-eixo { font: 11px var(--corpo); fill: var(--liquen); }
+.pg-topo { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 6px; }
+.pg-topo select, .cmp-sel select { padding: 5px 8px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel); font: inherit; max-width: 100%; }
+.pg-leg i { display: inline-block; width: 16px; height: 3px; margin: 0 4px 3px 8px; vertical-align: middle; }
+.pg-leg .t { background: var(--tinta); } .pg-leg .m { background: var(--agua); } .pg-leg .f { background: var(--ferrugem); }
+.cmp-sel { display: grid; gap: 8px; margin-bottom: 8px; } .cmp-sel label { display: flex; gap: 8px; align-items: center; font: 700 15px var(--cond); }
+.cmp-sel select { flex: 1; }
+.cmp-la { stroke: var(--agua); } .cmp-lb { stroke: var(--ferrugem); }
+b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { color: var(--ferrugem); }
+.cmp-lim { stroke: var(--musgo); stroke-dasharray: 5 5; stroke-width: 1.2; }
+.cmp-veredito { font: 400 15px var(--corpo); margin: 8px 0 2px; }
+/* emboscada */
+.emb-esp { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.emb-plano { border-top: 2px solid var(--tinta); padding-top: 10px; } .emb-plano ol { margin: 8px 0 8px 20px; }
+.emb-mk { font-size: 20px; line-height: 26px; text-align: center; filter: drop-shadow(0 1px 2px #000); }

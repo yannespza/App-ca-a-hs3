@@ -1,5 +1,20 @@
 [
  {
+  "id": "2026-12-02t",
+  "titulo": "Emboscada, estande, coleção, lucro e mais",
+  "itens": [
+   "Mapa › 🎯 Emboscada: escolha a espécie e o app diz onde esperar (a favor do vento, perto de torre ou esconderijo quando dá), a rota que chega por trás do vento longe da água e de outros bandos, e a hora de sair. Zonas cansadas ficam de fora. Com o plano em uso, o app avisa no jogo e falando se o vento virar enquanto você espera.",
+   "Ficha do animal (no jogo e no mapa): energia da bala no animal pela distância (verde boa, amarelo fraca, vermelho não serve), licenças que restam (vermelho com botão de comprar quando acabou) e as zonas do bando (comer, beber, dormir) com distância e horários. Ao clicar no animal, o mapa liga ele às zonas.",
+   "Caçadas ganhou Estande (como você atira: por distância, arma, posição), Coleção (todas as espécies, vistas e abatidas, com medalhas), Lucro (quanto cada espécie rende), Dossiês (cada animal que você já marcou) e Maturação (quando os machos bons viram adultos maduros).",
+   "Manejo: gráfico da população de cada espécie, dia a dia, com alertas.",
+   "Mochila › ⚖ Comparar armas: duas armas lado a lado com a força da bala em joules de 0 a 400 m.",
+   "Earl: temporada da espécie (+30% nos contratos dela por 4 dias do jogo), com selo no contrato. No jogo, aparece na caixa de contratos só depois que você aceita. O preço dos contratos também segue o censo: espécie sobrando paga mais; espécie em queda, menos.",
+   "Sala de troféus: botão Compartilhar faz uma imagem com a foto e os dados do abate (espécie, pontos, medalha, distância, arma).",
+   "Avisos falados (Ajustes): o app fala os avisos importantes. Cada aparelho escolhe; de fábrica só o celular fala.",
+   "O app guarda sozinho uma cópia do save do jogo toda vez que ele grava (pasta copias_do_save, as 12 últimas)."
+  ]
+ },
+ {
   "id": "2026-12-02s",
   "titulo": "Cards: anel do E, tipos à escolha e foto sem interface",
   "itens": [

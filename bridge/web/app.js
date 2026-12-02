@@ -486,6 +486,7 @@ function vigiarAvisos(d) {
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
   avisoVisto = a ? a.ts : null;
+  loteAvisos(d);
 }
 async function barraca(acao, id) {
   if (acao === "desmontar" && !await perguntar("Desmontar esta barraca? O dinheiro não volta.", "Desmontar")) return;
@@ -586,7 +587,7 @@ function atualizarAnimais(lista) {
       m.bindTooltip("", { className: "cartao-animal", direction: "right", offset: [16, 0], opacity: 1 });
       m.on("click", () => {
         if (fichaAuto.id === String(a.id) && m.isTooltipOpen()) { clearTimeout(fichaAuto.timer); fichaAuto.id = null; m.closeTooltip(); return; }
-        centrarAnimal(m.getLatLng()); m.openTooltip();
+        centrarAnimal(m.getLatLng()); m.openTooltip(); mostrarZonasAnimal(String(a.id));
       });
       grupoAnimais.addLayer(m);
       marcAnimais[a.id] = m;
@@ -617,6 +618,7 @@ function mostrarAvistado(u) {
   if (bom && ((bom.genetica || 0) >= 0.85 || bom.lendario)) {
     tocarAviso(bom.lendario ? "raro" : "bom");
     moAviso(`${bom.lendario ? "Pelagem rara" : "Animal bom"}: ${bom.especie_nome || bom.grupo_nome}, genética ${pct(bom.genetica)}`, "ok");
+    falar(`${bom.lendario ? "Pelagem rara" : "Animal bom"}: ${bom.especie_nome || bom.grupo_nome}`);
   }
   if (fichaAuto.id && marcAnimais[fichaAuto.id]) marcAnimais[fichaAuto.id].closeTooltip();
   clearTimeout(fichaAuto.timer);
@@ -676,7 +678,7 @@ function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>
 function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
-      <div class="of-titulo">${esc(m.titulo)}${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
+      <div class="of-titulo">${esc(m.titulo)} ${seloContrato(m)}${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
@@ -686,7 +688,7 @@ function renderOfertas(d) {
   if (of.length) html = `<div class="of-topo"><span>${of.length} contratos ${d.reserva ? "de " + esc(d.reserva) : "na mesa"}</span><button class="btn-papel cinza" onclick="renovarOfertas()">Trocar todos</button></div>` + html;
   if (!of.length) html = `<div class="vazio">${d.gerando ? "O Velho Earl está pensando em novos contratos…" : (d.em_reserva ? "Sem contratos no momento." : "Entre numa reserva para receber contratos.")}</div>`;
   else if (d.gerando) html += `<div class="sub">Preparando mais contratos…</div>`;
-  $("ofertas").innerHTML = html + outrasReservas(d);
+  $("ofertas").innerHTML = temporadaHtml(d.temporada) + html + outrasReservas(d);
 }
 
 // cada reserva guarda os próprios contratos; aqui só um resumo das outras
@@ -698,7 +700,7 @@ function outrasReservas(d) {
 
 function renderAtivas(d) {
   const lista = d.ativas.map(m => `<div class="ativa">
-      <div class="at-titulo"><span>${esc(m.titulo)}</span><span class="recomp">${recompensa(m)}</span></div>
+      <div class="at-titulo"><span>${esc(m.titulo)} ${seloContrato(m)}</span><span class="recomp">${recompensa(m)}</span></div>
       <div class="of-meta">${esc(m.descricao)}</div>
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
@@ -1145,7 +1147,8 @@ async function renderArmario(forcar) {
     <div class="mo-topo">
       <div><h2>Mochila ${ajuda("mochila")}</h2>${status}${d.em_reserva ? ` <button class="btn-papel mo-recarregar" onclick="moRecarregar()" title="Enche a reserva de munição das armas da mochila até o máximo do jogo">↻ Recarregar munição</button>` : ""}</div>
       <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}
-        <button class="btn-papel mo-plano-btn" onclick="abrirPlano()" title="Armas, munição e chamarizes que servem para cada contrato ativo">🗺 Plano de caçada</button></div>
+        <button class="btn-papel mo-plano-btn" onclick="abrirPlano()" title="Armas, munição e chamarizes que servem para cada contrato ativo">🗺 Plano de caçada</button>
+        <button class="btn-papel" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">⚖ Comparar armas</button></div>
       <div class="mo-setups">
         <button class="btn-papel" ${pode && d.tem_anterior ? "" : "disabled"} onclick="moAcao({acao:'setup_voltar'})" title="Desfaz a última troca feita pelo app">↶ Setup anterior</button>
         ${(d.setups || []).map((n, i) => `<span class="mo-setup"><button class="btn-papel" ${pode ? "" : "disabled"} onclick="moAcao({acao:'setup_aplicar', idx:${i}})" title="Enviar este setup para a mochila">${esc(n)}</button><button class="mo-setup-x" onclick="moSetup('apagar', ${i})" title="Apagar">×</button></span>`).join("")}
@@ -1620,6 +1623,7 @@ async function renderSalaTrofeus() {
   $("sala-trofeus").innerHTML = (l.length ? `<div class="sala">${l.map(t => `<figure class="sala-i">
       ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu"></a>` : `<div class="sala-sem">sem foto</div>`}
       <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
+      ${t.arquivo ? `<button class="sala-partilhar" title="Imagem com os dados do troféu, para mandar" onclick="compartilharTrofeu('${esc(t.arquivo)}')">Compartilhar</button>` : ""}
       <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
     : `<p class="vazio">Nenhuma foto ainda.</p>`)
     + `<p class="item-sub">Aperte <b>F9</b> no jogo para tirar a foto: o app do PC tira o print da tela e coloca aqui. Vale no estande de troféus ou no campo, com o animal abatido. Dica: abra o modo foto do jogo (menu de pausa), arrume o enquadramento e aperte F9.</p>`;
@@ -1785,6 +1789,7 @@ async function renderManejo() {
         <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
       </ul></details>
     ${censoHtml(d.censo, d.censo_extra)}
+    <h3>Gráfico da população</h3><div id="mj-pop" class="mj-pop"></div>
     ${censoExtraHtml(d.censo_extra)}
     ${manejoBandosHtml(d)}
     <h3>Índice de sustentabilidade</h3>${indice}
@@ -1802,6 +1807,7 @@ async function renderManejo() {
     <p class="item-sub">${d.totais.avistados} animais diferentes avistados e ${d.totais.abates} abates nesta reserva. A procura do açougue sobe com os dias sem abater a espécie e muda o valor dos contratos do Açougueiro.</p>
     <div class="mj-lista">${esp || `<p class="vazio">Use o binóculo para começar o censo.</p>`}</div>`;
   if (abertos.size) p.querySelectorAll("details > summary").forEach(s => { if (abertos.has(s.textContent.trim().slice(0, 80))) s.parentElement.open = true; });
+  if (popGraf && Date.now() - (popGraf._em || 0) < 60000) desenharPopGrafico(); else carregarPopGrafico().then(() => { if (popGraf) popGraf._em = Date.now(); });
   p.scrollTop = rolagem;
 }
 
@@ -1902,8 +1908,9 @@ function cacAba(a) {
   document.querySelectorAll(".cac-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.cac === a));
   $("cac-resumo").style.display = a === "resumo" ? "" : "none";
   $("cac-historico").style.display = a === "historico" ? "" : "none";
-  $("cac-extra").style.display = ["semana", "conquistas", "dinheiro", "caes"].includes(a) ? "" : "none";
+  $("cac-extra").style.display = ["semana", "conquistas", "dinheiro", "caes"].concat(ABAS_LOTE).includes(a) ? "" : "none";
   if (a === "historico") carregarHistorico();
+  else if (ABAS_LOTE.includes(a)) carregarLote(a);
   else if (a !== "resumo") carregarCacExtra();
 }
 // ---- Caçadas: Semana · Conquistas · Dinheiro · Cães (02/12)
@@ -1914,7 +1921,8 @@ async function carregarCacExtra() {
 }
 function renderCacExtra() {
   const el = $("cac-extra"), d = cacExtra;
-  if (!el || !d) return;
+  if (!el || !d || ABAS_LOTE.includes(cacAbaAtual)) return;
+  el.dataset.aba = "";
   const MED = { 1: "bronze", 2: "prata", 3: "ouro", 4: "diamante" };
   const dinheiro = v => v == null ? "–" : (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v)));
   if (cacAbaAtual === "semana") {
