@@ -554,6 +554,7 @@ end)
 
 pcall(function()
     RegisterHook("/Script/HS3AnimalsRuntime.AnimalBaggingHandlerComponent:Client_ShowBagPopupWithInfo", function(_, info)
+        _G.HS3_TELA_ABATE = true          -- card.lua segura os cards enquanto a tela de abate estiver aberta
         local ok, t = pcall(readKill, info:get())
         if ok then emit("abate", t) else log("erro abate: " .. tostring(t)) end
     end)

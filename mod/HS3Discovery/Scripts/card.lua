@@ -224,7 +224,9 @@ local function sitVarrer(agora)
             local a = S.atual
             if a and a.chave == chave then return end                  -- o mesmo aviso repetido: um card basta
             for _, f in ipairs(S.fila) do if f.chave == chave then return end end
-            if #S.fila >= 2 then table.remove(S.fila, 1) end
+            local nSit, iVelho = 0, nil         -- no máximo 2 de situação na fila; os de abate não saem
+            for i, f in ipairs(S.fila) do if not f.abate then nSit = nSit + 1; iVelho = iVelho or i end end
+            if nSit >= 2 then table.remove(S.fila, iVelho) end
             S.fila[#S.fila + 1] = { cat = cat, tipo = tipo, esp = esp, dist = dist, extra = extra, chave = chave, nome = nome }
         elseif agora - reg.t0 > 1 then
             reg.estado = "feito"; reg.oculto = false; w:SetVisibility(VISIVEL_SEM_TOQUE)   -- sem texto: deixa o do jogo
@@ -245,13 +247,41 @@ end
 local function sitPasso(DIR, agora)
     if agora - S.lidoEm > 5 then S.lidoEm = agora; S.ligado = sitLigado(DIR); S.abateOn = abateLigado(DIR) end
     if not S.ligado and not S.abateOn and not S.atual then return end
-    -- card de abate pronto? entra na frente da fila (a 1ª leitura só anota, para não mostrar um antigo)
+    -- card de abate pronto? entra na frente da fila. A 1ª leitura só anota o que já estava lá (para não mostrar
+    -- um antigo); sem arquivo na 1ª leitura, anota "" — antes ficava nil e o 1º abate da sessão sumia (02/12)
     if S.abateOn and agora - (S.abateLido or -99) > 0.5 then
         S.abateLido = agora
         local sq, arq = (ler(DIR .. "cards\\abate_pronto.txt") or ""):match("^(%d+)\t(.+)$")
-        if sq and sq ~= S.abateSeq then
-            if S.abateSeq ~= nil then table.insert(S.fila, 1, { abate = true, arq = arq, nome = "abate" .. sq }) end
+        if S.abateSeq == nil then
+            S.abateSeq = sq or ""
+        elseif sq and sq ~= S.abateSeq then
+            table.insert(S.fila, 1, { abate = true, arq = arq, nome = "abate" .. sq })
             S.abateSeq = sq
+            if S.atual and not S.atual.abate then        -- o abate passa na frente do card de situação na tela
+                esconderFicha("HS3SitHud"); S.atual = nil
+            end
+        end
+    end
+    -- tela de abate do jogo aberta (popup de recolher, main.lua liga HS3_TELA_ABATE): nenhum card por cima do
+    -- painel do jogo. A fila espera; volta quando você sai do lugar (o personagem não anda com a tela aberta)
+    if _G.HS3_TELA_ABATE then
+        local p = nil
+        pcall(function() local l = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation(); p = { x = l.X, y = l.Y } end)
+        if not S.tela then
+            S.tela = { t0 = agora, p = p }
+            esconderFicha("HS3SitHud")
+            if S.atual then
+                if S.atual.abate then S.atual.desde = nil; table.insert(S.fila, 1, S.atual) end
+                S.atual = nil
+            end
+        end
+        if p and not S.tela.p then S.tela.p = p end
+        local andou = p and S.tela.p and math.sqrt((p.x - S.tela.p.x) ^ 2 + (p.y - S.tela.p.y) ^ 2) > 150
+        if andou or agora - S.tela.t0 > 300 then
+            _G.HS3_TELA_ABATE = nil; S.tela = nil
+        else
+            if S.ligado then sitVarrer(agora) end
+            return
         end
     end
     if agora - S.limpoEm > 60 then        -- esquece os avisos antigos

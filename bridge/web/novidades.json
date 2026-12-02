@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02e",
+  "titulo": "Card de abate corrigido",
+  "itens": [
+   "O card de abate agora aparece quando o animal cai morto, também no primeiro abate depois de abrir o jogo (antes esse primeiro sumia).",
+   "O card de abate passa na frente de um card de som ou pegada que esteja na tela.",
+   "Na tela de abate do jogo nenhum card fica por cima do painel. Os cards que chegarem nessa hora (troféu, zona, pegada) aparecem quando você sair do lugar."
+  ]
+ },
+ {
   "id": "2026-12-02d",
   "titulo": "Contratos do jogo: só a espécie que o contrato pede",
   "itens": [
