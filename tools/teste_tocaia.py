@@ -603,7 +603,7 @@ def t_destino_do_jogo(c, mod, painel, **_):
     # comendo parado (sem destino) e sem pernas recentes: não está indo, e a trilha de rumo não é usada
     c.__dict__.pop("_trilhas_animais", None)
     cenario(c, mod, animais=[_bicho(52, longe, None, comp="Eating")])
-    fim = andando(c, 52, longe, Z_COMER, 1.0)
+    andando(c, 52, longe, Z_COMER, 1.0)
     c._trilhas_animais["52"]["comp"] = "Eating"
     assert painel.a_caminho(c, zona(Z_COMER, tipo="Eating"), ESP) is None, "usou o rumo da trilha com o jogo dizendo que ele está parado"
 
