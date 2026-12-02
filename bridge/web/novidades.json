@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02q",
+  "titulo": "Cards mais discretos e taxidermia na ficha",
+  "itens": [
+   "Os cards de som, pegada e zona ficaram 12% menores e com fundo semitransparente (dá para ver o jogo por trás).",
+   "Saíram os cards de abate e de troféu.",
+   "A ficha do animal marcado no binóculo mostra \"Possível taxidermia\" quando ele pode dar troféu de ouro (ou diamante), com o preço de empalhar.",
+   "A ficha do animal fica 10 s na tela."
+  ]
+ },
+ {
   "id": "2026-12-02p",
   "titulo": "Jogo mais leve com o mod",
   "itens": [

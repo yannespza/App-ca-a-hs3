@@ -126,7 +126,6 @@ CONFIG_PADRAO = {
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
-    "cards_abate": True,      # card do app no jogo quando um animal que você acertou cai morto (02/12)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
@@ -1248,13 +1247,7 @@ class Companion:
             except Exception as e:
                 print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
-            anteriores = [x for x in d["abates"] if x.get("especie") == especie and isinstance(x.get("pontos_trofeu"), (int, float))]
             d["abates"].append(ab)
-            # ao recolher: card do troféu com a medalha de verdade (ouro/diamante = vale empalhar; recorde novo)
-            try:
-                self.card_trofeu(ab, anteriores)
-            except Exception as e:
-                print("card do troféu:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm só do F9
@@ -2408,10 +2401,10 @@ class Companion:
 
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
-                     "cards_situacao", "barraca_fisica", "cards_abate"):
+                     "cards_situacao", "barraca_fisica"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "cards_abate"):
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica"):
                 self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
@@ -2537,99 +2530,52 @@ class Companion:
                 and not ({"card", "situacoes"} & ruins))
 
     def abate_card_ligado(self):
-        ruins = compat.ruins(self.dados.get("compat"))
-        return (os.name == "nt" and self.cfg.get("cards_abate", True) is True and bool(self.cfg.get("pasta_mod"))
-                and not ({"card", "situacoes"} & ruins))
-
-    # --- card de abate (02/12): quando um animal que você acertou cai morto (alvejados.json, a cada 4 s)
-    def vigiar_abates_card(self):
-        if not self.abate_card_ligado() or not self.em_reserva():
-            return
-        nv = self.nivel()
-        lista = self.alvejados()
-        if getattr(self, "_abc_nivel", None) != nv:          # mapa novo: o que já estava lá não vira card
-            self._abc_nivel, self._abc_vistos = nv, {k for k in lista}
-            return
-        for id_, a in lista.items():
-            if id_ in self._abc_vistos:
-                continue
-            if a.get("vivo") is True:
-                continue                                       # ferido: espera morrer (ou some)
-            if a.get("vivo") is False:
-                self._abc_vistos.add(id_)
-                try:
-                    self.desenhar_abate(id_, a)
-                except Exception as e:
-                    print("card de abate:", e)
-
-    def dados_abate_card(self, id_, a):
-        esp = a.get("especie")
-        marc = (self.dados.get("marcados") or {}).get(id_) or {}
-        esp = marc.get("especie") or esp
-        grupo, gnome = grupo_de(esp)
-        nome = nome_especie(esp) or gnome or "Animal"
-        orgaos = list(dict.fromkeys(n for n in (missoes.nome_orgao(o) for o in a.get("orgaos") or []) if n))
-        vital = missoes.acertou_vital(a.get("orgaos"))
-        tiros = a.get("tiros") or 0
-        limpo = vital and tiros == 1
-        dist = None
-        if isinstance(a.get("origem"), dict) and isinstance(a.get("pos"), dict):
-            dist = math.hypot(a["pos"]["x"] - a["origem"]["x"], a["pos"]["y"] - a["origem"]["y"]) / 100
-        sub = " · ".join(v for v in (nome, marc.get("sexo_nome") or SEXO.get(marc.get("sexo")),
-                                     self.classe_idade(marc) if marc else None) if v)
-        s = {"categoria": "abate", "tipo": "abate", "titulo": "Abate limpo" if limpo else "Abatido", "especie_nome": sub,
-             "silhueta": (grupo, esp), "icone": "estrela", "cor": (74, 128, 52) if limpo else (176, 120, 40), "linhas": []}
-        s["linhas"].append(("Tiro", " · ".join(v for v in (f"{dist:.0f} m" if dist else None, ", ".join(orgaos[:2]) or None,
-                                                         f"{tiros} {'tiro' if tiros == 1 else 'tiros'}") if v)))
-        info = []
-        if isinstance(marc.get("genetica"), (int, float)):
-            info.append(f"genética {round(marc['genetica'] * 100)}%")
-        pf = marc.get("peso_faixa")
-        if isinstance(pf, (list, tuple)) and len(pf) == 2 and all(isinstance(v, (int, float)) for v in pf):
-            info.append(f"{pf[0]:.0f}–{pf[1]:.0f} kg" if round(pf[0]) != round(pf[1]) else f"{pf[0]:.0f} kg")
-        if info:
-            s["linhas"].append(("Animal", " · ".join(info)))
-        ant = [x for x in self.dados.get("abates") or [] if x.get("especie") == esp and isinstance(x.get("pontos_trofeu"), (int, float))]
-        if ant:
-            melhor = max(ant, key=lambda x: x["pontos_trofeu"])
-            s["linhas"].append(("Seu recorde", f"{melhor['pontos_trofeu']:.0f} pts" + (f" · {melhor['peso_kg']:.0f} kg" if isinstance(melhor.get("peso_kg"), (int, float)) else "")))
-        else:
-            s["linhas"].append(("Seu recorde", "primeiro desta espécie!"))
-        contratos = [m.get("titulo") for m in self.por_status("ativa")
-                     if (m.get("especie") and m.get("especie") == esp) or (m.get("grupo") and m.get("grupo") == grupo)]
-        pot = marc.get("potencial")
-        if isinstance(pot, (int, float)) and pot >= 0.75:
-            s["linhas"].append(("Empalhar", "troféu promissor: vale empalhar"))
-        elif contratos:
-            s["linhas"].append(("Contrato", contratos[0] + (f" (+{len(contratos) - 1})" if len(contratos) > 1 else "")))
-        return s
+        """Canal de aviso no jogo (antigo card de abate; hoje o aviso do carro): ligado junto com os cards de situação."""
+        return self.situacoes_ligadas()
 
     MEDALHAS = {1: ("Bronze", (150, 98, 52)), 2: ("Prata", (140, 150, 160)), 3: ("Ouro", (196, 150, 30)), 4: ("Diamante", (90, 170, 200))}
 
-    def card_trofeu(self, ab, anteriores):
-        pts = ab.get("pontos_trofeu")
-        if not self.abate_card_ligado() or not isinstance(pts, (int, float)) or pts <= 0:
-            return
-        nivel = ab.get("medalha_nivel") or 0
-        recorde = not anteriores or pts > max(x["pontos_trofeu"] for x in anteriores)
-        if nivel < 3 and not recorde:
-            return                                  # troféu comum: o jogo já mostra; sem card
-        med, cor = self.MEDALHAS.get(nivel, ("Sem medalha", (110, 110, 110)))
-        s = {"categoria": "abate", "tipo": "abate", "icone": "estrela", "cor": cor,
-             "titulo": ("Novo recorde · " if recorde and anteriores else "") + f"Troféu {med.lower()}" if nivel else "Novo recorde",
-             "especie_nome": " · ".join(v for v in (ab.get("especie_nome"), ab.get("sexo_nome")) if v),
-             "silhueta": (ab.get("grupo"), ab.get("especie")), "linhas": []}
-        s["linhas"].append(("Pontos", f"{pts:.0f} pts" + (f" · {ab['peso_kg']:.0f} kg" if isinstance(ab.get("peso_kg"), (int, float)) else "")))
-        if anteriores:
-            melhor = max(x["pontos_trofeu"] for x in anteriores)
-            s["linhas"].append(("Recorde anterior", f"{melhor:.0f} pts"))
-        if nivel >= 3:
-            s["linhas"].append(("Empalhar", "vale empalhar este troféu"))
-        self.desenhar_abate(None, None, s)
+    def dados_especie_jogo(self, esp):
+        """Entrada da espécie no jogo_dados.json (faixas de medalha, pontos máximos, preço da taxidermia)."""
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        esp = esp or ""
+        for e in dados.get("especies", []):
+            t = e.get("tag") or ""
+            if t and (t == esp or esp.startswith(t + ".") or t.startswith(esp + ".")):
+                return e
+        return None
 
-    def desenhar_abate(self, id_, a, s=None):
+    def taxidermia_possivel(self, a, id_, esp):
+        """Ficha do avistamento (02/12): "Possível taxidermia" para o animal que pode dar troféu de ouro.
+        Estimativa: nos seus abates, os pontos de troféu batem com genética × pontos máximos da espécie em aves,
+        lobo e urso; em cervos e carneiros machos a idade soma mais (sai acima disso). Por isso vale também quem
+        está entre os 3 melhores machos adultos da espécie na reserva pelo censo. É estimativa, não a medalha."""
+        e = self.dados_especie_jogo(esp) or {}
+        med, mx = e.get("medalhas") or {}, e.get("medalha_max")
+        ouro = next((v for k, v in med.items() if k.split(".")[-1] == "Gold"), None)
+        gen = a.get("genetica")
+        motivo = None
+        if isinstance(gen, (int, float)) and isinstance(mx, (int, float)) and isinstance(ouro, (int, float)) and ouro > 0:
+            est = gen * mx
+            if est >= ouro:
+                diam = next((v for k, v in med.items() if k.split(".")[-1] in ("Platinum", "Diamond")), None)
+                motivo = f"pode dar {'diamante' if isinstance(diam, (int, float)) and est >= diam else 'ouro'} (cerca de {est:.0f} pts; ouro a partir de {ouro:.0f})"
+        if not motivo:
+            try:
+                dq = censo.destaque(self.pop_aqui(), id_, esp)
+                if dq and dq.get("posicao") and dq["posicao"] <= 3 and (dq.get("de") or 0) >= 3:
+                    motivo = f"um dos 3 melhores machos da reserva ({dq['posicao']}º de {dq['de']})"
+            except Exception:
+                pass
+        if not motivo:
+            return None
+        preco = e.get("preco_taxidermia")
+        return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
+
+    # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
+    # Os cards de abate e de troféu saíram em 02/12 (pedido do usuário); "vale empalhar" foi para a ficha do avistamento.
+    def desenhar_abate(self, id_, a, s):
         import situacao_png
-        s = s or self.dados_abate_card(id_, a)
         img = situacao_png.desenhar(s, WEB_DIR)
         pasta = self.caminho("cards")
         os.makedirs(pasta, exist_ok=True)
@@ -2646,7 +2592,7 @@ class Companion:
                     os.remove(velho)
                 except OSError:
                     pass
-        print(f"card de abate {id_ or 'troféu'} pronto")
+        print("card de aviso pronto")
 
     def escrever_flag_card(self):
         try:
@@ -2982,6 +2928,9 @@ class Companion:
             if tag:
                 a["manejo"] = tag
             self.enriquecer_censo(a, id_, esp)
+            tx = self.taxidermia_possivel(a, id_, esp)
+            if tx:
+                a["taxidermia"] = tx
             self.dilema_contrato(a, id_)
             self.crescimento(a, id_)
             alv = self.alvejados().get(id_)
@@ -4511,10 +4460,6 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if time.time() - getattr(self, "_abc_visto", 0) > 2:
                 self._abc_visto = time.time()
                 try:
-                    self.vigiar_abates_card()
-                except Exception as e:
-                    print("card de abate:", e)
-                try:
                     self.vigiar_cao_pendente()
                 except Exception as e:
                     print("comando do cão guardado:", e)
@@ -4759,7 +4704,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
-                           "cards_abate": self.cfg.get("cards_abate", True),
+
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),

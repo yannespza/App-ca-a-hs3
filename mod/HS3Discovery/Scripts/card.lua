@@ -19,7 +19,7 @@ _G.HS3_CARDJ = _G.HS3_CARDJ or { pend = nil, instalado = false }
 local C = _G.HS3_CARDJ
 local VISIVEL_SEM_TOQUE, RECOLHIDO = 4, 1
 local DIREITA, CENTRO = 3, 2          -- EHorizontalAlignment / EVerticalAlignment (0 = esticar)
-local TEMPO = 7                       -- segundos que a ficha fica na tela (o usuário quer 7: não mexer)
+local TEMPO = 10                      -- segundos que a ficha fica na tela (02/12: o usuário pediu 10)
 local ESPERA = 2.5                    -- sem resposta do app nesse tempo: devolve o card do jogo
 local LIMITE_ZONA = 12                -- segundos no máximo esperando o card do jogo sumir sozinho
 

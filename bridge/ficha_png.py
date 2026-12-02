@@ -227,6 +227,22 @@ def desenhar(a, pasta_web):
                 txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {h['dia']})" if h.get("dia") is not None else "")
                 w = d.textlength(txt, font=corpo(11.5))
                 elementos.append((lambda yy=y, t=txt, w=w: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
+        taxi = a.get("taxidermia")
+        if taxi:        # 02/12: o que era o card de troféu pós-abate virou aviso aqui, antes do tiro
+            sub_t = taxi.get("motivo") or ""
+            if taxi.get("preco"):
+                sub_t += f" · empalhar ${taxi['preco']:,.0f}".replace(",", ".")
+            linhas_t = _quebrar(d, sub_t, corpo(12), larg - _s(22))
+            h_t = _s(12) + _s(20) + _s(17.4) * len(linhas_t) + _s(4)
+            y += _s(4)
+
+            def bloco_t(yy=y, h=h_t, linhas_t=linhas_t):
+                caixa(yy, h, (176, 128, 22), (250, 236, 196))
+                d.text((x0 + _s(11), yy + _s(6)), "Possível taxidermia", font=cond(13.5), fill=(122, 82, 8))
+                zz = yy + _s(6) + _s(21)
+                for l in linhas_t:
+                    d.text((x0 + _s(11), zz), l, font=corpo(12), fill=(92, 62, 6)); zz += _s(17.4)
+            elementos.append((bloco_t, 0, 0)); y += h_t + _s(6)
         cr = a.get("crescimento") or {}
         if cr.get("antes") is not None:
             txt_c = f"{_pct(cr['antes'])}" + (f" (dia {cr['dia']})" if cr.get("dia") is not None else "") + f" → {_pct(cr['agora'])}"

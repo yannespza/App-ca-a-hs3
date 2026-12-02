@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import ficha_png
 
-K = 2.1                    # tamanho no jogo: ~1260 px de largura (o jogo mostra a imagem pixel por pixel; em 4K 1.0 ficou pequeno)
+K = 1.85                   # tamanho no jogo: ~1110 px de largura (02/12: 12% menor que os 2,1 de antes, pedido do usuário)
 LARG = 600
 
 # chave -> (ícone, cor)
@@ -145,6 +145,7 @@ def _quebrar(d, texto, fonte, largura, max_linhas=3):
     return [_cortar(d, l, fonte, largura) for l in linhas]
 
 
+FUNDO_ALFA = 178    # 0 = invisível, 255 = sólido
 SETA_R = 12          # raio do ponteiro da seta (unidades do card, antes do K)
 SETA_LADO = 30       # lado da imagem da seta viva (seta.png)
 
@@ -189,14 +190,15 @@ def desenhar(s, pasta_web):
     H = max(184, TOPO + alt_linhas + 10)
     im = Image.new("RGBA", (_s(W), _s(H)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, 232))
+    # fundo semitransparente (02/12: ~70% opaco; antes 91%). Texto, silhueta e ícones continuam sólidos.
+    d.rectangle((0, 0, _s(W), _s(H)), fill=(24, 30, 18, FUNDO_ALFA))
     d.rectangle((0, 0, _s(7), _s(H)), fill=cor + (255,))
     # medalhão grande com a silhueta do animal; o ícone da situação (som, zona, pegada) num selo pequeno
     # no canto (01/12: o usuário pediu a espécie maior que o ícone)
     grupo, esp = s.get("silhueta") or (None, None)
     sl = _silhueta(pasta_web, grupo, esp, 66, (240, 232, 204), max_w=88)
     if sl is not None:
-        d.ellipse((_s(18), _s(14), _s(130), _s(126)), fill=(40, 48, 30, 255), outline=cor + (255,), width=_s(3.5))
+        d.ellipse((_s(18), _s(14), _s(130), _s(126)), fill=(40, 48, 30, 225), outline=cor + (255,), width=_s(3.5))
         im.alpha_composite(sl, (_s(74) - sl.width // 2, _s(72) - sl.height // 2))
         d.ellipse((_s(92), _s(110), _s(140), _s(158)), fill=cor + (255,), outline=(236, 228, 200), width=_s(2.5))
         _icone(d, icone, 116, 134, 15, (255, 255, 255, 255), cor + (255,))
