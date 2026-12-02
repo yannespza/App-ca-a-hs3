@@ -1960,11 +1960,12 @@ class Companion:
             if conf["mult"] > 1:                       # 02/12: quanto mais o Earl confia, melhor ele paga
                 m["creditos"] = round(m["creditos"] * conf["mult"] / 10) * 10
                 m["bonus_confianca"] = conf["nome"]
-            m["indo"] = {"dist": round(dzz), "zona": (z.get("tipo_nome") or "").lower()}
+            zn = (pl.get("zona") or {}).get("tipo_nome") or NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
+            m["indo"] = {"dist": round(dzz), "zona": zn.lower()}
             al_ = m.get("alvo") or {}
             quem = " ".join(x for x in ((nome_especie(esp) or esp).lower(), al_.get("sexo"), al_.get("idade")) if x)
             m["aviso"] = (f"O Earl tem uma tocaia: {quem} a {round(dzz)} m da zona de "
-                          f"{(z.get('tipo_nome') or '').lower()} e indo para ela. Veja o plano antes de aceitar.")
+                          f"{zn.lower()} e indo para ela. Veja o plano antes de aceitar.")
             d["missoes"].append(m)
             d["tocaia_earl_ultima"] = agora
             self.salvar_pendente = True
@@ -2322,7 +2323,7 @@ class Companion:
                         if not getattr(self, "emboscada_ativa", None):
                             self.usar_tocaia(m["alvo"]["especie"], m["tocaia"]["zona"], missao=m["id"])
                         hs = ", ".join(f"{h}h" for h in horas)
-                        self.avisar(f"Estudo do {nome} feito: ele frequenta a zona de {(z.get('tipo_nome') or 'necessidade').lower()}"
+                        self.avisar(f"Estudo do {nome} feito: ele frequenta a zona de {(z.get('tipo_nome') or NOME_ZONA_TIPO.get(z.get('tipo')) or 'necessidade').lower()}"
                                     + (f" (visto às {hs})" if hs else "") + ". O Earl marcou a tocaia.",
                                     titulo="Campanha: tocaia", sub=nome_especie(m["alvo"]["especie"]), icone="trilha")
                         self.salvar_pendente = True
@@ -3444,11 +3445,17 @@ class Companion:
         pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
         if not pasta or not nivel:
             return
-        if not forcar and time.time() - getattr(self, "_emb_jogo_em", 0) < 8:
-            return
-        self._emb_jogo_em = time.time()
         e = getattr(self, "emboscada_ativa", None)
         pos = (self.estado or {}).get("pos")
+        # 02/12 (monitoramento, indo de carro): longe do ponto (> 400 m) a rota muda a cada desvio da estrada; o mapa
+        # do jogo só é regravado a cada 45 s (perto, a cada 8 s)
+        intervalo = 8
+        if e and isinstance(pos, dict) and isinstance(e.get("espera"), dict):
+            if math.hypot(pos["x"] - e["espera"]["x"], pos["y"] - e["espera"]["y"]) / 100 > 400:
+                intervalo = 45
+        if not forcar and time.time() - getattr(self, "_emb_jogo_em", 0) < intervalo:
+            return
+        self._emb_jogo_em = time.time()
         linhas = []
         if (e and self.cfg.get("emboscada_no_jogo", True) is not False and self.em_reserva()
                 and e.get("nivel") in (None, nivel) and isinstance(pos, dict)):

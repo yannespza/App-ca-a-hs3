@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zz6",
+  "titulo": "Ajustes do teste de carro",
+  "itens": [
+   "A oferta de tocaia mostrava \"zona de \" sem o nome (bebida, alimentação…): corrigido.",
+   "Longe do ponto da tocaia (mais de 400 m, como indo de carro), a rota no mapa do jogo é regravada a cada 45 s em vez de 8 s.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz5",
   "titulo": "Tocaia pelo que o jogo diz: para onde o bicho está indo",
   "itens": [
