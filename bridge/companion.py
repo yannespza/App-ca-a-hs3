@@ -1763,7 +1763,7 @@ class Companion:
                 resposta = painel.earl_responder(self, texto)
         except Exception as e:
             print("Earl com dados do jogo:", e)
-        resposta = resposta or missoes.dica(texto)
+        resposta = painel.personalizar(self, resposta or missoes.dica(texto))
         if voz:     # pergunta falada (HS3Voz): o celular e o PC mostram a transcrição; a janela do PC fala
             self.voz_conversa = {"ts": time.time(), "pergunta": texto, "resposta": resposta, "fala": painel.para_fala(resposta)}
         with self.lock:
@@ -1776,7 +1776,7 @@ class Companion:
         return {"ok": True, "resposta": resposta, "fala": painel.para_fala(resposta), "falar_pc": falar_pc}
 
     # --- Earl por voz (02/12): HS3Voz.exe, um programa à parte (Whisper offline + voz do Windows)
-    VOZ_VERSAO = "2"     # 2: a janela do PC fala (voz masculina dos avisos); o HS3Voz só fala sem ela
+    VOZ_VERSAO = "3"     # 2: a janela do PC fala (voz masculina dos avisos); 3: sem "rapaz", avisos curtos pela janela
 
     def voz_pasta(self):
         return os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "HS3Companion", "voz")
@@ -1881,6 +1881,12 @@ class Companion:
                 pass
         finally:
             self._voz_baixando = None
+
+    def voz_aviso(self, texto):
+        """Frase curta do HS3Voz (não entendeu, erro): vai para a tela e a janela do PC fala, como as respostas."""
+        texto = painel.personalizar(self, str(texto or "")[:200])
+        self.voz_conversa = {"ts": time.time(), "pergunta": "…", "resposta": texto, "fala": painel.para_fala(texto)}
+        return {"ok": True, "falar_pc": time.time() - getattr(self, "_web_pc_visto", 0) < 5, "fala": painel.para_fala(texto)}
 
     def voz_config(self):
         nomes = sorted({nome_especie(z.get("especie")) for z in self.zonas() if z.get("especie")} - {None, ""})
@@ -5624,6 +5630,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": True})
         if p == "/api/chat":
             return self.responder(200, APP.conversar(corpo.get("texto"), voz=bool(corpo.get("voz"))))
+        if p == "/api/voz_aviso":
+            return self.responder(200, APP.voz_aviso(corpo.get("texto")))
         if p == "/api/exportar_dados":
             if not APP.em_reserva():
                 return self.responder(200, {"ok": False, "erro": "Entre numa reserva no jogo primeiro."})

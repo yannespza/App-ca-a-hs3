@@ -188,6 +188,18 @@ def main():
 _ocupado = threading.Lock()
 
 
+def aviso(texto):
+    """Frase curta (não entendi, erro): a janela do app no PC fala; sem ela, a voz do Windows."""
+    try:
+        r = api("/api/voz_aviso", {"texto": texto}, timeout=10)
+        if r.get("falar_pc"):
+            return
+        texto = r.get("fala") or texto
+    except Exception:
+        pass
+    FILA_FALA.put(texto)
+
+
 def responder(modelo, audio, prompt):
     if not _ocupado.acquire(blocking=False):
         return
@@ -197,14 +209,14 @@ def responder(modelo, audio, prompt):
         texto = " ".join(s.text.strip() for s in segs).strip()
         texto = re.sub(r"^\s*(earl|ei earl|e aí earl)[,!.]?\s*", "", texto, flags=re.I)
         if len(texto) < 3:
-            FILA_FALA.put("Não entendi, rapaz. Fala de novo.")
+            aviso("Não entendi. Fala de novo.")
             return
         r = api("/api/chat", {"texto": texto, "voz": True}, timeout=30)
         if not r.get("falar_pc"):      # a janela do app no PC fala com a voz masculina dos avisos; sem ela, a do Windows
-            FILA_FALA.put(r.get("fala") or r.get("resposta") or "Não sei, rapaz.")
+            FILA_FALA.put(r.get("fala") or r.get("resposta") or "Não sei.")
     except Exception as e:
         print("resposta:", e, flush=True)
-        FILA_FALA.put("Deu um problema aqui, tenta de novo.")
+        aviso("Deu um problema aqui, tenta de novo.")
     finally:
         _ocupado.release()
 

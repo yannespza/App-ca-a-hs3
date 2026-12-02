@@ -998,7 +998,7 @@ def earl_responder(c, texto):
     nome = (nome_especie(tag) if tag else "bicho") or "bicho"
     tipo_nome = (NOME_ZONA_TIPO.get(tipo, tipo) or "").lower() if tipo else None
     if not zs:
-        return (f"Rapaz, aqui nesta reserva eu não conheço zona de {tipo_nome or 'nenhum tipo'} de {nome.lower()}."
+        return (f"Aqui nesta reserva eu não conheço zona de {tipo_nome or 'nenhum tipo'} de {nome.lower()}."
                 if tag else None)
     z = min(zs, key=lambda q: _dist(pos, q))
     h = (c.estado or {}).get("hora")
@@ -1062,7 +1062,7 @@ def earl_responder(c, texto):
     vp = _vento_para(c)
     if vp is not None and (pede_vento or nada_especifico):
         linhas.append(f"O vento sopra para o {_rumo_nome((vp + 90) % 360)}: espere do lado {_rumo_nome((vp + 90) % 360)} da zona.")
-    return "Rapaz, " + linhas[0][0].lower() + linhas[0][1:] + " " + " ".join(linhas[1:])
+    return " ".join(linhas)
 
 
 def _arma_para(c, tag):
@@ -1073,9 +1073,9 @@ def _arma_para(c, tag):
         q = None
     nome = (nome_especie(tag) or "esse bicho").lower()
     if not q or not q.get("armas"):
-        return f"Rapaz, das suas armas eu não achei uma que sirva bem para {nome}. Veja o Diário, em Montar a caçada."
+        return f"Das suas armas eu não achei uma que sirva bem para {nome}. Veja o Diário, em Montar a caçada."
     a = q["armas"][0]
-    txt = f"Rapaz, para {nome} a 100 m a melhor das suas é a {a['nome']} com {a['municao']} ({a['texto']})."
+    txt = f"Para {nome} a 100 m a melhor das suas é a {a['nome']} com {a['municao']} ({a['texto']})."
     m = q.get("na_mochila")
     if m and m["nome"] != a["nome"]:
         txt += f" Na mochila você está com a {m['nome']}: {m['texto']}."
@@ -1098,9 +1098,9 @@ def _o_que_tem_perto(c, pos):
             else:
                 por[n] = (por[n][0], por[n][1] + 1)
     if not por:
-        return "Rapaz, não vejo nenhum bicho perto de você agora (o jogo só mostra a uns 750 m)."
+        return "Não vejo nenhum bicho perto de você agora (o jogo só mostra a uns 750 m)."
     itens = sorted(por.items(), key=lambda kv: kv[1][0])[:5]
-    return "Rapaz, perto de você tem: " + "; ".join(
+    return "Perto de você tem: " + "; ".join(
         f"{n.lower()}{f' ({q})' if q > 1 else ''} a {round(d)} m" for n, (d, q) in itens) + "."
 
 
@@ -1111,14 +1111,36 @@ def _resumo_emboscada(c, tag):
         print("Earl emboscada:", e)
         return None
     if not pl.get("ok"):
-        return "Rapaz, " + (pl.get("erro") or "não achei como montar essa emboscada agora.")
+        return (pl.get("erro") or "Não achei como montar essa emboscada agora.")
     z, e = pl["zona"], pl["espera"]
     onde = f"na {e['estrutura'].lower()}" if e.get("estrutura") else f"a {e['dist_zona']} m da zona"
     sair = "agora" if pl.get("ja") else f"às {pl['sair']}"
     vem = f" O bando vem pelo lado {pl['vem_de']['rumo']}." if pl.get("vem_de") else ""
-    return (f"Rapaz, para {pl['especie_nome'].lower()}: zona de {(z.get('tipo_nome') or '').lower()}, espere {onde}, "
+    return (f"Para {pl['especie_nome'].lower()}: zona de {(z.get('tipo_nome') or '').lower()}, espere {onde}, "
             f"saia {sair} e chegue até {pl['chegada']}. Caminhada de {pl['metros']} m.{vem} "
             "Abra a Emboscada no app para usar o plano e ver a rota.")
+
+
+def primeiro_nome(c):
+    """Primeiro nome do caçador do save (PlayerState do jogo, ex.: "Fulano_Silva" -> "Fulano")."""
+    n = str((c.dados or {}).get("jogador") or "").strip()
+    n = re.split(r"[_\s.\-]+", n)[0] if n else ""
+    return n[:1].upper() + n[1:] if n else ""
+
+
+def personalizar(c, texto):
+    """02/12 (pedido do usuário): o Earl não começa com "Rapaz". Às vezes (4 em 10) começa pelo primeiro nome do
+    caçador do save; o "rapaz" no meio das frases prontas sai."""
+    t = (texto or "").strip()
+    t = re.sub(r"^\s*(rapaz|garoto|parceiro)\s*,\s*", "", t, flags=re.I)
+    t = re.sub(r",\s*(rapaz|garoto)\b", "", t, flags=re.I)
+    t = re.sub(r"\b(rapaz|garoto)\s*,\s*", "", t, flags=re.I)
+    if t:
+        t = t[0].upper() + t[1:]
+    nome = primeiro_nome(c)
+    if nome and t and random.random() < 0.4:
+        t = f"{nome}, " + t[0].lower() + t[1:]
+    return t
 
 
 def para_fala(texto):
