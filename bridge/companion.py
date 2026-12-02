@@ -133,7 +133,8 @@ CONFIG_PADRAO = {
     "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
-    "relevo_jogo": True,              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
+    "relevo_jogo": True,
+    "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
     "voz_earl": False,         # 02/12: conversar com o Earl por voz (segure N no jogo); baixa o HS3Voz na 1ª vez
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
@@ -1765,6 +1766,128 @@ class Companion:
             if perto:
                 ab["zona_tipo"] = min(perto, key=lambda z: distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}))["tipo"]
 
+    def usar_tocaia(self, tag, ze=None, missao=None):
+        """Põe um plano de tocaia em uso (janela da Tocaia ou missão de tocaia do Earl)."""
+        pl = painel.emboscada(self, tag, zona_escolhida=ze)
+        if not pl.get("ok"):
+            return pl
+        self.emboscada_ativa = {"criada": time.time(), "nivel": self.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
+                                "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
+                                "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
+                                "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
+                                "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time(), "vem_de": pl.get("vem_de"),
+                                "missao": missao}
+        self.dados["emboscada"] = self.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
+        self.salvar_pendente = True
+        self._emb_jogo_em = 0
+        return pl
+
+    # ------------------------------------------------------------ 02/12: missões de tocaia do Earl (opção 2)
+    def oferecer_tocaia_earl(self):
+        """O Earl oferece sozinho uma missão de tocaia quando o jogo mostra (até 750 m) um animal que vale o serviço.
+        Lê o alvo antes (censo do save: sexo, idade, potencial; manejo; defeso; licença) e monta o local pelo
+        planejador da tocaia, com todas as regras. Uma por vez por reserva; nova no mínimo 10 min depois."""
+        d, agora = self.dados, time.time()
+        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
+            return
+        if agora - getattr(self, "_toc_earl_olhou", 0) < 45:
+            return
+        self._toc_earl_olhou = agora
+        r = self.reserva()
+        abatidos = {str(a.get("id")) for a in (d.get("abates") or [])[-400:]}
+        abertas = []
+        for m in d["missoes"]:
+            if not m.get("tocaia_earl") or m["status"] not in ("oferta", "ativa"):
+                continue
+            alvo = str((m.get("cond") or {}).get("alvo_id"))
+            vencida = m["status"] == "oferta" and agora - m.get("criada", agora) > 1200
+            if alvo in abatidos or vencida or self.dia_jogo_passou(m):
+                m["status"], m["expirou"] = "abandonada", True
+                if alvo in abatidos:
+                    m["motivo_fim"] = "o alvo foi abatido fora do ponto da tocaia"
+                self.salvar_pendente = True
+                continue
+            if m.get("reserva") == r:
+                abertas.append(m)
+        if abertas or agora - d.get("tocaia_earl_ultima", 0) < 600:
+            return
+        pop = self.pop_aqui()
+        pos = (self.estado or {}).get("pos")
+        if not pop or not isinstance(pos, dict):
+            return
+        try:
+            vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        except Exception:
+            return
+        maiores = populacao._maiores(pop)
+        defeso = (d.get("defeso") or {}).get(self.nivel())
+        cands = []
+        for a in vivos:
+            if not isinstance(a.get("x"), (int, float)) or str(a.get("id")) in abatidos:
+                continue
+            if (distancia_m(pos, {"x": a["x"], "y": a["y"], "z": pos.get("z", 0)}) or 1e9) > 750:
+                continue
+            esp = a.get("especie") or ""
+            info = pop["animais"].get(int(a["id"])) if str(a.get("id")).isdigit() else None
+            if not info or info["especie"] != esp:
+                continue                                   # sem o alvo no censo, não há missão (lê o alvo antes)
+            chave, _ = grupo_de(esp)
+            if chave in missoes.PEQUENOS:
+                continue
+            fx = populacao.faixa(info["idade_dias"], maiores.get(esp))
+            if fx == "jovem":
+                continue
+            et = populacao.etiqueta(pop, a["id"], None, esp)
+            if (et or {}).get("papel") == "proteger":
+                continue                                   # o melhor macho do bando fica (fiscal do manejo)
+            sexo_nome = "macho" if info["sexo"] == 0 else "fêmea"
+            if censo.infracao(pop, {"sexo": info["sexo"], "sexo_nome": sexo_nome, "especie": esp}, et):
+                continue
+            if censo.defeso_ativo(defeso, esp, d.get("dia_jogo", 0)):
+                continue
+            lic = painel.licenca_ficha(self, esp) or {}
+            sem_lic = lic and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0)
+            if sem_lic and not lic.get("comprar_aqui"):
+                continue                                   # sem licença e sem como comprar aqui
+            pot = info.get("potencial") or 0
+            if chave in missoes.PREDADORES:
+                tipo, nota = "predador", 2.0 + pot
+            elif info["sexo"] == 0 and fx == "velho" and pot >= 0.7:
+                tipo, nota = "trofeu", 3.0 + pot + (info.get("chifre") or 0) * 0.5
+            elif (et or {}).get("papel") == "abater":
+                tipo, nota = "descarte", 2.0
+            else:
+                continue
+            cands.append((nota, a, info, tipo, chave, fx))
+        if not cands:
+            return
+        cands.sort(key=lambda t: -t[0])
+        for nota, a, info, tipo, chave, fx in cands[:3]:
+            esp = a["especie"]
+            zs = [z for z in self.zonas() if z.get("especie") == esp]
+            if not zs:
+                continue
+            z = min(zs, key=lambda z: math.hypot(z["x"] - a["x"], z["y"] - a["y"]))
+            if math.hypot(z["x"] - a["x"], z["y"] - a["y"]) / 100 > 300:
+                continue                                   # longe de qualquer zona dele: sem tocaia que faça sentido
+            pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
+            if pl.get("ok") and pl.get("medindo"):
+                self._toc_earl_olhou = agora - 30          # o mod está medindo relevo/visão: tenta de novo em ~15 s
+                return
+            if not pl.get("ok") or (pl["espera"].get("visao") or {}).get("nota", 0) < 0.55:
+                continue                                   # regra da tocaia: só ponto com boa visão
+            m = missoes.tocaia_earl(tipo, info, a, pl, nome_especie(esp) or esp, chave, fx,
+                                    populacao.classe(info["idade_dias"], esp, maiores.get(esp)), self.dados.get("dia_jogo", 0))
+            m["reserva"] = r
+            d["missoes"].append(m)
+            d["tocaia_earl_ultima"] = agora
+            self.salvar_pendente = True
+            self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha")
+            return
+
+    def dia_jogo_passou(self, m):
+        return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
+
     def acao_missao(self, acao, id_):
         with self.lock:
             m = next((x for x in self.dados["missoes"] if x["id"] == id_), None)
@@ -1787,6 +1910,13 @@ class Companion:
                         return {"ok": False, "erro": "Não consegui cobrar a taxa agora. Tente de novo."}
                     m["taxa_paga"] = taxa
                 m["status"], m["aceita_em"] = "ativa", time.time()
+                if m.get("tocaia"):              # missão de tocaia do Earl: o plano entra em uso com a zona da missão
+                    t_ = m["tocaia"]
+                    pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
+                    if pl_.get("ok"):
+                        m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto da tocaia",
+                                      "raio_m": 40}
+                        m["cond"]["de_onde"] = dict(m["local"])
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:
@@ -2775,7 +2905,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo",
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl",
                      "voz_earl"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -4998,6 +5128,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.rastrear_animais(self)
                 except Exception as e:
                     print("rastrear animais:", e)
+                try:      # 02/12: missão de tocaia do Earl (oferta sozinha, lendo o alvo antes)
+                    self.oferecer_tocaia_earl()
+                except Exception as e:
+                    print("missão de tocaia do Earl:", e)
                 try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)
@@ -5297,7 +5431,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
-                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo")},
+                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl")},
                            "voz_earl": self.cfg.get("voz_earl", False) is True,
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 
@@ -5789,17 +5923,9 @@ class Handler(BaseHTTPRequestHandler):
                         ze = {"x": float(ze["x"]), "y": float(ze["y"])}
                     except (KeyError, TypeError, ValueError):
                         ze = None
-                pl = painel.emboscada(APP, tag, zona_escolhida=ze)
+                pl = APP.usar_tocaia(tag, ze)
                 if not pl.get("ok"):
                     return self.responder(200, pl)
-                APP.emboscada_ativa = {"criada": time.time(), "nivel": APP.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
-                                       "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
-                                       "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
-                                       "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
-                                       "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time(), "vem_de": pl.get("vem_de")}
-                APP.dados["emboscada"] = APP.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
-                APP.salvar_pendente = True
-                APP._emb_jogo_em = 0
                 return self.responder(200, {"ok": True, "plano": pl})
         if p == "/api/licenca":
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))

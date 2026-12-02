@@ -81,6 +81,12 @@ O que tem em cada aba:
     olho até a zona): a rota desvia de encosta forte e paredão, e ponto com árvore ou
     morro tapando a zona não é escolhido. Só lê o jogo, não muda nada (Ajustes › "Medir
     no jogo o relevo e a visão…").
+  · Missões de tocaia do Earl: quando o jogo mostra (até 750 m) um animal que vale o
+    serviço, o Earl oferece sozinho uma missão para aquele animal (veterano de genética
+    alta, o pior macho do bando, ou predador), com o ponto da tocaia já marcado. O app lê
+    o alvo no censo do save antes (sexo, idade, potencial, manejo, defeso, licença). Só
+    vale aquele animal e com o tiro saindo do ponto de espera. Ao aceitar, a tocaia entra
+    em uso. Dá para desligar em Ajustes.
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
 - Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,

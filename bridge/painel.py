@@ -1147,8 +1147,8 @@ def vigiar_troca_tocaia(c):
     no máximo uma troca a cada 5 min. Devolve o texto do aviso ou None."""
     e = getattr(c, "emboscada_ativa", None)
     pos = (c.estado or {}).get("pos")
-    if not e or not isinstance(pos, dict) or not e.get("zona"):
-        return None
+    if not e or not isinstance(pos, dict) or not e.get("zona") or e.get("missao"):
+        return None                         # missão de tocaia do Earl: o alvo é um animal só, a zona fica
     agora = time.time()
     if agora - e.get("_troca_olhou", 0) < 10:
         return None
@@ -1618,6 +1618,11 @@ def atualizar_emboscada(c):
         if pl.get("ok"):
             mudou = _dist(pl["espera"], e["espera"]) > 15
             e.update(espera=pl["espera"])
+            if e.get("missao"):                 # missão de tocaia do Earl: o ponto da missão acompanha
+                for m in (c.dados or {}).get("missoes") or []:
+                    if m.get("id") == e["missao"]:
+                        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto da tocaia", "raio_m": 40}
+                        m.setdefault("cond", {})["de_onde"] = dict(m["local"])
             if mudou:
                 c._emb_jogo_em = 0
                 for k in ("no_ponto_desde", "avisou_demora"):

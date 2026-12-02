@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zn",
+  "titulo": "Missões de tocaia do Earl",
+  "itens": [
+   "O Earl oferece sozinho (com aviso falado) uma missão de tocaia quando o jogo mostra, a até 750 m, um animal que vale o serviço: macho veterano de genética alta (troféu), o pior macho do bando (manejo) ou um predador.",
+   "Antes de oferecer, o app lê o alvo no censo do save (sexo, idade, potencial, chifre, lendário) e confere manejo (nunca o melhor macho do bando), fêmeas, defeso e licença.",
+   "O local é a tocaia montada com todas as regras (visão boa medida no jogo, vento, longe de outras zonas, rota pelo terreno). Ao aceitar, a tocaia entra em uso sozinha.",
+   "Vale só aquele animal e com o tiro saindo do ponto de espera (até 40 m). Oferta some em 20 min; missão aceita vale até o fim do dia seguinte do jogo.",
+   "Dá para desligar em Ajustes › \"Missões de tocaia do Earl\"."
+  ]
+ },
+ {
   "id": "2026-12-02zm",
   "titulo": "Tocaia pelo terreno e com visão medida no jogo",
   "itens": [

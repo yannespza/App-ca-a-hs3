@@ -675,12 +675,20 @@ function distancia(a, b) { if (!a || !b) return null; return Math.hypot(a.x - b.
 // ------------------------------------------------------------------ contratos
 function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>+${fmt(m.reputacao)} rep.${m.agente_nome ? ` · ${esc(m.agente_nome)}` : ""}</small>`; }
 
+// 02/12: missão de tocaia do Earl: o alvo lido no jogo (censo do save)
+function alvoTocaia(m) {
+  const a = m.alvo;
+  if (!a) return "";
+  const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
+  return `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · vale só com o tiro saindo do ponto da tocaia</div>`;
+}
 function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
       <div class="of-titulo">${esc(m.titulo)} ${seloContrato(m)}${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
+      ${alvoTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
         <span><button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
@@ -702,6 +710,7 @@ function renderAtivas(d) {
   const lista = d.ativas.map(m => `<div class="ativa">
       <div class="at-titulo"><span>${esc(m.titulo)} ${seloContrato(m)}</span><span class="recomp">${recompensa(m)}</span></div>
       <div class="of-meta">${esc(m.descricao)}</div>
+      ${alvoTocaia(m)}
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
         ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">📍 Pino</button>` : ""}
