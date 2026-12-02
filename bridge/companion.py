@@ -1459,8 +1459,8 @@ class Companion:
             d["abates"].append(ab)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
-            # sem foto automática: as fotos da Sala de troféus vêm só do F9
-            return []
+            # sem foto automática: as fotos da Sala de troféus vêm só do F9. Conta para a missão urgente do veterano
+            return avaliar_missoes(d, {"tipo": "empalhado", "id": f"t{int(time.time())}", "ts": time.time()}, self.reserva())
         elif tipo == "cao_comando":
             nome = self.CAO_COMANDOS.get(ev.get("comando")) or {"GotoLocation": "Lá (ponto do mapa)", "Mira": "Lá (onde você mira)",
                                                                 "Teleporte": "não saiu do lugar, trouxe para o seu lado"}.get(ev.get("comando"), ev.get("comando"))
@@ -1796,7 +1796,7 @@ class Companion:
         abatidos = {str(a.get("id")) for a in (d.get("abates") or [])[-400:]}
         abertas = []
         for m in d["missoes"]:
-            if not m.get("tocaia_earl") or m["status"] not in ("oferta", "ativa"):
+            if not m.get("tocaia_earl") or m.get("urgente") or m["status"] not in ("oferta", "ativa"):
                 continue
             alvo = str((m.get("cond") or {}).get("alvo_id"))
             vencida = m["status"] == "oferta" and agora - m.get("criada", agora) > 1200
@@ -1903,6 +1903,129 @@ class Companion:
                 (m.get("cond") or {}).pop("de_onde", None)
                 self.salvar_pendente = True
                 print("missão de tocaia corrigida:", m.get("titulo"))
+
+    # ------------------------------------------------------------ 02/12: missão URGENTE do veterano (taxidermia)
+    def _onde_esta(self, pop, info, abatidos):
+        """Onde procurar o animal: (pos, texto). Ao vivo (até 750 m) > último lugar visto pelo app > último lugar
+        onde o bando dele foi visto > avistamento no binóculo. None se ninguém sabe."""
+        id_ = str(info["id"])
+        try:
+            vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        except Exception:
+            vivos = []
+        a = next((x for x in vivos if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float))), None)
+        if a:
+            return {"x": a["x"], "y": a["y"]}, "onde ele está agora", True
+        dia = self.dados.get("dia_jogo", 0)
+        uv = (self.dados.get("ultimo_visto") or {}).get(self.nivel()) or {}
+        if id_ in uv:
+            x, y, d0 = uv[id_]
+            return {"x": x, "y": y}, ("onde ele foi visto hoje" if d0 == dia else f"onde ele foi visto no dia {d0}"), False
+        avs = [x for x in self.dados.get("avistamentos") or [] if str(x.get("id")) == id_ and isinstance(x.get("pos"), dict)
+               and x.get("reserva") == self.nivel()]
+        if avs:
+            u = avs[-1]
+            return u["pos"], f"onde você marcou ele no dia {u.get('dia')}", False
+        membros = [str(b["id"]) for b in (populacao.bando_de(pop, info["id"], info["especie"]) or []) if b["id"] != info["id"]]
+        vistos = [(uv[k][2], uv[k]) for k in membros if k in uv]
+        if vistos:
+            d0, (x, y, _) = max(vistos, key=lambda t: t[0])
+            return {"x": x, "y": y}, f"onde o bando dele foi visto no dia {d0}", False
+        return None, None, False
+
+    def missao_veterano_urgente(self):
+        """Troféu (potencial ≥ 75%, lendário ou entre os 3 melhores) que já é veterano no censo do save: o Earl manda
+        uma missão urgente para abater e empalhar, onde quer que ele esteja. Uma por vez por reserva. Acompanha:
+        vence se ele morrer de velhice (some do censo) e marca a tocaia quando ele aparece perto de você."""
+        d, agora = self.dados, time.time()
+        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
+            return
+        if agora - getattr(self, "_vet_olhou", 0) < 60:
+            return
+        self._vet_olhou = agora
+        pop, r = self.pop_aqui(), self.reserva()
+        if not pop:
+            return
+        abatidos = {str(a.get("id")) for a in d.get("abates") or []}
+        aberta = None
+        for m in d["missoes"]:
+            if not m.get("urgente") or m.get("reserva") != r or m["status"] not in ("oferta", "ativa"):
+                continue
+            alvo = (m.get("cond") or {}).get("alvo_id")
+            if str(alvo) not in abatidos and int(alvo) not in pop["animais"]:
+                m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, "o veterano morreu de velhice antes"
+                self.salvar_pendente = True
+                self.avisar(f"Tarde demais: o {nome_especie((m.get('alvo') or {}).get('especie')) or 'animal'} veterano "
+                            "da missão urgente morreu de velhice.", titulo="Missão urgente perdida", icone="trilha")
+                continue
+            if self.dia_jogo_passou(m):
+                m["status"], m["expirou"] = "abandonada", True
+                self.salvar_pendente = True
+                continue
+            aberta = m
+        if aberta:
+            # sem tocaia ainda (ninguém sabia onde ele estava): quando ele aparece perto, marca a tocaia
+            if not aberta.get("tocaia") and str(aberta["cond"]["alvo_id"]) not in abatidos:
+                info = pop["animais"].get(int(aberta["cond"]["alvo_id"]))
+                pos, onde, ao_vivo = self._onde_esta(pop, info, abatidos) if info else (None, None, False)
+                if ao_vivo:
+                    zs = [z for z in self.zonas() if z.get("especie") == info["especie"]]
+                    z = min(zs, key=lambda z: math.hypot(z["x"] - pos["x"], z["y"] - pos["y"])) if zs else None
+                    pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]}) if z else {}
+                    if pl.get("ok"):
+                        aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
+                        aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
+                                           "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+                        if aberta["status"] == "ativa":
+                            self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
+                        self.salvar_pendente = True
+                        self.avisar(f"O veterano da missão urgente apareceu a {round(math.hypot(pos['x'] - self.estado['pos']['x'], pos['y'] - self.estado['pos']['y']) / 100)} "
+                                    "metros de você. Marquei a tocaia.", titulo="Veterano à vista", icone="trilha")
+            return
+        maiores = populacao._maiores(pop)
+        feitos = set(str(x) for x in d.get("veteranos_missao") or [])
+        defeso = (d.get("defeso") or {}).get(self.nivel())
+        cands = []
+        for a in pop["animais"].values():
+            id_ = str(a["id"])
+            if id_ in abatidos or id_ in feitos:
+                continue
+            chave, _ = grupo_de(a["especie"])
+            if chave in missoes.PEQUENOS:
+                continue
+            if populacao.classe_idx(a["idade_dias"], a["especie"], maiores.get(a["especie"])) != 5:
+                continue                                   # só Veterano
+            top3 = False
+            try:
+                dq = censo.destaque(pop, a["id"], a["especie"])
+                top3 = bool(dq and dq.get("posicao") and dq["posicao"] <= 3)
+            except Exception:
+                pass
+            if not ((a.get("potencial") or 0) >= 0.75 or a.get("lendario") or top3):
+                continue
+            if censo.defeso_ativo(defeso, a["especie"], d.get("dia_jogo", 0)):
+                continue
+            cands.append(((a.get("lendario") and 1 or 0), a.get("potencial") or 0, a))
+        if not cands:
+            return
+        cands.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        a = cands[0][2]
+        pos, onde, _ = self._onde_esta(pop, a, abatidos)
+        pl = None
+        if pos:
+            zs = [z for z in self.zonas() if z.get("especie") == a["especie"]]
+            if zs:
+                z = min(zs, key=lambda z: math.hypot(z["x"] - pos["x"], z["y"] - pos["y"]))
+                pl_ = painel.emboscada(self, a["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
+                pl = pl_ if pl_.get("ok") else None
+        preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
+        m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
+                                     d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None)
+        m["reserva"] = r
+        d["missoes"].append(m)
+        d.setdefault("veteranos_missao", []).append(a["id"])
+        self.salvar_pendente = True
+        self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha")
 
     def dia_jogo_passou(self, m):
         return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
@@ -5031,6 +5154,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.oferecer_tocaia_earl()
                 except Exception as e:
                     print("missão de tocaia do Earl:", e)
+                try:      # 02/12: troféu veterano (pode morrer de velhice): missão urgente de abate + taxidermia
+                    self.missao_veterano_urgente()
+                except Exception as e:
+                    print("missão urgente do veterano:", e)
                 try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)

@@ -417,6 +417,9 @@ def conta(m, evento, dentro, arma_tipo_de):
                 evento["id"] = f"local{i}"
                 return True
         return False
+    if c.get("taxidermia") and tipo == "empalhado":
+        # missão urgente do veterano: a taxidermia conta depois do abate do alvo (o jogo não diz qual animal foi)
+        return any(str(k).startswith("abate_confirmado:") for k in (m.get("contados") or []))
     if tipo != "abate_confirmado":
         return False
     if m.get("grupo") and evento.get("grupo") != m["grupo"]:
@@ -1149,4 +1152,37 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
     m["aviso"] = (f"O Earl tem um serviço de tocaia: {nome_esp.lower()} {sexo} {idade}"
                   + (f", potencial {pot}%" if tipo != "predador" else "") + f", na {zona_txt}. Ponto com visão {vis}. "
                   "Veja nos contratos.")
+    return m
+
+
+def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None):
+    """02/12 (usuário): troféu que virou veterano pode morrer de velhice a qualquer hora. Missão URGENTE do Earl:
+    abater aquele animal (id) e empalhar. `onde` diz de onde vem a posição (visto agora / última vez / bando)."""
+    pot = int(round((info.get("potencial") or 0) * 100))
+    sexo = "macho" if info.get("sexo") == 0 else "fêmea"
+    lend = " lendário" if info.get("lendario") else ""
+    base = VALOR_GRUPO.get(grupo, 350)
+    cred = base * (3.0 + (info.get("potencial") or 0) * 3 + (1.0 if info.get("lendario") else 0))
+    if preco_taxidermia:
+        cred += preco_taxidermia                 # o Earl paga a taxidermia
+    if pl:
+        z = pl["zona"]
+        lugar = f"zona de {(z.get('tipo_nome') or '').lower()} {onde}"
+    else:
+        lugar = None
+    fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "
+            "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e leve para empalhar. "
+            + (f"Marquei uma tocaia na {lugar}." if lugar else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você, eu aviso e marco a tocaia."))
+    m = _base(f"URGENTE: o veterano de {pot}%", fala,
+              f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e empalhe (taxidermia). O ponto da tocaia é sugestão.",
+              2, round(cred / 10) * 10)
+    m.update({"tipo": "combo", "cond": {"alvo_id": info["id"], "taxidermia": True}, "tocaia_earl": "veterano", "urgente": True,
+              "prazo_dia": dia + 3, "vendedor": "NPC.Vendor.SportsShooter",
+              "alvo": {"id": info["id"], "especie": info["especie"], "sexo": sexo, "idade": "veterano", "potencial": pot,
+                       "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))}})
+    if pl:
+        m["tocaia"] = {"especie": info["especie"], "zona": {"x": pl["zona"]["x"], "y": pl["zona"]["y"]}}
+        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+    m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
+                  "Abata e empalhe. Veja nos contratos.")
     return m

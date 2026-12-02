@@ -915,6 +915,17 @@ def rastrear_animais(c):
         lst["visto"] = agora
         lst["pts"].append((agora, a["x"], a["y"]))
         lst["pts"] = [q for q in lst["pts"] if agora - q[0] <= TRILHA_S]
+    # 02/12: último lugar onde o jogo mostrou cada animal (para achar o veterano da missão urgente depois)
+    try:
+        nv = c.nivel()
+        uv = (c.dados or {}).setdefault("ultimo_visto", {}).setdefault(nv, {}) if nv else None
+        if uv is not None:
+            dia = (c.dados or {}).get("dia_jogo", 0)
+            for a in vivos:
+                if isinstance(a.get("x"), (int, float)) and a.get("id") is not None:
+                    uv[str(a["id"])] = [round(a["x"]), round(a["y"]), dia]
+    except Exception:
+        pass
     for k in [k for k, v in tr.items() if agora - v.get("visto", 0) > 120]:
         tr.pop(k, None)
 
