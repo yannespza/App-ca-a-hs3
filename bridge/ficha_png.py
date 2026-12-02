@@ -154,7 +154,7 @@ def desenhar(a, pasta_web):
         if a.get("morto"):
             h = _s(28)
             elementos.append((lambda yy=y, h=h: (d.rounded_rectangle([x0, yy, x1, yy + h], _s(6), fill=(87, 34, 29)),
-                                                  d.text((x0 + _s(8), yy + _s(5)), "✕ Abatido — falta recolher", font=cond(14), fill=(203, 39, 11))), 0, 0))
+                                                  d.text((x0 + _s(8), yy + _s(5)), "Abatido — falta recolher", font=cond(14), fill=(203, 39, 11))), 0, 0))
             y += h + _s(6)
         # cabeçalho: silhueta + grupo / nome / sexo · idade
         sil_l = _s(60)
@@ -245,7 +245,8 @@ def desenhar(a, pasta_web):
             elementos.append((bloco_t, 0, 0)); y += h_t + _s(6)
         cr = a.get("crescimento") or {}
         if cr.get("antes") is not None:
-            txt_c = f"{_pct(cr['antes'])}" + (f" (dia {cr['dia']})" if cr.get("dia") is not None else "") + f" → {_pct(cr['agora'])}"
+            # 02/12: a fonte do card não tem a seta "→" (saía um quadrado); fica "de X (dia N) para Y"
+            txt_c = f"de {_pct(cr['antes'])}" + (f" (dia {cr['dia']})" if cr.get("dia") is not None else "") + f" para {_pct(cr['agora'])}"
             elementos.append((lambda yy=y, t=txt_c: linha("Genética antes", t, yy), 0, 0)); y += _s(27)
         if cr.get("auge"):
             txt_a = "No auge: a genética já chegou ao potencial"

@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02r",
+  "titulo": "Ficha: linha da genética corrigida",
+  "itens": [
+   "Na ficha do binóculo, a linha \"Genética antes\" mostrava um quadrado no lugar da seta (a fonte do card não tem esse símbolo). Agora aparece \"de 52% (dia 12) para 58%\".",
+   "O aviso \"Abatido — falta recolher\" também perdeu um símbolo que saía como quadrado."
+  ]
+ },
+ {
   "id": "2026-12-02q",
   "titulo": "Cards mais discretos e taxidermia na ficha",
   "itens": [
