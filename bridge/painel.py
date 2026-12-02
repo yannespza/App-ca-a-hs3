@@ -73,8 +73,28 @@ def armas_mochila(c):
     return out
 
 
+def arma_na_mao(c):
+    """02/12: a arma que está na sua mão agora (o mod lê a barra de itens do jogo; arma_mao.json). Devolve o id do
+    item (ex.: "ID_Winchester_Model70_ExtremeWeatherSS") só se for uma arma da mochila; senão None."""
+    if not c.conectado():
+        return None
+    try:
+        r = c.cache.json(c.caminho("arma_mao.json"), None) or {}
+    except Exception:
+        return None
+    item = str(r.get("item") or "").removesuffix("_C")
+    if not item:
+        return None
+    if not any(str(x.get("item") or "").endswith(":" + item) for x in armas_mochila(c)):
+        return None                               # binóculo, chamador, mão vazia...
+    return item
+
+
 def _arma_recente(c):
-    """Arma do último tiro (abate ou animal alvejado) nos últimos 30 min."""
+    """Arma na mão agora (02/12); senão a do último tiro (abate ou animal alvejado) nos últimos 30 min."""
+    mao = arma_na_mao(c)
+    if mao:
+        return mao
     agora = time.time()
     tiros = [(a.get("ts") or 0, a.get("arma")) for a in (c.dados.get("abates") or [])[-15:] if a.get("arma")]
     for a in (c.alvejados() or {}).values():
@@ -659,6 +679,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     alcance = ALCANCE_ARMA.get(arma_tipo or "", None)
     if alcance is None:
         armas = armas_mochila(c)
+        mao = arma_na_mao(c)              # 02/12: com a arma na mão conhecida, o alcance é o dela
+        if mao:
+            armas = [a for a in armas if str(a.get("item") or "").endswith(":" + mao)] or armas
         tipos = [extras._nome_tipo_arma(next((i.get("tipo") for i in _dados_jogo(c).get("itens") or [] if i.get("id") == a["id"]), "")) for a in armas]
         alcance = max((ALCANCE_ARMA.get(t, 100) for t in tipos), default=100)
     aguas = [z for z in todas if z.get("tipo") == "Drinking"]
@@ -1704,6 +1727,7 @@ def equipamento_emboscada(c, tag, dist_tiro):
     por_id = {i.get("id"): i for i in dados.get("itens") or []}
     cal_de = lambda mid: next((t for t in (por_id.get(mid) or {}).get("compat") or [] if t.startswith("Inventory.Ammo")), None)
     ordem = {"boa": 0, "fraca": 1, "ineficaz": 2}
+    mao = arma_na_mao(c)                   # 02/12: a arma que está na sua mão agora (se o mod souber)
     armas = []
     for a in k["armas"]:
         if not a.get("tem"):
@@ -1716,7 +1740,8 @@ def equipamento_emboscada(c, tag, dist_tiro):
             continue
         armas.append({"nome": a["nome"], "na_mochila": a.get("slot") is not None, "indicada": a.get("indicada"),
                       "municao": mun["nome"], "municao_montada": bool(mun.get("atual")), "nivel": nota["nivel"],
-                      "texto": nota["texto"], "energia": nota.get("energia")})
+                      "texto": nota["texto"], "energia": nota.get("energia"),
+                      "na_mao": bool(mao) and str((por_id.get(a.get("id")) or {}).get("item") or a.get("item") or "").endswith(":" + mao)})
     armas.sort(key=lambda x: (ordem[x["nivel"]], not x["indicada"], not x["na_mochila"], -(x["energia"] or 0)))
     na_mochila = [a for a in armas if a["na_mochila"]]
     melhor = armas[0] if armas else None

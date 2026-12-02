@@ -428,6 +428,7 @@ function cartaoEmboscada(p, tag) {
   const espera = k > 0 ? prev.slice(0, k) : prev, esperaSub = k > 0 ? prev.slice(k + 2).replace(/\)$/, "") : "";
   const vn = (p.espera.visao || {}).nota, vcl = vn == null ? "" : vn >= 0.6 ? "en-boa" : vn >= 0.4 ? "en-fraca" : "en-ineficaz";
   const q = p.equipamento || {}, arma = q.troca || q.na_mochila;
+  const naMao = (q.armas || []).find(a => a.na_mao);
   const armaTxt = q.comprar_armas ? `<span class="en-ineficaz">nenhuma serve</span>`
     : arma ? `<span class="en-${arma.nivel}">${esc(arma.municao)} · ${NIV[arma.nivel]}</span>${q.troca ? `<small>troque para ${esc(q.troca.nome)}</small>` : ""}` : "–";
   const vr = p.viagem_rapida;
@@ -447,7 +448,7 @@ function cartaoEmboscada(p, tag) {
            : quadro("Sair", p.ja ? "agora" : esc(p.sair))}
       ${quadro("Espera no ponto", esc(espera), esc(esperaSub))}
       ${quadro("Visão do ponto", `<span class="${vcl}">${esc((p.espera.visao || {}).texto || "–")}</span>`, p.espera.estrutura ? esc(p.espera.estrutura) : "")}
-      ${quadro("Arma", armaTxt)}
+      ${quadro("Arma", armaTxt, naMao ? `na mão: ${esc(naMao.nome)}${naMao.nivel !== "boa" ? ` (<span class="en-${naMao.nivel}">${{ fraca: "fraca", ineficaz: "não mata" }[naMao.nivel]}</span>)` : ""}` : "")}
     </div>
     ${vr ? `<div class="toc-vr"><div><b>Viagem rápida: ${esc(vr.nome)}</b><small>de lá, ~${vr.min_reais} min a pé até o ponto${vr.poupa_min ? ` · poupa ~${vr.poupa_min} min` : ""}</small></div>
       <button class="btn-papel verde" onclick="viajarTocaia(${vr.x}, ${vr.y}, ${vr.z || 0}, '${esc(vr.nome)}')">Viajar</button></div>` : ""}

@@ -1065,6 +1065,71 @@ local function pontoDaMira()
     return r
 end
 
+-- 02/12: arma na mão (só leitura). O jogo é feito sobre o Lyra: a barra de itens (QuickBar) tem a lista de itens
+-- dos espaços (Slots, lista de objetos direto no componente: não é lista dentro de struct) e o espaço ativo
+-- (ActiveSlotIndex). Os nomes certos no HS3 ainda não foram vistos: na 1ª vez da sessão o mod procura as classes
+-- e propriedades candidatas, grava o que achou em arma_mao_sonda.json e usa o primeiro caminho que funcionar.
+-- Só procura (FindFirstOf) e lê; nada é carregado, chamado nem escrito no jogo.
+local ARMA_CLASSES = { "HS3QuickBarComponent", "LyraQuickBarComponent", "HS3PlayerQuickBarComponent", "HS3InventoryManagerComponent",
+                       "HS3PlayerControllerComponent_QuickBar", "HS3QuickBar" }
+local ARMA_INDICE = { "ActiveSlotIndex", "ActiveSlot", "CurrentSlotIndex", "SelectedSlotIndex", "EquippedSlotIndex", "ActiveIndex" }
+local ARMA_LISTA = { "Slots", "QuickBarSlots", "Items" }
+local armaMao = { caminho = nil, sondado = false, antes = nil }
+local function nomeItem(it)
+    local n = nil
+    pcall(function() if it and it:IsValid() then n = it.ItemDef:GetFName():ToString() end end)
+    return n
+end
+local function lerArmaMao()
+    if not armaMao.sondado then
+        armaMao.sondado = true
+        local sonda = {}
+        for _, cl in ipairs(ARMA_CLASSES) do
+            local o = nil
+            pcall(function() o = FindFirstOf(cl) end)
+            local r = { classe = cl, existe = o ~= nil and o:IsValid() }
+            if r.existe then
+                r.props = {}
+                for _, p in ipairs(ARMA_INDICE) do
+                    local okv, v = pcall(function() return o[p] end)
+                    if okv and type(v) == "number" then r.props[p] = v end
+                end
+                for _, p in ipairs(ARMA_LISTA) do
+                    local okv, n = pcall(function() return #o[p] end)
+                    if okv and type(n) == "number" then r.props[p] = "lista de " .. n end
+                end
+                if not armaMao.caminho then
+                    for _, pi in ipairs(ARMA_INDICE) do
+                        for _, pl in ipairs(ARMA_LISTA) do
+                            if type(r.props[pi]) == "number" and r.props[pl] and not armaMao.caminho then
+                                armaMao.caminho = { classe = cl, indice = pi, lista = pl }
+                            end
+                        end
+                    end
+                end
+            end
+            sonda[#sonda + 1] = r
+        end
+        writeFile(DIR .. "arma_mao_sonda.json", jsonEncode({ ts = os.time(), candidatas = sonda, caminho = armaMao.caminho }))
+    end
+    local cm = armaMao.caminho
+    if not cm then return end
+    local item, idx = nil, nil
+    pcall(function()
+        local o = FindFirstOf(cm.classe)
+        if not (o and o:IsValid()) then return end
+        idx = o[cm.indice]
+        if type(idx) ~= "number" or idx < 0 then return end
+        local lista = o[cm.lista]
+        if idx + 1 <= #lista then item = nomeItem(lista[idx + 1]) end
+    end)
+    local chave = tostring(item) .. "|" .. tostring(idx)
+    if chave ~= armaMao.antes then
+        armaMao.antes = chave
+        writeFile(DIR .. "arma_mao.json", jsonEncode({ ts = os.time(), item = item, espaco = idx, fonte = cm.classe }))
+    end
+end
+
 -- comandos que o jogo tem para o cão agora (tags Companion.Commands.*), gravados quando mudam (só leitura)
 local caoListaAntes = nil
 local function listarComandosCao()
@@ -1293,6 +1358,10 @@ local function periodic()
     if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
         zonasFeitas = curto
         pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
+    end
+    -- 02/12: arma na mão (a cada 2 s, depois do período calmo)
+    if nivelBruto and ticks % 2 == 1 and os.time() > calmoAte then
+        pcall(lerArmaMao)
     end
     -- 02/12: comandos do cão que o jogo tem agora (para o app mostrar os novos do Advanced Dogs)
     if nivelBruto and ticks % 30 == 12 and os.time() > calmoAte then
