@@ -1611,6 +1611,12 @@ def atualizar_emboscada(c):
     mudou_vento = vp is not None and e.get("vento_para") is not None and abs((vp - e["vento_para"] + 540) % 360 - 180) >= 25
     if not (mudou_pos or mudou_vento or refazer) or time.time() - e.get("calc_em", 0) < 4:
         return False
+    if refazer and (e.get("missao") or _dist(pos, e["espera"]) < 300):
+        # 02/12 (usuário: "mudou bem na hora do tiro"): o ponto é sugestão e fica parado. Só melhora (com o relevo e
+        # a visão medidos) enquanto você ainda está longe; perto dele ou em missão do Earl, não muda mais.
+        refazer = False
+        if not (mudou_pos or mudou_vento):
+            return False
     if refazer:
         # 02/12: chegou o relevo/visada medidos no jogo: escolhe de novo o ponto de espera (a zona fica). Se ele
         # mudou, avisa (a foto do usuário: ponto no pinheiral escuro, sem ver a zona)
@@ -1618,11 +1624,6 @@ def atualizar_emboscada(c):
         if pl.get("ok"):
             mudou = _dist(pl["espera"], e["espera"]) > 15
             e.update(espera=pl["espera"])
-            if e.get("missao"):                 # missão de tocaia do Earl: o ponto da missão acompanha
-                for m in (c.dados or {}).get("missoes") or []:
-                    if m.get("id") == e["missao"]:
-                        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto da tocaia", "raio_m": 40}
-                        m.setdefault("cond", {})["de_onde"] = dict(m["local"])
             if mudou:
                 c._emb_jogo_em = 0
                 for k in ("no_ponto_desde", "avisou_demora"):
@@ -1717,8 +1718,7 @@ def vigiar_alvo_tocaia(c):
     """02/12 (pedido do usuário: "esse tipo de leitura o app deve fazer e avisar por voz"): com a tocaia em uso, lê
     no jogo o alvo e avisa quando muda o que ele está fazendo:
     - missão do Earl: o animal da missão (id) — saiu da zona, voltando para a zona, vindo na sua direção (com a
-      distância e o lado), a 150/100/60 m de você, se afastando, sumiu da leitura; e se você está fora do raio da
-      missão quando ele chega perto;
+      distância e o lado), a 150/100/60 m de você, se afastando, sumiu da leitura;
     - tocaia comum: animal da espécie vindo na sua direção (fora da zona) a menos de 200 m.
     Sempre diz se o vento leva o seu cheiro até ele. No máximo um aviso a cada 10 s. Devolve [(texto, título)]."""
     e = getattr(c, "emboscada_ativa", None)
@@ -1736,13 +1736,12 @@ def vigiar_alvo_tocaia(c):
     except Exception:
         return []
     vp = _vento_para(c)
-    z, esp = e["zona"], e.get("espera") or e["zona"]
+    z = e["zona"]
     nome = (e.get("especie_nome") or "O animal")
     alvo_id = None
     if e.get("missao"):
         m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
         alvo_id = str(((m or {}).get("cond") or {}).get("alvo_id")) if m else None
-    raio_missao = 40
 
     def cheiro(a):
         return " Cuidado: o vento leva o seu cheiro até ele." if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) \
@@ -1784,10 +1783,6 @@ def vigiar_alvo_tocaia(c):
             if not na and mov != s["mov"]:
                 if mov == "vindo" and (agora - s["vindo_ts"] > 60 or dv < s["vindo_d"] - 40):
                     frases.append(f"{'Ele' if frases else nm} está vindo na sua direção, a {round(dv)} metros, ao {lado(a)}.")
-                    if dv < 200:
-                        fora = _dist(pos, esp) - raio_missao
-                        frases.append(f"Você está {round(fora)} metros fora do raio da missão: volte para o ponto antes de atirar."
-                                      if fora > 0 else "Fique onde está: você está dentro do raio da missão.")
                     titulo = titulo or "Alvo vindo para você"
                     s["vindo_ts"], s["vindo_d"] = agora, dv
                     s["marcos"].update(k for k in (60, 100, 150) if dv < k + 10 and k >= 100)
@@ -1811,11 +1806,7 @@ def vigiar_alvo_tocaia(c):
                     if dv < marco and marco not in s["marcos"]:
                         s["marcos"].update(k for k in (60, 100, 150) if k >= marco)
                         if not frases:
-                            fora = _dist(pos, esp) - raio_missao
                             frases.append(f"{nm} a {round(dv)} metros de você, ao {lado(a)}.")
-                            if marco >= 100:
-                                frases.append(f"Você está {round(fora)} metros fora do raio da missão: volte para o ponto antes de atirar."
-                                              if fora > 0 else "Você está dentro do raio da missão.")
                             if marco == 60:
                                 frases.append("Prepare o tiro.")
                             titulo = "Alvo chegando"

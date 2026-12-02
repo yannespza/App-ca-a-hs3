@@ -85,7 +85,7 @@ O que tem em cada aba:
     serviço, o Earl oferece sozinho uma missão para aquele animal (veterano de genética
     alta, o pior macho do bando, ou predador), com o ponto da tocaia já marcado. O app lê
     o alvo no censo do save antes (sexo, idade, potencial, manejo, defeso, licença). Só
-    vale aquele animal e com o tiro saindo do ponto de espera. Ao aceitar, a tocaia entra
+    vale aquele animal; o ponto da tocaia é sugestão (atire de onde for melhor). Ao aceitar, a tocaia entra
     em uso. Dá para desligar em Ajustes.
     Com a missão em uso, o app acompanha o animal e avisa falando quando ele sai ou volta
     para a zona, vem na sua direção (distância, lado e vento) ou se afasta.

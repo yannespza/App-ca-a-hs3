@@ -1803,7 +1803,7 @@ class Companion:
             if alvo in abatidos or vencida or self.dia_jogo_passou(m):
                 m["status"], m["expirou"] = "abandonada", True
                 if alvo in abatidos:
-                    m["motivo_fim"] = "o alvo foi abatido fora do ponto da tocaia"
+                    m["motivo_fim"] = "o alvo foi abatido por outro motivo antes da missão"
                 self.salvar_pendente = True
                 continue
             if m.get("reserva") == r:
@@ -1884,6 +1884,26 @@ class Companion:
             self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha")
             return
 
+    def corrigir_missoes_tocaia(self):
+        """02/12: missão de tocaia que não contou porque o ponto mudou na hora do tiro (regra antiga do "tiro do
+        ponto de espera", tirada a pedido do usuário). Se o alvo foi abatido depois de aceitar, a missão conta e paga."""
+        if getattr(self, "_toc_corrigidas", False):
+            return
+        self._toc_corrigidas = True
+        abates = {str(a.get("id")): a for a in self.dados.get("abates") or []}
+        for m in self.dados.get("missoes") or []:
+            if not m.get("tocaia_earl") or m.get("status") != "abandonada" or "fora do ponto" not in str(m.get("motivo_fim") or ""):
+                continue
+            ab = abates.get(str((m.get("cond") or {}).get("alvo_id")))
+            if ab and (ab.get("ts") or 0) >= (m.get("aceita_em") or 1e18):
+                m["status"], m["progresso"], m["concluida_em"] = "concluida", m.get("meta", 1), time.time()
+                m["contados"] = [f"abate_confirmado:{ab.get('id')}"]
+                m.pop("expirou", None)
+                m["corrigida"] = "o ponto da tocaia mudou na hora do tiro"
+                (m.get("cond") or {}).pop("de_onde", None)
+                self.salvar_pendente = True
+                print("missão de tocaia corrigida:", m.get("titulo"))
+
     def dia_jogo_passou(self, m):
         return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
 
@@ -1913,9 +1933,8 @@ class Companion:
                     t_ = m["tocaia"]
                     pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
                     if pl_.get("ok"):
-                        m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto da tocaia",
+                        m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
                                       "raio_m": 40}
-                        m["cond"]["de_onde"] = dict(m["local"])
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:
@@ -5087,6 +5106,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 if self._passo("avaliar_posicao", lambda: avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"],
                                                                                      "ts": time.time()}, self.reserva())):
                     mudou = True
+            self._passo("corrigir_missoes_tocaia", self.corrigir_missoes_tocaia)
             self._passo("pagar_pendentes", self.pagar_pendentes)
             limite = time.time() - 7200
             self.dados["marcados"] = {k: v for k, v in self.dados["marcados"].items() if v.get("visto_em", 0) > limite}

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zq",
+  "titulo": "Ponto da tocaia é sugestão",
+  "itens": [
+   "Missões de tocaia do Earl: o ponto da tocaia é só uma sugestão. Vale abater o animal da missão de onde você achar melhor.",
+   "O ponto não muda mais sozinho na missão do Earl, nem na tocaia comum quando você já está a menos de 300 m dele (antes ele podia mudar na hora do tiro). Longe dele, o app ainda pode melhorar o ponto com o relevo e a visão medidos no jogo.",
+   "A missão de manejo do uapiti que não contou (o ponto mudou bem na hora do tiro) foi corrigida: conta como concluída e o Earl paga."
+  ]
+ },
+ {
   "id": "2026-12-02zp",
   "titulo": "Tocaia lê o alvo e avisa por voz",
   "itens": [

@@ -478,8 +478,6 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if c.get("alvo_id") is not None and str(evento.get("id")) != str(c["alvo_id"]):
         return False
-    if c.get("de_onde") and not dentro(evento.get("origem"), c["de_onde"], c["de_onde"].get("raio_m", 40)):
-        return False                     # missão de tocaia: o tiro tem que sair do ponto de espera
     if c.get("sem_luneta") and evento.get("tem_luneta") is not False:
         return False
     if c.get("semana"):
@@ -1117,7 +1115,7 @@ TITULOS_TOCAIA = {
 
 def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia):
     """Missão de tocaia montada a partir de um alvo lido no jogo (censo do save + animal ao vivo) e do plano da
-    tocaia. Vale só aquele animal (id) e só com o tiro saindo do ponto de espera (até 40 m)."""
+    tocaia. Vale só aquele animal (id), abatido de qualquer lugar: o ponto da tocaia é sugestão (02/12)."""
     pot = int(round((info.get("potencial") or 0) * 100))
     sexo = "macho" if info.get("sexo") == 0 else "fêmea"
     idade = (classe_nome or faixa or "").lower()
@@ -1129,26 +1127,25 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
         cred = base * (2.2 + (info.get("potencial") or 0) * 2 + (0.8 if info.get("lendario") else 0))
         fala = (f"Tem um {nome_esp.lower()} {sexo} {idade}, potencial {pot}%, rondando a {zona_txt} aqui perto. "
                 "Já passou da idade de cruzar: é troféu honesto. Fique no ponto que eu marquei, vento no rosto, e espere ele.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} {idade} (potencial {pot}%) atirando do ponto de espera da tocaia."
+        desc = f"Abata o {nome_esp.lower()} {sexo} {idade} (potencial {pot}%). O ponto da tocaia é a sugestão do Earl."
     elif tipo == "descarte":
         cred = base * 1.6
         fala = (f"No bando da {zona_txt} tem um {nome_esp.lower()} {sexo} {idade} de genética fraca (potencial {pot}%). "
                 "O pior macho do bando sai, os bons ficam. Tocaia marcada, é só esperar.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} de potencial {pot}% (o pior do bando) atirando do ponto de espera da tocaia."
+        desc = f"Abata o {nome_esp.lower()} {sexo} de potencial {pot}% (o pior do bando). O ponto da tocaia é a sugestão do Earl."
     else:
         cred = base * 1.8
         fala = (f"Um {nome_esp.lower()} {sexo} anda pela {zona_txt} e está comendo o lucro da cooperativa. "
                 "Fique de tocaia no ponto marcado e resolva isso.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} {idade} atirando do ponto de espera da tocaia."
+        desc = f"Abata o {nome_esp.lower()} {sexo} {idade}. O ponto da tocaia é a sugestão do Earl."
     m = _base(random.choice(TITULOS_TOCAIA[tipo]), fala, desc, 1, round(cred / 10) * 10)
-    m.update({"tipo": "combo", "cond": {"alvo_id": animal["id"], "de_onde": {"x": pl["espera"]["x"], "y": pl["espera"]["y"],
-                                                                       "z": 0, "raio_m": 40}},
-              "tocaia_earl": tipo, "prazo_dia": dia + 1,
+    # 02/12 (usuário): o ponto da tocaia é SUGESTÃO, não obrigação. Vale abater o animal de qualquer lugar.
+    m.update({"tipo": "combo", "cond": {"alvo_id": animal["id"]}, "tocaia_earl": tipo, "prazo_dia": dia + 1,
               "vendedor": "NPC.Vendor.SportsShooter" if tipo == "trofeu" else "NPC.Vendor.Ranger",
               "tocaia": {"especie": animal["especie"], "zona": {"x": z["x"], "y": z["y"]}},
               "alvo": {"id": animal["id"], "especie": animal["especie"], "sexo": sexo, "idade": idade, "potencial": pot,
                        "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))},
-              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto da tocaia", "raio_m": 40}})
+              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}})
     m["aviso"] = (f"O Earl tem um serviço de tocaia: {nome_esp.lower()} {sexo} {idade}"
                   + (f", potencial {pot}%" if tipo != "predador" else "") + f", na {zona_txt}. Ponto com visão {vis}. "
                   "Veja nos contratos.")
