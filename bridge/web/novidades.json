@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02o",
+  "titulo": "Tela de abate mais leve",
+  "itens": [
+   "O mod lia todos os animais alvejados a cada 4 s (para o card de abate). Agora lê assim só nos minutos depois de um tiro ou com animal ferido por perto; no resto do tempo, a cada 30 s.",
+   "Com a tela de abate aberta (a da bala em 3D), o mod não faz essa leitura e o card confere sua posição 2 vezes por segundo, não 20."
+  ]
+ },
+ {
   "id": "2026-12-02n",
   "titulo": "Cão visível perto de você",
   "itens": [

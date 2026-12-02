@@ -302,8 +302,12 @@ local function sitPasso(DIR, agora)
     -- tela de abate do jogo aberta (popup de recolher, main.lua liga HS3_TELA_ABATE): nenhum card por cima do
     -- painel do jogo. A fila espera; volta quando você sai do lugar (o personagem não anda com a tela aberta)
     if _G.HS3_TELA_ABATE then
+        -- a tela de abate (bala em 3D) é pesada: aqui nada de FindFirstOf (varre o jogo todo) a cada volta.
+        -- Controle guardado e posição conferida 2 vezes por segundo (02/12: estava 20 vezes por segundo)
+        if S.tela and agora - (S.tela.lidoEm or -99) < 0.5 then return end
         local p = nil
-        pcall(function() local l = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation(); p = { x = l.X, y = l.Y } end)
+        if not ok(SETA.pc) then SETA.pc = FindFirstOf("HS3PlayerController") end
+        pcall(function() local l = SETA.pc.Pawn:K2_GetActorLocation(); p = { x = l.X, y = l.Y } end)
         if not S.tela then
             S.tela = { t0 = agora, p = p }
             esconderSit()
@@ -312,6 +316,7 @@ local function sitPasso(DIR, agora)
                 S.atual = nil
             end
         end
+        S.tela.lidoEm = agora
         if p and not S.tela.p then S.tela.p = p end
         local andou = p and S.tela.p and math.sqrt((p.x - S.tela.p.x) ^ 2 + (p.y - S.tela.p.y) ^ 2) > 150
         if andou or agora - S.tela.t0 > 300 then

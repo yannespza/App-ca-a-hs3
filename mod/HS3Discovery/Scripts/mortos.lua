@@ -40,6 +40,23 @@ function M.completar(mortos)
     return mortos
 end
 
+-- quantos animais levaram tiro neste mapa (barato: só o tamanho da lista). O main.lua usa para decidir quando
+-- vale a leitura completa de M.alvejados (02/12: a leitura completa a cada 4 s pesava na tela de abate)
+local chunk = nil
+function M.contar(nivel)
+    local n = 0
+    pcall(function()
+        if not (chunk and chunk:IsValid()) then chunk = FindFirstOf("CreatureShotSaveChunk") end
+        chunk.CreatureShotMap:ForEach(function(k, v)
+            local nome = ""
+            pcall(function() nome = k:get().PrimaryAssetName:ToString() end)
+            if nivel and not nome:find(nivel, 1, true) then return end
+            n = n + #v:get().InnerMap
+        end)
+    end)
+    return n
+end
+
 -- animais que levaram tiro do jogador neste mapa: vivos (feridos) ou mortos. Só leitura, listas pequenas.
 -- nivel = trecho do nome do mapa (ex.: Colorado_BlockOut); mortosIds = ids que o jogo marca como mortos no mapa
 function M.alvejados(nivel, mortosIds)

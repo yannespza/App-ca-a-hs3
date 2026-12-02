@@ -438,6 +438,7 @@ local ticks = 0
 local mortosAssinatura = nil
 local trofeusAntes = nil
 local alvejadosAssinatura = nil
+local alvej = { n = nil, nivel = nil, mudouEm = 0, lidoEm = 0, ferido = false }   -- quando ler os alvejados (02/12)
 
 ------------------------------------------------------------------ eventos: abates
 local function readKill(info)
@@ -1250,15 +1251,26 @@ local function periodic()
             end
         end)
     end
-    -- animais alvejados neste mapa (feridos ou mortos) para o card do app e o card de abate; só regrava quando muda
-    -- (a cada 4 s: o card de abate aparece logo depois que o animal cai)
-    if curto and ticks % 4 == 3 and os.time() > calmoAte then
+    -- animais alvejados neste mapa (feridos ou mortos) para o card do app e o card de abate; só regrava quando muda.
+    -- 02/12: a leitura completa (acertos de cada animal + todos os animais perto) a cada 4 s engasgava a tela de abate.
+    -- Agora: a cada 4 s só conta os animais alvejados (barato); a leitura completa vai a cada 4 s só nos 3 min depois
+    -- de um tiro novo (o card de abate precisa saber quando ele cai) ou com animal ferido por perto (até 10 min);
+    -- fora disso, a cada 30 s. Com a tela de abate aberta, nada.
+    if curto and ticks % 4 == 3 and os.time() > calmoAte and not _G.HS3_TELA_ABATE then
         pcall(function()
             local M = modulo("mortos.lua")
             if not M then return end
+            local agora = os.time()
+            local n = M.contar(curto)
+            if n ~= alvej.n or curto ~= alvej.nivel then alvej.n, alvej.nivel, alvej.mudouEm = n, curto, agora end
+            local recente = agora - alvej.mudouEm
+            if not (recente <= 180 or (alvej.ferido and recente <= 600) or agora - alvej.lidoEm >= 30) then return end
+            alvej.lidoEm = agora
             local ids = {}
             for _, m in ipairs((M.ler())) do ids[m.id] = true end
             local lista, ass = M.alvejados(curto, ids)
+            alvej.ferido = false
+            for _, t in ipairs(lista) do if t.vivo == true then alvej.ferido = true end end
             if ass ~= alvejadosAssinatura then
                 alvejadosAssinatura = ass
                 writeFile(DIR .. "alvejados.json", jsonEncode({ ts = os.time(), mapa = curto, lista = lista }))
