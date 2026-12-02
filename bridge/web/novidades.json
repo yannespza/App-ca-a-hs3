@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zg",
+  "titulo": "Emboscada vai onde o bando está de verdade",
+  "itens": [
+   "Quando o jogo mostra o bando da espécie, a emboscada passa a valer pelo que está acontecendo agora: a zona onde o bando está parado ou a zona para onde ele está andando têm prioridade. Uma zona que pelo horário \"devia\" ter bicho, com o bando visto parado em outro lugar, fica para trás (foi o caso do veado que não veio).",
+   "Na janela, \"Espera no ponto\" diz quando o bando já está na zona.",
+   "A voz do Earl não fica mais sendo reaberta a cada 30 segundos depois de o app atualizar."
+  ]
+ },
+ {
   "id": "2026-12-02zf",
   "titulo": "Correção urgente e trajetória do bando escondida",
   "itens": [

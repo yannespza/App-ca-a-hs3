@@ -1816,6 +1816,8 @@ class Companion:
                     self.voz_fechar_antigo()
                 threading.Thread(target=self.voz_instalar, daemon=True).start()
             return
+        if not vivo and self._voz_pid_vivo():
+            return                    # um HS3Voz já está aberto (de antes de o app reiniciar): ele segue valendo
         if not vivo and time.time() - getattr(self, "_voz_aberto", 0) > 30:
             self._voz_aberto = time.time()
             env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
@@ -1825,6 +1827,24 @@ class Companion:
                 print("voz do Earl: aberta")
             except Exception as e:
                 print("voz do Earl:", e)
+
+    def _voz_pid_vivo(self):
+        """O HS3Voz que gravou o status.json ainda está rodando? (sem mexer nele)"""
+        pid = (carregar_json(os.path.join(self.voz_pasta(), "status.json"), {}) or {}).get("pid")
+        if not isinstance(pid, int) or os.name != "nt":
+            return False
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            h = k.OpenProcess(0x1000, False, pid)
+            if not h:
+                return False
+            codigo = ctypes.c_ulong()
+            ok = k.GetExitCodeProcess(h, ctypes.byref(codigo))
+            k.CloseHandle(h)
+            return bool(ok) and codigo.value == 259          # STILL_ACTIVE
+        except Exception:
+            return False
 
     def voz_fechar_antigo(self):
         """Um HS3Voz aberto por uma versão anterior do app (o app reiniciou ao atualizar): fecha pelo nome."""

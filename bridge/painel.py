@@ -581,6 +581,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     fz = (fixo or {}).get("zona") or zona_escolhida
     if fz:
         livres = [min(alvo, key=lambda z: (z["x"] - fz["x"]) ** 2 + (z["y"] - fz["y"]) ** 2)]
+    bandos = bandos_vistos(c, tag, alvo)
     opcoes = []
     for z in livres:
         viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S       # horas do jogo andando até lá
@@ -588,17 +589,26 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         # 02/12: animal da espécie vindo para a zona agora (visto pelo jogo) vale mais que o horário
         vivo = previsao_viva(c, z, tag)
         atrasado = False
-        if vivo:
+        # 02/12 (o urso/veado que "devia" vir e não veio): o bando visto agora pelo jogo manda mais que o horário
+        ocupada = next((g for g in bandos if _dist(g, z) < 120), None)
+        longe_parado = not ocupada and not vivo and any(_dist(g, z) < 900 and g["zona_perto"] is not z for g in bandos)
+        if ocupada:
+            espera_h = 0.0
+        elif vivo:
             espera_h = max(0.0, vivo["eta_h"] - viagem - 0.25)
             atrasado = vivo["eta_h"] < viagem            # ele chega antes de você: risco de espantar na chegada
         if espera_h is None or viagem + espera_h > 8:
             continue
         aberta = abertura(terr0, z, 80)                    # zona em campo aberto: dá para ver o bando chegar
         nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5 + aberta * 4
-        if vivo and not atrasado:
-            nota += 4                                      # chegada vista agora: espera curta garantida
+        if ocupada:
+            nota += 10                                     # o bando está lá agora (visto pelo jogo)
+        elif vivo and not atrasado:
+            nota += 10                                     # chegada vista agora: espera curta garantida
         elif atrasado:
             nota -= 3
+        elif longe_parado:
+            nota -= 6                                      # o bando está parado em outro lugar: o horário não vale agora
         elif not z.get("horas"):
             nota -= 1.5                                    # só o horário padrão do tipo de zona: menos certeza
         # zona no meio de outras (de outros bandos): o ponto de espera acaba em cima de alguma; prefere zonas mais isoladas
@@ -853,6 +863,28 @@ def previsao_viva(c, z, tag, raio=900):
     return melhor
 
 
+def bandos_vistos(c, tag, zonas_esp):
+    """Animais da espécie que o jogo mostra agora, juntos em bandos (até 150 m um do outro): o meio de cada bando,
+    quantos são e a zona da espécie mais perto dele."""
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return []
+    pts = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
+    grupos = []
+    for a in pts:
+        g = next((g for g in grupos if _dist(g, a) < 150), None)
+        if g:
+            g["n"] += 1
+            g["x"] += (a["x"] - g["x"]) / g["n"]
+            g["y"] += (a["y"] - g["y"]) / g["n"]
+        else:
+            grupos.append({"x": a["x"], "y": a["y"], "n": 1})
+    for g in grupos:
+        g["zona_perto"] = min(zonas_esp, key=lambda z: _dist(z, g), default=None)
+    return grupos
+
+
 def _min_reais(h_jogo):
     m = h_jogo * HORA_JOGO_S / 60
     return "menos de 1 min" if m < 1 else f"~{round(m)} min"
@@ -860,6 +892,12 @@ def _min_reais(h_jogo):
 
 def _texto_previsao(c, z, tag, ja, falta, viagem_h):
     """Quanto você espera no ponto e de onde vem a previsão (para a janela da emboscada)."""
+    try:
+        g = next((g for g in bandos_vistos(c, tag, [z]) if _dist(g, z) < 120), None)
+    except Exception:
+        g = None
+    if g:
+        return f"nenhuma: o bando está lá agora ({g['n']} {'animal' if g['n'] == 1 else 'animais'}); chegue devagar e contra o vento"
     vivo = previsao_viva(c, z, tag)
     if vivo:
         espera = max(0.0, vivo["eta_h"] - viagem_h)
