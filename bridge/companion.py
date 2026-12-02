@@ -132,6 +132,7 @@ CONFIG_PADRAO = {
     "avisos_falados": True,    # 54: avisos falados (cada aparelho escolhe se fala, em Ajustes)
     "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
+    "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
     "voz_earl": False,         # 02/12: conversar com o Earl por voz (segure N no jogo); baixa o HS3Voz na 1ª vez
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
@@ -2633,7 +2634,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada",
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto",
                      "voz_earl"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -4855,6 +4856,13 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.rastrear_animais(self)
                 except Exception as e:
                     print("rastrear animais:", e)
+                try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
+                    if self.cfg.get("tocaia_troca_auto", True) is not False:
+                        txt = painel.vigiar_troca_tocaia(self)
+                        if txt:
+                            self.avisar(txt, titulo="Tocaia mudou de zona", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                except Exception as e:
+                    print("troca da tocaia:", e)
                 try:      # 10 min no ponto e nada do bando: avisa uma vez
                     txt = painel.vigiar_espera_emboscada(self)
                     if txt:
@@ -5147,7 +5155,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
-                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada")},
+                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto")},
                            "voz_earl": self.cfg.get("voz_earl", False) is True,
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 

@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zl",
+  "titulo": "Tocaia segue o bando que o jogo mostra",
+  "itens": [
+   "A tocaia dá preferência às zonas a até 750 m de você, a distância em que o jogo mostra os animais: o app sabe quem está em cada zona e para onde vai, e a caminhada fica curta.",
+   "Uma zona com animal da espécie dentro dela agora conta mais que o horário, mesmo com o bando espalhado por várias zonas vizinhas (antes só valia o meio do bando).",
+   "Com a tocaia em uso: se a zona dela está vazia, ninguém está indo para lá e o jogo mostra o bando parado em outra zona da espécie a até 750 m, o app muda a tocaia para lá sozinho (confere duas vezes, no máximo uma troca a cada 5 min), atualiza a rota e as marcas no mapa do jogo e avisa falando. Dá para desligar em Ajustes › \"Mudar a tocaia sozinha…\".",
+   "Na janela, as espécies com zona a até 750 m aparecem primeiro em \"Dá para fazer agora\"."
+  ]
+ },
+ {
   "id": "2026-12-02zk",
   "titulo": "Emboscada agora é Tocaia: o que dá para fazer já e viagem rápida",
   "itens": [

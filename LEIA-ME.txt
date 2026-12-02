@@ -71,6 +71,12 @@ O que tem em cada aba:
     você em tempo real e aparece também no mapa do jogo (sem viagem rápida). O app avisa
     falando quando o animal se aproxima ou chega à zona, quando o vento vira e se você
     esperar 10 minutos sem o bicho aparecer.
+    A janela abre com "Dá para fazer agora" (sair já e esperar até ~10 min), dando
+    preferência às zonas a até 750 m de você, onde o jogo mostra os animais. Cada espécie
+    tem o botão Viajar (viagem rápida até o agente, acampamento, torre ou barraca mais
+    perto do ponto). Com a tocaia em uso, se o bando for visto parado em outra zona da
+    espécie a até 750 m, o app muda a tocaia para lá sozinho e avisa (dá para desligar
+    em Ajustes).
 - Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
 - Loja: compra de itens do jogo pelo app.
 - Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,

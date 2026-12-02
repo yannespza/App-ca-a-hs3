@@ -582,6 +582,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     if fz:
         livres = [min(alvo, key=lambda z: (z["x"] - fz["x"]) ** 2 + (z["y"] - fz["y"]) ** 2)]
     bandos = bandos_vistos(c, tag, alvo)
+    vivos_esp = _vivos_da(c, tag)
     opcoes = []
     pv = pontos_viagem(c, todas)                                   # 02/12: viagem rápida conta no tempo até a zona
     for z in livres:
@@ -594,8 +595,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         vivo = previsao_viva(c, z, tag)
         atrasado = False
         # 02/12 (o urso/veado que "devia" vir e não veio): o bando visto agora pelo jogo manda mais que o horário
-        ocupada = next((g for g in bandos if _dist(g, z) < 120), None)
+        ocupada = next((g for g in bandos if _dist(g, z) < 120), None) or (na_zona(c, tag, z, vivos=vivos_esp) > 0)
         longe_parado = not ocupada and not vivo and any(_dist(g, z) < 900 and g["zona_perto"] is not z for g in bandos)
+        no_alcance = _dist(pos, z) <= LEITURA_M          # o jogo mostra os animais dela: sabemos o que está acontecendo
         if ocupada:
             espera_h = 0.0
         elif vivo:
@@ -605,8 +607,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             continue
         aberta = abertura(terr0, z, 80)                    # zona em campo aberto: dá para ver o bando chegar
         nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5 + aberta * 4
+        if no_alcance:
+            nota += 6                                      # 02/12 (pedido do usuário): zonas dentro dos 750 m primeiro
         if ocupada:
-            nota += 10                                     # o bando está lá agora (visto pelo jogo)
+            nota += 14                                     # o bando está lá agora (visto pelo jogo)
         elif vivo and not atrasado:
             nota += 10                                     # chegada vista agora: espera curta garantida
         elif atrasado:
@@ -966,6 +970,7 @@ def opcoes_tocaia(c):
     out = []
     for tag, zs in por_esp.items():
         bandos = bandos_vistos(c, tag, zs)
+        vivos_esp = _vivos_da(c, tag)
         melhor = None
         for z in zs:
             viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S
@@ -976,7 +981,7 @@ def opcoes_tocaia(c):
                 vr = None
             if viagem > 1.2:                          # mais de ~18 min reais a pé: fica de fora da lista rápida
                 continue
-            if any(_dist(g, z) < 120 for g in bandos):
+            if any(_dist(g, z) < 120 for g in bandos) or na_zona(c, tag, z, vivos=vivos_esp):
                 fonte, bando_h = "bando na zona agora", 0.0
             else:
                 vivo = previsao_viva(c, z, tag)
@@ -993,7 +998,10 @@ def opcoes_tocaia(c):
             chegada = viagem + 0.25
             espera = max(0.0, bando_h - chegada)      # saindo agora, quanto espera no ponto
             sair_em = max(0.0, espera - dez_min)      # saindo mais tarde, a espera fica em até 10 min
-            nota = (sair_em, chegada + max(0.0, espera - sair_em), 0 if fonte.startswith("bando") else 1)
+            perto = _dist(pos, z) <= LEITURA_M
+            # 02/12: dentro dos 750 m (o jogo mostra os animais) vem antes; bando visto antes do horário
+            nota = (round(sair_em, 1), 0 if perto else 1, 0 if fonte.startswith("bando") else 1,
+                    chegada + max(0.0, espera - sair_em))
             if melhor is None or nota < melhor[0]:
                 melhor = (nota, z, fonte, sair_em, chegada, espera, vr)
         if not melhor:
@@ -1001,13 +1009,32 @@ def opcoes_tocaia(c):
         nota, z, fonte, sair_em, chegada, espera, vr = melhor
         out.append({"especie": tag, "nome": nome_especie(tag), "agora": sair_em <= 0.01, "fonte": fonte,
                     "zona": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")), "zx": z["x"], "zy": z["y"],
+                    "perto": _dist(pos, z) <= LEITURA_M, "dist": round(_dist(pos, z)),
                     "min_ate_bando": round((chegada + max(0.0, espera - sair_em)) * HORA_JOGO_S / 60) if sair_em <= 0.01 else None,
                     "sair": _hora_txt((h + sair_em) % 24) if sair_em > 0.01 else "agora",
                     "sair_h": round((h + sair_em) % 24, 2), "ordem": sair_em + (chegada + espera) / 100,
                     "viagem": ({"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr["z"], "min_reais": vr["min_reais"]}
                                if vr else None)})
-    out.sort(key=lambda o: (not o["agora"], o["ordem"]))
+    out.sort(key=lambda o: (not o["agora"], not o["perto"], o["ordem"]))
     return out
+
+
+LEITURA_M = 750          # o jogo só mostra animais até ~750 m de você
+
+
+def _vivos_da(c, tag):
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return []
+    return [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
+
+
+def na_zona(c, tag, z, raio=120, vivos=None):
+    """02/12: quantos animais da espécie o jogo mostra agora dentro da zona (um a um: o bando se espalha por
+    várias zonas vizinhas e o meio do bando pode cair fora de todas)."""
+    vivos = _vivos_da(c, tag) if vivos is None else vivos
+    return sum(1 for a in vivos if _dist(a, z) < raio)
 
 
 def bandos_vistos(c, tag, zonas_esp):
@@ -1040,7 +1067,8 @@ def _min_reais(h_jogo):
 def _texto_previsao(c, z, tag, ja, falta, viagem_h):
     """Quanto você espera no ponto e de onde vem a previsão (para a janela da tocaia)."""
     try:
-        g = next((g for g in bandos_vistos(c, tag, [z]) if _dist(g, z) < 120), None)
+        n = na_zona(c, tag, z)
+        g = {"n": n} if n else next((g for g in bandos_vistos(c, tag, [z]) if _dist(g, z) < 120), None)
     except Exception:
         g = None
     if g:
@@ -1056,6 +1084,53 @@ def _texto_previsao(c, z, tag, ja, falta, viagem_h):
     fonte = "pelos horários que você já viu" if z.get("horas") else "pelo horário padrão desse tipo de zona: pode variar"
     quanto = "quase nenhuma" if espera * HORA_JOGO_S < 60 else f"até {_min_reais(espera)} reais"
     return f"{quanto} ({fonte})"
+
+
+def vigiar_troca_tocaia(c):
+    """02/12 (pedido do usuário): a tocaia em uso espera numa zona vazia e o jogo mostra o bando da espécie parado em
+    OUTRA zona dela a até 750 m de você: muda a tocaia para lá sozinha. Confirma em duas leituras seguidas (~20 s),
+    no máximo uma troca a cada 5 min. Devolve o texto do aviso ou None."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not isinstance(pos, dict) or not e.get("zona"):
+        return None
+    agora = time.time()
+    if agora - e.get("_troca_olhou", 0) < 10:
+        return None
+    e["_troca_olhou"] = agora
+    tag = e["especie"]
+    vivos = _vivos_da(c, tag)
+    if not vivos or na_zona(c, tag, e["zona"], vivos=vivos) or previsao_viva(c, e["zona"], tag):
+        e.pop("_troca_cand", None)
+        return None
+    if agora - e.get("trocou_em", e.get("criada", 0)) < 300:
+        return None
+    # algum animal da espécie parado numa zona dela a até 750 m? então o planejador escolhe (as mesmas regras da tocaia)
+    if not any(_dist(pos, z) <= LEITURA_M and _dist(z, e["zona"]) >= 50 and na_zona(c, tag, z, vivos=vivos)
+               for z in c.zonas() if _mesma(z.get("especie"), tag)):
+        e.pop("_troca_cand", None)
+        return None
+    pl = emboscada(c, tag)
+    if not pl.get("ok") or _dist(pl["zona"], e["zona"]) < 50 or not na_zona(c, tag, pl["zona"], vivos=vivos):
+        e.pop("_troca_cand", None)
+        return None
+    z = pl["zona"]
+    chave = f"{z['x']:.0f},{z['y']:.0f}"
+    if e.get("_troca_cand") != chave:              # a 1ª leitura só anota; troca se a próxima (~10 s) confirmar
+        e["_troca_cand"] = chave
+        return None
+    e.update(zona=pl["zona"], espera=pl["espera"], sair=pl.get("sair_usar") or pl["sair"], chegada=pl["chegada"],
+             rota=pl["rota"], origem=pl["origem"], vento_para=pl["vento_para"], metros=pl["metros"], passos=pl["passos"],
+             vem_de=pl.get("vem_de"), viagem=(pl.get("viagem_rapida") or {}).get("nome"),
+             criada=agora, trocou_em=agora, calc_em=agora)
+    for k in ("_troca_cand", "no_ponto_desde", "avisou_demora", "avisou_vento"):
+        e.pop(k, None)
+    c.dados["emboscada"] = e
+    c.salvar_pendente = True
+    c._emb_jogo_em = 0                              # as marcas no mapa do jogo mudam já
+    dist = round(_dist(pos, pl["espera"]))
+    return (f"O bando de {pl['especie_nome'].lower()} está na zona de {(pl['zona'].get('tipo_nome') or '').lower()} "
+            f"a {round(_dist(pos, z))} metros de você. Mudei a tocaia para lá: o novo ponto de espera fica a {dist} metros.")
 
 
 def vigiar_espera_emboscada(c):
