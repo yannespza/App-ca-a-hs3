@@ -85,9 +85,13 @@ def arma_na_mao(c):
     item = str(r.get("item") or "").removesuffix("_C")
     if not item:
         return None
-    if not any(str(x.get("item") or "").endswith(":" + item) for x in armas_mochila(c)):
-        return None                               # binóculo, chamador, mão vazia...
-    return item
+    # 02/12 (sonda no jogo): o mod lê HS3InventoryManagerComponent.EquippedInstance (B_GunInstance_<arma>_C → ID_<arma>)
+    nomes = {item, item.removeprefix("ID_"), "ID_" + item.removeprefix("ID_")}
+    for x in armas_mochila(c):
+        it = str(x.get("item") or "").split(":")[-1]
+        if it in nomes:
+            return it
+    return None                                   # binóculo, chamador, mão vazia...
 
 
 def _arma_recente(c):

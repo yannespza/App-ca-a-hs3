@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zy",
+  "titulo": "Arma na mão: agora lida do jeito certo",
+  "itens": [
+   "Teste no jogo (18h38): a barra de itens que o mod procurava fica vazia no HS3. Quem sabe a arma da mão é o inventário do jogador; o mod passou a ler de lá e troca na hora em que você troca de arma (Merkel no slot 1, Winchester no slot 2, conferido).",
+   "Com isso, a ficha do binóculo, o alcance da tocaia e o cartão usam a arma que está na sua mão. Binóculo, chamador ou mão vazia: o app usa a arma do último tiro, como antes.",
+   "Precisa fechar e abrir o jogo uma vez (arquivo do mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-02zx",
   "titulo": "Campanha do Earl e confiança do Earl",
   "itens": [

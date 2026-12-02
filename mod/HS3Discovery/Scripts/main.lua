@@ -1065,68 +1065,41 @@ local function pontoDaMira()
     return r
 end
 
--- 02/12: arma na mão (só leitura). O jogo é feito sobre o Lyra: a barra de itens (QuickBar) tem a lista de itens
--- dos espaços (Slots, lista de objetos direto no componente: não é lista dentro de struct) e o espaço ativo
--- (ActiveSlotIndex). Os nomes certos no HS3 ainda não foram vistos: na 1ª vez da sessão o mod procura as classes
--- e propriedades candidatas, grava o que achou em arma_mao_sonda.json e usa o primeiro caminho que funcionar.
--- Só procura (FindFirstOf) e lê; nada é carregado, chamado nem escrito no jogo.
-local ARMA_CLASSES = { "HS3QuickBarComponent", "LyraQuickBarComponent", "HS3PlayerQuickBarComponent", "HS3InventoryManagerComponent",
-                       "HS3PlayerControllerComponent_QuickBar", "HS3QuickBar" }
-local ARMA_INDICE = { "ActiveSlotIndex", "ActiveSlot", "CurrentSlotIndex", "SelectedSlotIndex", "EquippedSlotIndex", "ActiveIndex" }
-local ARMA_LISTA = { "Slots", "QuickBarSlots", "Items" }
-local armaMao = { caminho = nil, sondado = false, antes = nil }
-local function nomeItem(it)
-    local n = nil
-    pcall(function() if it and it:IsValid() then n = it.ItemDef:GetFName():ToString() end end)
-    return n
+-- 02/12: arma na mão (só leitura). Sonda no jogo (dev\\sonda_arma.lua, 18h38): a barra do Lyra (LyraQuickBarComponent)
+-- fica vazia no HS3; quem sabe é o inventário do jogador: HS3InventoryManagerComponent.EquippedInstance é o objeto
+-- da arma equipada (B_GunInstance_Merkel_Helix_Speedster_C → item ID_Merkel_Helix_Speedster) e troca na hora com a
+-- arma. CurrentSlotIndex é o espaço (0 = arma 1, 4 = arma 2 no layout de 9 espaços). Só lê; grava quando muda.
+local armaMao = { antes = nil }
+local function inventarioJogador()
+    local im = FindFirstOf("HS3InventoryManagerComponent")
+    local okN, fn = pcall(function() return im:GetFullName() end)
+    if valid(im) and okN and not tostring(fn):find("Default__") then return im end
+    local todos = {}
+    pcall(function() todos = FindAllOf("HS3InventoryManagerComponent") or {} end)
+    for _, o in ipairs(todos) do
+        local ok2, f2 = pcall(function() return o:GetFullName() end)
+        if valid(o) and ok2 and not tostring(f2):find("Default__") then return o end
+    end
 end
 local function lerArmaMao()
-    if not armaMao.sondado then
-        armaMao.sondado = true
-        local sonda = {}
-        for _, cl in ipairs(ARMA_CLASSES) do
-            local o = nil
-            pcall(function() o = FindFirstOf(cl) end)
-            local r = { classe = cl, existe = o ~= nil and o:IsValid() }
-            if r.existe then
-                r.props = {}
-                for _, p in ipairs(ARMA_INDICE) do
-                    local okv, v = pcall(function() return o[p] end)
-                    if okv and type(v) == "number" then r.props[p] = v end
-                end
-                for _, p in ipairs(ARMA_LISTA) do
-                    local okv, n = pcall(function() return #o[p] end)
-                    if okv and type(n) == "number" then r.props[p] = "lista de " .. n end
-                end
-                if not armaMao.caminho then
-                    for _, pi in ipairs(ARMA_INDICE) do
-                        for _, pl in ipairs(ARMA_LISTA) do
-                            if type(r.props[pi]) == "number" and r.props[pl] and not armaMao.caminho then
-                                armaMao.caminho = { classe = cl, indice = pi, lista = pl }
-                            end
-                        end
-                    end
-                end
-            end
-            sonda[#sonda + 1] = r
-        end
-        writeFile(DIR .. "arma_mao_sonda.json", jsonEncode({ ts = os.time(), candidatas = sonda, caminho = armaMao.caminho }))
-    end
-    local cm = armaMao.caminho
-    if not cm then return end
-    local item, idx = nil, nil
+    local im = inventarioJogador()
+    if not im then return end
+    local classe, idx = nil, nil
     pcall(function()
-        local o = FindFirstOf(cm.classe)
-        if not (o and o:IsValid()) then return end
-        idx = o[cm.indice]
-        if type(idx) ~= "number" or idx < 0 then return end
-        local lista = o[cm.lista]
-        if idx + 1 <= #lista then item = nomeItem(lista[idx + 1]) end
+        local inst = im.EquippedInstance
+        if valid(inst) then classe = inst:GetClass():GetFName():ToString() end
     end)
+    pcall(function() idx = im.CurrentSlotIndex end)
+    local item = nil
+    if classe then
+        local nome = classe:match("^B_%w-Instance_(.+)_C$") or classe:match("^(.+)_C$") or classe
+        item = "ID_" .. nome
+    end
     local chave = tostring(item) .. "|" .. tostring(idx)
     if chave ~= armaMao.antes then
         armaMao.antes = chave
-        writeFile(DIR .. "arma_mao.json", jsonEncode({ ts = os.time(), item = item, espaco = idx, fonte = cm.classe }))
+        writeFile(DIR .. "arma_mao.json", jsonEncode({ ts = os.time(), item = item, classe = classe,
+                                                       espaco = type(idx) == "number" and idx or nil, fonte = "EquippedInstance" }))
     end
 end
 
