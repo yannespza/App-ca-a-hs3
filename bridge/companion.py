@@ -1425,7 +1425,8 @@ class Companion:
             self.registrar_grupo(chave)
             # conta para "marque N ... diferentes" mesmo se o animal já tinha sido marcado antes (o contrato não repete o mesmo id)
             return avaliar_missoes(d, {"tipo": "marcado", "id": ev.get("id"), "grupo": chave, "especie": ev.get("especie"),
-                                       "pos": ev.get("pos"), "ts": time.time()}, self.reserva())
+                                       "pos": ev.get("pos"), "ts": time.time(), "dia": d.get("dia_jogo"),
+                                       "hora": (self.estado or {}).get("hora")}, self.reserva())
         elif tipo in ("abate", "abate_final"):
             id_ = str(ev.get("id"))
             if any(str(a.get("id")) == id_ for a in d["abates"]):
@@ -1495,6 +1496,9 @@ class Companion:
                 # 02/12 (usuário): o veterano da missão urgente é exceção (troféu): sem multa de defeso nem de "melhor macho"
                 urgente = any(m.get("urgente") and m.get("status") == "ativa"
                               and str((m.get("cond") or {}).get("alvo_id")) == id_ for m in d["missoes"])
+                # 02/12: o rei da campanha do Earl também (serviço autorizado por ele, mesmo se virar defeso no meio)
+                urgente = urgente or any(m.get("campanha_earl") and m.get("status") == "ativa"
+                                         and str((m.get("cond") or {}).get("campanha_alvo")) == id_ for m in d["missoes"])
                 if pop and self.cfg.get("fiscal_manejo", True) and not urgente:
                     inf = censo.infracao(pop, ab, et_c)
                     dfz = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), ab.get("especie"), self.dados.get("dia_jogo", 0))
@@ -1874,9 +1878,10 @@ class Companion:
             return
         maiores = populacao._maiores(pop)
         defeso = (d.get("defeso") or {}).get(self.nivel())
+        reservados = self._alvos_reservados()
         cands = []
         for a in vivos:
-            if not isinstance(a.get("x"), (int, float)) or str(a.get("id")) in abatidos:
+            if not isinstance(a.get("x"), (int, float)) or str(a.get("id")) in abatidos or str(a.get("id")) in reservados:
                 continue
             if (distancia_m(pos, {"x": a["x"], "y": a["y"], "z": pos.get("z", 0)}) or 1e9) > 750:
                 continue
@@ -1942,6 +1947,10 @@ class Companion:
             m = missoes.tocaia_earl(tipo, info, a, pl, nome_especie(esp) or esp, chave, fx,
                                     populacao.classe(info["idade_dias"], esp, maiores.get(esp)), self.dados.get("dia_jogo", 0))
             m["reserva"] = r
+            conf = missoes.confianca_earl(d["missoes"])
+            if conf["mult"] > 1:                       # 02/12: quanto mais o Earl confia, melhor ele paga
+                m["creditos"] = round(m["creditos"] * conf["mult"] / 10) * 10
+                m["bonus_confianca"] = conf["nome"]
             d["missoes"].append(m)
             d["tocaia_earl_ultima"] = agora
             self.salvar_pendente = True
@@ -2047,7 +2056,7 @@ class Companion:
                                     "metros de você. Marquei a tocaia.", titulo="Veterano à vista", icone="trilha")
             return
         maiores = populacao._maiores(pop)
-        feitos = set(str(x) for x in d.get("veteranos_missao") or [])
+        feitos = set(str(x) for x in d.get("veteranos_missao") or []) | self._alvos_reservados(so_campanha=True)
         cands = []
         for a in pop["animais"].values():
             id_ = str(a["id"])
@@ -2089,6 +2098,249 @@ class Companion:
         self.salvar_pendente = True
         self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha")
 
+    # ------------------------------------------------------------ 02/12: campanha do Earl (item 11 da lista)
+    def _alvos_reservados(self, so_campanha=False):
+        """ids que já são alvo de campanha (e, se não só_campanha, de missão urgente) em aberto."""
+        out = set()
+        for m in self.dados.get("missoes") or []:
+            if m.get("status") not in ("oferta", "ativa"):
+                continue
+            c = m.get("cond") or {}
+            if m.get("campanha_earl") and c.get("campanha_alvo") is not None:
+                out.add(str(c["campanha_alvo"]))
+            elif not so_campanha and m.get("urgente") and c.get("alvo_id") is not None:
+                out.add(str(c["alvo_id"]))
+        return out
+
+    def _rei_candidatos(self, pop, abatidos, conf, especie=None):
+        """Machos adultos/maduros (ainda não veteranos: há tempo para as 4 etapas) que valem uma campanha."""
+        d = self.dados
+        maiores = populacao._maiores(pop)
+        defeso = (d.get("defeso") or {}).get(self.nivel())
+        feitos = set(str(x) for x in d.get("campanha_feitos") or []) | self._alvos_reservados() \
+            | set(str(x) for x in d.get("veteranos_missao") or [])
+        esp_zonas = {z.get("especie") for z in self.zonas()}
+        cands = []
+        for a in pop["animais"].values():
+            id_ = str(a["id"])
+            if id_ in abatidos or id_ in feitos or a.get("sexo") != 0:
+                continue
+            if especie and a["especie"] != especie:
+                continue
+            chave, _ = grupo_de(a["especie"])
+            if chave in missoes.PEQUENOS:
+                continue
+            ci = populacao.classe_idx(a["idade_dias"], a["especie"], maiores.get(a["especie"]))
+            if ci not in (3, 4):
+                continue
+            pot = a.get("potencial") or 0
+            top3 = False
+            try:
+                dq = censo.destaque(pop, a["id"], a["especie"])
+                top3 = bool(dq and dq.get("posicao") and dq["posicao"] <= 3)
+            except Exception:
+                pass
+            # Parceiro em diante: só os melhores (lendário, 80%+ ou top 3); antes, 70%+. Top 3 de reserva pequena
+            # pode ser bicho fraco: precisa de 60% no mínimo
+            ok = a.get("lendario") or pot >= (0.8 if conf["nivel"] >= 2 else 0.7) or (top3 and pot >= 0.6)
+            if not ok or censo.defeso_ativo(defeso, a["especie"], d.get("dia_jogo", 0)):
+                continue
+            # a licença não barra a campanha (dura dias: dá tempo de comprar); a etapa da tocaia lembra se faltar
+            nota = (2 if a.get("lendario") else 0) + (1 if top3 else 0) + pot + (a.get("chifre") or 0) * 0.3 \
+                + (0.5 if a["especie"] in esp_zonas else 0)
+            cands.append((nota, a, ci))
+        cands.sort(key=lambda t: -t[0])
+        return cands
+
+    def _zona_do_rei(self, m, pop, abatidos):
+        """Zona da tocaia da campanha: a zona da espécie mais perto de onde ele foi visto no estudo (a que mais se
+        repete); sem estudo, a mais perto de onde ele está ou foi visto. Devolve (zona, horas_vistas)."""
+        esp = (m.get("alvo") or {}).get("especie")
+        zs = [z for z in self.zonas() if z.get("especie") == esp]
+        if not zs:
+            return None, []
+        votos, horas = {}, []
+        for v in m.get("estudo_vistos") or []:
+            p = v.get("pos")
+            if isinstance(p, dict) and isinstance(p.get("x"), (int, float)):
+                z = min(zs, key=lambda z: math.hypot(z["x"] - p["x"], z["y"] - p["y"]))
+                if math.hypot(z["x"] - p["x"], z["y"] - p["y"]) / 100 <= 400:
+                    k = (z["x"], z["y"])
+                    votos[k] = votos.get(k, 0) + 1
+                    if isinstance(v.get("hora"), (int, float)):
+                        horas.append(int(v["hora"]))
+        if votos:
+            k = max(votos, key=votos.get)
+            return next(z for z in zs if (z["x"], z["y"]) == k), sorted(set(horas))
+        info = pop["animais"].get(int(m["alvo"]["id"])) if pop and str(m["alvo"]["id"]).isdigit() else None
+        try:
+            pos = self._onde_esta(pop, info, abatidos)[0] if info else None
+        except Exception as e:
+            print("onde está o rei:", e)
+            pos = None
+        if not pos:
+            return None, []
+        return min(zs, key=lambda z: math.hypot(z["x"] - pos["x"], z["y"] - pos["y"])), []
+
+    def campanha_earl(self):
+        """Uma campanha por reserva (precisa da confiança do Earl: 3 serviços de tocaia). Vigia as falhas:
+        - o rei some do censo (morreu, o jogo trocou o bando): depois de 5 min sumido, troca pelo sucessor da mesma
+          espécie (recomeça no rastro, +10%); sem sucessor, fecha pagando o que já foi feito, sem perder confiança;
+        - o rei fica veterano no meio: pula o estudo e vai direto para a tocaia (e a missão urgente não duplica);
+        - abatido antes da hora: conta e pula para o troféu (missoes.conta_campanha);
+        - não empalhou em 2 dias do jogo depois do abate: fecha sem o troféu (paga sem a taxidermia);
+        - perto de você (até 750 m) no rastro ou no estudo: avisa por voz, no máximo a cada 10 min;
+        - entrou na tocaia: marca a zona que ele frequenta (aprendida no estudo) e os horários em que foi visto."""
+        d, agora = self.dados, time.time()
+        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
+            return
+        if agora - getattr(self, "_camp_olhou", 0) < 60:
+            return
+        self._camp_olhou = agora
+        pop, r = self.pop_aqui(), self.reserva()
+        if not pop:
+            return
+        abatidos = {str(a.get("id")) for a in d.get("abates") or []}
+        conf = missoes.confianca_earl(d["missoes"])
+        dia = d.get("dia_jogo", 0)
+        maiores = populacao._maiores(pop)
+        aberta = None
+        for m in d["missoes"]:
+            if not m.get("campanha_earl") or m.get("reserva") != r or m["status"] not in ("oferta", "ativa"):
+                continue
+            aberta = m
+            alvo = str(m["alvo"]["id"])
+            nome = (nome_especie(m["alvo"]["especie"]) or "animal").lower()
+            et = m.get("etapas") or []
+            et_nome = et[m.get("etapa", 0)]["nome"] if et else ""
+            # oferta: o rei já não está disponível (abatido fora da campanha ou sumiu) → o Earl retira a oferta
+            if m["status"] == "oferta":
+                if alvo in abatidos or (alvo.isdigit() and int(alvo) not in pop["animais"]):
+                    m["status"], m["expirou"], m["motivo_fim"] = "recusada", True, "o alvo não está mais disponível"
+                    self.salvar_pendente = True
+                    aberta = None
+                continue
+            vivo_censo = alvo.isdigit() and int(alvo) in pop["animais"]
+            # 1) sumiu do censo antes de ser abatido
+            if not vivo_censo and alvo not in abatidos and et_nome != "Troféu":
+                if not m.get("sumiu_desde"):
+                    m["sumiu_desde"] = agora
+                    continue
+                if agora - m["sumiu_desde"] < 300:
+                    continue
+                d.setdefault("campanha_feitos", []).append(m["alvo"]["id"])
+                cs = self._rei_candidatos(pop, abatidos, conf, especie=m["alvo"]["especie"])
+                if cs and m.get("sucessores", 0) < 2:
+                    _, a, ci = cs[0]
+                    preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
+                    novo = missoes.campanha_earl(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0],
+                                                 populacao.CLASSES[ci], dia, preco if isinstance(preco, (int, float)) and preco > 0 else None,
+                                                 conf["mult"] * 1.1, sucessor_de=alvo)
+                    for k in ("cond", "etapas", "etapa", "alvo", "fala", "descricao", "meta", "creditos", "estudo_vistos"):
+                        m[k] = novo[k]
+                    m.update({"progresso": 0, "contados": [], "etapa_desde": agora, "sucessores": m.get("sucessores", 0) + 1})
+                    for k in ("sumiu_desde", "tocaia", "local", "pulou", "veterano"):
+                        m.pop(k, None)
+                    self.avisar(f"O {nome} da campanha sumiu da reserva. O Earl achou outro: {novo['alvo']['sexo']}, "
+                                f"potencial {novo['alvo']['potencial']}%. A campanha recomeça do rastro.",
+                                titulo="Campanha: novo alvo", sub=nome_especie(a["especie"]), icone="trilha")
+                else:
+                    feitas = m.get("etapa", 0)
+                    m["parcial"] = True
+                    m["creditos"] = round((m.get("creditos") or 0) * 0.25 * feitas / 10) * 10
+                    m["reputacao"] = 20 * feitas
+                    m["motivo_fim"] = f"o {nome} sumiu da reserva (o Earl pagou as etapas feitas)"
+                    if feitas:
+                        m["status"], m["concluida_em"] = "concluida", agora
+                    else:
+                        m["status"], m["expirou"] = "abandonada", True
+                    self.avisar(f"O {nome} da campanha sumiu da reserva. "
+                                + (f"O Earl pagou as {feitas} etapas feitas, sem perder a confiança." if feitas else "Sem culpa sua: a campanha foi cancelada."),
+                                titulo="Campanha encerrada", icone="trilha")
+                self.salvar_pendente = True
+                continue
+            m.pop("sumiu_desde", None)
+            info = pop["animais"].get(int(alvo)) if vivo_censo else None
+            # 2) ficou veterano: pode morrer de velhice → vai direto para a tocaia
+            if info and not m.get("veterano") and populacao.classe_idx(info["idade_dias"], info["especie"], maiores.get(info["especie"])) == 5:
+                m["veterano"] = True
+                d.setdefault("veteranos_missao", []).append(info["id"])
+                idx = next((k for k, e in enumerate(et) if e["cond"].get("alvo_id")), None)
+                if idx is not None and m.get("etapa", 0) < idx:
+                    missoes.ir_para_etapa(m, idx)
+                    m.pop("tocaia", None)
+                self.avisar(f"O {nome} da campanha ficou veterano e pode morrer de velhice. O Earl mandou pular o estudo: "
+                            "agora é a tocaia.", titulo="Campanha: urgente", sub=nome_especie(info["especie"]), icone="trilha")
+                self.salvar_pendente = True
+            et_nome = et[m.get("etapa", 0)]["nome"] if et else ""
+            # 3) troféu: 2 dias do jogo sem empalhar → fecha sem o troféu
+            if et_nome == "Troféu":
+                m.setdefault("trofeu_desde_dia", dia)
+                if dia - m["trofeu_desde_dia"] >= 2:
+                    m["sem_trofeu"] = True
+                    m["creditos"] = max(0, (m.get("creditos") or 0) - int(m.get("taxidermia_paga") or 0))
+                    m["status"], m["concluida_em"] = "concluida", agora
+                    m["motivo_fim"] = "fechada sem o troféu (não empalhou em 2 dias do jogo)"
+                    d.setdefault("campanha_feitos", []).append(m["alvo"]["id"])
+                    self.avisar(f"Campanha do {nome} fechada sem o troféu: passaram 2 dias sem empalhar. O Earl pagou o abate.",
+                                titulo="Campanha encerrada", icone="trilha")
+                    self.salvar_pendente = True
+                continue
+            # 4) tocaia: lembra da licença (uma vez) e marca a zona que ele frequenta
+            if et_nome == "Tocaia" and not m.get("aviso_licenca"):
+                lic = painel.licenca_ficha(self, m["alvo"]["especie"]) or {}
+                if lic and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0):
+                    m["aviso_licenca"] = agora
+                    self.avisar(f"Antes da tocaia do {nome}: você está sem licença dessa espécie. Compre no agente para não levar multa.",
+                                titulo="Campanha: licença", sub=nome_especie(m["alvo"]["especie"]), icone="trilha")
+            if et_nome == "Tocaia" and not m.get("tocaia"):
+                z, horas = self._zona_do_rei(m, pop, abatidos)
+                if z:
+                    pl = painel.emboscada(self, m["alvo"]["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
+                    if pl.get("ok") and pl.get("medindo"):
+                        self._camp_olhou = agora - 45
+                        continue
+                    if pl.get("ok"):
+                        m["tocaia"] = {"especie": m["alvo"]["especie"], "zona": {"x": z["x"], "y": z["y"]}}
+                        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": 40}
+                        m["horas_vistas"] = horas
+                        if not getattr(self, "emboscada_ativa", None):
+                            self.usar_tocaia(m["alvo"]["especie"], m["tocaia"]["zona"], missao=m["id"])
+                        hs = ", ".join(f"{h}h" for h in horas)
+                        self.avisar(f"Estudo do {nome} feito: ele frequenta a zona de {(z.get('tipo_nome') or 'necessidade').lower()}"
+                                    + (f" (visto às {hs})" if hs else "") + ". O Earl marcou a tocaia.",
+                                    titulo="Campanha: tocaia", sub=nome_especie(m["alvo"]["especie"]), icone="trilha")
+                        self.salvar_pendente = True
+            # 5) rastro/estudo: o rei está perto de você
+            if et_nome in ("Rastro", "Estudo") and agora - m.get("aviso_perto", 0) > 600:
+                pos = (self.estado or {}).get("pos")
+                try:
+                    vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                except Exception:
+                    vivos = []
+                a = next((x for x in vivos if str(x.get("id")) == alvo and isinstance(x.get("x"), (int, float))), None)
+                if a and isinstance(pos, dict):
+                    dm = math.hypot(a["x"] - pos["x"], a["y"] - pos["y"]) / 100
+                    if dm <= 750:
+                        m["aviso_perto"] = agora
+                        lado = painel._rumo_nome(painel._rumo_bussola(pos, a))
+                        self.avisar(f"O {nome} da campanha está a {round(dm / 10) * 10} metros, para o {lado}. Marque ele no binóculo.",
+                                    titulo=f"Campanha: {et_nome.lower()}", sub=nome_especie(m["alvo"]["especie"]), icone="trilha")
+        if aberta or not conf["campanha"] or agora - d.get("campanha_ultima", 0) < 1800:
+            return
+        cs = self._rei_candidatos(pop, abatidos, conf)
+        if not cs:
+            return
+        _, a, ci = cs[0]
+        preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
+        m = missoes.campanha_earl(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], populacao.CLASSES[ci],
+                                  dia, preco if isinstance(preco, (int, float)) and preco > 0 else None, conf["mult"])
+        m["reserva"] = r
+        d["missoes"].append(m)
+        d["campanha_ultima"] = agora
+        self.salvar_pendente = True
+        self.avisar(m["aviso"], titulo="Campanha do Earl", sub=nome_especie(a["especie"]), icone="trilha")
+
     def dia_jogo_passou(self, m):
         return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
 
@@ -2128,6 +2380,8 @@ class Companion:
                     self._pino(m["local"], m["titulo"], m["id"])
             elif acao == "recusar" and m["status"] == "oferta":
                 m["status"] = "recusada"
+                if m.get("campanha_earl"):        # o Earl não insiste no mesmo animal
+                    self.dados.setdefault("campanha_feitos", []).append((m.get("alvo") or {}).get("id"))
             elif acao == "abandonar" and m["status"] == "ativa":
                 # rescisão: perde metade da reputação do contrato no agente, multa de 10% do valor
                 # e o Earl não oferece contratos desse agente até o próximo dia do jogo
@@ -2141,6 +2395,8 @@ class Companion:
                 self.enviar_comando(linhas)
                 m["status"] = "abandonada"
                 m["penalidade"] = {"reputacao": perda, "multa": multa if cred >= multa else 0, "agente": agente}
+                if m.get("campanha_earl"):
+                    self.dados.setdefault("campanha_feitos", []).append((m.get("alvo") or {}).get("id"))
                 self.dados.setdefault("espera_agente", {})[agente] = self.dados.get("dia_jogo", 0) + 1
                 if (self.dados.get("pino_app") or {}).get("missao") == id_:
                     self.remover_pino()
@@ -5318,6 +5574,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.missao_veterano_urgente()
                 except Exception as e:
                     print("missão urgente do veterano:", e)
+                try:      # 02/12: campanha do Earl (rastro → estudo → tocaia → troféu), com as falhas previstas
+                    self.campanha_earl()
+                except Exception as e:
+                    print("campanha do Earl:", e)
                 try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)
@@ -5602,6 +5862,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),
                 "ofertas": [m for m in lista if m["status"] == "oferta"],
                 "ativas": [m for m in lista if m["status"] == "ativa"],
+                "confianca_earl": missoes.confianca_earl(self.dados["missoes"]),
                 "contratos_jogo": self.contratos_jogo(),
                 # concluído fica à vista só até o pagamento confirmar (+5 s para você ver o "pago"); depois só no histórico
                 "finalizadas": [m for m in lista if m["status"] == "concluida" or (m["status"] == "paga"

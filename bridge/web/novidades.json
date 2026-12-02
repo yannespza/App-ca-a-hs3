@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zx",
+  "titulo": "Campanha do Earl e confiança do Earl",
+  "itens": [
+   "Confiança do Earl: cada missão de tocaia cumprida vale 1 ponto (campanha vale 3; abandonar tira 1). Com 3 pontos ele libera as campanhas; com 6 (Parceiro) paga +15% nas tocaias e só manda os melhores bichos; com 10 (Sócio) paga +30%. Aparece no topo da janela da Tocaia.",
+   "Campanha: um animal só, lido no censo do jogo (macho adulto ou maduro, potencial alto), em 4 etapas: Rastro (marcar ele no binóculo), Estudo (marcar de novo em 2 horários, 3 h de jogo entre cada vez), Tocaia (abater; o Earl marca a zona que ele frequenta) e Troféu (empalhar; o Earl paga a taxidermia). Paga tudo no fim. Tiro limpo (1 tiro, órgão vital) paga +15%.",
+   "Falhas previstas: se o bicho sumir do censo por mais de 5 min, o Earl troca pelo sucessor da mesma espécie; sem sucessor, paga as etapas feitas sem tirar confiança. Se ele ficar veterano, pula o estudo. Se você abater antes da hora, conta e vai para o troféu. Se não empalhar em 2 dias do jogo, fecha sem o troféu. O bicho da campanha não leva multa do fiscal (nem se virar defeso) e não vira missão urgente duplicada.",
+   "Avisos por voz: quando o bicho da campanha está a até 750 m no rastro ou no estudo (no máximo a cada 10 min), quando o estudo acaba e a tocaia é marcada, e se faltar a licença.",
+   "Não precisa reinstalar o app do celular. Não precisa fechar o jogo por causa desta parte."
+  ]
+ },
+ {
   "id": "2026-12-02zw",
   "titulo": "Missões na janela da Tocaia, cartão do alvo no jogo e cães pelo rosto",
   "itens": [

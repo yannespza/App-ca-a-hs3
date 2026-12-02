@@ -360,9 +360,11 @@ async function abrirEmboscada() {
 // 02/12: missões de tocaia do Earl dentro da janela da Tocaia (aceitar e ver o plano sem ir aos contratos)
 function missoesTocaiaHtml() {
   const d = ultimoEstado || {};
-  const l = [...(d.ativas || []), ...(d.ofertas || [])].filter(m => m.tocaia_earl);
-  if (!l.length) return "";
-  return `<h4 class="toc-tit">Missões do Earl</h4><div class="toc-missoes">${l.map(m => {
+  const l = [...(d.ativas || []), ...(d.ofertas || [])].filter(m => m.tocaia_earl || m.campanha_earl);
+  const cf = d.confianca_earl;
+  const conf = cf ? `<p class="item-sub toc-conf">Confiança do Earl: <b>${esc(cf.nome)}</b> (${cf.pontos} ${cf.pontos === 1 ? "ponto" : "pontos"})${cf.proximo ? ` · faltam ${cf.falta} para ${esc(cf.proximo)}` : ""}${cf.mult > 1 ? ` · paga +${Math.round((cf.mult - 1) * 100)}%` : ""}${cf.campanha ? "" : " · campanhas liberam com 3 pontos"}</p>` : "";
+  if (!l.length) return conf ? `<h4 class="toc-tit">Missões do Earl</h4>${conf}` : "";
+  return `<h4 class="toc-tit">Missões do Earl</h4>${conf}<div class="toc-missoes">${l.map(m => {
     const t = m.tocaia;
     const ver = t ? `<button class="btn-papel" onclick="planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
     const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;

@@ -387,6 +387,133 @@ def t_aprende_zona(c, mod, painel, **_):
     c.dados["zona_presenca"] = {}
 
 
+# ------------------------------------------------------------------ 02/12: campanha do Earl
+def _rei(id_=500, idade=300, pot=0.82, sexo=0, esp=ESP):
+    return {"id": id_, "especie": esp, "sexo": sexo, "idade_dias": idade, "potencial": pot, "lendario": False, "chifre": 0.5,
+            "bando": 7}
+
+
+def _pop(*animais):
+    base = [_rei(900 + k, idade=100 + k * 10, pot=0.3) for k in range(20)]     # bando de referência das idades
+    return {"animais": {a["id"]: a for a in list(animais) + base}}
+
+
+def _servicos(n):
+    return [{"id": f"s{k}", "tocaia_earl": "trofeu", "status": "paga", "tipo": "combo", "cond": {}, "criada": 0} for k in range(n)]
+
+
+def _marca(c, id_, dia, hora, pos=None):
+    import companion
+    companion.avaliar_missoes(c.dados, {"tipo": "marcado", "id": id_, "especie": ESP, "grupo": "cervo", "dia": dia, "hora": hora,
+                                        "pos": pos or Z_BEBER, "ts": time.time() + 5}, c.reserva())
+
+
+@regra("Campanha: confiança do Earl libera a campanha (3 serviços) e paga mais a partir de Parceiro")
+def t_campanha_confianca(c, mod, painel, **_):
+    import missoes
+    assert missoes.confianca_earl(_servicos(2))["campanha"] is False
+    cf = missoes.confianca_earl(_servicos(3))
+    assert cf["campanha"] and cf["nome"] == "De confiança" and cf["mult"] == 1.0, cf
+    assert missoes.confianca_earl(_servicos(6))["mult"] > 1
+    ab = _servicos(3) + [{"tocaia_earl": "trofeu", "status": "abandonada", "penalidade": {"reputacao": 3}}]
+    assert missoes.confianca_earl(ab)["pontos"] == 2, "abandonar não tirou ponto"
+    cenario(c, mod, animais=[])
+    c.populacao = {NIVEL: _pop(_rei())}
+    c.dados["missoes"] = _servicos(2)
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert not any(m.get("campanha_earl") for m in c.dados["missoes"]), "ofereceu campanha sem confiança"
+    c.dados["missoes"] = _servicos(3)
+    c.dados["campanha_ultima"] = 0
+    c._camp_olhou = 0
+    c.campanha_earl()
+    camp = [m for m in c.dados["missoes"] if m.get("campanha_earl")]
+    assert len(camp) == 1 and camp[0]["alvo"]["id"] == 500, camp
+
+
+@regra("Campanha: rastro → estudo (horários 3 h separados) → tocaia → troféu; paga no fim")
+def t_campanha_fluxo(c, mod, painel, **_):
+    import companion
+    import missoes
+    cenario(c, mod, animais=[])
+    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4, preco_taxidermia=800)
+    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
+    c.dados["missoes"] = [m]
+    _marca(c, 499, 4, 8.0)
+    assert m["etapa"] == 0, "outro animal contou no rastro"
+    _marca(c, 500, 4, 8.0)
+    assert m["etapas"][m["etapa"]]["nome"] == "Estudo", m["etapa"]
+    _marca(c, 500, 4, 9.5)
+    assert m["progresso"] == 0, "valeu marcar de novo 1,5 h depois"
+    _marca(c, 500, 4, 11.2)
+    _marca(c, 500, 4, 12.0)
+    assert m["progresso"] == 1, f"estudo: {m['progresso']}"
+    _marca(c, 500, 5, 6.0)
+    assert m["etapas"][m["etapa"]]["nome"] == "Tocaia", m["etapa"]
+    cred = m["creditos"]
+    companion.avaliar_missoes(c.dados, {"tipo": "abate_confirmado", "id": 500, "tiros": 1, "orgaos": ["heart"], "dia_jogo": 5,
+                                        "ts": time.time() + 10}, c.reserva())
+    assert m["etapas"][m["etapa"]]["nome"] == "Troféu" and m.get("tiro_limpo") and m["creditos"] > cred, m
+    companion.avaliar_missoes(c.dados, {"tipo": "empalhado", "id": "t9", "ts": time.time() + 20}, c.reserva())
+    assert m["status"] == "concluida", m["status"]
+
+
+@regra("Campanha: abatido antes do estudo conta e pula para o troféu (sem perder a missão)")
+def t_campanha_abate_cedo(c, mod, painel, **_):
+    import companion
+    import missoes
+    cenario(c, mod, animais=[])
+    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4)
+    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
+    c.dados["missoes"] = [m]
+    companion.avaliar_missoes(c.dados, {"tipo": "abate_confirmado", "id": 500, "tiros": 2, "ts": time.time() + 5}, c.reserva())
+    assert m["etapas"][m["etapa"]]["nome"] == "Troféu", m["etapa"]
+    assert m.get("pulou") == ["Rastro", "Estudo"] and not m.get("tiro_limpo"), m.get("pulou")
+
+
+@regra("Campanha: o rei some → sucessor da espécie (recomeça); sem sucessor paga o feito; veterano pula o estudo; sem empalhar fecha sem troféu")
+def t_campanha_falhas(c, mod, painel, **_):
+    import missoes
+    cenario(c, mod, animais=[])
+    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4, preco_taxidermia=800)
+    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
+    missoes.ir_para_etapa(m, 1)
+    c.dados.update({"missoes": _servicos(3) + [m], "dia_jogo": 4, "campanha_feitos": [], "veteranos_missao": []})
+    c.populacao = {NIVEL: _pop(_rei(501, idade=290, pot=0.78))}       # o 500 sumiu; 501 é o sucessor
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert m.get("sumiu_desde") and m["alvo"]["id"] == 500, "trocou na primeira leitura (censo pode piscar)"
+    m["sumiu_desde"] -= 400
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert m["alvo"]["id"] == 501 and m["etapa"] == 0 and m.get("sucessores") == 1 and m["status"] == "ativa", m
+    # sem sucessor: fecha pagando 25% por etapa feita, sem tirar confiança
+    missoes.ir_para_etapa(m, 2)
+    c.populacao = {NIVEL: _pop()}
+    m["sumiu_desde"] = time.time() - 400
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert m["status"] == "concluida" and m.get("parcial") and m["creditos"] > 0, (m["status"], m.get("creditos"))
+    # veterano no meio: vai direto para a tocaia
+    v = missoes.campanha_earl(_rei(502), "Veado", "cervo", "Adulto maduro", 4)
+    v.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
+    c.dados["missoes"] = _servicos(3) + [v]
+    c.populacao = {NIVEL: _pop(_rei(502, idade=5000))}
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert v.get("veterano") and v["etapas"][v["etapa"]]["nome"] == "Tocaia", (v.get("veterano"), v["etapa"])
+    assert 502 in c.dados["veteranos_missao"], "a missão urgente ia duplicar o mesmo animal"
+    # troféu: 2 dias sem empalhar
+    missoes.ir_para_etapa(v, 3)
+    c._camp_olhou = 0
+    c.campanha_earl()
+    c.dados["dia_jogo"] = 6
+    cred = v["creditos"]
+    c._camp_olhou = 0
+    c.campanha_earl()
+    assert v["status"] == "concluida" and v.get("sem_trofeu") and v["creditos"] <= cred, v
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

@@ -676,9 +676,27 @@ function distancia(a, b) { if (!a || !b) return null; return Math.hypot(a.x - b.
 function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>+${fmt(m.reputacao)} rep.${m.agente_nome ? ` · ${esc(m.agente_nome)}` : ""}</small>`; }
 
 // 02/12: missão de tocaia do Earl: o alvo lido no jogo (censo do save)
+// 02/12: campanha do Earl: a cadeia de etapas (feita ✔, atual ▶, por vir) e o que aconteceu no caminho
+function etapasCampanha(m) {
+  const et = m.etapas || [], i = m.etapa || 0, pulou = m.pulou || [];
+  const fim = m.status === "concluida" || m.status === "paga";
+  const passos = et.map((e, k) => {
+    const st = pulou.includes(e.nome) ? "pulou" : (fim || k < i) ? "feita" : k === i ? "atual" : "";
+    const prog = k === i && !fim && e.meta > 1 ? ` ${m.progresso || 0}/${e.meta}` : "";
+    return `<span class="camp-passo ${st}">${st === "feita" ? "✔ " : st === "atual" ? "▶ " : st === "pulou" ? "↷ " : ""}${esc(e.nome)}${prog}</span>`;
+  }).join("");
+  const notas = [m.veterano ? "ficou veterano: estudo pulado" : "", m.sucessores ? "o primeiro alvo sumiu; este é o sucessor" : "",
+    m.tiro_limpo ? "tiro limpo: +15%" : "", (m.horas_vistas || []).length ? `visto às ${m.horas_vistas.map(h => h + "h").join(", ")}` : "",
+    m.sem_trofeu ? "fechada sem o troféu" : "", m.parcial ? "paga em parte (o alvo sumiu)" : ""].filter(Boolean);
+  return `<div class="camp-etapas">${passos}</div>${notas.length ? `<div class="of-meta camp-notas">${esc(notas.join(" · "))}</div>` : ""}`;
+}
 function alvoTocaia(m) {
   const a = m.alvo;
   if (!a) return "";
+  if (m.campanha_earl) {
+    const partes = [a.sexo, a.idade, a.potencial != null ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
+    return etapasCampanha(m) + `<div class="of-meta toc-alvo">🎯 Alvo da campanha: ${esc(partes.join(" · "))}${m.tocaia ? " · o ponto da tocaia é sugestão" : ""}</div>`;
+  }
   const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
   return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da tocaia é sugestão: atire de onde for melhor</div>`;

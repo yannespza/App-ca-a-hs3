@@ -643,3 +643,12 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-missao.urgente { border-color: #9a2a1a; }
 .toc-missao b { font: 700 15px var(--cond); }
 .toc-missao-acoes { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; align-items: center; }
+
+/* 02/12: campanha do Earl (etapas) */
+.camp-etapas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.camp-passo { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linha, #cfc099); opacity: .65; }
+.camp-passo.feita { opacity: 1; border-color: var(--musgo, #657e44); color: var(--musgo, #657e44); }
+.camp-passo.atual { opacity: 1; border-color: var(--blaze, #cb4f0b); color: var(--blaze, #cb4f0b); font-weight: 600; }
+.camp-passo.pulou { opacity: .8; text-decoration: line-through; }
+.camp-notas { font-size: 12px; }
+.toc-conf { margin: 0 0 6px; }

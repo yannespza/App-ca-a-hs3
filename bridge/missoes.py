@@ -387,6 +387,8 @@ def conta(m, evento, dentro, arma_tipo_de):
     """True se o evento conta para o contrato `combo` m."""
     c = m.get("cond") or {}
     tipo = evento.get("tipo")
+    if c.get("campanha_alvo") is not None:     # 02/12: campanha do Earl (etapas próprias)
+        return conta_campanha(m, evento)
     if c.get("carcaca") is not None:
         return tipo in ("abate_confirmado", "carcaca_recolhida") and str(evento.get("id")) == str(c["carcaca"])
     if c.get("sem_abate"):
@@ -1186,3 +1188,149 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
     m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
                   "Abata e empalhe. Veja nos contratos.")
     return m
+
+
+# ------------------------------------------------------------------ 02/12: campanha do Earl e confiança
+# Confiança do Earl: serviços de tocaia cumpridos (campanha vale 3). Abandonar um serviço dele tira 1.
+CONFIANCA_EARL = [(0, "Novato", 1.0), (3, "De confiança", 1.0), (6, "Parceiro", 1.15), (10, "Sócio do Earl", 1.3)]
+
+
+def confianca_earl(lista):
+    pts = 0
+    for m in lista or []:
+        if not (m.get("tocaia_earl") or m.get("campanha_earl")):
+            continue
+        if m.get("status") in ("concluida", "paga"):
+            pts += 3 if m.get("campanha_earl") and not m.get("parcial") else 1
+        elif m.get("status") == "abandonada" and m.get("penalidade"):
+            pts -= 1
+    pts = max(0, pts)
+    i = max(k for k, (lim, _, _) in enumerate(CONFIANCA_EARL) if pts >= lim)
+    prox = CONFIANCA_EARL[i + 1] if i + 1 < len(CONFIANCA_EARL) else None
+    return {"pontos": pts, "nivel": i, "nome": CONFIANCA_EARL[i][1], "mult": CONFIANCA_EARL[i][2],
+            "proximo": prox[1] if prox else None, "falta": (prox[0] - pts) if prox else 0,
+            "campanha": i >= 1}
+
+
+TITULOS_CAMPANHA = ["O velho rei do vale", "O dono da encosta", "A lenda do capão", "O senhor do brejo", "O fantasma da mata"]
+
+
+def _etapas_campanha(id_, nome, sexo, desc_alvo):
+    return [
+        {"nome": "Rastro", "cond": {"campanha_alvo": id_, "marcar_alvo": True}, "meta": 1,
+         "descricao": f"Etapa 1 de 4 · rastro: ache o {nome} {sexo} ({desc_alvo}) e marque ele no binóculo."},
+        {"nome": "Estudo", "cond": {"campanha_alvo": id_, "estudo": 3}, "meta": 2,
+         "descricao": f"Etapa 2 de 4 · estudo: marque o {nome} de novo em 2 horários diferentes (3 h de jogo entre "
+                      "cada vez). É assim que o Earl descobre a rotina dele."},
+        {"nome": "Tocaia", "cond": {"campanha_alvo": id_, "alvo_id": id_}, "meta": 1,
+         "descricao": f"Etapa 3 de 4 · tocaia: abata o {nome}. O ponto da tocaia é sugestão; tiro limpo (1 tiro, órgão vital) paga mais."},
+        {"nome": "Troféu", "cond": {"campanha_alvo": id_, "taxidermia_campanha": True}, "meta": 1,
+         "descricao": f"Etapa 4 de 4 · troféu: leve o {nome} para empalhar (o Earl paga a taxidermia). "
+                      "Se não empalhar em 2 dias do jogo, a campanha fecha sem o troféu."},
+    ]
+
+
+def campanha_earl(info, nome_esp, grupo, classe_nome, dia, preco_taxidermia=None, mult=1.0, sucessor_de=None):
+    """02/12 (lista de melhorias, item 11): campanha em 4 etapas atrás de UM animal (id) lido no censo do save:
+    rastro (marcar) → estudo (marcar de novo em horários diferentes) → tocaia (abater) → troféu (empalhar).
+    Paga no fim. Falhas previstas no app (companion.campanha_earl): o rei some (sucessor ou pagamento parcial),
+    vira veterano (pula o estudo), é abatido antes da hora (pula para o troféu), não é empalhado (fecha sem troféu)."""
+    pot = int(round((info.get("potencial") or 0) * 100))
+    sexo = "macho" if info.get("sexo") == 0 else "fêmea"
+    lend = " lendário" if info.get("lendario") else ""
+    nome = nome_esp.lower()
+    idade = (classe_nome or "").lower()
+    desc_alvo = ", ".join(x for x in (idade, f"potencial {pot}%", lend.strip()) if x)
+    base = VALOR_GRUPO.get(grupo, 350)
+    cred = base * (4.0 + (info.get("potencial") or 0) * 3 + (1.0 if info.get("lendario") else 0))
+    if preco_taxidermia:
+        cred += preco_taxidermia
+    cred *= mult
+    etapas = _etapas_campanha(info["id"], nome, sexo, desc_alvo)
+    if sucessor_de:
+        fala = (f"O {nome} que a gente seguia sumiu da reserva. Mas tem outro no lugar: {sexo}{lend}, {idade}, potencial {pot}%. "
+                "Recomeça do rastro, o pagamento sobe um pouco pela dor de cabeça.")
+    else:
+        fala = (f"Tem um {nome} {sexo}{lend} nessa reserva que ninguém pegou ainda: {idade}, potencial {pot}%. "
+                "Não é bicho para pegar no susto. Primeiro ache ele, depois aprenda a rotina dele, aí sim a tocaia. "
+                "E no fim ele vai para a parede. Pago tudo quando terminar.")
+    m = _base(random.choice(TITULOS_CAMPANHA), fala, etapas[0]["descricao"], 1, round(cred / 10) * 10)
+    m.update({"tipo": "combo", "cond": etapas[0]["cond"], "etapas": etapas, "etapa": 0, "campanha_earl": True,
+              "vendedor": "NPC.Vendor.SportsShooter", "dia_criada": dia,
+              "alvo": {"id": info["id"], "especie": info["especie"], "sexo": sexo, "idade": idade, "potencial": pot,
+                       "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))},
+              "estudo_vistos": [], "taxidermia_paga": preco_taxidermia or 0})
+    m["reputacao"] = 80
+    m["aviso"] = (f"O Earl tem uma campanha para você: {nome} {sexo}{lend}, potencial {pot}%. Quatro etapas: "
+                  "rastro, estudo, tocaia e troféu. Veja nos contratos.")
+    return m
+
+
+def ir_para_etapa(m, idx, ts=None):
+    """Campanha: pula direto para a etapa idx (ex.: o rei foi abatido antes do estudo, ou ficou veterano)."""
+    et = m.get("etapas") or []
+    if not (0 <= idx < len(et)):
+        return False
+    pulou = [et[k]["nome"] for k in range(m.get("etapa", 0), idx)]
+    if pulou:
+        m["pulou"] = list(dict.fromkeys((m.get("pulou") or []) + pulou))
+    m["etapa"] = idx
+    e = et[idx]
+    m.update({"cond": e["cond"], "meta": e["meta"], "descricao": e["descricao"], "progresso": 0, "contados": [],
+              "etapa_desde": ts or time.time()})
+    return True
+
+
+def _hora_abs(dia, hora):
+    if not isinstance(dia, (int, float)) or not isinstance(hora, (int, float)):
+        return None
+    return dia * 24 + hora
+
+
+def conta_campanha(m, evento):
+    """Etapas da campanha do Earl (chamado por conta()). Pode mudar a etapa (abate antes da hora)."""
+    c = m.get("cond") or {}
+    alvo = str(c.get("campanha_alvo"))
+    tipo = evento.get("tipo")
+    mesmo = str(evento.get("id")) == alvo
+    if tipo == "abate_confirmado" and mesmo:
+        if not c.get("alvo_id") and not c.get("taxidermia_campanha"):
+            idx = next((k for k, e in enumerate(m.get("etapas") or []) if e["cond"].get("alvo_id")), None)
+            if idx is None or not ir_para_etapa(m, idx, evento.get("ts")):
+                return False
+            c = m["cond"]
+        if c.get("alvo_id"):
+            if (evento.get("tiros") or 1) <= 1 and acertou_vital(evento.get("orgaos")) and not m.get("tiro_limpo"):
+                m["tiro_limpo"] = True
+                m["creditos"] = round((m.get("creditos") or 0) * 1.15 / 10) * 10
+            m["abatido_dia"] = evento.get("dia_jogo")
+            return True
+        return False
+    if c.get("marcar_alvo"):
+        if tipo == "marcado" and mesmo:
+            h = _hora_abs(evento.get("dia"), evento.get("hora"))
+            m.setdefault("estudo_vistos", []).append({"t": h, "dia": evento.get("dia"), "hora": evento.get("hora"),
+                                                      "pos": evento.get("pos"), "ts": evento.get("ts")})
+            return True
+        return False
+    if c.get("estudo"):
+        if tipo != "marcado" or not mesmo:
+            return False
+        h = _hora_abs(evento.get("dia"), evento.get("hora"))
+        vistos = m.setdefault("estudo_vistos", [])
+        if h is None:
+            # sem a hora do jogo: vale só se for outro dia do jogo (ou 20 min reais depois, se nem o dia houver)
+            if evento.get("dia") is not None:
+                if any(v.get("dia") == evento.get("dia") for v in vistos):
+                    return False
+            elif any(abs((evento.get("ts") or 0) - (v.get("ts") or 0)) < 1200 for v in vistos):
+                return False
+        elif any(v.get("t") is not None and abs(h - v["t"]) < c["estudo"] for v in vistos):
+            return False
+        vistos.append({"t": h, "dia": evento.get("dia"), "hora": evento.get("hora"), "pos": evento.get("pos"),
+                       "ts": evento.get("ts")})
+        evento["id"] = f"{alvo}@{len(vistos)}"
+        return True
+    if c.get("taxidermia_campanha"):
+        return tipo == "empalhado"
+    return False
