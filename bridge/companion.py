@@ -3371,7 +3371,16 @@ class Companion:
         saida, kits = [], {}
         for c in contratos[:8]:
             grupo = c.get("grupo") or (grupo_de(c.get("especie"))[0] if c.get("especie") else None)
-            tags = [c["especie"]] if c.get("especie") else [a["tag"] for a in aqui if grupo and grupo_de(a.get("tag"))[0] == grupo]
+            tags = [c["especie"]] if c.get("especie") else []
+            if not tags and c.get("do_jogo"):
+                # contrato do jogo: as espécies que o texto cita (ex.: "queixada-de-coleira" não é o javali)
+                texto = " ".join([c.get("titulo") or ""] + [o.get("texto") or "" for o in c.get("objetivos") or []]).lower()
+                for a in aqui:
+                    n = (nome_especie(a.get("tag")) or "").lower()
+                    if n and n.split(" ")[0] in texto and a["tag"] not in tags:
+                        tags.append(a["tag"])
+            if not tags:
+                tags = [a["tag"] for a in aqui if grupo and grupo_de(a.get("tag"))[0] == grupo]
             item = {"id": c.get("id"), "titulo": c.get("titulo"), "do_jogo": bool(c.get("do_jogo")),
                     "creditos": c.get("creditos"), "prazo_dia": c.get("prazo_dia"), "especies": []}
             for tag in tags[:2]:
