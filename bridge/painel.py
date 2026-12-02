@@ -939,6 +939,15 @@ def vigiar_espera_emboscada(c):
         e.pop("no_ponto_desde", None)
         return None
     agora = time.time()
+    # os 10 minutos só contam a partir da hora prevista de chegada do bando (02/12: chegou ao ponto às 14h37 com o
+    # bando previsto para as 17h00; não é "o bando não veio")
+    m = re.match(r"^(\d+)h(\d+)$", str(e.get("chegada") or ""))
+    h = (c.estado or {}).get("hora")
+    if m and isinstance(h, (int, float)):
+        falta = ((int(m.group(1)) + int(m.group(2)) / 60 - h) % 24)
+        if 0.05 < falta < 12:
+            e.pop("no_ponto_desde", None)
+            return None
     e.setdefault("no_ponto_desde", agora)
     if e.get("avisou_demora") or agora - e["no_ponto_desde"] < 600:
         return None

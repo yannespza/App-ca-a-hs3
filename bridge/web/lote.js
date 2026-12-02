@@ -86,7 +86,8 @@ function loteAvisos(d) {
       const chave = String(e.criada);
       let ja = loteVisto.sair === chave;
       try { ja = ja || localStorage.getItem("hs3_sair_avisado") === chave; } catch (x) {}
-      if (falta < 0.1 && !ja) {
+      const eu = (d.estado || {}).pos, noPonto = eu && e.espera && Math.hypot(eu.x - e.espera.x, eu.y - e.espera.y) / 100 < 60;
+      if (falta < 0.1 && !ja && !noPonto) {      // já no ponto de espera: não precisa do "hora de sair"
         loteVisto.sair = chave;
         try { localStorage.setItem("hs3_sair_avisado", chave); } catch (x) {}
         falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok");
