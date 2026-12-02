@@ -44,6 +44,7 @@ local function chao(KSL, pawn, x, y, cor)
 end
 
 local OFS = { { 0, 0 }, { 2500, 0 }, { -2500, 0 }, { 0, 2500 }, { 0, -2500 } }
+local ALTURAS = { 150, 100, 40 }
 
 local function passoVisada(KSL, pawn, cor)
     local feitos = 0
@@ -53,8 +54,8 @@ local function passoVisada(KSL, pawn, cor)
         local zc = chao(KSL, pawn, p[1], p[2], cor)
         feitos = feitos + 1
         local livres, total = 0, 0
+        local porAltura = { 0, 0, 0 }            -- 02/12: em pé (1,5 m), agachado (1,0 m), deitado (0,4 m)
         if zc then
-            local olho = { X = p[1], Y = p[2], Z = zc + 150 }
             for _, o in ipairs(OFS) do
                 local tx, ty = p[3] + o[1], p[4] + o[2]
                 local k = string.format("%.0f,%.0f", tx, ty)
@@ -66,20 +67,26 @@ local function passoVisada(KSL, pawn, cor)
                 end
                 if zt then
                     local alvo = { X = tx, Y = ty, Z = zt + 90 }
-                    local hit = {}
-                    local bateu = KSL:LineTraceSingle(pawn, olho, alvo, 0, false, {}, 0, hit, true, cor, cor, 0)
-                    feitos = feitos + 1
                     total = total + 1
-                    if not bateu or not hit.Location then
-                        livres = livres + 1
-                    else
-                        local dx, dy, dz = hit.Location.X - alvo.X, hit.Location.Y - alvo.Y, hit.Location.Z - alvo.Z
-                        if dx * dx + dy * dy + dz * dz < 300 * 300 then livres = livres + 1 end
+                    for ia, alt in ipairs(ALTURAS) do
+                        local olho = { X = p[1], Y = p[2], Z = zc + alt }
+                        local hit = {}
+                        local bateu = KSL:LineTraceSingle(pawn, olho, alvo, 0, false, {}, 0, hit, true, cor, cor, 0)
+                        feitos = feitos + 1
+                        local livre = not bateu or not hit.Location
+                        if not livre then
+                            local dx, dy, dz = hit.Location.X - alvo.X, hit.Location.Y - alvo.Y, hit.Location.Z - alvo.Z
+                            livre = dx * dx + dy * dy + dz * dz < 300 * 300
+                        end
+                        if livre then porAltura[ia] = porAltura[ia] + 1 end
                     end
                 end
             end
+            livres = porAltura[1]
         end
-        job.saida[#job.saida + 1] = string.format("%.0f %.0f %.0f %.0f %d %d", p[1], p[2], p[3], p[4], livres, total)
+        -- formato: px py zx zy livres(em pé) total livres_agachado livres_deitado
+        job.saida[#job.saida + 1] = string.format("%.0f %.0f %.0f %.0f %d %d %d %d", p[1], p[2], p[3], p[4], livres, total,
+            porAltura[2], porAltura[3])
     end
     if job.i >= #job.pts then
         job.ctx.writeFile(job.ctx.DIR .. "visada.txt", tostring(job.id) .. "\n" .. table.concat(job.saida, "\n") .. "\n")

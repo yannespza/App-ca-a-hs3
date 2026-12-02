@@ -164,6 +164,22 @@ def t_visada_ruim(c, mod, painel, **_):
     assert dist(pl2["espera"], e1) > 5, "escolheu de novo o ponto que o jogo mostrou tapado"
 
 
+@regra("Visão por postura: vale a melhor para atirar (agachado/deitado); em pé conta menos")
+def t_posturas(c, mod, painel, **_):
+    cenario(c, mod)
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    e = pl["espera"]
+    k = (NIVEL, round(e["x"] / 500), round(e["y"] / 500), round(Z_BEBER["x"] / 500), round(Z_BEBER["y"] / 500))
+    c._visadas = {k: {"pe": 1.0, "agachado": 0.2, "deitado": 0.0}}
+    assert abs(c.visada(e, Z_BEBER) - 0.85) < 1e-6, c.visada(e, Z_BEBER)
+    c._visadas = {k: {"pe": 0.2, "agachado": 0.8, "deitado": 0.0}}
+    assert abs(c.visada(e, Z_BEBER) - 0.8) < 1e-6
+    terr = __import__("rotas").terreno(NIVEL, c.mundo_cm())
+    v = painel.visao(terr, {}, e, Z_BEBER, c.visada(e, Z_BEBER), c.visada_detalhe(e, Z_BEBER))
+    assert "agachado" in v["texto"] and "em pé" not in v["texto"], v
+    c._visadas = {}
+
+
 @regra("Mata escura do Colorado (pinheiral) conta como visão ruim; prado aberto como boa")
 def t_mata_escura(c, mod, painel, **_):
     cenario(c, mod)

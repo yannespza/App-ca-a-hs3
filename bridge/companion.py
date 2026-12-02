@@ -998,11 +998,37 @@ class Companion:
         self._relevo_pend = {"tipo": "relevo", "id": id_, "ts": time.time(), "nivel": self.nivel()}
         return "lendo"
 
+    def relevo_fundo(self):
+        """02/12: mede o relevo aos poucos em volta de você (600 × 600 m) enquanto anda, para a rota da tocaia já
+        sair boa. Só quando o mod está livre (pedido da tocaia vem antes), a cada 45 s, e até ~400 mil pontos
+        guardados por reserva."""
+        if self.cfg.get("relevo_jogo", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
+            return
+        agora = time.time()
+        if agora - getattr(self, "_relevo_fundo_em", 0) < 45 or getattr(self, "_relevo_pend", None):
+            return
+        self._relevo_fundo_em = agora
+        rel, pos = self.relevo_obj(), (self.estado or {}).get("pos")
+        if rel is None or not isinstance(pos, dict) or len(rel.z) > 400000:
+            return
+        m = 30000
+        self.pedir_relevo(pos["x"] - m, pos["y"] - m, pos["x"] + m, pos["y"] + m)
+
     def visada(self, p, z):
         """Fração (0 a 1) das linhas de visada livres do ponto p até a zona z, medida no jogo; None se não mediu."""
+        d = self.visada_detalhe(p, z)
+        if not d:
+            return None
+        # 02/12: vale a melhor postura para atirar: agachado ou deitado; em pé conta um pouco menos (o bicho vê você)
+        return max(d.get("agachado", d["pe"]), d.get("deitado", 0.0), d["pe"] * 0.85)
+
+    def visada_detalhe(self, p, z):
+        """{"pe", "agachado", "deitado"} (0 a 1) medidos no jogo, ou None."""
         cache = self.__dict__.setdefault("_visadas", {})
         v = cache.get((self.nivel(), round(p["x"] / 500), round(p["y"] / 500), round(z["x"] / 500), round(z["y"] / 500)))
-        return v if v is not None and v >= 0 else None
+        if v is None or v == -1:
+            return None
+        return v if isinstance(v, dict) else {"pe": v}
 
     def pedir_visada(self, pares):
         """Pede ao mod as linhas de visada de cada ponto candidato até a sua zona (traços do olho até 5 pontos da
@@ -1080,8 +1106,13 @@ class Companion:
                     continue
                 px, py, zx, zy, livres, total = (float(t) for t in v[:6])
                 # total 0: sem chão carregado ali; guarda -1 (não pede de novo, conta como "não mediu")
-                cache[(pend["nivel"], round(px / 500), round(py / 500), round(zx / 500), round(zy / 500))] = \
-                    livres / total if total > 0 else -1
+                if total <= 0:
+                    val = -1
+                elif len(v) >= 8:          # 02/12: em pé, agachado e deitado
+                    val = {"pe": livres / total, "agachado": float(v[6]) / total, "deitado": float(v[7]) / total}
+                else:
+                    val = {"pe": livres / total}
+                cache[(pend["nivel"], round(px / 500), round(py / 500), round(zx / 500), round(zy / 500))] = val
                 n += 1
             print(f"visada: {n} pontos medidos")
         e = getattr(self, "emboscada_ativa", None)
@@ -5247,6 +5278,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("vigiar_mortos", self.vigiar_mortos)
             self._passo("anotar_movimento", self.anotar_movimento)
             self._passo("ler_relevo", self.ler_relevo)
+            self._passo("relevo_fundo", self.relevo_fundo)
             if time.time() - getattr(self, "_lote_dez", 0) > 3:
                 self._lote_dez = time.time()
                 try:      # 88 (02/12): cópia automática do save do jogo a cada gravação

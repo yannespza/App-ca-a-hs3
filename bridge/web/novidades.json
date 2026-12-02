@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zv",
+  "titulo": "Arma na mão, visão por postura e relevo em segundo plano",
+  "itens": [
+   "Arma na mão: o mod procura a barra de itens do jogo (só leitura). Quando achar, a ficha do binóculo usa a energia da arma que está na sua mão, a tocaia usa o alcance dela e o cartão mostra \"na mão: …\" (avisando se ela é fraca para a espécie). Se o jogo não deixar ler, o app continua como antes (arma do último tiro).",
+   "Visão do ponto da tocaia medida em pé, agachado e deitado. Vale a melhor postura para atirar (agachado ou deitado; em pé conta menos, porque o bicho vê você). O cartão diz de que jeito dá para ver a zona.",
+   "Relevo medido aos poucos em segundo plano (600 × 600 m em volta de você, quando o mod está livre): a rota da tocaia já sai boa sem esperar a medida.",
+   "Precisa fechar e abrir o jogo uma vez (arquivos novos do mod)."
+  ]
+ },
+ {
   "id": "2026-12-02zu",
   "titulo": "O app aprende as zonas; regras da tocaia testadas",
   "itens": [

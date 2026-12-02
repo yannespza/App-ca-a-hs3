@@ -586,7 +586,7 @@ def _hora_txt(h):
     return f"{int(h)}h{int(round((h % 1) * 60)):02d}".replace("h60", "h59")
 
 
-def visao(terr, alturas, p, z, jogo=None):
+def visao(terr, alturas, p, z, jogo=None, posturas=None):
     """Visão estimada do ponto até a zona (0 a 1): pouca mata no caminho do olhar, chão sem rocha no ponto e,
     quando o app já conhece a altura dos dois lugares (anotada por onde você e os animais passaram), ponto mais alto
     que a zona e nenhum morro conhecido no meio. Estimativa: o app não tem o relevo completo."""
@@ -620,6 +620,9 @@ def visao(terr, alturas, p, z, jogo=None):
     texto = "boa" if nota >= 0.7 else "média" if nota >= 0.45 else "ruim"
     if medida:
         texto += " (medida no jogo)"
+    if posturas and len(posturas) > 1:          # 02/12: de que jeito dá para ver a zona
+        veem = [n for k, n in (("pe", "em pé"), ("agachado", "agachado"), ("deitado", "deitado")) if (posturas.get(k) or 0) >= 0.6]
+        texto += f" · {', '.join(veem)}" if veem else " · só com sorte"
     return {"nota": round(nota, 2), "texto": texto, "altura": altura_txt, "medida": medida}
 
 
@@ -779,7 +782,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             vj = c.visada(p, z) if hasattr(c, "visada") else None
             if vj is None:
                 pedir_vis.append((p, z))
-            vis = visao(terr, alturas, p, z, vj)
+            vis = visao(terr, alturas, p, z, vj, c.visada_detalhe(p, z) if hasattr(c, "visada_detalhe") else None)
             penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 25      # visão pesa (02/12)
             # 02/12: nada de esperar em cima da zona de outro bando (um veado atacou o usuário assim): qualquer zona
             # que não seja a do alvo, de qualquer espécie e tipo (até as outras zonas do mesmo bando)
@@ -842,7 +845,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         vj = c.visada(espera, z) if hasattr(c, "visada") else None
         if vj is None:
             pedir_vis.append((espera, z))
-        vis = visao(terr, alturas, espera, z, vj)
+        vis = visao(terr, alturas, espera, z, vj, c.visada_detalhe(espera, z) if hasattr(c, "visada_detalhe") else None)
     # rota: pelas trilhas do mapa até um ponto de aproximação atrás do vento, desviando de morro, água, outros bandos
     # e dos lugares de onde o vento leva o seu cheiro até a zona; de lá, os últimos metros com o vento no rosto
     def extra(x, y):
