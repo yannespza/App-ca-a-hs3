@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02z",
+  "titulo": "App mais leve no PC",
+  "itens": [
+   "A janela do app guardava o cache do Edge (perto de 600 MB) dentro da pasta do app, que fica no OneDrive: o OneDrive ficava enviando esses arquivos o tempo todo, até durante o jogo. Agora esse cache fica fora da nuvem (AppData\\Local) e o Edge não baixa mais os componentes extras dele (um deles tinha 170 MB).",
+   "Na primeira vez que a janela abrir, os ajustes guardados só nela voltam ao padrão (por exemplo, \"Falar neste aparelho\" no PC)."
+  ]
+ },
+ {
   "id": "2026-12-02y",
   "titulo": "Rastrear a pegada de novo e trilha de sangue com o tiro",
   "itens": [

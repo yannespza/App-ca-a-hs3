@@ -313,7 +313,7 @@ local function voltarAviso(w, cat)
 end
 -- uma vez por sessão: os nomes dos campos e funções do aviso de rastro vão para o registro (só leitura), para
 -- achar onde o jogo guarda o tempo do "segure E" e animar o anel do nosso card
-local function listarAviso(w)
+local function listarAviso(w)     -- luacheck: ignore (guardado para diagnóstico)
     if _G.HS3_AVISO_LISTADO then return end
     _G.HS3_AVISO_LISTADO = true
     local nomes = {}
@@ -367,7 +367,7 @@ local function sitVarrer(agora)
             reg = { estado = "lendo", t0 = agora, oculto = true }
             S.vistos[nome] = reg
             sumirAviso(w, cat)
-            if cat == "rastro" then pcall(listarAviso, w) end
+            -- (listarAviso serviu para achar o segure E em 02/12; desligado: não precisa varrer os campos toda sessão)
         end
         local tipo, esp, dist, extra = nil, nil, "", ""
         if cat == "som" then

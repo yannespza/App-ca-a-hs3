@@ -5009,11 +5009,15 @@ def abrir_janela(url):
                        os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
     for exe in candidatos:
         if os.path.isfile(exe):
-            perfil = os.path.join(BASE_DIR, "perfil_janela")
+            # 02/12: o perfil da janela (cache do Edge, ~600 MB) saiu da pasta do app, que fica no OneDrive: lá o
+            # OneDrive ficava enviando arquivo de cache o tempo todo, inclusive durante o jogo. Agora fica no
+            # AppData\Local (fora da nuvem) e sem as atualizações de componentes do Edge (modelos de 170 MB).
+            local = os.environ.get("LOCALAPPDATA")
+            perfil = os.path.join(local, "HS3Companion", "perfil_janela") if local else os.path.join(BASE_DIR, "perfil_janela")
             try:
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
                 subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900", f"--user-data-dir={perfil}",
-                                  "--no-first-run", "--no-default-browser-check"], env=env)
+                                  "--no-first-run", "--no-default-browser-check", "--disable-component-update"], env=env)
                 return
             except Exception:
                 pass
