@@ -130,6 +130,8 @@ CONFIG_PADRAO = {
     "card_tipo_som": True, "card_tipo_rastro": True, "card_tipo_zona": True, "card_aviso_correndo": True,
     "zonas_por_animal": True,  # 92: zonas do bando na ficha e no mapa
     "avisos_falados": True,    # 54: avisos falados (cada aparelho escolhe se fala, em Ajustes)
+    "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da emboscada no mapa do jogo (sem viagem rápida)
+    "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da emboscada
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -925,7 +927,9 @@ class Companion:
         nv = nivel or self.nivel()
         if not nv:
             return {}
-        cache = self.__dict__.setdefault("_alturas", {})
+        # (não é self._alturas: esse nome já é a lista das últimas alturas do caçador em cuidar_posicao; a mistura
+        # dos dois travou o ciclo do app em 02/12 com "unsupported operand type(s) for +: 'dict' and 'list'")
+        cache = self.__dict__.setdefault("_grade_alturas", {})
         if nv not in cache:
             cache[nv] = carregar_json(os.path.join(BASE_DIR, f"alturas_{nv}.json"), {}) or {}
             try:      # estruturas e lugares do mapa, animais marcados e abates já trazem a altura
@@ -2479,7 +2483,7 @@ class Companion:
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados"):
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -2601,6 +2605,61 @@ class Companion:
         with open(os.path.join(pasta, "barracas_jogo.txt"), "w", encoding="utf-8") as f:
             f.write(texto)
         self._barracas_jogo = texto
+
+    def escrever_emboscada_jogo(self, forcar=False):
+        """02/12: a emboscada do app no mapa do jogo (Scripts\\barracas.lua lê emboscada_jogo.txt): o ponto de espera,
+        a zona e pontos da rota que ainda falta andar. Sem viagem rápida. Os pontos da rota ficam em distâncias fixas
+        ao longo do caminho (não andam com você); os que ficaram para trás somem."""
+        pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
+        if not pasta or not nivel:
+            return
+        if not forcar and time.time() - getattr(self, "_emb_jogo_em", 0) < 8:
+            return
+        self._emb_jogo_em = time.time()
+        e = getattr(self, "emboscada_ativa", None)
+        pos = (self.estado or {}).get("pos")
+        linhas = []
+        if (e and self.cfg.get("emboscada_no_jogo", True) is not False and self.em_reserva()
+                and e.get("nivel") in (None, nivel) and isinstance(pos, dict)):
+            z = pos.get("z") or 0
+            esp, zona = e["espera"], e["zona"]
+            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Emboscada: espere aqui", "alvo"))
+            linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
+            rota = [p for p in e.get("rota") or [] if isinstance(p, dict) and "x" in p]
+            d = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
+            if len(rota) >= 2:
+                # onde você está na rota (em metros desde o começo dela): o que ficou para trás não aparece
+                ja, acum = 0.0, 0.0
+                melhor = math.inf
+                for i in range(1, len(rota)):
+                    a_, b_ = rota[i - 1], rota[i]
+                    L = d(a_, b_)
+                    if L > 0:
+                        t = max(0.0, min(1.0, ((pos["x"] - a_["x"]) * (b_["x"] - a_["x"]) + (pos["y"] - a_["y"]) * (b_["y"] - a_["y"])) / (L * 100) ** 2))
+                        q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
+                        if d(q, pos) < melhor:
+                            melhor, ja = d(q, pos), acum + L * t
+                    acum += L
+                acum, n, prox = 0.0, 0, 110.0
+                for i in range(1, len(rota)):
+                    a_, b_ = rota[i - 1], rota[i]
+                    L = d(a_, b_)
+                    while L > 0 and prox <= acum + L and n < 20:       # um ponto a cada 110 m do caminho
+                        t = (prox - acum) / L
+                        q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
+                        if prox > ja + 30 and d(q, esp) > 50:
+                            n += 1
+                            linhas.append((f"emb_r{int(prox)}", q["x"], q["y"], z, "Rota da emboscada", "rota"))
+                        prox += 110.0
+                    acum += L
+        corpo = "".join(f"{i}\t{x:.1f}\t{y:.1f}\t{zz:.1f}\t{' '.join(str(nm).split())}\t{t}\n" for i, x, y, zz, nm, t in linhas)
+        versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
+        texto = f"#versao {versao} {nivel}\n{corpo}"
+        if texto == getattr(self, "_emboscada_jogo", None):
+            return
+        with open(os.path.join(pasta, "emboscada_jogo.txt"), "w", encoding="utf-8") as f:
+            f.write(texto)
+        self._emboscada_jogo = texto
 
     def situacoes_ligadas(self):
         ruins = compat.ruins(self.dados.get("compat"))
@@ -4530,17 +4589,30 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             print("temporada:", e)
             return None
 
+    def _passo(self, nome, fn, *args):
+        """Um passo do ciclo: erro num passo não para os outros (02/12: um erro repetido travava o resto do ciclo,
+        e a barraca nova não chegava ao jogo). O detalhe do erro vai para o registro uma vez por mensagem."""
+        try:
+            return fn(*args)
+        except Exception as e:
+            erros = self.__dict__.setdefault("_erros_passo", {})
+            if erros.get(nome) != str(e):
+                erros[nome] = str(e)
+                import traceback
+                print(f"erro no passo {nome}:", traceback.format_exc())
+            return None
+
     def ciclo(self):
         with self.lock:
-            self.escrever_hud()
+            self._passo("escrever_hud", self.escrever_hud)
             if (not ARMA_TIPOS or not TITULOS_JOGO) and time.time() - getattr(self, "_armas_em", 0) > 60:
                 self._armas_em = time.time()
                 try:
                     self.info_gerador()
                 except Exception:
                     pass
-            self.ler_estado()
-            self.vigiar_carreira()
+            self._passo("ler_estado", self.ler_estado)
+            self._passo("vigiar_carreira", self.vigiar_carreira)
             # nome do caçador no jogo (02/12): guardado para o app chamar você pelo nome mesmo com o jogo fechado
             nome = (self.estado or {}).get("jogador")
             if isinstance(nome, str) and nome.strip() and self.dados.get("jogador") != nome.strip():
@@ -4549,28 +4621,28 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if getattr(self, "_nevoa_pedir_em", 0) and time.time() > self._nevoa_pedir_em and self.em_reserva():
                 self._nevoa_pedir_em = 0
                 self.enviar_comando(["nevoa"])
-            self.vigiar_pino()
-            self.separar_por_reserva()
-            self.ler_animais()
+            self._passo("vigiar_pino", self.vigiar_pino)
+            self._passo("separar_por_reserva", self.separar_por_reserva)
+            self._passo("ler_animais", self.ler_animais)
             mudou = False
-            for ev in self.ler_eventos():
-                self.processar(ev)
+            for ev in self._passo("ler_eventos", self.ler_eventos) or []:
+                self._passo("processar", self.processar, ev)
                 mudou = True
-            self.cuidar_posicao()
-            self.contar_dias()
-            self.recontar_marcacoes()
-            self.reembolsar_cameras()
-            self.vigiar_licencas()
-            self.vigiar_zonas_novas()
-            self.cuidar_sessao()
+            self._passo("cuidar_posicao", self.cuidar_posicao)
+            self._passo("contar_dias", self.contar_dias)
+            self._passo("recontar_marcacoes", self.recontar_marcacoes)
+            self._passo("reembolsar_cameras", self.reembolsar_cameras)
+            self._passo("vigiar_licencas", self.vigiar_licencas)
+            self._passo("vigiar_zonas_novas", self.vigiar_zonas_novas)
+            self._passo("cuidar_sessao", self.cuidar_sessao)
             if time.time() - getattr(self, "_desafio_visto", 0) > 30:
                 self._desafio_visto = time.time()
                 try:
                     self.cuidar_desafio()
                 except Exception as e:
                     print("desafio:", e)
-            self.vigiar_mortos()
-            self.anotar_movimento()
+            self._passo("vigiar_mortos", self.vigiar_mortos)
+            self._passo("anotar_movimento", self.anotar_movimento)
             if time.time() - getattr(self, "_lote_dez", 0) > 3:
                 self._lote_dez = time.time()
                 try:      # 88 (02/12): cópia automática do save do jogo a cada gravação
@@ -4583,6 +4655,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.atualizar_emboscada(self)
                 except Exception as e:
                     print("emboscada (atualizar):", e)
+                try:      # o animal da emboscada está chegando ou chegou à zona (aviso falado)
+                    if self.cfg.get("aviso_chegada_emboscada", True) is not False:
+                        for txt, tit in painel.vigiar_chegada_emboscada(self):
+                            self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                except Exception as e:
+                    print("chegada na emboscada:", e)
                 try:      # 94: o vento virou na emboscada
                     txt = painel.vigiar_vento_emboscada(self)
                     if txt:
@@ -4601,14 +4679,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.vigiar_cao_pendente()
                 except Exception as e:
                     print("comando do cão guardado:", e)
-            self.vigiar_contratos_jogo()
-            self.vigiar_populacao()
-            self.vigiar_compat()
-            self.limpar_restos()
-            self.marcar_estruturas_perto()
-            self.anotar_estrutura()
-            self.revisar_calibres()
-            self.separar_naturais()
+            self._passo("vigiar_contratos_jogo", self.vigiar_contratos_jogo)
+            self._passo("vigiar_populacao", self.vigiar_populacao)
+            self._passo("vigiar_compat", self.vigiar_compat)
+            self._passo("limpar_restos", self.limpar_restos)
+            self._passo("marcar_estruturas_perto", self.marcar_estruturas_perto)
+            self._passo("anotar_estrutura", self.anotar_estrutura)
+            self._passo("revisar_calibres", self.revisar_calibres)
+            self._passo("separar_naturais", self.separar_naturais)
             if time.time() - getattr(self, "_ano_visto", 0) > 30:
                 self._ano_visto = time.time()
                 try:
@@ -4617,7 +4695,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     print("ano de manejo:", e)
             if time.time() - getattr(self, "_card_flag_em", 0) > 30:
                 self._card_flag_em = time.time()
-                self.escrever_flag_card()
+                self._passo("escrever_flag_card", self.escrever_flag_card)
                 if self.card_no_jogo_ligado() and not getattr(self, "_vigia_card", None):
                     os.makedirs(self.caminho("cards"), exist_ok=True)
                     self._vigia_card = threading.Thread(target=self.vigiar_pedidos_card, daemon=True)
@@ -4626,15 +4704,17 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     os.makedirs(self.caminho("cards"), exist_ok=True)
                     self._vigia_sit = threading.Thread(target=self.vigiar_pedidos_situacao, daemon=True)
                     self._vigia_sit.start()
-            self.revisar_contratos()
+            self._passo("revisar_contratos", self.revisar_contratos)
+            self._passo("escrever_emboscada_jogo", self.escrever_emboscada_jogo)
             try:
-                self.escrever_barracas_jogo()
+                self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
                 print("barracas no mapa do jogo:", e)
             if self.em_reserva():
-                if avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"], "ts": time.time()}, self.reserva()):
+                if self._passo("avaliar_posicao", lambda: avaliar_missoes(self.dados, {"tipo": "posicao", "id": "local", "pos": self.estado["pos"],
+                                                                                     "ts": time.time()}, self.reserva())):
                     mudou = True
-            self.pagar_pendentes()
+            self._passo("pagar_pendentes", self.pagar_pendentes)
             limite = time.time() - 7200
             self.dados["marcados"] = {k: v for k, v in self.dados["marcados"].items() if v.get("visto_em", 0) > limite}
             self.dados["posicoes"] = {k: v for k, v in self.dados["posicoes"].items() if k in self.dados["marcados"]}
@@ -4645,7 +4725,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if mudou or self.salvar_pendente or any(m["status"] == "concluida" for m in self.dados["missoes"]):
                 salvar_json(DADOS_PATH, self.dados)
                 self.salvar_pendente = False
-        self.manter_ofertas()
+        self._passo("manter_ofertas", self.manter_ofertas)
 
     def loop(self):
         while True:
@@ -4856,7 +4936,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                                                                  "card_aviso_correndo", "zonas_por_animal", "avisos_falados")},
+                                                                  "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
+                                                                  "emboscada_no_jogo", "aviso_chegada_emboscada")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
@@ -5088,7 +5169,9 @@ class Handler(BaseHTTPRequestHandler):
                     tag = (q.get("especie") or [""])[0]
                     if not re.fullmatch(r"[\w.]+", tag or ""):
                         return self.responder(400, {"ok": False, "erro": "espécie inválida"})
-                    return self.responder(200, painel.emboscada(APP, tag))
+                    zx, zy = (q.get("zx") or [""])[0], (q.get("zy") or [""])[0]
+                    ze = {"x": float(zx), "y": float(zy)} if re.fullmatch(r"-?[\d.]+", zx or "") and re.fullmatch(r"-?[\d.]+", zy or "") else None
+                    return self.responder(200, painel.emboscada(APP, tag, zona_escolhida=ze))
             except Exception as e:
                 print(caminho, e)
                 return self.responder(200, {"ok": False, "erro": "Não consegui calcular agora."})
@@ -5308,19 +5391,27 @@ class Handler(BaseHTTPRequestHandler):
                     APP.emboscada_ativa = None
                     APP.dados.pop("emboscada", None)
                     APP.salvar_pendente = True
+                    APP._emb_jogo_em = 0          # o mapa do jogo limpa já na próxima volta
                     return self.responder(200, {"ok": True})
                 tag = str(corpo.get("especie") or "")
                 if not re.fullmatch(r"[\w.]+", tag):
                     return self.responder(400, {"ok": False})
-                pl = painel.emboscada(APP, tag)
+                ze = corpo.get("zona") if isinstance(corpo.get("zona"), dict) else None
+                if ze:
+                    try:
+                        ze = {"x": float(ze["x"]), "y": float(ze["y"])}
+                    except (KeyError, TypeError, ValueError):
+                        ze = None
+                pl = painel.emboscada(APP, tag, zona_escolhida=ze)
                 if not pl.get("ok"):
                     return self.responder(200, pl)
-                APP.emboscada_ativa = {"criada": time.time(), "especie": tag, "especie_nome": pl["especie_nome"],
+                APP.emboscada_ativa = {"criada": time.time(), "nivel": APP.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
                                        "zona": pl["zona"], "espera": pl["espera"], "sair": pl["sair"], "chegada": pl["chegada"],
                                        "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
                                        "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time()}
                 APP.dados["emboscada"] = APP.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
                 APP.salvar_pendente = True
+                APP._emb_jogo_em = 0
                 return self.responder(200, {"ok": True, "plano": pl})
         if p == "/api/licenca":
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))

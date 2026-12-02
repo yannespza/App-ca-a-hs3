@@ -489,9 +489,10 @@ def visao(terr, alturas, p, z):
     if not terr:
         return {"nota": 0.6, "texto": "sem dados do mapa"}
     mata = [terr.valor("mata", p["x"] + (z["x"] - p["x"]) * k / 12, p["y"] + (z["y"] - p["y"]) * k / 12) for k in range(1, 12)]
-    aberto = 1 - min(1.0, sum(mata) / len(mata) * 2.2)
+    linha = 1 - sum(mata) / len(mata)                      # olhar livre até a zona
+    em_volta = abertura(terr, p, 40)                        # você não está dentro da mata
     rocha = terr.valor("relevo", p["x"], p["y"])
-    nota = aberto * 0.8 + (1 - rocha) * 0.2
+    nota = linha * 0.55 + em_volta * 0.25 + (1 - rocha) * 0.2
     altura_txt = None
     hp, hz = altura_em(alturas, p), altura_em(alturas, z)
     if hp is not None and hz is not None:
@@ -508,6 +509,14 @@ def visao(terr, alturas, p, z):
     nota = max(0.0, min(1.0, nota))
     texto = "boa" if nota >= 0.7 else "média" if nota >= 0.45 else "ruim"
     return {"nota": round(nota, 2), "texto": texto, "altura": altura_txt}
+
+
+def abertura(terr, p, raio_m):
+    """0 a 1: quanto de campo aberto há em volta do ponto (mapa: mata de encosta e capões fecham)."""
+    if not terr:
+        return 0.5
+    pts = [(0, 0)] + [(math.cos(math.radians(a)) * raio_m * 100, math.sin(math.radians(a)) * raio_m * 100) for a in range(0, 360, 45)]
+    return 1 - sum(terr.valor("mata", p["x"] + dx, p["y"] + dy) for dx, dy in pts) / len(pts)
 
 
 CEL_ALTURA = 5000          # 50 m
@@ -533,7 +542,7 @@ def anotar_altura(alturas, x, y, z):
     return False
 
 
-def emboscada(c, tag, arma_tipo=None, fixo=None):
+def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     """93: onde esperar a espécie: a zona ativa (agora ou na próxima janela), um ponto a favor do vento a uma boa
     distância (perto de torre ou esconderijo, se houver), a rota que chega por trás do vento, longe da água e de
     outros bandos, e a hora de sair. 95: zona cansada (abates recentes) fica de fora.
@@ -566,18 +575,22 @@ def emboscada(c, tag, arma_tipo=None, fixo=None):
     for z in livres:
         z.setdefault("horas_brutas", z.get("horas") or None)
     melhor = None
-    if fixo:
-        fz = fixo["zona"]
+    terr0 = rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    fz = (fixo or {}).get("zona") or zona_escolhida
+    if fz:
         livres = [min(alvo, key=lambda z: (z["x"] - fz["x"]) ** 2 + (z["y"] - fz["y"]) ** 2)]
+    opcoes = []
     for z in livres:
         viagem = _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S       # horas do jogo andando até lá
         espera_h = _falta(z, (h + viagem + 0.25) % 24)                 # depois de chegar, quanto falta para o bando vir
         if espera_h is None or viagem + espera_h > 8:
             continue
-        nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5
+        aberta = abertura(terr0, z, 80)                    # zona em campo aberto: dá para ver o bando chegar
+        nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5 + aberta * 4
+        opcoes.append((nota, z, viagem + 0.25 + espera_h, aberta))
         if melhor is None or nota > melhor[0]:
             melhor = (nota, z, viagem + 0.25 + espera_h)
-    if not melhor and fixo:
+    if not melhor and fz:
         z = livres[0]
         melhor = (0, z, _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S + 0.25 + (_falta(z, h) or 0))
     if not melhor:
@@ -629,10 +642,19 @@ def emboscada(c, tag, arma_tipo=None, fixo=None):
             v += 25 * (1 - dz / 200) + 4
         if any(_dist(o, pt) < 90 for o in outras_perto):
             v += 4
+        for b in bichos:                    # animais vivos perto do caminho (o lince da manhã): passa longe
+            db = _dist(b, pt)
+            if db < 150:
+                v += 10 * (1 - db / 150) + 2
         return v
     meio = {"x": (pos["x"] + espera["x"]) / 2, "y": (pos["y"] + espera["y"]) / 2}
     raio_busca = _dist(pos, espera) / 2 + 300
     outras_perto = [o for o in outras if _dist(o, meio) <= raio_busca]
+    try:      # animais vivos que o jogo mostra agora (até ~750 m de você)
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        bichos = [{"x": a["x"], "y": a["y"]} for a in vivos if isinstance(a.get("x"), (int, float)) and _dist(a, meio) <= raio_busca]
+    except Exception:
+        bichos = []
     rotas_c = []
     for giro in (0, -35, 35, -70, 70):
         aprox = _ponto(espera["x"], espera["y"], vp + giro, 120)
@@ -647,7 +669,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None):
     pen_aprox, aprox = min(rotas_c, key=lambda x: x[0])
     trilha_m = 0
     try:
-        cam = rotas.caminhada(nivel, mundo, (pos["x"], pos["y"]), (aprox["x"], aprox["y"]), extra) if mundo else None
+        cam = rotas.caminhada(nivel, mundo, (pos["x"], pos["y"]), (aprox["x"], aprox["y"]), extra, vento_para=vp) if mundo else None
     except Exception as e_:
         print("rota da emboscada:", e_)
         cam = None
@@ -686,6 +708,11 @@ def emboscada(c, tag, arma_tipo=None, fixo=None):
             print("equipamento da emboscada:", e_)
     return {"ok": True, "especie": tag, "especie_nome": nome_especie(tag), "equipamento": equip,
             "origem": {"x": pos["x"], "y": pos["y"]},
+            "alternativas": [{"x": o[1]["x"], "y": o[1]["y"], "tipo_nome": NOME_ZONA_TIPO.get(o[1].get("tipo"), o[1].get("tipo")),
+                              "aberta": "aberta" if o[3] >= 0.65 else "meio fechada" if o[3] >= 0.4 else "fechada",
+                              "dist": round(_dist(pos, o[1])), "falta_h": round(o[2], 1), "faixas": horario_zona(c, o[1])}
+                             for o in sorted(opcoes, key=lambda o: -o[0]) if o[1] is not z][:3] if not fixo else [],
+            "zona_aberta": round(abertura(terr0, z, 80), 2),
             "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                      "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z)},
             "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome"),
@@ -793,6 +820,45 @@ def vigiar_vento_emboscada(c):
     if not ruim and e.get("avisado"):
         e["avisado"] = False
     return None
+
+
+def vigiar_chegada_emboscada(c):
+    """02/12: com uma emboscada ativa, avisa (voz e card) quando um animal da espécie alvo se aproxima da zona
+    (a menos de 250 m) e quando chega nela (a menos de 60 m). Um aviso por animal e por etapa; se ele se afastar
+    (mais de 400 m), o próximo retorno avisa de novo. Usa os animais que o jogo mostra perto de você."""
+    e = getattr(c, "emboscada_ativa", None)
+    if not e or not isinstance(e.get("zona"), dict):
+        return []
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return []
+    vistos = getattr(c, "_emb_chegada", None)
+    if not vistos or vistos.get("_plano") != e.get("criada"):
+        vistos = c._emb_chegada = {"_plano": e.get("criada")}
+    pos = (c.estado or {}).get("pos")
+    z, nome = e["zona"], e.get("especie_nome") or "O animal"
+    out = []
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), e.get("especie")):
+            continue
+        id_ = str(a.get("id"))
+        d = _dist(a, z)
+        etapa = 2 if d < 60 else 1 if d < 250 else 0
+        antes = vistos.get(id_, 0)
+        if d > 400:
+            vistos[id_] = 0
+            continue
+        if etapa <= antes:
+            continue
+        vistos[id_] = etapa
+        rumo = _rumo_nome(_rumo_bussola(z, a))
+        de_voce = f" Está a {round(_dist(pos, a))} m de você." if isinstance(pos, dict) else ""
+        if etapa == 2:
+            out.append((f"{nome} chegou à zona da emboscada.{de_voce} Prepare o tiro.", "Chegou à zona"))
+        else:
+            out.append((f"{nome} se aproximando da zona, a {round(d)} m, pelo lado {rumo}.{de_voce}", "Animal se aproximando"))
+    return out[:2]
 
 
 # ------------------------------------------------------------------ 96: dossiê (só animais já vistos)

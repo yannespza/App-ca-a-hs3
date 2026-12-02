@@ -23,8 +23,8 @@ local function hashDe(chave)
     return 1342177280 + h          -- 0x50000000 + 28 bits: longe dos hashes do jogo
 end
 
-local function lerLista(DIR)
-    local f = io.open(DIR .. "barracas_jogo.txt", "rb")
+local function lerArquivo(DIR, nome, emb)
+    local f = io.open(DIR .. nome, "rb")
     if not f then return nil end
     local t = f:read("*a"); f:close()
     local versao, nivel = t:match("^#versao%s+(%S+)%s+(%S+)")
@@ -32,13 +32,28 @@ local function lerLista(DIR)
     local itens = {}
     for linha in t:gmatch("[^\r\n]+") do
         if linha:sub(1, 1) ~= "#" then
-            local id, x, y, z, nome = linha:match("^([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t(.*)$")
+            local id, x, y, z, nome_, tipo = linha:match("^([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)\t?(.*)$")
             if id and tonumber(x) and tonumber(y) then
-                itens[#itens + 1] = { id = id, x = tonumber(x), y = tonumber(y), z = tonumber(z) or 0, nome = nome }
+                itens[#itens + 1] = { id = id, x = tonumber(x), y = tonumber(y), z = tonumber(z) or 0, nome = nome_,
+                                      emb = emb, icone = emb and ("emb_" .. (tipo ~= "" and tipo or "rota") .. ".png") or "barraca.png" }
             end
         end
     end
     return { versao = versao, nivel = nivel, itens = itens }
+end
+
+-- 02/12: além das barracas, a emboscada do app (emboscada_jogo.txt: ponto de espera, zona e pontos da rota) vai para
+-- o mapa do jogo pelo mesmo caminho, mas SEM viagem rápida (sem a etiqueta FastTravelLocation) e com vagas próprias
+-- (um item de emboscada nunca reaproveita um item que já foi barraca, e vice-versa).
+local function lerLista(DIR)
+    local b = lerArquivo(DIR, "barracas_jogo.txt", false)
+    if not b then return nil end
+    local e = lerArquivo(DIR, "emboscada_jogo.txt", true)
+    if e and e.nivel == b.nivel then
+        for _, it in ipairs(e.itens) do b.itens[#b.itens + 1] = it end
+        b.versao = b.versao .. "+" .. e.versao
+    end
+    return b
 end
 
 -- lista de acampamentos do jogo (só vale dentro desta chamada)
@@ -67,15 +82,19 @@ local OFF = { { -1000, 0 }, { 0, 1000 }, { 0, -1000 }, { 1000, 0 } }
 local ALTO = 250
 
 -- completa as listas internas do item (vazias no item novo: são só dele)
-local function completar(e)
+local function completar(e, emb)
     local ft = e.FastTravelTransforms
     for i = 1, 4 do if ft:GetArrayNum() < i then ft[i] = tf(0, 0, 0) end end
     local w = e.WidgetTypeTags.GameplayTags
     if w:GetArrayNum() == 0 then w[1] = { TagName = FName("Map.WidgetType.All") } end
     local x = e.ExtraTags.GameplayTags
     if x:GetArrayNum() == 0 then
-        x[1] = { TagName = FName("Map.Icon.FastTravelLocation") }
-        x[2] = { TagName = FName("Map.Filter.Structures") }
+        if emb then
+            x[1] = { TagName = FName("Map.Filter.Structures") }          -- emboscada: só o ícone, sem viagem
+        else
+            x[1] = { TagName = FName("Map.Icon.FastTravelLocation") }
+            x[2] = { TagName = FName("Map.Filter.Structures") }
+        end
     end
 end
 
@@ -104,7 +123,7 @@ local function avisar(nav, e, novo)
     pcall(function() nav:NavigationActorAddedOrUpdated(e) end)
 end
 
-local function estacionar(arr, i)
+local function estacionar(arr, i, emb)
     local e = arr[i]
     local p = painel()
     if p then pcall(function() p:OnNavigationActorRemoved(e) end) end
@@ -112,7 +131,12 @@ local function estacionar(arr, i)
     local h = 1879048192 + S.conta            -- 0x70000000+: vagas
     e.Hash = h
     posicionar(e, { x = LONGE, y = LONGE, z = 0, nome = "" })
-    S.vagas[#S.vagas + 1] = h
+    if emb then
+        S.vagasE = S.vagasE or {}
+        S.vagasE[#S.vagasE + 1] = h
+    else
+        S.vagas[#S.vagas + 1] = h
+    end
 end
 
 -- desenho da barraca do app no ícone do jogo (a textura fica presa ao ícone; aqui só vive durante a chamada)
@@ -123,7 +147,7 @@ local function pintar(arr, DIR)
     local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
     if not (ok(pc) and ok(krl)) then return end
     local idx = indice(arr)
-    local tex = nil
+    local texs = {}
     for _, info in pairs(S.itens) do
         local i = idx[info.hash]
         if i then
@@ -132,8 +156,11 @@ local function pintar(arr, DIR)
             if ok(w) then
                 local nossa = false
                 pcall(function() nossa = w.IconImage.Brush.ResourceObject:GetFullName():find("Transient") ~= nil end)
-                if not nossa then
-                    if not ok(tex) then tex = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\barraca.png") end
+                if not nossa or info.trocouIcone then
+                    info.trocouIcone = nil
+                    local ic = info.icone or "barraca.png"
+                    if not ok(texs[ic]) then texs[ic] = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\" .. ic) end
+                    local tex = texs[ic]
                     if ok(tex) then
                         pcall(function() w.IconImage:SetBrushFromTexture(tex, false) end)
                         pcall(function() w.BackgroundImage:SetRenderOpacity(0.0) end)
@@ -148,7 +175,7 @@ end
 -- chamado na linha do jogo a cada ~2 s (main.lua), só dentro de uma reserva e depois do carregamento
 function M.sincronizar(ctx)
     local DIR, log = ctx.DIR, ctx.log
-    if S.nivel ~= ctx.nivel then S.nivel, S.versao, S.itens, S.vagas = ctx.nivel, nil, {}, {} end
+    if S.nivel ~= ctx.nivel then S.nivel, S.versao, S.itens, S.vagas, S.vagasE = ctx.nivel, nil, {}, {}, {} end
     local lista = lerLista(DIR)
     local mapaAberto = false
     local p = painel()
@@ -162,7 +189,7 @@ function M.sincronizar(ctx)
     if not arr then return end
     -- o jogo refez a lista (trocou de reserva sem o mod perceber): recomeça
     local _, um = next(S.itens)
-    if um and not indice(arr)[um.hash] then S.itens, S.vagas, S.versao = {}, {}, nil end
+    if um and not indice(arr)[um.hash] then S.itens, S.vagas, S.vagasE, S.versao = {}, {}, {}, nil end
     if quer ~= S.versao then
         local querem = {}
         for _, it in ipairs(lista and lista.nivel == ctx.nivel and lista.itens or {}) do querem[it.id] = it end
@@ -171,7 +198,7 @@ function M.sincronizar(ctx)
         for id, info in pairs(S.itens) do
             if not querem[id] then
                 local i = idx[info.hash]
-                if i then estacionar(arr, i) end
+                if i then estacionar(arr, i, info.emb) end
                 S.itens[id] = nil; tirou = tirou + 1
             end
         end
@@ -180,16 +207,19 @@ function M.sincronizar(ctx)
             local info = S.itens[id]
             local i = info and idx[info.hash]
             if i then
-                if info.x ~= it.x or info.y ~= it.y or info.nome ~= it.nome then
+                if info.x ~= it.x or info.y ~= it.y or info.nome ~= it.nome or info.icone ~= it.icone then
                     posicionar(arr[i], it); avisar(nav, arr[i], false)
-                    info.x, info.y, info.nome = it.x, it.y, it.nome
+                    if info.icone ~= it.icone then info.trocouIcone = true end
+                    info.x, info.y, info.nome, info.icone = it.x, it.y, it.nome, it.icone
                     mudou = mudou + 1
                 end
             else
                 local h = hashDe(id)
                 local novo = true
-                while #S.vagas > 0 and not i do
-                    i = idx[table.remove(S.vagas)]
+                local pool = it.emb and (S.vagasE or {}) or S.vagas
+                if it.emb then S.vagasE = pool end
+                while #pool > 0 and not i do
+                    i = idx[table.remove(pool)]
                     novo = false
                 end
                 if not i then
@@ -205,17 +235,18 @@ function M.sincronizar(ctx)
                 end
                 local e = arr[i]
                 e.Hash = h
-                completar(e)
+                completar(e, it.emb)
                 posicionar(e, it)
                 avisar(nav, e, novo)
-                S.itens[id] = { hash = h, x = it.x, y = it.y, nome = it.nome }
+                S.itens[id] = { hash = h, x = it.x, y = it.y, nome = it.nome, emb = it.emb, icone = it.icone,
+                                trocouIcone = not novo }     -- vaga reaproveitada pode estar com o ícone de outro item
                 idx[h] = i
                 novos = novos + 1
             end
         end
         S.versao = quer
         S.pintarAte = os.time() + 3
-        if novos + mudou + tirou > 0 then log(string.format("barracas no mapa do jogo: %d novas, %d mudadas, %d desmontadas", novos, mudou, tirou)) end
+        if novos + mudou + tirou > 0 then log(string.format("mapa do jogo (barracas e emboscada): %d novos, %d mudados, %d tirados", novos, mudou, tirou)) end
     end
     if abriu then S.pintarAte = os.time() + 3 end          -- o jogo refaz os ícones ao abrir o mapa: pinta de novo
     if mapaAberto and next(S.itens) then pintar(arr, DIR) end

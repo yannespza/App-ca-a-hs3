@@ -320,14 +320,19 @@ async function abrirEmboscada() {
     <div class="mo-jan-corpo"><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div>
       <div id="emb-plano"></div></div>`);
 }
-async function planejarEmboscada(tag) {
+let embZona = null;
+async function planejarEmboscada(tag, zx, zy) {
   const el = $("emb-plano");
   el.innerHTML = `<p class="item-sub">Calculando…</p>`;
+  embZona = zx != null ? { x: zx, y: zy } : null;
   let p;
-  try { p = await (await fetch("/api/emboscada?especie=" + encodeURIComponent(tag))).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
+  try { p = await (await fetch("/api/emboscada?especie=" + encodeURIComponent(tag) + (embZona ? `&zx=${zx}&zy=${zy}` : ""))).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
   if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
   desenharEmboscada(Object.assign({ previa: true }, p));
-  el.innerHTML = `<div class="emb-plano"><h4>${esc(p.especie_nome)} · zona de ${esc(p.zona.tipo_nome)}${p.zona.descoberta ? "" : " (ainda não descoberta)"}</h4>
+  const alt = (p.alternativas || []).length ? `<div class="emb-alt"><small>Outras zonas:</small> ${p.alternativas.map(a =>
+      `<button class="btn-papel" onclick="planejarEmboscada('${esc(tag)}', ${a.x}, ${a.y})">${esc(a.tipo_nome)} · ${esc(a.aberta)} · ${metros(a.dist)}${a.faixas && a.faixas.length ? ` · ${esc(a.faixas[0])}` : ""}</button>`).join("")}</div>` : "";
+  el.innerHTML = `<div class="emb-plano"><h4>${esc(p.especie_nome)} · zona de ${esc(p.zona.tipo_nome)}${p.zona.descoberta ? "" : " (ainda não descoberta)"}${p.zona_aberta != null ? ` · ${p.zona_aberta >= 0.65 ? "campo aberto" : p.zona_aberta >= 0.4 ? "meio fechada" : "dentro da mata"}` : ""}</h4>
+    ${alt}
     <div class="tele-linhas">${[["Sair", p.ja ? "agora" : p.sair], ["Chegar até", p.chegada], ["Caminhada", `${fmt(p.metros)} m · ~${p.viagem_min_reais} min reais${p.trilha_m ? ` · ${fmt(p.trilha_m)} m por trilha` : ""}`],
       ["Vento", `soprando para o ${esc(p.vento_rumo)}`], ["Esperar a", `${p.espera.dist_zona} m da zona${p.espera.estrutura ? ` · ${esc(p.espera.estrutura)}` : ""}`],
       ["Visão da zona", p.espera.visao ? `${esc(p.espera.visao.texto)} <small>(estimada pelo mapa)</small>${p.espera.visao.altura ? ` · ${esc(p.espera.visao.altura)}` : ""}` : "–"],
@@ -371,7 +376,7 @@ async function montarEmboscada(tag) {
   setTimeout(() => planejarEmboscada(tag), ((e.segundos || 3) + 2) * 1000);
 }
 async function usarEmboscada(tag) {
-  const r = await post("/api/emboscada_usar", { especie: tag });
+  const r = await post("/api/emboscada_usar", { especie: tag, zona: embZona });
   if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
   moFecharModal();
   moAviso("Emboscada no mapa. Boa caçada!", "ok");

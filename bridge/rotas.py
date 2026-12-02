@@ -289,10 +289,10 @@ class Terreno:
             c += 40
         if self.relevo is not None:
             r = self.relevo[cx, cy] / 255.0
-            c += r * 5 + r * r * 12  # rocha, neve e encosta (sombra marrom do mapa): contorna pelo vale ou pela trilha
+            c += r * 2 + r ** 4 * 16  # rocha e neve pesam muito (contorna); morro com mata, pouco (passa por cima)
         return c
 
-    def caminho(self, a, b, extra=None, margem=40, limite=150000):
+    def caminho(self, a, b, extra=None, margem=40, limite=150000, vento_para=None):
         (ax, ay), (bx, by) = self.cel(*a), self.cel(*b)
         if (ax, ay) == (bx, by):
             return [list(a), list(b)]
@@ -301,6 +301,10 @@ class Terreno:
         hz = lambda x, y: math.hypot(x - bx, y - by)
         fila, custo, ant, vistos = [(hz(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
         passos = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+        if vento_para is not None:
+            # andar contra o vento (o seu cheiro fica para trás): andar com o vento nas costas custa até 2,5x
+            vx, vy = math.cos(math.radians(vento_para)), math.sin(math.radians(vento_para))
+            passos = [(dx, dy, w * (1 + 1.5 * max(0.0, (dx * vx + dy * vy) / math.hypot(dx, dy)))) for dx, dy, w in passos]
         memo = {}
 
         def c_cel(x, y):
@@ -359,12 +363,12 @@ def _comprimento(pts):
     return sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
 
 
-def caminhada(nivel, mundo, a, b, extra=None):
+def caminhada(nivel, mundo, a, b, extra=None, vento_para=None):
     """Rota a pé de a até b pelo terreno: segue trilhas e estradas do mapa quando estão no caminho (custam ~metade),
     desvia de água, rocha/neve e encosta forte, e do custo `extra`. Devolve {"pontos", "trilha_m"}."""
     t = terreno(nivel, mundo)
     a, b = tuple(a), tuple(b)
-    pts = t.caminho(a, b, extra) if t else None
+    pts = t.caminho(a, b, extra, vento_para=vento_para) if t else None
     if not pts:
         return {"pontos": [list(a), list(b)], "trilha_m": 0}
     trilha = 0.0

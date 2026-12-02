@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-02w",
+  "titulo": "Emboscada no mapa do jogo, contra o vento e aviso de chegada",
+  "itens": [
+   "Rota sempre contra o vento: andar com o vento nas costas (o seu cheiro indo na sua frente) custa mais, então a rota prefere caminhos em que você vai de frente para o vento até o ponto de espera.",
+   "A rota passa longe dos animais que o jogo mostra perto de você (como o lince que cruzou o seu caminho), além dos outros bandos e da própria zona.",
+   "Morro com mata pesa pouco na rota (dá para subir); rocha e neve continuam sendo contornadas. A rota ficou mais curta onde antes dava voltas grandes.",
+   "A janela da emboscada sugere zonas mais abertas: cada zona ganha nota de abertura (pouca mata em volta) e aparecem até 3 alternativas com botão para trocar.",
+   "A emboscada aparece no mapa do jogo: o ponto de espera (mira vermelha), a zona (círculo verde) e pontos amarelos da rota que falta andar, a cada 110 m. Os pontos que ficaram para trás somem. Nenhum deles é ponto de viagem rápida. Liga e desliga em Ajustes.",
+   "Aviso falado quando um animal da espécie da emboscada se aproxima da zona (a menos de 250 m) e quando chega nela, com a distância até você. Liga e desliga em Ajustes.",
+   "Corrigido o erro que travava o app desde a manhã (\"unsupported operand type(s) for +: 'dict' and 'list'\"): ele impedia, entre outras coisas, a barraca nova de aparecer em 3D e no mapa do jogo. E cada parte do ciclo do app agora roda separada: se uma falhar, as outras continuam."
+  ]
+ },
+ {
   "id": "2026-12-02v",
   "titulo": "Emboscada: rota que encurta e acompanha você",
   "itens": [
