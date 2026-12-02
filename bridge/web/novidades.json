@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zu",
+  "titulo": "O app aprende as zonas; regras da tocaia testadas",
+  "itens": [
+   "O app agora aprende o horário real de cada zona olhando o jogo: a cada minuto, para as zonas a até 600 m de você, anota se o bando estava lá naquela hora. Depois de 2 dias do jogo, o horário aprendido entra no lugar do padrão; hora em que a zona estava sempre vazia sai do horário (como a bebida do veado que ficou vazia às 15h).",
+   "No cartão da tocaia, em Mais detalhes: de onde vem o horário (aprendido no jogo, binóculo ou padrão) e quantas das suas tocaias naquela zona deram bando.",
+   "Bando \"indo para a zona\" agora só conta quando ele mira nela (não só passa perto); com duas zonas no mesmo rumo, vale a que ele mira mais direto.",
+   "Todas as regras da tocaia viraram testes automáticos que rodam antes de cada versão: se alguma regra quebrar, a versão nem sai."
+  ]
+ },
+ {
   "id": "2026-12-02zt",
   "titulo": "Preparado para o Advanced Dogs (9/12)",
   "itens": [

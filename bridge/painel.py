@@ -419,14 +419,95 @@ HORARIO_PADRAO = {"Eating": [5, 6, 7, 8, 17, 18, 19], "Drinking": [9, 10, 15, 16
 
 
 def horario_zona(c, z):
-    """Horas em que o bando costuma estar na zona: as vistas pelo app, senão o padrão do tipo de zona."""
-    if z.get("horas"):
-        return c.faixas_horas(z["horas"])
-    return c.faixas_horas(HORARIO_PADRAO.get(z.get("tipo"), []))
+    """Horas em que o bando costuma estar na zona: as aprendidas/vistas pelo app, senão o padrão do tipo de zona."""
+    return c.faixas_horas(horas_da_zona(z))
+
+
+# ------------------------------------------------------------------ 02/12: o app aprende as zonas olhando o jogo
+def chave_zona(z):
+    return f"{round(z['x'])},{round(z['y'])}"
+
+
+def observar_zonas(c):
+    """A cada ~60 s reais: para cada zona a até 600 m de você (o jogo mostra os animais ali), anota se tinha
+    animal da espécie dentro dela (até 80 m) naquela hora do jogo. Com o tempo vira o horário real da zona."""
+    agora = time.time()
+    if agora - getattr(c, "_obs_zonas", 0) < 60:
+        return
+    c._obs_zonas = agora
+    pos, h = (c.estado or {}).get("pos"), (c.estado or {}).get("hora")
+    nv = c.nivel()
+    if not isinstance(pos, dict) or not isinstance(h, (int, float)) or not nv or "Hub" in nv:
+        return
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return
+    if (c.cache.json(c.caminho("animais.json"), None) or {}).get("ts", agora) < agora - 30:
+        return                                        # leitura velha: não vale como "zona vazia"
+    obs = c.dados.setdefault("zona_presenca", {}).setdefault(nv, {})
+    dia, hr = c.dados.get("dia_jogo", 0), int(h) % 24
+    por_esp = {}
+    for a in vivos:
+        if isinstance(a.get("x"), (int, float)):
+            por_esp.setdefault(a.get("especie"), []).append(a)
+    for z in c.zonas():
+        if _dist(pos, z) > 600 or not z.get("especie") or re.search(r"Bird|Rabbit|Hare", z.get("especie") or ""):
+            continue
+        tem = any(_dist(a, z) < 80 for a in por_esp.get(z["especie"], []))
+        r = obs.setdefault(chave_zona(z), {"sim": [0] * 24, "nao": [0] * 24, "dias": []})
+        r["sim" if tem else "nao"][hr] += 1
+        if dia not in r["dias"]:
+            r["dias"] = (r["dias"] + [dia])[-30:]
+    c.salvar_pendente = True
+
+
+def horas_aprendidas(r):
+    """(horas com bando, horas vazias) a partir das observações de uma zona. Precisa de 2 dias do jogo.
+    Hora com bando: viu animal em ≥40% das olhadas (mín. 2 olhadas). Vazia: ≥5 olhadas e nunca viu."""
+    if not r or len(r.get("dias") or []) < 2:
+        return None, None
+    sim, nao = r["sim"], r["nao"]
+    com = [h for h in range(24) if sim[h] + nao[h] >= 2 and sim[h] / (sim[h] + nao[h]) >= 0.4]
+    vazias = [h for h in range(24) if nao[h] >= 5 and sim[h] == 0]
+    return (com or None), (vazias or None)
+
+
+def registrar_tocaia(c, e, veio, motivo=""):
+    """Resultado de uma tocaia (veio ou não o bando), uma vez por plano: aparece na janela da tocaia."""
+    if not e or e.get("registrada"):
+        return
+    e["registrada"] = True
+    hist = c.dados.setdefault("tocaias_hist", [])
+    hist.append({"ts": time.time(), "dia": c.dados.get("dia_jogo", 0), "nivel": c.nivel(), "especie": e.get("especie"),
+                 "zona": chave_zona(e["zona"]), "veio": bool(veio), "motivo": motivo,
+                 "espera_min": round((time.time() - e["no_ponto_desde"]) / 60) if e.get("no_ponto_desde") else None})
+    del hist[:-300]
+    c.salvar_pendente = True
+
+
+def historico_zona(c, z):
+    hs = [t for t in c.dados.get("tocaias_hist") or [] if t.get("zona") == chave_zona(z) and t.get("nivel") == c.nivel()]
+    if not hs:
+        return None
+    return {"total": len(hs), "veio": sum(1 for t in hs if t["veio"])}
+
+
+def horas_da_zona(z):
+    """Horas em que o bando costuma estar na zona. 02/12: o que o app aprendeu olhando a zona no jogo vem
+    primeiro; depois as marcações no binóculo; senão o padrão do tipo de zona, sem as horas em que o app já viu
+    a zona vazia várias vezes."""
+    hs = z.get("horas_brutas") or z.get("horas")
+    if hs:
+        return hs
+    padrao = HORARIO_PADRAO.get(z.get("tipo"), [])
+    vazias = set(z.get("horas_vazias") or [])
+    sobra = [x for x in padrao if x not in vazias]
+    return sobra or padrao
 
 
 def _falta(z, h):
-    hs = z.get("horas_brutas") or HORARIO_PADRAO.get(z.get("tipo"), [])
+    hs = horas_da_zona(z)
     if any(int(h) % 24 == int(x) % 24 for x in hs if isinstance(x, (int, float))):
         return 0.0                          # a hora cheia de agora está na lista: o bando já está no horário dele
     return min((((x - h) % 24) for x in hs), default=None)
@@ -885,7 +966,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                              for o in sorted(opcoes, key=lambda o: -o[0]) if o[1] is not z][:3] if not fixo else [],
             "zona_aberta": round(abertura(terr0, z, 80), 2),
             "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
-                     "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z)},
+                     "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z),
+                     "horas_fonte": z.get("horas_fonte") or ("binóculo" if z.get("horas") else "padrão"),
+                     "historico": historico_zona(c, z)},
             "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome"),
                        "visao": vis},
             "aproximacao": {"x": aprox["x"], "y": aprox["y"]},
@@ -1279,6 +1362,7 @@ def vigiar_espera_emboscada(c):
            for a in vivos):
         return None
     e["avisou_demora"] = True
+    registrar_tocaia(c, e, False, "10 min sem o bando")
     return (f"Já são 10 minutos esperando e nenhum {(e.get('especie_nome') or 'animal').lower()} perto da zona. "
             "Abra a tocaia e escolha outra zona, ou espere mais um pouco.")
 
@@ -1590,7 +1674,7 @@ def _de_onde_vem(c, z, tag, todas, hora_chegada):
     for o in irmas:
         if o.get("tipo") == z.get("tipo") and not o.get("horas"):
             continue        # outra zona do mesmo tipo, sem horário visto: no padrão teria a mesma hora da alvo
-        hs = o.get("horas_brutas") or o.get("horas") or HORARIO_PADRAO.get(o.get("tipo"), [])
+        hs = horas_da_zona(o)
         hs = [x for x in hs if isinstance(x, (int, float))]
         if not hs:
             continue
@@ -1768,6 +1852,7 @@ def vigiar_chegada_emboscada(c):
         rumo = _rumo_nome(_rumo_bussola(z, a))
         de_voce = f" Está a {round(_dist(pos, a))} m de você." if isinstance(pos, dict) else ""
         if etapa == 2:
+            registrar_tocaia(c, e, True, "o bando chegou")
             out.append((f"{nome} chegou à zona da tocaia.{de_voce} Prepare o tiro.", "Chegou à zona"))
         else:
             out.append((f"{nome} se aproximando da zona, a {round(d)} m, pelo lado {rumo}.{de_voce}", "Animal se aproximando"))
@@ -1831,6 +1916,7 @@ def vigiar_alvo_tocaia(c):
             na = dz < 60 if s["na_zona"] is None else (dz < 60 if not s["na_zona"] else dz < 80)
             if s["na_zona"] is not None and na != s["na_zona"]:
                 if na:
+                    registrar_tocaia(c, e, True, "o alvo chegou")
                     frases.append(f"{nm} voltou para a zona, a {round(dv)} metros de você.")
                     titulo = "Alvo na zona"
                 else:

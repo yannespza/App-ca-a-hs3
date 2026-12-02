@@ -342,6 +342,25 @@ def t_veterano_e_fiscal(c, mod, painel, **_):
     c.populacao = {}
 
 
+@regra("O app aprende a zona: hora sempre vazia sai do horário; hora com bando entra")
+def t_aprende_zona(c, mod, painel, **_):
+    c.dados["zona_presenca"] = {}
+    for dia, hora, tem in [(1, 15.3, False)] * 3 + [(2, 15.4, False)] * 3 + [(1, 7.2, True), (2, 7.5, True), (2, 7.8, False)]:
+        animais = [{"id": 9, "especie": ESP, "x": Z_BEBER["x"] + 1000, "y": Z_BEBER["y"]}] if tem else []
+        cenario(c, mod, hora=hora, animais=animais)
+        c.dados["dia_jogo"] = dia
+        c._obs_zonas = 0
+        painel.observar_zonas(c)
+    c._zonas_cache = None
+    z = next(q for q in c.zonas() if dist(q, Z_BEBER) < 1)
+    assert 7 in (z.get("horas") or []), f"não aprendeu as 7h: {z.get('horas')} / {z.get('horas_aprendidas')}"
+    assert z.get("horas_fonte") == "aprendido no jogo"
+    assert 15 in (z.get("horas_vazias") or []), f"não marcou as 15h como vazias: {z.get('horas_vazias')}"
+    cenario(c, mod, hora=15.2)
+    assert painel._falta(dict(z), 15.2) != 0, "ainda acha que às 15h o bando está na zona"
+    c.dados["zona_presenca"] = {}
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

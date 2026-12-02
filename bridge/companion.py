@@ -1167,8 +1167,18 @@ class Companion:
         for z in lista:
             if z.get("descoberta"):
                 tipos_do_bando.setdefault((z.get("especie"), z.get("grupo")), set()).add(z.get("tipo"))
+        obs = (self.dados.get("zona_presenca") or {}).get(nivel) or {}
         for z in lista:
             z["especie_nome"] = nome_especie(z.get("especie")) or z.get("especie")
+            # 02/12: horário aprendido olhando a zona no jogo (vale para toda zona, descoberta ou não)
+            try:
+                com, vazias = painel.horas_aprendidas(obs.get(f"{round(z['x'])},{round(z['y'])}"))
+            except Exception:
+                com, vazias = None, None
+            if com:
+                z["horas_aprendidas"] = com
+            if vazias:
+                z["horas_vazias"] = vazias
             bando = z.get("grupo")
             z["bando_jogo"] = bando          # 02/12: o bando do jogo de toda zona (descoberta ou não): zonas de cada animal
             z["grupo"] = grupo_de(z.get("especie"))[0]
@@ -1187,6 +1197,14 @@ class Companion:
             z["femeas"] = sum(1 for a in ids.values() if a.get("sexo") == 1)
             z["horas"] = sorted({int(a["hora"]) for a in vistos if isinstance(a.get("hora"), (int, float))})
             z["ultimo_dia"] = max((a.get("dia") or 0 for a in vistos), default=None)
+        for z in lista:                    # o aprendido olhando a zona manda mais que as marcações do binóculo
+            if z.get("horas_aprendidas"):
+                # horas do padrão que o app ainda não olhou o bastante continuam valendo (não some horário sem prova)
+                r = obs.get(f"{round(z['x'])},{round(z['y'])}") or {}
+                pouco = {h for h in range(24) if (r.get("sim") or [0] * 24)[h] + (r.get("nao") or [0] * 24)[h] < 3}
+                extra = {h for h in painel.HORARIO_PADRAO.get(z.get("tipo"), []) if h in pouco and h not in set(z.get("horas_vazias") or [])}
+                z["horas"] = sorted(set(z["horas_aprendidas"]) | extra)
+                z["horas_fonte"] = "aprendido no jogo"
         return lista
 
     def pois(self):
@@ -5241,6 +5259,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.atualizar_emboscada(self)
                 except Exception as e:
                     print("tocaia (atualizar):", e)
+                try:      # 02/12: o app aprende o horário real das zonas olhando o jogo
+                    painel.observar_zonas(self)
+                except Exception as e:
+                    print("observar zonas:", e)
                 try:      # 02/12: rumo e velocidade dos animais (para a chegada na zona e as respostas do Earl)
                     painel.rastrear_animais(self)
                 except Exception as e:
