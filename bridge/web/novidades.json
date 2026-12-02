@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zz3",
+  "titulo": "Janela da Tocaia sem piscar",
+  "itens": [
+   "Quando o jogo termina de medir o relevo e a visão, o plano da tocaia é refeito sozinho. Antes a janela apagava o cartão (\"Calculando…\") e desenhava de novo, piscando; agora só troca o que mudou e mantém abertos os detalhes que você abriu.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz2",
   "titulo": "Achados do monitoramento (19h02–19h17)",
   "itens": [

@@ -406,7 +406,7 @@ async function viajarTocaia(x, y, z, nome) {
   setTimeout(() => {
     if (!$("toc-opcoes")) return;                 // janela fechada
     carregarOpcoesTocaia();
-    if (embUltimo) planejarEmboscada(embUltimo.tag, embUltimo.zx, embUltimo.zy, embUltimo.ativa);
+    if (embUltimo) planejarEmboscada(embUltimo.tag, embUltimo.zx, embUltimo.zy, embUltimo.ativa, true);
   }, 9000);
 }
 async function passarAteSair(h) {
@@ -414,23 +414,31 @@ async function passarAteSair(h) {
   moAviso(r.ok ? `Passando ${r.horas} h no jogo…` : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
 }
 let embZona = null;
-async function planejarEmboscada(tag, zx, zy, ativa) {
+async function planejarEmboscada(tag, zx, zy, ativa, silencioso) {
   const el = $("emb-plano");
-  el.innerHTML = `<p class="item-sub">Calculando…</p>`;
+  if (!el) return;
+  // 02/12 (usuário: "a tela da tocaia fica piscando"): replanejar sozinho (medida do jogo chegando) não apaga o
+  // cartão com "Calculando…"; só troca o que mudou e mantém abertos os detalhes que você abriu
+  if (!silencioso) { el.innerHTML = `<p class="item-sub">Calculando…</p>`; el.dataset.html = ""; }
   embZona = zx != null ? { x: zx, y: zy } : null;
   let p;
   const url = "/api/emboscada?especie=" + encodeURIComponent(tag) + (embZona ? `&zx=${zx}&zy=${zy}` : "") + (ativa ? "&ativa=1" : "");
-  try { p = await (await fetch(url)).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
-  if (!p.ok) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; return; }
+  try { p = await (await fetch(url)).json(); } catch { if (!silencioso) el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
+  if (!p.ok) { if (!silencioso) { el.innerHTML = `<p class="vazio">${esc(p.erro)}</p>`; el.dataset.html = ""; } return; }
   embUltimo = { tag, zx: p.zona.x, zy: p.zona.y, ativa: !!p.em_uso };
   // 02/12: o mod está medindo o relevo e a visão no jogo: refaz o plano quando a medida chegar (até 4 vezes)
   clearTimeout(embMedirTimer);
   const chaveMed = `${tag}|${zx}|${zy}|${ativa ? 1 : 0}`;
   embMedirN = embMedirChave === chaveMed ? embMedirN + 1 : 0;
   embMedirChave = chaveMed;
-  if (p.medindo && embMedirN < 4) embMedirTimer = setTimeout(() => { if ($("emb-plano")) planejarEmboscada(tag, zx, zy, ativa); }, 7000);
+  if (p.medindo && embMedirN < 4) embMedirTimer = setTimeout(() => { if ($("emb-plano")) planejarEmboscada(tag, zx, zy, ativa, true); }, 7000);
   if (!p.em_uso) desenharEmboscada(Object.assign({ previa: true }, p));
-  el.innerHTML = cartaoEmboscada(p, tag);
+  const html = cartaoEmboscada(p, tag);
+  if (html === el.dataset.html) return;                     // nada mudou: não redesenha
+  const abertos = [...el.querySelectorAll("details")].map(d => d.open);
+  el.innerHTML = html;
+  el.dataset.html = html;
+  if (silencioso) el.querySelectorAll("details").forEach((d, i) => { if (abertos[i]) d.open = true; });
 }
 // 02/12 (opção A escolhida pelo usuário): cartão de missão. Selo "Em uso"/"Prévia", os quatro números que importam,
 // três passos e o resto recolhido.
