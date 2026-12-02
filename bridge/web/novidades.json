@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02x",
+  "titulo": "Emboscada longe de outras zonas e voz no celular",
+  "itens": [
+   "O ponto de espera fica longe das zonas de outros animais (de qualquer espécie e tipo, até as outras zonas do mesmo bando): a menos de 120 m pesa muito. A emboscada também prefere zonas mais isoladas e a rota passa longe de toda zona que não é a do alvo.",
+   "Se mesmo assim o ponto ficar a menos de 150 m de outra zona, a janela avisa de qual animal ela é.",
+   "Os avisos falados agora saem no app do celular também (pela voz do próprio Android). No celular eles vêm ligados; dá para desligar em Ajustes > Falar neste aparelho. Precisa reinstalar o app do celular (novo HS3Companion.apk da versão).",
+   "Anel do segure E: o mod passou a medir direto quanto tempo a tecla E fica apertada."
+  ]
+ },
+ {
   "id": "2026-12-02w",
   "titulo": "Emboscada no mapa do jogo, contra o vento e aviso de chegada",
   "itens": [

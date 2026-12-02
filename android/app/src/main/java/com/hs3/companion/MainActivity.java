@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -19,12 +20,17 @@ import java.net.NetworkInterface;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /** Abre o HS3 Companion do PC dentro de um app. Na primeira vez procura o PC na rede de casa. */
 public class MainActivity extends Activity {
     private static final String INICIO = "file:///android_asset/inicio.html";
     private WebView web;
     private SharedPreferences prefs;
+    // 02/12: voz dos avisos no celular. O WebView do Android não tem a voz do navegador (speechSynthesis),
+    // então o app fala pela voz do próprio Android (a página chama HS3.falar(texto)).
+    private TextToSpeech voz;
+    private boolean vozPronta = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -43,6 +49,13 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);   // ignora a letra grande do sistema: o app já tem tamanhos próprios
         CookieManager.getInstance().setAcceptCookie(true);
         web.addJavascriptInterface(new Ponte(), "HS3");
+        voz = new TextToSpeech(this, st -> {
+            if (st == TextToSpeech.SUCCESS) {
+                int r = voz.setLanguage(new Locale("pt", "BR"));
+                vozPronta = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+                if (!vozPronta) vozPronta = voz.setLanguage(Locale.getDefault()) >= 0;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
@@ -60,6 +73,12 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voz != null) voz.shutdown();
+        super.onDestroy();
     }
 
     @Override
@@ -81,6 +100,14 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
             return String.join(",", l);
+        }
+
+        @JavascriptInterface
+        public boolean podeFalar() { return vozPronta; }
+
+        @JavascriptInterface
+        public void falar(String texto) {
+            if (vozPronta && texto != null) voz.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "hs3");
         }
 
         @JavascriptInterface

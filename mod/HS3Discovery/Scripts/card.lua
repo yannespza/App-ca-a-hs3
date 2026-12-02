@@ -157,6 +157,30 @@ function encherAnel(DIR, a)
     elseif ok(SETA.im) then
         pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end)
     end
+    -- 3ª versão (02/12): o gancho do aviso não disparou e o tempo do gerenciador ficou em 0 nos testes do usuário.
+    -- Agora o mod mede direto quanto tempo a tecla E está apertada (PlayerController:GetInputKeyTimeDown, só leitura).
+    local tk = 0
+    if not ok(SETA.pc) then SETA.pc = FindFirstOf("HS3PlayerController") end
+    if ok(SETA.pc) then
+        if not SETA.teclaE then SETA.teclaE = { KeyName = FName("E") } end
+        local okT, errT = pcall(function() tk = SETA.pc:GetInputKeyTimeDown(SETA.teclaE) or 0 end)
+        if not SETA.avisouTecla then
+            SETA.avisouTecla = true
+            print("[HS3Companion] leitura da tecla E: " .. (okT and "ok" or tostring(errT)) .. "\n")
+        end
+    end
+    if tk > t then t = tk end
+    -- registro curto para conferir (só as 6 primeiras vezes): quanto tempo segurou e o que cada leitura deu
+    if tk > 0 then
+        SETA.segurando = tk
+    elseif SETA.segurando then
+        if (_G.HS3_SEGURA_LOG2 or 0) < 6 then
+            _G.HS3_SEGURA_LOG2 = (_G.HS3_SEGURA_LOG2 or 0) + 1
+            print(string.format("[HS3Companion] E solto depois de %.2f s (total do jogo %.2f s; aviso %s)\n",
+                SETA.segurando, SETA.total or 0, sg and string.format("%.2f", sg.t) or "nada"))
+        end
+        SETA.segurando = nil
+    end
     local q = 0
     if t > 0 then q = math.min(ANEL_QUADROS, math.max(1, math.floor(t / SETA.total * ANEL_QUADROS + 0.5))) end
     if q == a.anel.q then return end

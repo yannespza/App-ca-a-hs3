@@ -8,12 +8,16 @@ const FALAR_CHAVE = "hs3_falar_aqui";
 function falarAqui() {
   const v = localStorage.getItem(FALAR_CHAVE);
   if (v !== null) return v === "1";
+  if (window.HS3 && window.HS3.falar) return true;      // app do celular: fala por padrão
   return window.matchMedia("(max-width: 820px)").matches;
 }
 function falarAquiTrocar(sim) { localStorage.setItem(FALAR_CHAVE, sim ? "1" : "0"); if (sim) falar("Avisos falados ligados neste aparelho."); }
 function falar(texto) {
-  if (!texto || !("speechSynthesis" in window)) return;
+  if (!texto) return;
   if ((ultimoEstado || {}).config?.avisos_falados === false || !falarAqui()) return;
+  // app do celular (02/12): o WebView do Android não tem speechSynthesis; fala pela voz do Android
+  try { if (window.HS3 && HS3.falar) { HS3.falar(String(texto).replace(/\$/g, " ").replace(/\s+/g, " ")); return; } } catch (e) {}
+  if (!("speechSynthesis" in window)) return;
   try {
     const u = new SpeechSynthesisUtterance(String(texto).replace(/\$/g, " ").replace(/\s+/g, " "));
     u.lang = "pt-BR";

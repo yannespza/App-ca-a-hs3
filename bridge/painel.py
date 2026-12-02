@@ -570,7 +570,6 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         tipos = [extras._nome_tipo_arma(next((i.get("tipo") for i in _dados_jogo(c).get("itens") or [] if i.get("id") == a["id"]), "")) for a in armas]
         alcance = max((ALCANCE_ARMA.get(t, 100) for t in tipos), default=100)
     aguas = [z for z in todas if z.get("tipo") == "Drinking"]
-    outras = [z for z in todas if not _mesma(z.get("especie"), tag) and z.get("tipo") in ("Eating", "Sleeping")]
     estruturas = [p for p in c.pois() if p.get("categoria") in ("torre", "estrutura")]
     for z in livres:
         z.setdefault("horas_brutas", z.get("horas") or None)
@@ -587,6 +586,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             continue
         aberta = abertura(terr0, z, 80)                    # zona em campo aberto: dá para ver o bando chegar
         nota = -espera_h * 2 - viagem * 3 + (2 if z.get("descoberta") else 0) + (z.get("vistos") or 0) * 0.5 + aberta * 4
+        # zona no meio de outras (de outros bandos): o ponto de espera acaba em cima de alguma; prefere zonas mais isoladas
+        nota -= 1.5 * sum(1 for o in todas if 5 < _dist(o, z) < alcance + 120)
         opcoes.append((nota, z, viagem + 0.25 + espera_h, aberta))
         if melhor is None or nota > melhor[0]:
             melhor = (nota, z, viagem + 0.25 + espera_h)
@@ -602,8 +603,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
     # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
     cands = []
-    for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60):
-        for fator in (1.0, 0.8, 1.2, 0.65):
+    for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75):
+        for fator in (1.0, 0.8, 1.2, 0.65, 1.45):
             cands.append((_ponto(z["x"], z["y"], vp + desvio, alcance * fator), None, desvio, fator))
     for e in estruturas:                      # torres e esconderijos foram feitos para ver longe
         d = _dist(e, z)
@@ -612,11 +613,19 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             desvio = (rumo - vp + 540) % 360 - 180
             if abs(desvio) <= 70:
                 cands.append(({"x": e["x"], "y": e["y"]}, e, desvio, d / alcance))
+    vizinhas = [o for o in todas if _dist(o, z) > 5 and _dist(o, z) < alcance * 1.3 + 250]
     avaliados = []
     for p, est, desvio, fator in cands:
         vis = visao(terr, alturas, p, z)
         penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 12
-        penal += sum(3 for o in outras if _dist(o, p) < 120)
+        # 02/12: nada de esperar em cima da zona de outro bando (um veado atacou o usuário assim): qualquer zona
+        # que não seja a do alvo, de qualquer espécie e tipo (até as outras zonas do mesmo bando)
+        for o in vizinhas:
+            do = _dist(o, p)
+            if do < 120:
+                penal += 60 * (1 - do / 120) + 25
+            elif do < 200:
+                penal += 6 * (1 - (do - 120) / 80)
         penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
         if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
             penal += 50
@@ -640,8 +649,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         dz = _dist(pt, z)
         if dz < 200:                      # passar pela zona espanta o bando: contorna
             v += 25 * (1 - dz / 200) + 4
-        if any(_dist(o, pt) < 90 for o in outras_perto):
-            v += 4
+        if any(_dist(o, pt) < 110 for o in outras_perto):
+            v += 6
         for b in bichos:                    # animais vivos perto do caminho (o lince da manhã): passa longe
             db = _dist(b, pt)
             if db < 150:
@@ -649,7 +658,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         return v
     meio = {"x": (pos["x"] + espera["x"]) / 2, "y": (pos["y"] + espera["y"]) / 2}
     raio_busca = _dist(pos, espera) / 2 + 300
-    outras_perto = [o for o in outras if _dist(o, meio) <= raio_busca]
+    outras_perto = [o for o in todas if _dist(o, z) > 5 and _dist(o, meio) <= raio_busca]   # toda zona que não é a do alvo
     try:      # animais vivos que o jogo mostra agora (até ~750 m de você)
         vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
         bichos = [{"x": a["x"], "y": a["y"]} for a in vivos if isinstance(a.get("x"), (int, float)) and _dist(a, meio) <= raio_busca]
@@ -700,6 +709,12 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         avisos.append("Visão estimada ruim (muita mata entre o ponto e a zona). Se puder, chegue mais perto pelo mesmo lado.")
     if not z.get("descoberta"):
         avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
+    viz = min(((_dist(o, espera), o) for o in vizinhas), key=lambda t: t[0], default=None)
+    if viz and viz[0] < 150:
+        o = viz[1]
+        avisos.append(f"Cuidado: o ponto de espera fica a {round(viz[0])} m de uma zona de "
+                      f"{(NOME_ZONA_TIPO.get(o.get('tipo'), o.get('tipo')) or 'animais').lower()} de {nome_especie(o.get('especie') or '') or 'outro bando'}."
+                      " Animais podem aparecer (e atacar) por ali.")
     equip = None
     if not fixo:
         try:
