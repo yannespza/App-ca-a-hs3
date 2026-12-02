@@ -8,6 +8,7 @@ aqui por ele ao iniciar (painel.ligar(...)), para não importar o companion de v
 import math
 import os
 import random
+import re
 import shutil
 import time
 
@@ -911,13 +912,31 @@ def _sem_acento(t):
     return "".join(ch for ch in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(ch) != "Mn")
 
 
+# como as pessoas chamam os bichos (fala solta): palavra dita -> pedaço da tag do jogo
+APELIDOS = {"puma": "Cougar", "leao da montanha": "Cougar", "onca": "Cougar", "cervo": "Deer", "veado": "Deer",
+            "corca": "Deer", "alce": "Elk", "uapiti": "Elk", "urso": "Bear", "javali": "Boar", "porco": "Boar",
+            "lobo": "Wolf", "coiote": "Coyote", "raposa": "Fox", "lince": "Bobcat", "gato do mato": "Bobcat",
+            "carneiro": "Sheep", "bode": "Goat", "bisao": "Bison", "bufalo": "Bison", "antilope": "Pronghorn",
+            "peru": "Turkey", "pato": "Duck", "ganso": "Goose", "pomba": "Dove", "faisao": "Pheasant",
+            "coelho": "Rabbit", "lebre": "Rabbit", "javelina": "Javelina", "caititu": "Javelina"}
+
+
 def _especie_na_pergunta(c, t):
-    """A espécie citada na pergunta (entre as da reserva), pelo nome do jogo ou por uma palavra dele."""
+    """A espécie citada na pergunta (entre as da reserva): pelo nome do jogo, por uma palavra dele ou pelo apelido
+    ("veado", "puma", "urso"). Empate (ex.: dois veados): a que tem zona mais perto de você."""
     nomes = {}
     for z in c.zonas():
         tg = z.get("especie")
         if tg and tg not in nomes:
             nomes[tg] = _sem_acento(nome_especie(tg) or "")
+    pos = (c.estado or {}).get("pos")
+    perto = {}
+    if isinstance(pos, dict):
+        for z in c.zonas():
+            tg = z.get("especie")
+            d = _dist(pos, z)
+            if tg and d < perto.get(tg, 1e9):
+                perto[tg] = d
     melhor = None
     for tg, n in nomes.items():
         if not n:
@@ -926,24 +945,49 @@ def _especie_na_pergunta(c, t):
             pts = len(n) + 100
         else:
             ps = [w for w in n.replace("-", " ").split() if len(w) >= 4 and w not in ("das", "dos", "montanhas", "rochosas", "planicies")]
-            pts = sum(len(w) for w in ps if w in t)
-        if pts and (melhor is None or pts > melhor[0]):
-            melhor = (pts, tg)
+            pts = sum(len(w) for w in ps if re.search(r"\b" + re.escape(w), t))
+            for ap, pedaco in APELIDOS.items():
+                if re.search(r"\b" + ap, t) and pedaco.lower() in tg.lower():
+                    pts = max(pts, len(ap) + 1)
+        if pts:
+            chave = (pts, -perto.get(tg, 1e9))
+            if melhor is None or chave > melhor[0]:
+                melhor = (chave, tg)
     return melhor[1] if melhor else None
 
 
 def earl_responder(c, texto):
-    """Resposta do Earl com o que o app sabe agora: onde você está, a zona da espécie mais perto, o animal que está
-    indo para lá (rumo e velocidade vistos pelo jogo) e o horário do bando. None = pergunta sem espécie nem zona
-    (fica a dica pronta)."""
+    """Resposta do Earl com o que o app sabe agora (fala solta, sem frase pronta): a zona da espécie mais perto de
+    você (ou a zona onde você está), o animal indo para lá (rumo e velocidade vistos pelo jogo), quanto falta, de onde
+    ele vem, o horário do bando, o vento, o que tem por perto, a arma certa e a emboscada. Responde só o que foi
+    perguntado. None = assunto que o app não sabe (fica a dica pronta)."""
     t = _sem_acento(texto)
     pos = (c.estado or {}).get("pos")
     if not c.em_reserva() or not isinstance(pos, dict):
         return None
     tag = _especie_na_pergunta(c, t)
     tipo = next((k for k, ps in TIPOS_PERGUNTA if any(p in t for p in ps)), None)
+    pede_tempo = bool(re.search(r"quanto (tempo|falta)|falta quanto|quando|que horas?|demora|vai (chegar|vir|aparecer)|chega|aparece", t))
+    pede_lado = bool(re.search(r"de onde|vem de|vindo de|que lado|qual lado|direcao|por onde", t))
+    pede_onde = bool(re.search(r"\bonde\b|acho|encontr|fica|achar|cade", t)) and not pede_lado
+    pede_vento = "vento" in t
+    pede_arma = bool(re.search(r"calibre|municao|arma|bala|rifle|espingarda|arco|serve|derruba", t))
+    aqui = bool(re.search(r"\b(aqui|nessa zona|nesta zona|essa zona|esta zona|onde (eu )?(estou|to|t[oô])|que (eu )?(estou|to)|daqui)\b", t))
+    if not tag and not tipo and re.search(r"(bicho|animal|animais|caca)\b.*\b(perto|aqui|em volta|redor)|tem (algum )?(bicho|animal)|o que tem", t):
+        return _o_que_tem_perto(c, pos)
+    if tag and pede_arma:
+        return _arma_para(c, tag)
+    if tag and re.search(r"\bemboscad", t):
+        return _resumo_emboscada(c, tag)
+    if aqui and not tipo:
+        # "nessa zona que estou": a zona mais perto de você (da espécie, se disse qual)
+        zs_aqui = [z for z in c.zonas() if (not tag or _mesma(z.get("especie"), tag)) and _dist(pos, z) < 300]
+        if zs_aqui:
+            za = min(zs_aqui, key=lambda q: _dist(pos, q))
+            tipo = za.get("tipo")
+            tag = tag or za.get("especie")
     if not tag and not tipo:
-        if "vento" in t:
+        if pede_vento:
             vp = _vento_para(c)
             if vp is None:
                 return None
@@ -951,58 +995,147 @@ def earl_responder(c, texto):
                     f"vindo do {_rumo_nome((vp + 90) % 360)}: assim o seu cheiro fica para trás.")
         return None
     zs = [z for z in c.zonas() if (not tag or _mesma(z.get("especie"), tag)) and (not tipo or z.get("tipo") == tipo)]
-    nome = nome_especie(tag) if tag else "bicho"
+    nome = (nome_especie(tag) if tag else "bicho") or "bicho"
     tipo_nome = (NOME_ZONA_TIPO.get(tipo, tipo) or "").lower() if tipo else None
     if not zs:
         return (f"Rapaz, aqui nesta reserva eu não conheço zona de {tipo_nome or 'nenhum tipo'} de {nome.lower()}."
                 if tag else None)
     z = min(zs, key=lambda q: _dist(pos, q))
     h = (c.estado or {}).get("hora")
+    nada_especifico = not (pede_tempo or pede_lado or pede_onde or pede_vento)
     linhas = []
     tz = tipo_nome or (NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")) or "").lower()
-    linhas.append(f"A zona de {tz} de {nome.lower()} mais perto de você fica a {round(_dist(pos, z))} m, "
-                  f"para o {_rumo_nome(_rumo_bussola(pos, z))}{'' if z.get('descoberta') else ' (você ainda não descobriu)'}.")
-    vivo = previsao_viva(c, z, z.get("especie") or tag)
-    if vivo:
-        if vivo["eta_s"] <= 0:
-            linhas.append(f"Tem {nome.lower()} lá agora mesmo.")
-        else:
-            quando = f", lá pelas {_hora_txt((h + vivo['eta_h']) % 24)} do jogo" if isinstance(h, (int, float)) else ""
-            linhas.append(f"Tem um a {vivo['dist']} m dela indo para lá: chega em {_min_reais(vivo['eta_h'])} reais{quando}.")
+    dz = _dist(pos, z)
+    if aqui and dz < 120:
+        linhas.append(f"Você está na zona de {tz} de {nome.lower()}.")
     else:
-        try:
-            vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-        except Exception:
-            vivos = []
-        perto = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), z.get("especie"))]
-        if perto:
-            a = min(perto, key=lambda q: _dist(q, z))
-            mv = _movimento(c, a.get("id"), z)
-            if mv and abs(mv[1]) < 0.1:
-                indo = "parado (comendo ou descansando)"
-            elif mv:
-                indo = "indo para outro lado"
+        linhas.append(f"A zona de {tz} de {nome.lower()} mais perto fica a {round(dz)} m, para o {_rumo_nome(_rumo_bussola(pos, z))}.")
+    vivo = previsao_viva(c, z, z.get("especie") or tag)
+    if pede_tempo or pede_onde or nada_especifico:
+        if vivo:
+            if vivo["eta_s"] <= 0:
+                linhas.append(f"Tem {nome.lower()} lá agora mesmo.")
             else:
-                indo = "não deu para ver o rumo ainda (pergunte de novo em uns segundos)"
-            linhas.append(f"Vejo um a {round(_dist(a, z))} m dela, {indo}.")
+                quando = f", lá pelas {_hora_txt((h + vivo['eta_h']) % 24)} do jogo" if isinstance(h, (int, float)) else ""
+                linhas.append(f"Tem um a {vivo['dist']} m dela indo para lá: chega em {_min_reais(vivo['eta_h'])} reais{quando}.")
         else:
-            linhas.append(f"Não vejo nenhum {nome.lower()} por perto agora (o jogo só mostra bicho a uns 750 m de você).")
-    if isinstance(h, (int, float)):
+            try:
+                vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+            except Exception:
+                vivos = []
+            perto = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), z.get("especie"))]
+            if perto:
+                a = min(perto, key=lambda q: _dist(q, z))
+                mv = _movimento(c, a.get("id"), z)
+                if mv and abs(mv[1]) < 0.1:
+                    indo = "parado, comendo ou descansando"
+                elif mv:
+                    indo = "indo para outro lado"
+                else:
+                    indo = "e ainda não deu para ver o rumo dele"
+                linhas.append(f"Vejo um a {round(_dist(a, z))} m dela, {indo}.")
+            elif pede_onde or nada_especifico:
+                linhas.append(f"Não vejo nenhum {nome.lower()} por perto agora.")
+    if pede_lado:
+        lado = None
+        if vivo and vivo["eta_s"] > 0:
+            a_ = next((a for a in ((c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
+                       if str(a.get("id")) == str(vivo["id"])), None)
+            if a_:
+                lado = f"Ele vem pelo lado {_rumo_nome(_rumo_bussola(z, a_))} da zona."
+        if not lado:
+            vem = _de_onde_vem(c, z, z.get("especie") or tag, c.zonas(),
+                               (h + (_falta(z, h) or 0)) % 24 if isinstance(h, (int, float)) else 12)
+            lado = (f"Ele deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))} da zona, {vem['texto']}." if vem
+                    else "De onde ele vem eu ainda não sei: marque o bando nas outras zonas com o binóculo.")
+        linhas.append(lado)
+    if isinstance(h, (int, float)) and (pede_tempo or nada_especifico) and not (vivo and vivo["eta_s"] <= 0):
         f = _falta(z, h)
         fx = ", ".join(horario_zona(c, z)[:2])
         fonte = "pelo que você já viu" if z.get("horas") else "pelo costume desse tipo de zona"
         if vivo:
-            linhas.append(f"(O horário de costume dele lá é {fx}, {fonte}.)")
+            linhas.append(f"O horário de costume dele lá é {fx}.")
         elif f is not None and f < 0.5:
-            linhas.append(f"E o horário dele lá é agora ({fx}, {fonte}).")
+            linhas.append(f"Pelo horário, ele está lá agora ({fx}, {fonte}).")
         elif f is not None:
-            linhas.append(f"Pelo horário ({fx}, {fonte}), ele volta lá em ~{str(round(f, 1)).replace('.', ',')} h do jogo, uns {_min_reais(f)} reais "
-                          f"(às {_hora_txt((h + f) % 24)}).")
+            linhas.append(f"Pelo horário ({fx}, {fonte}), ele volta lá em {_min_reais(f)} reais, às {_hora_txt((h + f) % 24)}.")
     vp = _vento_para(c)
-    if vp is not None:
-        linhas.append(f"O vento sopra para o {_rumo_nome((vp + 90) % 360)}: espere do lado {_rumo_nome((vp + 90) % 360)} da zona. "
-                      "Se quiser, monto a emboscada (botão Emboscada no mapa).")
+    if vp is not None and (pede_vento or nada_especifico):
+        linhas.append(f"O vento sopra para o {_rumo_nome((vp + 90) % 360)}: espere do lado {_rumo_nome((vp + 90) % 360)} da zona.")
     return "Rapaz, " + linhas[0][0].lower() + linhas[0][1:] + " " + " ".join(linhas[1:])
+
+
+def _arma_para(c, tag):
+    try:
+        q = equipamento_emboscada(c, tag, 100)
+    except Exception as e:
+        print("Earl arma:", e)
+        q = None
+    nome = (nome_especie(tag) or "esse bicho").lower()
+    if not q or not q.get("armas"):
+        return f"Rapaz, das suas armas eu não achei uma que sirva bem para {nome}. Veja o Diário, em Montar a caçada."
+    a = q["armas"][0]
+    txt = f"Rapaz, para {nome} a 100 m a melhor das suas é a {a['nome']} com {a['municao']} ({a['texto']})."
+    m = q.get("na_mochila")
+    if m and m["nome"] != a["nome"]:
+        txt += f" Na mochila você está com a {m['nome']}: {m['texto']}."
+    elif m:
+        txt += " Ela já está na mochila." + ("" if a.get("municao_montada") else " Monte essa munição.")
+    return txt
+
+def _o_que_tem_perto(c, pos):
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        vivos = []
+    por = {}
+    for a in vivos:
+        if isinstance(a.get("x"), (int, float)) and a.get("especie"):
+            d = _dist(pos, a)
+            n = nome_especie(a["especie"]) or "bicho"
+            if d < por.get(n, (1e9, 0))[0]:
+                por[n] = (d, por.get(n, (0, 0))[1] + 1)
+            else:
+                por[n] = (por[n][0], por[n][1] + 1)
+    if not por:
+        return "Rapaz, não vejo nenhum bicho perto de você agora (o jogo só mostra a uns 750 m)."
+    itens = sorted(por.items(), key=lambda kv: kv[1][0])[:5]
+    return "Rapaz, perto de você tem: " + "; ".join(
+        f"{n.lower()}{f' ({q})' if q > 1 else ''} a {round(d)} m" for n, (d, q) in itens) + "."
+
+
+def _resumo_emboscada(c, tag):
+    try:
+        pl = emboscada(c, tag)
+    except Exception as e:
+        print("Earl emboscada:", e)
+        return None
+    if not pl.get("ok"):
+        return "Rapaz, " + (pl.get("erro") or "não achei como montar essa emboscada agora.")
+    z, e = pl["zona"], pl["espera"]
+    onde = f"na {e['estrutura'].lower()}" if e.get("estrutura") else f"a {e['dist_zona']} m da zona"
+    sair = "agora" if pl.get("ja") else f"às {pl['sair']}"
+    vem = f" O bando vem pelo lado {pl['vem_de']['rumo']}." if pl.get("vem_de") else ""
+    return (f"Rapaz, para {pl['especie_nome'].lower()}: zona de {(z.get('tipo_nome') or '').lower()}, espere {onde}, "
+            f"saia {sair} e chegue até {pl['chegada']}. Caminhada de {pl['metros']} m.{vem} "
+            "Abra a Emboscada no app para usar o plano e ver a rota.")
+
+
+def para_fala(texto):
+    """Texto do Earl do jeito que a voz do Windows lê bem (metros, horas, sem símbolos)."""
+    t = texto or ""
+    t = re.sub(r"~\s*", "cerca de ", t)
+    t = re.sub(r"(\d+)h00\b", r"\1 horas", t)
+    t = re.sub(r"(\d+)h(\d\d)\b", r"\1 e \2", t)
+    t = re.sub(r"(\d+)h[–-](\d+)h", r"das \1 às \2 horas", t)
+    t = re.sub(r"(\d+)\s*h do jogo", r"\1 horas do jogo", t)
+    t = re.sub(r"(\d+)\s*m\b", r"\1 metros", t)
+    t = t.replace("min reais", "minutos").replace("–", " a ").replace("·", ",")
+    t = t.replace("(", ", ").replace(")", "")
+    t = re.sub(r"\s+", " ", t)
+    t = re.sub(r"\s+([,.:;])", r"\1", t)
+    t = re.sub(r",\s*([,.])", r"\1", t)
+    return t.strip()
 
 
 def _angulo_entre(p, z, o):

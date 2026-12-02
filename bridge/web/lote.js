@@ -28,8 +28,22 @@ function falar(texto) {
     speechSynthesis.speak(u);
   } catch (e) {}
 }
-let loteVisto = { tecla: undefined, lic: undefined, sair: null };
+let loteVisto = { tecla: undefined, lic: undefined, sair: null, voz: undefined };
+// Earl por voz (02/12): a pergunta falada (tecla N no jogo) e a resposta aparecem escritas em todos os aparelhos;
+// quem fala é o PC (HS3Voz), então aqui não sai voz
+function mostrarConversaVoz(v) {
+  document.querySelectorAll(".voz-balao").forEach(e => e.remove());
+  const b = document.createElement("div");
+  b.className = "voz-balao";
+  b.innerHTML = `<button class="voz-x" onclick="this.parentNode.remove()">✕</button>
+    <p class="voz-eu">🎙 <b>Você:</b> ${esc(v.pergunta)}</p><p class="voz-earl"><b>Earl:</b> ${esc(v.resposta)}</p>`;
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 25000);
+}
 function loteAvisos(d) {
+  const vz = d.voz_conversa;
+  if (loteVisto.voz !== undefined && vz && vz.ts !== loteVisto.voz) mostrarConversaVoz(vz);
+  loteVisto.voz = vz ? vz.ts : null;
   const at = d.aviso_tecla;
   if (loteVisto.tecla !== undefined && at && at.ts !== loteVisto.tecla && at.falar) falar(at.texto);
   loteVisto.tecla = at ? at.ts : null;

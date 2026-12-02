@@ -60,6 +60,15 @@ jobs:
         working-directory: bridge
         run: pyinstaller --onefile --noconsole --name HS3Companion --icon icon.ico --add-data "web;web" --add-data "estradas;estradas" --add-data "versao.txt;." --add-data "../mod/HS3Discovery;HS3Discovery" --add-data "../ue4ss_kit;ue4ss_kit" --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import ficha_png --hidden-import populacao --hidden-import censo --hidden-import relatos --hidden-import compat --hidden-import rotas --hidden-import situacao_png companion.py
 
+      - name: Gerar a voz do Earl (HS3Voz, baixada pelo app quando você liga a opção)
+        working-directory: bridge/voz
+        continue-on-error: true
+        run: |
+          pip install faster-whisper sounddevice numpy pywin32
+          pyinstaller --onedir --noconsole --name HS3Voz --collect-all faster_whisper --collect-all ctranslate2 --collect-data certifi --hidden-import win32com.client --hidden-import pythoncom hs3voz.py
+          Compress-Archive -Path dist/HS3Voz -DestinationPath ../../HS3Voz.zip -Force
+          Move-Item ../../HS3Voz.zip ../../HS3Voz.bin -Force
+
       - name: Montar pacote
         shell: pwsh
         run: |
@@ -87,3 +96,4 @@ jobs:
           files: |
             HS3Companion.zip
             HS3Companion.apk
+            HS3Voz.bin

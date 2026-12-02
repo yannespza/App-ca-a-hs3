@@ -592,3 +592,10 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .partilhar-botoes, .cs-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .partilhar-botoes .btn-papel, .cs-botoes .btn-papel { text-decoration: none; }
 .emb-seta { color: #b8402a; font-size: 20px; line-height: 22px; text-align: center; text-shadow: 0 0 3px #fff8; }
+/* 02/12: conversa por voz com o Earl */
+.voz-balao { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3000; max-width: min(640px, 94vw);
+  background: var(--papel, #ece4cc); color: var(--tinta, #3a2316); border: 3px solid var(--tinta, #3a2316); border-radius: 8px;
+  padding: 10px 34px 10px 14px; box-shadow: 0 6px 18px #0006; font-size: 15px; line-height: 1.35; }
+.voz-balao p { margin: 4px 0; }
+.voz-eu { opacity: .8; }
+.voz-x { position: absolute; top: 6px; right: 6px; border: 0; background: none; font-size: 16px; cursor: pointer; color: inherit; }

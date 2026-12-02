@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zd",
+  "titulo": "Converse com o Earl por voz (tecla N)",
+  "itens": [
+   "Ligue em Ajustes: \"Conversar com o Earl por voz\". No jogo, segure N (o jogo não usa essa tecla), espere o bipe, fale normal e solte. O Earl responde falando no PC, e o celular e o PC mostram a conversa escrita.",
+   "Tudo offline: a fala vira texto no seu PC (Whisper) e a resposta sai pela voz do Windows. Na primeira vez o app baixa a voz (~150 MB) e o modelo de fala (~480 MB); depois não precisa de internet.",
+   "O Earl entende fala solta sobre: quanto falta para um bicho chegar, de onde ele vem, a zona onde você está (\"nessa zona aqui\"), onde achar uma espécie, o que tem por perto, o vento, a melhor arma e munição para uma espécie e a emboscada. Entende apelidos (veado, cervo, puma, urso, alce…). Ele responde só o que você perguntou.",
+   "O chat escrito do Earl usa as mesmas respostas."
+  ]
+ },
+ {
   "id": "2026-12-02zc",
   "titulo": "Earl olha o jogo, emboscada com espera curta e nas estruturas",
   "itens": [
