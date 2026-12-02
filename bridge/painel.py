@@ -621,65 +621,82 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         melhor = (0, z, _dist(pos, z) * 1.15 / VEL_ANDAR / HORA_JOGO_S + 0.25 + (_falta(z, h) or 0))
     if not melhor:
         return {"ok": False, "erro": "Nenhuma zona dessa espécie fica ativa a tempo (nas próximas 8 horas do jogo)."}
-    _, z, falta = melhor
     nivel, mundo = c.nivel(), c.mundo_cm()
     terr = rotas.terreno(nivel, mundo) if mundo else None
     alturas = c.alturas() if hasattr(c, "alturas") else {}
-    vem = _de_onde_vem(c, z, tag, todas, (h + falta) % 24)
-    # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
-    # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
-    cands = []
-    for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75):
-        for fator in (1.0, 0.8, 1.2, 0.65, 1.45):
-            cands.append((_ponto(z["x"], z["y"], vp + desvio, alcance * fator), None, desvio, fator))
-    for e in estruturas:                      # torres e esconderijos foram feitos para ver longe
-        d = _dist(e, z)
-        if 40 <= d <= max(250, alcance * 1.8):
-            rumo = math.degrees(math.atan2(e["y"] - z["y"], e["x"] - z["x"]))
-            desvio = (rumo - vp + 540) % 360 - 180
-            # 02/12: toda estrutura perto entra; o vento decide (se ele leva o seu cheiro para a zona, pesa)
-            if abs(desvio) <= 100 and not _cheiro_chega({"x": e["x"], "y": e["y"]}, z, vp, alcance=max(350, d + 50)):
-                cands.append(({"x": e["x"], "y": e["y"]}, e, min(abs(desvio), 45), d / alcance))
-    vizinhas = [o for o in todas if _dist(o, z) > 5 and _dist(o, z) < alcance * 1.3 + 250]
-    avaliados = []
-    for p, est, desvio, fator in cands:
-        vis = visao(terr, alturas, p, z)
-        penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 12
-        # 02/12: nada de esperar em cima da zona de outro bando (um veado atacou o usuário assim): qualquer zona
-        # que não seja a do alvo, de qualquer espécie e tipo (até as outras zonas do mesmo bando)
-        for o in vizinhas:
-            do = _dist(o, p)
-            if do < 120:
-                penal += 60 * (1 - do / 120) + 25
-            elif do < 200:
-                penal += 6 * (1 - (do - 120) / 80)
-        penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
-        if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
-            penal += 50
-        if _cheiro_chega(p, z, vp):
-            penal += 20
-        if vem:
-            # 02/12: de onde o bando vem. Nada de esperar no caminho dele (passaria por você antes da zona);
-            # de lado para o caminho é o melhor (vê chegar e tem tiro de lado); se o caminho cruza o seu cheiro, ruim
-            dc = _dist_segmento(p, vem, z)
-            if dc < 90:
-                penal += 40 * (1 - dc / 90) + 15
-            ang_g = _angulo_entre(p, z, vem)
-            penal += abs(math.cos(math.radians(ang_g))) * 6
-            if ang_g > 125:
-                penal += 6          # do outro lado da zona: o bando vem andando de frente para você
-            if _cruza_cheiro(p, vem, z, vp):
-                penal += 15
-        if est:
-            # estrutura com vento bom e ao alcance da arma: é onde esperar (pedido do usuário, 02/12)
-            penal -= 14 if _dist(p, z) <= alcance * 1.4 else 7
-        avaliados.append((penal, p, est, vis))
-    # 02/12 (pedido do usuário): com estrutura de caça perto da zona, ao alcance da arma e com o vento a favor,
-    # é nela que se espera (torre e esconderijo protegem e veem longe). Só cai fora se a visão dela for muito ruim.
-    com_est = [x for x in avaliados if x[2] and _dist(x[1], z) <= alcance * 1.4 and x[3]["nota"] >= 0.3
-               and not _cheiro_chega(x[1], z, vp, alcance=max(350, _dist(x[1], z) + 50))
-               and all(_dist(o, x[1]) >= 60 for o in vizinhas)]          # em cima da zona de outro bando, não
-    penal, espera, est, vis = min(com_est or avaliados, key=lambda x: x[0])
+
+    def ponto_de_espera(z, falta):
+        vem = _de_onde_vem(c, z, tag, todas, (h + falta) % 24)
+        # ponto de espera: atrás do vento (o vento vai da zona para você), perto de `alcance` metros, com boa visão:
+        # pouca mata entre você e a zona, chão firme (sem rocha) e, quando o app já sabe a altura, um pouco mais alto
+        cands = []
+        for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60, -75, 75):
+            for fator in (1.0, 0.8, 1.2, 0.65, 1.45):
+                cands.append((_ponto(z["x"], z["y"], vp + desvio, alcance * fator), None, desvio, fator))
+        for e in estruturas:                      # torres e esconderijos foram feitos para ver longe
+            d = _dist(e, z)
+            if 40 <= d <= max(250, alcance * 1.8):
+                rumo = math.degrees(math.atan2(e["y"] - z["y"], e["x"] - z["x"]))
+                desvio = (rumo - vp + 540) % 360 - 180
+                # 02/12: toda estrutura perto entra; o vento decide (se ele leva o seu cheiro para a zona, pesa)
+                if abs(desvio) <= 100 and not _cheiro_chega({"x": e["x"], "y": e["y"]}, z, vp, alcance=max(350, d + 50)):
+                    cands.append(({"x": e["x"], "y": e["y"]}, e, min(abs(desvio), 45), d / alcance))
+        vizinhas = [o for o in todas if _dist(o, z) > 5 and _dist(o, z) < alcance * 1.3 + 250]
+        avaliados = []
+        for p, est, desvio, fator in cands:
+            vis = visao(terr, alturas, p, z)
+            penal = abs(desvio) / 15 + abs(1 - fator) * 4 + (1 - vis["nota"]) * 25      # visão pesa (02/12)
+            # 02/12: nada de esperar em cima da zona de outro bando (um veado atacou o usuário assim): qualquer zona
+            # que não seja a do alvo, de qualquer espécie e tipo (até as outras zonas do mesmo bando)
+            for o in vizinhas:
+                do = _dist(o, p)
+                if do < 120:
+                    penal += 60 * (1 - do / 120) + 25
+                elif do < 200:
+                    penal += 6 * (1 - (do - 120) / 80)
+            penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
+            if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
+                penal += 50
+            if _cheiro_chega(p, z, vp):
+                penal += 20
+            if vem:
+                # 02/12: de onde o bando vem. Nada de esperar no caminho dele (passaria por você antes da zona);
+                # de lado para o caminho é o melhor (vê chegar e tem tiro de lado); se o caminho cruza o seu cheiro, ruim
+                dc = _dist_segmento(p, vem, z)
+                if dc < 90:
+                    penal += 40 * (1 - dc / 90) + 15
+                ang_g = _angulo_entre(p, z, vem)
+                penal += abs(math.cos(math.radians(ang_g))) * 6
+                if ang_g > 125:
+                    penal += 6          # do outro lado da zona: o bando vem andando de frente para você
+                if _cruza_cheiro(p, vem, z, vp):
+                    penal += 15
+            if est:
+                # estrutura com vento bom e ao alcance da arma: é onde esperar (pedido do usuário, 02/12)
+                penal -= 14 if _dist(p, z) <= alcance * 1.4 else 7
+            avaliados.append((penal, p, est, vis))
+        # 02/12 (pedido do usuário): com estrutura de caça perto da zona, ao alcance da arma e com o vento a favor,
+        # é nela que se espera (torre e esconderijo protegem e veem longe). Só cai fora se a visão dela for muito ruim.
+        com_est = [x for x in avaliados if x[2] and _dist(x[1], z) <= alcance * 1.4 and x[3]["nota"] >= 0.3
+                   and not _cheiro_chega(x[1], z, vp, alcance=max(350, _dist(x[1], z) + 50))
+                   and all(_dist(o, x[1]) >= 60 for o in vizinhas)]          # em cima da zona de outro bando, não
+        penal, espera, est, vis = min(com_est or avaliados, key=lambda x: x[0])
+        return penal, espera, est, vis, vem, vizinhas
+
+    # 02/12 (foto do usuário: ponto no meio do bosque de álamos, sem visada): a visão do ponto de espera entra na
+    # escolha da zona. Das melhores zonas, fica a que tem ponto com boa visão; visão ruim só se nenhuma tiver.
+    if fz or fixo:
+        escolhas = [(0, melhor[1], melhor[2])]
+    else:
+        escolhas = sorted(((o[0], o[1], o[2]) for o in opcoes), key=lambda o: -o[0])[:6]
+    final = None
+    for nota_z, z_, falta_ in escolhas:
+        r_ = ponto_de_espera(z_, falta_)
+        nv = r_[3]["nota"]
+        total = nota_z - max(0.0, 0.6 - nv) * 40 - r_[0] * 0.15
+        if final is None or total > final[0]:
+            final = (total, z_, falta_, r_)
+    _, z, falta, (penal, espera, est, vis, vem, vizinhas) = final
     if fixo:
         espera = {"x": fixo["espera"]["x"], "y": fixo["espera"]["y"]}
         est = next((e for e in estruturas if _dist(e, espera) < 5), None)

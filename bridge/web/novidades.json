@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zh",
+  "titulo": "Emboscada só com boa visada; aviso de sair uma vez",
+  "itens": [
+   "A visão do ponto de espera agora decide a zona: das melhores zonas, a emboscada fica com a que tem ponto de espera com boa visada (pouca mata entre você e a zona). Lugar no meio do bosque, como o dos álamos da sua foto, só se não houver outro.",
+   "O aviso falado \"Hora de sair para a emboscada\" sai uma vez só por plano (antes repetia quando a rota era refeita). Depois, só os avisos do animal chegando, do vento e dos 10 minutos."
+  ]
+ },
+ {
   "id": "2026-12-02zg",
   "titulo": "Emboscada vai onde o bando está de verdade",
   "itens": [

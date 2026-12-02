@@ -81,8 +81,16 @@ function loteAvisos(d) {
     const m = /^(\d+)h(\d+)$/.exec(e.sair);
     if (m) {
       const alvo = +m[1] + +m[2] / 60, falta = ((alvo - h) % 24 + 24) % 24;
-      const chave = e.criada + ":" + e.sair;
-      if (falta < 0.1 && loteVisto.sair !== chave) { loteVisto.sair = chave; falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok"); }
+      // uma vez só por plano (02/12: a hora de sair muda quando a rota é refeita e o aviso repetia); guardado no
+      // aparelho para não repetir depois que o app atualiza e a página recarrega
+      const chave = String(e.criada);
+      let ja = loteVisto.sair === chave;
+      try { ja = ja || localStorage.getItem("hs3_sair_avisado") === chave; } catch (x) {}
+      if (falta < 0.1 && !ja) {
+        loteVisto.sair = chave;
+        try { localStorage.setItem("hs3_sair_avisado", chave); } catch (x) {}
+        falar(`Hora de sair para a emboscada de ${e.especie_nome}.`); moAviso(`Hora de sair para a emboscada (${e.especie_nome}).`, "ok");
+      }
     }
   }
   if (e || !emboscadaPrevia) desenharEmboscada(e);   // a prévia do plano (janela aberta) fica até usar ou fechar
