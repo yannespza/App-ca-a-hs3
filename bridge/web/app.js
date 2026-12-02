@@ -39,19 +39,29 @@ async function carregarZonas() {
   let texto = "", lista = [];
   try { texto = await (await fetch("/api/zonas")).text(); lista = JSON.parse(texto); } catch { return; }
   const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
-  if (texto + fEsp === zonasTexto) return;
-  zonasTexto = texto + fEsp;
+  // zona "ativa agora": os animais foram vistos nela até 1 h antes ou depois da hora atual do jogo (fica maior)
+  const hJogo = (ultimoEstado || {}).hora, hh = typeof hJogo === "number" ? Math.floor(hJogo) : null;
+  const ativa = z => hh !== null && (z.horas || []).some(x => Math.min(Math.abs(x - hh), 24 - Math.abs(x - hh)) <= 1);
+  if (texto + fEsp + hh === zonasTexto) return;
+  zonasTexto = texto + fEsp + hh;
   grupoZonas.clearLayers();
   for (const z of lista) {
     if (!z.descoberta || (fEsp && z.especie !== fEsp)) continue;
     const [nome, cls] = TIPO_ZONA[z.tipo] || [z.tipo, "comer"];
-    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
-      .bindTooltip(`<b>${esc(z.especie_nome || "")}</b><br>Zona de ${nome.toLowerCase()}`)
+    const at = ativa(z), tam = at ? 40 : 22;
+    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
+      .bindTooltip(`<b>${esc(z.especie_nome || "")}</b><br>Zona de ${nome.toLowerCase()}${at ? "<br><b>Ativa agora</b>" : ""}`)
       .bindPopup(() => popupZona(z, nome), { maxWidth: 300, autoPanPadding: [20, 60] })
       .on("click", () => marcarSeguindo(false))
       .addTo(grupoZonas);
   }
 }
+// a cada hora nova do jogo, redesenha as zonas (as ativas mudam)
+let hZonasVista = null;
+setInterval(() => {
+  const h = typeof (ultimoEstado || {}).hora === "number" ? Math.floor(ultimoEstado.hora) : null;
+  if (h !== null && h !== hZonasVista) { hZonasVista = h; carregarZonas(); }
+}, 15000);
 const NOME_TIPO = { Eating: "comer", Drinking: "beber", Sleeping: "descansar", Roaming: "circulação (aves)" };
 // ---- camada Manejo: calor de avistamentos por sexo, abates, territórios e corredores dos bandos, zonas não descobertas
 const grupoManejo = L.layerGroup();
@@ -414,8 +424,8 @@ function desenharLicencas(d) {
   el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirZona(${esc(JSON.stringify({ especie: l.tag }))})"
       title="Abrir a espécie no Diário para comprar outra licença">📜 <b>${esc(l.especie_nome)}</b>
       <span>${l.restam === 0 ? "licença acabou, compre outra no Diário" : "resta 1 animal na licença"}</span></button>`).join("")
-    + mun.map(m => `<button class="lic-item ${m.reserva === 0 ? "zerou" : ""}" onclick="irPara('armario')" title="Abrir a Mochila para recarregar a munição">🎯 <b>${esc(m.arma)}</b>
-      <span>${m.reserva === 0 ? "sem munição de reserva" : `só ${m.reserva} de reserva`} · ${m.na_arma} na arma</span></button>`).join("");
+    + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="irPara('armario')" title="Abrir a Mochila para recarregar a munição">🎯 <b>${esc(m.arma)}</b>
+      <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva</span></button>`).join("");
   if (munVista !== undefined && mun.length > munVista) tocarAviso("tecla");
   munVista = mun.length;
   el.style.display = lista.length || mun.length ? "" : "none";

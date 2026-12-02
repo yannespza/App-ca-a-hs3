@@ -960,3 +960,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .mo-serve-nada { color: var(--liquen); }
 .mo-slot-baixo .mo-mun-ok { margin-top: 0; }
 @media (max-width: 820px) { .mo-pil { font-size: 14px; padding: 8px 12px; } .mo-esp-lista { font-size: 14px; } }
+
+/* zona ativa agora (animais vistos nesta hora do jogo): maior e com brilho */
+.mk-zona.ativa { width: 40px; height: 40px; border: 3px solid #ffe7a3; box-shadow: 0 0 0 4px #ffd25a55, 0 2px 8px #000a; }
+.mk-zona.ativa svg, .mk-zona.ativa .sil-img { width: 30px; height: 28px; }

@@ -2612,6 +2612,27 @@ class Companion:
     RASTRO_IDADE = {"agora": ("fresco", (62, 130, 60)), "recente": ("fresco", (62, 130, 60)),
                     "envelhec": ("velho", (190, 140, 30)), "antigo": ("antigo", (130, 120, 105))}
 
+    RUMOS = {"norte": 0, "nordeste": 45, "leste": 90, "sudeste": 135, "sul": 180, "sudoeste": 225, "oeste": 270, "noroeste": 315,
+             "north": 0, "northeast": 45, "east": 90, "southeast": 135, "south": 180, "southwest": 225, "west": 270, "northwest": 315}
+
+    def rumo_relativo(self, rumo_txt):
+        """Rumo do jogo ("Sudeste") em relação a para onde você olha: 0 = frente, 90 = direita, -90 = esquerda.
+        No mundo o norte é -Y e o leste +X (igual ao mapa do app); o yaw do jogo cresce de +X para +Y."""
+        r = self.RUMOS.get((rumo_txt or "").strip().lower().replace("-", ""))
+        yaw = (self.estado or {}).get("yaw")
+        if r is None or yaw is None:
+            return None
+        return ((r - 90) - yaw + 540) % 360 - 180
+
+    @staticmethod
+    def lado_relativo(rel):
+        a = abs(rel)
+        if a <= 30:
+            return "para a sua frente"
+        if a >= 150:
+            return "para trás de você"
+        return "para a sua " + ("direita" if rel > 0 else "esquerda")
+
     def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
         t = tipo_txt.lower()
         if especie_txt == "?":
@@ -2647,10 +2668,14 @@ class Companion:
             animal = " · ".join(v for v in (ex.get("AnimalSex"), ex.get("AnimalAge")) if v)
             if animal:
                 s["linhas"].append(("Animal", animal))
+            rel = self.rumo_relativo(ex.get("Heading"))
+            onde = ""
+            if ex.get("Heading"):
+                onde = (self.lado_relativo(rel).replace("para a sua ", "à sua ").replace("para trás de você", "atrás de você") + " · " + ex["Heading"].lower()) if rel is not None else ex["Heading"]
             if ex.get("TrackAge"):
-                s["linhas"].append(("Rastro", ex["TrackAge"] + (" · indo para " + ex["Heading"].lower() if ex.get("Heading") else "")))
-            elif ex.get("Heading"):
-                s["linhas"].append(("Indo para", ex["Heading"]))
+                s["linhas"].append(("Rastro", ex["TrackAge"]))
+            if onde:
+                s["linhas"].append(("Rumo", onde) + ((rel,) if rel is not None else ()))
             if ex.get("Organ_Value"):
                 s["linhas"].append(("Órgão atingido", ex["Organ_Value"]))
             if ex.get("TrackAmount_Value") or ex.get("TrackSize_Value"):
@@ -3074,7 +3099,7 @@ class Companion:
         return sorted(out.values(), key=lambda a: (a["falta_h"], a["dist"] or 1e9))[:5]
 
     def municao_baixa(self):
-        """Armas da mochila com menos de um pente de reserva (lido do jogo a cada 15 s)."""
+        """Armas da mochila com 5 tiros ou menos no total (pente + câmara + reserva; lido do jogo a cada 15 s)."""
         if not self.em_reserva():
             return []
         eq = self.equipamento() or {}
@@ -3084,10 +3109,9 @@ class Companion:
                 continue
             reserva = int(r.get("Spare") or 0)
             na_arma = int(r.get("Amount") or 0) + int(r.get("Chamber") or 0)
-            pente = int(r.get("Size") or 0) or 5
-            if reserva < pente:
+            if reserva + na_arma <= 5:
                 nome = re.sub(r"_C$", "", str(r.get("arma") or "")).replace("ID_", "").replace("_", " ").strip()
-                out.append({"arma": nome, "reserva": reserva, "na_arma": na_arma, "max": r.get("max")})
+                out.append({"arma": nome, "reserva": reserva, "na_arma": na_arma, "total": reserva + na_arma, "max": r.get("max")})
         return out
 
     def alvejados(self):
@@ -3897,11 +3921,39 @@ class Companion:
 
     def loop(self):
         while True:
+            self._pulso = time.time()
             try:
                 self.ciclo()
             except Exception as e:  # nunca derruba a ponte
                 print("erro no ciclo:", e)
+            self._pulso = time.time()
             time.sleep(0.5)
+
+    def vigia(self):
+        """Se o ciclo parar (trava, como em 01/12 21:24), o app se atualiza ou se reinicia sozinho.
+        Até 3 reinícios em 30 min; depois só avisa no log, para não ficar reiniciando sem parar."""
+        while True:
+            time.sleep(20)
+            parado = time.time() - getattr(self, "_pulso", time.time())
+            if parado < 120:
+                continue
+            print(f"o app parou de responder há {parado:.0f} s: reiniciando sozinho")
+            caminho = os.path.join(BASE_DIR, "travas.json")
+            travas = [t for t in carregar_json(caminho, []) if isinstance(t, (int, float)) and time.time() - t < 1800]
+            if len(travas) >= 3:
+                print("já reiniciei 3 vezes em 30 min; não reinicio de novo")
+                self._pulso = time.time() + 3600
+                continue
+            salvar_json(caminho, travas + [time.time()])
+            try:
+                if getattr(sys, "frozen", False):
+                    ATUALIZADOR.verificar()
+                    if ATUALIZADOR.disponivel():
+                        ATUALIZADOR._aplicar()          # baixa, troca e reabre (termina este processo)
+                    iniciar_nova_instancia(sys.executable, ["--sem-navegador", "--aguardar-porta"])
+                    os._exit(0)
+            except Exception as e:
+                print("vigia:", e)
 
     def estatisticas(self):
         ab = self.dados["abates"]
@@ -4519,6 +4571,7 @@ def main():
     if not os.path.isdir(APP.cfg["pasta_mod"] or ""):
         print("Mod ainda não instalado: abra o app e siga a tela Instalação.")
     threading.Thread(target=APP.loop, daemon=True).start()
+    threading.Thread(target=APP.vigia, daemon=True).start()
     # "0.0.0.0" = também a rede de casa (celular, com PIN). Na primeira vez o Windows pergunta se libera: clique em Permitir.
     endereco = "0.0.0.0" if APP.cfg.get("celular") else "127.0.0.1"
     try:

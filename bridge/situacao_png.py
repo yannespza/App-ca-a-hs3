@@ -81,6 +81,15 @@ def _icone(d, tipo, cx, cy, r, cor, fundo):
             d.arc((cx - rr, cy - rr, cx + rr, cy + rr), -45, 45, fill=cor if k < n else cor[:3] + (70,), width=w)
 
 
+def _seta(d, cx, cy, r, graus, cor):
+    """Seta num círculo apontando para o rumo relativo (0 = para cima/à frente, 90 = direita)."""
+    a = math.radians(graus)
+    def pt(dx, dy):     # gira (dx, dy) pelo ângulo; y da tela cresce para baixo
+        return (cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a))
+    d.ellipse((cx - r * 1.25, cy - r * 1.25, cx + r * 1.25, cy + r * 1.25), outline=cor, width=max(2, round(r / 5)))
+    d.polygon([pt(0, -r), pt(r * 0.62, r * 0.55), pt(0, r * 0.25), pt(-r * 0.62, r * 0.55)], fill=(250, 246, 230))
+
+
 def _silhueta(pasta_web, grupo, especie, h, cor, max_w=None):
     try:
         m = ficha_png._silhueta(pasta_web, grupo, especie)
@@ -114,7 +123,7 @@ def _cortar(d, texto, fonte, largura):
 def desenhar(s, pasta_web):
     icone, cor = TIPOS.get(s.get("tipo"), TIPOS["som" if s.get("categoria") == "som" else "zona"])
     icone, cor = s.get("icone") or icone, tuple(s.get("cor") or cor)
-    linhas = [(a, b) for a, b in (s.get("linhas") or []) if b not in (None, "")][:4]
+    linhas = [tuple(l) for l in (s.get("linhas") or []) if l[1] not in (None, "")][:4]
     PASSO = 40
     TOPO = 90                # título + nome do animal em linha própria, em destaque
     H = max(184, TOPO + PASSO * len(linhas) + 10)
@@ -145,11 +154,17 @@ def desenhar(s, pasta_web):
     f_rot = _f(pasta_web, "roboto-slab-latin-400-normal", 16)
     f_val = _f(pasta_web, "oswald-latin-700-normal", 21)
     y = TOPO - 2
-    for rot, val in linhas:
+    for lin in linhas:
+        rot, val = lin[0], lin[1]
+        seta = lin[2] if len(lin) > 2 else None      # rumo relativo (graus): 0 = à frente, 90 = direita
         meio = _s(y + PASSO / 2 - 2)
         d.text((_s(x), meio), rot, font=f_rot, fill=(190, 182, 150), anchor="lm")
         larg_rot = d.textlength(rot, font=f_rot)
-        d.text((_s(dir_), meio), _cortar(d, str(val), f_val, _s(dir_ - x) - larg_rot - _s(14)),
-               font=f_val, fill=(250, 246, 230), anchor="rm")
+        espaco = _s(dir_ - x) - larg_rot - _s(14) - (_s(34) if seta is not None else 0)
+        texto = _cortar(d, str(val), f_val, espaco)
+        d.text((_s(dir_), meio), texto, font=f_val, fill=(250, 246, 230), anchor="rm")
+        if seta is not None:
+            cx = _s(dir_) - d.textlength(texto, font=f_val) - _s(20)
+            _seta(d, cx, meio, _s(12), seta, cor + (255,))
         y += PASSO
     return im
