@@ -2062,10 +2062,9 @@ class Companion:
             if not aberta.get("tocaia") and str(aberta["cond"]["alvo_id"]) not in abatidos:
                 info = pop["animais"].get(int(aberta["cond"]["alvo_id"]))
                 pos, onde, ao_vivo = self._onde_esta(pop, info, abatidos) if info else (None, None, False)
-                if ao_vivo:
-                    zs = [z for z in self.zonas() if z.get("especie") == info["especie"]]
-                    z = min(zs, key=lambda z: math.hypot(z["x"] - pos["x"], z["y"] - pos["y"])) if zs else None
-                    pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]}) if z else {}
+                z = painel.zona_do_alvo(self, info["id"], info["especie"])[0] if (info and ao_vivo) else None
+                if z is not None:
+                    pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
                     if pl.get("ok"):
                         aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
                         aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
@@ -2104,12 +2103,12 @@ class Companion:
         a = cands[0][2]
         pos, onde, _ = self._onde_esta(pop, a, abatidos)
         pl = None
-        if pos:
-            zs = [z for z in self.zonas() if z.get("especie") == a["especie"]]
-            if zs:
-                z = min(zs, key=lambda z: math.hypot(z["x"] - pos["x"], z["y"] - pos["y"]))
-                pl_ = painel.emboscada(self, a["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
-                pl = pl_ if pl_.get("ok") else None
+        # 02/12 (usuário): a tocaia só é marcada na zona para onde o jogo mostra ele indo (ou onde ele está parado);
+        # sem isso, a missão sai sem tocaia e o app marca quando ele começar a andar para uma zona
+        z, _motivo = painel.zona_do_alvo(self, a["id"], a["especie"])
+        if z is not None:
+            pl_ = painel.emboscada(self, a["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
+            pl = pl_ if pl_.get("ok") else None
         preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
         m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
                                      d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None)
@@ -2174,9 +2173,13 @@ class Companion:
         return cands
 
     def _zona_do_rei(self, m, pop, abatidos):
-        """Zona da tocaia da campanha: a zona da espécie mais perto de onde ele foi visto no estudo (a que mais se
-        repete); sem estudo, a mais perto de onde ele está ou foi visto. Devolve (zona, horas_vistas)."""
+        """Zona da tocaia da campanha: 02/12 primeiro para onde o jogo mostra ele indo (ou onde está parado);
+        senão a zona da espécie mais perto de onde ele foi visto no estudo (a que mais se repete); sem estudo, a mais
+        perto de onde ele está ou foi visto. Devolve (zona, horas_vistas)."""
         esp = (m.get("alvo") or {}).get("especie")
+        zj = painel.zona_do_alvo(self, (m.get("alvo") or {}).get("id"), esp)[0]
+        if zj is not None:
+            return zj, sorted({int(v["hora"]) for v in m.get("estudo_vistos") or [] if isinstance(v.get("hora"), (int, float))})
         zs = [z for z in self.zonas() if z.get("especie") == esp]
         if not zs:
             return None, []
@@ -2361,6 +2364,90 @@ class Companion:
         d["campanha_ultima"] = agora
         self.salvar_pendente = True
         self.avisar(m["aviso"], titulo="Campanha do Earl", sub=nome_especie(a["especie"]), icone="trilha", falar=False)
+
+    def vigiar_rumo_alvo(self):
+        """02/12 (usuário: a tocaia ficou numa zona e o veterano foi para outra): missão ativa com alvo e tocaia.
+        Se o jogo mostra o alvo indo para OUTRA zona da espécie:
+        - você longe do ponto (> 300 m): a tocaia vai sozinha para a zona nova, com aviso por voz;
+        - você no ponto ou perto (≤ 300 m): não mexe (regra: o ponto não muda com você chegando), avisa por voz e
+          deixa o botão "Mudar a tocaia para onde ele vai" na janela da Tocaia.
+        Um aviso por zona nova; no máximo uma troca a cada 3 min."""
+        agora = time.time()
+        if agora - getattr(self, "_rumo_olhou", 0) < 10 or not self.em_reserva():
+            return
+        self._rumo_olhou = agora
+        pos = (self.estado or {}).get("pos")
+        if not isinstance(pos, dict):
+            return
+        for m in self.dados.get("missoes") or []:
+            if m.get("status") != "ativa" or not m.get("tocaia") or m.get("reserva") not in (None, self.reserva()):
+                continue
+            c_ = m.get("cond") or {}
+            alvo = c_.get("alvo_id") if c_.get("alvo_id") is not None else None
+            if alvo is None:
+                continue
+            esp = m["tocaia"].get("especie")
+            z, motivo = painel.zona_do_alvo(self, alvo, esp)
+            if z is None or motivo != "indo":
+                continue
+            atual = m["tocaia"]["zona"]
+            if math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < 50:
+                m.pop("sugestao_zona", None)
+                continue
+            nome = (nome_especie(esp) or "o alvo").lower()
+            quem = "o veterano" if m.get("urgente") else f"o {nome} da missão"
+            zn = NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
+            d_alvo = None
+            try:
+                vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                a = next((x for x in vivos if str(x.get("id")) == str(alvo)), None)
+                d_alvo = round(math.hypot(a["x"] - z["x"], a["y"] - z["y"]) / 100) if a else None
+            except Exception:
+                pass
+            esp_pt = (m.get("local") or {})
+            perto = bool(esp_pt) and math.hypot(pos["x"] - esp_pt["x"], pos["y"] - esp_pt["y"]) / 100 <= 300
+            chave = (round(z["x"]), round(z["y"]))
+            if perto:
+                if m.get("sugestao_zona", {}).get("chave") != list(chave):
+                    m["sugestao_zona"] = {"chave": list(chave), "x": z["x"], "y": z["y"], "tipo_nome": zn, "dist": d_alvo}
+                    self.salvar_pendente = True
+                    self.avisar(f"Atenção: {quem} está indo para outra zona, a de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
+                                + ". Esta tocaia não deve dar certo. Na janela da Tocaia tem o botão para mudar para lá.",
+                                titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha")
+                continue
+            if agora - m.get("tocaia_mudou_em", 0) < 180:
+                continue
+            pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
+            if not pl.get("ok") or pl.get("medindo"):
+                continue
+            m["tocaia"] = {"especie": esp, "zona": {"x": z["x"], "y": z["y"]}}
+            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+                          "raio_m": missoes.RAIO_TOCAIA_M}
+            m["tocaia_mudou_em"] = agora
+            m.pop("sugestao_zona", None)
+            if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == m["id"]:
+                self.usar_tocaia(esp, m["tocaia"]["zona"], missao=m["id"])
+            self.salvar_pendente = True
+            self.avisar(f"{quem[0].upper() + quem[1:]} está indo para a zona de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
+                        + ". Mudei a tocaia para lá.", titulo="Tocaia mudou", sub=nome_especie(esp), icone="trilha")
+
+    def mudar_tocaia_para_alvo(self, id_):
+        """Botão "Mudar a tocaia para onde ele vai" (com você no ponto, o app não muda sozinho)."""
+        with self.lock:
+            m = next((x for x in self.dados.get("missoes") or [] if x.get("id") == id_), None)
+            if not m or not m.get("sugestao_zona") or not m.get("tocaia"):
+                return {"ok": False, "erro": "Não há outra zona sugerida para esta missão."}
+            sz, esp = m["sugestao_zona"], m["tocaia"]["especie"]
+            pl = self.usar_tocaia(esp, {"x": sz["x"], "y": sz["y"]}, missao=m["id"])
+            if not pl.get("ok"):
+                return pl
+            m["tocaia"] = {"especie": esp, "zona": {"x": sz["x"], "y": sz["y"]}}
+            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+                          "raio_m": missoes.RAIO_TOCAIA_M}
+            m["tocaia_mudou_em"] = time.time()
+            m.pop("sugestao_zona", None)
+            self.salvar_pendente = True
+            return {"ok": True}
 
     def dia_jogo_passou(self, m):
         return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
@@ -5626,6 +5713,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.campanha_earl()
                 except Exception as e:
                     print("campanha do Earl:", e)
+                try:      # 02/12: o alvo de uma missão em andamento mudou de rumo (outra zona)
+                    self.vigiar_rumo_alvo()
+                except Exception as e:
+                    print("rumo do alvo:", e)
                 try:      # 02/12: o bando está parado em outra zona da espécie (até 750 m): a tocaia muda para lá
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)
@@ -6409,6 +6500,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.ir_ate(corpo))
         if p == "/api/municao":
             return self.responder(200, APP.recarregar_municao())
+        if p == "/api/tocaia_mudar":
+            return self.responder(200, APP.mudar_tocaia_para_alvo(str(corpo.get("missao") or "")))
         if p == "/api/emboscada_usar":
             with APP.lock:
                 if corpo.get("parar"):

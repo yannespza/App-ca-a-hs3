@@ -1172,12 +1172,14 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
         cred += preco_taxidermia                 # o Earl paga a taxidermia
     if pl:
         z = pl["zona"]
-        lugar = f"zona de {(z.get('tipo_nome') or '').lower()} {onde}"
+        lugar = f"zona de {(z.get('tipo_nome') or '').lower()}, para onde ele vai"
     else:
         lugar = None
     fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "
             "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e leve para empalhar. "
-            + (f"Marquei uma tocaia na {lugar}." if lugar else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você, eu aviso e marco a tocaia."))
+            + (f"Marquei uma tocaia na {lugar}." if lugar else
+               (f"Ele foi visto {onde}, mas ainda não dá para saber para qual zona vai: quando o jogo mostrar ele andando para uma, eu marco a tocaia lá."
+                if onde else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você e andar para uma zona, eu marco a tocaia.")))
     m = _base(f"URGENTE: o veterano de {pot}%", fala,
               f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e empalhe (taxidermia). O ponto da tocaia é sugestão.",
               2, round(cred / 10) * 10)

@@ -1218,6 +1218,28 @@ def _indo_txt(c, z, tag):
                      + ("" if ac.get("fonte") == "jogo" else ", pelo rumo")}
 
 
+def zona_do_alvo(c, alvo_id, tag):
+    """02/12 (usuário: "o app devia ter previsto isso antes de marcar a tocaia aqui"): a zona certa para a tocaia de
+    UM animal = para onde o jogo mostra ele indo; se está parado dentro de uma zona dele, essa. Senão None: ainda
+    não dá para prever (não marca tocaia em zona qualquer). Devolve (zona, "indo"|"na zona") ou (None, motivo)."""
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        vivos = []
+    a = next((x for x in vivos if str(x.get("id")) == str(alvo_id) and isinstance(x.get("x"), (int, float))), None)
+    if a is None:
+        return None, "fora da leitura do jogo"
+    if tem_leitura_destino(c, alvo_id):
+        zi = indo_para(c, alvo_id, tag)
+        if zi is not None:
+            return zi, "indo"
+    zs = [z for z in c.zonas() if _mesma(z.get("especie"), tag)]
+    perto = min(zs, key=lambda z: _dist(a, z)) if zs else None
+    if perto is not None and _dist(a, perto) < 120:
+        return perto, "na zona"
+    return None, "ainda não está indo para nenhuma zona"
+
+
 def tem_leitura_destino(c, id_):
     v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(id_))
     return bool(v and "comp" in v)

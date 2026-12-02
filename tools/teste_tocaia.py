@@ -675,6 +675,62 @@ def t_briefing_chegada(c, mod, painel, **_):
     c.emboscada_ativa = None
 
 
+@regra("Missão com alvo: tocaia na zona para onde ele vai; mudou de rumo → longe muda sozinha, no ponto só avisa e sugere")
+def t_rumo_do_alvo(c, mod, painel, **_):
+    longe = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
+    # parado longe das zonas: não dá para prever (não marca zona qualquer)
+    cenario(c, mod, animais=[_bicho(81, longe, None, comp="Eating")])
+    painel.rastrear_animais(c)
+    z, motivo = painel.zona_do_alvo(c, 81, ESP)
+    assert z is None, f"marcou zona sem saber para onde ele vai: {motivo}"
+    # andando para a comida
+    a = _bicho(81, longe, _rumo(longe, Z_COMER, 70))
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["81"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    painel.rastrear_animais(c)
+    z, motivo = painel.zona_do_alvo(c, 81, ESP)
+    assert z is not None and dist(z, Z_COMER) < 5 and motivo == "indo", (z, motivo)
+    # missão ativa com a tocaia na bebida; você longe (> 300 m do ponto): muda sozinha para a comida
+    esp_b = _rumo(Z_BEBER, P, 120)
+    m = {"id": "mx", "status": "ativa", "tipo": "combo", "cond": {"alvo_id": 81}, "urgente": True, "reserva": c.reserva(),
+         "tocaia": {"especie": ESP, "zona": dict(Z_BEBER)}, "local": {"x": esp_b["x"], "y": esp_b["y"], "z": 0, "raio_m": 100},
+         "criada": 0, "contados": [], "meta": 2}
+    c.dados["missoes"] = [m]
+    falas = []
+    c.avisar = lambda *a_, **k: falas.append(a_[0] if a_ else "")
+    rel_antes = c.cfg.get("relevo_jogo")
+    c.cfg["relevo_jogo"] = False                  # sem esperar a medida do mod (nada responde no teste)
+    c.estado["pos"] = {"x": esp_b["x"] + 60000, "y": esp_b["y"], "z": P["z"]}
+    c._rumo_olhou = 0
+    c.vigiar_rumo_alvo()
+    assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and falas and "Mudei a tocaia" in falas[-1], (m["tocaia"], falas)
+    # agora com a tocaia na comida e você no ponto dela, ele vira para a bebida: não muda, avisa e sugere
+    lado = _rumo(Z_BEBER, {"x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] + 20000}, 380)   # do outro lado da bebida
+    b = _bicho(81, lado, _rumo(lado, Z_BEBER, 90))
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [b]})
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["81"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    painel.rastrear_animais(c)
+    zb = painel.zona_do_alvo(c, 81, ESP)[0]
+    assert zb is not None and dist(zb, Z_BEBER) < 5, f"não viu a virada para a bebida: {zb}"
+    if True:
+        c.estado["pos"] = {"x": m["local"]["x"] + 2000, "y": m["local"]["y"], "z": P["z"]}
+        m["tocaia_mudou_em"] = 0
+        c._rumo_olhou = 0
+        c.vigiar_rumo_alvo()
+        assert dist(m["tocaia"]["zona"], Z_COMER) < 5, "mudou a tocaia com você no ponto"
+        assert m.get("sugestao_zona") and "botão" in falas[-1], (m.get("sugestao_zona"), falas[-1:])
+        r = c.mudar_tocaia_para_alvo("mx")
+        assert r.get("ok") and dist(m["tocaia"]["zona"], Z_BEBER) < 5, r
+    c.avisar = lambda *a, **k: None
+    c.dados["missoes"] = []
+    c.emboscada_ativa = None
+    c.cfg["relevo_jogo"] = rel_antes
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

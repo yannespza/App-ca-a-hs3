@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zz9",
+  "titulo": "Tocaia de missão na zona para onde o alvo vai",
+  "itens": [
+   "Erro corrigido: a missão urgente do veterano (e a etapa de tocaia da campanha) marcava a tocaia na zona mais perto de onde ele estava, sem olhar para onde ele ia. Agora vale a mesma regra das outras tocaias: a zona para onde o jogo mostra ele indo, ou onde ele está parado. Se ainda não dá para saber, a missão sai sem tocaia e o app marca quando ele começar a andar para uma zona.",
+   "Se o alvo de uma missão ativa mudar de rumo para outra zona: com você longe do ponto (mais de 300 m), a tocaia vai sozinha para a zona nova, com aviso por voz; com você no ponto, o app não mexe, avisa por voz e deixa na janela da Tocaia o botão \"Mudar a tocaia para onde ele vai\".",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz8",
   "titulo": "Círculo da tocaia maior: 100 m",
   "itens": [

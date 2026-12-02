@@ -372,10 +372,19 @@ function missoesTocaiaHtml() {
     const t = m.tocaia;
     const ver = t ? `<button class="btn-papel" onclick="planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
     const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;
-    const indo = m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : "";
+    const sz = m.sugestao_zona;
+    const mudar = sz && m.status === "ativa" ? `<div class="of-meta toc-cruza">⚠ O alvo está indo para a zona de ${esc(sz.tipo_nome)}${sz.dist != null ? `, a ${sz.dist} m dela` : ""}. Esta tocaia não deve dar certo.
+      <button class="btn-papel verde" onclick="mudarTocaia('${esc(m.id)}')">Mudar a tocaia para onde ele vai</button></div>` : "";
+    const indo = (mudar || "") + (m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : "");
     return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
       ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
   }).join("")}</div>`;
+}
+async function mudarTocaia(id) {
+  let r;
+  try { r = await post("/api/tocaia_mudar", { missao: id }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  moAviso(r.ok ? "Tocaia mudada para a zona para onde ele vai." : (r.erro || "Não deu para mudar."), r.ok ? "ok" : "erro");
+  if (r.ok) setTimeout(() => { if ($("toc-opcoes")) abrirEmboscada(); }, 800);
 }
 async function aceitarMissaoTocaia(id) {
   await acao("aceitar", id);
