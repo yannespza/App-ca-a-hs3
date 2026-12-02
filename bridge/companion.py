@@ -1183,6 +1183,9 @@ class Companion:
                        "especie_nome": nome_especie(especie) or nome, "sexo_nome": (marc or {}).get("sexo_nome") or SEXO.get(ab.get("sexo")),
                        "dia_jogo": d.get("dia_jogo", 0), "hora_jogo": (self.estado or {}).get("hora"),
                        "acao_nome": ACOES.get(ab.get("acao"), "Recolhido"), "ts": time.time(), "reserva": self.nivel()})
+            cao = (self.estado or {}).get("cao") or {}
+            if cao.get("nome"):
+                ab["cao"] = {"nome": cao.get("nome"), "raca": cao.get("raca")}
             if chave in missoes.PREDADORES and isinstance(ab.get("pos"), dict):
                 try:
                     zs = [z for z in self.zonas() if z.get("descoberta") and z.get("grupo") not in missoes.PREDADORES]
@@ -3401,6 +3404,163 @@ class Companion:
             saida.append(item)
         return {"ok": True, "contratos": saida}
 
+    # --- Caçadas (02/12): semana, conquistas, dinheiro e cães
+    AVES = {"pato", "ganso", "peru", "faisao", "codorna", "pomba"}
+    PREDADORES_G = {"lobo", "coiote", "felino", "urso", "raposa"}
+
+    def cacadas_extra(self):
+        d = self.dados
+        ab = [a for a in d.get("abates") or [] if not a.get("natural")]
+        agora = time.time()
+        limpo = lambda a: bool(a.get("vital")) and (a.get("tiros") or 0) == 1
+        # semana (7 dias reais)
+        sem = [a for a in ab if agora - (a.get("ts") or 0) <= 7 * 86400]
+        por_esp = {}
+        for a in sem:
+            por_esp[a.get("especie_nome") or a.get("grupo_nome") or "?"] = por_esp.get(a.get("especie_nome") or a.get("grupo_nome") or "?", 0) + 1
+        melhor = max((a for a in sem if isinstance(a.get("pontos_trofeu"), (int, float))), key=lambda a: a["pontos_trofeu"], default=None)
+        pagos = [m for m in d["missoes"] if m.get("status") == "paga" and agora - (m.get("pago_em") or 0) <= 7 * 86400]
+        censo_mud = []
+        try:
+            hist = d.get("censo_hist") or {}
+            for nv, snaps in hist.items():
+                velho = next((x for x in snaps if agora - x["ts"] >= 6 * 86400), None) or (snaps[0] if snaps else None)
+                novo = snaps[-1] if snaps else None
+                if velho and novo and velho is not novo:
+                    for esp, n in novo["por"].items():
+                        dif = n - velho["por"].get(esp, n)
+                        if dif:
+                            censo_mud.append({"reserva": extras.nome_mapa(nv), "especie": nome_especie(esp) or esp, "dif": dif, "total": n})
+        except Exception as e:
+            print("censo da semana:", e)
+        semana = {"abates": len(sem), "limpos": sum(1 for a in sem if limpo(a)), "por_especie": sorted(por_esp.items(), key=lambda x: -x[1])[:6],
+                  "melhor": melhor and {"especie": melhor.get("especie_nome"), "pontos": melhor.get("pontos_trofeu"), "medalha": melhor.get("medalha_nivel")},
+                  "maior_distancia": max((a.get("distancia_m") or 0 for a in sem), default=0),
+                  "contratos": len(pagos), "creditos_contratos": sum(m.get("creditos_pagos") or m.get("creditos") or 0 for m in pagos),
+                  "censo": sorted(censo_mud, key=lambda x: -abs(x["dif"]))[:8]}
+        # conquistas
+        espec_res = {}
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        for an in dados.get("animais", []):
+            for mp in an.get("mapas") or []:
+                nm = extras.nome_mapa(mp)
+                if nm != "Rancho":
+                    espec_res.setdefault(nm, set()).add(an.get("tag"))
+        abatidas = {(extras.nome_mapa(a.get("reserva") or ""), a.get("especie")) for a in ab}
+        earl_pagos = [m for m in d["missoes"] if m.get("status") == "paga" and not m.get("do_jogo")]
+        conq = [
+            ("primeiro", "Primeiro abate", "Faça o primeiro abate", len(ab), 1),
+            ("limpos10", "Mão firme", "10 abates limpos (1 tiro, órgão vital)", sum(1 for a in ab if limpo(a)), 10),
+            ("longe300", "Atirador de elite", "Um abate a 300 m ou mais", 1 if any((a.get("distancia_m") or 0) >= 300 for a in ab) else 0, 1),
+            ("ouro", "Troféu de ouro", "Um troféu de ouro", 1 if any((a.get("medalha_nivel") or 0) >= 3 for a in ab) else 0, 1),
+            ("diamante", "Diamante", "Um troféu de diamante", 1 if any((a.get("medalha_nivel") or 0) >= 4 for a in ab) else 0, 1),
+            ("earl5", "Homem de confiança", "5 contratos do Earl pagos", len(earl_pagos), 5),
+            ("dificil", "Contrato difícil", "Um contrato difícil do Earl concluído", sum(1 for m in earl_pagos if m.get("dificuldade") == "dificil"), 1),
+            ("aves10", "Caçador de aves", "10 aves abatidas", sum(1 for a in ab if a.get("grupo") in self.AVES), 10),
+            ("pred5", "Controle de predadores", "5 predadores abatidos", sum(1 for a in ab if a.get("grupo") in self.PREDADORES_G), 5),
+            ("madrugada", "Madrugador", "Um abate antes das 7h do jogo", 1 if any(isinstance(a.get("hora_jogo"), (int, float)) and a["hora_jogo"] < 7 for a in ab) else 0, 1),
+            ("fiscal", "Caçador exemplar", "20 abates sem multa do fiscal", sum(1 for a in ab if not a.get("multa_fiscal")), 20),
+        ]
+        pc = " ".join((self.estado or {}).get("pontos_campo") or {}).lower()
+        visitadas = {extras.nome_mapa(a.get("reserva") or "") for a in ab} | {extras.nome_mapa(self.nivel() or "")}
+        for res, tags in sorted(espec_res.items()):
+            if res not in visitadas and res.lower() not in pc:
+                continue                                   # reserva que você ainda não jogou
+            feitas = sum(1 for t in tags if (res, t) in abatidas)
+            conq.append((f"todas_{res}", f"Todas de {res}", f"Abater todas as {len(tags)} espécies de {res}", feitas, len(tags)))
+        conquistas = [{"id": c[0], "nome": c[1], "desc": c[2], "atual": min(c[3], c[4]), "meta": c[4], "feita": c[3] >= c[4]} for c in conq]
+        # dinheiro por sessão (só no app; dados das sessões salvas + a atual)
+        sessoes = list(d.get("sessoes") or [])[-12:]
+        atual = self.resumo_sessao()
+        if atual and atual.get("ativa"):
+            sessoes.append(dict(atual, fim=agora, atual=True))
+        compras = [c for c in d.get("compras") or [] if isinstance(c, dict)]
+        dinheiro = []
+        for se in sessoes:
+            ini, fim = se.get("inicio") or 0, se.get("fim") or agora
+            contratos = sum(m.get("creditos_pagos") or 0 for m in d["missoes"] if m.get("status") == "paga" and ini <= (m.get("pago_em") or 0) <= fim)
+            multas = sum((a.get("multa_fiscal") or {}).get("valor") or 0 for a in ab if ini <= (a.get("ts") or 0) <= fim)
+            loja = sum(c.get("preco") or 0 for c in compras if ini <= (c.get("ts") or 0) <= fim)
+            dinheiro.append({"inicio": ini, "fim": fim, "minutos": se.get("minutos"), "saldo": se.get("creditos"), "ganhos": se.get("ganhos"),
+                             "gastos": se.get("gastos"), "contratos": contratos, "multas": multas, "compras_app": loja, "atual": bool(se.get("atual"))})
+        # cães
+        caes = []
+        com_cao = {}
+        for a in ab:
+            c = (a.get("cao") or {}).get("nome")
+            if c:
+                com_cao.setdefault(c, []).append(a)
+        cao_atual = (self.estado or {}).get("cao") or {}
+        comprados = {b.get("id") for b in (self.equipamento() or {}).get("comprados") or []}
+        vistos_c = set()
+        for c in dados.get("caes", []):
+            nome = c.get("nome")
+            if nome in vistos_c:
+                continue                                   # variações de pelagem da mesma raça
+            vistos_c.add(nome)
+            seu = c.get("id") in comprados or (cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca"))
+            lst = [a for a in ab if (a.get("cao") or {}).get("raca") == c.get("raca")] if c.get("raca") else []
+            caes.append({"nome": nome, "raca": c.get("raca"), "imagem": c.get("imagem"), "seu": bool(seu),
+                         "atual": bool(cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca")), "nome_atual": cao_atual.get("nome") if cao_atual.get("raca") == c.get("raca") else None,
+                         "abates_junto": len(lst), "aves_junto": sum(1 for a in lst if a.get("grupo") in self.AVES),
+                         "especies": sorted({a.get("especie_nome") for a in lst if a.get("especie_nome")})[:6]})
+        caes.sort(key=lambda x: (not x["atual"], not x["seu"], x["nome"] or ""))
+        return {"semana": semana, "conquistas": conquistas, "dinheiro": dinheiro, "caes": caes}
+
+    def album_html(self):
+        """25 (02/12): álbum da Sala de troféus para salvar em PDF ou mandar (cada foto com os dados do abate)."""
+        import html as _h
+        e = lambda v: _h.escape(str(v if v is not None else ""))
+        ab = [a for a in self.dados.get("abates") or [] if not a.get("natural")]
+        med = {1: "Bronze", 2: "Prata", 3: "Ouro", 4: "Diamante"}
+        cards = []
+        for t in reversed(self.dados.get("trofeus") or []):
+            if not t.get("arquivo"):
+                continue
+            perto = [a for a in ab if 0 <= (t.get("ts") or 0) - (a.get("ts") or 0) <= 1800 and (not t.get("reserva") or a.get("reserva") == t.get("reserva"))]
+            a = max(perto, key=lambda a: a.get("ts") or 0) if perto else None
+            linhas = []
+            if a:
+                linhas.append(f"<h3>{e(a.get('especie_nome') or a.get('grupo_nome'))}</h3>")
+                det = [a.get("sexo_nome"), a.get("idade_classe"),
+                       f"{a['peso_kg']:.1f} kg".replace(".", ",") if isinstance(a.get("peso_kg"), (int, float)) else None,
+                       f"{a['pontos_trofeu']:.1f} pts".replace(".", ",") if isinstance(a.get("pontos_trofeu"), (int, float)) else None,
+                       med.get(a.get("medalha_nivel"))]
+                linhas.append("<p>" + " · ".join(e(x) for x in det if x) + "</p>")
+                tiro = [f"{a['distancia_m']:.0f} m" if isinstance(a.get("distancia_m"), (int, float)) else None,
+                        ", ".join(a.get("orgaos_nome") or []) or None, a.get("arma_nome")]
+                linhas.append("<p class='t'>" + " · ".join(e(x) for x in tiro if x) + "</p>")
+            quando_txt = time.strftime("%d/%m/%Y %H:%M", time.localtime(t.get("ts") or 0))
+            linhas.append(f"<p class='q'>{e(quando_txt)}{' · dia ' + e(t.get('dia')) if t.get('dia') is not None else ''}{' · ' + e(extras.nome_mapa(t.get('reserva'))) if t.get('reserva') else ''}</p>")
+            cards.append(f"<figure><img src='/api/trofeu/{e(t['arquivo'])}' alt=''><figcaption>{''.join(linhas)}</figcaption></figure>")
+        corpo = "".join(cards) or "<p>Nenhuma foto na Sala de troféus ainda. Aperte F9 no jogo com o animal abatido.</p>"
+        return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Álbum de troféus</title><style>
+body{{font-family:Georgia,serif;background:#efe6cf;color:#3a2316;margin:0;padding:24px}}
+header{{display:flex;justify-content:space-between;align-items:center;max-width:1100px;margin:0 auto 18px}}
+h1{{margin:0;font-size:28px}} button{{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #6b4a32;background:#cb4f0b;color:#fff;cursor:pointer}}
+main{{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;max-width:1100px;margin:0 auto}}
+figure{{margin:0;background:#fffaf0;border:1px solid #cfc099;border-radius:10px;overflow:hidden;break-inside:avoid}}
+img{{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}} figcaption{{padding:10px 12px}}
+h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#6b4a32}} .q{{color:#8a7a5a;font-size:12px}}
+@media print{{button{{display:none}} body{{background:#fff;padding:0}} main{{gap:10px}}}}
+</style></head><body><header><h1>Álbum de troféus</h1><button onclick="print()">Salvar em PDF / imprimir</button></header>
+<main>{corpo}</main></body></html>"""
+
+    def anotar_censo(self):
+        """Fotografia diária do censo (total por espécie) para o resumo da semana mostrar o que mudou."""
+        pops = getattr(self, "populacao", None) or {}
+        hist = self.dados.setdefault("censo_hist", {})
+        for nv, pop in pops.items():
+            snaps = hist.setdefault(nv, [])
+            if snaps and time.time() - snaps[-1]["ts"] < 86400:
+                continue
+            por = {}
+            for a in (pop.get("animais") or {}).values():
+                por[a.get("especie")] = por.get(a.get("especie"), 0) + 1
+            snaps.append({"ts": time.time(), "por": por})
+            del snaps[:-10]
+
     def municao_baixa(self):
         """Armas da mochila com 5 tiros ou menos no total (pente + câmara + reserva; lido do jogo a cada 15 s)."""
         if not self.em_reserva():
@@ -3501,6 +3661,9 @@ class Companion:
                                "marcados_ini": len(self.dados.get("avistamentos") or []),
                                "alv_ini": {k: int(v.get("tiros") or 0) for k, v in self.alvejados().items()}}
             else:
+                if isinstance(cred, (int, float)) and isinstance(se.get("cred"), (int, float)) and cred != se["cred"]:
+                    dif = cred - se["cred"]
+                    se["ganhos" if dif > 0 else "gastos"] = se.get("ganhos" if dif > 0 else "gastos", 0) + abs(dif)
                 se["visto"], se["cred"] = agora, cred if cred is not None else se.get("cred")
         elif se and agora - se["visto"] > 600:       # 10 min sem jogo: a sessão acabou
             r = self.resumo_sessao()
@@ -3519,6 +3682,7 @@ class Companion:
         ganho = (se["cred"] - se["cred_ini"]) if isinstance(se.get("cred"), (int, float)) and isinstance(se.get("cred_ini"), (int, float)) else None
         return {"ativa": True, "inicio": se["inicio"], "minutos": int((se["visto"] - se["inicio"]) / 60),
                 "abates": len(d["abates"]) - se["abates_ini"], "creditos": ganho,
+                "ganhos": se.get("ganhos", 0), "gastos": se.get("gastos", 0),
                 "contratos": sum(1 for m in d["missoes"] if m["status"] == "paga") - se["pagas_ini"],
                 "avistados": len(d.get("avistamentos") or []) - se["marcados_ini"], "precisao": self.precisao_sessao(se)}
 
@@ -4177,6 +4341,12 @@ class Companion:
                     print("desafio:", e)
             self.vigiar_mortos()
             self.anotar_movimento()
+            if time.time() - getattr(self, "_censo_snap", 0) > 600:
+                self._censo_snap = time.time()
+                try:
+                    self.anotar_censo()
+                except Exception as e:
+                    print("censo da semana:", e)
             if time.time() - getattr(self, "_abc_visto", 0) > 2:
                 self._abc_visto = time.time()
                 try:
@@ -4634,6 +4804,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
+        if caminho == "/api/cacadas_extra":
+            with APP.lock:
+                return self.responder(200, APP.cacadas_extra())
+        if caminho == "/album":
+            with APP.lock:
+                return self.responder(200, APP.album_html().encode("utf-8"), "text/html; charset=utf-8")
         if caminho == "/api/plano":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             ids = [x for x in (q.get("ids", [""])[0]).split(",") if x]

@@ -98,8 +98,9 @@
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
           <header class="pag-topo"><h2 data-ajuda="cacadas">Suas caçadas</h2><p>Tudo o que o app registrou desde que você começou a usar.</p>
-            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button></div></header>
+            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="semana" onclick="cacAba('semana')">Semana</button><button data-cac="conquistas" onclick="cacAba('conquistas')">Conquistas</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button></div></header>
           <div id="cac-historico" class="cac-hist" style="display:none"></div>
+          <div id="cac-extra" class="cac-extra" style="display:none"></div>
           <div class="cac-grade" id="cac-resumo">
             <section class="cac-bloco"><h3>Resumo</h3><div class="tele-linhas" id="diario"></div></section>
             <section class="cac-bloco"><h3>Por espécie</h3><div id="cac-especies" class="barras"></div></section>
@@ -107,7 +108,7 @@
             <section class="cac-bloco largo"><h3>Últimos abates</h3><div id="ultimos"></div></section>
             <section class="cac-bloco largo"><h3>Sessão de jogo</h3><div id="cac-sessao"></div></section>
             <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="cac-recordes"></div></section>
-            <section class="cac-bloco largo"><h3>Sala de troféus</h3><div id="sala-trofeus"></div></section>
+            <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar">📖 Álbum</a></h3><div id="sala-trofeus"></div></section>
           </div>
         </div>
       </div>

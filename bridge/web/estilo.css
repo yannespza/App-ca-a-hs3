@@ -992,3 +992,30 @@ body.apk .so-apk { display: inline-flex !important; }
 .pl-cao { color: var(--musgo, #657e44); font-weight: 600; margin: 4px 0; }
 .pl-nada { opacity: .6; }
 .mo-plano-btn { margin-left: 8px; }
+
+/* Caçadas: semana, conquistas, dinheiro, cães */
+.cac-abas { flex-wrap: wrap; }
+.cac-album { margin-left: 8px; font-size: 12px; padding: 3px 10px; vertical-align: middle; }
+.cac-censo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cac-censo .sobe, .din-i .sobe { color: var(--musgo, #657e44); font-weight: 700; }
+.cac-censo .desce, .din-i .desce { color: var(--sangue, #a64430); font-weight: 700; }
+.conq-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.conq { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; border: 1px solid var(--linha, #cfc099); opacity: .75; }
+.conq.feita { opacity: 1; border-color: var(--ambar, #b68620); background: #b6862014; }
+.conq-ic { font-size: 22px; }
+.conq b, .conq small { display: block; }
+.conq-barra { height: 6px; background: #0002; border-radius: 3px; margin: 6px 0 2px; overflow: hidden; }
+.conq-barra i { display: block; height: 100%; background: var(--musgo, #657e44); }
+.din-lista { display: flex; flex-direction: column; gap: 10px; }
+.din-i { padding: 10px; border: 1px solid var(--linha, #cfc099); border-radius: 10px; }
+.din-i.atual { border-color: var(--blaze, #cb4f0b); }
+.din-cab { display: flex; gap: 10px; align-items: baseline; }
+.din-cab b:last-child { margin-left: auto; }
+.din-barras { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; }
+.din-barras span { display: block; height: 7px; border-radius: 3px; min-width: 2px; }
+.din-barras .g { background: var(--musgo, #657e44); } .din-barras .p { background: var(--sangue, #a64430); }
+.caes-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cao-card { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--linha, #cfc099); border-radius: 10px; }
+.cao-card.atual { border-color: var(--blaze, #cb4f0b); } .cao-card.seu { border-color: var(--musgo, #657e44); }
+.cao-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
+.cao-card b, .cao-card small { display: block; } .cao-card p { margin: 4px 0 0; }

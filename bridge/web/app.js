@@ -1858,7 +1858,50 @@ function cacAba(a) {
   document.querySelectorAll(".cac-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.cac === a));
   $("cac-resumo").style.display = a === "resumo" ? "" : "none";
   $("cac-historico").style.display = a === "historico" ? "" : "none";
+  $("cac-extra").style.display = ["semana", "conquistas", "dinheiro", "caes"].includes(a) ? "" : "none";
   if (a === "historico") carregarHistorico();
+  else if (a !== "resumo") carregarCacExtra();
+}
+// ---- Caçadas: Semana · Conquistas · Dinheiro · Cães (02/12)
+let cacExtra = null;
+async function carregarCacExtra() {
+  try { cacExtra = await (await fetch("/api/cacadas_extra")).json(); } catch { return; }
+  renderCacExtra();
+}
+function renderCacExtra() {
+  const el = $("cac-extra"), d = cacExtra;
+  if (!el || !d) return;
+  const MED = { 1: "bronze", 2: "prata", 3: "ouro", 4: "diamante" };
+  const dinheiro = v => v == null ? "–" : (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v)));
+  if (cacAbaAtual === "semana") {
+    const s = d.semana;
+    el.innerHTML = `<div class="cac-grade">
+      <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas">
+        <div><span>Abates</span><b>${s.abates}</b></div><div><span>Abates limpos</span><b>${s.limpos}</b></div>
+        <div><span>Tiro mais longo</span><b>${s.maior_distancia ? metros(s.maior_distancia) : "–"}</b></div>
+        <div><span>Contratos pagos</span><b>${s.contratos} · ${dinheiro(s.creditos_contratos)}</b></div>
+        <div><span>Melhor troféu</span><b>${s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"}</b></div></div></section>
+      <section class="cac-bloco"><h3>Por espécie</h3><div class="barras">${s.por_especie.map(([n, q]) => `<div class="barra"><span>${esc(n)}</span><b>${q}</b></div>`).join("") || `<p class="item-sub">Nenhum abate nesta semana.</p>`}</div></section>
+      <section class="cac-bloco largo"><h3>Como as populações mudaram (censo)</h3>${s.censo.length ? `<ul class="cac-censo">${s.censo.map(c => `<li><b>${esc(c.especie)}</b> <small>${esc(c.reserva)}</small> <span class="${c.dif > 0 ? "sobe" : "desce"}">${c.dif > 0 ? "+" : ""}${c.dif}</span> <small>agora ${c.total}</small></li>`).join("")}</ul>` : `<p class="item-sub">O app guarda uma foto do censo por dia; em alguns dias aparece aqui o que mudou em cada espécie.</p>`}</section></div>`;
+  } else if (cacAbaAtual === "conquistas") {
+    const feitas = d.conquistas.filter(c => c.feita).length;
+    el.innerHTML = `<p class="item-sub">${feitas} de ${d.conquistas.length} conquistas.</p><div class="conq-grade">${d.conquistas.map(c => `<div class="conq ${c.feita ? "feita" : ""}">
+      <span class="conq-ic">${c.feita ? "🏅" : "○"}</span><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}</small>
+      ${c.meta > 1 ? `<div class="conq-barra"><i style="width:${Math.round(100 * c.atual / c.meta)}%"></i></div><small>${c.atual} de ${c.meta}</small>` : ""}</div></div>`).join("")}</div>`;
+  } else if (cacAbaAtual === "dinheiro") {
+    const l = d.dinheiro.slice().reverse();
+    const max = Math.max(1, ...l.map(x => Math.max(x.ganhos || 0, x.gastos || 0)));
+    el.innerHTML = l.length ? `<p class="item-sub">Cada sessão de jogo: quanto entrou e quanto saiu do seu dinheiro. Começa a contar a partir desta versão.</p>
+      <div class="din-lista">${l.map(x => `<div class="din-i ${x.atual ? "atual" : ""}"><div class="din-cab"><b>${x.atual ? "Agora" : quando(x.inicio)}</b><small>${x.minutos != null ? x.minutos + " min" : ""}</small><b class="${(x.saldo || 0) >= 0 ? "sobe" : "desce"}">${dinheiro(x.saldo)}</b></div>
+        <div class="din-barras"><span class="g" style="width:${Math.round(100 * (x.ganhos || 0) / max)}%"></span><span class="p" style="width:${Math.round(100 * (x.gastos || 0) / max)}%"></span></div>
+        <small>Entrou ${dinheiro(x.ganhos)} · saiu ${dinheiro(x.gastos)}${x.contratos ? ` · contratos ${dinheiro(x.contratos)}` : ""}${x.compras_app ? ` · compras pelo app ${dinheiro(x.compras_app)}` : ""}${x.multas ? ` · multas ${dinheiro(x.multas)}` : ""}</small></div>`).join("")}</div>`
+      : `<p class="item-sub">Jogue uma sessão com o app aberto para ver o balanço aqui.</p>`;
+  } else if (cacAbaAtual === "caes") {
+    el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
+      ${c.imagem ? `<img src="/api/img/${esc(c.imagem)}?p=1" alt="">` : ""}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
+      <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
+      ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
+  }
 }
 async function carregarHistorico() {
   try { histAbates = await (await fetch("/api/abates")).json(); } catch { return; }
