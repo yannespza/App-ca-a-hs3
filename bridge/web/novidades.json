@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zt",
+  "titulo": "Preparado para o Advanced Dogs (9/12)",
+  "itens": [
+   "Quando o jogo atualizar, o app guarda sozinho uma cópia do save e dos dados do app em copias_do_save\\antes_da_atualizacao_<data> (essa não é apagada).",
+   "O autoteste que roda depois de cada atualização do jogo agora confere também os comandos do cão, o relevo/visão da tocaia e as barracas/marcas no mapa do jogo. O que quebrar é desligado sozinho; o resto continua.",
+   "Comandos novos do cão: o mod lê quais comandos o jogo tem. Os que o app ainda não conhece aparecem no cão do mapa como \"novo\", com um nome provável em português, e já dá para usar.",
+   "Ajustes › Compatibilidade › \"Desligar o mod (emergência)\": se a atualização fizer o jogo fechar por causa do mod, joga sem mod com um clique (com o jogo fechado) e liga de novo depois.",
+   "Raças novas de cão aparecem sozinhas na aba Cães (o app relê os dados do jogo depois da atualização)."
+  ]
+ },
+ {
   "id": "2026-12-02zs",
   "titulo": "Tocaia: chegar antes do bando",
   "itens": [

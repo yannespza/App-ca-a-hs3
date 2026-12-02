@@ -134,7 +134,8 @@ CONFIG_PADRAO = {
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "tocaia_troca_auto": True,        # 02/12: muda a tocaia sozinha para a zona onde o bando está (até 750 m)
     "relevo_jogo": True,
-    "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
+    "missao_tocaia_earl": True,
+    "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
 }
@@ -2367,6 +2368,58 @@ class Companion:
             return {"papel": "trofeu", "motivo": txt, "fonte": "censo"}
         return tag
 
+    def copia_antes_atualizacao(self, ver=None):
+        """02/12 (antes do Advanced Dogs de 9/12): o jogo atualizou → guarda uma cópia do save do jogo e dos dados
+        do app numa pasta própria, que não é apagada com as cópias automáticas."""
+        try:
+            pasta = os.path.join(BASE_DIR, "copias_do_save", "antes_da_atualizacao_" + time.strftime("%Y-%m-%d_%H%M"))
+            os.makedirs(pasta, exist_ok=True)
+            base = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "SaveGames")
+            n = 0
+            if os.path.isdir(base):
+                for conta in os.listdir(base):
+                    d = os.path.join(base, conta)
+                    if not os.path.isdir(d):
+                        continue
+                    for nome in os.listdir(d):
+                        if nome.lower().endswith(".sav"):
+                            os.makedirs(os.path.join(pasta, conta), exist_ok=True)
+                            shutil.copy2(os.path.join(d, nome), os.path.join(pasta, conta, nome))
+                            n += 1
+            for arq in (DADOS_PATH, CENSO_PATH, CONFIG_PATH):
+                if os.path.isfile(arq):
+                    shutil.copy2(arq, os.path.join(pasta, os.path.basename(arq)))
+            with open(os.path.join(pasta, "LEIA.txt"), "w", encoding="utf-8") as f:
+                f.write(f"Cópia feita quando o app percebeu a atualização do jogo (versão {ver or '?'}).\n"
+                        "Para voltar: feche o jogo e copie os .sav para %LOCALAPPDATA%\\HS3\\Saved\\SaveGames\\<pasta>.\n")
+            print(f"cópia antes da atualização: {n} saves em {pasta}")
+        except Exception as e:
+            print("cópia antes da atualização:", e)
+
+    # ------------------------------------------------------------ 02/12: desligar o mod (emergência)
+    def ligar_mod(self, ligar):
+        """Desliga/liga o UE4SS (renomeia o dwmapi.dll da pasta do jogo). Para quando uma atualização do jogo faz o
+        mod fechar o jogo: joga sem mod até a versão nova do app. Só com o jogo fechado."""
+        w = instalador.win64_de(self.cfg.get("pasta_mod"))
+        if not w:
+            return {"ok": False, "erro": "Não achei a pasta do jogo."}
+        if compat.jogo_rodando():
+            return {"ok": False, "erro": "Feche o jogo primeiro (ele trava os arquivos do mod)."}
+        dll, off = os.path.join(w, "dwmapi.dll"), os.path.join(w, "dwmapi.dll.desligado")
+        try:
+            if ligar:
+                if os.path.exists(off) and not os.path.exists(dll):
+                    os.replace(off, dll)
+                elif not os.path.exists(dll):
+                    instalador.instalar(w)
+            elif os.path.exists(dll):
+                os.replace(dll, off)
+        except OSError as e:
+            return {"ok": False, "erro": f"Não consegui: {e}"}
+        self.cfg["mod_desligado"] = not ligar
+        salvar_json(CONFIG_PATH, self.cfg)
+        return {"ok": True, "desligado": not ligar}
+
     # ------------------------------------------------------------ compatibilidade com atualizações do jogo
     def vigiar_compat(self):
         """Percebe atualização do jogo (impressão do executável e dos pacotes), pede o autoteste ao mod
@@ -2381,6 +2434,7 @@ class Companion:
                     primeira = c.get("impressao") is None
                     c.update(impressao=imp, versao_jogo=ver, mudou_em=agora)
                     if not primeira:
+                        self.copia_antes_atualizacao(ver)
                         c["precisa_reler"] = True
                         c.setdefault("historico", []).append({"ts": agora, "versao": ver})
                         del c["historico"][:-20]
@@ -2395,7 +2449,7 @@ class Companion:
                 elif not getattr(self, "_jogo_visto_em", None):
                     self._jogo_visto_em = agora
                 sem_mod = agora - (self.estado_lido_em or 0) > 180
-                self.mod_mudo = rodando and sem_mod and agora - (self._jogo_visto_em or agora) > 300
+                self.mod_mudo = rodando and sem_mod and agora - (self._jogo_visto_em or agora) > 300 and not self.cfg.get("mod_desligado")
                 if self.mod_mudo and not getattr(self, "_mod_mudo_avisado", False):
                     self._mod_mudo_avisado = True
                     self.aviso_app = {"texto": "O jogo está aberto há alguns minutos, mas o mod não respondeu. Feche e abra o jogo; "
@@ -4568,6 +4622,34 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._cao_pend = None
             self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {self.CAO_COMANDOS.get(pend['acao'], pend['acao'])} não foi (ele não chegou perto a tempo)."}
 
+    # 02/12 (antes do Advanced Dogs de 9/12): comandos que o jogo tem para o cão (o mod grava cao_comandos.txt).
+    # Os que o app ainda não conhece aparecem no cão do mapa como "novos", com um nome provável em português.
+    CAO_NOMES_PROVAVEIS = {"Follow": "Seguir", "Bay": "Acuar", "Baying": "Acuar", "Point": "Amarrar (apontar a caça)",
+                           "Search": "Procurar", "Seek": "Procurar", "Flush": "Levantar a caça", "Track": "Seguir o rastro",
+                           "Fetch": "Buscar", "Guard": "Vigiar", "Quiet": "Quieto", "Sit": "Senta", "Down": "Deita",
+                           "Bark": "Latir", "Hunt": "Caçar", "Sniff": "Farejar", "Scent": "Farejar", "Drive": "Tocar a caça",
+                           "Chase": "Perseguir", "Hold": "Segurar", "Release": "Soltar", "Steady": "Firme"}
+
+    def comandos_cao_jogo(self):
+        try:
+            mt = os.path.getmtime(self.caminho("cao_comandos.txt"))
+        except OSError:
+            return []
+        c = getattr(self, "_cao_cmds", None)
+        if not c or c[0] != mt:
+            try:
+                with open(self.caminho("cao_comandos.txt"), encoding="utf-8") as f:
+                    nomes = [l.strip() for l in f if re.fullmatch(r"[A-Za-z]\w{0,39}", l.strip())]
+            except OSError:
+                nomes = []
+            c = self._cao_cmds = (mt, nomes)
+        return c[1]
+
+    def cao_comandos_novos(self):
+        conhecidos = set(self.CAO_COMANDOS) | {"GotoLocation", "Follow"}
+        return [{"k": n, "nome": self.CAO_NOMES_PROVAVEIS.get(n) or re.sub(r"(?<!^)([A-Z])", r" \1", n)}
+                for n in self.comandos_cao_jogo() if n not in conhecidos]
+
     def comando_cao(self, corpo):
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
@@ -4583,6 +4665,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 self._cao_pend = {"acao": acao, "ts": time.time(), "d0": d}
                 return {"ok": True, "aviso": f"{self.CAO_COMANDOS[acao]}: o cão está a {d:.0f} m (o jogo só aceita até {self.CAO_ALCANCE_M} m). Chamei ele para perto; o comando vai quando ele chegar."}
             linha = f"cao {acao}"
+        elif acao in self.comandos_cao_jogo():
+            linha = f"cao {acao}"                  # comando novo do jogo (Advanced Dogs)
         elif acao == "mira":
             linha = "cao_mira"
         elif acao == "ir":
@@ -5441,6 +5525,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
+                "cao_comandos_novos": self.cao_comandos_novos(),
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
@@ -5471,6 +5556,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "tocaia_troca_auto", "relevo_jogo", "missao_tocaia_earl")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
+                           "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
@@ -5964,6 +6050,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.comprar_licenca(str(corpo.get("tag") or "")))
         if p == "/api/comprar":
             return self.responder(200, APP.comprar(corpo.get("id")))
+        if p == "/api/mod_ligar":
+            return self.responder(200, APP.ligar_mod(bool(corpo.get("ligar"))))
         if p == "/api/voltar":
             return self.responder(200, APP.voltar_agora())
         if p == "/api/config":
@@ -6016,7 +6104,7 @@ def main():
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:
         w = instalador.win64_de(APP.cfg.get("pasta_mod"))
-        if w and getattr(sys, "frozen", False) and not instalador.arquivos_mod_iguais(w):
+        if w and getattr(sys, "frozen", False) and not APP.cfg.get("mod_desligado") and not instalador.arquivos_mod_iguais(w):
             APP.ler_estado()
             if not APP.conectado():
                 instalador.instalar(w)

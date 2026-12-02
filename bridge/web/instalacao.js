@@ -93,11 +93,21 @@ function desenharInstalacao() {
       ${avisosCp.map(t => `<p class="compat-aviso">${esc(t)}</p>`).join("")}
       ${(cp.grupos || []).length ? `<ul class="compat-lista">${cp.grupos.map(g => `<li class="${g.pulado ? "pul" : (g.ok ? "ok" : "ruim")}"><b>${icone(g)}</b> ${esc(g.nome)}${g.pulado ? " <small>(confere dentro da reserva)</small>" : ""}${!g.ok && !g.pulado && g.falhas.length ? ` <small>${esc(g.falhas.slice(0, 2).join(", "))}</small>` : ""}</li>`).join("")}</ul>` : ""}
       <button class="kit-btn sec" onclick="compatTestar()">Conferir agora</button>
-      <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button></div></div>`;
+      <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button>
+      <p class="item-sub" style="margin-top:10px">${(ultimoEstado || {}).config?.mod_desligado
+        ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, tocaia no mapa, comandos). O app continua lendo o save."
+        : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
+      <button class="kit-btn ${(ultimoEstado || {}).config?.mod_desligado ? "" : "sec"}" onclick="modLigar(${(ultimoEstado || {}).config?.mod_desligado ? "true" : "false"})">${(ultimoEstado || {}).config?.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod (emergência)"}</button></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
     <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+}
+async function modLigar(ligar) {
+  if (!ligar && !await perguntar("Desligar o mod?\n\nO jogo vai abrir sem nada do app dentro dele (cards, barracas, tocaia no mapa, comandos do cão). Dá para ligar de novo aqui. Feche o jogo antes.", "Desligar")) return;
+  const r = await post("/api/mod_ligar", { ligar });
+  moAviso(r.ok ? (r.desligado ? "Mod desligado. Pode abrir o jogo." : "Mod ligado de novo. Abra o jogo.") : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
+  if (r.ok) setTimeout(abrirInstalacao, 800);
 }
 async function compatTestar() {
   const r = await post("/api/compat/testar", {});

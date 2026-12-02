@@ -1650,7 +1650,7 @@ let marcCao = null;
 function desenharCao(d) {
   const c = (d.estado || {}).cao;
   if (!c || !d.em_reserva || c.estado === 10) { if (marcCao) { mapa.removeLayer(marcCao); marcCao = null; } return; }
-  const txt = `<b>${esc(c.nome || "Seu cão")}</b><br>${esc(ESTADO_CAO[c.estado] || "em campo")}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${d.estado.pos ? ` · ${metros(distancia(d.estado.pos, c))}` : ""}`;
+  const txt = `<b>${esc(c.nome || "Seu cão")}</b><br>${esc(ESTADO_CAO[c.estado] || (c.estado != null ? `estado ${c.estado}` : "em campo"))}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${d.estado.pos ? ` · ${metros(distancia(d.estado.pos, c))}` : ""}`;
   // colado em você (até 12 m) o ícone ficava escondido embaixo da sua seta (02/12): desloca para o lado e fica por cima
   const dist = d.estado.pos ? distancia(d.estado.pos, c) : null;
   const colado = dist != null && dist < 12;
@@ -1675,6 +1675,7 @@ function popupCao() {
   return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
     ${longe ? `<p class="cao-longe">Longe demais: o jogo só aceita comandos até ${CAO_ALCANCE} m. Ao tocar num comando, o app chama ele para perto e manda o comando quando ele chegar.</p>` : ""}
     <div class="cao-cmds">${CAO_BOTOES.map(([k, n]) => `<button class="btn-papel" onclick="mandarCao('${k}')">${n}</button>`).join("")}
+      ${((ultimoEstado || {}).cao_comandos_novos || []).map(c => `<button class="btn-papel cao-novo" title="Comando novo do jogo (${esc(c.k)})" onclick="mandarCao('${esc(c.k)}')">${esc(c.nome)} <small>novo</small></button>`).join("")}
       <button class="btn-papel verde cao-mira" onclick="mandarCao('mira')">Lá: onde você mira</button></div>
     <small>Funciona também dentro da torre e do esconderijo. Para mandar a um ponto, toque no mapa.</small></div>`;
 }

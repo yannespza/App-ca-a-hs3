@@ -636,3 +636,5 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-vr small { font-size: 12px; color: var(--tinta-2); }
 .toc-medindo { margin: 4px 0 8px; font-size: 13px; color: var(--tinta-2); font-style: italic; }
 .toc-urgente { color: #9a2a1a; font-weight: 700; }
+.cao-novo { border-color: #4f7a2a; }
+.cao-novo small { font-size: 10px; color: #4f7a2a; }

@@ -1027,9 +1027,10 @@ end
 -- DA_EnclosedHuntingStructureZoneActionSet têm um GameplayAction_DisableCompanionCommands com todos os comandos
 -- (sonda_cao, 02/12). Não mexemos nas zonas: chamamos a função da própria habilidade do comando
 -- (GiveCommandToCompanions), que manda a ordem ao cão sem passar pela roda.
-local CAO_OK = { Callback = true, Heel = true, Stay = true, Retrieve = true, Trail = true, Follow = true, Treat = true }
+-- 02/12 (antes do Advanced Dogs de 9/12): qualquer comando que o jogo tenha como habilidade do cão vale (as novas
+-- habilidades aparecem sozinhas em cao_comandos.txt); só nomes simples, para não mandar lixo ao jogo
 local function caoComando(nome)
-    if not CAO_OK[nome] then return false, "comando desconhecido" end
+    if type(nome) ~= "string" or not nome:match("^[%a][%w_]*$") or #nome > 40 then return false, "comando desconhecido" end
     local tag = "Companion.Commands." .. nome
     local feito = false
     for _, a in ipairs(FindAllOf("HS3GameplayAbility_CompanionCommand") or {}) do
@@ -1062,6 +1063,26 @@ local function pontoDaMira()
         if ok and hit.Location then r = { X = hit.Location.X, Y = hit.Location.Y, Z = hit.Location.Z } end
     end)
     return r
+end
+
+-- comandos que o jogo tem para o cão agora (tags Companion.Commands.*), gravados quando mudam (só leitura)
+local caoListaAntes = nil
+local function listarComandosCao()
+    local nomes, vistos = {}, {}
+    for _, a in ipairs(FindAllOf("HS3GameplayAbility_CompanionCommand") or {}) do
+        if a:IsValid() then
+            local t = a.CommandTag.TagName:ToString()
+            local n = t:match("^Companion%.Commands%.([%w_]+)$")
+            if n and not vistos[n] then vistos[n] = true; nomes[#nomes + 1] = n end
+        end
+    end
+    if #nomes == 0 then return end
+    table.sort(nomes)
+    local txt = table.concat(nomes, "\n")
+    if txt ~= caoListaAntes then
+        caoListaAntes = txt
+        writeFile(DIR .. "cao_comandos.txt", txt .. "\n")
+    end
 end
 
 local function caoIr(x, y, z)
@@ -1272,6 +1293,10 @@ local function periodic()
     if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
         zonasFeitas = curto
         pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
+    end
+    -- 02/12: comandos do cão que o jogo tem agora (para o app mostrar os novos do Advanced Dogs)
+    if nivelBruto and ticks % 30 == 12 and os.time() > calmoAte then
+        pcall(listarComandosCao)
     end
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
     if nivelBruto and ticks % 45 == 20 and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then

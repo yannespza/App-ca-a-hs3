@@ -37,6 +37,15 @@ local GRUPOS = {
              inst = { W_HS3DefaultHUDLayout_C = {} } },
     mapa = { inst = { LevelNavigationDataAsset = {}, NavigationSaveData = { "FogOfWarLists", "DiscoverStatusLists" } } },
     veiculo = { inst = { HS3PlayerStateComponent_Vehicle = { "Server_TeleportSpawnedVehicle" } } },
+    -- 02/12 (antes do Advanced Dogs de 9/12): comandos do cão pelo app. As habilidades só existem com o cão em
+    -- campo: sem elas o grupo fica "pulado" (opcional), não falha
+    cao = { opcional = true,
+            inst = { HS3PlayerStateComponent_Companion = { "Server_RequestCompanionsGoTo", "SetLastPlayerRequestedCommand" },
+                     HS3GameplayAbility_CompanionCommand = { "CommandTag", "GiveCommandToCompanions" } } },
+    -- relevo e visão da tocaia (traços no chão)
+    relevo = { obj = { "/Script/Engine.Default__KismetSystemLibrary" }, objm = { LineTraceSingle = 1 } },
+    -- barracas e marcas da tocaia no mapa do jogo
+    mapa_itens = { inst = { NavigationContentComponent = { "NavigationActorDataMap" } } },
 }
 
 function M.rodar(ctx)
@@ -70,7 +79,7 @@ function M.rodar(ctx)
             pcall(function() o = FindFirstOf(classe) end)
             if not ok(o) then
                 faltouInstancia = true
-                if saida.em_reserva then falha("instância " .. classe) end
+                if saida.em_reserva and not g.opcional then falha("instância " .. classe) end
             else
                 for _, m in ipairs(membros) do
                     if not existe(o, m) then falha(classe .. "." .. m) end
@@ -78,7 +87,7 @@ function M.rodar(ctx)
             end
         end
         -- fora da reserva vários objetos não existem: o grupo fica "pulado" (não é falha)
-        if faltouInstancia and not saida.em_reserva and r.ok then r.pulado = true end
+        if faltouInstancia and (not saida.em_reserva or g.opcional) and r.ok then r.pulado = true end
         saida.grupos[nome] = r
     end
     ctx.writeFile(ctx.DIR .. "autoteste.json", ctx.json(saida))
