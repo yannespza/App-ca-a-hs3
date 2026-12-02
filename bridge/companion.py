@@ -5638,6 +5638,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     if self.cfg.get("aviso_chegada_emboscada", True) is not False:
                         for txt, tit in painel.vigiar_chegada_emboscada(self):
                             self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                        txt = painel.briefing_tocaia(self)               # 02/12: chegou no círculo: resumo por voz
+                        if txt:
+                            self.avisar(txt, titulo="Chegou na tocaia", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
                         for txt, tit in painel.vigiar_alvo_tocaia(self):     # 02/12: o alvo lido no jogo, por voz
                             self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
                 except Exception as e:

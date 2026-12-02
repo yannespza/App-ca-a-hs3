@@ -2080,6 +2080,119 @@ def vigiar_chegada_emboscada(c):
     return out[:2]
 
 
+COMP_PT = {"Eating": "comendo", "EatWalking": "comendo e andando", "Walking": "andando", "Running": "correndo",
+           "Sniffing": "farejando", "SniffWalking": "farejando", "Ruminating": "ruminando", "Sitting": "sentado",
+           "Cleaning": "se limpando", "Scratching": "se coçando", "Sleeping": "dormindo", "Resting": "descansando",
+           "Drinking": "bebendo", "Lying": "deitado", "Standing": "parado", "Idle": "parado"}
+PREDADOR_CHAVE = ("Cougar", "Bear", "Wolf", "Coyote", "Lynx", "Bobcat", "Fox")
+
+
+def _lado_de_voce(c, pos, alvo):
+    """Lado em relação para onde você está olhando (yaw do jogo: positivo = à direita)."""
+    yaw = (c.estado or {}).get("yaw")
+    if not isinstance(yaw, (int, float)):
+        return "pelo lado " + _rumo_nome(_rumo_bussola(pos, alvo))
+    ang = math.degrees(math.atan2(alvo["y"] - pos["y"], alvo["x"] - pos["x"]))
+    rel = (ang - yaw + 540) % 360 - 180
+    lado = "à direita" if rel > 0 else "à esquerda"
+    r = abs(rel)
+    if r < 25:
+        return "à sua frente"
+    if r < 70:
+        return "à frente, " + lado
+    if r < 115:
+        return lado
+    if r < 155:
+        return "atrás, " + lado
+    return "atrás de você"
+
+
+def briefing_tocaia(c, raio=60):
+    """02/12 (usuário: "esse tipo de informação deve ser dado por voz assim que eu entro no círculo da tocaia, pra
+    eu saber se espero ou não"). Uma vez por plano, ao chegar a até 60 m do ponto de espera (de novo só depois de
+    sair a mais de 200 m): o que tem na zona, onde está o alvo (missão) ou o bicho da espécie mais perto, o que ele
+    está fazendo, se está indo para a zona e em quanto tempo, predador por perto, e se vale esperar. Texto ou None."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict) or not isinstance(e.get("espera"), dict):
+        return None
+    st = c.__dict__.setdefault("_briefing", {})
+    if st.get("plano") != e.get("criada"):
+        st.clear()
+        st["plano"] = e.get("criada")
+    d_ponto = _dist(pos, e["espera"])
+    if d_ponto > 200:
+        st["feito"] = False
+        return None
+    if d_ponto > raio or st.get("feito"):
+        return None
+    st["feito"] = True
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        vivos = []
+    z, tag = e["zona"], e.get("especie")
+    nome = (e.get("especie_nome") or nome_especie(tag) or "o animal").lower()
+    zona_txt = f"zona de {(z.get('tipo_nome') or NOME_ZONA_TIPO.get(z.get('tipo'), 'animais')).lower()}"
+    vivos = [a for a in vivos if isinstance(a.get("x"), (int, float))]
+    esp = [a for a in vivos if _mesma(a.get("especie"), tag)]
+    na = [a for a in esp if _dist(a, z) < 120]
+    frases = [f"Chegou na tocaia. {'Na ' + zona_txt + ' agora: ' + str(len(na)) + (' animal.' if len(na) == 1 else ' animais.') if na else 'A ' + zona_txt + ' está vazia agora.'}"]
+    # o alvo: o animal da missão; senão o bicho da espécie mais interessante (indo para a zona > mais perto)
+    alvo, rotulo = None, nome
+    m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e.get("missao")), None) if e.get("missao") else None
+    aid = str(((m or {}).get("cond") or {}).get("alvo_id") or ((m or {}).get("cond") or {}).get("campanha_alvo") or "")
+    if aid:
+        rotulo = "o alvo da missão" + (" (veterano)" if (m or {}).get("urgente") else "")
+        alvo = next((a for a in esp if str(a.get("id")) == aid), None)
+    else:
+        fora = [a for a in esp if _dist(a, z) >= 120]
+        indo = [a for a in fora if tem_leitura_destino(c, a.get("id")) and (indo_para(c, a.get("id"), tag) or {}).get("x") == z["x"]]
+        alvo = min(indo or fora or [None], key=lambda a: _dist(a, z) if a else 0)
+        rotulo = f"o {nome} mais perto"
+    conselho = None
+    falta = _falta(z, (c.estado or {}).get("hora") or 0) if isinstance((c.estado or {}).get("hora"), (int, float)) else None
+    no_horario = falta == 0.0
+    if aid and alvo is None:
+        frases.append(f"{rotulo[0].upper() + rotulo[1:]} não está ao alcance da leitura do jogo, a mais de 750 metros.")
+        conselho = "Espere uns 10 minutos; se ele não aparecer, vale reavaliar." if no_horario else "Fora do horário da zona: não vale esperar muito."
+    elif alvo is not None:
+        dz, dv = round(_dist(alvo, z)), round(_dist(alvo, pos))
+        v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(alvo.get("id"))) or {}
+        comp = COMP_PT.get(alvo.get("comp") or v.get("comp"), (alvo.get("comp") or "").lower())
+        alerta = bool(alvo.get("alerta") or v.get("alerta"))
+        txt = (f"{rotulo[0].upper() + rotulo[1:]} está a {dv} metros de você, {_lado_de_voce(c, pos, alvo)}, "
+               f"a {dz} metros da zona" + (f", {comp}" if comp else "") + (", em alerta" if alerta else ", calmo") + ".")
+        frases.append(txt)
+        if dz < 120:
+            conselho = "Ele já está na zona: prepare o tiro."
+        elif alerta:
+            conselho = "Ele está em alerta: fique parado e espere ele se acalmar."
+        else:
+            zi = indo_para(c, alvo.get("id"), tag) if tem_leitura_destino(c, alvo.get("id")) else None
+            if zi is not None and _dist(zi, z) < 5:
+                mv = _movimento(c, alvo.get("id"), z)
+                vel = mv[1] if mv and mv[1] >= 0.3 else 0.6
+                minutos = max(1, round(dz / vel / 60))
+                conselho = f"Ele está vindo para a zona: espere, chega em uns {minutos} minutos."
+            elif zi is not None:
+                conselho = "Ele está indo para outra zona: esta tocaia não deve dar certo agora."
+            elif no_horario:
+                conselho = "Ainda não está vindo, mas a zona está no horário: espere uns 10 minutos e o app avisa se ele começar a vir."
+            else:
+                conselho = "Não está vindo e a zona está fora do horário: melhor não esperar."
+    else:
+        conselho = "Nenhum animal da espécie à vista." + (" A zona está no horário: espere uns 10 minutos." if no_horario else " Fora do horário: melhor não esperar.")
+    pred = [a for a in vivos if any(k in (a.get("especie") or "") for k in PREDADOR_CHAVE) and not _mesma(a.get("especie"), tag)
+            and _dist(a, pos) < 400 and "Fox" not in (a.get("especie") or "")]
+    if conselho:
+        frases.append(conselho)
+    if pred:                                  # depois do conselho: "ele" ali é sempre o alvo
+        p_ = min(pred, key=lambda a: _dist(a, pos))
+        frases.append(f"Atenção: {(nome_especie(p_.get('especie')) or 'predador').lower()} a {round(_dist(p_, pos))} metros, {_lado_de_voce(c, pos, p_)}.")
+    return " ".join(frases)
+
+
 def vigiar_alvo_tocaia(c):
     """02/12 (pedido do usuário: "esse tipo de leitura o app deve fazer e avisar por voz"): com a tocaia em uso, lê
     no jogo o alvo e avisa quando muda o que ele está fazendo:

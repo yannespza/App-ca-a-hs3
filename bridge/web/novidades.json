@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zz7",
+  "titulo": "Resumo por voz ao chegar na tocaia",
+  "itens": [
+   "Ao entrar no círculo da tocaia (a até 60 m do ponto), o app fala uma vez o que tem na zona, onde está o alvo da missão (ou o bicho da espécie mais perto): distância, lado em relação para onde você está olhando, o que ele está fazendo, se está calmo ou em alerta, se está vindo para a zona e em quanto tempo, predador por perto, e se vale esperar.",
+   "Exemplo: \"Chegou na tocaia. A zona de alimentação está vazia agora. O alvo da missão está a 428 metros de você, à frente, à direita, a 373 metros da zona, comendo e andando, calmo. Ainda não está vindo, mas a zona está no horário: espere uns 10 minutos e o app avisa se ele começar a vir.\"",
+   "Se você sair do círculo (mais de 200 m) e voltar, o resumo é falado de novo.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz6",
   "titulo": "Ajustes do teste de carro",
   "itens": [

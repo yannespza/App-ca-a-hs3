@@ -651,6 +651,30 @@ def t_nao_cruzar_caminho(c, mod, painel, **_):
     assert pl.get("cruza_caminho_m") is None or pl["cruza_caminho_m"] >= 60 or pl["cruza"], pl.get("cruza_caminho_m")
 
 
+@regra("Chegou no círculo da tocaia: resumo por voz uma vez (zona, alvo, lado, se vem e se vale esperar)")
+def t_briefing_chegada(c, mod, painel, **_):
+    esp = _rumo(Z_COMER, P, 120)
+    eu = {"x": esp["x"] + 1500, "y": esp["y"], "z": P["z"]}           # a 15 m do ponto
+    longe = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
+    a = _bicho(71, longe, _rumo(longe, Z_COMER, 70))
+    cenario(c, mod, pos=eu, hora=7.0, animais=[a])
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["71"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    painel.rastrear_animais(c)
+    c.emboscada_ativa = {"criada": 123.0, "nivel": NIVEL, "especie": ESP, "especie_nome": "Veado", "espera": esp,
+                         "zona": dict(Z_COMER, tipo="Eating"), "missao": None, "rota": []}
+    t = painel.briefing_tocaia(c)
+    assert t and "vazia" in t and "vindo para a zona" in t and "metros de você" in t, t
+    assert painel.briefing_tocaia(c) is None, "falou duas vezes no mesmo plano"
+    # saiu (> 200 m) e voltou: fala de novo
+    c.estado["pos"] = {"x": esp["x"] + 30000, "y": esp["y"], "z": P["z"]}
+    assert painel.briefing_tocaia(c) is None
+    c.estado["pos"] = eu
+    assert painel.briefing_tocaia(c), "não falou ao voltar para o círculo"
+    c.emboscada_ativa = None
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
