@@ -92,10 +92,13 @@ O que tem em cada aba:
     indo, e ao aceitar o app faz um resumo falado da zona. Se ele morrer de
     velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia. Sai
     mesmo em defeso (exceção de troféu) e esse abate não leva multa do fiscal.
-- Mochila: os 8 espaços (1 e 2 armas, 3 a 8 equipamentos) e o que serve para os contratos.
+- Mochila, em três passos: 1) o que você vai caçar (espécies e contratos); 2) o que
+  serve, uma aba por espécie: balística, armas, munição, acessórios, chamadores,
+  chamarizes, iscas e a licença (com botão de compra quando acaba), mais Comparar armas;
+  3) a sua mochila no jogo (1 e 2 armas, 3 a 8 equipamentos) com "Montar mochila sugerida".
 - Loja: compra de itens do jogo pelo app.
-- Diário: cada animal tem "Montar a caçada": calibres, armas, munição, acessórios,
-  chamadores, chamarizes, iscas e a licença (com botão de compra quando acaba).
+- Diário: cada animal tem o botão "Montar a caçada na Mochila", que abre a Mochila já
+  com a espécie marcada.
 - Manejo: censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
   zonas cansadas, nota e fiscal do ano de manejo e relatório anual.
 - Caçadas: Resumo (com os últimos 7 dias e os recordes), Histórico de abates, Troféus
@@ -124,7 +127,7 @@ Cada tipo liga e desliga em Ajustes.
 
 
 USAR NO CELULAR (segunda tela)
-1. No app do PC, clique em "📱 Celular" (no alto, à direita). Aparece um QR code.
+1. No app do PC, abra o menu ☰ (no alto, à direita) e clique em "📱 Abrir no celular". Aparece um QR code.
 2. Com o celular no mesmo Wi-Fi do PC, aponte a câmera para o QR code e abra o link.
 3. Na primeira vez, o Windows pergunta se o HS3Companion pode usar a rede: clique em
    "Permitir acesso".
@@ -135,7 +138,7 @@ Em qualquer tela, toque nos "?" para saber o que cada parte faz.
 
 
 ATUALIZAÇÕES
-Quando sair uma versão nova, aparece o botão "Procurar atualização" / "Atualizar" no alto do app.
+Quando sair uma versão nova, aparece uma bolinha no menu ☰ (no alto do app): abra o menu e clique em "Atualizar para…".
 O app baixa sozinho, troca o programa e o mod e reabre. Depois de atualizar,
 feche e abra o jogo uma vez para o mod novo valer.
 

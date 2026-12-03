@@ -154,7 +154,6 @@ body.vertical .palco { grid-template-columns: minmax(0, 1fr); grid-template-rows
 .num { min-width: 0; padding: 5px 12px; }
 .num.patente { min-width: 170px; }
 .num b { font-size: 21px; }
-.topo-acoes .btn { font-size: 12.5px; padding: 6px 11px; }
 .segmentos { grid-template-columns: repeat(4, auto); }
 .segmentos button { font-size: 11px; padding: 6px 7px 5px; letter-spacing: .6px; }
 .of-rodape { flex-wrap: wrap; }
@@ -169,10 +168,7 @@ body.vertical .palco { grid-template-columns: minmax(0, 1fr); grid-template-rows
   .camadas span { font-size: 10.5px; padding: 4px 9px; }
   .segmentos button { font-size: 10.5px; padding: 6px 6px 5px; }
 }
-.topo-acoes { display: grid; grid-template-columns: auto auto; gap: 4px 6px; margin-left: 4px; }
-.topo-acoes .btn { font-size: 11px; padding: 4px 9px; margin-bottom: 3px; }
 .camadas { max-width: 50%; }
-@media (max-width: 820px) { .topo-acoes { display: flex; } }
 @media (max-width: 820px) { .camadas { max-width: calc(100% - 28px); } .topo { flex-wrap: nowrap; } .numeros { margin-left: auto; } }
 @media (max-width: 820px) { .marca-app h1 { font-size: 17px; } .topo .num { padding: 3px 8px; } .topo .num b { font-size: 17px; } .topo .num-rot { font-size: 9.5px; letter-spacing: 1px; } .topo { gap: 8px; } }
 
@@ -200,7 +196,7 @@ body.vertical .palco { grid-template-columns: minmax(0, 1fr); grid-template-rows
 .mk-animal .sil-img, .mk-animal svg { width: 17px !important; height: 15px !important; }
 .mk-barraca { width: 32px !important; height: 32px !important; font-size: 19px !important; background: #3a2316 !important; border: 2px solid #f5b000 !important; }
 .mk-cao { width: 24px; height: 24px; font-size: 14px; border: 2px solid #f5b000; background: #3a2316; }
-@media (min-width: 821px) and (max-width: 1350px) { .topo { flex-wrap: wrap; row-gap: 8px; } .topo-acoes { display: flex; margin-left: auto; } }
+@media (min-width: 821px) and (max-width: 1350px) { .topo { flex-wrap: wrap; row-gap: 8px; } }
 
 /* ---------- celular: tudo mais compacto ---------- */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -216,7 +212,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .btn-mapa svg { width: 13px; height: 13px; }
   .btn-mapa.alterna span { white-space: nowrap; }
   .ajuda-cam, .ajuda-mapa { display: none !important; }
-  .topo-acoes .btn { font-size: 10px !important; padding: 3px 7px !important; }
   .local .conexao { font-size: 11px; }
   .mapa-papel { border-width: 3px; outline-width: 2px; outline-offset: -8px; }
   .lic-alerta { top: auto; bottom: 10px; }
@@ -330,9 +325,6 @@ body.noite button.aces { color: #ff9a66 !important; border-color: #ff9a66 !impor
 .barra-mapa > * { max-width: 100%; }
 /* celular: Noite e Trocar de PC compactos ao lado dos créditos */
 @media (max-width: 820px) {
-  .topo-acoes { display: flex !important; flex-direction: column; gap: 4px; margin-left: 6px; }
-  .topo-acoes .btn.so-apk, .topo-acoes #btn-noite { display: inline-flex !important; justify-content: center; min-width: 40px; }
-  .topo-acoes .rot-longo { display: none; }
 }
 @media (max-width: 820px) { .lic-item { flex-wrap: wrap; row-gap: 0; } .lic-item span { flex-basis: 100%; padding-left: 26px; font-size: 11.5px; } }
 
@@ -422,8 +414,6 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .hist-nome b, .hist-nome small { overflow-wrap: anywhere; }
 /* kit: o painel nunca fica mais largo que a tela (os espaços da mochila quebram linha) */
 .kit-painel { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.kit-grupo, .kit-faixa > * { min-width: 0; }
-.kit-espacos { flex-wrap: wrap; }
 /* ficha: etiqueta de manejo (abater / proteger / esperar) */
 .ficha-manejo { margin: 6px 0; padding: 6px 9px; border-radius: 7px; border: 2px solid; display: flex; flex-direction: column; gap: 2px; }
 .ficha-manejo b { font: 700 13.5px var(--cond); letter-spacing: .4px; text-transform: uppercase; }
@@ -619,3 +609,21 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-indo { margin: 4px 0; font-size: 13px; color: var(--musgo, #657e44); }
 .toc-cruza { margin: 4px 0; font-size: 13px; color: var(--sangue, #a64430); }
 .of-ajuste { color: var(--musgo, #657e44); font-weight: 600; }
+
+/* 03/12: menu ☰ do topo (opção B) */
+.topo-acoes { position: relative; display: flex; align-items: center; margin-left: 8px; }
+.topo-menu-btn { font-size: 20px !important; line-height: 1; padding: 8px 12px !important; position: relative; }
+.topo-menu-btn.tem-nova::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--blaze, #cb4f0b); }
+.topo-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2500; min-width: 210px; display: flex; flex-direction: column;
+  background: var(--papel, #ece4cc); border: 2px solid var(--tinta, #3a2316); border-radius: 10px; padding: 6px; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+.topo-menu[hidden] { display: none; }
+.topo-menu button { text-align: left; border: 0; background: transparent; color: var(--tinta, #3a2316); font: 600 14px var(--cond, sans-serif);
+  padding: 9px 12px; border-radius: 7px; cursor: pointer; }
+.topo-menu button:hover, .topo-menu button:focus-visible { background: rgba(58,35,22,.08); }
+.topo-menu button.nova { color: var(--blaze, #cb4f0b); }
+body.noite .topo-menu { background: #2b231c; border-color: #c9b48a; }
+body.noite .topo-menu button { color: #ecdcb8; }
+/* 03/12: Mochila em três passos */
+.dp-cacar { margin: 10px 0 14px; }
+.mo-comparar { margin-left: 10px; vertical-align: middle; }
+.mo-kit-abas { margin: 6px 0 10px; }

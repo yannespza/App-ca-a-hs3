@@ -22,7 +22,7 @@ const AJUDA = {
   loja: ["Roupas", "Sua camuflagem com a roupa de agora e o catálogo com os números de cada peça. Em tudo, quanto maior, melhor: o jogo soma as 6 peças vestidas (blusa, calça, calçado, luvas, cabeça e mochila). Comprar daqui compra na loja do jogo."],
   diario: ["Diário de campo", "Tudo do jogo: animais, armas, munição, roupas, itens, cães e o guia. Em cada animal você monta a caçada e vê a licença."],
   ler_dados: ["Ler dados do jogo", "Copia do jogo as fotos e as informações do diário. Só precisa uma vez (10 a 15 minutos, aos poucos, sem travar o jogo)."],
-  kit: ["Montar a caçada", "Tudo o que serve para caçar esta espécie, com botões que arrumam a mochila do jogo. “Montar para esta espécie” escolhe arma, munição, chamador e isca de uma vez e mostra antes o que vai mudar."],
+  kit: ["O que serve", "Uma aba para cada espécie escolhida no passo 1 (e as dos contratos marcados): balística, as suas armas que servem, munição, licença, chamadores, chamarizes e iscas, com botões que arrumam a mochila do jogo. “Montar para esta espécie” escolhe arma, munição, chamador e isca de uma vez e mostra antes o que vai mudar."],
   balistica: ["Balística", "Os calibres que o jogo permite para esta espécie. Toque num calibre para ver as armas dele; passe o mouse (ou toque) para ver em quais outras espécies a munição também serve."],
   arma_mochila: ["Arma na mochila", "As armas da mochila que servem para esta espécie. Em “Munição e acessórios” você troca a munição carregada, a luneta, o silenciador e o bipé."],
   licenca: ["Licença de caça", "Cada licença vale para um número de animais da espécie naquela reserva. Os quadradinhos verdes são os que ainda restam. Quando acaba, compre outra aqui (só dentro da reserva da espécie)."],

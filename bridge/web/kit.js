@@ -14,7 +14,7 @@ async function carregarKit(tag, forcar) {
   kit = d; kitTag = tag;
   desenharKit();
 }
-setInterval(() => { if (abaAtual === "enciclopedia" && kitTag && $("kit")) carregarKit(kitTag); }, 8000);
+setInterval(() => { if (abaAtual === "armario" && kitTag && $("kit")) carregarKit(kitTag); }, 8000);   // 03/12: o kit mora no passo 2 da Mochila
 
 const kitPode = () => kit && kit.em_reserva && kit.lida && !kit.fila && Date.now() > kitOcupadoAte;
 const kitFoto = (i, larga) => moFoto(i, larga ? "larga" : "");
@@ -24,19 +24,12 @@ function desenharKit() {
   if (!caixa || !kit) return;
   if (!kit.pronto) { caixa.innerHTML = ""; return; }
   const pode = kitPode();
-  const servemItens = new Set([...kit.armas.filter(a => a.tem).map(a => a.item), ...kit.objetos.map(o => o.item)]);
   const status = !kit.em_reserva ? `<span class="mo-status off">● Entre numa reserva no jogo para mexer na mochila</span>`
     : !kit.lida ? `<span class="mo-status ocupado">● Lendo a mochila do jogo…</span>`
     : !pode ? `<span class="mo-status ocupado">● Arrumando a mochila no jogo…</span>`
     : `<span class="mo-status on">● Mochila do jogo ao vivo</span>`;
 
-  // faixa com os 8 espaços
-  const faixa = kit.lida ? `<div class="kit-faixa">${["Inventory.Weapon", "Inventory.Objects"].map(t => `
-      <div class="kit-grupo ${t === "Inventory.Weapon" ? "armas" : ""}"><span class="kit-grupo-rot">${t === "Inventory.Weapon" ? "Armas" : "Equipamentos"}</span>
-        <div class="kit-espacos">${kit.slots.filter(s => s.tipo === t).map(s => `
-          <div class="kit-esp ${s.item ? (servemItens.has(s.item) ? "serve" : "") : "vazio"}" title="${esc(s.nome || "Espaço livre")}">
-            <b class="kit-num">${s.n}</b>${s.item ? kitFoto(s, t === "Inventory.Weapon") : `<div class="kit-livre">livre</div>`}
-            <span class="kit-esp-nome">${esc(s.nome || "")}</span></div>`).join("")}</div></div>`).join("")}</div>` : "";
+  // 03/12: a faixa com os 8 espaços saiu daqui: o passo 3 da Mochila mostra a mochila logo abaixo
 
   // balística
   const grupos = {};
@@ -70,10 +63,9 @@ function desenharKit() {
 
   const suas = kit.armas.filter(a => a.tem).length;
   caixa.innerHTML = `<section class="kit-painel">
-    <header class="kit-topo"><div><h3>Montar a caçada ${ajuda("kit")}</h3>${status}</div>
+    <header class="kit-topo"><div><h3>${esc(kit.nome || "Esta espécie")}</h3>${status}</div>
       <button class="mo-principal kit-montar" ${pode ? "" : "disabled"} onclick="kitAuto()" title="Arma, munição, chamador e isca de uma vez"><span class="mo-principal-ico">★</span>
         <span><b>Montar para esta espécie</b><small>arma, munição, chamador e isca de uma vez</small></span></button></header>
-    ${faixa}
     <div class="kit-colunas">
       <div class="kit-bloco"><h4>Balística ${ajuda("balistica")}<small>clique num calibre para ver as armas</small></h4>${balistica || `<p class="mo-dica">O jogo não lista calibres para esta espécie.</p>`}${proib}</div>
       <div class="kit-bloco"><h4>Arma na mochila ${ajuda("arma_mochila")}<small>${suas} arma${suas === 1 ? "" : "s"} sua${suas === 1 ? "" : "s"} servem</small></h4>${armasTxt}
@@ -238,7 +230,6 @@ async function kitEnviar(corpo) {
   moAviso(r.trocas > 1 ? `Enviando ${r.trocas} trocas para o jogo…` : "Enviado para o jogo…", "ok");
   desenharKit();
   setTimeout(() => { kitOcupadoAte = 0; carregarKit(kitTag, true); }, (seg + 1.5) * 1000);
-  // aberto pelo Plano de caçada: atualiza o plano quando a mochila do jogo mudar
-  if (document.querySelector(".plano-fundo")) setTimeout(() => { if (document.querySelector(".plano-fundo")) { document.querySelector(".plano-fundo").remove(); abrirPlano(); } }, (seg + 2.5) * 1000);
+  setTimeout(() => { if (abaAtual === "armario") renderArmario(true); }, (seg + 2.5) * 1000);   // 03/12: passo 3 da Mochila
   setTimeout(() => carregarKit(kitTag, true), (seg + 6) * 1000);
 }

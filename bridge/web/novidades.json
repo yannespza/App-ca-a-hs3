@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-03e",
+  "titulo": "Topo com menu ☰ e Mochila em três passos",
+  "itens": [
+   "Topo: os botões viraram um menu ☰ no canto (Abrir no celular, Noite, Vertical, Procurar atualização e Fechar o app). Quando sai versão nova, aparece uma bolinha no ☰. Os números ganharam espaço.",
+   "Mochila em três passos: 1) o que você vai caçar (espécies e contratos); 2) o que serve, com uma aba por espécie (balística, armas, munição, licença, chamadores e o botão Montar para esta espécie) e Comparar armas; 3) a sua mochila no jogo com Montar mochila sugerida.",
+   "Saiu a janela Plano de caçada (ficou dentro do passo 2). No Diário, cada animal tem o botão \"Montar a caçada na Mochila\", que abre a Mochila já com a espécie marcada.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03d",
   "titulo": "Mais organizado: Earl sem espiar o mapa, voz num interruptor só",
   "itens": [
