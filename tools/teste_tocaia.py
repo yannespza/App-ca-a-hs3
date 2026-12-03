@@ -916,6 +916,23 @@ def t_oferta_tempo_certo(c, mod, painel, **_):
     c.populacao = {}
 
 
+@regra("Viagem rápida até barraca e ponto do mapa leva a altura (longe, o mod não mede o chão e cancelava)")
+def t_viagem_com_altura(c, mod, painel, **_):
+    cenario(c, mod)
+    enviados = []
+    ec = c.enviar_comando
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    r = c.reserva()
+    c.dados.setdefault("barracas", {})[r] = [{"id": "b1", "x": -100000.0, "y": 50000.0, "z": -31234.0, "nome": "Barraca 1"}]
+    assert c.acao_barraca({"acao": "ir", "id": "b1"}).get("ok") is not False
+    assert enviados and enviados[-1] == "teleport -100000 50000 -31234", enviados
+    enviados.clear()
+    c.ir_ate({"x": -100000.0 + 1500, "y": 50000.0, "z": 0})       # ponto sem altura perto da barraca
+    assert enviados and len(enviados[-1].split()) == 4 and enviados[-1].endswith("-31234"), enviados
+    c.enviar_comando = ec
+    c.dados["barracas"][r] = []
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

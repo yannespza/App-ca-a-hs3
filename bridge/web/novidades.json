@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-03k",
+  "titulo": "Viagem rápida até a barraca de longe",
+  "itens": [
+   "Corrigido: a viagem rápida até uma barraca longe de você era cancelada pelo jogo (o app não mandava a altura e o terreno de lá ainda não estava carregado para medir). Agora vai direto para o ponto onde você montou a barraca, com a altura certa.",
+   "Ponto do mapa sem altura usa a altura que o app já conhece ali (ponto ou barraca a até 30 m).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03j",
   "titulo": "Histórico de avisos se atualiza sozinho",
   "itens": [

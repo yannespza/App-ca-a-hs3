@@ -3455,6 +3455,26 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {"ok": False, "erro": "O jogo não está respondendo."}
         return {"ok": True}
 
+    def altura_conhecida(self, x, y):
+        """03/12: altura de um ponto de viagem que o app já sabe (ponto do mapa ou barraca a até 30 m; senão a média
+        das alturas anotadas naquele quadrado de 50 m). Sem ela o mod mede o chão no destino, e isso falha quando o
+        destino está longe (terreno ainda não carregado): a viagem era cancelada."""
+        perto = []
+        for q in list(self.pois() or []) + list(self.barracas() or []):
+            try:
+                if isinstance(q.get("z"), (int, float)) and q["z"] != 0:
+                    d = math.hypot(q["x"] - x, q["y"] - y)
+                    if d <= 3000:
+                        perto.append((d, q["z"]))
+            except (KeyError, TypeError):
+                continue
+        if perto:
+            return min(perto)[1]
+        try:
+            return painel.altura_em(self.alturas(), {"x": x, "y": y})
+        except Exception:
+            return None
+
     def ir_ate(self, corpo):
         """Viagem rápida até um ponto descoberto do mapa (acampamento, torre, agente, cabana...)."""
         if not self.em_reserva():
@@ -3464,6 +3484,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             z = float(corpo["z"]) if corpo.get("z") not in (None, "") else None
         except (KeyError, TypeError, ValueError):
             return {"ok": False, "erro": "Ponto inválido."}
+        if not z:
+            z = self.altura_conhecida(x, y)
         # chega a 10 m do ponto, do lado de onde você vem (no centro da estrutura o jogo prende o caçador)
         p = (self.estado or {}).get("pos") or {}
         dx, dy = (p.get("x", x + 1) - x), (p.get("y", y) - y)
@@ -3538,11 +3560,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             b = next((b for b in lista if b["id"] == corpo.get("id")), None)
             if not b:
                 return {"ok": False, "erro": "Barraca não encontrada."}
-            self.pausa_pos_ate = time.time() + 15
-            # 10 m a oeste da barraca (o carro fica 8 m a leste); a altura ali é outra, então o mod mede o chão
-            alvo = f"teleport {b['x'] - 1000:.0f} {b['y']:.0f}"
+            # 03/12 (usuário: "não está fazendo teleporte pelo celular"): sem altura, o mod media o chão no destino e,
+            # longe (terreno ainda não carregado), cancelava a viagem. O ponto guardado da barraca é onde você estava de
+            # pé ao montar (a lona fica 10 m à frente; o carro, 8 m a leste): vai para ele, com a altura dele.
+            z = b.get("z")
+            tem_z = isinstance(z, (int, float)) and z != 0
+            alvo = f"teleport {b['x']:.0f} {b['y']:.0f}" + (f" {z:.0f}" if tem_z else "")
             self.pausa_pos_ate = time.time() + 45
-            self.vigiar_queda(b["x"] - 1000, b["y"], None)
+            self.vigiar_queda(b["x"], b["y"], z if tem_z else None)
             if not self.enviar_comando([alvo]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
         else:
