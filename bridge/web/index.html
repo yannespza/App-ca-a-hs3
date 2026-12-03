@@ -70,8 +70,7 @@
         <label><input type="checkbox" id="f-manejo"><span>Manejo</span></label>
         <select id="mj-filtro" class="mj-filtro" style="display:none" title="Escolha uma espécie para ver a trilha de cada bando"><option value="">Todas as espécies</option></select>
         <label><input type="checkbox" id="f-estr"><span>Estruturas a descobrir</span></label>
-        <label><input type="checkbox" id="f-nevoa"><span>Névoa</span></label>
-        <span class="ajuda-cam" data-ajuda="camadas"></span><button class="btn-nevoa" id="btn-nevoa" onclick="atualizarNevoa()" title="Lê do jogo as áreas já exploradas. O jogo dá uma travadinha de 1 segundo, por isso só acontece quando você pede.">↻ névoa</button>
+        <span class="ajuda-cam" data-ajuda="camadas"></span>
         <label><input type="checkbox" id="f-animais" checked><span>Animais</span></label>
         <label title="Mostra no mapa onde caiu o animal que você abateu. Desligue para achar pelos rastros, como no jogo."><input type="checkbox" id="f-abatidos" checked><span>Abatidos</span></label>
       </div>
@@ -100,24 +99,29 @@
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
           <header class="pag-topo"><h2 data-ajuda="cacadas">Suas caçadas</h2><p>Tudo o que o app registrou desde que você começou a usar.</p>
-            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="semana" onclick="cacAba('semana')">Semana</button><button data-cac="conquistas" onclick="cacAba('conquistas')">Conquistas</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button><button data-cac="estande" onclick="cacAba('estande')">Estande</button><button data-cac="colecao" onclick="cacAba('colecao')">Coleção</button><button data-cac="lucro" onclick="cacAba('lucro')">Lucro</button><button data-cac="dossies" onclick="cacAba('dossies')">Dossiês</button><button data-cac="maturacao" onclick="cacAba('maturacao')">Maturação</button></div></header>
+            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="trofeus" onclick="cacAba('trofeus')">Troféus</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button></div></header>
           <div id="cac-historico" class="cac-hist" style="display:none"></div>
           <div id="cac-extra" class="cac-extra" style="display:none"></div>
-          <div class="cac-grade" id="cac-resumo">
+          <div class="cac-grade" id="cac-trofeus" style="display:none">
+            <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar">📖 Álbum</a></h3><div id="sala-trofeus"></div></section>
+            <section class="cac-bloco largo"><h3>Coleção</h3><div id="cac-colecao"></div></section>
+            <section class="cac-bloco largo"><h3>Conquistas</h3><div id="cac-conquistas"></div></section>
             <section class="cac-bloco largo cac-partilhar"><h3>Compartilhar</h3>
               <div class="partilhar-botoes">
                 <button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button>
                 <button class="btn-papel" onclick="compartilharUltimoTrofeu()">🏆 Último troféu</button>
                 <a class="btn-papel" href="/album" target="_blank">📖 Álbum de troféus</a>
               </div>
-              <p class="item-sub">Imagens prontas para mandar. Cada foto da Sala de troféus (aqui embaixo) também tem o botão Compartilhar. No celular, a imagem vai para a Galeria (Imagens/HS3) e abre a lista para mandar (WhatsApp, Instagram…).</p></section>
+              <p class="item-sub">Imagens prontas para mandar. Cada foto da Sala de troféus (aqui em cima) também tem o botão Compartilhar. No celular, a imagem vai para a Galeria (Imagens/HS3) e abre a lista para mandar (WhatsApp, Instagram…).</p></section>
+          </div>
+          <div class="cac-grade" id="cac-resumo">
             <section class="cac-bloco"><h3>Resumo</h3><div class="tele-linhas" id="diario"></div></section>
             <section class="cac-bloco"><h3>Por espécie</h3><div id="cac-especies" class="barras"></div></section>
             <section class="cac-bloco"><h3>Por arma</h3><div id="cac-armas" class="barras"></div></section>
+            <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas" id="cac-semana"></div></section>
             <section class="cac-bloco largo"><h3>Últimos abates</h3><div id="ultimos"></div></section>
             <section class="cac-bloco largo"><h3>Sessão de jogo</h3><div id="cac-sessao"></div></section>
             <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="cac-recordes"></div></section>
-            <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar">📖 Álbum</a></h3><div id="sala-trofeus"></div></section>
           </div>
         </div>
       </div>

@@ -14,7 +14,6 @@ import time
 
 import balistica
 import extras
-import populacao
 import rotas
 
 nome_especie = grupo_de = distancia_m = nome_grupo = None
@@ -174,63 +173,6 @@ def comparar_armas(c):
     out.sort(key=lambda a: (not a["tem"], -a["max_j"]))
     return {"armas": out, "limites": balistica.LIMITES,
             "nota": "Energia de referência das cargas de fábrica de cada calibre; o jogo não mostra estes números."}
-
-
-# ------------------------------------------------------------------ 59: estande (estatísticas de tiro)
-def estande(c):
-    dados = _dados_jogo(c)
-    por_item = {i.get("item"): i for i in dados.get("itens") or []}
-    ab = [a for a in _abates(c) if a.get("orgaos") is not None or "vital" in a]   # abates antigos não têm os órgãos
-    if not ab:
-        return {"vazio": True}
-    limpo = lambda a: bool(a.get("vital")) and (a.get("tiros") or 0) == 1
-    pct = lambda n, d: round(100 * n / d) if d else None
-    faixas = [(0, 50, "até 50 m"), (50, 100, "50–100 m"), (100, 200, "100–200 m"), (200, 300, "200–300 m"), (300, 1e9, "300 m ou mais")]
-    dist = []
-    for lo, hi, nome in faixas:
-        f = [a for a in ab if isinstance(a.get("distancia_m"), (int, float)) and lo <= a["distancia_m"] < hi]
-        dist.append({"faixa": nome, "abates": len(f), "limpos": pct(sum(1 for a in f if limpo(a)), len(f)),
-                     "tiros_por_abate": round(sum(a.get("tiros") or 1 for a in f) / len(f), 2) if f else None})
-    armas = {}
-    for a in ab:
-        n = _nome_arma(por_item, a.get("arma")) or "?"
-        armas.setdefault(n, []).append(a)
-    por_arma = sorted(({"arma": n, "abates": len(l), "limpos": pct(sum(1 for a in l if limpo(a)), len(l)),
-                        "dist_media": round(sum(a.get("distancia_m") or 0 for a in l) / len(l)),
-                        "dist_max": round(max(a.get("distancia_m") or 0 for a in l))} for n, l in armas.items()), key=lambda x: -x["abates"])
-    posturas = {0: "Em pé", 1: "Agachado", 2: "Deitado"}
-    por_postura = []
-    for k, nome in posturas.items():
-        l = [a for a in ab if a.get("postura") == k]
-        if l:
-            por_postura.append({"postura": nome, "abates": len(l), "limpos": pct(sum(1 for a in l if limpo(a)), len(l)),
-                                "dist_media": round(sum(a.get("distancia_m") or 0 for a in l) / len(l))})
-    estrut = [a for a in ab if a.get("estrutura_tipo")]
-    chao = [a for a in ab if not a.get("estrutura_tipo")]
-    movendo = [a for a in ab if (a.get("vel_animal") or 0) >= 2]
-    orgaos = {}
-    for a in ab:
-        for o in a.get("orgaos_nome") or []:
-            orgaos[o] = orgaos.get(o, 0) + 1
-    tempos = sorted(a["segundos_ate_morte"] for a in ab if isinstance(a.get("segundos_ate_morte"), (int, float)) and a["segundos_ate_morte"] < 3600)
-    ult, ant = ab[-10:], ab[-20:-10]
-    feridos = sum(1 for a in (c.alvejados() or {}).values() if (a.get("estado") or "") == "ferido")
-    return {
-        "abates": len(ab), "tiros": sum(a.get("tiros") or 1 for a in ab),
-        "um_tiro": pct(sum(1 for a in ab if (a.get("tiros") or 1) == 1), len(ab)),
-        "vitais": pct(sum(1 for a in ab if a.get("vital")), len(ab)),
-        "limpos": pct(sum(1 for a in ab if limpo(a)), len(ab)),
-        "dist_media": round(sum(a.get("distancia_m") or 0 for a in ab) / len(ab)),
-        "dist_max": round(max(a.get("distancia_m") or 0 for a in ab)),
-        "tempo_mediano": round(tempos[len(tempos) // 2], 1) if tempos else None,
-        "faixas": dist, "armas": por_arma[:8], "posturas": por_postura,
-        "estrutura": {"abates": len(estrut), "limpos": pct(sum(1 for a in estrut if limpo(a)), len(estrut))},
-        "chao": {"abates": len(chao), "limpos": pct(sum(1 for a in chao if limpo(a)), len(chao))},
-        "movendo": {"abates": len(movendo), "limpos": pct(sum(1 for a in movendo if limpo(a)), len(movendo))},
-        "orgaos": sorted(orgaos.items(), key=lambda x: -x[1])[:8],
-        "tendencia": {"ultimos": pct(sum(1 for a in ult if limpo(a)), len(ult)), "antes": pct(sum(1 for a in ant if limpo(a)), len(ant)) if ant else None},
-        "feridos_vivos": feridos,
-    }
 
 
 # ------------------------------------------------------------------ 72: coleção de espécies
@@ -509,6 +451,39 @@ def registrar_tocaia(c, e, veio, motivo=""):
     del hist[:-300]
     c.salvar_pendente = True
 
+
+def anotar_resultado_tocaia(c):
+    """03/12: sem aviso nenhum (o app não ajuda mais na caçada), só ANOTA o resultado da tocaia para aprender a zona
+    (janela da tocaia e horas da zona): bicho da espécie chegou à zona (< 60 m) → veio; você no ponto há 10 min
+    reais, depois da hora prevista, e nenhum a menos de 250 m da zona → não veio. Uma vez por plano."""
+    e = getattr(c, "emboscada_ativa", None)
+    pos = (c.estado or {}).get("pos")
+    if not e or e.get("registrada") or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict):
+        return
+    try:
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
+    except Exception:
+        vivos = []
+    esp = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), e.get("especie"))]
+    alvo = None
+    if e.get("missao"):
+        m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"]), None)
+        alvo = str(((m or {}).get("cond") or {}).get("alvo_id") or "") or None
+    if any(_dist(a, e["zona"]) < 60 and (alvo is None or str(a.get("id")) == alvo) for a in esp):
+        registrar_tocaia(c, e, True, "o alvo chegou" if alvo else "o bando chegou")
+        return
+    if _dist(pos, e["espera"]) > 25:
+        e.pop("no_ponto_desde", None)
+        return
+    agora = time.time()
+    m_ = re.match(r"^(\d+)h(\d+)$", str(e.get("chegada") or ""))
+    h = (c.estado or {}).get("hora")
+    if m_ and isinstance(h, (int, float)) and 0.05 < ((int(m_.group(1)) + int(m_.group(2)) / 60 - h) % 24) < 12:
+        e.pop("no_ponto_desde", None)
+        return
+    e.setdefault("no_ponto_desde", agora)
+    if agora - e["no_ponto_desde"] >= 600 and not any(_dist(a, e["zona"]) < 250 for a in esp):
+        registrar_tocaia(c, e, False, "10 min sem o bando")
 
 def historico_zona(c, z):
     hs = [t for t in c.dados.get("tocaias_hist") or [] if t.get("zona") == chave_zona(z) and t.get("nivel") == c.nivel()]
@@ -1569,89 +1544,6 @@ def _texto_previsao(c, z, tag, ja, falta, viagem_h):
     return f"sem previsão do jogo (nenhum bicho à vista na zona ou indo para ela; {quanto}, {fonte})"
 
 
-def vigiar_troca_tocaia(c):
-    """02/12 (pedido do usuário): a tocaia em uso espera numa zona vazia e o jogo mostra o bando da espécie parado em
-    OUTRA zona dela a até 750 m de você: muda a tocaia para lá sozinha. Confirma em duas leituras seguidas (~20 s),
-    no máximo uma troca a cada 5 min. Devolve o texto do aviso ou None."""
-    e = getattr(c, "emboscada_ativa", None)
-    pos = (c.estado or {}).get("pos")
-    if not e or not isinstance(pos, dict) or not e.get("zona") or e.get("missao"):
-        return None                         # missão de tocaia do Earl: o alvo é um animal só, a zona fica
-    agora = time.time()
-    if agora - e.get("_troca_olhou", 0) < 10:
-        return None
-    e["_troca_olhou"] = agora
-    tag = e["especie"]
-    vivos = _vivos_da(c, tag)
-    if not vivos or na_zona(c, tag, e["zona"], vivos=vivos) or previsao_viva(c, e["zona"], tag):
-        e.pop("_troca_cand", None)
-        return None
-    if agora - e.get("trocou_em", e.get("criada", 0)) < 300:
-        return None
-    # algum animal da espécie parado numa zona dela a até 750 m? então o planejador escolhe (as mesmas regras da tocaia)
-    if not any(_dist(pos, z) <= LEITURA_M and _dist(z, e["zona"]) >= 50 and na_zona(c, tag, z, vivos=vivos)
-               for z in c.zonas() if _mesma(z.get("especie"), tag)):
-        e.pop("_troca_cand", None)
-        return None
-    pl = emboscada(c, tag)
-    if not pl.get("ok") or _dist(pl["zona"], e["zona"]) < 50 or not na_zona(c, tag, pl["zona"], vivos=vivos):
-        e.pop("_troca_cand", None)
-        return None
-    z = pl["zona"]
-    chave = f"{z['x']:.0f},{z['y']:.0f}"
-    if e.get("_troca_cand") != chave:              # a 1ª leitura só anota; troca se a próxima (~10 s) confirmar
-        e["_troca_cand"] = chave
-        return None
-    e.update(zona=pl["zona"], espera=pl["espera"], sair=pl.get("sair_usar") or pl["sair"], chegada=pl["chegada"],
-             rota=pl["rota"], origem=pl["origem"], vento_para=pl["vento_para"], metros=pl["metros"], passos=pl["passos"],
-             vem_de=pl.get("vem_de"), viagem=(pl.get("viagem_rapida") or {}).get("nome"),
-             criada=agora, trocou_em=agora, calc_em=agora)
-    for k in ("_troca_cand", "no_ponto_desde", "avisou_demora", "avisou_vento"):
-        e.pop(k, None)
-    c.dados["emboscada"] = e
-    c.salvar_pendente = True
-    c._emb_jogo_em = 0                              # as marcas no mapa do jogo mudam já
-    dist = round(_dist(pos, pl["espera"]))
-    return (f"O bando de {pl['especie_nome'].lower()} está na zona de {(pl['zona'].get('tipo_nome') or '').lower()} "
-            f"a {round(_dist(pos, z))} metros de você. Mudei a tocaia para lá: o novo ponto de espera fica a {dist} metros.")
-
-
-def vigiar_espera_emboscada(c):
-    """02/12: no ponto de espera há mais de 10 min reais e nenhum animal da espécie a menos de 250 m da zona:
-    avisa uma vez (o horário falhou; melhor ver outra zona). Devolve o texto ou None."""
-    e = getattr(c, "emboscada_ativa", None)
-    pos = (c.estado or {}).get("pos")
-    if not e or not isinstance(pos, dict):
-        return None
-    if _dist(pos, e["espera"]) > 25:
-        e.pop("no_ponto_desde", None)
-        return None
-    agora = time.time()
-    # os 10 minutos só contam a partir da hora prevista de chegada do bando (02/12: chegou ao ponto às 14h37 com o
-    # bando previsto para as 17h00; não é "o bando não veio")
-    m = re.match(r"^(\d+)h(\d+)$", str(e.get("chegada") or ""))
-    h = (c.estado or {}).get("hora")
-    if m and isinstance(h, (int, float)):
-        falta = ((int(m.group(1)) + int(m.group(2)) / 60 - h) % 24)
-        if 0.05 < falta < 12:
-            e.pop("no_ponto_desde", None)
-            return None
-    e.setdefault("no_ponto_desde", agora)
-    if e.get("avisou_demora") or agora - e["no_ponto_desde"] < 600:
-        return None
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        vivos = []
-    if any(isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), e.get("especie")) and _dist(a, e["zona"]) < 250
-           for a in vivos):
-        return None
-    e["avisou_demora"] = True
-    registrar_tocaia(c, e, False, "10 min sem o bando")
-    return (f"Já são 10 minutos esperando e nenhum {(e.get('especie_nome') or 'animal').lower()} perto da zona. "
-            "Abra a tocaia e escolha outra zona, ou espere mais um pouco.")
-
-
 # ------------------------------------------------------------------ 02/12: Earl responde com os dados do jogo
 TIPOS_PERGUNTA = (("Drinking", ("bebe", "bebida", "beber", "bebedouro", "agua", "água")),
                   ("Eating", ("come", "comer", "comida", "aliment", "pasto", "pastar")),
@@ -1900,23 +1792,6 @@ def personalizar(c, texto):
     return t
 
 
-def para_fala(texto):
-    """Texto do Earl do jeito que a voz do Windows lê bem (metros, horas, sem símbolos)."""
-    t = texto or ""
-    t = re.sub(r"~\s*", "cerca de ", t)
-    t = re.sub(r"(\d+)h00\b", r"\1 horas", t)
-    t = re.sub(r"(\d+)h(\d\d)\b", r"\1 e \2", t)
-    t = re.sub(r"(\d+)h[–-](\d+)h", r"das \1 às \2 horas", t)
-    t = re.sub(r"(\d+)\s*h do jogo", r"\1 horas do jogo", t)
-    t = re.sub(r"(\d+)\s*m\b", r"\1 metros", t)
-    t = t.replace("min reais", "minutos").replace("–", " a ").replace("·", ",")
-    t = t.replace("(", ", ").replace(")", "")
-    t = re.sub(r"\s+", " ", t)
-    t = re.sub(r"\s+([,.:;])", r"\1", t)
-    t = re.sub(r",\s*([,.])", r"\1", t)
-    return t.strip()
-
-
 def _angulo_entre(p, z, o):
     """Ângulo (graus, 0–180) em z entre a direção de p e a de o."""
     a1 = math.atan2(p["y"] - z["y"], p["x"] - z["x"])
@@ -2113,73 +1988,6 @@ def _sem_abatidos(c, vivos):
     return [a for a in vivos if str(a.get("id")) not in mortos] if mortos else list(vivos)
 
 
-def vigiar_chegada_emboscada(c):
-    """02/12: com uma tocaia ativa, avisa (voz e card) quando um animal da espécie alvo se aproxima da zona
-    (a menos de 250 m) e quando chega nela (a menos de 60 m). Um aviso por animal e por etapa; se ele se afastar
-    (mais de 400 m), o próximo retorno avisa de novo. Usa os animais que o jogo mostra perto de você."""
-    e = getattr(c, "emboscada_ativa", None)
-    if not e or not isinstance(e.get("zona"), dict) or e.get("missao"):
-        return []                             # missão do Earl: quem avisa é vigiar_alvo_tocaia (o animal da missão)
-    try:
-        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
-    except Exception:
-        return []
-    vistos = getattr(c, "_emb_chegada", None)
-    if not vistos or vistos.get("_plano") != e.get("criada"):
-        vistos = c._emb_chegada = {"_plano": e.get("criada")}
-    pos = (c.estado or {}).get("pos")
-    z, nome = e["zona"], e.get("especie_nome") or "O animal"
-    out = []
-    for a in vivos:
-        if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), e.get("especie")):
-            continue
-        id_ = str(a.get("id"))
-        d = _dist(a, z)
-        etapa = 2 if d < 60 else 1 if d < 250 else 0
-        antes = vistos.get(id_, 0)
-        if d > 400:
-            vistos[id_] = 0
-            continue
-        if etapa <= antes:
-            continue
-        vistos[id_] = etapa
-        rumo = _rumo_nome(_rumo_bussola(z, a))
-        de_voce = f" Está a {round(_dist(pos, a))} m de você." if isinstance(pos, dict) else ""
-        if etapa == 2:
-            registrar_tocaia(c, e, True, "o bando chegou")
-            out.append((f"{nome} chegou à zona da tocaia.{de_voce} Prepare o tiro.", "Chegou à zona"))
-        else:
-            out.append((f"{nome} se aproximando da zona, a {round(d)} m, pelo lado {rumo}.{de_voce}", "Animal se aproximando"))
-    return out[:2]
-
-
-COMP_PT = {"Eating": "comendo", "EatWalking": "comendo e andando", "Walking": "andando", "Running": "correndo",
-           "Sniffing": "farejando", "SniffWalking": "farejando", "Ruminating": "ruminando", "Sitting": "sentado",
-           "Cleaning": "se limpando", "Scratching": "se coçando", "Sleeping": "dormindo", "Resting": "descansando",
-           "Drinking": "bebendo", "Lying": "deitado", "Standing": "parado", "Idle": "parado", "Idling": "parado"}
-PREDADOR_CHAVE = ("Cougar", "Bear", "Wolf", "Coyote", "Lynx", "Bobcat", "Fox")
-
-
-def _lado_de_voce(c, pos, alvo):
-    """Lado em relação para onde você está olhando (yaw do jogo: positivo = à direita)."""
-    yaw = (c.estado or {}).get("yaw")
-    if not isinstance(yaw, (int, float)):
-        return "pelo lado " + _rumo_nome(_rumo_bussola(pos, alvo))
-    ang = math.degrees(math.atan2(alvo["y"] - pos["y"], alvo["x"] - pos["x"]))
-    rel = (ang - yaw + 540) % 360 - 180
-    lado = "à direita" if rel > 0 else "à esquerda"
-    r = abs(rel)
-    if r < 25:
-        return "à sua frente"
-    if r < 70:
-        return "à frente, " + lado
-    if r < 115:
-        return lado
-    if r < 155:
-        return "atrás, " + lado
-    return "atrás de você"
-
-
 def _frase_vento(c, pos, e):
     """Sua posição em relação ao vento e à zona da tocaia (para o resumo falado)."""
     vp = _vento_para(c)
@@ -2202,7 +2010,7 @@ def _frase_bicho_tocaia(c, e, vivos):
     z, tag = e["zona"], e.get("especie")
     esp = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
     m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e.get("missao")), None) if e.get("missao") else None
-    aid = str(((m or {}).get("cond") or {}).get("alvo_id") or ((m or {}).get("cond") or {}).get("campanha_alvo") or "")
+    aid = str(((m or {}).get("cond") or {}).get("alvo_id") or "")
 
     def susto(a):
         v = (getattr(c, "_trilhas_animais", {}) or {}).get(str(a.get("id"))) or {}
@@ -2291,365 +2099,6 @@ def resumo_zona_veterano(c, m):
     if e.get("viagem"):
         fr.append(f"Viagem rápida até {e['viagem']}.")
     return " ".join(fr)
-
-
-def vigiar_chamariz(c):
-    """02/12 (usuário: "tem que entender quando eu uso chamariz e dizer se teve efeito no animal ou no bando").
-    O mod lê o item na sua mão (arma_mao.json): com um chamador (B_CallerInstance_*) na mão começa uma janela de
-    escuta. Bicho que passa a andar até onde você está (o trecho que o jogo mostra termina a até 70 m de você,
-    vindo de mais longe) respondeu: avisa uma vez quem veio (o alvo da missão primeiro), de quanto longe, de que
-    lado e quantos do bando vieram junto. Sem resposta 90 s depois de guardar o chamador: avisa também.
-    Devolve [(texto, título)].
-    02/12 22h56 (usuário): só nas missões de tocaia (tocaia em uso ligada a uma missão aceita). Fora disso, calado."""
-    pos = (c.estado or {}).get("pos")
-    if not isinstance(pos, dict):
-        return []
-    e_m = getattr(c, "emboscada_ativa", None) or {}
-    if not e_m.get("missao") or not any(m.get("id") == e_m["missao"] and m.get("status") == "ativa"
-                                        for m in (c.dados or {}).get("missoes") or []):
-        c.__dict__.pop("_chamariz", None)
-        return []
-    agora = time.time()
-    st = c.__dict__.setdefault("_chamariz", {"ativo": False, "desde": 0, "ultimo_na_mao": 0, "pos": None,
-                                             "responderam": {}, "avisado": False, "sem_resposta": False})
-    try:
-        am = c.cache.json(c.caminho("arma_mao.json"), None) or {}
-    except Exception:
-        am = {}
-    na_mao = "Caller" in str(am.get("classe") or "") or "Caller" in str(am.get("item") or "")
-    if na_mao:
-        if not st["ativo"] or agora - st["ultimo_na_mao"] > 120:
-            st.update(ativo=True, desde=agora, responderam={}, avisado=False, sem_resposta=False)
-        st["ultimo_na_mao"], st["pos"] = agora, {"x": pos["x"], "y": pos["y"]}
-    if not st["ativo"]:
-        return []
-    if agora - st["ultimo_na_mao"] > 240:
-        st["ativo"] = False
-        return []
-    try:
-        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
-    except Exception:
-        return []
-    ponto = st["pos"] or pos
-    for a in vivos:
-        if not isinstance(a.get("x"), (int, float)) or not isinstance(a.get("dx"), (int, float)) or a.get("alerta"):
-            continue
-        fim = _dist({"x": a["dx"], "y": a["dy"]}, ponto)
-        d = _dist(a, pos)
-        if fim <= 70 and d > 70 and str(a.get("id")) not in st["responderam"]:
-            st["responderam"][str(a.get("id"))] = {"d": d, "especie": a.get("especie"), "a": a}
-    out = []
-    if st["responderam"] and not st["avisado"]:
-        st["avisado"] = True
-        e = getattr(c, "emboscada_ativa", None) or {}
-        m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e.get("missao")), None) if e.get("missao") else None
-        aid = str(((m or {}).get("cond") or {}).get("alvo_id") or "")
-        r = st["responderam"]
-        if aid and aid in r:
-            q = r[aid]
-            quem = "o veterano" if (m or {}).get("urgente") else "o alvo da missão"
-        else:
-            q = min(r.values(), key=lambda v: v["d"])
-            quem = "um " + ((nome_especie(q["especie"]) or "animal").lower())
-        junto = sum(1 for k, v in r.items() if v is not q and _mesma(v["especie"], q["especie"]))
-        out.append((f"O chamariz funcionou: {quem} está vindo até você, a {round(q['d'])} metros, {_lado_de_voce(c, pos, q['a'])}"
-                    + (f", com mais {junto} do bando" if junto else "") + ". Fique parado e não chame de novo.",
-                    "Chamariz funcionou"))
-    elif not st["responderam"] and not st["sem_resposta"] and not na_mao and agora - st["ultimo_na_mao"] > 90:
-        st["sem_resposta"] = True
-        out.append(("Nenhum bicho respondeu ao chamariz até agora.", "Chamariz sem resposta"))
-    return out
-
-
-def vigiar_alvo_tocaia(c):
-    """02/12 (pedido do usuário: "esse tipo de leitura o app deve fazer e avisar por voz"): com a tocaia em uso, lê
-    no jogo o alvo e avisa quando muda o que ele está fazendo:
-    - missão do Earl: o animal da missão (id) — saiu da zona, voltando para a zona, vindo na sua direção (com a
-      distância e o lado), a 150/100/60 m de você, se afastando, sumiu da leitura;
-    - tocaia comum: animal da espécie vindo na sua direção (fora da zona) a menos de 200 m.
-    Sempre diz se o vento leva o seu cheiro até ele. No máximo um aviso a cada 10 s. Devolve [(texto, título)]."""
-    e = getattr(c, "emboscada_ativa", None)
-    pos = (c.estado or {}).get("pos")
-    if not e or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict):
-        return []
-    agora = time.time()
-    st = getattr(c, "_alvo_vigia", None)
-    if not st or st.get("_plano") != e.get("criada"):
-        st = c._alvo_vigia = {"_plano": e.get("criada"), "ids": {}, "ultimo": 0}
-    if agora - st["ultimo"] < 10:
-        return []
-    try:
-        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
-    except Exception:
-        return []
-    vp = _vento_para(c)
-    z = e["zona"]
-    nome = (e.get("especie_nome") or "O animal")
-    alvo_id = None
-    if e.get("missao"):
-        m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
-        alvo_id = str(((m or {}).get("cond") or {}).get("alvo_id")) if m else None
-        # 02/12 (usuário: "a voz tem que entender que eu abati o veado", e falou que ele se afastava a 2000 m):
-        # alvo já abatido não é mais acompanhado
-        if alvo_id and alvo_id in {str(x.get("id")) for x in ((c.dados or {}).get("abates") or [])[-60:]}:
-            return []
-
-    def cheiro(a):
-        return " Cuidado: o vento leva o seu cheiro até ele." if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) \
-            else " O vento está a seu favor."
-
-    def lado(a):
-        return _rumo_nome(_rumo_bussola(pos, a))
-
-    out = []
-    if alvo_id:
-        a = next((x for x in vivos if str(x.get("id")) == alvo_id and isinstance(x.get("x"), (int, float))), None)
-        s = st["ids"].setdefault(alvo_id, {"na_zona": None, "mov": None, "volta": False, "marcos": set(), "visto": agora,
-                                            "sumiu": False, "vindo_ts": 0, "vindo_d": 1e9})
-        nm = f"O {nome.lower()} da missão"
-        if not a:
-            if not s["sumiu"] and s["na_zona"] is not None and agora - s["visto"] > 30:
-                s["sumiu"] = True
-                out.append((f"{nm} saiu da leitura do jogo, a mais de 750 metros de você.", "Alvo fora de vista"))
-        else:
-            s["visto"], s["sumiu"] = agora, False
-            dz, dv = _dist(a, z), _dist(a, pos)
-            mz, mv = _movimento(c, alvo_id, z), _movimento(c, alvo_id, pos)
-            vz = mz[1] if mz else 0.0
-            vv = mv[1] if mv else 0.0
-            frases, titulo = [], None
-            # 1) entrou/saiu da zona (60 m para dentro, 80 m para fora)
-            na = dz < 60 if s["na_zona"] is None else (dz < 60 if not s["na_zona"] else dz < 80)
-            if s["na_zona"] is not None and na != s["na_zona"]:
-                if na:
-                    registrar_tocaia(c, e, True, "o alvo chegou")
-                    frases.append(f"{nm} voltou para a zona, a {round(dv)} metros de você.")
-                    titulo = "Alvo na zona"
-                else:
-                    frases.append(f"{nm} saiu da zona, está a {round(dz)} metros dela e a {round(dv)} de você, ao {lado(a)}.")
-                    titulo = "Alvo saiu da zona"
-                s["volta"] = False
-            s["na_zona"] = na
-            # 2) vindo na sua direção / se afastando (fora da zona)
-            mov = "vindo" if vv > 0.3 and dv < 400 else "afastando" if vv < -0.3 else s["mov"]
-            if not na and mov != s["mov"]:
-                if mov == "vindo" and (agora - s["vindo_ts"] > 60 or dv < s["vindo_d"] - 40):
-                    frases.append(f"{'Ele' if frases else nm} está vindo na sua direção, a {round(dv)} metros, ao {lado(a)}.")
-                    titulo = titulo or "Alvo vindo para você"
-                    s["vindo_ts"], s["vindo_d"] = agora, dv
-                    s["marcos"].update(k for k in (60, 100, 150) if dv < k + 10 and k >= 100)
-                elif mov == "afastando" and s["mov"] == "vindo":
-                    if dv <= 60:
-                        mov = "vindo"                 # ainda colado em você: espera ele abrir distância para avisar
-                    else:
-                        frases.append(f"{'Ele' if frases else nm} está se afastando, a {round(dv)} metros de você, ao {lado(a)}.")
-                        titulo = titulo or "Alvo se afastando"
-            s["mov"] = mov
-            # 3) voltando para a zona. 02/12 (usuário: "o app tinha dito que ele estava voltando pra zona aqui" e ele foi
-            # para outra): com a leitura do jogo, só conta se os trechos que ele anda apontam para ESTA zona; a
-            # aproximação pela trilha (passos de farejar, comer andando) não basta.
-            if tem_leitura_destino(c, alvo_id):
-                zi = indo_para(c, alvo_id, e.get("especie"))
-                vindo_zona = zi is not None and _dist(zi, z) < 5
-            else:
-                vindo_zona = vz > 0.3
-            if not na and vindo_zona and not s["volta"] and mov != "vindo":
-                s["volta"] = True
-                frases.append(f"{'Ele' if frases else nm} está voltando para a zona, a {round(dz)} metros dela.")
-                titulo = titulo or "Alvo voltando"
-            elif not vindo_zona and (tem_leitura_destino(c, alvo_id) or vz < 0):
-                s["volta"] = False
-            # 4) chegando perto de você: 150, 100 e 60 m (cada marco uma vez; vale de novo se ele se afastar)
-            if mov == "vindo" and not na:
-                for marco in (60, 100, 150):
-                    if dv < marco and marco not in s["marcos"]:
-                        s["marcos"].update(k for k in (60, 100, 150) if k >= marco)
-                        if not frases:
-                            frases.append(f"{nm} a {round(dv)} metros de você, ao {lado(a)}.")
-                            if marco == 60:
-                                frases.append("Prepare o tiro.")
-                            titulo = "Alvo chegando"
-                        break
-            for marco in (60, 100, 150):
-                if dv > marco + 60:
-                    s["marcos"].discard(marco)
-            if frases:
-                if mov == "vindo" or dv < 200:
-                    frases.append(cheiro(a).strip())
-                out.append((" ".join(frases), titulo))
-    else:
-        for a in vivos:
-            if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), e.get("especie")):
-                continue
-            id_ = str(a.get("id"))
-            dv = _dist(a, pos)
-            mv = _movimento(c, id_, pos)
-            s = st["ids"].setdefault(id_, {"avisou": False})
-            if dv > 300:
-                s["avisou"] = False
-                continue
-            if not s["avisou"] and dv < 200 and _dist(a, z) > 80 and mv and mv[1] > 0.3:
-                s["avisou"] = True
-                out.append((f"{nome} vindo na sua direção, a {round(dv)} metros, ao {lado(a)}.{cheiro(a)}", "Animal vindo para você"))
-                break
-    if out:
-        st["ultimo"] = agora
-    return out[:1]
-
-
-def card_alvo(c):
-    """02/12 (em teste, a pedido do usuário): card pequeno no jogo com o alvo da missão do Earl em uso:
-    distância, lado e vento. Sai a cada ~15 s enquanto ele está a até 400 m e algo mudou (≥15 m ou outro lado).
-    Devolve (titulo, sub, linhas) ou None."""
-    e = getattr(c, "emboscada_ativa", None)
-    pos = (c.estado or {}).get("pos")
-    if not e or not e.get("missao") or not isinstance(pos, dict):
-        return None
-    m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
-    if not m:
-        return None
-    alvo = str((m.get("cond") or {}).get("alvo_id"))
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        return None
-    a = next((x for x in vivos if str(x.get("id")) == alvo and isinstance(x.get("x"), (int, float))), None)
-    if not a:
-        return None
-    d = _dist(a, pos)
-    if d > 400:
-        return None
-    agora = time.time()
-    st = c.__dict__.setdefault("_card_alvo", {"ts": 0, "d": None, "lado": None})
-    lado = _rumo_nome(_rumo_bussola(pos, a))
-    if agora - st["ts"] < 15 or agora - getattr(c, "_aviso_card_em", 0) < 9:
-        return None
-    if st["d"] is not None and abs(st["d"] - d) < 15 and st["lado"] == lado:
-        return None
-    st.update(ts=agora, d=d, lado=lado)
-    vp = _vento_para(c)
-    vento = "leva seu cheiro até ele!" if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) else "a favor"
-    mv = _movimento(c, alvo, pos)
-    indo = "vindo para você" if mv and mv[1] > 0.3 else "se afastando" if mv and mv[1] < -0.3 else "parado ou de lado"
-    return ("Alvo da missão", e.get("especie_nome") or "",
-            [("Distância", f"{round(d)} m"), ("Lado", lado), ("Movimento", indo), ("Vento", vento)])
-
-
-# ------------------------------------------------------------------ 96: dossiê (só animais já vistos)
-def dossie(c, id_):
-    id_ = str(id_)
-    avs = [a for a in c.dados.get("avistamentos") or [] if str(a.get("id")) == id_]
-    marc = (c.dados.get("marcados") or {}).get(id_)
-    abat = next((a for a in c.dados.get("abates") or [] if str(a.get("id")) == id_), None)
-    if not avs and not marc and not abat:
-        return {"ok": False, "erro": "Você ainda não viu este animal."}
-    base = dict(marc or {})
-    if avs:
-        base.update({k: v for k, v in avs[-1].items() if v is not None})
-    esp = base.get("especie") or (abat or {}).get("especie")
-    reserva = base.get("reserva") or (abat or {}).get("reserva")
-    vistos = [{"dia": a.get("dia"), "hora": a.get("hora"), "genetica": a.get("genetica"), "x": (a.get("pos") or {}).get("x"),
-               "y": (a.get("pos") or {}).get("y")} for a in avs[-20:]]
-    out = {"ok": True, "id": id_, "especie": esp, "especie_nome": nome_especie(esp), "sexo": base.get("sexo"),
-           "reserva": extras.nome_mapa(reserva or ""), "potencial": base.get("potencial"), "genetica": base.get("genetica"),
-           "idade_dias": base.get("idade_dias"), "lendario": bool(base.get("lendario")), "vezes": len(avs), "vistos": vistos,
-           "primeiro_dia": min((a.get("dia") for a in avs if a.get("dia") is not None), default=None),
-           "abatido": bool(abat), "abate": abat and {k: abat.get(k) for k in ("dia_jogo", "distancia_m", "pontos_trofeu", "medalha_nivel", "peso_kg", "ts")}}
-    try:
-        out["classe"] = c.classe_idade(dict(base, reserva=reserva))
-    except Exception:
-        pass
-    horas = sorted({int(a["hora"]) for a in avs if isinstance(a.get("hora"), (int, float))})
-    out["horarios"] = c.faixas_horas(horas)
-    pop = c.pop_aqui(reserva) if reserva else None
-    if pop:
-        try:
-            a = pop["animais"].get(int(id_))
-        except (ValueError, TypeError):
-            a = None
-        out["vivo"] = a is not None if not abat else False
-        if a:
-            membros = populacao.bando_de(pop, int(id_), a["especie"]) or []
-            out["bando"] = {"n": len(membros), "machos": sum(1 for b in membros if b["sexo"] == 0),
-                            "femeas": sum(1 for b in membros if b["sexo"] == 1),
-                            "melhor_macho": max((b["potencial"] for b in membros if b["sexo"] == 0), default=None)}
-            mat = maturacao_animal(c, pop, a)
-            if mat:
-                out["maturacao"] = mat
-            out["idade_dias"] = a.get("idade_dias")
-    if avs and avs[-1].get("pos") and reserva == c.nivel():
-        out["zonas"] = zonas_do_animal(c, avs[-1]["pos"], esp)
-    return out
-
-
-def dossies(c):
-    """Lista curta dos animais que você já viu (para a aba)."""
-    vistos = {}
-    for a in c.dados.get("avistamentos") or []:
-        k = str(a.get("id"))
-        v = vistos.setdefault(k, {"id": k, "especie": a.get("especie"), "sexo": a.get("sexo"), "vezes": 0, "reserva": a.get("reserva")})
-        v["vezes"] += 1
-        v["ultimo_dia"], v["potencial"] = a.get("dia"), a.get("potencial")
-    mortos = {str(a.get("id")) for a in c.dados.get("abates") or []}
-    out = []
-    for v in vistos.values():
-        v["especie_nome"] = nome_especie(v["especie"])
-        v["reserva_nome"] = extras.nome_mapa(v.get("reserva") or "")
-        v["abatido"] = v["id"] in mortos
-        out.append(v)
-    out.sort(key=lambda v: (-(v.get("ultimo_dia") or 0), -(v["vezes"])))
-    return out[:300]
-
-
-# ------------------------------------------------------------------ 97: calendário de maturação
-def _proxima_virada(dia):
-    d = dia + 1
-    while (d - 1) % DIAS_TEMPORADA:
-        d += 1
-    return d
-
-
-def maturacao_animal(c, pop, a):
-    maior = populacao._maiores(pop).get(a["especie"])
-    if not maior or a.get("sexo") != 0:
-        return None
-    alvo = 0.78 * maior                      # "Adulto maduro" (régua do app)
-    idade = a.get("idade_dias") or 0
-    if idade >= alvo:
-        return {"maduro": True}
-    anos = math.ceil((alvo - idade) / 365)
-    dia = c.dados.get("dia_jogo", 0)
-    dia_mat = _proxima_virada(dia) + (anos - 1) * DIAS_TEMPORADA
-    return {"maduro": False, "anos": anos, "dia": dia_mat}
-
-
-def calendario(c, nivel=None):
-    nv = nivel or c.nivel()
-    pop = c.pop_aqui(nv)
-    if not pop:
-        return {"ok": False, "erro": "O censo desta reserva ainda não foi lido (aparece quando o jogo salvar)."}
-    dia = c.dados.get("dia_jogo", 0)
-    por_dia = {}
-    vistos = {str(a.get("id")) for a in c.dados.get("avistamentos") or []}
-    for a in pop["animais"].values():
-        if a.get("sexo") != 0 or (a.get("potencial") or 0) < 0.55:
-            continue
-        m = maturacao_animal(c, pop, a)
-        if not m or m.get("maduro") or m["dia"] - dia > 40:
-            continue
-        item = {"id": a["id"], "especie": a["especie"], "especie_nome": nome_especie(a["especie"]), "pot": a["potencial"],
-                "lendario": bool(a.get("lendario")), "visto": str(a["id"]) in vistos}
-        por_dia.setdefault(m["dia"], []).append(item)
-    dias = []
-    for d in sorted(por_dia):
-        l = sorted(por_dia[d], key=lambda x: -x["pot"])
-        por_esp = {}
-        for x in l:
-            por_esp.setdefault(x["especie_nome"], []).append(x)
-        dias.append({"dia": d, "faltam": d - dia, "especies": [{"nome": n, "n": len(v), "melhor": v[0]["pot"], "animais": v[:5]}
-                                                               for n, v in sorted(por_esp.items(), key=lambda kv: -kv[1][0]["pot"])]})
-    return {"ok": True, "dia": dia, "dias": dias[:12],
-            "nota": f"Estimativa: o jogo envelhece os animais um ano a cada {DIAS_TEMPORADA} dias. Machos com potencial de 55% ou mais que viram adulto maduro (a idade boa de troféu)."}
 
 
 # ------------------------------------------------------------------ 58: troféu para compartilhar

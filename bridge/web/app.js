@@ -28,7 +28,7 @@ const mapa = L.map("mapa", { crs: L.CRS.Simple, minZoom: -3, maxZoom: 2, zoomSna
 L.control.zoom({ position: "bottomright" }).addTo(mapa);
 const limites = [[-S, 0], [0, S]];
 mapa.fitBounds(limites);
-let camadaImagem = null, camadaNevoa = null, nivelAtual = null, nevoaVersao = 0;
+let camadaImagem = null, nivelAtual = null;
 const grupoPois = L.layerGroup().addTo(mapa);
 const grupoEstr = L.layerGroup();
 const grupoZonas = L.layerGroup().addTo(mapa);
@@ -283,15 +283,6 @@ function atualizarMapaBase(info) {
     const lado = innerWidth <= 820 ? 2048 : 4096;
     camadaImagem = L.imageOverlay(`/api/mapa.jpg?n=${encodeURIComponent(nivelAtual)}&lado=${lado}`, limites, { className: "mapa-img" }).addTo(mapa);
     camadaImagem.bringToBack();
-    nevoaVersao = -1;
-    carregarPois(); carregarZonas();
-  }
-  if (info.nevoa && info.nevoa_versao !== nevoaVersao) {
-    nevoaVersao = info.nevoa_versao;
-    const nova = L.imageOverlay("/api/nevoa.png?v=" + nevoaVersao, limites, { opacity: 1, interactive: false });
-    if ($("f-nevoa").checked) nova.addTo(mapa);
-    if (camadaNevoa) mapa.removeLayer(camadaNevoa);
-    camadaNevoa = nova;
     carregarPois(); carregarZonas();
   }
 }
@@ -556,21 +547,6 @@ $("mj-filtro").onchange = () => { manejoTexto = ""; carregarManejoMapa(); };
 setInterval(carregarManejoMapa, 20000);
 $("f-estr").onchange = (e) => e.target.checked ? grupoEstr.addTo(mapa) : mapa.removeLayer(grupoEstr);
 $("f-animais").onchange = (e) => e.target.checked ? grupoAnimais.addTo(mapa) : mapa.removeLayer(grupoAnimais);
-$("f-nevoa").onchange = (e) => {
-  try { localStorage.setItem("hs3_nevoa", e.target.checked ? "1" : "0"); } catch {}
-  if (camadaNevoa) e.target.checked ? camadaNevoa.addTo(mapa) : mapa.removeLayer(camadaNevoa);
-};
-try { $("f-nevoa").checked = localStorage.getItem("hs3_nevoa") === "1"; } catch {}
-// a névoa não é mais lida sozinha (pesava no jogo): só quando você clica
-async function atualizarNevoa() {
-  let r;
-  try { r = await post("/api/nevoa", {}); } catch { return moAviso("O app não respondeu.", "erro"); }
-  if (!r.ok) return moAviso(r.erro || "Entre numa reserva primeiro.", "erro");
-  $("f-nevoa").checked = true;
-  try { localStorage.setItem("hs3_nevoa", "1"); } catch {}
-  moAviso("Lendo a névoa do jogo…", "ok");
-}
-
 function atualizarAnimais(lista) {
   const vistos = new Set();
   for (const a of lista) {
@@ -671,27 +647,9 @@ function distancia(a, b) { if (!a || !b) return null; return Math.hypot(a.x - b.
 function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>+${fmt(m.reputacao)} rep.${m.agente_nome ? ` · ${esc(m.agente_nome)}` : ""}</small>`; }
 
 // 02/12: missão de tocaia do Earl: o alvo lido no jogo (censo do save)
-// 02/12: campanha do Earl: a cadeia de etapas (feita ✔, atual ▶, por vir) e o que aconteceu no caminho
-function etapasCampanha(m) {
-  const et = m.etapas || [], i = m.etapa || 0, pulou = m.pulou || [];
-  const fim = m.status === "concluida" || m.status === "paga";
-  const passos = et.map((e, k) => {
-    const st = pulou.includes(e.nome) ? "pulou" : (fim || k < i) ? "feita" : k === i ? "atual" : "";
-    const prog = k === i && !fim && e.meta > 1 ? ` ${m.progresso || 0}/${e.meta}` : "";
-    return `<span class="camp-passo ${st}">${st === "feita" ? "✔ " : st === "atual" ? "▶ " : st === "pulou" ? "↷ " : ""}${esc(e.nome)}${prog}</span>`;
-  }).join("");
-  const notas = [m.veterano ? "ficou veterano: estudo pulado" : "", m.sucessores ? "o primeiro alvo sumiu; este é o sucessor" : "",
-    m.tiro_limpo ? "tiro limpo: +15%" : "", (m.horas_vistas || []).length ? `visto às ${m.horas_vistas.map(h => h + "h").join(", ")}` : "",
-    m.sem_trofeu ? "fechada sem o troféu" : "", m.parcial ? "paga em parte (o alvo sumiu)" : ""].filter(Boolean);
-  return `<div class="camp-etapas">${passos}</div>${notas.length ? `<div class="of-meta camp-notas">${esc(notas.join(" · "))}</div>` : ""}`;
-}
 function alvoTocaia(m) {
   const a = m.alvo;
   if (!a) return "";
-  if (m.campanha_earl) {
-    const partes = [a.sexo, a.idade, a.potencial != null ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
-    return etapasCampanha(m) + `<div class="of-meta toc-alvo">🎯 Alvo da campanha: ${esc(partes.join(" · "))}${m.tocaia ? " · o ponto da tocaia é sugestão" : ""}</div>`;
-  }
   const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
   return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da tocaia é sugestão: atire de onde for melhor</div>`;
@@ -973,6 +931,7 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
   ["armario", "loja", "enciclopedia", "cacadas", "manejo"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
   if (abaAtual === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
+  if (abaAtual === "cacadas") cacAba(cacAbaAtual);     // 03/12: Resumo traz os últimos 7 dias (vem com o resto das caçadas)
   atualizarAba();
 });
 $("f-voltar").onchange = (e) => post("/api/config", { chave: "voltar_ao_ultimo_local", valor: e.target.checked });
@@ -1049,7 +1008,6 @@ function alternarVertical(forcar) {
 }
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
 const moMunSel = {};   // munição escolhida no carrossel (ainda não mandada para o jogo), por arma
-function moMunPassar(arma, n, passo, k) { moMunSel[arma] = (k + passo + n) % n; renderArmario(true); }
 const moMunRes = {};   // aba de reserva aberta na lista "serve para", por arma
 function moMunEscolher(arma, k) { moMunSel[arma] = k; renderArmario(true); }
 function moMunAba(arma, i) { moMunRes[arma] = i; renderArmario(true); }
@@ -1737,24 +1695,6 @@ async function renderManejo() {
   if (assin === manejoAssin && p.innerHTML) return;
   manejoAssin = assin;
   const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
-  const ind = d.indice || {};
-  const indice = ind.valor == null ? `<p class="vazio">Faça alguns abates nesta reserva para o índice aparecer.</p>` : `
-    <div class="mj-indice ${ind.selo ? "selo" : ""}"><div class="mj-nota"><b>${ind.valor}</b><small>de 100</small></div>
-      <div class="mj-partes">${ind.partes.map(x => `<div class="mj-parte"><span>${esc(x.nome)} <small>${esc(x.dica)}</small></span>
-        <span class="mj-b"><i style="width:${Math.round(x.valor / x.max * 100)}%"></i></span><b>${x.valor}/${x.max}</b></div>`).join("")}</div>
-      ${ind.selo ? `<div class="mj-selo">🏅 Reserva Modelo</div>` : `<div class="mj-selo apagado">Reserva Modelo a partir de 80</div>`}</div>
-    <p class="item-sub">Calculado com os últimos ${ind.base} abates desta reserva.</p>`;
-  const bol = b => `<div class="mj-bol"><div class="mj-bol-cab"><b>Dia ${b.dia}</b>${b.ts ? "<small>boletim da manhã</small>" : "<small>até agora</small>"}</div>
-    <p>${b.abates} abate${b.abates === 1 ? "" : "s"}${b.abates ? ` (${b.limpos} limpo${b.limpos === 1 ? "" : "s"})` : ""} · ${b.avistados} ${b.avistados === 1 ? "animal avistado" : "animais avistados"}
-      ${b.especies_abatidas.length ? `<br>Abatidos: ${esc(b.especies_abatidas.join(", "))}` : ""}
-      ${b.melhor ? `<br>Melhor troféu: <b>${esc(b.melhor.especie)}</b>, ${fmt(Math.round(b.melhor.pontos))} pts${b.melhor.peso_kg ? `, ${Math.round(b.melhor.peso_kg)} kg` : ""}` : ""}</p>
-    ${b.alertas.length ? `<ul class="mj-alertas">${b.alertas.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-    ${b.procura.length ? `<p class="item-sub">Açougue procurando: ${b.procura.map(x => `${esc(x.nome)} (+${Math.round((x.demanda - 1) * 100)}%)`).join(", ")}</p>` : ""}</div>`;
-  const maxSem = Math.max(1, ...d.semana.map(x => Math.max(x.abates, x.avistados)));
-  const semana = `<div class="mj-semana">${d.semana.map(x => `<div class="mj-dia"><div class="mj-colunas">
-      <i class="av" style="height:${x.avistados / maxSem * 100}%" title="${x.avistados} avistados"></i><i class="ab" style="height:${x.abates / maxSem * 100}%" title="${x.abates} abates"></i></div>
-      <small>${x.dia}</small></div>`).join("")}</div>
-    <p class="item-sub"><span class="mj-leg av"></span> avistados <span class="mj-leg ab"></span> abates, por dia do jogo</p>`;
   const chipP = { "alta": "verm", "média": "amb", "baixa": "verde", "sem dados": "" };
   const esp = d.especies.map(l => {
     const tot = l.machos + l.femeas;
@@ -1780,23 +1720,6 @@ async function renderManejo() {
         <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.x, y: a.y, txt: "Zona de " + (a.especie_nome || "animais") })})'>Ver</button></div>`).join("")}
         <p class="item-sub">Pelos horários em que você viu animais nas zonas. Horas do relógio do jogo.</p></div>` : ""}
     </div>` : "";
-  const plano = (d.plano || []).length ? `<table class="tabela mj-plano"><thead><tr><th>Espécie</th><th>Cota da semana</th><th>Feitos</th><th>Faltam</th><th>Perfil</th></tr></thead><tbody>
-      ${d.plano.map(x => `<tr class="${x.restam ? "" : "ok"}"><td>${silhueta(x.grupo, x.tag)} ${esc(x.nome)}</td><td>${x.cota}</td><td>${x.feitos}</td><td><b>${x.restam}</b></td><td>${esc(x.texto)}</td></tr>`).join("")}
-    </tbody></table><p class="item-sub">Cota de cerca de 30% dos animais diferentes que você viu nos últimos 7 dias. O Guarda-florestal passa a oferecer contratos deste plano.</p>`
-    : `<p class="vazio">Marque pelo menos 3 animais de uma espécie no binóculo para montar o plano.</p>`;
-  const linhaSvg = (vals, max) => {
-    const pts = vals.map((v, i) => v == null ? null : [8 + i * 40, 46 - (v / max) * 38]).filter(Boolean);
-    return `<svg viewBox="0 0 136 52" class="mj-spark"><polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="2.5"/>
-      ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="currentColor"/>`).join("")}</svg>`;
-  };
-  const quali = (d.qualidade || []).length ? `<div class="mj-quali">${d.qualidade.map(q => {
-      const pesoMax = Math.max(1, ...q.peso.filter(x => x != null));
-      return `<div class="mj-quali-i ${q.tendencia || ""}"><b>${esc(q.nome)}</b>
-        <span class="mj-tend">${q.tendencia ? esc(q.tendencia) : "poucos dados"}</span>
-        <div class="mj-quali-g"><div><small>Genética média</small>${linhaSvg(q.genetica, 1)}<small>${q.genetica.map(v => v == null ? "–" : Math.round(v * 100) + "%").join(" · ")}</small></div>
-        <div><small>Peso médio (abates)</small>${linhaSvg(q.peso, pesoMax)}<small>${q.peso.map(v => v == null ? "–" : Math.round(v) + " kg").join(" · ")}</small></div></div></div>`;
-    }).join("")}</div><p class="item-sub">Últimas 4 semanas do jogo, da mais antiga para a atual.</p>`
-    : `<p class="vazio">Aparece depois de duas semanas do jogo com animais marcados no binóculo.</p>`;
   const cansadas = (d.cansadas || []).length ? `<div class="mj-mon">${d.cansadas.map(z => `<div class="mj-mon-i"><b>${esc(z.especie_nome || "Zona")}</b> · ${tz(z.tipo)}
       <span>${z.abates} abates perto · descansa até o dia ${z.livre_no_dia}</span>
       <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: z.x, y: z.y, txt: "Zona cansada: deixe descansar" })})'>Ver no mapa</button></div>`).join("")}</div>
@@ -1820,20 +1743,8 @@ async function renderManejo() {
         <li>Dica: espere numa parada um pouco antes da hora marcada; o bando costuma passar pela trilha entre uma parada e a próxima.</li>
       </ul></details>
     ${censoHtml(d.censo, d.censo_extra)}
-    <h3>Gráfico da população</h3><div id="mj-pop" class="mj-pop"></div>
-    ${censoExtraHtml(d.censo_extra)}
-    ${manejoBandosHtml(d)}
-    <h3>Índice de sustentabilidade</h3>${indice}
-    <div class="mj-card-acoes"><button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button><small>Imagem pronta para divulgar, salva na pasta Divulgacao do app.</small></div>
-    <h3>Plano de abate da semana</h3>${plano}
-    ${cansadas ? `<h3>Zonas cansadas</h3>${cansadas}` : ""}
-    <h3>Qualidade do bando</h3>${quali}
-    <h3>Boletins</h3><div class="mj-bols">${bol(d.hoje)}${(d.boletins || []).filter(b => b.dia !== d.hoje.dia).map(bol).join("")}</div>
-    ${(d.monitorados || []).length ? `<h3>Monitorados sumidos</h3><p class="item-sub">Animais bons que você marcou e não vê há 2 dias ou mais. O jogo não avisa quando um animal sai do mapa; vale procurar por onde ele andava.</p>
-      <div class="mj-mon">${d.monitorados.map(m => `<div class="mj-mon-i"><b>${esc(m.nome)}</b> ${m.sexo === 0 ? "♂" : m.sexo === 1 ? "♀" : ""}
-        <span>${Math.round(m.bom * 100)}% · não visto há ${m.dias} dias</span>
-        ${m.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify(m.pos)})'>Ver no mapa</button>` : ""}</div>`).join("")}</div>` : ""}
-    <h3>Últimos 7 dias</h3>${semana}
+    <div id="mj-pop" class="mj-pop"></div>
+    ${manejoBandosHtml(d, planoAbateHtml(d.censo_extra), cansadas ? `<h3>Zonas cansadas</h3>${cansadas}` : "")}
     <h3>Espécies (${d.especies.length})</h3>
     <p class="item-sub">${d.totais.avistados} animais diferentes avistados e ${d.totais.abates} abates nesta reserva. A procura do açougue sobe com os dias sem abater a espécie e muda o valor dos contratos do Açougueiro.</p>
     <div class="mj-lista">${esp || `<p class="vazio">Use o binóculo para começar o censo.</p>`}</div>`;
@@ -1950,10 +1861,18 @@ function cacAba(a) {
   document.querySelectorAll(".cac-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.cac === a));
   $("cac-resumo").style.display = a === "resumo" ? "" : "none";
   $("cac-historico").style.display = a === "historico" ? "" : "none";
-  $("cac-extra").style.display = ["semana", "conquistas", "dinheiro", "caes"].concat(ABAS_LOTE).includes(a) ? "" : "none";
+  $("cac-trofeus").style.display = a === "trofeus" ? "" : "none";
+  $("cac-extra").style.display = ["dinheiro", "caes"].includes(a) ? "" : "none";
+  // 03/12 (limpeza): 5 sub-abas. Resumo traz os últimos 7 dias; Troféus junta Sala, Coleção e Conquistas;
+  // Dinheiro junta o balanço por sessão e o lucro por espécie
   if (a === "historico") carregarHistorico();
-  else if (ABAS_LOTE.includes(a)) carregarLote(a);
-  else if (a !== "resumo") carregarCacExtra();
+  else carregarCacExtra();
+  if (a === "trofeus") carregarColecao();
+}
+async function carregarColecao() {
+  const el = $("cac-colecao");
+  if (!el) return;
+  try { el.innerHTML = colecaoHtml(await (await fetch("/api/colecao")).json()); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; }
 }
 // ---- Caçadas: Semana · Conquistas · Dinheiro · Cães (02/12)
 let cacExtra = null;
@@ -1963,30 +1882,25 @@ async function carregarCacExtra() {
 }
 function renderCacExtra() {
   const el = $("cac-extra"), d = cacExtra;
-  if (!el || !d || ABAS_LOTE.includes(cacAbaAtual)) return;
-  el.dataset.aba = "";
+  if (!el || !d) return;
   const MED = { 1: "bronze", 2: "prata", 3: "ouro", 4: "diamante" };
   const dinheiro = v => v == null ? "–" : (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v)));
-  if (cacAbaAtual === "semana") {
-    const s = d.semana;
-    el.innerHTML = `<div class="cac-grade">
-      <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas">${[
-        ["Abates", fmt(s.abates)], ["Abates limpos", fmt(s.limpos)],
-        ["Tiro mais longo", s.maior_distancia ? metros(s.maior_distancia) : "–"],
-        ["Contratos pagos", `${s.contratos} · ${dinheiro(s.creditos_contratos)}`],
-        ["Melhor troféu", s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"],
-      ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div></section>
-      <section class="cac-bloco"><h3>Por espécie</h3><div class="barras">${(() => {
-        const max = Math.max(1, ...s.por_especie.map(x => x[1]));
-        return s.por_especie.map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join("")
-          || `<p class="vazio">Nenhum abate nesta semana.</p>`; })()}</div></section>
-      <section class="cac-bloco largo"><h3>Como as populações mudaram (censo)</h3>${s.censo.length ? `<ul class="cac-censo">${s.censo.map(c => `<li><b>${esc(c.especie)}</b> <small>${esc(c.reserva)}</small> <span class="${c.dif > 0 ? "sobe" : "desce"}">${c.dif > 0 ? "+" : ""}${c.dif}</span> <small>agora ${c.total}</small></li>`).join("")}</ul>` : `<p class="item-sub">O app guarda uma foto do censo por dia; em alguns dias aparece aqui o que mudou em cada espécie.</p>`}</section></div>`;
-  } else if (cacAbaAtual === "conquistas") {
+  const s = d.semana;
+  const sem = $("cac-semana");
+  if (sem && s) sem.innerHTML = [
+    ["Abates", fmt(s.abates)], ["Abates limpos", fmt(s.limpos)],
+    ["Tiro mais longo", s.maior_distancia ? metros(s.maior_distancia) : "–"],
+    ["Contratos pagos", `${s.contratos} · ${dinheiro(s.creditos_contratos)}`],
+    ["Melhor troféu", s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"],
+  ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
+  const cq = $("cac-conquistas");
+  if (cq && d.conquistas) {
     const feitas = d.conquistas.filter(c => c.feita).length;
-    el.innerHTML = `<p class="item-sub">${feitas} de ${d.conquistas.length} conquistas.</p><div class="conq-grade">${d.conquistas.map(c => `<div class="conq ${c.feita ? "feita" : ""}">
+    cq.innerHTML = `<p class="item-sub">${feitas} de ${d.conquistas.length} conquistas.</p><div class="conq-grade">${d.conquistas.map(c => `<div class="conq ${c.feita ? "feita" : ""}">
       <span class="conq-ic">${c.feita ? "🏅" : "○"}</span><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}</small>
       ${c.meta > 1 ? `<div class="conq-barra"><i style="width:${Math.round(100 * c.atual / c.meta)}%"></i></div><small>${c.atual} de ${c.meta}</small>` : ""}</div></div>`).join("")}</div>`;
-  } else if (cacAbaAtual === "dinheiro") {
+  }
+  if (cacAbaAtual === "dinheiro") {
     const l = d.dinheiro.slice().reverse();
     const max = Math.max(1, ...l.map(x => Math.max(x.ganhos || 0, x.gastos || 0)));
     el.innerHTML = l.length ? `<p class="item-sub">Cada sessão de jogo: quanto entrou e quanto saiu do seu dinheiro. Começa a contar a partir desta versão.</p>
@@ -1994,6 +1908,9 @@ function renderCacExtra() {
         <div class="din-barras"><span class="g" style="width:${Math.round(100 * (x.ganhos || 0) / max)}%"></span><span class="p" style="width:${Math.round(100 * (x.gastos || 0) / max)}%"></span></div>
         <small>Entrou ${dinheiro(x.ganhos)} · saiu ${dinheiro(x.gastos)}${x.contratos ? ` · contratos ${dinheiro(x.contratos)}` : ""}${x.compras_app ? ` · compras pelo app ${dinheiro(x.compras_app)}` : ""}${x.multas ? ` · multas ${dinheiro(x.multas)}` : ""}</small></div>`).join("")}</div>`
       : `<p class="item-sub">Jogue uma sessão com o app aberto para ver o balanço aqui.</p>`;
+    el.innerHTML += `<h3 class="din-tit">Lucro por espécie</h3><div id="cac-lucro"><p class="item-sub">Carregando…</p></div>`;
+    fetch("/api/lucro").then(r => r.json()).then(x => { const lc = $("cac-lucro"); if (lc && cacAbaAtual === "dinheiro") lc.innerHTML = lucroHtml(x); })
+      .catch(() => { const lc = $("cac-lucro"); if (lc) lc.innerHTML = `<p class="vazio">O app não respondeu.</p>`; });
   } else if (cacAbaAtual === "caes") {
     el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
       ${c.imagem ? `<img class="cao-rosto" src="/api/img/${esc(c.imagem)}?r=1" alt="" onerror="if(!this.dataset.p){this.dataset.p=1;this.classList.remove('cao-rosto');this.src='/api/img/${esc(c.imagem)}?p=1'}else{this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'}">` : `<span class="cao-sem">🐕</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
@@ -2084,17 +2001,17 @@ function deltaPct(d) {
   return p > 0 ? `<span class="mj-up">▲ ${p}</span>` : p < 0 ? `<span class="mj-down">▼ ${-p}</span>` : "■ 0";
 }
 
-function censoExtraHtml(x) {
+// 03/12 (limpeza do Manejo): do censo ficam o defeso (no Censo) e o plano de abate por bando
+function defesoHtml(x) {
   if (!x) return "";
+  const dfs = x.defesos || [];
+  const dfHtml = dfs.length ? `<div class="mj-alerta-censo"><b>Defeso</b><ul>${dfs.map(d => `<li><b>${esc(d.especie_nome)}</b> fechada até o dia ${d.ate}. <small>${esc(d.motivo)}</small></li>`).join("")}</ul>
+      <small>Abater em defeso dá multa do fiscal ($250). A licença custa o dobro e o açougue paga menos.</small></div>` : "";
+  return dfHtml;
+}
+function planoAbateHtml(x) {
+  if (!x) return `<h3>Plano de abate</h3><p class="vazio">Aparece quando o jogo salvar com você nesta reserva.</p>`;
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
-  const mov = x.movimento_7 || [];
-  const movHtml = mov.length ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Novos</th><th>Mortes naturais</th><th>Seus abates</th></tr></thead>
-      <tbody>${mov.map(m => `<tr><td><b>${esc(m.especie_nome || m.especie)}</b></td><td>${m.novos}</td><td>${m.naturais}</td><td>${m.abates}</td></tr>`).join("")}</tbody></table></div>`
-    : `<p class="vazio">${x.fotos > 1 ? "Nada mudou nos últimos 7 dias." : "Aparece a partir do segundo save lido: o app compara um censo com o anterior."}</p>`;
-  const ef = (x.efeito || []).filter(e => Math.abs(e.delta) >= 0.001);
-  const efHtml = ef.length ? `<div class="mj-mon">${ef.map(e => `<div class="mj-mon-i"><b>${esc(e.especie_nome)}</b>
-      <span>potencial médio ${pc(e.antes)} → ${pc(e.agora)} ${deltaPct(e.delta)} <small>pontos desde o dia ${e.desde_dia}</small></span></div>`).join("")}</div>`
-    : `<p class="vazio">${x.fotos > 1 ? "O potencial médio ainda não mudou." : "Precisa de pelo menos dois saves lidos."}</p>`;
   const plano = (x.plano || []).filter(e => e.abater.length || e.bandos > 1);
   const planoHtml = plano.length ? `<div class="mj-plano">${plano.map(e => `<details><summary><b>${esc(e.especie_nome)}</b>
         <span>${e.bandos} bando${e.bandos === 1 ? "" : "s"} · nota média ${e.nota_media ?? "–"}</span>
@@ -2111,35 +2028,7 @@ function censoExtraHtml(x) {
     <p class="item-sub">Em cada bando com 2 ou mais machos adultos, o pior sai (se estiver 5 pontos abaixo do melhor) e o melhor fica. A ficha do binóculo mostra ABATER/PROTEGER nesses animais.
       Nota do bando (0–100): potencial médio (40), 1 macho para 2 fêmeas (30) e mistura de idades (30).</p>`
     : `<p class="vazio">Sem bandos com machos para comparar.</p>`;
-  const tr = x.trofeus || {};
-  const card = (t, lend) => `<div class="mj-trof-i ${lend || t.lendario ? "lend" : ""}"><b>${esc(t.especie_nome)}${t.lendario ? " 👑" : ""} <small>bando ${t.bando}</small></b>
-      <span>${t.classe ? esc(t.classe) + " · " : ""}potencial ${pc(t.pot)}${t.chifre != null ? ` · chifre ${pc(t.chifre)}` : ""}</span></div>`;
-  const trHtml = tr.top ? `<h4>Os 10 melhores machos adultos</h4><div class="mj-trof">${tr.top.map(t => card(t)).join("")}</div>
-      <h4>Lendários vivos: ${tr.lendarios.length}</h4>${tr.lendarios.length ? `<div class="mj-trof">${tr.lendarios.map(t => card(t, true)).join("")}</div>` : `<p class="vazio">Nenhum lendário vivo nesta reserva agora.</p>`}
-      <h4>Promessas (jovens com potencial 70%+): deixe crescer</h4>${tr.promessas.length ? `<div class="mj-trof">${tr.promessas.map(t => card(t)).join("")}</div>` : `<p class="vazio">Nenhum jovem com potencial de 70% ou mais.</p>`}
-      <p class="item-sub">A ficha do binóculo avisa quando o macho é um dos 3 melhores da espécie na reserva (TROFÉU) ou uma promessa.</p>` : "";
-  const rs = x.reservas || [];
-  const rsHtml = rs.length > 1 ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Reserva</th><th>Animais</th><th>Bandos</th><th>Espécies</th><th>♂ · ♀</th><th>Potencial médio</th><th>Predadores</th><th>Lendários</th></tr></thead>
-      <tbody>${rs.map(r => `<tr><td><b>${esc(NOME_RESERVA(r.reserva))}</b></td><td>${fmt(r.total)}</td><td>${r.bandos}</td><td>${r.especies}</td><td>${r.machos} · ${r.femeas}</td><td>${pc(r.pot_medio)}</td><td>${r.predadores}</td><td>${r.lendarios}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const dfs = x.defesos || [];
-  const dfHtml = dfs.length ? `<div class="mj-alerta-censo"><b>Defeso</b><ul>${dfs.map(d => `<li><b>${esc(d.especie_nome)}</b> fechada até o dia ${d.ate}. <small>${esc(d.motivo)}</small></li>`).join("")}</ul>
-      <small>Abater em defeso dá multa do fiscal ($250). A licença custa o dobro e o açougue paga menos.</small></div>` : "";
-  const pr = x.precos || [];
-  const prHtml = pr.length ? `<div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Licença</th><th>Açougue</th><th>Por quê</th></tr></thead>
-      <tbody>${pr.map(p => `<tr><td><b>${esc(p.especie_nome)}</b></td><td>${Math.round(p.licenca * 100)}%</td><td>${Math.round(p.carne * 100)}%</td><td>${esc(p.motivo)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="item-sub">Preço da licença (comprada pelo app) e do contrato do Açougueiro em relação ao normal, pela população da reserva onde você está.</p>`
-    : `<p class="vazio">Todas as espécies com preço normal${x.fotos ? "" : " (entre numa reserva para calcular)"}.</p>`;
-  const sl = x.selo;
-  const slHtml = sl ? `<div class="mj-selo-censo">${sl.metas.map(m => `<div class="${m.ok ? "ok" : "nao"}"><b>${m.ok ? "✔" : "✖"}</b><span>${esc(m.nome)} <small>(agora: ${m.valor ?? "–"})</small></span></div>`).join("")}</div>
-      <p class="item-sub">${sl.pago ? "🏅 Selo conquistado neste ano de manejo ($1.500 pagos)." : sl.ok ? "Todas as metas batidas: o selo ($1.500) é pago no próximo save dentro desta reserva." : "Bata as 4 metas para ganhar o selo Reserva Modelo e $1.500 (uma vez por ano de manejo)."}</p>` : "";
-  return `${dfHtml}<h3>Movimento da população · últimos 7 dias</h3>${movHtml}
-    <p class="item-sub">O app compara cada save com o anterior: animal que sumiu e está nos seus abates conta como abate; os outros são mortes naturais (idade, doença, predadores). Animais novos são os que o jogo colocou na reserva.</p>
-    <h3>O efeito do seu manejo</h3>${efHtml}
-    <h3>Plano de abate por bando</h3>${planoHtml}
-    <h3>Troféus da reserva</h3>${trHtml}
-    <h3>Preços pela população</h3>${prHtml}
-    ${slHtml ? `<h3>Selo Reserva Modelo (censo)</h3>${slHtml}` : ""}
-    ${rsHtml ? `<h3>Colorado × Texas</h3>${rsHtml}` : ""}`;
+  return `<h3>Plano de abate</h3>${planoHtml}`;
 }
 
 // classes de idade do jogo agrupadas para a tabela; o detalhe das 6 classes fica na dica (passar o mouse)
@@ -2162,14 +2051,14 @@ function censoHtml(c, x) {
   const al = c.alertas || [];
   const alHtml = al.length ? `<div class="mj-alerta-censo"><b>Alertas do censo</b><ul>${al.map(a => `<li>${esc(a.texto)}</li>`).join("")}</ul>
       <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
-  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${alHtml}
+  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários. A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
       Aves e bichos pequenos que o jogo cria na hora não entram. Idade pelas classes do jogo (jovens = filhotes e jovens; adultos = adulto jovem, adulto e adulto maduro); passe o mouse na coluna para ver as 6 classes. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
 }
 
-function manejoBandosHtml(d) {
+function manejoBandosHtml(d, plano = "", cansadas = "") {
   const sd = d.saude || [], ano = d.ano || {}, cotas = d.cotas || [], rel = d.relatorios || [], notas = d.notas || [];
   const seta = t => t === "subindo" ? "▲ subindo" : t === "caindo" ? "▼ caindo" : t === "estável" ? "■ estável" : "sem histórico";
   const saude = sd.length ? `<div class="mj-mon">${sd.map(b => `<div class="mj-mon-i mj-saude ${b.cor}">
@@ -2191,6 +2080,8 @@ function manejoBandosHtml(d) {
   const nts = notas.length ? `<div class="mj-notas">${notas.map(n => `<div class="mj-nota ${n.pontos > 0 ? "boa" : n.pontos < 0 ? "ruim" : ""}">
       <b>${n.pontos > 0 ? "+" : ""}${n.pontos}</b><span>${esc(n.especie_nome || "")}<small>${esc((n.motivos || []).join(" · "))}</small></span></div>`).join("")}</div>` : "";
   return `<h3>Saúde dos bandos</h3>${saude}
+    ${plano}
+    ${cansadas}
     <h3>Ano de manejo ${ano.numero || 1} · dia ${ano.dia ?? "–"} (até o dia ${ano.fim ?? "–"})</h3>
     <p class="item-sub">Nota de manejo do ano: <b>${(ano.nota || 0) >= 0 ? "+" : ""}${ano.nota || 0}</b> · carcaças naturais recolhidas: <b>${ano.carcacas || 0}</b> ($80 cada).
       No fim do ano (30 dias do jogo) sai o relatório com bônus em créditos: $300 + $40 por ponto de nota + $100 por carcaça − $250 por cota estourada, mais $200 por ponto de potencial médio que a reserva ganhou no ano (até $4.000).

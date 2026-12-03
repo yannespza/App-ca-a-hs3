@@ -1,5 +1,5 @@
 // Lote de 02/12: avisos falados (54), temporada do Earl (57) e preço pelo censo (99), troféu para compartilhar (58),
-// estande (59), gráfico da população (62), comparar armas (66), coleção (72), lucro (73), licença na ficha (86),
+// estande (59, saiu 03/12), gráfico da população (62), comparar armas (66), coleção (72), lucro (73), licença na ficha (86),
 // zonas do animal no mapa (92), tocaia (93-95), dossiê (96) e calendário de maturação (97).
 
 // ---------------------------------------------------------------- 54: avisos falados
@@ -110,49 +110,7 @@ async function compartilharUltimoTrofeu() {
   compartilharTrofeu(t.arquivo);
 }
 
-// ---------------------------------------------------------------- Caçadas: Estande · Coleção · Lucro · Dossiês · Maturação
-const ABAS_LOTE = ["estande", "colecao", "lucro", "dossies", "maturacao"];
-async function carregarLote(aba) {
-  const el = $("cac-extra");
-  if (!el) return;
-  if (!el.dataset.aba || el.dataset.aba !== aba) el.innerHTML = `<p class="item-sub">Carregando…</p>`;
-  el.dataset.aba = aba;
-  const rota = { estande: "/api/estande", colecao: "/api/colecao", lucro: "/api/lucro", dossies: "/api/dossies", maturacao: "/api/calendario" }[aba];
-  let d;
-  try { d = await (await fetch(rota)).json(); } catch { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
-  if (cacAbaAtual !== aba) return;
-  el.innerHTML = ({ estande: estandeHtml, colecao: colecaoHtml, lucro: lucroHtml, dossies: dossiesHtml, maturacao: maturacaoHtml }[aba])(d);
-}
-const pctv = v => v == null ? "–" : v + "%";
-function barraPct(v) { return `<span class="lt-barra"><i style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>`; }
-
-function estandeHtml(d) {
-  if (d.vazio) return `<p class="vazio">Faça alguns abates para o estande mostrar como você atira.</p>`;
-  const tab = (cab, linhas) => `<div class="tabela-rola"><table class="tabela"><thead><tr>${cab.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div>`;
-  const t = d.tendencia || {};
-  return `<div class="cac-grade">
-    <section class="cac-bloco"><h3>Seu estande</h3><div class="tele-linhas">${[
-      ["Abates contados", fmt(d.abates)], ["Tiros", fmt(d.tiros)], ["Um tiro só", pctv(d.um_tiro)], ["Órgão vital", pctv(d.vitais)],
-      ["Abate limpo (1 tiro no vital)", pctv(d.limpos)], ["Distância média", metros(d.dist_media)], ["Tiro mais longo", metros(d.dist_max)],
-      ["Tempo até cair (mediana)", d.tempo_mediano != null ? num1(d.tempo_mediano) + " s" : "–"],
-      ["Feridos que fugiram agora", fmt(d.feridos_vivos)],
-    ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
-    ${t.ultimos != null ? `<p class="item-sub">Últimos 10 abates: ${pctv(t.ultimos)} limpos${t.antes != null ? `, contra ${pctv(t.antes)} nos 10 anteriores ${t.ultimos >= t.antes ? "(melhorou)" : "(piorou)"}` : ""}.</p>` : ""}</section>
-    <section class="cac-bloco largo"><h3>Por distância</h3>${tab(["Faixa", "Abates", "Limpos", "Tiros por abate"],
-      d.faixas.map(f => `<tr><td>${f.faixa}</td><td>${f.abates}</td><td>${f.abates ? barraPct(f.limpos) + " " + pctv(f.limpos) : "–"}</td><td>${f.tiros_por_abate ?? "–"}</td></tr>`))}</section>
-    <section class="cac-bloco largo"><h3>Por arma</h3>${tab(["Arma", "Abates", "Limpos", "Distância média", "Mais longe"],
-      d.armas.map(a => `<tr><td><b>${esc(a.arma)}</b></td><td>${a.abates}</td><td>${barraPct(a.limpos)} ${pctv(a.limpos)}</td><td>${metros(a.dist_media)}</td><td>${metros(a.dist_max)}</td></tr>`))}</section>
-    <section class="cac-bloco"><h3>Como você estava</h3>${tab(["Posição", "Abates", "Limpos", "Distância média"],
-      d.posturas.map(p => `<tr><td>${p.postura}</td><td>${p.abates}</td><td>${pctv(p.limpos)}</td><td>${metros(p.dist_media)}</td></tr>`)
-        .concat([`<tr><td>Em torre ou esconderijo</td><td>${d.estrutura.abates}</td><td>${pctv(d.estrutura.limpos)}</td><td></td></tr>`,
-                 `<tr><td>No chão</td><td>${d.chao.abates}</td><td>${pctv(d.chao.limpos)}</td><td></td></tr>`,
-                 `<tr><td>Animal correndo</td><td>${d.movendo.abates}</td><td>${pctv(d.movendo.limpos)}</td><td></td></tr>`]))}</section>
-    <section class="cac-bloco"><h3>Onde a bala pegou</h3><div class="barras">${(() => {
-      const max = Math.max(1, ...d.orgaos.map(o => o[1]));
-      return d.orgaos.map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join(""); })()}</div></section>
-  </div><p class="item-sub">Abate limpo = um tiro só e acerto em órgão vital (coração, pulmão, cérebro…). Só contam os abates em que o jogo informou os órgãos.</p>`;
-}
-
+// ---------------------------------------------------------------- Caçadas: Coleção (Troféus) e Lucro (Dinheiro)
 function colecaoHtml(d) {
   const MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", diamante: "💎" };
   const estado = { abatida: "Abatida", vista: "Vista, falta abater", falta: "Ainda não vista" };
@@ -164,7 +122,6 @@ function colecaoHtml(d) {
         ${e.abates ? `<small>${e.abates} abate${e.abates === 1 ? "" : "s"}${e.melhor_pts != null ? ` · melhor ${num1(e.melhor_pts)} pts` : ""}</small>` : ""}
         ${e.medalhas.length ? `<span class="col-med">${e.medalhas.map(m => `<span title="${m}">${MED[m] || m}</span>`).join("")}</span>` : ""}</div></div>`).join("")}</div>`;
 }
-
 function lucroHtml(d) {
   const din = v => (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v || 0)));
   if (!d.especies || !d.especies.length) return `<p class="vazio">Faça abates para ver quanto cada espécie rende.</p>`;
@@ -175,53 +132,6 @@ function lucroHtml(d) {
       <td>${e.licencas ? "−" + din(e.licencas) : e.ilimitada ? "ilimitada" : "–"}</td><td>${e.multas ? "−" + din(e.multas) : "–"}</td>
       <td><span class="lt-lucro ${e.lucro >= 0 ? "sobe" : "desce"}"><i style="width:${Math.round(100 * Math.abs(e.lucro) / max)}%"></i>${din(e.lucro)}</span></td>
       <td>${e.por_abate != null ? din(e.por_abate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
-}
-
-let dossieFiltro = "";
-function dossiesHtml(l) {
-  if (!Array.isArray(l) || !l.length) return `<p class="vazio">Marque animais no binóculo: cada um que você vê ganha um dossiê aqui.</p>`;
-  window._dossies = l;
-  return `<div class="ds-busca"><input id="ds-filtro" placeholder="Filtrar por espécie ou número" value="${esc(dossieFiltro)}" oninput="dossieFiltro=this.value;filtrarDossies()"></div>
-    <div id="ds-lista" class="ds-lista">${dossiesLinhas(l)}</div>
-    <p class="item-sub">Só os animais que você já marcou no binóculo. Toque num para abrir o dossiê.</p>`;
-}
-function dossiesLinhas(l) {
-  const f = dossieFiltro.trim().toLowerCase();
-  return l.filter(a => !f || (a.especie_nome || "").toLowerCase().includes(f) || String(a.id).includes(f)).slice(0, 150).map(a =>
-    `<button class="ds-i ${a.abatido ? "morto" : ""}" onclick="abrirDossie('${esc(a.id)}')"><b>${esc(a.especie_nome || "?")}</b>
-      <span>${a.sexo === 0 ? "♂" : a.sexo === 1 ? "♀" : ""} nº ${esc(a.id)} · ${esc(a.reserva_nome || "")}</span>
-      <small>${a.vezes}× · último dia ${a.ultimo_dia ?? "–"}${a.potencial != null ? ` · potencial ${pct(a.potencial)}` : ""}${a.abatido ? " · abatido" : ""}</small></button>`).join("");
-}
-function filtrarDossies() { const el = $("ds-lista"); if (el) el.innerHTML = dossiesLinhas(window._dossies || []); }
-async function abrirDossie(id) {
-  let d;
-  try { d = await (await fetch("/api/dossie?id=" + encodeURIComponent(id))).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
-  if (!d.ok) return moAviso(d.erro || "Sem dossiê.", "erro");
-  const N = { Eating: "comer", Drinking: "beber", Sleeping: "dormir", Roaming: "circular" };
-  const ult = d.vistos[d.vistos.length - 1];
-  moModal(`<header class="mo-jan-topo"><div><h3>Dossiê · ${esc(d.especie_nome)}${d.lendario ? " 👑" : ""}</h3>
-      <small>${d.sexo === 0 ? "Macho" : d.sexo === 1 ? "Fêmea" : ""} nº ${esc(d.id)} · ${esc(d.reserva)} · ${d.abatido ? "abatido" : d.vivo === false ? "não está mais no censo" : "vivo"}</small></div>
-      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo ds-corpo"><div class="tele-linhas">${[
-      ["Classe de idade", esc(d.classe || "–")], ["Genética", pct(d.genetica)], ["Potencial", pct(d.potencial)],
-      ["Visto", `${d.vezes}× desde o dia ${d.primeiro_dia ?? "–"}`], ["Horários em que aparece", esc((d.horarios || []).join(", ") || "–")],
-      d.bando ? ["Bando", `${d.bando.n} animais · ${d.bando.machos}♂ ${d.bando.femeas}♀${d.bando.melhor_macho != null ? ` · melhor ♂ ${pct(d.bando.melhor_macho)}` : ""}`] : null,
-      d.maturacao ? ["Maturação", d.maturacao.maduro ? "já é adulto maduro" : `adulto maduro no dia ${d.maturacao.dia} (≈${d.maturacao.anos} ano${d.maturacao.anos === 1 ? "" : "s"} do jogo)`] : null,
-      d.abate ? ["Abate", `dia ${d.abate.dia_jogo ?? "–"} · ${metros(d.abate.distancia_m)}${d.abate.pontos_trofeu ? ` · ${num1(d.abate.pontos_trofeu)} pts` : ""}`] : null,
-    ].filter(Boolean).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("")}</div>
-    ${d.zonas && d.zonas.length ? `<h4>Zonas do bando</h4><ul class="ds-zonas">${d.zonas.map(z => `<li>${N[z.tipo] || z.tipo} · ${metros(z.dist)} da última vez que foi visto${z.horas && z.horas.length ? ` · ${esc(z.horas.join(", "))}` : ""}${z.descoberta ? "" : " · zona ainda não descoberta"}</li>`).join("")}</ul>` : ""}
-    <h4>Genética a cada vez que foi visto</h4><div class="ds-gen">${d.vistos.map(v => `<span title="dia ${v.dia}, ${v.hora != null ? horaTexto(v.hora) : ""}"><i style="height:${Math.round((v.genetica || 0) * 100)}%"></i></span>`).join("")}</div>
-    ${ult && ult.x != null ? `<div style="text-align:right;margin-top:10px"><button class="btn-papel" onclick='moFecharModal();verNoMapa(${JSON.stringify({ x: ult.x, y: ult.y, txt: "Último lugar onde foi visto" })})'>Ver no mapa</button></div>` : ""}
-    </div>`);
-}
-
-function maturacaoHtml(d) {
-  if (!d.ok) return `<p class="vazio">${esc(d.erro || "Sem censo.")}</p>`;
-  if (!d.dias.length) return `<p class="vazio">Nenhum macho bom (potencial 55%+) fica maduro nos próximos 40 dias do jogo.</p><p class="item-sub">${esc(d.nota)}</p>`;
-  return `<p class="item-sub">Hoje é o dia ${d.dia} do jogo. ${esc(d.nota)}</p><div class="mt-lista">${d.dias.map(x => `<section class="mt-dia">
-      <header><b>Dia ${x.dia}</b><small>${x.faltam === 1 ? "amanhã" : `em ${x.faltam} dias`}</small></header>
-      ${x.especies.map(e => `<div class="mt-esp"><b>${esc(e.nome)}</b><span>${e.n} macho${e.n === 1 ? "" : "s"} · melhor ${pct(e.melhor)}</span>
-        <small>${e.animais.map(a => `nº ${a.id} ${pct(a.pot)}${a.lendario ? " 👑" : ""}${a.visto ? " · já visto" : ""}`).join(" · ")}</small></div>`).join("")}</section>`).join("")}</div>`;
 }
 
 // ---------------------------------------------------------------- 62: gráfico da população (Manejo)
@@ -361,11 +271,9 @@ async function recusarTocaia(id) {
 // 02/12: missões de tocaia do Earl dentro da janela da Tocaia (aceitar e ver o plano sem ir aos contratos)
 function missoesTocaiaHtml() {
   const d = ultimoEstado || {};
-  const l = [...(d.ativas || []), ...(d.ofertas || [])].filter(m => m.tocaia_earl || m.campanha_earl);
-  const cf = d.confianca_earl;
-  const conf = cf ? `<p class="item-sub toc-conf">Confiança do Earl: <b>${esc(cf.nome)}</b> (${cf.pontos} ${cf.pontos === 1 ? "ponto" : "pontos"})${cf.proximo ? ` · faltam ${cf.falta} para ${esc(cf.proximo)}` : ""}${cf.mult > 1 ? ` · paga +${Math.round((cf.mult - 1) * 100)}%` : ""}${cf.campanha ? "" : " · campanhas liberam com 3 pontos"}</p>` : "";
-  if (!l.length) return conf ? `<h4 class="toc-tit">Missões do Earl</h4>${conf}` : "";
-  return `<h4 class="toc-tit">Missões do Earl</h4>${conf}<div class="toc-missoes">${l.map(m => {
+  const l = [...(d.ativas || []), ...(d.ofertas || [])].filter(m => m.tocaia_earl);
+  if (!l.length) return "";
+  return `<h4 class="toc-tit">Missões do Earl</h4><div class="toc-missoes">${l.map(m => {
     const t = m.tocaia;
     const ver = t ? `<button class="btn-papel" onclick="embMissaoPrevia = ${m.status === "oferta" ? `'${esc(m.id)}'` : "null"}; planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
     const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;

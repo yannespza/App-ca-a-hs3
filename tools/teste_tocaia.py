@@ -251,22 +251,6 @@ def t_ponto_fixo(c, mod, painel, **_):
     c.emboscada_ativa = None
 
 
-@regra("Troca sozinha de zona: bando parado em outra zona (≤750 m), 2 leituras, nunca em missão")
-def t_troca(c, mod, painel, **_):
-    bando = [{"id": 10 + k, "especie": ESP, "x": Z_COMER["x"] + k * 500, "y": Z_COMER["y"]} for k in range(3)]
-    cenario(c, mod, pos={"x": -425000.0, "y": 212000.0, "z": P["z"]}, animais=bando)
-    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
-    base = {"criada": time.time() - 1000, "especie": ESP, "especie_nome": "Veado", "zona": pl["zona"], "espera": pl["espera"]}
-    c.emboscada_ativa = dict(base, missao="m1")
-    assert painel.vigiar_troca_tocaia(c) is None
-    c.emboscada_ativa = dict(base)
-    r1 = painel.vigiar_troca_tocaia(c)
-    c.emboscada_ativa["_troca_olhou"] = 0
-    r2 = painel.vigiar_troca_tocaia(c)
-    assert r1 is None and r2 and dist(c.emboscada_ativa["zona"], Z_COMER) < 5, f"não trocou: {r1} / {r2}"
-    c.emboscada_ativa = None
-
-
 @regra("Viagem rápida: nunca para ponto a <120 m da zona nem de onde o cheiro chega; marcas da tocaia não são ponto")
 def t_viagem_rapida(c, mod, painel, **_):
     longe = {"x": P["x"] + 150000, "y": P["y"] + 80000, "z": P["z"]}
@@ -296,46 +280,6 @@ def t_missoes(c, mod, painel, **_):
     companion.avaliar_missoes(d, dict(ev, ts=time.time()))
     companion.avaliar_missoes(d, {"tipo": "empalhado", "id": "t2", "ts": time.time()})
     assert u["status"] == "concluida", u
-
-
-@regra("Avisos do alvo por voz: saiu da zona, vindo para você, se afastando, voltou")
-def t_avisos_alvo(c, mod, painel, **_):
-    cenario(c, mod)
-    c.dados.setdefault("missoes", []).append({"id": "mv", "status": "ativa", "cond": {"alvo_id": 55}})
-    c.emboscada_ativa = {"criada": 1, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mv"}
-    falas = []
-    vivos_agora = []
-    cache_real = c.cache
-
-    class CacheTeste:                      # animais lidos da memória (no Windows o mtime do arquivo pode empatar)
-        def json(self, path, padrao):
-            if str(path).endswith("animais.json"):
-                return {"ts": time.time(), "animais": list(vivos_agora)}
-            return cache_real.json(path, padrao)
-    c.cache = CacheTeste()
-    caminho = [Z_BEBER, {"x": Z_BEBER["x"] + 12000, "y": Z_BEBER["y"] + 500},
-               {"x": Z_BEBER["x"] + 9000, "y": Z_BEBER["y"] + 3000}, {"x": P["x"] - 8000, "y": P["y"] - 1000},
-               {"x": P["x"] - 20000, "y": P["y"] - 3000}]
-    ant = caminho[0]
-    t = time.time() - 100
-    for alvo in caminho:
-        for k in range(1, 4):
-            t += 4
-            x = ant["x"] + (alvo["x"] - ant["x"]) * k / 3
-            y = ant["y"] + (alvo["y"] - ant["y"]) * k / 3
-            tr = c.__dict__.setdefault("_trilhas_animais", {}).setdefault("55", {"pts": []})
-            tr["pts"] = [q for q in tr["pts"] + [(t, x, y)] if t - q[0] <= 12]
-        vivos_agora[:] = [{"id": 55, "especie": ESP, "x": x, "y": y}]
-        ant = alvo
-        if getattr(c, "_alvo_vigia", None):
-            c._alvo_vigia["ultimo"] = 0
-        falas += [f for f, _ in painel.vigiar_alvo_tocaia(c)]
-    c.cache = cache_real
-    texto = " | ".join(falas)
-    assert "saiu da zona" in texto, f"falas: {texto!r} estado: {getattr(c, '_alvo_vigia', None)}"
-    assert "vindo na sua direção" in texto, texto
-    assert "raio da missão" not in texto, "voltou a falar em raio da missão"
-    c.emboscada_ativa = None
 
 
 @regra("A trajetória do bando não aparece para o caçador (janela, mapa e passos)")
@@ -408,120 +352,6 @@ def _marca(c, id_, dia, hora, pos=None):
     import companion
     companion.avaliar_missoes(c.dados, {"tipo": "marcado", "id": id_, "especie": ESP, "grupo": "cervo", "dia": dia, "hora": hora,
                                         "pos": pos or Z_BEBER, "ts": time.time() + 5}, c.reserva())
-
-
-@regra("Campanha: confiança do Earl libera a campanha (3 serviços) e paga mais a partir de Parceiro")
-def t_campanha_confianca(c, mod, painel, **_):
-    import missoes
-    assert missoes.confianca_earl(_servicos(2))["campanha"] is False
-    cf = missoes.confianca_earl(_servicos(3))
-    assert cf["campanha"] and cf["nome"] == "De confiança" and cf["mult"] == 1.0, cf
-    assert missoes.confianca_earl(_servicos(6))["mult"] > 1
-    ab = _servicos(3) + [{"tocaia_earl": "trofeu", "status": "abandonada", "penalidade": {"reputacao": 3}}]
-    assert missoes.confianca_earl(ab)["pontos"] == 2, "abandonar não tirou ponto"
-    cenario(c, mod, animais=[])
-    c.populacao = {NIVEL: _pop(_rei())}
-    c.dados["missoes"] = _servicos(2)
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert not any(m.get("campanha_earl") for m in c.dados["missoes"]), "ofereceu campanha sem confiança"
-    c.dados["missoes"] = _servicos(3)
-    c.dados["campanha_ultima"] = 0
-    c._camp_olhou = 0
-    c.campanha_earl()
-    falas = []
-    c.avisar = lambda *a, **k: falas.append(k.get("falar", True))
-    c.dados["missoes"] = _servicos(3)
-    c.dados["campanha_ultima"] = 0
-    c._camp_olhou = 0
-    c.campanha_earl()
-    c.avisar = lambda *a, **k: None
-    camp = [m for m in c.dados["missoes"] if m.get("campanha_earl")]
-    assert len(camp) == 1 and camp[0]["alvo"]["id"] == 500, camp
-    assert falas == [False], f"oferta de campanha não pode falar (só o veterano troféu): {falas}"
-
-
-@regra("Campanha: rastro → estudo (horários 3 h separados) → tocaia → troféu; paga no fim")
-def t_campanha_fluxo(c, mod, painel, **_):
-    import companion
-    import missoes
-    cenario(c, mod, animais=[])
-    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4, preco_taxidermia=800)
-    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
-    c.dados["missoes"] = [m]
-    _marca(c, 499, 4, 8.0)
-    assert m["etapa"] == 0, "outro animal contou no rastro"
-    _marca(c, 500, 4, 8.0)
-    assert m["etapas"][m["etapa"]]["nome"] == "Estudo", m["etapa"]
-    _marca(c, 500, 4, 9.5)
-    assert m["progresso"] == 0, "valeu marcar de novo 1,5 h depois"
-    _marca(c, 500, 4, 11.2)
-    _marca(c, 500, 4, 12.0)
-    assert m["progresso"] == 1, f"estudo: {m['progresso']}"
-    _marca(c, 500, 5, 6.0)
-    assert m["etapas"][m["etapa"]]["nome"] == "Tocaia", m["etapa"]
-    cred = m["creditos"]
-    companion.avaliar_missoes(c.dados, {"tipo": "abate_confirmado", "id": 500, "tiros": 1, "orgaos": ["heart"], "dia_jogo": 5,
-                                        "ts": time.time() + 10}, c.reserva())
-    assert m["etapas"][m["etapa"]]["nome"] == "Troféu" and m.get("tiro_limpo") and m["creditos"] > cred, m
-    companion.avaliar_missoes(c.dados, {"tipo": "empalhado", "id": "t9", "ts": time.time() + 20}, c.reserva())
-    assert m["status"] == "concluida", m["status"]
-
-
-@regra("Campanha: abatido antes do estudo conta e pula para o troféu (sem perder a missão)")
-def t_campanha_abate_cedo(c, mod, painel, **_):
-    import companion
-    import missoes
-    cenario(c, mod, animais=[])
-    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4)
-    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
-    c.dados["missoes"] = [m]
-    companion.avaliar_missoes(c.dados, {"tipo": "abate_confirmado", "id": 500, "tiros": 2, "ts": time.time() + 5}, c.reserva())
-    assert m["etapas"][m["etapa"]]["nome"] == "Troféu", m["etapa"]
-    assert m.get("pulou") == ["Rastro", "Estudo"] and not m.get("tiro_limpo"), m.get("pulou")
-
-
-@regra("Campanha: o rei some → sucessor da espécie (recomeça); sem sucessor paga o feito; veterano pula o estudo; sem empalhar fecha sem troféu")
-def t_campanha_falhas(c, mod, painel, **_):
-    import missoes
-    cenario(c, mod, animais=[])
-    m = missoes.campanha_earl(_rei(), "Veado", "cervo", "Adulto maduro", 4, preco_taxidermia=800)
-    m.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
-    missoes.ir_para_etapa(m, 1)
-    c.dados.update({"missoes": _servicos(3) + [m], "dia_jogo": 4, "campanha_feitos": [], "veteranos_missao": []})
-    c.populacao = {NIVEL: _pop(_rei(501, idade=290, pot=0.78))}       # o 500 sumiu; 501 é o sucessor
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert m.get("sumiu_desde") and m["alvo"]["id"] == 500, "trocou na primeira leitura (censo pode piscar)"
-    m["sumiu_desde"] -= 400
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert m["alvo"]["id"] == 501 and m["etapa"] == 0 and m.get("sucessores") == 1 and m["status"] == "ativa", m
-    # sem sucessor: fecha pagando 25% por etapa feita, sem tirar confiança
-    missoes.ir_para_etapa(m, 2)
-    c.populacao = {NIVEL: _pop()}
-    m["sumiu_desde"] = time.time() - 400
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert m["status"] == "concluida" and m.get("parcial") and m["creditos"] > 0, (m["status"], m.get("creditos"))
-    # veterano no meio: vai direto para a tocaia
-    v = missoes.campanha_earl(_rei(502), "Veado", "cervo", "Adulto maduro", 4)
-    v.update({"status": "ativa", "aceita_em": time.time() - 10, "reserva": c.reserva()})
-    c.dados["missoes"] = _servicos(3) + [v]
-    c.populacao = {NIVEL: _pop(_rei(502, idade=5000))}
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert v.get("veterano") and v["etapas"][v["etapa"]]["nome"] == "Tocaia", (v.get("veterano"), v["etapa"])
-    assert 502 in c.dados["veteranos_missao"], "a missão urgente ia duplicar o mesmo animal"
-    # troféu: 2 dias sem empalhar
-    missoes.ir_para_etapa(v, 3)
-    c._camp_olhou = 0
-    c.campanha_earl()
-    c.dados["dia_jogo"] = 6
-    cred = v["creditos"]
-    c._camp_olhou = 0
-    c.campanha_earl()
-    assert v["status"] == "concluida" and v.get("sem_trofeu") and v["creditos"] <= cred, v
 
 
 @regra("Marcas da rota no mapa do jogo ficam paradas enquanto você anda (só somem as que ficaram para trás)")
@@ -740,34 +570,6 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.cfg["relevo_jogo"] = rel_antes
 
 
-@regra("Alvo 'voltando para a zona' só com os trechos do jogo apontando para ela (comer andando na direção dela não basta)")
-def t_voltando_pelo_jogo(c, mod, painel, **_):
-    cenario(c, mod, pos={"x": P["x"] + 60000, "y": P["y"], "z": P["z"]})     # você longe (> 400 m): não é "vindo para você"
-    c.dados.setdefault("missoes", []).append({"id": "mw", "status": "ativa", "cond": {"alvo_id": 56}})
-    c.emboscada_ativa = {"criada": 2, "zona": Z_BEBER, "espera": _rumo(Z_BEBER, P, 120), "especie": ESP, "especie_nome": "Veado", "missao": "mw"}
-    longe = _rumo(Z_BEBER, {"x": Z_BEBER["x"] - 30000, "y": Z_BEBER["y"] + 40000}, 300)
-    # trilha chegando perto da bebida (comendo e andando), mas o trecho do jogo aponta para a comida
-    agora = time.time()
-    perto = _rumo(longe, Z_BEBER, 25)         # 2 m/s chegando perto da bebida (a regra antiga diria "voltando")
-    c.__dict__.setdefault("_trilhas_animais", {})["56"] = {
-        "pts": [(agora - 12, longe["x"], longe["y"]), (agora, perto["x"], perto["y"])], "comp": "EatWalking", "alerta": False,
-        "pernas": [(agora - 30, (round(Z_COMER["x"]), round(Z_COMER["y"])), 300), (agora, (round(Z_COMER["x"]), round(Z_COMER["y"])), 280)]}
-    escrever(mod, "animais.json", {"ts": agora, "animais": [{"id": 56, "especie": ESP, "x": perto["x"], "y": perto["y"], "comp": "EatWalking"}]})
-    c._alvo_vigia = None
-    falas = [f for f, _ in painel.vigiar_alvo_tocaia(c)]
-    c._alvo_vigia["ultimo"] = 0
-    falas += [f for f, _ in painel.vigiar_alvo_tocaia(c)]
-    assert not any("voltando para a zona" in f for f in falas), falas
-    # agora os trechos apontam para a bebida: aí sim
-    c._trilhas_animais["56"]["pernas"] = [(agora - 30, (round(Z_BEBER["x"]), round(Z_BEBER["y"])), 250),
-                                          (agora, (round(Z_BEBER["x"]), round(Z_BEBER["y"])), 230)]
-    c._alvo_vigia["ultimo"] = 0
-    falas = [f for f, _ in painel.vigiar_alvo_tocaia(c)]
-    assert any("voltando para a zona" in f for f in falas), falas
-    c.emboscada_ativa = None
-    c.dados["missoes"] = []
-
-
 @regra("'Hora de sair' no app do PC: uma vez por plano, não no ponto, só texto (sem voz nem som)")
 def t_hora_sair_servidor(c, mod, painel, **_):
     cenario(c, mod, hora=8.95)
@@ -788,61 +590,6 @@ def t_hora_sair_servidor(c, mod, painel, **_):
     c.vigiar_hora_sair()
     assert len(falas) == 1, falas
     c.avisar = lambda *a, **k: None
-    c.emboscada_ativa = None
-
-
-@regra("Alvo abatido: a voz para de acompanhar ele (nada de 'se afastando a 2000 m')")
-def t_alvo_abatido(c, mod, painel, **_):
-    cenario(c, mod, animais=[{"id": 91, "especie": ESP, "x": P["x"] - 200000, "y": P["y"], "comp": "Walking"}])
-    c.dados.setdefault("missoes", []).append({"id": "mk", "status": "ativa", "cond": {"alvo_id": 91, "taxidermia": True}})
-    c.emboscada_ativa = {"criada": 5, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mk"}
-    c.dados.setdefault("abates", []).append({"id": "91", "especie": ESP, "ts": time.time()})
-    c._alvo_vigia = None
-    assert painel.vigiar_alvo_tocaia(c) == [], "continuou falando do alvo abatido"
-    c.dados["abates"].pop()
-    c.dados["missoes"] = []
-    c.emboscada_ativa = None
-
-
-@regra("Chamariz: diz se o bicho/bando respondeu (veio até você) ou se ninguém respondeu")
-def t_chamariz(c, mod, painel, **_):
-    longe = {"x": P["x"] - 18000, "y": P["y"] + 4000}
-    eu = {"x": P["x"], "y": P["y"]}
-    outro_lado = {"x": longe["x"] - 30000, "y": longe["y"]}
-    bando = [_bicho(201 + k, {"x": longe["x"] + k * 300, "y": longe["y"]}, _rumo(longe, outro_lado, 60)) for k in range(3)]
-    cenario(c, mod, animais=bando)
-    c.__dict__.pop("_chamariz", None)
-    escrever(mod, "arma_mao.json", {"item": "ID_Deer", "classe": "B_CallerInstance_Deer_C", "espaco": 6})
-    # 02/12 22h56 (usuário): só nas missões de tocaia. Sem missão (tocaia comum ou nenhuma), calado
-    for b in bando:
-        b["dx"], b["dy"] = eu["x"] + 2000, eu["y"]
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
-    c.emboscada_ativa = {"criada": 9, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado"}
-    assert painel.vigiar_chamariz(c) == [], "falou do chamariz fora de missão de tocaia"
-    c.emboscada_ativa = None
-    assert painel.vigiar_chamariz(c) == [], "falou do chamariz sem tocaia"
-    bando = [_bicho(201 + k, {"x": longe["x"] + k * 300, "y": longe["y"]}, _rumo(longe, outro_lado, 60)) for k in range(3)]
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
-    c.dados.setdefault("missoes", []).append({"id": "mc", "status": "ativa", "cond": {}})
-    c.emboscada_ativa = {"criada": 9, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mc"}
-    r = painel.vigiar_chamariz(c)
-    assert r == [], f"falou antes de algum bicho andar até você: {r}"
-    for b in bando:
-        b["dx"], b["dy"] = eu["x"] + 2000, eu["y"]          # o trecho agora termina a 20 m de você
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
-    r = painel.vigiar_chamariz(c)
-    assert r and "funcionou" in r[0][0] and "mais 2 do bando" in r[0][0], r
-    assert painel.vigiar_chamariz(c) == [], "repetiu o aviso"
-    # sem resposta: guardou o chamador há 2 min e ninguém veio
-    c.__dict__.pop("_chamariz", None)
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(210, longe, None, comp="Eating")]})
-    escrever(mod, "arma_mao.json", {"item": "ID_Deer", "classe": "B_CallerInstance_Deer_C", "espaco": 6})
-    painel.vigiar_chamariz(c)
-    escrever(mod, "arma_mao.json", {"item": None, "espaco": -1})
-    c._chamariz["ultimo_na_mao"] -= 100
-    r = painel.vigiar_chamariz(c)
-    assert r and "Nenhum bicho respondeu" in r[0][0], r
-    c.dados["missoes"] = [m for m in c.dados["missoes"] if m.get("id") != "mc"]
     c.emboscada_ativa = None
 
 
@@ -922,7 +669,6 @@ def t_abate_tocaia_comum(c, mod, painel, **_):
     c.dados.setdefault("abates", []).append({"id": "93", "especie": ESP, "ts": time.time()})
     c.emboscada_ativa = {"criada": 7, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado"}
     c._alvo_vigia, c._emb_chegada = None, None
-    assert painel.vigiar_chegada_emboscada(c) == [], "falou da carcaça chegando à zona"
     assert painel._sem_abatidos(c, [carcaca]) == [], "o bicho abatido continua na leitura da voz"
     c.dados["abates"].pop()
     falas = []
@@ -943,8 +689,9 @@ def t_avisos_sonoros(c, mod, painel, **_):
     fonte = open(comp_mod.__file__, encoding="utf-8").read()
     # sem ajuda durante a caçada: o ciclo não chama mais os avisos do chamariz, do bando chegando/se afastando,
     # do alvo durante a caçada nem do bando que não veio
-    for f in ("painel.vigiar_chamariz(", "painel.vigiar_alvo_tocaia(", "painel.vigiar_chegada_emboscada(", "painel.vigiar_espera_emboscada("):
-        assert f not in fonte, f"o ciclo ainda avisa: {f}"
+    for f in ("vigiar_chamariz", "vigiar_alvo_tocaia", "vigiar_chegada_emboscada", "vigiar_espera_emboscada", "card_alvo",
+              "vigiar_troca_tocaia"):
+        assert not hasattr(painel, f) and f"painel.{f}(" not in fonte, f"a ajuda na caçada voltou: {f}"
     # aviso comum é só texto, de fábrica
     c.avisar("teste", titulo=None)
     assert not c.aviso_tecla["falar"] and c.aviso_tecla["silencio"], c.aviso_tecla
@@ -975,6 +722,27 @@ def t_avisos_sonoros(c, mod, painel, **_):
     assert "indo para lá" in falas[-1][0] and "vento a favor" in falas[-1][0], falas[-1][0]
     c.dados["missoes"] = []
     c.emboscada_ativa = None
+
+
+@regra("Sem aviso, o app ainda anota se o bando veio à tocaia (para aprender a zona)")
+def t_anota_resultado(c, mod, painel, **_):
+    # 03/12 (limpeza): os avisos do bando chegando/que não veio saíram; a anotação para aprender a zona fica
+    eu = {"x": Z_COMER["x"] + 9000, "y": Z_COMER["y"], "z": P["z"]}
+    cenario(c, mod, pos=eu, animais=[])
+    c.dados["tocaias_hist"] = []
+    c.emboscada_ativa = {"criada": 301, "zona": Z_COMER, "espera": dict(eu), "especie": ESP, "especie_nome": "Veado"}
+    painel.anotar_resultado_tocaia(c)
+    assert not c.dados["tocaias_hist"], "anotou cedo demais"
+    c.emboscada_ativa["no_ponto_desde"] = time.time() - 700
+    painel.anotar_resultado_tocaia(c)
+    h = c.dados["tocaias_hist"]
+    assert len(h) == 1 and h[0]["veio"] is False, h
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(5, {"x": Z_COMER["x"] + 1000, "y": Z_COMER["y"]}, Z_COMER)]})
+    c.emboscada_ativa = {"criada": 302, "zona": Z_COMER, "espera": dict(eu), "especie": ESP, "especie_nome": "Veado"}
+    painel.anotar_resultado_tocaia(c)
+    assert len(h) == 2 and h[-1]["veio"] is True, h
+    c.emboscada_ativa = None
+    c.dados["tocaias_hist"] = []
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

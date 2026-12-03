@@ -7,7 +7,6 @@ Uso pessoal e offline (PC, Steam). Três partes:
 | `mod/HS3Discovery/` | Mod UE4SS (Lua) que roda dentro do jogo: lê o estado, registra marcações e abates, paga recompensas e executa comandos do app. |
 | `bridge/` | `HS3Companion.exe` (Python, só biblioteca padrão + certifi): lê os arquivos do mod, gera e confere os contratos e serve o app em `http://localhost:8765`. |
 | `bridge/web/` | O app (HTML/CSS/JS, Leaflet para o mapa). |
-| `tools/dev-mod/` | Scripts de desenvolvimento (não vão no pacote): `sondas/` só leem o jogo para descobrir dados, `testes/` conferem uma função, `utilitarios/` rodam tarefas avulsas. Copie para `HS3Discovery\dev\` e rode com `script <arquivo>.lua` em `cmd.txt`. |
 
 O executável é gerado pelo GitHub Actions a cada push na `main` e publicado em **Releases** (`HS3Companion.zip`).
 O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e copia o mod para a pasta do jogo.

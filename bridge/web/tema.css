@@ -215,7 +215,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .btn-mapa { font-size: 10px !important; padding: 3px 8px !important; letter-spacing: .5px; box-shadow: inset 0 1px 0 #fffaf0, 0 2px 0 var(--tinta) !important; }
   .btn-mapa svg { width: 13px; height: 13px; }
   .btn-mapa.alterna span { white-space: nowrap; }
-  .ajuda-cam, .ajuda-mapa, .btn-nevoa { display: none !important; }
+  .ajuda-cam, .ajuda-mapa { display: none !important; }
   .topo-acoes .btn { font-size: 10px !important; padding: 3px 7px !important; }
   .local .conexao { font-size: 11px; }
   .mapa-papel { border-width: 3px; outline-width: 2px; outline-offset: -8px; }
@@ -295,7 +295,6 @@ body.noite .mo-check, body.noite .mo-jan-rodape .ok { color: #fff3dc; }
 body.noite .ficha-alvo.fatal { border-color: #c9b48a; background: rgba(236,220,184,.1); }
 .mk-animal.ferido { box-shadow: 0 0 0 3px #c0392b, 0 0 8px 2px rgba(192,57,43,.7); }
 .card-semana img { width: 100%; max-height: 62vh; object-fit: contain; display: block; margin: 8px 0; border: 2px solid var(--tinta); }
-.mj-card-acoes { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; flex-wrap: wrap; }
 .mj-agora { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 8px 0 14px; }
 .mj-hoje, .mj-prox { border: 2px solid var(--tinta); padding: 10px 12px; background: rgba(163,68,28,.07); }
 .mj-hoje h4, .mj-prox h4 { margin: 0 0 6px; font-family: Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--ferrugem); }
@@ -307,17 +306,11 @@ body.noite .ficha-alvo.fatal { border-color: #c9b48a; background: rgba(236,220,1
 .mj-prox-i small { grid-column: 1; opacity: .8; }
 .mj-prox-i .btn-papel { grid-row: 1 / span 2; grid-column: 2; }
 .mj-plano tr.ok td { opacity: .55; }
-.mj-quali { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
-.mj-quali-i { border: 2px solid var(--tinta); padding: 8px 10px; }
 .mj-quali-i.melhorando { border-color: #4f7a2a; } .mj-quali-i.piorando { border-color: #a3441c; }
-.mj-tend { float: right; font-size: 12px; text-transform: uppercase; font-family: Oswald, sans-serif; }
 .mj-quali-i.melhorando .mj-tend { color: #4f7a2a; } .mj-quali-i.piorando .mj-tend { color: #a3441c; }
-.mj-quali-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-.mj-quali-g small { display: block; font-size: 11px; opacity: .85; }
 .mj-spark { width: 100%; height: 44px; color: var(--ferrugem); }
 .sess.prec { border-top: 1px dashed rgba(58,35,22,.3); margin-top: 6px; padding-top: 6px; }
 body.noite .mj-hoje, body.noite .mj-prox { background: rgba(236,220,184,.06); border-color: #c9b48a; }
-body.noite .mj-quali-i { border-color: #c9b48a; }
 body.noite .mj-quali-i.melhorando .mj-tend { color: #b6df8a; } body.noite .mj-quali-i.piorando .mj-tend { color: #ff9a66; }
 body.noite .mj-spark { color: #e8a070; }
 .mk-animal.ferido { box-shadow: 0 0 0 3px #e53935, 0 0 10px 3px rgba(229,57,53,.75) !important; }
@@ -484,15 +477,8 @@ body.noite .mj-plano details { border-color: rgba(255,255,255,.15); }
 .mj-plano summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .mj-plano summary small, .mj-plano li small { opacity: .75; }
 .mj-plano ul { margin: 6px 0 2px 18px; padding: 0; }
-.mj-trof { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
-.mj-trof-i { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); display: flex; flex-direction: column; }
-body.noite .mj-trof-i { border-color: rgba(255,255,255,.15); }
-.mj-trof-i b small { font-weight: 400; opacity: .7; }
-.mj-trof-i.lend { border: 2px solid #b0841c; }
 .mj-multa { color: #a4421f; }
 
-.mj-selo-censo { display: grid; gap: 4px; margin: 6px 0; }
-.mj-selo-censo div { display: flex; gap: 8px; align-items: baseline; }
 .mj-selo-censo .ok b { color: #3f7a2a; } .mj-selo-censo .nao b { color: #a4421f; }
 body.noite .mj-selo-censo .ok b { color: #9fd07f; } body.noite .mj-selo-censo .nao b { color: #f0a58c; }
 
@@ -534,8 +520,6 @@ body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,
   border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta); cursor: pointer; opacity: .92; }
 .sala-partilhar:hover { background: var(--tinta); color: var(--papel); }
 /* estande, lucro */
-.lt-barra { display: inline-block; width: 70px; height: 7px; border-radius: 4px; background: var(--linha); vertical-align: middle; overflow: hidden; }
-.lt-barra i { display: block; height: 100%; background: var(--musgo); }
 .lt-lucro { position: relative; display: inline-block; min-width: 110px; padding: 1px 6px; z-index: 0; }
 .lt-lucro i { position: absolute; inset: 0 auto 0 0; z-index: -1; border-radius: 3px; background: rgba(79,125,42,.22); }
 .lt-lucro.desce i { background: rgba(163,48,30,.2); }
@@ -551,20 +535,11 @@ body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,
 .col-estado { font: 700 11px var(--cond); text-transform: uppercase; letter-spacing: .6px; }
 .col-i.abatida .col-estado { color: var(--musgo); } .col-med { font-size: 17px; }
 /* dossiês */
-.ds-busca input { width: 100%; max-width: 360px; padding: 6px 10px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel); font: inherit; }
-.ds-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
-.ds-i { text-align: left; display: flex; flex-direction: column; padding: 8px 10px; border: 2px solid var(--tinta); border-radius: var(--r); background: var(--papel-2); color: var(--tinta); cursor: pointer; font: inherit; }
 .ds-i:hover { background: var(--papel-3); } .ds-i.morto { opacity: .6; }
 .ds-i b { font: 700 15px var(--cond); } .ds-i small { color: var(--liquen); }
-.ds-zonas { margin: 4px 0 8px 18px; }
-.ds-gen { display: flex; align-items: flex-end; gap: 3px; height: 60px; padding: 4px; border: 1px solid var(--linha); border-radius: 4px; }
 .ds-gen span { flex: 1; height: 100%; display: flex; align-items: flex-end; } .ds-gen i { width: 100%; background: var(--musgo); border-radius: 2px 2px 0 0; }
 /* maturação */
-.mt-lista { display: grid; gap: 10px; }
-.mt-dia { border: 2px solid var(--tinta); border-radius: var(--r); padding: 8px 12px; background: var(--papel-2); }
-.mt-dia header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--linha); margin-bottom: 6px; }
 .mt-dia header b { font: 700 18px var(--cond); } .mt-esp { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; }
-.mt-esp small { flex-basis: 100%; color: var(--liquen); }
 /* gráfico da população e comparar armas */
 .pg { width: 100%; height: auto; max-width: 680px; display: block; }
 .pg polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
@@ -591,7 +566,6 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 /* 02/12: bloco Compartilhar em Caçadas e botões do card da semana */
 .partilhar-botoes, .cs-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .partilhar-botoes .btn-papel, .cs-botoes .btn-papel { text-decoration: none; }
-.emb-seta { color: #b8402a; font-size: 20px; line-height: 22px; text-align: center; text-shadow: 0 0 3px #fff8; }
 /* 02/12: janela da emboscada em cartão de missão (opção A) */
 .emb-cartao { border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel); padding: 12px 14px; margin-top: 6px; }
 .emb-cartao.em-uso { border-color: #4f7a2a; box-shadow: inset 0 0 0 2px #4f7a2a33; }
@@ -643,15 +617,6 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-missao.urgente { border-color: #9a2a1a; }
 .toc-missao b { font: 700 15px var(--cond); }
 .toc-missao-acoes { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; align-items: center; }
-
-/* 02/12: campanha do Earl (etapas) */
-.camp-etapas { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
-.camp-passo { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linha, #cfc099); opacity: .65; }
-.camp-passo.feita { opacity: 1; border-color: var(--musgo, #657e44); color: var(--musgo, #657e44); }
-.camp-passo.atual { opacity: 1; border-color: var(--blaze, #cb4f0b); color: var(--blaze, #cb4f0b); font-weight: 600; }
-.camp-passo.pulou { opacity: .8; text-decoration: line-through; }
-.camp-notas { font-size: 12px; }
-.toc-conf { margin: 0 0 6px; }
 
 /* 02/12: bicho indo para a zona (lido do jogo) e rota que cruza o caminho dele */
 .toc-indo { margin: 4px 0; font-size: 13px; color: var(--musgo, #657e44); }

@@ -359,10 +359,6 @@ def terreno(nivel, mundo):
     return _terreno[nivel]
 
 
-def _comprimento(pts):
-    return sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
-
-
 def caminhada(nivel, mundo, a, b, extra=None, vento_para=None):
     """Rota a pé de a até b pelo terreno: segue trilhas e estradas do mapa quando estão no caminho (custam ~metade),
     desvia de água, rocha/neve e encosta forte, e do custo `extra`. Devolve {"pontos", "trilha_m"}."""

@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-03c",
+  "titulo": "Limpeza do app: menos telas, menos coisa repetida",
+  "itens": [
+   "Caçadas: de 11 sub-abas para 5. Resumo (agora com os últimos 7 dias), Histórico, Troféus (Sala de troféus, Coleção, Conquistas e Compartilhar), Dinheiro (balanço por sessão e lucro por espécie) e Cães. Saíram Estande, Dossiês e Maturação.",
+   "Manejo: ficou com Censo (gráfico e defeso), Saúde dos bandos, Plano de abate, Zonas cansadas, Nota e fiscal do ano e Relatório anual. Saíram Índice de sustentabilidade, Selo Reserva Modelo, Colorado × Texas, Preços pela população, Troféus da reserva, Monitorados sumidos, Boletins, Qualidade do bando, Efeito do manejo, os 7 dias repetidos e o segundo plano de abate.",
+   "Saiu a Campanha do Earl (rastro, estudo, tocaia e troféu) e a Confiança do Earl que liberava ela. Ficam os contratos, as missões de tocaia e o veterano urgente.",
+   "Saíram: a tocaia que mudava de zona sozinha, o card do alvo da missão no jogo (distância, lado e vento) e a camada Névoa do mapa (o jogo dava uma travadinha ao ler, inclusive sozinha ao entrar na reserva).",
+   "Sem aviso, o app continua anotando se o bando veio à tocaia, para aprender os horários de cada zona.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03b",
   "titulo": "Não abre mais o app do PES no lugar do HS3",
   "itens": [

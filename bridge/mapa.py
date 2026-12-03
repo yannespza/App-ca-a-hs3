@@ -1,30 +1,5 @@
-"""Mapa: névoa em PNG, nomes dos pontos de interesse e silhuetas por grupo."""
+"""Mapa: nomes dos pontos de interesse e silhuetas por grupo."""
 import re
-import struct
-import zlib
-
-# inverte a ordem dos bits de cada byte (o jogo guarda o bit menos significativo primeiro; o PNG usa o mais significativo)
-_INVERTE = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))
-
-
-def nevoa_png(bin_path, lado=2048, cor=(236, 228, 210), alfa=165):
-    """Converte a névoa do jogo (2048x2048 bits, 1 = explorado) num PNG de 1 bit com transparência.
-    Explorado = transparente; não explorado = véu claro (como no mapa do jogo)."""
-    with open(bin_path, "rb") as f:
-        dados = f.read()
-    por_linha = lado // 8
-    dados = dados[: por_linha * lado].ljust(por_linha * lado, b"\0").translate(_INVERTE)
-    bruto = b"".join(b"\0" + dados[i * por_linha:(i + 1) * por_linha] for i in range(lado))
-
-    def bloco(tipo, conteudo):
-        c = tipo + conteudo
-        return struct.pack(">I", len(conteudo)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
-
-    ihdr = struct.pack(">IIBBBBB", lado, lado, 1, 3, 0, 0, 0)       # 1 bit, paleta
-    plte = bytes(cor) + bytes(cor)                                  # 0 = não explorado, 1 = explorado
-    trns = bytes([alfa, 0])
-    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", ihdr) + bloco(b"PLTE", plte) + bloco(b"tRNS", trns)
-            + bloco(b"IDAT", zlib.compress(bruto, 9)) + bloco(b"IEND", b""))
 
 
 # ------------------------------------------------------------------ pontos de interesse

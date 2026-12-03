@@ -156,25 +156,6 @@ def semana(dia, abates, avist):
              "avistados": len({a.get("id") for a in avist if _dia(a) == d})} for d in dias]
 
 
-def monitorados(avist, abates, dia, nome_especie):
-    """Animais bons (potencial ou genética ≥ 70%) que você marcou, não abateu e não vê há 2 dias ou mais."""
-    abatidos = {str(a.get("id")) for a in abates}
-    ult = {}
-    for a in avist:
-        if a.get("id") is not None:
-            ult[str(a["id"])] = a
-    saida = []
-    for id_, a in ult.items():
-        bom = max(a.get("potencial") or 0, a.get("genetica") or 0)
-        d = _dia(a)
-        if id_ in abatidos or bom < 0.7 or d is None or dia - d < 2:
-            continue
-        saida.append({"id": id_, "nome": nome_especie(a.get("especie")), "especie": a.get("especie"),
-                      "sexo": _sexo(a), "bom": round(bom, 2), "dias": dia - d, "pos": a.get("pos")})
-    saida.sort(key=lambda x: (-x["bom"], x["dias"]))
-    return saida[:10]
-
-
 def plano(linhas, nome_grupo=None):
     """Plano de abate da semana por espécie, a partir do censo (binóculo) e dos abates dos últimos 7 dias.
     Cota ~30% dos animais vistos; o perfil (macho, fêmea, descarte) segue o equilíbrio entre os sexos."""
@@ -222,40 +203,6 @@ def zonas_cansadas(abates, zonas, dia, raio_m=300, dist=None):
     return saida
 
 
-def qualidade(avist, abates, dia, nome_especie, semanas=4):
-    """Genética média (binóculo) e peso médio (abates) por espécie, semana a semana (7 dias do jogo cada)."""
-    porEsp = {}
-    for a in avist:
-        d, t = _dia(a), a.get("especie")
-        if d is None or not t or not isinstance(a.get("genetica"), (int, float)):
-            continue
-        k = (dia - d) // JANELA_DIAS
-        if 0 <= k < semanas:
-            e = porEsp.setdefault(t, {"gen": [[] for _ in range(semanas)], "peso": [[] for _ in range(semanas)]})
-            e["gen"][k].append(a["genetica"])
-    for a in abates:
-        d, t = _dia(a), a.get("especie")
-        if d is None or not t or not isinstance(a.get("peso_kg"), (int, float)):
-            continue
-        k = (dia - d) // JANELA_DIAS
-        if 0 <= k < semanas:
-            e = porEsp.setdefault(t, {"gen": [[] for _ in range(semanas)], "peso": [[] for _ in range(semanas)]})
-            e["peso"][k].append(a["peso_kg"])
-    saida = []
-    for t, e in porEsp.items():
-        gen = [round(sum(x) / len(x), 3) if x else None for x in e["gen"]][::-1]      # mais antiga -> atual
-        peso = [round(sum(x) / len(x), 1) if x else None for x in e["peso"]][::-1]
-        if sum(1 for g in gen if g is not None) < 2 and sum(1 for p in peso if p is not None) < 2:
-            continue
-        validos = [g for g in gen if g is not None]
-        tend = None if len(validos) < 2 else ("melhorando" if validos[-1] - validos[0] >= 0.03 else
-                                              "piorando" if validos[0] - validos[-1] >= 0.03 else "estável")
-        saida.append({"tag": t, "nome": nome_especie(t), "genetica": gen, "peso": peso, "tendencia": tend,
-                      "amostras": sum(len(x) for x in e["gen"])})
-    saida.sort(key=lambda x: -x["amostras"])
-    return saida[:6]
-
-
 def o_que_cacar(linhas, plano_, licencas=None):
     """Recomendação do dia: junta o que falta no plano, a demanda de carne e a pressão; tira defeso e licença zerada."""
     pl = {p["tag"]: p for p in plano_}
@@ -293,8 +240,7 @@ def painel(dados, reserva, nome_especie, grupo_de):
     bol = [b for b in dados.get("boletins") or [] if b.get("reserva") and reserva and reserva in b["reserva"]]
     return {"dia": dia, "reserva": reserva, "especies": linhas, "indice": indice(abates, linhas),
             "hoje": boletim(dia, avist, abates, linhas), "boletins": bol[-7:][::-1], "semana": semana(dia, abates, avist),
-            "monitorados": monitorados(avist, abates, dia, nome_especie),
-            "plano": plano(linhas), "qualidade": qualidade(avist, abates, dia, nome_especie),
+            "plano": plano(linhas),
             "totais": {"avistados": len({a.get("id") for a in avist}), "abates": len(abates)}}
 
 

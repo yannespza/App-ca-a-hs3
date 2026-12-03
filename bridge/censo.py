@@ -409,24 +409,3 @@ def fatores(resumo, defesos, dia, predadores):
     return out
 
 
-def selo(resumo, predadores):
-    """Reserva Modelo pelo censo: 4 metas."""
-    if not resumo:
-        return None
-    grandes = [e for e in resumo["especies"] if e.get("grupo") not in predadores and e["total"] >= 8]
-    m = sum(e["machos"] for e in grandes)
-    f = sum(e["femeas"] for e in grandes)
-    n = sum(e["total"] for e in grandes) or 1
-    pot = sum((e["pot_medio"] or 0) * e["total"] for e in grandes) / n
-    caca = sum(e["total"] for e in resumo["especies"] if e.get("grupo") not in predadores)
-    npred = sum(e["total"] for e in resumo["especies"] if e.get("grupo") in predadores)
-    razao = m / f if f else 9
-    metas = [
-        {"nome": "1 macho para cada 2 fêmeas (0,35 a 0,70)", "ok": 0.35 <= razao <= 0.70, "valor": round(razao, 2)},
-        {"nome": "Potencial médio de 50% ou mais", "ok": pot >= 0.50, "valor": round(pot, 3)},
-        {"nome": "Nenhuma espécie em queda", "ok": not any(a.get("tipo") == "queda" for a in resumo.get("alertas") or []),
-         "valor": sum(1 for a in resumo.get("alertas") or [] if a.get("tipo") == "queda")},
-        {"nome": "Até 12 predadores para cada 100 animais de caça", "ok": caca > 0 and npred / caca <= 0.12,
-         "valor": round(npred / caca * 100, 1) if caca else None},
-    ]
-    return {"metas": metas, "ok": all(x["ok"] for x in metas)}
