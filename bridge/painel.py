@@ -1174,8 +1174,9 @@ def aprender_bando_zonas(c, vivos):
     """03/12 (sondas no jogo): cada bando tem 7 zonas fixas no mapa (comida, bebida, descanso), e o bicho só anda
     entre as zonas DO BANDO DELE. O jogo não diz o bando de um bicho ao vivo, mas o censo do save diz o bando (índice)
     e as zonas trazem o bando do mapa (`bando_jogo`). Quando o bicho está parado e calmo dentro de uma zona da
-    espécie (até 100 m) e todas as zonas ali são do mesmo bando do mapa, conta um voto: bando do censo → bando do mapa.
-    Um voto por bicho a cada 60 s; fica guardado (as zonas não mudam)."""
+    espécie (até 100 m), ou andando com o trecho terminando dentro de uma zona (até 40 m), e todas as zonas ali são do
+    mesmo bando do mapa, conta um voto: bando do censo → bando do mapa. Vale zona descoberta ou não (o mapa do jogo
+    traz todas). Um voto por bicho a cada 60 s; fica guardado (as zonas não mudam)."""
     nv = c.nivel()
     if not nv or not c.pop_aqui():
         return
@@ -1186,7 +1187,7 @@ def aprender_bando_zonas(c, vivos):
     for k in [k for k in tabela if "|" not in k]:
         tabela.pop(k, None)                        # 03/12: chave antiga (só o índice) misturava espécies
     for a in vivos:
-        if a.get("id") is None or not isinstance(a.get("x"), (int, float)) or a.get("alerta") or "dx" in a:
+        if a.get("id") is None or not isinstance(a.get("x"), (int, float)) or a.get("alerta"):
             continue
         if "comp" not in a or agora - ult.get(str(a["id"]), 0) < 60:
             continue
@@ -1195,8 +1196,14 @@ def aprender_bando_zonas(c, vivos):
             continue
         if zs is None:
             zs = c.zonas()
+        # parado: a zona onde ele está; andando (03/12): a zona onde termina o trecho que ele anda (o último trecho
+        # da viagem acaba dentro da zona de destino, que é do bando dele)
+        if isinstance(a.get("dx"), (int, float)):
+            ponto, raio = {"x": a["dx"], "y": a["dy"]}, 40
+        else:
+            ponto, raio = a, 100
         perto = [z for z in zs if _mesma(z.get("especie"), a.get("especie")) and z.get("bando_jogo") is not None
-                 and _dist(a, z) <= 100]
+                 and _dist(ponto, z) <= raio]
         grupos = {str(z["bando_jogo"]) for z in perto}
         if len(grupos) != 1:
             continue
