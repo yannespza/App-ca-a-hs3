@@ -43,6 +43,8 @@ O save do jogo fica em:
    C:\Users\<seu usuário>\AppData\Local\HS3
 O app NÃO mexe no save. Tudo o que ele faz no jogo (dinheiro de contratos, mochila,
 licenças) é feito pelo próprio jogo enquanto ele está aberto.
+A cada gravação do jogo o app guarda uma cópia do save em HS3Companion\copias_do_save:
+ficam as 6 mais novas e uma por dia dos últimos 7 dias.
 
 
 COMO USAR
@@ -79,12 +81,19 @@ O que tem em cada aba:
     olho até a zona): a rota desvia de encosta forte e paredão, e ponto com árvore ou
     morro tapando a zona não é escolhido. Só lê o jogo, não muda nada (Ajustes › "Medir
     no jogo o relevo e a visão…").
-  · Missões de tocaia do Earl: quando o jogo mostra (até 750 m) um animal que vale o
-    serviço, o Earl oferece sozinho uma missão para aquele animal (veterano de genética
-    alta, o pior macho do bando, ou predador), com o ponto da tocaia já marcado. O app lê
-    o alvo no censo do save antes (sexo, idade, potencial, manejo, defeso, licença). Só
-    vale aquele animal; o ponto da tocaia é sugestão (atire de onde for melhor). Ao aceitar, a tocaia entra
-    em uso. Dá para desligar em Ajustes.
+  · Missões de tocaia do Earl: só saem quando o jogo mostra (até 750 m) um animal que vale
+    o serviço INDO para uma zona (veterano de genética alta, o pior macho do bando, ou
+    predador). A missão é para a zona para onde ele vai, com o ponto da tocaia marcado, e
+    só sai se der tempo de você chegar antes dele (a oferta mostra quanto falta para ele e
+    para você). Cada bando tem 7 zonas fixas e o bicho só anda entre as zonas do bando
+    dele: o app aprende de que bando é cada animal (censo do save + bicho parado dentro da
+    zona) e assim não confunde com a zona de outro bando no meio do caminho.
+    A oferta acompanha o bicho a cada 15 s: se ele muda de zona, ela muda junto; se ele
+    para de ir, se assusta ou some da leitura, ela sai da lista e entra outra (até 3 ao
+    mesmo tempo). O app lê o alvo no censo do save antes (sexo, idade, potencial, manejo,
+    defeso, licença). Só vale aquele animal; o ponto da tocaia é sugestão (atire de onde
+    for melhor). Aceita, vale 45 minutos; desistir não tem multa. Dá para desligar em
+    Ajustes.
   · Missão URGENTE do veterano: quando um animal de potencial troféu (85%+) já é
     veterano no censo do save, ele pode morrer de velhice. O Earl manda uma missão
     urgente (é a única oferta falada): abater aquele animal e empalhar (taxidermia).
@@ -92,7 +101,7 @@ O que tem em cada aba:
     indo, e ao aceitar o app faz um resumo falado da zona. Se ele morrer de
     velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia. Sai
     mesmo em defeso (exceção de troféu) e esse abate não leva multa do fiscal.
-- Mochila, em três passos: 1) o que você vai caçar (espécies e contratos); 2) o que
+- Mochila (lida sozinha do jogo ao entrar na reserva e ao abrir a aba), em três passos: 1) o que você vai caçar (espécies e contratos); 2) o que
   serve, uma aba por espécie: balística, armas, munição, acessórios, chamadores,
   chamarizes, iscas e a licença (com botão de compra quando acaba), mais Comparar armas;
   3) a sua mochila no jogo (1 e 2 armas, 3 a 8 equipamentos) com "Montar mochila sugerida".
@@ -105,7 +114,9 @@ O que tem em cada aba:
   (Sala de troféus com as fotos do F9, coleção, conquistas e o bloco Compartilhar:
   card da semana, último troféu, álbum), Dinheiro (balanço por sessão e lucro por
   espécie) e Cães. No celular, Compartilhar abre a lista do Android (WhatsApp...).
-- Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento) e o chat
+- Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento; no máximo 4
+  na mesa contando os aceitos, a maioria das espécies que você marcou no passo 1 da
+  Mochila; um novo só quando você conclui ou recusa um) e o chat
   do Earl: pergunte em português normal ("que horas o puma vai na zona de bebida?",
   "qual o melhor calibre pra cervo?", "de onde vem o vento?") e ele responde com zona,
   horário de costume, vento, arma e tocaia. Onde os bichos estão agora ele não conta:

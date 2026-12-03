@@ -1148,7 +1148,7 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
         desc = f"Abata o {nome_esp.lower()} {sexo} {idade}. O ponto da tocaia é a sugestão do Earl."
     m = _base(random.choice(TITULOS_TOCAIA[tipo]), fala, desc, 1, round(cred / 10) * 10)
     # 02/12 (usuário): o ponto da tocaia é SUGESTÃO, não obrigação. Vale abater o animal de qualquer lugar.
-    m.update({"tipo": "combo", "cond": {"alvo_id": animal["id"]}, "tocaia_earl": tipo, "prazo_dia": dia + 1,
+    m.update({"tipo": "combo", "cond": {"alvo_id": animal["id"]}, "tocaia_earl": tipo, "prazo_min": 45,
               "vendedor": "NPC.Vendor.SportsShooter" if tipo == "trofeu" else "NPC.Vendor.Ranger",
               "tocaia": {"especie": animal["especie"], "zona": {"x": z["x"], "y": z["y"]}},
               "alvo": {"id": animal["id"], "especie": animal["especie"], "sexo": sexo, "idade": idade, "potencial": pot,

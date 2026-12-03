@@ -52,15 +52,13 @@ import rotas
 import censo
 import relatos
 import compat
+from tocaia_earl import TocaiaEarl
+from censo_app import CensoManejo, CENSO_SUJO
+from cards_jogo import CardsJogo
 
 
 # ------------------------------------------------------------------ caminhos
-if getattr(sys, "frozen", False):
-    BASE_DIR = os.path.dirname(sys.executable)
-    WEB_DIR = os.path.join(sys._MEIPASS, "web")  # type: ignore[attr-defined]
-else:
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    WEB_DIR = os.path.join(BASE_DIR, "web")
+from caminhos import BASE_DIR, WEB_DIR
 
 if getattr(sys, "frozen", False) and (sys.stdout is None or sys.stderr is None):
     try:   # registro grande: guarda só o fim
@@ -109,21 +107,20 @@ def usar_carreira(pasta):
     Companion.PASTA_TROFEUS = os.path.join(pasta, "trofeus")
 
 
-CENSO_SUJO = [False]
 
 CONFIG_PADRAO = {
     "pasta_mod": "",          # achada sozinha (ou escolhida na tela Instalação do app)
     "porta": 8765,
     "abrir_navegador": True,
     "missoes_ativas": 4,
-    "ofertas": 8,
+    "ofertas": 4,             # 03/12 (usuário): no máximo 4 na mesa do Earl (ofertas + contratos aceitos)
     "voltar_ao_ultimo_local": True,
     "contratos_no_jogo": True,
     "limite_diario_creditos": 20000,
     "github_token": "",
     "celular": True,          # aceita o celular na mesma rede Wi-Fi (com PIN)
     "pin": "",                # criado sozinho na primeira vez
-    "versao_config": 3,
+    "versao_config": 4,
     "card_no_jogo": True,     # ficha do app no lugar do card "Animal avistado" (ligada de fábrica desde 30/11)
     "cards_situacao": True,   # cards do app no lugar dos avisos de som dos animais e de indício descoberto (01/12)
     # 02/12 (ideia 90): cada tipo de card liga e desliga; desligado, o aviso normal do jogo aparece
@@ -140,97 +137,8 @@ CONFIG_PADRAO = {
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
-# ------------------------------------------------------------------ catálogo
-GRUPOS = [
-    # (chave, nome em português, palavras que identificam no tag/classe)
-    ("pato", "Pato / marreca", ["duck", "mallard", "pintail", "bufflehead", "teal", "wigeon", "canvasback"]),
-    ("ganso", "Ganso", ["goose"]),
-    ("peru", "Peru-selvagem", ["turkey"]),
-    ("faisao", "Faisão / perdiz", ["pheasant", "chukar", "partridge", "grouse", "woodcock"]),
-    ("codorna", "Codorna", ["quail"]),
-    ("pomba", "Pomba", ["dove", "pigeon"]),
-    ("antilope", "Antílope", ["antelope", "nilgai", "oryx"]),
-    ("felino", "Felino", ["feline", "bobcat", "cougar", "puma", "lion", "lynx"]),
-    ("roedor", "Cão-da-pradaria", ["prairiedog"]),
-    ("cervo", "Veado", ["deer", "cervidae"]),
-    ("alce", "Uapiti / Alce", ["elk", "moose", "wapiti"]),
-    ("antilocapra", "Antilocapra", ["pronghorn"]),
-    ("porco", "Javali / queixada", ["hog", "boar", "pig", "suidae", "javelina", "peccary"]),
-    ("coiote", "Coiote", ["coyote", "raccoondog"]),
-    ("lobo", "Lobo", ["wolf"]),
-    ("raposa", "Raposa", ["fox", "marten"]),
-    ("coelho", "Coelho / lebre", ["rabbit", "hare", "jackrabbit", "cottontail"]),
-    ("urso", "Urso", ["bear"]),
-    ("carneiro", "Carneiro / cabra", ["sheep", "bighorn", "goat", "ram", "aoudad", "mouflon"]),
-    ("bisao", "Bisão", ["bison", "buffalo"]),
-]
-
-def grupo_de(texto):
-    t = (texto or "").lower().replace("_", "")
-    for chave, nome, palavras in GRUPOS:
-        if any(p in t for p in palavras):
-            return chave, nome
-    return "outro", "Outro animal"
-
-
-# Nomes em português do Brasil, iguais aos do próprio jogo (diário de campo). O app usa primeiro os
-# títulos lidos do jogo (TITULOS_JOGO); esta tabela só vale enquanto os dados do jogo não foram lidos.
-NOMES_PT = {
-    "Antelope.Nilgai": "Nilgai", "Antelope.ScimitarOryx": "Órix-de-cimitarra", "Bear.Black": "Urso-negro",
-    "Bear.Brown": "Urso-pardo", "Bird.Chukar": "Perdiz-chukar", "Bird.Dove.Mourning": "Pomba-chorona",
-    "Bird.Duck.Black": "Pato-preto-americano", "Bird.Duck.Bufflehead": "Marreca-de-cabeça-bufa",
-    "Bird.Duck.NorthernPintail": "Marreca-de-rabo-pintado-do-norte", "Bird.Duck.Mallard": "Pato-real",
-    "Bird.Duck.Tufted": "Marreca-de-topete", "Bird.Goose.Canada": "Ganso-canadense-gigante",
-    "Bird.Goose.Graylag": "Ganso-patola-cinzento", "Bird.Grouse.Black": "Galo-lira-preto",
-    "Bird.MontezumaQuail": "Codorna-de-Montezuma", "Bird.Partridge.Gray": "Perdiz-cinzenta", "Bird.Pheasant": "Faisão-comum",
-    "Bird.Quail": "Codorna-escamada", "Bird.Teal.GreenWinged": "Marreca-de-asa-verde",
-    "Bird.Turkey.RioGrande": "Peru-selvagem do Rio Grande", "Bird.Woodcock": "Galinhola-eurasiana",
-    "Bison.American": "Bisão das planícies", "Bison": "Bisão-europeu", "Boar": "Javali da Europa Central",
-    "Canine.Coyote": "Coiote das planícies do Texas", "Deer.DesertMule": "Veado-mula do deserto",
-    "Deer.MountainMule": "Veado-mula das Montanhas Rochosas", "Deer.Red": "Veado-vermelho", "Deer.Roe": "Corça-ocidental",
-    "Deer.WhiteTail": "Veado-de-cauda-branca", "Elk": "Uapiti das Montanhas Rochosas",
-    "Feline.Bobcat": "Lince-pardo", "Feline.Cougar": "Puma", "Feline.Lynx": "Lince-do-norte", "Fox.Red": "Raposa-vermelha",
-    "Hare.Brown": "Lebre-comum", "Hare.JackRabbit": "Lebre-de-cauda-preta", "Marten": "Marta-do-pinheiro europeia",
-    "Moose": "Alce", "Peccary.Collared": "Queixada-de-coleira", "Pig.Feral": "Javali selvagem",
-    "PrairieDog.BlackTail": "Cão-da-pradaria-de-cauda-preta", "Pronghorn.American": "Antilocapra-americano",
-    "Rabbit.CottonTail": "Coelho-de-cauda-de-algodão", "RaccoonDog": "Cão-guaxinim-comum",
-    "Sheep.Aoudad": "Aoudad", "Sheep.Bighorn": "Carneiro-selvagem", "Sheep.Mouflon": "Muflão", "Wolf.Gray": "Lobo-cinzento",
-}
-TITULOS_JOGO = {}   # "Animals.Types.Deer.WhiteTail.Texas" -> "Veado-de-cauda-branca" (do diário do jogo, jogo_dados.json)
-
-
-def nome_especie(tag):
-    """Nome em português da espécie a partir da tag do jogo (Animals.Types.Deer.WhiteTail.Texas -> Veado-de-cauda-branca)."""
-    if not tag:
-        return None
-    if tag in TITULOS_JOGO:
-        return TITULOS_JOGO[tag]
-    pref = [t for t in TITULOS_JOGO if t.startswith(tag + ".") or tag.startswith(t + ".")]
-    if pref:
-        return TITULOS_JOGO[sorted(pref, key=len)[0]]
-    resto = tag.replace("Animals.Types.", "")
-    for chave in sorted(NOMES_PT, key=len, reverse=True):
-        if resto == chave or resto.startswith(chave + "."):
-            return NOMES_PT[chave]
-
-    def espacar(t):
-        out = ""
-        for i, c in enumerate(t):
-            if i and c.isupper() and not t[i - 1].isupper():
-                out += " "
-            out += c
-        return out
-
-    partes = [p for p in tag.split(".")[2:] if p.lower() not in ("texas", "colorado", "a", "b")] or tag.split(".")[-1:]
-    if len(partes) == 2:
-        if partes[0].lower() in partes[1].lower():
-            return espacar(partes[1])
-        return f"{espacar(partes[1])} {espacar(partes[0])}"
-    return espacar(partes[-1])
-
-
-SEXO = {0: "Macho", 1: "Fêmea", 2: "Indefinido"}
-NOME_ZONA_TIPO = {"Drinking": "bebida", "Eating": "alimentação", "Sleeping": "descanso", "Roaming": "circulação"}
+from especies import (grupo_de, TITULOS_JOGO, nome_especie, SEXO, NOME_ZONA_TIPO,
+                      distancia_m, direcao, nome_grupo, ARMA_TIPOS, arma_tipo_de, dentro)
 AGENTES = (("NPC.Vendor.SportsShooter", "Atirador esportivo"), ("NPC.Vendor.Ranger", "Guarda-florestal"),
            ("NPC.Vendor.Butcher", "Açougueiro"), ("NPC.Vendor.DogHandler", "Adestrador de cães"))
 ACOES = {0: "Descartado", 1: "Vendido (danificado)", 2: "Vendido", 3: "Taxidermia"}
@@ -284,8 +192,8 @@ def carregar_config():
     # guarda tudo o que foi salvo (ficha no jogo, fiscal, relatos, carreira...), menos opções que não existem mais.
     # (Antes só ficavam as chaves acima e as outras se perdiam ao abrir o app — corrigido em 30/11.)
     cfg.update({k: v for k, v in salvo.items() if k not in CONFIG_OBSOLETAS and "ollama" not in k.lower()})
-    if salvo.get("versao_config", 1) < 3:
-        # versões antigas gravaram 3 ofertas / 3 ativos: passa para os limites novos
+    if salvo.get("versao_config", 1) < 4:
+        # versões antigas gravaram outros limites: passa para os limites novos (03/12: 4 contratos do Earl)
         cfg["missoes_ativas"], cfg["ofertas"] = CONFIG_PADRAO["missoes_ativas"], CONFIG_PADRAO["ofertas"]
         cfg["versao_config"] = CONFIG_PADRAO["versao_config"]
     if not os.path.isfile(os.path.join(cfg.get("pasta_mod") or "", "Scripts", "main.lua")):
@@ -342,40 +250,6 @@ button{font-size:17px;font-weight:700;padding:12px;border:0;border-radius:10px;b
 __ERRO__<input name="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus><button>Entrar</button></form></body></html>"""
 
 
-# ------------------------------------------------------------------ geometria
-def distancia_m(a, b):
-    if not a or not b:
-        return None
-    dx, dy, dz = a["x"] - b["x"], a["y"] - b["y"], a.get("z", 0) - b.get("z", 0)
-    return math.sqrt(dx * dx + dy * dy + dz * dz) / 100.0
-
-
-def direcao(jogador, alvo, yaw):
-    """Ângulo relativo (graus) do alvo em relação para onde o jogador olha. 0 = frente, 90 = direita."""
-    if not jogador or not alvo or yaw is None:
-        return None
-    ang = math.degrees(math.atan2(alvo["y"] - jogador["y"], alvo["x"] - jogador["x"]))
-    rel = (ang - yaw + 540) % 360 - 180
-    return rel
-
-
-# ------------------------------------------------------------------ missões
-
-
-def nome_grupo(chave):
-    return dict((g[0], g[1]) for g in GRUPOS).get(chave, chave)
-
-
-ARMA_TIPOS = {}   # "ID_Browning_XBolt_EV" -> "rifle" | "espingarda" | "arco" | "curta_arma" (preenchido com jogo_dados.json)
-
-
-def arma_tipo_de(arma):
-    return ARMA_TIPOS.get((arma or "").split(":")[-1])
-
-
-def dentro(pos, local, raio_m=60):
-    d = distancia_m(pos, local)
-    return d is not None and d <= raio_m
 
 
 def avaliar_missoes(dados, evento, reserva=None):
@@ -631,7 +505,7 @@ def morte_natural(ab):
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion:
+class Companion(TocaiaEarl, CensoManejo, CardsJogo):
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = threading.Lock()
@@ -1674,7 +1548,15 @@ class Companion:
     def manter_ofertas(self):
         if self.gerando or not self.reserva() or not self.em_reserva():
             return
-        faltam = self.cfg["ofertas"] - len(self.por_status("oferta"))
+        # 03/12 (usuário): no máximo 4 contratos comuns do Earl (oferta + aceito); um novo só depois de concluir ou
+        # recusar. Tocaia e missão urgente seguem o bicho e não entram na conta.
+        comuns = [m for m in self.por_status("oferta", "ativa") if not m.get("tocaia_earl") and not m.get("urgente")]
+        faltam = min(self.cfg["ofertas"], 4) - len(comuns)
+        if faltam < 0:                     # mesa antiga com mais de 4: sobram as mais antigas
+            for m in sorted([m for m in comuns if m["status"] == "oferta"], key=lambda m: -(m.get("criada") or 0))[:-faltam]:
+                m["status"], m["motivo_fim"] = "retirada", "mesa do Earl com no máximo 4 contratos"
+                self.salvar_pendente = True
+            return
         if faltam <= 0:
             return
         self.gerando = True
@@ -1732,7 +1614,12 @@ class Companion:
             with self.lock:
                 if self.reserva() != reserva:
                     return  # trocou de reserva no meio: gera de novo na próxima volta
-                novas = missoes.gerar(self.dados, self.pois(), nome_grupo, grupos, cap, n)
+                # 03/12 (usuário): prefere as espécies escolhidas no passo 1 da Mochila (~70% das ofertas)
+                pref = [g for g in dict.fromkeys(grupo_de(t)[0] for t in self.dados.get("mo_especies") or []) if g in grupos]
+                n_pref = min(n, math.ceil(n * 0.7)) if pref else 0
+                novas = (missoes.gerar(self.dados, self.pois(), nome_grupo, pref, cap, n_pref) if n_pref else []) \
+                    + (missoes.gerar(self.dados, self.pois(), nome_grupo, grupos, cap, n - n_pref) if n - n_pref > 0 else [])
+                novas = list({m["titulo"]: m for m in novas}.values())
                 # do painel Manejo: plano de abate da semana e rodízio de área viram contrato de vez em quando
                 try:
                     ativos = {m["titulo"] for m in self.dados["missoes"] if m.get("status") in ("oferta", "ativa")}
@@ -1822,394 +1709,6 @@ class Companion:
             if perto:
                 ab["zona_tipo"] = min(perto, key=lambda z: distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}))["tipo"]
 
-    def usar_tocaia(self, tag, ze=None, missao=None):
-        """Põe um plano de tocaia em uso (janela da Tocaia ou missão de tocaia do Earl)."""
-        pl = painel.emboscada(self, tag, zona_escolhida=ze)
-        if not pl.get("ok"):
-            return pl
-        self.emboscada_ativa = {"criada": time.time(), "nivel": self.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
-                                "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
-                                "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
-                                "rota": pl["rota"], "origem": pl["origem"], "vento_para": pl["vento_para"],
-                                "metros": pl["metros"], "passos": pl["passos"], "calc_em": time.time(), "vem_de": pl.get("vem_de"),
-                                "missao": missao}
-        self.dados["emboscada"] = self.emboscada_ativa     # guardada: o plano continua depois de atualizar o app
-        self.salvar_pendente = True
-        self._emb_jogo_em = 0
-        return pl
-
-    # ------------------------------------------------------------ 02/12: missões de tocaia do Earl (opção 2)
-    def oferecer_tocaia_earl(self):
-        """O Earl oferece sozinho uma missão de tocaia quando o jogo mostra (até 750 m) um animal que vale o serviço.
-        Lê o alvo antes (censo do save: sexo, idade, potencial; manejo; defeso; licença) e monta o local pelo
-        planejador da tocaia, com todas as regras. Uma por vez por reserva; nova no mínimo 10 min depois."""
-        d, agora = self.dados, time.time()
-        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
-            return
-        if agora - getattr(self, "_toc_earl_olhou", 0) < 45:
-            return
-        self._toc_earl_olhou = agora
-        r = self.reserva()
-        abatidos = {str(a.get("id")) for a in (d.get("abates") or [])[-400:]}
-        abertas = []
-        for m in d["missoes"]:
-            if not m.get("tocaia_earl") or m.get("urgente") or m["status"] not in ("oferta", "ativa"):
-                continue
-            alvo = str((m.get("cond") or {}).get("alvo_id"))
-            vencida = m["status"] == "oferta" and agora - m.get("criada", agora) > 1200
-            if alvo in abatidos or vencida or self.dia_jogo_passou(m):
-                m["status"], m["expirou"] = "abandonada", True
-                if alvo in abatidos:
-                    m["motivo_fim"] = "o alvo foi abatido por outro motivo antes da missão"
-                self.salvar_pendente = True
-                continue
-            if m.get("reserva") == r:
-                abertas.append(m)
-        if abertas or agora - d.get("tocaia_earl_ultima", 0) < 600:
-            return
-        pop = self.pop_aqui()
-        pos = (self.estado or {}).get("pos")
-        if not pop or not isinstance(pos, dict):
-            return
-        try:
-            vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-        except Exception:
-            return
-        maiores = populacao._maiores(pop)
-        defeso = (d.get("defeso") or {}).get(self.nivel())
-        reservados = self._alvos_reservados()
-        cands = []
-        for a in vivos:
-            if not isinstance(a.get("x"), (int, float)) or str(a.get("id")) in abatidos or str(a.get("id")) in reservados:
-                continue
-            if (distancia_m(pos, {"x": a["x"], "y": a["y"], "z": pos.get("z", 0)}) or 1e9) > 750:
-                continue
-            esp = a.get("especie") or ""
-            info = pop["animais"].get(int(a["id"])) if str(a.get("id")).isdigit() else None
-            if not info or info["especie"] != esp:
-                continue                                   # sem o alvo no censo, não há missão (lê o alvo antes)
-            chave, _ = grupo_de(esp)
-            if chave in missoes.PEQUENOS:
-                continue
-            fx = populacao.faixa(info["idade_dias"], maiores.get(esp))
-            if fx == "jovem":
-                continue
-            et = populacao.etiqueta(pop, a["id"], None, esp)
-            if (et or {}).get("papel") == "proteger":
-                continue                                   # o melhor macho do bando fica (fiscal do manejo)
-            sexo_nome = "macho" if info["sexo"] == 0 else "fêmea"
-            if censo.infracao(pop, {"sexo": info["sexo"], "sexo_nome": sexo_nome, "especie": esp}, et):
-                continue
-            if censo.defeso_ativo(defeso, esp, d.get("dia_jogo", 0)):
-                continue
-            lic = painel.licenca_ficha(self, esp) or {}
-            sem_lic = lic and not lic.get("ilimitada") and (not lic.get("tem") or lic.get("restam") == 0)
-            if sem_lic and not lic.get("comprar_aqui"):
-                continue                                   # sem licença e sem como comprar aqui
-            pot = info.get("potencial") or 0
-            if chave in missoes.PREDADORES:
-                tipo, nota = "predador", 2.0 + pot
-            elif info["sexo"] == 0 and fx == "velho" and pot >= 0.7:
-                tipo, nota = "trofeu", 3.0 + pot + (info.get("chifre") or 0) * 0.5
-            elif (et or {}).get("papel") == "abater":
-                tipo, nota = "descarte", 2.0
-            else:
-                continue
-            cands.append((nota, a, info, tipo, chave, fx))
-        if not cands:
-            return
-        cands.sort(key=lambda t: -t[0])
-        for nota, a, info, tipo, chave, fx in cands[:3]:
-            esp = a["especie"]
-            zs = [z for z in self.zonas() if z.get("especie") == esp]
-            if not zs:
-                continue
-            # 02/12 (usuário): o jogo diz para onde o bicho anda (trechos até a zona). A missão só sai com ele INDO
-            # para uma zona, a 150 m ou mais dela; o aviso diz a distância. Sem a leitura do jogo (mod antigo), o rumo.
-            z, dzz = None, None
-            if painel.tem_leitura_destino(self, a["id"]):
-                zi = painel.indo_para(self, a["id"], esp)
-                if zi is not None:
-                    dzz = math.hypot(zi["x"] - a["x"], zi["y"] - a["y"]) / 100
-                    if 150 <= dzz <= 900:
-                        z = zi
-            else:
-                indo = []
-                for zz in zs:
-                    d_ = math.hypot(zz["x"] - a["x"], zz["y"] - a["y"]) / 100
-                    mv = painel._movimento(self, a["id"], zz)
-                    if 200 <= d_ <= 900 and mv and mv[1] >= 0.3:
-                        indo.append((d_ / mv[1], zz, d_))
-                if indo:
-                    _, z, dzz = min(indo, key=lambda t: t[0])
-            if z is None:
-                continue                                   # não está indo para nenhuma zona: sem missão
-            pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
-            if pl.get("ok") and pl.get("medindo"):
-                self._toc_earl_olhou = agora - 30          # o mod está medindo relevo/visão: tenta de novo em ~15 s
-                return
-            if not pl.get("ok") or (pl["espera"].get("visao") or {}).get("nota", 0) < 0.55:
-                continue                                   # regra da tocaia: só ponto com boa visão
-            if pl.get("cruza"):
-                continue                                   # 02/12: a rota cruzaria o caminho de um bicho: espantaria
-            m = missoes.tocaia_earl(tipo, info, a, pl, nome_especie(esp) or esp, chave, fx,
-                                    populacao.classe(info["idade_dias"], esp, maiores.get(esp)), self.dados.get("dia_jogo", 0))
-            m["reserva"] = r
-            zn = (pl.get("zona") or {}).get("tipo_nome") or NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
-            m["indo"] = {"dist": round(dzz), "zona": zn.lower()}
-            al_ = m.get("alvo") or {}
-            quem = " ".join(x for x in ((nome_especie(esp) or esp).lower(), al_.get("sexo"), al_.get("idade")) if x)
-            m["aviso"] = (f"O Earl tem uma tocaia: {quem} a {round(dzz)} m da zona de "
-                          f"{zn.lower()} e indo para ela. Veja o plano antes de aceitar.")
-            d["missoes"].append(m)
-            d["tocaia_earl_ultima"] = agora
-            self.salvar_pendente = True
-            # 02/12 (usuário): oferta de tocaia comum sem voz nem som; ele lê o plano e decide
-            self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha", falar=False)
-            return
-
-    def corrigir_missoes_tocaia(self):
-        """02/12: missão de tocaia que não contou porque o ponto mudou na hora do tiro (regra antiga do "tiro do
-        ponto de espera", tirada a pedido do usuário). Se o alvo foi abatido depois de aceitar, a missão conta e paga."""
-        if getattr(self, "_toc_corrigidas", False):
-            return
-        self._toc_corrigidas = True
-        for m in self.dados.get("missoes") or []:      # 02/12: círculo da tocaia maior (40 → 100 m)
-            loc = m.get("local") or {}
-            if m.get("status") in ("oferta", "ativa") and loc.get("nome") == "Ponto sugerido da tocaia" and loc.get("raio_m", 0) < missoes.RAIO_TOCAIA_M:
-                loc["raio_m"] = missoes.RAIO_TOCAIA_M
-                self.salvar_pendente = True
-        abates = {str(a.get("id")): a for a in self.dados.get("abates") or []}
-        for m in self.dados.get("missoes") or []:
-            if not m.get("tocaia_earl") or m.get("status") != "abandonada" or "fora do ponto" not in str(m.get("motivo_fim") or ""):
-                continue
-            ab = abates.get(str((m.get("cond") or {}).get("alvo_id")))
-            if ab and (ab.get("ts") or 0) >= (m.get("aceita_em") or 1e18):
-                m["status"], m["progresso"], m["concluida_em"] = "concluida", m.get("meta", 1), time.time()
-                m["contados"] = [f"abate_confirmado:{ab.get('id')}"]
-                m.pop("expirou", None)
-                m["corrigida"] = "o ponto da tocaia mudou na hora do tiro"
-                (m.get("cond") or {}).pop("de_onde", None)
-                self.salvar_pendente = True
-                print("missão de tocaia corrigida:", m.get("titulo"))
-
-    # ------------------------------------------------------------ 02/12: missão URGENTE do veterano (taxidermia)
-    def _onde_esta(self, pop, info, abatidos):
-        """Onde procurar o animal: (pos, texto). Ao vivo (até 750 m) > último lugar visto pelo app > último lugar
-        onde o bando dele foi visto > avistamento no binóculo. None se ninguém sabe."""
-        id_ = str(info["id"])
-        try:
-            vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-        except Exception:
-            vivos = []
-        a = next((x for x in vivos if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float))), None)
-        if a:
-            return {"x": a["x"], "y": a["y"]}, "onde ele está agora", True
-        dia = self.dados.get("dia_jogo", 0)
-        uv = (self.dados.get("ultimo_visto") or {}).get(self.nivel()) or {}
-        if id_ in uv:
-            x, y, d0 = uv[id_]
-            return {"x": x, "y": y}, ("onde ele foi visto hoje" if d0 == dia else f"onde ele foi visto no dia {d0}"), False
-        avs = [x for x in self.dados.get("avistamentos") or [] if str(x.get("id")) == id_ and isinstance(x.get("pos"), dict)
-               and x.get("reserva") == self.nivel()]
-        if avs:
-            u = avs[-1]
-            return u["pos"], f"onde você marcou ele no dia {u.get('dia')}", False
-        membros = [str(b["id"]) for b in (populacao.bando_de(pop, info["id"], info["especie"]) or []) if b["id"] != info["id"]]
-        vistos = [(uv[k][2], uv[k]) for k in membros if k in uv]
-        if vistos:
-            d0, (x, y, _) = max(vistos, key=lambda t: t[0])
-            return {"x": x, "y": y}, f"onde o bando dele foi visto no dia {d0}", False
-        return None, None, False
-
-    def missao_veterano_urgente(self):
-        """Troféu (potencial ≥ 85%, regra de 02/12 21h48) que já é veterano no censo do save: o Earl manda
-        uma missão urgente para abater e empalhar, onde quer que ele esteja. Uma por vez por reserva. Acompanha:
-        vence se ele morrer de velhice (some do censo) e marca a tocaia quando ele aparece perto de você."""
-        d, agora = self.dados, time.time()
-        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
-            return
-        if agora - getattr(self, "_vet_olhou", 0) < 60:
-            return
-        self._vet_olhou = agora
-        pop, r = self.pop_aqui(), self.reserva()
-        if not pop:
-            return
-        abatidos = {str(a.get("id")) for a in d.get("abates") or []}
-        aberta = None
-        for m in d["missoes"]:
-            if not m.get("urgente") or m.get("reserva") != r or m["status"] not in ("oferta", "ativa"):
-                continue
-            if ((m.get("alvo") or {}).get("potencial") or 0) < missoes.VETERANO_MIN * 100:
-                # regra nova (85%+): o Earl retira a missão que saiu pela regra antiga, sem multa nem perda de confiança
-                m["status"] = "recusada" if m["status"] == "oferta" else "abandonada"
-                m["expirou"], m["motivo_fim"] = True, "abaixo de 85% de potencial (regra nova)"
-                self.salvar_pendente = True
-                continue
-            alvo = (m.get("cond") or {}).get("alvo_id")
-            if str(alvo) not in abatidos and int(alvo) not in pop["animais"]:
-                m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, "o veterano morreu de velhice antes"
-                self.salvar_pendente = True
-                self.avisar(f"Tarde demais: o {nome_especie((m.get('alvo') or {}).get('especie')) or 'animal'} veterano "
-                            "da missão urgente morreu de velhice. A tocaia acabou.", titulo="Missão urgente perdida", icone="trilha", falar=True)
-                continue
-            if self.dia_jogo_passou(m):
-                m["status"], m["expirou"] = "abandonada", True
-                self.salvar_pendente = True
-                continue
-            aberta = m
-        if aberta:
-            # sem tocaia ainda (ninguém sabia onde ele estava): quando ele aparece perto, marca a tocaia
-            if not aberta.get("tocaia") and str(aberta["cond"]["alvo_id"]) not in abatidos:
-                info = pop["animais"].get(int(aberta["cond"]["alvo_id"]))
-                pos, onde, ao_vivo = self._onde_esta(pop, info, abatidos) if info else (None, None, False)
-                z = painel.zona_do_alvo(self, info["id"], info["especie"])[0] if (info and ao_vivo) else None
-                if z is not None:
-                    pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
-                    if pl.get("ok"):
-                        aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
-                        aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
-                                           "nome": "Ponto sugerido da tocaia", "raio_m": missoes.RAIO_TOCAIA_M}
-                        self.salvar_pendente = True
-                        if aberta["status"] == "ativa":
-                            # 03/12 (usuário): missão do veterano aceita sem zona ainda: marcou a tocaia → resumo da zona por voz
-                            self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
-                            txt = painel.resumo_zona_veterano(self, aberta)
-                            if txt:
-                                self.avisar("Tocaia do veterano marcada. " + txt, titulo="Tocaia do veterano", icone="trilha", falar=True)
-            return
-        maiores = populacao._maiores(pop)
-        feitos = set(str(x) for x in d.get("veteranos_missao") or []) 
-        cands = []
-        for a in pop["animais"].values():
-            id_ = str(a["id"])
-            if id_ in abatidos or id_ in feitos:
-                continue
-            chave, _ = grupo_de(a["especie"])
-            if chave in missoes.PEQUENOS:
-                continue
-            if populacao.classe_idx(a["idade_dias"], a["especie"], maiores.get(a["especie"])) != 5:
-                continue                                   # só Veterano
-            # 02/12 21h48 (usuário): só potencial de 85% para cima (saiu um bisão de 42% por ser top 3 da espécie)
-            if (a.get("potencial") or 0) < missoes.VETERANO_MIN:
-                continue
-            # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
-            cands.append(((a.get("lendario") and 1 or 0), a.get("potencial") or 0, a))
-        if not cands:
-            return
-        cands.sort(key=lambda t: (t[0], t[1]), reverse=True)
-        a = cands[0][2]
-        pos, onde, _ = self._onde_esta(pop, a, abatidos)
-        pl = None
-        # 02/12 (usuário): a tocaia só é marcada na zona para onde o jogo mostra ele indo (ou onde ele está parado);
-        # sem isso, a missão sai sem tocaia e o app marca quando ele começar a andar para uma zona
-        z, _motivo = painel.zona_do_alvo(self, a["id"], a["especie"])
-        if z is not None:
-            pl_ = painel.emboscada(self, a["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
-            pl = pl_ if pl_.get("ok") else None
-        preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
-        m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
-                                     d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None)
-        m["reserva"] = r
-        d["missoes"].append(m)
-        d.setdefault("veteranos_missao", []).append(a["id"])
-        self.salvar_pendente = True
-        self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha", falar=True)
-
-    def _alvos_reservados(self):
-        """ids que já são alvo de missão urgente em aberto (a tocaia comum do Earl não oferece o mesmo animal)."""
-        return {str((m.get("cond") or {})["alvo_id"]) for m in self.dados.get("missoes") or []
-                if m.get("status") in ("oferta", "ativa") and m.get("urgente") and (m.get("cond") or {}).get("alvo_id") is not None}
-
-
-
-
-    def vigiar_rumo_alvo(self):
-        """02/12 (usuário: a tocaia ficou numa zona e o veterano foi para outra): missão ativa com alvo e tocaia.
-        Se o jogo mostra o alvo indo para OUTRA zona da espécie:
-        - você longe do ponto (> 300 m): a tocaia vai sozinha para a zona nova, com aviso por voz;
-        - você no ponto ou perto (≤ 300 m): não mexe (regra: o ponto não muda com você chegando), avisa por voz e
-          deixa o botão "Mudar a tocaia para onde ele vai" na janela da Tocaia.
-        Um aviso por zona nova; no máximo uma troca a cada 3 min."""
-        agora = time.time()
-        if agora - getattr(self, "_rumo_olhou", 0) < 10 or not self.em_reserva():
-            return
-        self._rumo_olhou = agora
-        pos = (self.estado or {}).get("pos")
-        if not isinstance(pos, dict):
-            return
-        for m in self.dados.get("missoes") or []:
-            if m.get("status") != "ativa" or not m.get("tocaia") or m.get("reserva") not in (None, self.reserva()):
-                continue
-            c_ = m.get("cond") or {}
-            alvo = c_.get("alvo_id") if c_.get("alvo_id") is not None else None
-            if alvo is None or str(alvo) in {str(x.get("id")) for x in (self.dados.get("abates") or [])[-60:]}:
-                continue
-            esp = m["tocaia"].get("especie")
-            z, motivo = painel.zona_do_alvo(self, alvo, esp)
-            if z is None or motivo != "indo":
-                continue
-            atual = m["tocaia"]["zona"]
-            if math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < 50:
-                m.pop("sugestao_zona", None)
-                continue
-            nome = (nome_especie(esp) or "o alvo").lower()
-            quem = "o veterano" if m.get("urgente") else f"o {nome} da missão"
-            zn = NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
-            d_alvo = None
-            try:
-                vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-                a = next((x for x in vivos if str(x.get("id")) == str(alvo)), None)
-                d_alvo = round(math.hypot(a["x"] - z["x"], a["y"] - z["y"]) / 100) if a else None
-            except Exception:
-                pass
-            esp_pt = (m.get("local") or {})
-            perto = bool(esp_pt) and math.hypot(pos["x"] - esp_pt["x"], pos["y"] - esp_pt["y"]) / 100 <= 300
-            chave = (round(z["x"]), round(z["y"]))
-            if perto:
-                if m.get("sugestao_zona", {}).get("chave") != list(chave):
-                    m["sugestao_zona"] = {"chave": list(chave), "x": z["x"], "y": z["y"], "tipo_nome": zn, "dist": d_alvo}
-                    self.salvar_pendente = True
-                    self.avisar(f"Atenção: {quem} está indo para outra zona, a de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                                + ". Esta tocaia não deve dar certo. Na janela da Tocaia tem o botão para mudar para lá.",
-                                titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha", card=False)
-                continue
-            if agora - m.get("tocaia_mudou_em", 0) < 180:
-                continue
-            pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
-            if not pl.get("ok") or pl.get("medindo"):
-                continue
-            m["tocaia"] = {"especie": esp, "zona": {"x": z["x"], "y": z["y"]}}
-            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
-                          "raio_m": missoes.RAIO_TOCAIA_M}
-            m["tocaia_mudou_em"] = agora
-            m.pop("sugestao_zona", None)
-            if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == m["id"]:
-                self.usar_tocaia(esp, m["tocaia"]["zona"], missao=m["id"])
-            self.salvar_pendente = True
-            self.avisar(f"{quem[0].upper() + quem[1:]} está indo para a zona de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                        + ". Mudei a tocaia para lá.", titulo="Tocaia mudou", sub=nome_especie(esp), icone="trilha", card=False)
-
-    def mudar_tocaia_para_alvo(self, id_):
-        """Botão "Mudar a tocaia para onde ele vai" (com você no ponto, o app não muda sozinho)."""
-        with self.lock:
-            m = next((x for x in self.dados.get("missoes") or [] if x.get("id") == id_), None)
-            if not m or not m.get("sugestao_zona") or not m.get("tocaia"):
-                return {"ok": False, "erro": "Não há outra zona sugerida para esta missão."}
-            sz, esp = m["sugestao_zona"], m["tocaia"]["especie"]
-            pl = self.usar_tocaia(esp, {"x": sz["x"], "y": sz["y"]}, missao=m["id"])
-            if not pl.get("ok"):
-                return pl
-            m["tocaia"] = {"especie": esp, "zona": {"x": sz["x"], "y": sz["y"]}}
-            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
-                          "raio_m": missoes.RAIO_TOCAIA_M}
-            m["tocaia_mudou_em"] = time.time()
-            m.pop("sugestao_zona", None)
-            self.salvar_pendente = True
-            return {"ok": True}
-
-    def dia_jogo_passou(self, m):
-        return m.get("prazo_dia") is not None and self.dados.get("dia_jogo", 0) > m["prazo_dia"]
 
     def acao_missao(self, acao, id_):
         with self.lock:
@@ -2251,6 +1750,15 @@ class Companion:
                     self._pino(m["local"], m["titulo"], m["id"])
             elif acao == "recusar" and m["status"] == "oferta":
                 m["status"] = "recusada"
+            elif acao == "abandonar" and m["status"] == "ativa" and m.get("tocaia_earl"):
+                # 03/12 (usuário): tocaia depende do bicho; abandonar não tem multa nem perde reputação
+                m["status"], m["motivo_fim"] = "abandonada", "abandonada por você (sem multa)"
+                if (self.dados.get("pino_app") or {}).get("missao") == id_:
+                    self.remover_pino()
+                if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == id_:
+                    self.emboscada_ativa = None
+                    self.dados.pop("emboscada", None)
+                    self._emb_jogo_em = 0
             elif acao == "abandonar" and m["status"] == "ativa":
                 # rescisão: perde metade da reputação do contrato no agente, multa de 10% do valor
                 # e o Earl não oferece contratos desse agente até o próximo dia do jogo
@@ -2707,359 +2215,6 @@ class Companion:
         ass = "compat" + hashlib.sha1(str(c.get("impressao")).encode("utf-8")).hexdigest()[:16]
         return relatos.enviar(inst, tok, VERSAO, "auto", txt, {"compat": r, **relatos.sistema()}, ass)
 
-    def vigiar_populacao(self):
-        """Relê o save quando o jogo grava (só leitura, fora do jogo). Roda numa thread: leva ~1 s."""
-        if getattr(self, "_pop_lendo", False) or time.time() - getattr(self, "_pop_visto", 0) < 20:
-            return
-        self._pop_visto = time.time()
-        slot = self.cfg.get("slot_atual")
-        try:
-            arq = populacao.achar_save(slot)
-            mt = os.path.getmtime(arq) if arq else None
-        except Exception:
-            return
-        if not arq or (arq, mt) == getattr(self, "_pop_chave", None):
-            return
-        self._pop_lendo = True
-
-        def ler():
-            try:
-                t = time.time()
-                r = populacao.ler(arq)
-                with self.lock:
-                    if self.cfg.get("slot_atual") != slot:
-                        return             # trocou de save enquanto lia: a próxima leitura é da carreira nova
-                    self.populacao = r
-                    self._pop_chave = (arq, mt)
-                    self._mb_cache = None
-                    self.registrar_censo(r)
-                partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
-                print(f"censo: {partes} ({time.time() - t:.1f} s)")
-            except Exception as e:
-                print("censo:", e)
-                self._pop_chave = (arq, mt)     # não tenta de novo o mesmo arquivo
-            finally:
-                self._pop_lendo = False
-        threading.Thread(target=ler, daemon=True).start()
-
-    def registrar_censo(self, r):
-        """Compara o save novo com o anterior: mortes (abate ou natural), animais novos e a foto do dia."""
-        reg = self.dados.setdefault("censo", {})
-        dia = self.dados.get("dia_jogo", 0)
-        # save novo (outro jogo): quase nenhum animal em comum com o censo anterior. Não registra nada
-        # (viraria uma "mortandade" com alertas, defesos e multas) e avisa para começar do zero no app.
-        for res, pop in r.items():
-            velho = set((reg.get(res) or {}).get("ultimo") or {})
-            novo = {str(i) for i in pop["animais"]}
-            if len(velho) > 50 and len(novo) > 50 and len(velho & novo) < 0.3 * min(len(velho), len(novo)):
-                # não deveria acontecer (cada jogo tem a sua carreira, pela data de criação do save); por segurança não registra
-                print(f"censo {res}: save com outros animais (só {len(velho & novo)} em comum); censo desta leitura ignorado")
-                return
-        for res, pop in r.items():
-            ids = {a.get("id") for a in self.dados.get("abates") or [] if a.get("reserva") in (None, res)}
-            ev = censo.registrar(reg, res, pop, dia, ids)
-            censo.reclassificar(reg.get(res), ids)
-            if ev:
-                mortes = sum(1 for e in ev if e["tipo"] == "morte")
-                print(f"censo {res}: {mortes} mortes, {len(ev) - mortes} novos")
-            # o ano de manejo começa com a população do censo (base das cotas)
-            ano = (self.dados.get("ano_manejo") or {}).get(res)
-            if ano and not ano.get("censo_ini"):
-                ano["censo_ini"] = censo.base_cotas(pop)
-            try:
-                rs = self._resumo_censo(res, pop)
-                df = self.dados.setdefault("defeso", {}).setdefault(res, {})
-                for t in censo.novos_defesos(rs.get("alertas"), df, dia):
-                    print("defeso:", nome_especie(t), "até o dia", df[t]["ate"])
-            except Exception as e:
-                print("censo defeso:", e)
-        self.atualizar_fatores()
-        CENSO_SUJO[0] = True
-        self.salvar_pendente = True
-
-    def _resumo_censo(self, res, pop):
-        r = populacao.resumo(pop, nome_especie, lambda t: grupo_de(t)[0])
-        r["alertas"] = censo.alertas((self.dados.get("censo") or {}).get(res), nome_especie, lambda t: grupo_de(t)[0], missoes.PREDADORES)
-        return r
-
-    def atualizar_fatores(self):
-        """Preço da licença e da carne pela população da reserva atual."""
-        try:
-            nv = self.nivel()
-            pop = self.pop_aqui(nv)
-            if not pop:
-                extras.FATOR_LICENCA.clear()
-                self.fator_carne = {}
-                return
-            fs = censo.fatores(self._resumo_censo(nv, pop), (self.dados.get("defeso") or {}).get(nv),
-                               self.dados.get("dia_jogo", 0), missoes.PREDADORES)
-            extras.FATOR_LICENCA.clear()
-            extras.FATOR_LICENCA.update({t: (v[0], v[2]) for t, v in fs.items()})
-            carne = {}
-            for t, v in fs.items():
-                g = grupo_de(t)[0]
-                carne[g] = (v[1], v[2]) if g not in carne or abs(v[1] - 1) > abs(carne[g][0] - 1) else carne[g]
-            self.fator_carne = carne
-            self.fatores_censo = {t: {"licenca": v[0], "carne": v[1], "motivo": v[2], "especie_nome": nome_especie(t)} for t, v in fs.items()}
-        except Exception as e:
-            print("fatores censo:", e)
-
-    def zona_provavel(self, m):
-        """Onde procurar o alvo de um contrato do censo: a última marcação de alguém do mesmo bando;
-        se ninguém do bando foi marcado, a zona da espécie mais perto de você."""
-        c = m.get("cond") or {}
-        esp = c.get("especie") or c.get("sem_abate")
-        if not esp or c.get("sem_abate"):
-            return None
-        nv = self.nivel()
-        pop = self.pop_aqui(nv)
-        ids = set()
-        if pop and c.get("alvo_id") is not None:
-            ids = {b["id"] for b in (populacao.bando_de(pop, c["alvo_id"], esp) or [])}
-        elif pop and c.get("lendario"):
-            for a in pop["animais"].values():
-                if a["especie"] == esp and a.get("lendario"):
-                    ids |= {b["id"] for b in (populacao.bando_de(pop, a["id"], esp) or [])}
-        vistos = [x for x in self.dados.get("avistamentos") or []
-                  if x.get("reserva") == nv and x.get("pos") and x.get("id") in ids]
-        if vistos:
-            p = max(vistos, key=lambda x: x.get("ts") or 0)["pos"]
-            return {"x": p["x"], "y": p["y"], "z": p.get("z", 0), "rotulo": "onde o bando foi visto"}
-        eu = (self.estado or {}).get("pos")
-        zs = [z for z in self.zonas() if z.get("especie") == esp]
-        if not zs:
-            return None
-        z = min(zs, key=lambda z: (distancia_m(eu, {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0)}) or 0) if eu else 0)
-        return {"x": z["x"], "y": z["y"], "z": (eu or {}).get("z", 0), "rotulo": "zona da espécie mais perto"}
-
-    def avist_do(self, id_, nv=None):
-        """Avistamentos de um animal na reserva (índice por id, refeito só quando a lista muda:
-        a tela pede a ficha de ~40 animais por segundo e a lista tem até 4.000 avistamentos)."""
-        av = self.dados.get("avistamentos") or []
-        nv = nv or self.nivel()
-        chave = (id(av), len(av), av[-1].get("ts") if av else None, nv)
-        if getattr(self, "_idx_av", (None,))[0] != chave:
-            idx = {}
-            for x in av:
-                if x.get("reserva") == nv:
-                    idx.setdefault(str(x.get("id")), []).append(x)
-            self._idx_av = (chave, idx)
-        return self._idx_av[1].get(str(id_), [])
-
-    def crescimento(self, a, id_):
-        """Genética do mesmo animal em marcações de dias diferentes: quanto cresceu e se já chegou ao potencial."""
-        try:
-            nv = self.nivel()
-            vs = [x for x in self.avist_do(id_, nv) if isinstance(x.get("genetica"), (int, float))]
-            g, pot = a.get("genetica"), a.get("potencial")
-            if not isinstance(g, (int, float)):
-                return a
-            r = {}
-            if vs:
-                v0 = min(vs, key=lambda x: (x.get("dia") or 0, x.get("ts") or 0))
-                if (self.dados.get("dia_jogo", 0) - (v0.get("dia") or 0)) >= 1 and g - v0["genetica"] >= 0.005:
-                    r.update(antes=v0["genetica"], dia=v0.get("dia"), agora=g)
-            if isinstance(pot, (int, float)) and pot > 0 and g >= pot - 0.01:
-                r["auge"] = True
-            if r:
-                a["crescimento"] = r
-        except Exception as e:
-            print("crescimento:", e)
-        return a
-
-    def dilema_contrato(self, a, id_):
-        """Animal marcado PROTEGER que é alvo de um contrato ativo: a ficha mostra os dois lados (pagamento x multa)."""
-        tag = a.get("manejo") or {}
-        if tag.get("papel") != "proteger" or not str(id_).isdigit():
-            return
-        m = next((m for m in self.dados.get("missoes") or [] if m.get("status") == "ativa"
-                  and str((m.get("cond") or {}).get("alvo_id")) == str(id_)), None)
-        if not m:
-            return
-        quem = m.get("agente_nome") or "o cliente"
-        extra = (f'Alvo do contrato "{m.get("titulo") or "Contrato"}" ({quem}): paga ${m.get("creditos") or 0:,} e +{m.get("reputacao") or 0} de reputação. '
-                 f"Abater custa multa de $300 do fiscal e -3 na nota de manejo. Você decide.").replace(",", ".")
-        a["manejo"] = dict(tag, motivo=(((tag.get("motivo") or "").rstrip(".") + ". ") if tag.get("motivo") else "") + extra, contrato=m.get("id"))
-
-    def enriquecer_censo(self, a, id_, esp):
-        """Ficha: bando, linhagem, "já visto", PROCURADO e DEFESO (pelo censo)."""
-        pop = self.pop_aqui()
-        if not pop:
-            return a
-        try:
-            info = censo.info_animal(pop, id_, esp, self.avist_do(id_))
-            if info:
-                a["censo"] = info
-            df = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), esp, self.dados.get("dia_jogo", 0))
-            if df:
-                a["manejo"] = {"papel": "defeso", "motivo": f"espécie fechada até o dia {df['ate']}: {df['motivo']}", "fonte": "censo"}
-            elif str(id_).isdigit() and int(id_) in censo.procurados(pop) and (a.get("manejo") or {}).get("papel") == "abater":
-                a["manejo"] = dict(a["manejo"], papel="procurado")
-        except Exception as e:
-            print("ficha censo:", e)
-        return a
-
-    def censo(self, nivel=None):
-        pop = self.pop_aqui(nivel)
-        if not pop:
-            return None
-        nv = nivel or self.nivel()
-        r = populacao.resumo(pop, nome_especie, lambda t: grupo_de(t)[0])
-        r["reserva"] = nv
-        reg = (self.dados.get("censo") or {}).get(nv)
-        try:
-            r["alertas"] = censo.alertas(reg, nome_especie, lambda t: grupo_de(t)[0], missoes.PREDADORES)
-            ef = {e["especie"]: e["delta"] for e in censo.efeito(reg, nome_especie)}
-            for e in r["especies"]:
-                e["delta_pot"] = ef.get(e["especie"])
-            r["lendarios_vivos"] = [a for a in (censo.trofeus(pop, nome_especie) or {}).get("lendarios", [])]
-            pl = censo.plano(pop, nome_especie)
-            r["procurados"] = sorted(({"id": t["id"], "pot": t["pot"], "bando": t["bando"], "especie": e["especie"],
-                                       "especie_nome": e["especie_nome"]} for e in pl for t in e["abater"]), key=lambda x: x["pot"])[:6]
-        except Exception as e:
-            print("censo alertas:", e)
-            r.setdefault("alertas", [])
-        return r
-
-    def cotas_mistas(self, pop, censo_ini, abates_ano, avist, abates, inicio, fim):
-        """Cota pelo censo para as espécies que o save conta; pelos avistamentos para as outras (aves, bichos pequenos)."""
-        fb = manejo.cotas(avist, abates, inicio, fim, nome_especie)
-        if not (pop or censo_ini):
-            return fb
-        cc = [x for x in censo.cotas(pop, censo_ini, abates_ano, nome_especie) if x["contados"] > 0]
-        tem = {x["tag"] for x in cc}
-        tudo = cc + [x for x in fb if x["tag"] not in tem]
-        tudo.sort(key=lambda x: (x["situacao"] != "estourou", -x["feitos"], -x["cota"], x["nome"] or ""))
-        return tudo
-
-    def manejo_censo(self, nv):
-        """Do censo, o Manejo mostra (03/12, limpeza): histórico (gráfico e linha do total), plano por bando e defeso."""
-        pop = self.pop_aqui(nv)
-        reg = (self.dados.get("censo") or {}).get(nv)
-        dia_ = self.dados.get("dia_jogo", 0)
-        return {"historico": censo.historico(reg, nome_especie),
-                "plano": censo.plano(pop, nome_especie) if pop else [],
-                "defesos": [{"especie_nome": nome_especie(t), **v} for t, v in ((self.dados.get("defeso") or {}).get(nv) or {}).items()
-                            if v["ate"] >= dia_],
-                "fotos": len((reg or {}).get("fotos", []))}
-
-    def manejo_bandos(self):
-        """Bandos desta reserva (pelos animais marcados), etiquetas abater/proteger e saúde. Cache de 5 s."""
-        c = getattr(self, "_mb_cache", None)
-        chave = (self.nivel(), len(self.dados.get("marcados") or {}), len(self.dados.get("abates") or []))
-        if c and c[0] == chave and time.time() - c[1] < 5:
-            return c[2]
-        abatidos = {str(a.get("id")) for a in (self.dados.get("abates") or [])[-500:]}
-        try:
-            # animais: o último avistamento de cada um nos últimos 10 dias do jogo (tem posição, genética e sexo)
-            dia = self.dados.get("dia_jogo", 0)
-            vistos = {}
-            for a in self.dados.get("avistamentos") or []:
-                if a.get("reserva") == self.nivel() and a.get("id") is not None and dia - (a.get("dia") or 0) <= 10:
-                    vistos[str(a["id"])] = dict(a, especie_nome=nome_especie(a.get("especie")))
-            for k, m in (self.dados.get("marcados") or {}).items():
-                if k in vistos and m.get("pos"):
-                    vistos[k]["pos"] = m["pos"]
-            bs = manejo.bandos(vistos, self.zonas(), self.nivel(), distancia_m, abatidos)
-        except Exception as e:
-            print("bandos:", e)
-            bs = {}
-        tags = manejo.etiquetas(bs)
-        sd = manejo.saude(bs, (self.dados.get("saude_bandos") or {}).get(self.nivel() or "", {}), self.dados.get("dia_jogo", 0))
-        r = {"bandos": bs, "etiquetas": tags, "saude": sd}
-        self._mb_cache = (chave, time.time(), r)
-        return r
-
-    def cuidar_ano_manejo(self):
-        """Foto diária da saúde dos bandos e, na virada do ano de manejo (30 dias do jogo), o relatório com bônus."""
-        nv = self.nivel() if self.em_reserva() else None
-        if not nv:
-            return
-        d, dia = self.dados, self.dados.get("dia_jogo", 0)
-        sd = self.manejo_bandos()["saude"]
-        hist = d.setdefault("saude_bandos", {}).setdefault(nv, {})
-        manejo.anotar_saude(hist, sd, dia)
-        anos = d.setdefault("ano_manejo", {})
-        reg = anos.get(nv)
-        if not reg:
-            # o primeiro ano de manejo começa hoje (o que foi caçado antes não entra na cota nem na nota)
-            anos[nv] = {"numero": 1, "inicio": dia, "fim": dia + manejo.ANO_DIAS - 1, "saude_ini": sd,
-                        "censo_ini": censo.base_cotas(self.pop_aqui(nv))}
-            self.salvar_pendente = True
-            return
-        if dia <= reg["fim"]:
-            return
-        # fechou o ano: relatório do ano que passou
-        avist = [a for a in d.get("avistamentos") or [] if a.get("reserva") == nv]
-        abates = [a for a in d.get("abates") or [] if a.get("reserva") == nv and reg["inicio"] <= (a.get("dia_jogo") or 0) <= reg["fim"]]
-        pop = self.pop_aqui(nv)
-        cot = self.cotas_mistas(pop, reg.get("censo_ini"), abates, avist, abates, reg["inicio"], reg["fim"])
-        carc = sum(1 for c in d.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and reg["inicio"] <= (c.get("dia_jogo") or 0) <= reg["fim"])
-        rel = manejo.relatorio(reg, nv, cot, abates, carc, reg.get("saude_ini"), sd)
-        rel["ts"] = time.time()
-        try:
-            creg = (d.get("censo") or {}).get(nv)
-            rel["censo"] = censo.resumo_ano(creg, reg["inicio"], reg["fim"], nome_especie)
-            if rel["censo"]:
-                dp = rel["censo"]["pot_fim"] - rel["censo"]["pot_ini"]
-                extra = int(max(-500, min(1000, dp * 20000)) // 10 * 10)   # +$200 por ponto de potencial médio ganho
-                rel["bonus_genetica"] = extra
-                rel["bonus"] = int(max(0, min(4000, rel["bonus"] + extra)))
-        except Exception as e:
-            print("relatório censo:", e)
-        if rel["bonus"] > 0 and self.enviar_comando([f"add_credits {rel['bonus']} relatorio_manejo"]):
-            rel["pago"] = True
-        d.setdefault("relatorios_manejo", []).append(rel)
-        del d["relatorios_manejo"][:-12]
-        prox = {"numero": reg["numero"] + 1, "inicio": reg["fim"] + 1, "fim": reg["fim"] + manejo.ANO_DIAS, "saude_ini": sd,
-                "censo_ini": censo.base_cotas(self.pop_aqui(nv))}
-        while dia > prox["fim"]:
-            prox.update(numero=prox["numero"] + 1, inicio=prox["fim"] + 1, fim=prox["fim"] + manejo.ANO_DIAS)
-        anos[nv] = prox
-        self.salvar_pendente = True
-
-    def dados_manejo(self):
-        with self.lock:
-            nv = self.nivel() if self.em_reserva() else None
-            if not nv:
-                nv = next((a.get("reserva") for a in reversed(self.dados.get("avistamentos") or []) if a.get("reserva")), None)
-            p = manejo.painel(self.dados, nv, nome_especie, grupo_de)
-            p["cansadas"] = self.zonas_cansadas() if nv == self.nivel() else []
-            p["cacar_hoje"] = manejo.o_que_cacar(p["especies"], p["plano"], getattr(self, "licencas_alerta", []))
-            tags = {c["tag"] for c in p["cacar_hoje"]} or None
-            p["agora"] = self.proximos_movimentos(tags) or self.proximos_movimentos()
-            p["saude"] = self.manejo_bandos()["saude"] if nv == self.nivel() else []
-            try:
-                p["censo"] = self.censo(nv)
-            except Exception as e:
-                print("censo painel:", e)
-                p["censo"] = None
-            dj = self.dados.get("dia_jogo", 0)
-            ano = (self.dados.get("ano_manejo") or {}).get(nv) or {"numero": 1, "inicio": dj, "fim": dj + manejo.ANO_DIAS - 1}
-            avist = [a for a in self.dados.get("avistamentos") or [] if a.get("reserva") == nv]
-            abs_ = [a for a in self.dados.get("abates") or [] if a.get("reserva") == nv]
-            p["ano"] = {"numero": ano["numero"], "inicio": ano["inicio"], "fim": ano["fim"], "dia": self.dados.get("dia_jogo", 0),
-                        "nota": sum(((a.get("nota_manejo") or {}).get("pontos") or 0) for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]),
-                        "carcacas": sum(1 for c in self.dados.get("carcacas_recolhidas") or [] if c.get("reserva") == nv and ano["inicio"] <= (c.get("dia_jogo") or 0) <= ano["fim"])}
-            abs_ano = [a for a in abs_ if ano["inicio"] <= (a.get("dia_jogo") or 0) <= ano["fim"]]
-            pop = self.pop_aqui(nv)
-            p["cotas"] = self.cotas_mistas(pop, ano.get("censo_ini"), abs_ano, avist, abs_, ano["inicio"], ano["fim"])
-            try:
-                p["censo_extra"] = self.manejo_censo(nv)
-            except Exception as e:
-                print("manejo censo:", e)
-                p["censo_extra"] = None
-            p["fiscal"] = self.cfg.get("fiscal_manejo", True)
-            p["multas"] = [{"especie_nome": nome_especie(a.get("especie")), "ts": a.get("ts"), **a["multa_fiscal"]}
-                           for a in reversed(abs_[-60:]) if a.get("multa_fiscal")][:6]
-            p["relatorios"] = [r for r in reversed(self.dados.get("relatorios_manejo") or []) if r.get("reserva") == nv][:5]
-            p["notas"] = [{"especie_nome": a.get("especie_nome"), "ts": a.get("ts"), **a["nota_manejo"]}
-                          for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
-            return p
-
-    def vigiar_queda(self, x, y, z):
-        if z is not None:
-            self._vigia = {"x": x, "y": y, "z": z, "ate": time.time() + 40, "n": 0, "ultimo": time.time()}
 
     def cuidar_posicao(self):
         nivel = self.nivel() if self.em_reserva() else None
@@ -3229,633 +2384,6 @@ class Companion:
             saida.append(a)
         return saida
 
-    # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
-    def card_no_jogo_ligado(self):
-        ruins = compat.ruins(self.dados.get("compat"))
-        return (os.name == "nt" and self.cfg.get("card_no_jogo", True) is True and bool(self.cfg.get("pasta_mod"))
-                and not ({"card", "binoculo"} & ruins))
-
-    def escrever_barracas_jogo(self):
-        """Barracas do app no mapa do jogo, com a viagem rápida do jogo (Scripts\\barracas.lua lê barracas_jogo.txt)."""
-        pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
-        if not pasta or not nivel:
-            return
-        bs = [b for b in self.barracas() if not b.get("pendente")] if self.em_reserva() else []
-        corpo = "".join(f"{b['id']}\t{b['x']:.1f}\t{b['y']:.1f}\t{b.get('z') or 0:.1f}\t{' '.join(str(b.get('nome') or 'Barraca').split())}\n"
-                        for b in bs)
-        versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
-        texto = f"#versao {versao} {nivel}\n{corpo}"
-        if texto == getattr(self, "_barracas_jogo", None):
-            return
-        with open(os.path.join(pasta, "barracas_jogo.txt"), "w", encoding="utf-8") as f:
-            f.write(texto)
-        self._barracas_jogo = texto
-
-    def escrever_emboscada_jogo(self, forcar=False):
-        """02/12: a tocaia do app no mapa do jogo (Scripts\\barracas.lua lê emboscada_jogo.txt): o ponto de espera,
-        a zona e pontos da rota que ainda falta andar. Sem viagem rápida. Os pontos da rota ficam em distâncias fixas
-        ao longo do caminho (não andam com você); os que ficaram para trás somem."""
-        pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
-        if not pasta or not nivel:
-            return
-        e = getattr(self, "emboscada_ativa", None)
-        pos = (self.estado or {}).get("pos")
-        # 02/12 (monitoramento, indo de carro): longe do ponto (> 400 m) a rota muda a cada desvio da estrada; o mapa
-        # do jogo só é regravado a cada 45 s (perto, a cada 8 s)
-        intervalo = 8
-        if e and isinstance(pos, dict) and isinstance(e.get("espera"), dict):
-            if math.hypot(pos["x"] - e["espera"]["x"], pos["y"] - e["espera"]["y"]) / 100 > 400:
-                intervalo = 45
-        if not forcar and time.time() - getattr(self, "_emb_jogo_em", 0) < intervalo:
-            return
-        self._emb_jogo_em = time.time()
-        linhas = []
-        if (e and self.cfg.get("emboscada_no_jogo", True) is not False and self.em_reserva()
-                and e.get("nivel") in (None, nivel) and isinstance(pos, dict)):
-            # altura fixa enquanto há tocaia (no mapa ela não importa; mudar com o seu passo regravava tudo)
-            zm = getattr(self, "_emb_z_mapa", None)
-            if not zm or zm[0] != (nivel, e.get("criada")):
-                zm = self._emb_z_mapa = ((nivel, e.get("criada")), round((pos.get("z") or 0) / 1000) * 1000)
-            z = zm[1]
-            esp, zona = e["espera"], e["zona"]
-            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Tocaia: espere aqui", "alvo"))
-            linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
-            rota = [p for p in e.get("rota") or [] if isinstance(p, dict) and "x" in p]
-            d = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
-            if len(rota) >= 2:
-                # onde você está na rota (em metros desde o começo dela): o que ficou para trás não aparece
-                ja, acum = 0.0, 0.0
-                melhor = math.inf
-                for i in range(1, len(rota)):
-                    a_, b_ = rota[i - 1], rota[i]
-                    L = d(a_, b_)
-                    if L > 0:
-                        t = max(0.0, min(1.0, ((pos["x"] - a_["x"]) * (b_["x"] - a_["x"]) + (pos["y"] - a_["y"]) * (b_["y"] - a_["y"])) / (L * 100) ** 2))
-                        q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
-                        if d(q, pos) < melhor:
-                            melhor, ja = d(q, pos), acum + L * t
-                    acum += L
-                # 02/12 (monitoramento): a rota é refeita a partir de onde você está, e as marcas contadas do começo
-                # mudavam todas de lugar a cada 8 s (o mod regravava 20 itens no mapa do jogo sem parar). Agora as
-                # marcas são contadas do ponto de espera para trás (a ponta da rota não muda) e a posição vai em passos
-                # de 5 m; o nome da marca é a distância até o ponto de espera.
-                total = acum
-                marcas = []
-                k = 1
-                while total - 110.0 * k > ja + 30 and len(marcas) < 20:
-                    marcas.append(total - 110.0 * k)
-                    k += 1
-                marcas.sort()
-                acum, mi = 0.0, 0
-                for i in range(1, len(rota)):
-                    a_, b_ = rota[i - 1], rota[i]
-                    L = d(a_, b_)
-                    while L > 0 and mi < len(marcas) and marcas[mi] <= acum + L:
-                        t = (marcas[mi] - acum) / L
-                        q = {"x": a_["x"] + (b_["x"] - a_["x"]) * t, "y": a_["y"] + (b_["y"] - a_["y"]) * t}
-                        if d(q, esp) > 50:
-                            falta_m = int(round((total - marcas[mi]) / 110.0)) * 110
-                            linhas.append((f"emb_r{falta_m}", round(q["x"] / 500) * 500, round(q["y"] / 500) * 500,
-                                           round(z / 1000) * 1000, "Rota da tocaia", "rota"))
-                        mi += 1
-                    acum += L
-        corpo = "".join(f"{i}\t{x:.1f}\t{y:.1f}\t{zz:.1f}\t{' '.join(str(nm).split())}\t{t}\n" for i, x, y, zz, nm, t in linhas)
-        versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
-        texto = f"#versao {versao} {nivel}\n{corpo}"
-        if texto == getattr(self, "_emboscada_jogo", None):
-            return
-        with open(os.path.join(pasta, "emboscada_jogo.txt"), "w", encoding="utf-8") as f:
-            f.write(texto)
-        self._emboscada_jogo = texto
-
-    def situacoes_ligadas(self):
-        ruins = compat.ruins(self.dados.get("compat"))
-        return (os.name == "nt" and self.cfg.get("cards_situacao", True) is True and bool(self.cfg.get("pasta_mod"))
-                and not ({"card", "situacoes"} & ruins))
-
-    def abate_card_ligado(self):
-        """Canal de aviso no jogo (antigo card de abate; hoje o aviso do carro): ligado junto com os cards de situação."""
-        return self.situacoes_ligadas()
-
-    MEDALHAS = {1: ("Bronze", (150, 98, 52)), 2: ("Prata", (140, 150, 160)), 3: ("Ouro", (196, 150, 30)), 4: ("Diamante", (90, 170, 200))}
-
-    def dados_especie_jogo(self, esp):
-        """Entrada da espécie no jogo_dados.json (faixas de medalha, pontos máximos, preço da taxidermia)."""
-        dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
-        esp = esp or ""
-        for e in dados.get("especies", []):
-            t = e.get("tag") or ""
-            if t and (t == esp or esp.startswith(t + ".") or t.startswith(esp + ".")):
-                return e
-        return None
-
-    def taxidermia_possivel(self, a, id_, esp):
-        """Ficha do avistamento (02/12): "Possível taxidermia" para o animal que pode dar troféu de ouro.
-        Estimativa: nos seus abates, os pontos de troféu batem com genética × pontos máximos da espécie em aves,
-        lobo e urso; em cervos e carneiros machos a idade soma mais (sai acima disso). Por isso vale também quem
-        está entre os 3 melhores machos adultos da espécie na reserva pelo censo. É estimativa, não a medalha."""
-        e = self.dados_especie_jogo(esp) or {}
-        med, mx = e.get("medalhas") or {}, e.get("medalha_max")
-        ouro = next((v for k, v in med.items() if k.split(".")[-1] == "Gold"), None)
-        gen = a.get("genetica")
-        motivo = None
-        if isinstance(gen, (int, float)) and isinstance(mx, (int, float)) and isinstance(ouro, (int, float)) and ouro > 0:
-            est = gen * mx
-            if est >= ouro:
-                diam = next((v for k, v in med.items() if k.split(".")[-1] in ("Platinum", "Diamond")), None)
-                motivo = f"pode dar {'diamante' if isinstance(diam, (int, float)) and est >= diam else 'ouro'} (cerca de {est:.0f} pts; ouro a partir de {ouro:.0f})"
-        if not motivo:
-            try:
-                dq = censo.destaque(self.pop_aqui(), id_, esp)
-                if dq and dq.get("posicao") and dq["posicao"] <= 3 and (dq.get("de") or 0) >= 3:
-                    motivo = f"um dos 3 melhores machos da reserva ({dq['posicao']}º de {dq['de']})"
-            except Exception:
-                pass
-        if not motivo:
-            return None
-        preco = e.get("preco_taxidermia")
-        return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
-
-    # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
-    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=False, card=True):
-        """Aviso do app: toast no app e card de aviso no jogo (card=False: sem o card no jogo).
-        03/12 (regras do usuário para os avisos sonoros): de fábrica é SÓ TEXTO, sem voz nem som. Voz (falar=True) só
-        em: oferta da missão urgente do veterano (85%+), resumo da zona ao aceitar essa missão, resumo ao chegar no
-        círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou) e fim da tocaia."""
-        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
-        self._aviso_card_em = time.time()
-        if titulo and card and self.situacoes_ligadas():
-            try:
-                self.desenhar_abate(None, None, {
-                    "categoria": "abate", "tipo": "abate", "icone": icone, "cor": (150, 110, 60), "titulo": titulo,
-                    "especie_nome": sub or "", "silhueta": (None, None), "linhas": linhas or [("Aviso", texto)]})
-            except Exception as e:
-                print("card de aviso:", e)
-
-    # Os cards de abate e de troféu saíram em 02/12 (pedido do usuário); "vale empalhar" foi para a ficha do avistamento.
-    def desenhar_abate(self, id_, a, s):
-        import situacao_png
-        img = situacao_png.desenhar(s, WEB_DIR)
-        pasta = self.caminho("cards")
-        os.makedirs(pasta, exist_ok=True)
-        self._abc_seq = getattr(self, "_abc_seq", int(time.time()) % 100000) + 1
-        nome = f"abate_{self._abc_seq}.png"
-        img.save(os.path.join(pasta, nome))
-        tmp = os.path.join(pasta, "abate_pronto.tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(f"{self._abc_seq}\t{nome}")
-        os.replace(tmp, os.path.join(pasta, "abate_pronto.txt"))
-        for velho in glob.glob(os.path.join(pasta, "abate_*.png")):
-            if os.path.basename(velho) != nome and time.time() - os.path.getmtime(velho) > 120:
-                try:
-                    os.remove(velho)
-                except OSError:
-                    pass
-        print("card de aviso pronto")
-
-    def escrever_flag_card(self):
-        try:
-            with open(self.caminho("card_jogo.txt"), "w", encoding="utf-8") as f:
-                # tipos desligados vão como "-som", "-rastro", "-zona": o mod deixa o aviso do jogo aparecer (02/12)
-                off = "".join(f" -{t}" for t in ("som", "rastro", "zona") if self.cfg.get(f"card_tipo_{t}", True) is False)
-                f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-")
-                        + ("a" if self.abate_card_ligado() else "-") + off)
-        except OSError:
-            pass
-        try:
-            with open(self.caminho("barraca3d.txt"), "w", encoding="utf-8") as f:
-                f.write("1" if self.barraca_fisica() else "0")
-        except OSError:
-            pass
-
-    # --- Barraca 3D (01/12, plano B): as barracas do botão do app aparecem no jogo (Scripts\\barraca3d.lua)
-    def barraca_fisica(self):
-        return os.name == "nt" and self.cfg.get("barraca_fisica", True) is True and bool(self.cfg.get("pasta_mod"))
-
-    # O mod pede a ficha em cards\\pedido.txt na hora em que o animal é marcado (com os números do binóculo);
-    # o app desenha com Pillow (ficha_png.py, ~0,05 s) e responde em cards\\pronto.txt.
-    def vigiar_pedidos_card(self):
-        visto = None
-        while True:
-            time.sleep(0.06)
-            try:
-                if not self.card_no_jogo_ligado():
-                    time.sleep(1)
-                    continue
-                arq = os.path.join(self.caminho("cards"), "pedido.txt")
-                try:
-                    mt = os.path.getmtime(arq)
-                except OSError:
-                    continue
-                if mt == visto:
-                    continue
-                visto = mt
-                with open(arq, encoding="utf-8", errors="replace") as f:
-                    c = f.read().split("\t")
-                if len(c) < 10 or not re.fullmatch(r"-?\d+", c[0]):
-                    continue
-                num = lambda v: float(v) if re.fullmatch(r"-?[\d.]+(e-?\d+)?", v or "") else None
-                ped = {"id": c[0], "especie": c[1] or None, "sexo": int(num(c[2])) if num(c[2]) is not None else None,
-                       "genetica": num(c[3]), "potencial": num(c[4]), "idade_dias": int(num(c[5])) if num(c[5]) is not None else None,
-                       "lendario": int(num(c[6]) or 0), "pos": {"x": num(c[7]), "y": num(c[8]), "z": num(c[9])} if num(c[7]) is not None else None}
-                self._pedido_card = (c[0], time.time())
-                self.desenhar_ficha(c[0], ped)
-            except Exception as e:
-                print("pedido da ficha:", e)
-
-    # Cards de situação (01/12): o mod acha no jogo o aviso de som ("Alarme leve") ou de indício ("Área de bebida"),
-    # esconde só aquele aviso e pede em cards\\sit_pedido.txt: seq, categoria (som|zona), tipo (texto do jogo),
-    # espécie (nome do jogo) e distância (texto do jogo). O app desenha (situacao_png.py) e responde em sit_pronto.txt.
-    def vigiar_pedidos_situacao(self):
-        visto = None
-        while True:
-            time.sleep(0.06)
-            try:
-                if not self.situacoes_ligadas():
-                    time.sleep(1)
-                    continue
-                arq = os.path.join(self.caminho("cards"), "sit_pedido.txt")
-                try:
-                    mt = os.path.getmtime(arq)
-                except OSError:
-                    continue
-                if mt == visto:
-                    continue
-                visto = mt
-                with open(arq, encoding="utf-8", errors="replace") as f:
-                    c = (f.read().split("\t") + [""] * 6)[:6]
-                if not re.fullmatch(r"\d+", c[0]) or c[1] not in ("som", "zona", "rastro"):
-                    continue
-                self.desenhar_situacao(c[0], c[1], c[2].strip(), c[3].strip(), c[4].strip(), c[5].strip())
-            except Exception as e:
-                print("pedido de situação:", e)
-
-    ZONA_TIPO = {"bebida": "Drinking", "alimenta": "Eating", "descanso": "Sleeping", "repouso": "Sleeping",
-                 "dormi": "Sleeping", "circula": "Roaming", "passagem": "Roaming"}
-    ZONA_NOME = {"Drinking": ("bebida", "Espere por perto, contra o vento: eles voltam para beber."),
-                 "Eating": ("alimentação", "Bom lugar para esperar escondido no fim da tarde."),
-                 "Sleeping": ("descanso", "Chegue devagar: animal deitado ouve longe."),
-                 "Roaming": ("circulação", "Caminho de passagem: fique de lado, não no meio dele.")}
-    SOM = [("social", ("comunica", "social", "contato"), "animais tranquilos, se comunicando", "aproxime-se devagar"),
-           ("alarme", ("chamado de alarme", "fuga", "pânico"), "te notaram e vão fugir", "pare e espere uns minutos"),
-           ("leve", ("alarme leve", "alerta", "alarme"), "algo chamou a atenção deles", "fique parado e abaixado"),
-           ("acasalamento", ("acasala", "cio", "berro", "brama"), "macho chamando no cio", "chegue pelo lado do vento")]
-
-    def especie_por_nome(self, nome):
-        """Nome do jogo ("Urso-negro") -> tag da espécie, de preferência uma que vive na reserva atual."""
-        if not nome:
-            return None
-        n = nome.strip().lower()
-        if not TITULOS_JOGO:
-            for a in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("animais", []):
-                t, titulo = a.get("tag"), (a.get("titulo") or "").strip()
-                if t and titulo and not t.endswith(".Hub"):
-                    TITULOS_JOGO[t] = titulo
-        da_reserva = {z.get("especie") for z in self.zonas()}
-        animais = (self.pop_aqui() or {}).get("animais") or []
-        for x in (animais.values() if isinstance(animais, dict) else animais):
-            if isinstance(x, dict):
-                da_reserva.add(x.get("especie"))
-        cand = [t for t in da_reserva if t and (nome_especie(t) or "").lower() == n]
-        if not cand:
-            cand = [t for t, v in TITULOS_JOGO.items() if (v or "").lower() == n]
-        return sorted(cand, key=len)[0] if cand else None
-
-    RASTRO_IDADE = {"agora": ("fresco", (62, 130, 60)), "recente": ("fresco", (62, 130, 60)),
-                    "envelhec": ("velho", (190, 140, 30)), "antigo": ("antigo", (130, 120, 105))}
-
-    RUMOS = {"norte": 0, "nordeste": 45, "leste": 90, "sudeste": 135, "sul": 180, "sudoeste": 225, "oeste": 270, "noroeste": 315,
-             "north": 0, "northeast": 45, "east": 90, "southeast": 135, "south": 180, "southwest": 225, "west": 270, "northwest": 315}
-
-    def dados_situacao(self, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
-        t = tipo_txt.lower()
-        if especie_txt == "?":
-            especie_txt = ""
-        esp = self.especie_por_nome(especie_txt)
-        grupo, _ = grupo_de(esp or especie_txt)
-        s = {"categoria": categoria, "titulo": tipo_txt or ("Som de animal" if categoria == "som" else "Indício"),
-             "especie_nome": especie_txt or nome_especie(esp) or "", "silhueta": (grupo, esp), "linhas": []}
-        if categoria == "zona":
-            chave = next((v for k, v in self.ZONA_TIPO.items() if k in t), None)
-            s["tipo"] = chave or "zona"
-            if chave and esp:
-                zs = [z for z in self.zonas() if z.get("tipo") == chave and z.get("especie") == esp]
-                if zs:
-                    achadas = sum(1 for z in zs if z.get("descoberta"))
-                    s["linhas"].append((f"Zonas de {self.ZONA_NOME[chave][0]} da espécie", f"{achadas} de {len(zs)} achadas"))
-            if esp:
-                pos = (self.estado or {}).get("pos")
-                perto = [m for m in (self.dados.get("marcados") or {}).values()
-                         if m.get("especie") == esp and (distancia_m(pos, m.get("pos")) or 1e9) <= 600]
-                s["linhas"].append(("Marcados da espécie por perto", f"{len(perto)} até 600 m" if perto else "nenhum ainda"))
-            if chave:
-                s["linhas"].append(("Dica", self.ZONA_NOME[chave][1]))
-        elif categoria == "rastro":
-            ex = dict(p.split("=", 1) for p in extra.split(";") if "=" in p)
-            idade = (ex.get("TrackAge") or "").lower()
-            fresco = next((v for k, v in self.RASTRO_IDADE.items() if k in idade), ("", (150, 110, 60)))
-            s["tipo"] = "rastro"
-            s["cor"] = fresco[1]
-            s["icone"] = "sangue" if "sangue" in t else "trilha"
-            if "sangue" in t:
-                s["cor"] = (150, 30, 30)
-            animal = " · ".join(v for v in (ex.get("AnimalSex"), ex.get("AnimalAge")) if v)
-            if animal:
-                s["linhas"].append(("Animal", animal))
-            # rumo do rastro: a seta gira no jogo conforme você vira (02/12), então o texto fica só com a direção
-            rumo = self.RUMOS.get((ex.get("Heading") or "").strip().lower().replace("-", ""))
-            if ex.get("TrackAge"):
-                s["linhas"].append(("Rastro", ex["TrackAge"]))
-            if ex.get("Heading"):
-                s["linhas"].append(("Rumo", ex["Heading"].lower()) + (({"rumo": rumo},) if rumo is not None else ()))
-            if ex.get("Organ_Value"):
-                s["linhas"].append(("Órgão atingido", ex["Organ_Value"]))
-            if ex.get("TrackAmount_Value") or ex.get("TrackSize_Value"):
-                s["linhas"].append(("Sangue", " · ".join(v for v in (ex.get("TrackAmount_Value"), ex.get("TrackSize_Value")) if v)))
-            m = (self.dados.get("marcados") or {}).get(ex.get("CreatureId") or "")
-            if m:
-                gen = m.get("genetica")
-                s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
-            elif fresco[0] == "fresco":
-                s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
-            if "sangue" in t:      # 02/12: trilha de sangue diz onde o tiro pegou e se é fatal (vem na frente)
-                tiro = self.tiro_do_rastro(ex)
-                if tiro:
-                    s["linhas"] = tiro + [l for l in s["linhas"] if l[0] == "Rumo"]
-            s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E", {"anel_e": True})]   # o aviso do jogo (com a tecla) fica escondido
-        else:
-            som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
-            s["tipo"] = som[0] if som else "som"
-            if dist_txt:
-                s["linhas"].append(("Distância", dist_txt))
-            # você está fazendo barulho? (correndo nos últimos segundos)
-            if self.cfg.get("card_aviso_correndo", True) is not False and self.velocidade_recente() > 3.5:
-                s["linhas"].append(("Atenção", "você está correndo: ele pode ouvir"))
-            # o vento leva o seu cheiro até ele? (o animal da espécie que está àquela distância)
-            v = self.vento_para_animal(esp, dist_txt)
-            if v:
-                s["linhas"].append(("Vento", v) + ((self.seta_vento(),) if self.seta_vento() else ()))
-            if som:
-                s["linhas"].append(("Faça", som[3]))
-                s["linhas"].append(("O que é", som[2]))
-        return s
-
-    LENTOS = ("liver", "stomach", "guts", "intestin", "bowel", "kidney")
-
-    def tiro_do_rastro(self, ex):
-        """Trilha de sangue: onde o seu tiro pegou (carne, osso, órgãos) e se é fatal, pelo animal alvejado
-        (alvejados.json, gravado pelo mod). Sem o id do animal, usa o seu último tiro neste mapa."""
-        alv = self.alvejados()
-        a = alv.get(str(ex.get("CreatureId") or "")) if ex.get("CreatureId") else None
-        ultimo = False
-        if not a and alv:
-            a = max(alv.values(), key=lambda v: v.get("hora") or 0)
-            ultimo = True
-        orgaos = [str(o) for o in (a or {}).get("orgaos") or []]
-        if not orgaos:
-            return [("Tiro", ex["Organ_Value"])] if ex.get("Organ_Value") else None
-        low = [o.lower() for o in orgaos]
-        nomes = []
-        for o in orgaos:
-            n = missoes.nome_orgao(o)
-            if n not in nomes:
-                nomes.append(n)
-        internos = [n for n in nomes if n not in ("Carne", "Músculo", "Osso", "Costelas")]
-        if internos:
-            onde = "órgão: " + ", ".join(internos[:3]).lower()
-        elif any("bone" in o or "rib" in o for o in low):
-            onde = "osso" + (" (costelas)" if any("rib" in o for o in low) else "") + " e carne"
-        else:
-            onde = "só na carne"
-        sit = self.situacao_alvejado(a, {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]})
-        if sit["estado"] == "fatal":
-            fatal = "sim: ele já morreu, siga o sangue"
-        elif missoes.acertou_vital(orgaos):
-            fatal = "sim: órgão vital, deve cair logo"
-        elif any(any(k in o for k in self.LENTOS) for o in low):
-            fatal = "sim, mas demora: espere uns minutos antes de seguir"
-        elif onde.startswith("osso"):
-            fatal = "não: ferido no osso, pode fugir longe"
-        else:
-            fatal = "não: só carne, o sangue some logo"
-        tiros = sit.get("tiros") or 0
-        return [("Seu último tiro" if ultimo else "Tiro", onde + (f" ({tiros} acertos)" if tiros > 1 else "")), ("Fatal", fatal)]
-
-    # --- vento e barulho para o card de som (02/12)
-    # WindAngle = de onde o vento VEM (yaw do mundo). Conferido em 02/12 na foto: com True a seta apontava
-    # ao contrário do cone de cheiro do GPS do jogo.
-    VENTO_SOPRA_PARA = False
-
-    def seta_vento(self):
-        """Para onde o vento vai, em graus da bússola (0 = norte), para a seta viva do card."""
-        ang = ((self.estado or {}).get("vento") or {}).get("angulo")
-        if not isinstance(ang, (int, float)):
-            return None
-        para = ang if self.VENTO_SOPRA_PARA else ang + 180
-        return {"rumo": (para + 90) % 360}      # yaw do mundo (0 = leste, 90 = sul) -> bússola
-
-    def anotar_movimento(self):
-        p = (self.estado or {}).get("pos")
-        if not isinstance(p, dict):
-            return
-        h = getattr(self, "_mov", [])
-        h.append((time.time(), p["x"], p["y"]))
-        self._mov = [x for x in h if time.time() - x[0] <= 6][-12:]
-
-    def velocidade_recente(self):
-        """Maior velocidade (m/s) nos últimos ~5 s, pelas posições do jogador."""
-        h = getattr(self, "_mov", [])
-        v = 0.0
-        for (t0, x0, y0), (t1, x1, y1) in zip(h, h[1:]):
-            if t1 - t0 > 0.3:
-                v = max(v, math.hypot(x1 - x0, y1 - y0) / 100 / (t1 - t0))
-        return v
-
-    def vento_para_animal(self, esp, dist_txt):
-        vento = (self.estado or {}).get("vento") or {}
-        ang = vento.get("angulo")
-        pos = (self.estado or {}).get("pos")
-        m = re.search(r"(\d+)", dist_txt or "")
-        if not isinstance(ang, (int, float)) or not pos or not esp or not m:
-            return None
-        dist = float(m.group(1))
-        try:
-            with open(self.caminho("animais.json"), encoding="utf-8") as f:
-                vivos = json.load(f).get("animais", [])
-        except Exception:
-            return None
-        g = grupo_de(esp)[0]
-        cands = []
-        for a in vivos:
-            e = a.get("especie") or ""
-            if not (e == esp or e.startswith(esp) or esp.startswith(e) or grupo_de(e)[0] == g):
-                continue
-            d = math.hypot(a["x"] - pos["x"], a["y"] - pos["y"]) / 100
-            if abs(d - dist) <= max(40, dist * 0.5):
-                cands.append((abs(d - dist), a))
-        if not cands:
-            return None
-        a = min(cands, key=lambda c: c[0])[1]
-        rumo = math.degrees(math.atan2(a["y"] - pos["y"], a["x"] - pos["x"]))
-        para = ang if self.VENTO_SOPRA_PARA else ang + 180
-        dif = abs((para - rumo + 540) % 360 - 180)
-        if dif <= 50:
-            return "leva seu cheiro até ele: dê a volta"
-        if dif >= 130:
-            return "a seu favor: ele não sente seu cheiro"
-        return "de lado: cuidado ao chegar perto"
-
-    def desenhar_situacao(self, seq, categoria, tipo_txt, especie_txt, dist_txt, extra=""):
-        import situacao_png
-        t0 = time.time()
-        pegou = self.lock.acquire(timeout=0.25)
-        try:
-            s = self.dados_situacao(categoria, tipo_txt, especie_txt, dist_txt, extra)
-        finally:
-            if pegou:
-                self.lock.release()
-        img = situacao_png.desenhar(s, WEB_DIR)
-        pasta = self.caminho("cards")
-        os.makedirs(pasta, exist_ok=True)
-        nome = f"sit_{seq}.png"
-        img.save(os.path.join(pasta, nome))
-        tmp = os.path.join(pasta, "sit_pronto.tmp")
-        # seta viva (02/12): o card leva só o anel; o mod põe o ponteiro (cards\\seta.png) em cima e gira com a câmera.
-        # Linha: seq, arquivo, largura, altura, centro x, centro y, lado da seta, rumo da bússola (0 = norte)
-        # Linha (02/12): seq, arquivo, largura, altura, seta cx, cy, lado, rumo ("x" sem seta), e "E=cx,cy" do anel do E
-        lado = situacao_png._s(situacao_png.SETA_LADO)
-        linha = f"{seq}\t{nome}\t{img.width}\t{img.height}"
-        if s.get("_seta"):
-            cx, cy, rumo = s["_seta"]
-            arq_seta = os.path.join(pasta, "seta.png")
-            if not os.path.exists(arq_seta):
-                situacao_png.desenhar_seta_viva().save(arq_seta)
-            linha += f"\t{cx}\t{cy}\t{lado}\t{rumo:.1f}"
-        else:
-            linha += f"\t0\t0\t{lado}\tx"
-        if s.get("_anel"):
-            for i in range(situacao_png.ANEL_QUADROS + 1):
-                arq = os.path.join(pasta, f"anel_{i:02d}.png")
-                if not os.path.exists(arq) or os.path.getmtime(arq) < 1796200000:
-                    situacao_png.desenhar_anel_quadro(i).save(arq)
-            linha += f"\tE={s['_anel'][0]},{s['_anel'][1]}"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(linha)
-        for _ in range(20):
-            try:
-                os.replace(tmp, os.path.join(pasta, "sit_pronto.txt"))
-                break
-            except PermissionError:
-                time.sleep(0.02)
-        print(f"card de situação {seq} ({tipo_txt}) pronto em {time.time() - t0:.2f} s")
-        try:
-            velhas = sorted((e for e in os.scandir(pasta) if e.name.startswith("sit_") and e.name.endswith(".png")),
-                            key=lambda e: e.stat().st_mtime)
-            for e in velhas[:-6]:
-                os.remove(e.path)
-        except OSError:
-            pass
-
-    def pedir_card(self, id_):
-        """Evento 'marcado' (chega ~1 s depois, já com o peso): redesenha a ficha se ela ainda está na tela do jogo."""
-        p = getattr(self, "_pedido_card", None)
-        if self.card_no_jogo_ligado() and p and p[0] == str(id_) and time.time() - p[1] < 8:
-            threading.Thread(target=self.desenhar_ficha, args=(str(id_), None), daemon=True).start()
-
-    def animal_para_ficha(self, id_, ped=None):
-        # a ficha tem pressa (o jogo espera ~2 s): se o laço principal estiver ocupado com o lock, lê sem ele
-        # (só leitura; o pior caso é uma informação de um segundo atrás)
-        pegou = self.lock.acquire(timeout=0.25)
-        try:
-            return self._animal_para_ficha(id_, ped)
-        finally:
-            if pegou:
-                self.lock.release()
-
-    def _animal_para_ficha(self, id_, ped=None):
-        a = {k: v for k, v in (self.dados.get("marcados") or {}).get(id_, {}).items() if k != "seq"}
-        if ped:
-            a.update({k: v for k, v in ped.items() if v is not None})
-        esp = a.get("especie")
-        chave, nome = grupo_de(esp)
-        a.update({"id": id_, "grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(esp) or nome,
-                  "sexo_nome": SEXO.get(a.get("sexo"), "?")})
-        st = self.estado or {}
-        a["distancia_m"] = distancia_m(st.get("pos"), a.get("pos"))
-        a["direcao"] = direcao(st.get("pos"), a.get("pos"), st.get("yaw"))
-        a["ao_vivo"], a["minutos"] = True, 0
-        try:
-            a["idade_classe"] = self.classe_idade(a)
-        except Exception as e:
-            print("classe de idade:", e)
-        try:
-            mb = self.manejo_bandos()
-            # o censo do save conhece o bando inteiro (todos os machos, não só os marcados)
-            tag = populacao.etiqueta(self.pop_aqui(), id_, a.get("potencial"), esp) or mb["etiquetas"].get(id_)
-            tag = self.com_destaque(tag, id_, esp)
-            if not tag:      # animal recém-marcado: entra na conta do bando (ou da espécie) agora
-                dia = self.dados.get("dia_jogo", 0)
-                machos = {}
-                for x in self.dados.get("avistamentos") or []:
-                    if (x.get("reserva") == self.nivel() and x.get("especie") == esp and x.get("sexo") == 0
-                            and isinstance(x.get("genetica"), (int, float)) and dia - (x.get("dia") or 0) <= 10):
-                        machos[str(x.get("id"))] = x
-                tag = manejo.etiqueta_para(a, mb["bandos"], self.zonas(), distancia_m, list(machos.values()))
-            if tag:
-                a["manejo"] = tag
-            self.enriquecer_censo(a, id_, esp)
-            tx = self.taxidermia_possivel(a, id_, esp)
-            if tx:
-                a["taxidermia"] = tx
-            # 02/12: energia da bala no animal (68), licenças que restam (86) e as zonas do bando (92)
-            try:
-                a["energia"] = painel.energia_ficha(self, a)
-            except Exception as e:
-                print("energia na ficha:", e)
-            a["licenca"] = painel.licenca_ficha(self, esp)
-            if self.cfg.get("zonas_por_animal", True) and a.get("pos"):
-                a["zonas_bando"] = painel.zonas_do_animal(self, a["pos"], esp)
-            self.dilema_contrato(a, id_)
-            self.crescimento(a, id_)
-            alv = self.alvejados().get(id_)
-            if alv:
-                abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
-                a["alvejado"] = self.situacao_alvejado(alv, abatidos)
-        except Exception:
-            pass
-        return a
-
-    def desenhar_ficha(self, id_, ped=None):
-        import ficha_png
-        t0 = time.time()
-        a = self.animal_para_ficha(id_, ped)
-        img = ficha_png.desenhar(a, WEB_DIR)
-        pasta = self.caminho("cards")
-        os.makedirs(pasta, exist_ok=True)
-        self._n_ficha = getattr(self, "_n_ficha", 0) + 1
-        nome = f"ficha_{id_}_{self._n_ficha}.png"
-        img.save(os.path.join(pasta, nome))
-        tmp = os.path.join(pasta, "pronto.tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(f"{id_}\t{nome}")
-        for _ in range(20):          # o mod pode estar lendo o arquivo neste instante (Windows trava): tenta de novo
-            try:
-                os.replace(tmp, os.path.join(pasta, "pronto.txt"))
-                break
-            except PermissionError:
-                time.sleep(0.02)
-        print(f"ficha {id_} pronta em {time.time() - t0:.2f} s")
-        # guarda só as 10 mais novas (e apaga as sobras do jeito antigo, com navegador)
-        try:
-            velhas = sorted((e for e in os.scandir(pasta) if e.name.endswith(".png") or e.name.startswith("_tmp_")),
-                            key=lambda e: e.stat().st_mtime)
-            for e in velhas[:-10]:
-                try:
-                    os.remove(e.path)
-                except OSError:
-                    pass
-        except OSError:
-            pass
 
     def separar_naturais(self):
         """Uma vez: carcaças de morte natural que entraram como abate (sem tiro e sem arma) saem do histórico."""
@@ -3995,6 +2523,25 @@ class Companion:
         out += [dict(c) for c in self.dados.get("contratos_jogo_feitos") or []]
         out.sort(key=lambda x: x.get("ts") or 0, reverse=True)
         return out[:n]
+
+    def ler_mochila_agora(self):
+        """03/12 (usuário): a mochila é lida sozinha ao entrar na reserva e ao abrir a aba Mochila."""
+        if not self.em_reserva():
+            return {"ok": False}
+        self._mochila_pedida = self._armas_pedidas = time.time()
+        self.enviar_comando(["mochila ler", "mochila armas"])
+        return {"ok": True}
+
+    def vigiar_entrada_reserva(self):
+        """Entrou numa reserva (ou trocou de reserva): lê a mochila depois de ~8 s (o jogo termina de carregar)."""
+        nv = self.nivel() if self.em_reserva() else None
+        if nv != getattr(self, "_reserva_vista", None):
+            self._reserva_vista = nv
+            self._mochila_entrada_em = time.time() + 8 if nv and "Hub" not in nv else None
+        quando = getattr(self, "_mochila_entrada_em", None)
+        if quando and time.time() >= quando:
+            self._mochila_entrada_em = None
+            self.ler_mochila_agora()
 
     def _lida_mochila(self, pedir=True):
         """mochila.json + munição/acessórios das armas (armas.json); pede ao jogo uma leitura nova de vez em quando."""
@@ -5408,6 +3955,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("reembolsar_cameras", self.reembolsar_cameras)
             self._passo("vigiar_licencas", self.vigiar_licencas)
             self._passo("vigiar_zonas_novas", self.vigiar_zonas_novas)
+            self._passo("vigiar_entrada_reserva", self.vigiar_entrada_reserva)
             self._passo("cuidar_sessao", self.cuidar_sessao)
             if time.time() - getattr(self, "_desafio_visto", 0) > 30:
                 self._desafio_visto = time.time()
@@ -6217,6 +4765,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/pino/remover":
             with APP.lock:
                 return self.responder(200, APP.remover_pino())
+        if p == "/api/mochila_ler":
+            return self.responder(200, APP.ler_mochila_agora())
         if p == "/api/mochila":
             return self.responder(200, APP.acao_mochila(corpo))
         if p == "/api/instalacao":

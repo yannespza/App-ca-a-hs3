@@ -686,7 +686,9 @@ def t_abate_tocaia_comum(c, mod, painel, **_):
 @regra("Avisos sonoros (03/12): só oferta do veterano 85%+, resumo da zona ao aceitar, chegada no círculo e fim da tocaia")
 def t_avisos_sonoros(c, mod, painel, **_):
     import companion as comp_mod
-    fonte = open(comp_mod.__file__, encoding="utf-8").read()
+    # 03/12: o companion foi dividido em partes (classes que a Companion herda): lê todas
+    arqs = dict.fromkeys(sys.modules[k.__module__].__file__ for k in comp_mod.Companion.__mro__ if k is not object)
+    fonte = "".join(open(a, encoding="utf-8").read() for a in arqs)
     # sem ajuda durante a caçada: o ciclo não chama mais os avisos do chamariz, do bando chegando/se afastando,
     # do alvo durante a caçada nem do bando que não veio
     for f in ("vigiar_chamariz", "vigiar_alvo_tocaia", "vigiar_chegada_emboscada", "vigiar_espera_emboscada", "card_alvo",
@@ -757,6 +759,152 @@ def t_earl_sem_posicao(c, mod, painel, **_):
     assert "Tem um a" not in r and "Vejo um" not in r and "lá agora mesmo" not in r, r
     r = painel.earl_responder(c, "de que lado vem o veado na zona de comida?") or ""
     assert "binóculo" in r, r
+
+
+
+
+# ------------------------------------------------------------------ 03/12: zona certa (bando) e oferta que segue o bicho
+Z_OUTRO = {"x": -425000.0, "y": 215000.0}          # zona de comida de OUTRO bando, no meio do caminho até a comida
+
+
+def _zonas_dois_bandos():
+    return [zona(Z_BEBER, grupo=1), zona(Z_COMER, tipo="Eating", grupo=1), zona(Z_OUTRO, tipo="Eating", grupo=2)]
+
+
+@regra("Zona certa: o app aprende o bando de cada bicho e só considera as 7 zonas DELE (zona de outro bando no caminho não engana)")
+def t_bando_zona_certa(c, mod, painel, **_):
+    anim = {701: {"id": 701, "especie": ESP, "sexo": 1, "idade_dias": 900, "potencial": 0.5, "bando": 5},
+            702: {"id": 702, "especie": ESP, "sexo": 1, "idade_dias": 800, "potencial": 0.5, "bando": 5}}
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    c.dados["bando_zonas"] = {}
+    # parado e calmo dentro da bebida (bando 1 do mapa): duas leituras = aprendeu
+    for k in range(2):
+        a = _bicho(701, {"x": Z_BEBER["x"] + 1500, "y": Z_BEBER["y"] + 1500}, comp="Eating")
+        cenario(c, mod, zonas=_zonas_dois_bandos(), animais=[a])
+        c.__dict__.pop("_bando_voto_em", None)
+        painel.rastrear_animais(c)
+    assert painel.bando_do_mapa(c, 701) == str(1), c.dados.get("bando_zonas")
+    assert painel.bando_do_mapa(c, 702) == str(1), "o outro bicho do mesmo bando (censo) não herdou"
+    # agora anda da bebida para a comida dele; a zona do outro bando fica no caminho (mais perto, mesmo rumo)
+    de = {"x": 2 * Z_OUTRO["x"] - Z_COMER["x"], "y": 2 * Z_OUTRO["y"] - Z_COMER["y"]}     # Z_OUTRO no meio do caminho
+    a = _bicho(701, de, _rumo(de, Z_COMER, 90))
+    c._zonas_cache = None
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+    c.__dict__.pop("_trilhas_animais", None)
+    painel.rastrear_animais(c)
+    zi = painel.indo_para(c, 701, ESP)
+    assert zi is not None and dist(zi, Z_COMER) < 5, f"zona errada: {zi and dist(zi, Z_COMER)} m da comida dele"
+    # sem saber o bando, o mesmo trecho cairia na zona do outro bando: a regra antiga erraria
+    c.dados["bando_zonas"] = {}
+    c.__dict__.pop("_trilhas_animais", None)
+    painel.rastrear_animais(c)
+    zi2 = painel._zona_do_trecho(c, a)
+    assert zi2 is not None and dist(zi2, Z_OUTRO) < 5, "cenário do teste não tem a armadilha"
+    c.populacao = {}
+
+
+@regra("Oferta de tocaia segue o bicho: sai só com ele indo para a zona, muda com ele e sai da lista quando ele desiste; aceita vale 45 min e desistir não tem multa")
+def t_oferta_segue_bicho(c, mod, painel, **_):
+    anim = {801: {"id": 801, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.8, "bando": 9}}
+    anim.update({i: {"id": i, "especie": ESP, "sexo": 0, "idade_dias": 3200, "potencial": 0.95, "bando": 9} for i in (802,)})
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {"9": {"1": 5}}}
+    eu = {"x": Z_BEBER["x"] + 2000, "y": Z_BEBER["y"] + 2000, "z": P["z"]}
+    de = _rumo(Z_COMER, {"x": Z_COMER["x"] - 40000, "y": Z_COMER["y"] - 24000}, 440)
+    lic0 = painel.licenca_ficha
+    painel.licenca_ficha = lambda *a, **k: {"ilimitada": True}
+    c.pedir_relevo = c.pedir_visada = lambda *a, **k: None          # sem o mod medindo o relevo
+
+    def ler(alvo_dest, comp="Walking"):
+        a = _bicho(801, de, alvo_dest, comp=comp)
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+        painel.rastrear_animais(c)
+        return a
+    z_desc = {"x": -470000.0, "y": 225000.0}                                       # descanso do mesmo bando, de lado
+    cenario(c, mod, pos=eu, hora=15.0, animais=[],
+            zonas=[zona(Z_BEBER), zona(Z_COMER, tipo="Eating"), zona(z_desc, tipo="Sleeping")])
+    ler(_rumo(de, Z_COMER, 90))
+    pr = c._trilhas_animais["801"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    ler(_rumo(de, Z_COMER, 90))
+    c._toc_earl_olhou, c.dados["tocaia_earl_ultima"] = 0, 0
+    for _ in range(3):                                   # o mod pode estar "medindo" o relevo na 1ª volta
+        c.oferecer_tocaia_earl()
+        c._toc_earl_olhou = 0
+        if c.dados["missoes"]:
+            break
+    of = [m for m in c.dados["missoes"] if m.get("tocaia_earl") and m["status"] == "oferta"]
+    assert of, "não saiu oferta com o bicho indo para a zona"
+    m = of[0]
+    assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and m["indo"]["chega_min"] >= m["indo"]["voce_min"] + 2, m["indo"]
+    assert m.get("prazo_min") == 45 and m.get("prazo_dia") is None, m
+    # mudou de ideia: agora vai para o descanso → a oferta vai junto
+    c.__dict__.pop("_trilhas_animais", None)
+    for k in range(2):
+        ler(_rumo(de, z_desc, 90))
+        if k == 0:
+            pr = c._trilhas_animais["801"]["pernas"]
+            pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    m["replanejada_em"] = 0
+    c._toc_earl_olhou = 0
+    c.oferecer_tocaia_earl()
+    if m["status"] == "oferta":
+        assert dist(m["tocaia"]["zona"], z_desc) < 5, "a oferta não acompanhou o bicho"
+    else:
+        assert "mudou de rumo" in (m.get("motivo_fim") or ""), m.get("motivo_fim")
+    # parou de ir (comendo parado) por mais de 1 min → sai da lista
+    if m["status"] == "oferta":
+        c.__dict__.pop("_trilhas_animais", None)
+        ler(None, comp="Eating")
+        m["indo_em"] = time.time() - 70
+        c._toc_earl_olhou = 0
+        c.oferecer_tocaia_earl()
+        assert m["status"] == "retirada" and "parou" in m["motivo_fim"], (m["status"], m.get("motivo_fim"))
+    # aceita: vence em 45 min reais; desistir não cobra nada
+    ac = dict(m, id="tc1", status="oferta")
+    c.dados["missoes"].append(ac)
+    enviados = []
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    ac["status"], ac["aceita_em"] = "ativa", time.time()
+    assert c.acao_missao("abandonar", "tc1")["ok"]
+    assert ac["status"] == "abandonada" and not ac.get("penalidade") and not enviados, (ac.get("penalidade"), enviados)
+    vencida = dict(m, id="tc2", status="ativa", aceita_em=time.time() - 46 * 60)
+    c.dados["missoes"].append(vencida)
+    c._toc_earl_olhou = 0
+    c.oferecer_tocaia_earl()
+    assert vencida["status"] == "abandonada" and "45 minutos" in vencida["motivo_fim"], vencida
+    del c.enviar_comando
+    painel.licenca_ficha = lic0
+    del c.pedir_relevo, c.pedir_visada
+    c.populacao, c.dados["missoes"] = {}, []
+
+
+@regra("Sem oferta quando o bicho chegaria antes de você (tempo certo)")
+def t_oferta_tempo_certo(c, mod, painel, **_):
+    anim = {811: {"id": 811, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.8, "bando": 9}}
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {"9": {"1": 5}}}
+    longe = {"x": Z_COMER["x"] + 70000, "y": Z_COMER["y"] + 60000, "z": P["z"]}      # você a ~1,3 km do ponto
+    de = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 10000}, 170)   # ele a 170 m e andando rápido
+    lic0 = painel.licenca_ficha
+    painel.licenca_ficha = lambda *a, **k: {"ilimitada": True}
+    c.pedir_relevo = c.pedir_visada = lambda *a, **k: None          # sem o mod medindo o relevo
+    cenario(c, mod, pos=longe, hora=15.0, animais=[])
+    for k in range(2):
+        a = _bicho(811, de, _rumo(de, Z_COMER, 80))
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+        painel.rastrear_animais(c)
+        if k == 0:
+            pr = c._trilhas_animais["811"]["pernas"]
+            pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    c._toc_earl_olhou, c.dados["tocaia_earl_ultima"] = 0, 0
+    for _ in range(3):
+        c.oferecer_tocaia_earl()
+        c._toc_earl_olhou = 0
+    painel.licenca_ficha = lic0
+    del c.pedir_relevo, c.pedir_visada
+    assert not [m for m in c.dados["missoes"] if m.get("tocaia_earl")], "ofereceu tocaia que você não chegaria a tempo"
+    c.populacao = {}
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

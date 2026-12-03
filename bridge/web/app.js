@@ -654,6 +654,22 @@ function alvoTocaia(m) {
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
   return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da tocaia é sugestão: atire de onde for melhor</div>`;
 }
+// 03/12: a oferta de tocaia acompanha o bicho (o app confere a cada 15 s): distância e tempos de agora
+function indoTocaia(m) {
+  if (!m.tocaia_earl) return "";
+  let h = "";
+  if (m.indo && m.status === "oferta") {
+    const t = m.indo.chega_min ? ` · ele chega em ~${m.indo.chega_min} min${m.indo.voce_min != null ? `, você em ~${m.indo.voce_min} min` : ""}` : "";
+    h += `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela agora${t}</div>`;
+  }
+  if (m.prazo_min) {
+    if (m.status === "ativa" && m.aceita_em) {
+      const falta = Math.max(0, Math.round(m.prazo_min - (Date.now() / 1000 - m.aceita_em) / 60));
+      h += `<div class="of-meta">⏱ faltam ${falta} min · desistir não tem multa</div>`;
+    } else h += `<div class="of-meta">⏱ vale ${m.prazo_min} min depois de aceitar · desistir não tem multa · sai da lista se ele mudar de ideia</div>`;
+  }
+  return h;
+}
 function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
@@ -662,7 +678,7 @@ function renderOfertas(d) {
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
       ${seloContrato(m)}
       ${alvoTocaia(m)}
-      ${m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : ""}
+      ${indoTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
         <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver tocaia</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
@@ -685,11 +701,11 @@ function renderAtivas(d) {
   const lista = d.ativas.map(m => `<div class="ativa">
       <div class="at-titulo"><span>${esc(m.titulo)}</span><span class="recomp">${recompensa(m)}</span></div>${seloContrato(m)}
       <div class="of-meta">${esc(m.descricao)}</div>
-      ${alvoTocaia(m)}
+      ${alvoTocaia(m)}${indoTocaia(m)}
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
         ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">📍 Pino</button>` : ""}
-        <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="Abortar tem penalidade de reputação e multa">Abortar</button></div>
+        <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da tocaia não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
     </div>`);
   const fim = d.finalizadas.slice(0, 3).map(m => `<div class="ativa concl"><div class="at-titulo"><span>${esc(m.titulo)}</span>
       <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div></div>`);
@@ -768,6 +784,10 @@ async function clicarAtualizar() {
 }
 async function abandonar(id) {
   const m = (ultimoEstado?.ativas || []).find(x => x.id === id) || {};
+  if (m.tocaia_earl) {           // 03/12: tocaia depende do bicho; desistir não tem multa
+    if (await perguntar(`Desistir de "${m.titulo || "esta tocaia"}"?\n\nSem multa e sem perder reputação.`, "Desistir da tocaia")) acao("abandonar", id);
+    return;
+  }
   const perda = Math.max(3, Math.floor((m.reputacao || 0) / 2)), multa = Math.max(20, Math.round((m.creditos || 0) * 0.1));
   if (await perguntar(`Abortar "${m.titulo || "este contrato"}"?\n\nPenalidades:\n• −${perda} de reputação com ${m.agente_nome || "o agente"}\n• multa de $${fmt(multa)}\n• o Earl não oferece contratos de ${m.agente_nome || "desse agente"} até o próximo dia do jogo`, "Abortar contrato")) acao("abandonar", id);
 }
@@ -843,6 +863,7 @@ async function atualizar() {
   $("n-ofertas").textContent = d.ofertas.length || "";
   const campo = Object.entries(st.pontos_campo || {}).find(([k]) => st.mapa && k.toLowerCase().includes(nomeMapa(st.mapa).toLowerCase()));
   $("p-campo").textContent = campo ? fmt(campo[1]) : "–";
+  $("p-campo").parentElement.hidden = !campo;           // 03/12: sem pontos da reserva, o quadro some do topo
 
   // mapa
   atualizarMapaBase(d.mapa);
@@ -933,6 +954,10 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
   if (abaAtual === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
   if (abaAtual === "cacadas") cacAba(cacAbaAtual);     // 03/12: Resumo traz os últimos 7 dias (vem com o resto das caçadas)
+  if (abaAtual === "armario") {                         // 03/12: abrir a Mochila pede ao jogo uma leitura nova na hora
+    post("/api/mochila_ler", {}).catch(() => {});
+    setTimeout(() => { if (abaAtual === "armario") renderArmario(true); }, 2500);
+  }
   atualizarAba();
 });
 $("f-voltar").onchange = (e) => post("/api/config", { chave: "voltar_ao_ultimo_local", valor: e.target.checked });

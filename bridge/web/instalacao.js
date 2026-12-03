@@ -39,11 +39,9 @@ function desenharInstalacao() {
   const cardOn = (ultimoEstado || {}).config?.card_no_jogo !== false;
   const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
       <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
-      Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Ligar ou desligar vale a partir da próxima vez que abrir o jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${cardOn ? "checked" : ""} onchange="post('/api/config', { chave: 'card_no_jogo', valor: this.checked })"><span>Usar a ficha do app no jogo</span></label>
-      <p>Os avisos de som dos animais (comunicação social, alarme leve, chamado de alarme) e de indício descoberto (áreas de bebida, alimentação, descanso e circulação)
-      também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'cards_situacao', valor: this.checked })"><span>Usar os cards de som e de indício do app no jogo</span></label>
+      Os avisos de som dos animais e de indício descoberto (bebida, alimentação, descanso e circulação) também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.
+      Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Vale a partir da próxima vez que abrir o jogo.</p>
+      <label class="opcao-hud"><input type="checkbox" ${cardOn && (ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="cardsDoApp(this.checked)"><span>Cards do app no jogo</span></label>
       <p>Escolha quais cards aparecem. Um tipo desligado volta a mostrar o aviso normal do jogo.</p>
       ${[["card_tipo_som", "Card de som dos animais"], ["card_tipo_rastro", "Card de pegada e rastro"], ["card_tipo_zona", "Card de zona (comer, beber, descansar)"],
          ["card_aviso_correndo", "Aviso \"você está correndo\" no card de som"]].map(([k, t]) =>
@@ -53,7 +51,7 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.emboscada_no_jogo !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'emboscada_no_jogo', valor: this.checked })"><span>Tocaia no mapa do jogo (rota, ponto de espera e zona)</span></label>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.aviso_chegada_emboscada !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'aviso_chegada_emboscada', valor: this.checked })"><span>Resumo falado ao chegar no círculo da tocaia (vento e se o bicho ainda vai para lá)</span></label>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.relevo_jogo !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'relevo_jogo', valor: this.checked })"><span>Medir no jogo o relevo e a visão do ponto da tocaia (só leitura)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.missao_tocaia_earl !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'missao_tocaia_earl', valor: this.checked })"><span>Missões de tocaia do Earl (oferta sozinha quando ele vê um alvo bom a até 750 m)</span></label>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.missao_tocaia_earl !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'missao_tocaia_earl', valor: this.checked })"><span>Missões de tocaia do Earl (oferta sozinha quando o jogo mostra um alvo bom indo para uma zona, a até 750 m)</span></label>
       <p>Avisos falados: só na missão urgente do veterano (oferta e resumo da zona ao aceitar), ao chegar no círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou) e no fim da tocaia. Os outros avisos são só texto. Cada aparelho escolhe se fala (de fábrica, só o celular fala); aqui vale para este aparelho.</p>
       <label class="opcao-hud"><input type="checkbox" ${falarAqui() ? "checked" : ""} onchange="falarAquiTrocar(this.checked)"><span>Falar neste aparelho</span></label>
       <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
@@ -61,13 +59,12 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
-      <p>Mande direto para quem cuida do app. Marque "anexar dados técnicos" num erro: vai junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
+      <p>Mande direto para quem cuida do app. Com "Enviar erros para correção" ligado, os erros técnicos vão sozinhos e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
       <div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>
         <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
-        <label class="opcao-hud"><input type="checkbox" id="rel-anexar" checked><span>Anexar dados técnicos</span></label>
         <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
       <div id="rel-lista"><small>Carregando os seus envios…</small></div>
-      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar sozinho os erros técnicos do app (ajuda a corrigir; nada pessoal)</span></label></div></div>`;
+      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar erros para correção (sozinho, com os dados técnicos; nada pessoal)</span></label></div></div>`;
   const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
   const mjOn = (ultimoEstado || {}).config?.manejo_no_jogo !== false;
   const mjJogo = `<div class="inst-passo"><span class="inst-marca">☰</span><div><h4>Manejo na caixa de objetivos do jogo</h4>
@@ -129,7 +126,7 @@ async function relCarregar() {
 async function relEnviar() {
   const texto = document.getElementById("rel-texto").value.trim();
   if (!texto) return moAviso("Escreva o que aconteceu ou a sua ideia.", "erro");
-  const r = await post("/api/relatos", { tipo: document.getElementById("rel-tipo").value, texto, anexar: document.getElementById("rel-anexar").checked });
+  const r = await post("/api/relatos", { tipo: document.getElementById("rel-tipo").value, texto, anexar: (ultimoEstado || {}).config?.relatos_auto !== false });
   if (!r.ok) return moAviso(r.erro || "Não deu para enviar.", "erro");
   document.getElementById("rel-texto").value = "";
   moAviso("Enviado. Obrigado! A resposta aparece aqui mesmo.");
@@ -174,3 +171,9 @@ async function instZerar() {
 const NO_PC = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if (!NO_PC) document.body.classList.add("remoto");
 else verificarInstalacao();
+
+// 03/12: uma opção liga/desliga a ficha e os cards de som e de indício
+async function cardsDoApp(on) {
+  await post("/api/config", { chave: "card_no_jogo", valor: on });
+  await post("/api/config", { chave: "cards_situacao", valor: on });
+}

@@ -281,7 +281,7 @@ function missoesTocaiaHtml() {
     const sz = m.sugestao_zona;
     const mudar = sz && m.status === "ativa" ? `<div class="of-meta toc-cruza">⚠ O alvo está indo para a zona de ${esc(sz.tipo_nome)}${sz.dist != null ? `, a ${sz.dist} m dela` : ""}. Esta tocaia não deve dar certo.
       <button class="btn-papel verde" onclick="mudarTocaia('${esc(m.id)}')">Mudar a tocaia para onde ele vai</button></div>` : "";
-    const indo = (mudar || "") + (m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : "");
+    const indo = (mudar || "") + (typeof indoTocaia === "function" ? indoTocaia(m) : "");
     return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
       ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
   }).join("")}</div>`;

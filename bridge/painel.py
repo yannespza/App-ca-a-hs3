@@ -1122,13 +1122,19 @@ def rastrear_animais(c):
         if "comp" in a:
             lst["comp"], lst["alerta"] = a.get("comp"), bool(a.get("alerta"))
             if isinstance(a.get("dx"), (int, float)):
-                z = _zona_do_trecho(c, a)
+                z, unica, do_bando = _zona_do_trecho(c, a, detalhe=True)
                 if z is not None:
                     pernas = lst.setdefault("pernas", [])
                     chave = (round(z["x"]), round(z["y"]))
                     if not pernas or pernas[-1][1] != chave or agora - pernas[-1][0] > 20:
-                        pernas.append((agora, chave, _dist({"x": a["dx"], "y": a["dy"]}, z)))
+                        pernas.append((agora, chave, _dist({"x": a["dx"], "y": a["dy"]}, z), bool(unica and do_bando)))
                     lst["pernas"] = [q for q in pernas if agora - q[0] <= 240][-6:]
+                lst["bando"] = _bando_censo(c, a["id"])
+    # 03/12: aprende de que bando do mapa (as 7 zonas dele) é cada bando do censo
+    try:
+        aprender_bando_zonas(c, vivos)
+    except Exception as e_:
+        print("bando das zonas:", e_)
     # 02/12: último lugar onde o jogo mostrou cada animal (para achar o veterano da missão urgente depois)
     try:
         nv = c.nivel()
@@ -1144,19 +1150,91 @@ def rastrear_animais(c):
         tr.pop(k, None)
 
 
-def _zona_do_trecho(c, a):
+# ------------------------------------------------------------------ 03/12: o bando de cada animal (zonas dele)
+BANDO_VOTOS_MIN = 2
+
+
+def _bando_censo(c, id_):
+    """Índice do bando do animal no censo do save, ou None."""
+    try:
+        pop = c.pop_aqui()
+        info = (pop or {}).get("animais", {}).get(int(id_)) if str(id_).lstrip("-").isdigit() else None
+        return info.get("bando") if info else None
+    except Exception:
+        return None
+
+
+def aprender_bando_zonas(c, vivos):
+    """03/12 (sondas no jogo): cada bando tem 7 zonas fixas no mapa (comida, bebida, descanso), e o bicho só anda
+    entre as zonas DO BANDO DELE. O jogo não diz o bando de um bicho ao vivo, mas o censo do save diz o bando (índice)
+    e as zonas trazem o bando do mapa (`bando_jogo`). Quando o bicho está parado e calmo dentro de uma zona da
+    espécie (até 100 m) e todas as zonas ali são do mesmo bando do mapa, conta um voto: bando do censo → bando do mapa.
+    Um voto por bicho a cada 60 s; fica guardado (as zonas não mudam)."""
+    nv = c.nivel()
+    if not nv or not c.pop_aqui():
+        return
+    agora = time.time()
+    ult = c.__dict__.setdefault("_bando_voto_em", {})
+    zs = None
+    tabela = (c.dados or {}).setdefault("bando_zonas", {}).setdefault(nv, {})
+    for a in vivos:
+        if a.get("id") is None or not isinstance(a.get("x"), (int, float)) or a.get("alerta") or "dx" in a:
+            continue
+        if "comp" not in a or agora - ult.get(str(a["id"]), 0) < 60:
+            continue
+        b = _bando_censo(c, a["id"])
+        if b is None:
+            continue
+        if zs is None:
+            zs = c.zonas()
+        perto = [z for z in zs if _mesma(z.get("especie"), a.get("especie")) and z.get("bando_jogo") is not None
+                 and _dist(a, z) <= 100]
+        grupos = {str(z["bando_jogo"]) for z in perto}
+        if len(grupos) != 1:
+            continue
+        ult[str(a["id"])] = agora
+        g = grupos.pop()
+        votos = tabela.setdefault(str(b), {})
+        votos[g] = votos.get(g, 0) + 1
+        c.salvar_pendente = True
+
+
+def bando_do_mapa(c, id_):
+    """O bando do mapa (chave `bando_jogo` das zonas) do animal, pelos votos aprendidos, ou None."""
+    b = _bando_censo(c, id_)
+    if b is None:
+        return None
+    votos = (((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}).get(str(b)) or {}
+    if not votos:
+        return None
+    g, n = max(votos.items(), key=lambda t: t[1])
+    if n < BANDO_VOTOS_MIN or n < 0.7 * sum(votos.values()):
+        return None
+    return g
+
+
+def zonas_candidatas(c, a):
+    """As zonas para onde o bicho pode ir: as do bando dele (quando o app já sabe), senão as da espécie a até 1 km."""
+    g = bando_do_mapa(c, a.get("id"))
+    zs = [z for z in c.zonas() if _mesma(z.get("especie"), a.get("especie"))]
+    if g is not None:
+        dele = [z for z in zs if str(z.get("bando_jogo")) == g and _dist(a, z) <= 2500]
+        if dele:
+            return dele, True
+    return [z for z in zs if _dist(a, z) <= 1000], False
+
+
+def _zona_do_trecho(c, a, detalhe=False):
     """02/12 (sonda no jogo): o trecho que o bicho está andando (destino dx, dy) aponta para qual zona da espécie?
-    O bando anda em trechos de 25–150 m; o último termina dentro da zona. Vale a zona da espécie a até 1 km que o
-    trecho aproxima mais na direção dela (rumo até ~35°), ou a zona onde o trecho termina (até 60 m)."""
+    O bando anda em trechos de 25–150 m; o último termina dentro da zona. Vale a zona que o trecho aproxima mais na
+    direção dela (rumo até ~35°), ou a zona onde o trecho termina (até 60 m). 03/12: só as zonas do bando dele
+    quando o app já sabe o bando (7 zonas em vez de todas da espécie). detalhe=True: (zona, só_ela, do_bando)."""
     dest = {"x": a["dx"], "y": a["dy"]}
     passo = _dist(a, dest)
-    melhor, nota_m = None, None
-    for z in c.zonas():
-        if not _mesma(z.get("especie"), a.get("especie")):
-            continue
+    melhor, nota_m, n_ok, coss = None, None, 0, []
+    cands, do_bando = zonas_candidatas(c, a)
+    for z in cands:
         dz = _dist(a, z)
-        if dz > 1000:
-            continue
         fim = _dist(dest, z)
         if fim <= 60 and dz > 30:
             nota = 2.0 - fim / 100                 # o trecho termina na zona
@@ -1168,8 +1246,14 @@ def _zona_do_trecho(c, a):
             if cos < 0.82 or dz - fim < passo * 0.6:
                 continue
             nota = cos - dz / 5000
+        n_ok += 1
+        coss.append((nota, cos if nota < 1.0 else 1.0))
         if nota_m is None or nota > nota_m:
             melhor, nota_m = z, nota
+    if detalhe:
+        coss.sort(reverse=True)
+        clara = len(coss) >= 2 and coss[0][1] >= 0.97 and coss[1][1] < 0.9     # uma só bem na frente, a outra de lado
+        return melhor, n_ok == 1 or (nota_m or 0) >= 1.0 or clara, do_bando
     return melhor
 
 
@@ -1183,10 +1267,22 @@ def indo_para(c, id_, especie=None):
     if not pernas:
         return None
     alvo = None
-    if pernas[-1][2] <= 60:
-        alvo = pernas[-1][1]
-    elif len(pernas) >= 2 and pernas[-1][1] == pernas[-2][1]:
-        alvo = pernas[-1][1]
+    ult = pernas[-1]
+    if ult[2] <= 60:
+        alvo = ult[1]                                  # o trecho termina dentro da zona
+    elif len(pernas) >= 2 and ult[1] == pernas[-2][1]:
+        alvo = ult[1]                                  # dois trechos seguidos para a mesma zona
+    elif len(ult) > 3 and ult[3]:
+        alvo = ult[1]                                  # 03/12: só uma zona do bando dele naquela direção
+    elif v.get("bando") is not None:
+        # 03/12: outro bicho do mesmo bando (censo) andando para a mesma zona confirma
+        for k, o in (getattr(c, "_trilhas_animais", {}) or {}).items():
+            if k == str(id_) or o.get("bando") != v.get("bando") or o.get("especie") != v.get("especie") or o.get("alerta"):
+                continue
+            op = [q for q in o.get("pernas") or [] if time.time() - q[0] <= 90]
+            if op and op[-1][1] == ult[1]:
+                alvo = ult[1]
+                break
     if alvo is None:
         return None
     return next((z for z in c.zonas() if (round(z["x"]), round(z["y"])) == alvo
@@ -2100,9 +2196,25 @@ def cartao_trofeu(c, arquivo, pasta_trofeus, pasta_web):
 
 
 # ------------------------------------------------------------------ 88: cópia automática do save
-def copiar_save(c, pasta_destino, guardar=12):
+def copias_a_manter(nomes, prefixo, recentes=6, dias=7, hoje=None):
+    """03/12 (usuário): ficam as 6 cópias mais novas e uma por dia (a última do dia) dos últimos 7 dias.
+    Os nomes têm o carimbo AAAA-MM-DD_HHMMSS logo depois do prefixo."""
+    nomes = sorted(nomes)
+    fica = set(nomes[-recentes:])
+    hoje = hoje or time.strftime("%Y-%m-%d")
+    t0 = time.mktime(time.strptime(hoje, "%Y-%m-%d"))
+    limite = {time.strftime("%Y-%m-%d", time.localtime(t0 - k * 86400)) for k in range(dias)}
+    por_dia = {}
+    for n in nomes:
+        dia = n[len(prefixo):len(prefixo) + 10]
+        if dia in limite:
+            por_dia[dia] = n                        # ordenado: fica a última do dia
+    return fica | set(por_dia.values())
+
+
+def copiar_save(c, pasta_destino):
     """Copia o save do jogo (saveslot_N.sav e o saveslotinfo.sav) toda vez que ele muda, depois de 20 s parado
-    (o jogo terminou de gravar). Guarda as `guardar` últimas cópias de cada slot. Não mexe no save original."""
+    (o jogo terminou de gravar). Guarda as 6 últimas e uma por dia dos últimos 7 dias. Não mexe no save original."""
     agora = time.time()
     if agora - getattr(c, "_save_visto", 0) < 30:
         return
@@ -2136,9 +2248,10 @@ def copiar_save(c, pasta_destino, guardar=12):
                 if os.path.isfile(info):
                     shutil.copy2(info, os.path.join(dest, f"saveslotinfo_{carimbo}.sav"))
                 for prefixo in (slot + "_", "saveslotinfo_"):
-                    velhas = sorted(f for f in os.listdir(dest) if f.startswith(prefixo))
-                    for f in velhas[:-guardar]:
-                        os.remove(os.path.join(dest, f))
+                    todas = sorted(f for f in os.listdir(dest) if f.startswith(prefixo))
+                    for f in todas:
+                        if f not in copias_a_manter(todas, prefixo):
+                            os.remove(os.path.join(dest, f))
                 feitas[chave] = mt
                 c.salvar_pendente = True
                 print("cópia do save:", slot, carimbo)

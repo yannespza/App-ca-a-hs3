@@ -1,5 +1,22 @@
 [
  {
+  "id": "2026-12-03f",
+  "titulo": "Tocaia na zona certa, no tempo certo",
+  "itens": [
+   "Missões de tocaia do Earl só saem com o jogo mostrando o bicho INDO para uma zona, e só se der tempo de você chegar antes dele. A oferta mostra quanto falta para ele e para você.",
+   "Zona certa: cada bando tem 7 zonas fixas e o bicho só anda entre as do bando dele. O app aprende de que bando é cada animal (censo do save + bicho parado na zona) e não confunde com a zona de outro bando no meio do caminho.",
+   "A oferta segue o bicho a cada 15 s: mudou de zona, ela muda junto; parou de ir, se assustou ou sumiu, ela sai da lista e entra outra (até 3 ao mesmo tempo).",
+   "Tocaia aceita vale 45 minutos. Desistir não tem multa nem perde reputação.",
+   "Earl: no máximo 4 contratos na mesa (contando os aceitos), a maioria das espécies marcadas no passo 1 da Mochila. Um novo só quando você conclui ou recusa um.",
+   "A Mochila é lida sozinha do jogo ao entrar na reserva e ao abrir a aba.",
+   "Cópias do save: ficam as 6 mais novas e uma por dia dos últimos 7 dias.",
+   "Ajustes mais curto: \"Cards do app no jogo\" (ficha + cards de som e indício) e \"Enviar erros para correção\" (envio sozinho + dados técnicos).",
+   "Pontos de campo só aparecem no topo quando a reserva tem pontos.",
+   "Por dentro: o programa foi dividido em partes menores (tocaia do Earl, censo e manejo, cards do jogo), sem mudar o que faz.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03e",
   "titulo": "Topo com menu ☰ e Mochila em três passos",
   "itens": [
