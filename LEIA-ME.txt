@@ -103,9 +103,10 @@ O que tem em cada aba:
   card da semana, último troféu, álbum), Dinheiro (balanço por sessão e lucro por
   espécie) e Cães. No celular, Compartilhar abre a lista do Android (WhatsApp...).
 - Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento) e o chat
-  do Earl: pergunte em português normal ("quanto falta pro puma chegar na zona de
-  bebida?", "tem bicho aqui perto?", "qual o melhor calibre pra cervo?") e ele responde
-  com os dados do jogo.
+  do Earl: pergunte em português normal ("que horas o puma vai na zona de bebida?",
+  "qual o melhor calibre pra cervo?", "de onde vem o vento?") e ele responde com zona,
+  horário de costume, vento, arma e tocaia. Onde os bichos estão agora ele não conta:
+  isso é com o binóculo.
 
 
 TECLAS NO JOGO (o app e o jogo abertos)

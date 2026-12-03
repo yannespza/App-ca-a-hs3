@@ -14,7 +14,7 @@ function falarAqui() {
 function falarAquiTrocar(sim) { localStorage.setItem(FALAR_CHAVE, sim ? "1" : "0"); if (sim) falar("Avisos falados ligados neste aparelho."); }
 function falar(texto) {
   if (!texto) return;
-  if ((ultimoEstado || {}).config?.avisos_falados === false || !falarAqui()) return;
+  if (!falarAqui()) return;     // 03/12: um interruptor só, o de cada aparelho (Ajustes › Falar neste aparelho)
   // app do celular (02/12): o WebView do Android não tem speechSynthesis; fala pela voz do Android
   try { if (window.HS3 && HS3.falar) { HS3.falar(String(texto).replace(/\$/g, " ").replace(/\s+/g, " ")); return; } } catch (e) {}
   if (!("speechSynthesis" in window)) return;
@@ -65,14 +65,15 @@ function temporadaHtml(t) {
   return `<div class="earl-temporada"><div class="et-selo">TEMPORADA</div>
     <div><b>${esc(t.nome)}</b><small>+${Math.round(t.bonus * 100)}% nos contratos desta espécie · ${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${t.fim})${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
 }
+// 03/12 (limpeza): o que muda o valor do contrato vem numa linha clara, em vez de um selo com dica escondida
 function seloContrato(m) {
   const s = [];
-  if (m.temporada) s.push(`<span class="of-temporada">temporada</span>`);
+  if (m.temporada) s.push(`temporada da espécie +${Math.round((m.temporada_bonus || 0.3) * 100)}%`);
   if (m.fator_censo) {
     const p = Math.round((m.fator_censo.fator - 1) * 100);
-    s.push(`<span class="of-censo ${p > 0 ? "sobe" : "desce"}" title="${esc(m.fator_censo.motivo || "")}">${p > 0 ? "+" : ""}${p}% censo</span>`);
+    s.push(`censo ${p > 0 ? "+" : ""}${p}%${m.fator_censo.motivo ? ` (${m.fator_censo.motivo})` : ""}`);
   }
-  return s.join(" ");
+  return s.length ? `<div class="of-meta of-ajuste">💲 Valor ajustado: ${esc(s.join(" · "))}</div>` : "";
 }
 
 // ---------------------------------------------------------------- 58: troféu para compartilhar

@@ -745,6 +745,20 @@ def t_anota_resultado(c, mod, painel, **_):
     c.dados["tocaias_hist"] = []
 
 
+@regra("Dicas do Earl não contam onde os bichos estão agora (imersão): só zona, horário, vento, arma e tocaia")
+def t_earl_sem_posicao(c, mod, painel, **_):
+    alvo = {"x": Z_COMER["x"] - 20000, "y": Z_COMER["y"], "z": P["z"]}
+    cenario(c, mod, pos={"x": Z_COMER["x"] + 15000, "y": Z_COMER["y"], "z": P["z"]}, hora=7.0,
+            animais=[_bicho(81, alvo, _rumo(alvo, Z_COMER, 60))])
+    painel.rastrear_animais(c)
+    r = painel.earl_responder(c, "tem bicho aqui perto?")
+    assert r == painel.NAO_CONTO, r
+    r = painel.earl_responder(c, "quanto falta pro veado chegar na zona de comida?") or ""
+    assert "Tem um a" not in r and "Vejo um" not in r and "lá agora mesmo" not in r, r
+    r = painel.earl_responder(c, "de que lado vem o veado na zona de comida?") or ""
+    assert "binóculo" in r, r
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

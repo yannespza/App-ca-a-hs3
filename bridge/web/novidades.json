@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-03d",
+  "titulo": "Mais organizado: Earl sem espiar o mapa, voz num interruptor só",
+  "itens": [
+   "Dicas do Earl: ele não conta mais onde os bichos estão agora, quem está indo para a zona nem de que lado vem (isso é com o binóculo). Continua respondendo zona, horário de costume, vento, arma e tocaia.",
+   "Voz: um interruptor só, \"Falar neste aparelho\", em Ajustes. Saiu o \"Avisos falados ligados\" geral.",
+   "Saiu o botão \"Voltar ao último local\" do mapa; fica a opção \"Voltar ao último local ao entrar\".",
+   "Contratos: quando a temporada ou o censo mudam o valor, o card mostra uma linha clara (\"Valor ajustado: temporada da espécie +30% · censo −10% (motivo)\") no lugar do selo pequeno.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03c",
   "titulo": "Limpeza do app: menos telas, menos coisa repetida",
   "itens": [

@@ -3108,13 +3108,6 @@ class Companion:
                 self.dados["ultima_pos"][nivel] = {"x": p["x"], "y": p["y"], "z": p["z"], "ts": agora, "chao": True,
                                                    "solo": no_chao is True}
 
-    def voltar_agora(self):
-        with self.lock:
-            destino = getattr(self, "anterior", None)
-            if not destino:
-                return {"ok": False, "erro": "Nenhum local anterior salvo para esta reserva."}
-            self.enviar_comando([f"teleport {destino['x']:.0f} {destino['y']:.0f} {destino['z']:.0f}"])
-        return {"ok": True}
 
     def enviar_relato(self, tipo, texto, anexar):
         """Erro ou sugestão escrito pelo jogador (com dados técnicos se ele marcar)."""
@@ -5767,7 +5760,6 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
-                "tem_local_salvo": bool(getattr(self, "anterior", None)),
                 "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
@@ -6277,8 +6269,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.comprar(corpo.get("id")))
         if p == "/api/mod_ligar":
             return self.responder(200, APP.ligar_mod(bool(corpo.get("ligar"))))
-        if p == "/api/voltar":
-            return self.responder(200, APP.voltar_agora())
         if p == "/api/config":
             return self.responder(200, APP.configurar(corpo.get("chave"), corpo.get("valor")))
         if p == "/api/salvar_card":

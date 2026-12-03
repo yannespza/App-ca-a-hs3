@@ -350,6 +350,7 @@ def ajustar_oferta(c, m, temp, fe):
     f = 1.0
     if temp and g == temp.get("grupo"):
         m["temporada"] = True
+        m["temporada_bonus"] = temp["bonus"]
         f *= 1 + temp["bonus"]
     if g in fe and m.get("vendedor") != "NPC.Vendor.Butcher":     # o Açougueiro já usa o preço da carne
         f *= fe[g][0]
@@ -1600,11 +1601,15 @@ def _especie_na_pergunta(c, t):
     return melhor[1] if melhor else None
 
 
+NAO_CONTO = ("Onde os bichos estão agora é com você e o binóculo, parceiro: assim tem graça. "
+             "Me pergunte de zona, horário, vento, arma ou tocaia.")
+
+
 def earl_responder(c, texto):
-    """Resposta do Earl com o que o app sabe agora (fala solta, sem frase pronta): a zona da espécie mais perto de
-    você (ou a zona onde você está), o animal indo para lá (rumo e velocidade vistos pelo jogo), quanto falta, de onde
-    ele vem, o horário do bando, o vento, o que tem por perto, a arma certa e a tocaia. Responde só o que foi
-    perguntado. None = assunto que o app não sabe (fica a dica pronta)."""
+    """Resposta do Earl (fala solta, sem frase pronta): a zona da espécie mais perto de você (ou a zona onde você
+    está), o horário de costume do bando, o vento, a arma certa e a tocaia. 03/12 (usuário: o app não ajuda mais na
+    caçada, pela imersão): o Earl NÃO conta onde estão os bichos agora, quem está indo para a zona nem de que lado
+    vem: isso é com o binóculo. None = assunto que o app não sabe (fica a dica pronta)."""
     t = _sem_acento(texto)
     pos = (c.estado or {}).get("pos")
     if not c.em_reserva() or not isinstance(pos, dict):
@@ -1618,7 +1623,7 @@ def earl_responder(c, texto):
     pede_arma = bool(re.search(r"calibre|municao|arma|bala|rifle|espingarda|arco|serve|derruba", t))
     aqui = bool(re.search(r"\b(aqui|nessa zona|nesta zona|essa zona|esta zona|onde (eu )?(estou|to|t[oô])|que (eu )?(estou|to)|daqui)\b", t))
     if not tag and not tipo and re.search(r"(bicho|animal|animais|caca)\b.*\b(perto|aqui|em volta|redor)|tem (algum )?(bicho|animal)|o que tem", t):
-        return _o_que_tem_perto(c, pos)
+        return NAO_CONTO
     if tag and pede_arma:
         return _arma_para(c, tag)
     if tag and re.search(r"\b(emboscad|tocai)", t):
@@ -1654,52 +1659,13 @@ def earl_responder(c, texto):
         linhas.append(f"Você está na zona de {tz} de {nome.lower()}.")
     else:
         linhas.append(f"A zona de {tz} de {nome.lower()} mais perto fica a {round(dz)} m, para o {_rumo_nome(_rumo_bussola(pos, z))}.")
-    vivo = previsao_viva(c, z, z.get("especie") or tag)
-    if pede_tempo or pede_onde or nada_especifico:
-        if vivo:
-            if vivo["eta_s"] <= 0:
-                linhas.append(f"Tem {nome.lower()} lá agora mesmo.")
-            else:
-                quando = f", lá pelas {_hora_txt((h + vivo['eta_h']) % 24)} do jogo" if isinstance(h, (int, float)) else ""
-                linhas.append(f"Tem um a {vivo['dist']} m dela indo para lá: chega em {_min_reais(vivo['eta_h'])} reais{quando}.")
-        else:
-            try:
-                vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-            except Exception:
-                vivos = []
-            perto = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), z.get("especie"))]
-            if perto:
-                a = min(perto, key=lambda q: _dist(q, z))
-                mv = _movimento(c, a.get("id"), z)
-                if mv and abs(mv[1]) < 0.1:
-                    indo = "parado, comendo ou descansando"
-                elif mv:
-                    indo = "indo para outro lado"
-                else:
-                    indo = "e ainda não deu para ver o rumo dele"
-                linhas.append(f"Vejo um a {round(_dist(a, z))} m dela, {indo}.")
-            elif pede_onde or nada_especifico:
-                linhas.append(f"Não vejo nenhum {nome.lower()} por perto agora.")
     if pede_lado:
-        lado = None
-        if vivo and vivo["eta_s"] > 0:
-            a_ = next((a for a in ((c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
-                       if str(a.get("id")) == str(vivo["id"])), None)
-            if a_:
-                lado = f"Ele vem pelo lado {_rumo_nome(_rumo_bussola(z, a_))} da zona."
-        if not lado:
-            vem = _de_onde_vem(c, z, z.get("especie") or tag, c.zonas(),
-                               (h + (_falta(z, h) or 0)) % 24 if isinstance(h, (int, float)) else 12)
-            lado = (f"Ele deve chegar pelo lado {_rumo_nome(_rumo_bussola(z, vem))} da zona, {vem['texto']}." if vem
-                    else "De onde ele vem eu ainda não sei: marque o bando nas outras zonas com o binóculo.")
-        linhas.append(lado)
-    if isinstance(h, (int, float)) and (pede_tempo or nada_especifico) and not (vivo and vivo["eta_s"] <= 0):
+        linhas.append("De que lado ele vem quem diz é o binóculo e o rastro. Eu conto o horário de costume e o vento.")
+    if isinstance(h, (int, float)) and (pede_tempo or pede_onde or nada_especifico):
         f = _falta(z, h)
         fx = ", ".join(horario_zona(c, z)[:2])
         fonte = "pelo que você já viu" if z.get("horas") else "pelo costume desse tipo de zona"
-        if vivo:
-            linhas.append(f"O horário de costume dele lá é {fx}.")
-        elif f is not None and f < 0.5:
+        if f is not None and f < 0.5:
             linhas.append(f"Pelo horário, ele está lá agora ({fx}, {fonte}).")
         elif f is not None:
             linhas.append(f"Pelo horário ({fx}, {fonte}), ele volta lá em {_min_reais(f)} reais, às {_hora_txt((h + f) % 24)}.")
@@ -1726,26 +1692,6 @@ def _arma_para(c, tag):
     elif m:
         txt += " Ela já está na mochila." + ("" if a.get("municao_montada") else " Monte essa munição.")
     return txt
-
-def _o_que_tem_perto(c, pos):
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        vivos = []
-    por = {}
-    for a in vivos:
-        if isinstance(a.get("x"), (int, float)) and a.get("especie"):
-            d = _dist(pos, a)
-            n = nome_especie(a["especie"]) or "bicho"
-            if d < por.get(n, (1e9, 0))[0]:
-                por[n] = (d, por.get(n, (0, 0))[1] + 1)
-            else:
-                por[n] = (por[n][0], por[n][1] + 1)
-    if not por:
-        return "Não vejo nenhum bicho perto de você agora (o jogo só mostra a uns 750 m)."
-    itens = sorted(por.items(), key=lambda kv: kv[1][0])[:5]
-    return "Perto de você tem: " + "; ".join(
-        f"{n.lower()}{f' ({q})' if q > 1 else ''} a {round(d)} m" for n, (d, q) in itens) + "."
 
 
 def _resumo_emboscada(c, tag):

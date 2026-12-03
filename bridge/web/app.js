@@ -657,9 +657,10 @@ function alvoTocaia(m) {
 function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
-      <div class="of-titulo">${esc(m.titulo)} ${seloContrato(m)}${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
+      <div class="of-titulo">${esc(m.titulo)} ${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
+      ${seloContrato(m)}
       ${alvoTocaia(m)}
       ${m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : ""}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
@@ -682,7 +683,7 @@ function outrasReservas(d) {
 
 function renderAtivas(d) {
   const lista = d.ativas.map(m => `<div class="ativa">
-      <div class="at-titulo"><span>${esc(m.titulo)} ${seloContrato(m)}</span><span class="recomp">${recompensa(m)}</span></div>
+      <div class="at-titulo"><span>${esc(m.titulo)}</span><span class="recomp">${recompensa(m)}</span></div>${seloContrato(m)}
       <div class="of-meta">${esc(m.descricao)}</div>
       ${alvoTocaia(m)}
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
@@ -828,7 +829,6 @@ async function atualizar() {
   $("f-voltar").checked = !!d.config?.voltar_ao_ultimo_local;
   $("f-abatidos").checked = d.config?.mostrar_abatidos !== false;
   $("f-hud").checked = d.config?.contratos_no_jogo !== false;
-  $("btn-voltar").style.display = d.tem_local_salvo ? "" : "none";
   $("aviso-teleporte").textContent = d.aviso_teleporte || "";
   const ag = d.agentes || [];
   agentesDados = ag; earlDados = d.earl || null; agendaDados = d.agenda || [];
@@ -937,7 +937,6 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
 $("f-voltar").onchange = (e) => post("/api/config", { chave: "voltar_ao_ultimo_local", valor: e.target.checked });
 $("f-abatidos").onchange = (e) => post("/api/config", { chave: "mostrar_abatidos", valor: e.target.checked });
 $("f-hud").onchange = (e) => post("/api/config", { chave: "contratos_no_jogo", valor: e.target.checked });
-async function voltarAgora() { const r = await post("/api/voltar"); if (!r.ok) moAviso(r.erro, "erro"); }
 
 function barraStat(nome, v) {
   // degradê fixo do vermelho (exposto) ao verde (camuflado); a parte que falta fica coberta
