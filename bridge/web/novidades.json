@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-03g",
+  "titulo": "Aviso de bandos aprendidos",
+  "itens": [
+   "Cada bando novo que o app aprende à sua volta aparece como aviso de texto no app (\"3 de 5 à sua volta\", e quais faltam). Quando todos os bandos da área estão aprendidos, vem também um card no jogo, com quantos bandos da reserva o app já sabe. Nada de som.",
+   "Correção: o número do bando no save é contado dentro de cada espécie (o bando 0 do veado não é o bando 0 do alce). Agora o app separa por espécie: o Colorado tem 164 bandos, um para cada grupo de 7 zonas do mapa.",
+   "Dá para desligar em Ajustes › \"Avisar quando aprender os bandos da área\".",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03f",
   "titulo": "Tocaia na zona certa, no tempo certo",
   "itens": [

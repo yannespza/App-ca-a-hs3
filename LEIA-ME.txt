@@ -87,7 +87,9 @@ O que tem em cada aba:
     só sai se der tempo de você chegar antes dele (a oferta mostra quanto falta para ele e
     para você). Cada bando tem 7 zonas fixas e o bicho só anda entre as zonas do bando
     dele: o app aprende de que bando é cada animal (censo do save + bicho parado dentro da
-    zona) e assim não confunde com a zona de outro bando no meio do caminho.
+    zona) e assim não confunde com a zona de outro bando no meio do caminho. Ele avisa (só
+    texto; card no jogo quando a área toda está aprendida) cada bando que aprende à sua
+    volta e quantos bandos da reserva já sabe.
     A oferta acompanha o bicho a cada 15 s: se ele muda de zona, ela muda junto; se ele
     para de ir, se assusta ou some da leitura, ela sai da lista e entra outra (até 3 ao
     mesmo tempo). O app lê o alvo no censo do save antes (sexo, idade, potencial, manejo,

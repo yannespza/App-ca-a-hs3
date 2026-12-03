@@ -776,7 +776,9 @@ def t_bando_zona_certa(c, mod, painel, **_):
     anim = {701: {"id": 701, "especie": ESP, "sexo": 1, "idade_dias": 900, "potencial": 0.5, "bando": 5},
             702: {"id": 702, "especie": ESP, "sexo": 1, "idade_dias": 800, "potencial": 0.5, "bando": 5}}
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
-    c.dados["bando_zonas"] = {}
+    c.dados["bando_zonas"], c.dados["bando_zonas_avisados"] = {}, {}
+    avisos = []
+    c.avisar = lambda *a, **k: avisos.append((a, k))
     # parado e calmo dentro da bebida (bando 1 do mapa): duas leituras = aprendeu
     for k in range(2):
         a = _bicho(701, {"x": Z_BEBER["x"] + 1500, "y": Z_BEBER["y"] + 1500}, comp="Eating")
@@ -784,6 +786,12 @@ def t_bando_zona_certa(c, mod, painel, **_):
         c.__dict__.pop("_bando_voto_em", None)
         painel.rastrear_animais(c)
     assert painel.bando_do_mapa(c, 701) == str(1), c.dados.get("bando_zonas")
+    # 03/12: aviso (só texto) de que os bandos da área foram aprendidos, uma vez
+    assert any("Bandos desta área" in str(k.get("titulo")) and not k.get("falar") for _, k in avisos), avisos
+    n = len(avisos)
+    c.__dict__.pop("_bando_voto_em", None)
+    painel.rastrear_animais(c)
+    assert len(avisos) == n, "avisou de novo a mesma área"
     assert painel.bando_do_mapa(c, 702) == str(1), "o outro bicho do mesmo bando (censo) não herdou"
     # agora anda da bebida para a comida dele; a zona do outro bando fica no caminho (mais perto, mesmo rumo)
     de = {"x": 2 * Z_OUTRO["x"] - Z_COMER["x"], "y": 2 * Z_OUTRO["y"] - Z_COMER["y"]}     # Z_OUTRO no meio do caminho
@@ -801,6 +809,7 @@ def t_bando_zona_certa(c, mod, painel, **_):
     zi2 = painel._zona_do_trecho(c, a)
     assert zi2 is not None and dist(zi2, Z_OUTRO) < 5, "cenário do teste não tem a armadilha"
     c.populacao = {}
+    c.avisar = lambda *a, **k: None
 
 
 @regra("Oferta de tocaia segue o bicho: sai só com ele indo para a zona, muda com ele e sai da lista quando ele desiste; aceita vale 45 min e desistir não tem multa")
@@ -808,7 +817,7 @@ def t_oferta_segue_bicho(c, mod, painel, **_):
     anim = {801: {"id": 801, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.8, "bando": 9}}
     anim.update({i: {"id": i, "especie": ESP, "sexo": 0, "idade_dias": 3200, "potencial": 0.95, "bando": 9} for i in (802,)})
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
-    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {"9": {"1": 5}}}
+    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {ESP + "|9": {"1": 5}}}
     eu = {"x": Z_BEBER["x"] + 2000, "y": Z_BEBER["y"] + 2000, "z": P["z"]}
     de = _rumo(Z_COMER, {"x": Z_COMER["x"] - 40000, "y": Z_COMER["y"] - 24000}, 440)
     lic0 = painel.licenca_ficha
@@ -883,7 +892,7 @@ def t_oferta_segue_bicho(c, mod, painel, **_):
 def t_oferta_tempo_certo(c, mod, painel, **_):
     anim = {811: {"id": 811, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.8, "bando": 9}}
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
-    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {"9": {"1": 5}}}
+    c.dados["missoes"], c.dados["bando_zonas"] = [], {NIVEL: {ESP + "|9": {"1": 5}}}
     longe = {"x": Z_COMER["x"] + 70000, "y": Z_COMER["y"] + 60000, "z": P["z"]}      # você a ~1,3 km do ponto
     de = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 10000}, 170)   # ele a 170 m e andando rápido
     lic0 = painel.licenca_ficha

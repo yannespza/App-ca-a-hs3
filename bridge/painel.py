@@ -1154,12 +1154,18 @@ def rastrear_animais(c):
 BANDO_VOTOS_MIN = 2
 
 
+def _chave_bando(info):
+    """O índice do bando no censo é contado dentro da espécie (o bando 0 do veado não é o bando 0 do alce):
+    a chave do bando é espécie + índice (Colorado: 164 bandos = 164 grupos de 7 zonas no mapa)."""
+    return f"{info.get('especie')}|{info.get('bando')}"
+
+
 def _bando_censo(c, id_):
-    """Índice do bando do animal no censo do save, ou None."""
+    """Chave do bando do animal no censo do save (espécie|índice), ou None."""
     try:
         pop = c.pop_aqui()
         info = (pop or {}).get("animais", {}).get(int(id_)) if str(id_).lstrip("-").isdigit() else None
-        return info.get("bando") if info else None
+        return _chave_bando(info) if info and info.get("bando") is not None else None
     except Exception:
         return None
 
@@ -1177,6 +1183,8 @@ def aprender_bando_zonas(c, vivos):
     ult = c.__dict__.setdefault("_bando_voto_em", {})
     zs = None
     tabela = (c.dados or {}).setdefault("bando_zonas", {}).setdefault(nv, {})
+    for k in [k for k in tabela if "|" not in k]:
+        tabela.pop(k, None)                        # 03/12: chave antiga (só o índice) misturava espécies
     for a in vivos:
         if a.get("id") is None or not isinstance(a.get("x"), (int, float)) or a.get("alerta") or "dx" in a:
             continue
@@ -1197,6 +1205,66 @@ def aprender_bando_zonas(c, vivos):
         votos = tabela.setdefault(str(b), {})
         votos[g] = votos.get(g, 0) + 1
         c.salvar_pendente = True
+    try:
+        avisar_bandos_da_area(c, [a for a in vivos if a.get("id") is not None])
+    except Exception as e_:
+        print("aviso dos bandos:", e_)
+
+
+def _bando_aprendido(c, b):
+    votos = (((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}).get(str(b)) or {}
+    if not votos:
+        return False
+    n = max(votos.values())
+    return n >= BANDO_VOTOS_MIN and n >= 0.7 * sum(votos.values())
+
+
+def avisar_bandos_da_area(c, vivos):
+    """03/12 (usuário: "uma msg de alerta pra eu saber que ele aprendeu os bandos daquela região"): cada bando novo
+    aprendido entre os que o jogo mostra à sua volta vira um aviso só de texto no app ("3 de 5 à sua volta"); quando
+    todos os bandos (médios e grandes) à sua volta estão aprendidos, o aviso vai também como card no jogo. Diz
+    quantos bandos da reserva o app já sabe."""
+    if c.cfg.get("aviso_bandos_aprendidos", True) is False:
+        return
+    pop, nv = c.pop_aqui(), c.nivel()
+    if not pop or not nv:
+        return
+    import missoes
+    presentes = {}
+    for a in vivos:
+        info = pop["animais"].get(int(a["id"])) if str(a.get("id")).lstrip("-").isdigit() else None
+        if not info or info.get("especie") != a.get("especie") or grupo_de(a.get("especie"))[0] in missoes.PEQUENOS:
+            continue
+        presentes.setdefault(_chave_bando(info), a.get("especie"))
+    sabidos = [b for b in presentes if _bando_aprendido(c, b)]
+    avisados = c.dados.setdefault("bando_zonas_avisados", {}).setdefault(nv, [])
+    novos = [b for b in sabidos if b not in avisados]
+    if not novos:
+        return
+    avisados.extend(novos)
+    c.salvar_pendente = True
+    todos = {}
+    for info in pop["animais"].values():
+        if grupo_de(info.get("especie"))[0] not in missoes.PEQUENOS:
+            todos.setdefault(_chave_bando(info), info.get("especie"))
+    sabe = sum(1 for b in todos if _bando_aprendido(c, b))
+
+    def nomes(bs):
+        cont = {}
+        for b in bs:
+            n_ = (nome_especie(presentes[b]) or presentes[b]).lower()
+            cont[n_] = cont.get(n_, 0) + 1
+        return ", ".join(f"{n_} ×{k}" if k > 1 else n_ for n_, k in cont.items())
+    q, faltam = len(presentes), [b for b in presentes if b not in sabidos]
+    if not faltam:
+        texto = (f"Aprendi {'o bando' if q == 1 else f'os {q} bandos'} à sua volta ({nomes(presentes)}). "
+                 f"Na reserva: {sabe} de {len(todos)} bandos.")
+        c.avisar(texto, titulo="Bandos desta área aprendidos", sub=f"{sabe} de {len(todos)} na reserva", icone="trilha",
+                 linhas=[("Área", f"{q} {'bando' if q == 1 else 'bandos'}: {nomes(presentes)}"),
+                         ("Reserva", f"{sabe} de {len(todos)} bandos")], falar=False)
+    else:
+        c.avisar(f"Aprendi o bando de {nomes(novos)}. À sua volta: {len(sabidos)} de {q} (falta: {nomes(faltam)}; "
+                 f"ele aprende quando o bando para numa zona). Na reserva: {sabe} de {len(todos)}.", falar=False, card=False)
 
 
 def bando_do_mapa(c, id_):
