@@ -949,3 +949,18 @@ body.apk .so-apk { display: inline-flex !important; }
 .cao-sem { width: 72px; height: 72px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 34px; background: #0002; }
 .cao-card img { flex: none; }
 .cao-card img.cao-rosto { width: 84px; height: 84px; object-fit: contain; background: radial-gradient(circle at 60% 40%, #8aa57a55, #0002 75%); }
+
+/* 03/12: histórico de avisos */
+.hav-filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.hav-filtros button { border: 1px solid var(--linha); background: var(--papel); border-radius: 999px; padding: 5px 14px; cursor: pointer; font: inherit; }
+.hav-filtros button.on { background: var(--musgo); color: #fff; border-color: transparent; }
+.hav-bandos { margin: 0 0 12px; }
+.hav-bandos small { display: block; color: var(--liquen); margin-top: 4px; line-height: 1.5; }
+.hav-barra { height: 6px; border-radius: 3px; background: var(--linha); margin-top: 5px; overflow: hidden; }
+.hav-barra div { height: 100%; background: var(--ambar); }
+.hav-lista { display: flex; flex-direction: column; gap: 8px; }
+.hav-i { border-left: 3px solid var(--linha); padding: 4px 0 4px 10px; }
+.hav-i small { color: var(--liquen); display: block; }
+.hav-i p { margin: 2px 0 0; }
+.hav-i.hav-t-bandos { border-left-color: var(--ambar); }
+.hav-i.hav-t-tocaia { border-left-color: #8a4b2a; }

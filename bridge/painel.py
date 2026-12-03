@@ -1211,12 +1211,35 @@ def aprender_bando_zonas(c, vivos):
         print("aviso dos bandos:", e_)
 
 
-def _bando_aprendido(c, b):
-    votos = (((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}).get(str(b)) or {}
+def _bando_aprendido(c, b, nivel=None):
+    votos = (((c.dados or {}).get("bando_zonas") or {}).get(nivel or c.nivel() or "") or {}).get(str(b)) or {}
     if not votos:
         return False
     n = max(votos.values())
     return n >= BANDO_VOTOS_MIN and n >= 0.7 * sum(votos.values())
+
+
+def resumo_bandos(c):
+    """Por reserva (do censo do save): quantos bandos médios e grandes existem e quantos o app já aprendeu,
+    por espécie. [{"reserva", "sabe", "total", "especies": [{"nome", "sabe", "total"}]}]"""
+    import missoes
+    out = []
+    for nv, pop in sorted((getattr(c, "populacao", None) or {}).items()):
+        todos = {}
+        for info in (pop or {}).get("animais", {}).values():
+            if info.get("bando") is not None and grupo_de(info.get("especie"))[0] not in missoes.PEQUENOS:
+                todos.setdefault(_chave_bando(info), info.get("especie"))
+        if not todos:
+            continue
+        por_esp = {}
+        for b, esp in todos.items():
+            e = por_esp.setdefault(esp, [0, 0])
+            e[1] += 1
+            e[0] += 1 if _bando_aprendido(c, b, nv) else 0
+        out.append({"reserva": nv, "sabe": sum(v[0] for v in por_esp.values()), "total": len(todos),
+                    "especies": sorted(({"nome": nome_especie(e) or e, "sabe": v[0], "total": v[1]} for e, v in por_esp.items()),
+                                       key=lambda x: x["nome"])})
+    return out
 
 
 def avisar_bandos_da_area(c, vivos):
@@ -1224,6 +1247,15 @@ def avisar_bandos_da_area(c, vivos):
     aprendido entre os que o jogo mostra à sua volta vira um aviso só de texto no app ("3 de 5 à sua volta"); quando
     todos os bandos (médios e grandes) à sua volta estão aprendidos, o aviso vai também como card no jogo. Diz
     quantos bandos da reserva o app já sabe."""
+    # 03/12: bandos avisados antes de existir o histórico de avisos entram uma vez, juntos, no histórico
+    if not c.dados.get("avisos_hist_bandos_ini"):
+        c.dados["avisos_hist_bandos_ini"] = True
+        for nv_, lst in (c.dados.get("bando_zonas_avisados") or {}).items():
+            if lst and hasattr(c, "guardar_aviso"):
+                nomes_ = sorted({(nome_especie(str(k).split("|")[0]) or str(k)).lower() for k in lst})
+                c.guardar_aviso(f"Bandos aprendidos antes do histórico começar: {len(lst)} ({', '.join(nomes_)}).",
+                                "Bandos aprendidos", "bandos")
+                c.dados["avisos_hist"][-1]["reserva"] = nv_
     if c.cfg.get("aviso_bandos_aprendidos", True) is False:
         return
     pop, nv = c.pop_aqui(), c.nivel()
@@ -1261,10 +1293,11 @@ def avisar_bandos_da_area(c, vivos):
                  f"Na reserva: {sabe} de {len(todos)} bandos.")
         c.avisar(texto, titulo="Bandos desta área aprendidos", sub=f"{sabe} de {len(todos)} na reserva", icone="trilha",
                  linhas=[("Área", f"{q} {'bando' if q == 1 else 'bandos'}: {nomes(presentes)}"),
-                         ("Reserva", f"{sabe} de {len(todos)} bandos")], falar=False)
+                         ("Reserva", f"{sabe} de {len(todos)} bandos")], falar=False, tipo="bandos")
     else:
         c.avisar(f"Aprendi o bando de {nomes(novos)}. À sua volta: {len(sabidos)} de {q} (falta: {nomes(faltam)}; "
-                 f"ele aprende quando o bando para numa zona). Na reserva: {sabe} de {len(todos)}.", falar=False, card=False)
+                 f"ele aprende quando o bando para numa zona). Na reserva: {sabe} de {len(todos)}.", falar=False, card=False,
+                 tipo="bandos")
 
 
 def bando_do_mapa(c, id_):

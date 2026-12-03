@@ -169,12 +169,34 @@ class CardsJogo:
         return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
 
     # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
-    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=False, card=True):
+    AVISOS_HIST_MAX = 3000       # 03/12: histórico de avisos (os de bandos ficam todos)
+
+    def guardar_aviso(self, texto, titulo=None, tipo=None):
+        """03/12 (usuário: "crie um histórico permanente desses avisos para não se perderem"): todo aviso do app fica
+        guardado na carreira (dados["avisos_hist"]), com a hora real, o dia e a hora do jogo e a reserva."""
+        try:
+            t = f"{titulo or ''} {texto or ''}".lower()
+            tipo = tipo or ("bandos" if "bando" in t and "aprendi" in t else "tocaia" if "tocaia" in t or "alvo" in t
+                            or "veterano" in t else "geral")
+            h = (self.estado or {}).get("hora")
+            lista = self.dados.setdefault("avisos_hist", [])
+            lista.append({"ts": round(time.time()), "dia": self.dados.get("dia_jogo"), "hora": round(h, 2) if isinstance(h, (int, float)) else None,
+                          "reserva": self.nivel(), "titulo": titulo, "texto": texto, "tipo": tipo})
+            if len(lista) > self.AVISOS_HIST_MAX:
+                outros = [i for i, a in enumerate(lista) if a.get("tipo") != "bandos"]
+                for i in reversed(outros[:len(lista) - self.AVISOS_HIST_MAX]):
+                    del lista[i]
+            self.salvar_pendente = True
+        except Exception as e:
+            print("histórico de avisos:", e)
+
+    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=False, card=True, tipo=None):
         """Aviso do app: toast no app e card de aviso no jogo (card=False: sem o card no jogo).
         03/12 (regras do usuário para os avisos sonoros): de fábrica é SÓ TEXTO, sem voz nem som. Voz (falar=True) só
         em: oferta da missão urgente do veterano (85%+), resumo da zona ao aceitar essa missão, resumo ao chegar no
         círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou) e fim da tocaia."""
         self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
+        self.guardar_aviso(texto, titulo, tipo)
         self._aviso_card_em = time.time()
         if titulo and card and self.situacoes_ligadas():
             try:

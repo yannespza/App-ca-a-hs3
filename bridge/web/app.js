@@ -2182,3 +2182,36 @@ function manejoBandosHtml(d, plano = "", cansadas = "") {
 }
 
 
+
+// 03/12 (usuário: "crie um histórico permanente desses avisos para não se perderem"): todos os avisos do app,
+// guardados na carreira, com filtro; no filtro Bandos, quantos bandos de cada reserva o app já aprendeu.
+let havDados = null, havFiltro = "todos";
+async function abrirHistoricoAvisos(filtro) {
+  if (filtro) havFiltro = filtro;
+  try { havDados = await (await fetch("/api/historico_avisos")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
+  desenharHistoricoAvisos();
+}
+function desenharHistoricoAvisos() {
+  const d = havDados || { avisos: [], bandos: [] };
+  const nomes = { todos: "Todos", bandos: "Bandos", tocaia: "Tocaia", geral: "Outros" };
+  const lista = d.avisos.filter(a => havFiltro === "todos" || a.tipo === havFiltro);
+  const quando = (a) => {
+    const real = new Date(a.ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const h = a.hora != null ? `${Math.floor(a.hora)}h${String(Math.round((a.hora % 1) * 60) % 60).padStart(2, "0")}` : "";
+    const jogo = a.dia != null ? `dia ${a.dia}${h ? " · " + h : ""}` : "";
+    return [real, jogo, a.reserva_nome].filter(Boolean).join(" · ");
+  };
+  const bandos = havFiltro === "bandos" || havFiltro === "todos" ? (d.bandos || []).map(r => `<div class="hav-bandos">
+      <b>${esc(r.reserva_nome || r.reserva)}: ${r.sabe} de ${r.total} bandos aprendidos</b>
+      <div class="hav-barra"><div style="width:${r.total ? Math.round(100 * r.sabe / r.total) : 0}%"></div></div>
+      ${havFiltro === "bandos" ? `<small>${r.especies.map(e => `${esc(e.nome)} ${e.sabe}/${e.total}`).join(" · ")}</small>` : ""}</div>`).join("") : "";
+  moModal(`<header class="mo-jan-topo"><div><h3>Histórico de avisos</h3><small>${d.total || 0} avisos guardados nesta carreira</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo">
+      <div class="hav-filtros">${Object.entries(nomes).map(([k, t]) => `<button class="${k === havFiltro ? "on" : ""}" onclick="havFiltro='${k}';desenharHistoricoAvisos()">${t}</button>`).join("")}</div>
+      ${bandos}
+      ${lista.length ? `<div class="hav-lista">${lista.map(a => `<div class="hav-i hav-t-${esc(a.tipo || "geral")}">
+          <small>${esc(quando(a))}</small>${a.titulo ? `<b>${esc(a.titulo)}</b>` : ""}<p>${esc(a.texto || "")}</p></div>`).join("")}</div>`
+        : `<div class="vazio">Nenhum aviso ${havFiltro === "todos" ? "" : "deste tipo "}ainda.</div>`}
+    </div>`);
+}

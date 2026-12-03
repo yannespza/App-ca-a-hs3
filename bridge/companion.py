@@ -4603,6 +4603,24 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/zonas":
             with APP.lock:
                 return self.responder(200, APP.zonas())
+        if caminho == "/api/historico_avisos":
+            with APP.lock:
+                lista = list(reversed(APP.dados.get("avisos_hist") or []))
+                try:
+                    bandos = painel.resumo_bandos(APP)
+                except Exception as e:
+                    print("resumo dos bandos:", e)
+                    bandos = []
+            nomes = {}
+            saida = []
+            for a in lista[:1500]:
+                r = a.get("reserva")
+                if r and r not in nomes:
+                    nomes[r] = extras.nome_mapa(r)
+                saida.append(dict(a, reserva_nome=nomes.get(r) if r else None))
+            for b in bandos:
+                b["reserva_nome"] = extras.nome_mapa(b["reserva"])
+            return self.responder(200, {"avisos": saida, "total": len(lista), "bandos": bandos})
         if caminho == "/api/mochila":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             ids = [x for x in (q.get("missoes", [""])[0]).split(",") if x]
