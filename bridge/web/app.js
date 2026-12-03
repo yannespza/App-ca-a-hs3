@@ -427,8 +427,7 @@ function desenharLicencas(d) {
       <span>${l.restam === 0 ? "licença acabou, compre outra no Diário" : "resta 1 animal na licença"}</span></button>`).join("")
     + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="irPara('armario')" title="Abrir a Mochila para recarregar a munição">🎯 <b>${esc(m.arma)}</b>
       <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva</span></button>`).join("");
-  if (munVista !== undefined && mun.length > munVista) tocarAviso("tecla");
-  munVista = mun.length;
+  munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
   el.style.display = lista.length || mun.length ? "" : "none";
 }
 // ---- aviso sonoro (contrato de carcaça novo)
@@ -472,10 +471,9 @@ function vigiarAvisos(d) {
   if ("novidade_vista" in d) mostrarNovidades(d.novidade_vista);
   const c = d.carcaca_nova;
   const ts = c ? c.ts : null;
-  if (carcacaVista !== undefined && ts && ts !== carcacaVista) tocarAviso("carcaca");
-  carcacaVista = ts;
+  carcacaVista = ts;         // 03/12: sem som (avisos sonoros só na tocaia do veterano)
   const fn = d.foto_nova;
-  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto enviada para a Sala de troféus.", "ok"); }
+  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) moAviso("📷 Foto enviada para a Sala de troféus.", "ok");
   fotoVista = fn ? fn.ts : null;
   const at = d.aviso_tecla;
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
@@ -615,11 +613,8 @@ function mostrarAvistado(u) {
   if (!m) return;                       // o ícone ainda não chegou: tenta no próximo segundo
   fichaAuto.chave = chave;
   const bom = rastreadoPorId(u.id);
-  if (bom && ((bom.genetica || 0) >= 0.85 || bom.lendario)) {
-    tocarAviso(bom.lendario ? "raro" : "bom");
+  if (bom && ((bom.genetica || 0) >= 0.85 || bom.lendario))      // 03/12 (usuário): só texto, sem som nem voz
     moAviso(`${bom.lendario ? "Pelagem rara" : "Animal bom"}: ${bom.especie_nome || bom.grupo_nome}, genética ${pct(bom.genetica)}`, "ok");
-    falar(`${bom.lendario ? "Pelagem rara" : "Animal bom"}: ${bom.especie_nome || bom.grupo_nome}`);
-  }
   if (fichaAuto.id && marcAnimais[fichaAuto.id]) marcAnimais[fichaAuto.id].closeTooltip();
   clearTimeout(fichaAuto.timer);
   fichaAuto.id = u.id;

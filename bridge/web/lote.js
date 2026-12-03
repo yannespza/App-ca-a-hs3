@@ -33,8 +33,7 @@ function loteAvisos(d) {
   const at = d.aviso_tecla;
   if (loteVisto.tecla !== undefined && at && at.ts !== loteVisto.tecla && at.falar) falar(at.texto);
   loteVisto.tecla = at ? at.ts : null;
-  // licença que acabou e hora de sair para a tocaia: 02/12 o app do PC avisa (aviso_tecla, acima) para o celular
-  // avisar também em segundo plano; a página não fala de novo
+  // licença que acabou e hora de sair para a tocaia: o app do PC manda como texto (aviso_tecla); 03/12 sem voz
   const e = d.emboscada;
   if (e || !emboscadaPrevia) desenharEmboscada(e);   // a prévia do plano (janela aberta) fica até usar ou fechar
 }

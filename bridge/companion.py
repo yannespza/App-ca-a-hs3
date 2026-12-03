@@ -1527,13 +1527,13 @@ class Companion:
                     d.pop("emboscada", None)
                     self._emb_jogo_em = 0
                     falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
-                    self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha")
+                    self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha", falar=True)
                 elif e_ and not e_.get("missao") and painel._mesma(ab.get("especie"), e_.get("especie")):
                     self.emboscada_ativa = None
                     d.pop("emboscada", None)
                     self._emb_jogo_em = 0
                     nome_ = nome_especie(ab.get("especie")) or "Animal"
-                    self.avisar(f"{nome_} abatido. Tocaia encerrada.", titulo="Abatido na tocaia", sub=nome_, icone="trilha")
+                    self.avisar(f"{nome_} abatido. Tocaia encerrada.", titulo="Abatido na tocaia", sub=nome_, icone="trilha", falar=True)
             except Exception as e:
                 print("fim da tocaia no abate:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
@@ -2077,7 +2077,7 @@ class Companion:
                 m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, "o veterano morreu de velhice antes"
                 self.salvar_pendente = True
                 self.avisar(f"Tarde demais: o {nome_especie((m.get('alvo') or {}).get('especie')) or 'animal'} veterano "
-                            "da missão urgente morreu de velhice.", titulo="Missão urgente perdida", icone="trilha")
+                            "da missão urgente morreu de velhice. A tocaia acabou.", titulo="Missão urgente perdida", icone="trilha", falar=True)
                 continue
             if self.dia_jogo_passou(m):
                 m["status"], m["expirou"] = "abandonada", True
@@ -2096,11 +2096,13 @@ class Companion:
                         aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
                         aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
                                            "nome": "Ponto sugerido da tocaia", "raio_m": missoes.RAIO_TOCAIA_M}
-                        if aberta["status"] == "ativa":
-                            self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
                         self.salvar_pendente = True
-                        self.avisar(f"O veterano da missão urgente apareceu a {round(math.hypot(pos['x'] - self.estado['pos']['x'], pos['y'] - self.estado['pos']['y']) / 100)} "
-                                    "metros de você. Marquei a tocaia.", titulo="Veterano à vista", icone="trilha")
+                        if aberta["status"] == "ativa":
+                            # 03/12 (usuário): missão do veterano aceita sem zona ainda: marcou a tocaia → resumo da zona por voz
+                            self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
+                            txt = painel.resumo_zona_veterano(self, aberta)
+                            if txt:
+                                self.avisar("Tocaia do veterano marcada. " + txt, titulo="Tocaia do veterano", icone="trilha", falar=True)
             return
         maiores = populacao._maiores(pop)
         feitos = set(str(x) for x in d.get("veteranos_missao") or []) | self._alvos_reservados(so_campanha=True)
@@ -2138,7 +2140,7 @@ class Companion:
         d["missoes"].append(m)
         d.setdefault("veteranos_missao", []).append(a["id"])
         self.salvar_pendente = True
-        self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha")
+        self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha", falar=True)
 
     # ------------------------------------------------------------ 02/12: campanha do Earl (item 11 da lista)
     def _alvos_reservados(self, so_campanha=False):
@@ -2371,7 +2373,7 @@ class Companion:
                         m["aviso_perto"] = agora
                         lado = painel._rumo_nome(painel._rumo_bussola(pos, a))
                         self.avisar(f"O {nome} da campanha está a {round(dm / 10) * 10} metros, para o {lado}. Marque ele no binóculo.",
-                                    titulo=f"Campanha: {et_nome.lower()}", sub=nome_especie(m["alvo"]["especie"]), icone="trilha")
+                                    titulo=f"Campanha: {et_nome.lower()}", sub=nome_especie(m["alvo"]["especie"]), icone="trilha", card=False)
         if aberta or not conf["campanha"] or agora - d.get("campanha_ultima", 0) < 1800:
             return
         cs = self._rei_candidatos(pop, abatidos, conf)
@@ -2435,7 +2437,7 @@ class Companion:
                     self.salvar_pendente = True
                     self.avisar(f"Atenção: {quem} está indo para outra zona, a de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
                                 + ". Esta tocaia não deve dar certo. Na janela da Tocaia tem o botão para mudar para lá.",
-                                titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha")
+                                titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha", card=False)
                 continue
             if agora - m.get("tocaia_mudou_em", 0) < 180:
                 continue
@@ -2451,7 +2453,7 @@ class Companion:
                 self.usar_tocaia(esp, m["tocaia"]["zona"], missao=m["id"])
             self.salvar_pendente = True
             self.avisar(f"{quem[0].upper() + quem[1:]} está indo para a zona de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                        + ". Mudei a tocaia para lá.", titulo="Tocaia mudou", sub=nome_especie(esp), icone="trilha")
+                        + ". Mudei a tocaia para lá.", titulo="Tocaia mudou", sub=nome_especie(esp), icone="trilha", card=False)
 
     def mudar_tocaia_para_alvo(self, id_):
         """Botão "Mudar a tocaia para onde ele vai" (com você no ponto, o app não muda sozinho)."""
@@ -2502,6 +2504,10 @@ class Companion:
                     if pl_.get("ok"):
                         m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
                                       "raio_m": missoes.RAIO_TOCAIA_M}
+                if m.get("urgente"):             # 03/12 (usuário): ao aceitar a missão do veterano, resumo da zona por voz
+                    txt = painel.resumo_zona_veterano(self, m) if m.get("tocaia") else None
+                    self.avisar("Missão do veterano aceita. " + (txt or "Ainda não sei para qual zona ele vai: quando o jogo "
+                                "mostrar, eu marco a tocaia e faço o resumo."), titulo="Missão aceita", icone="trilha", falar=True)
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:
@@ -3678,16 +3684,14 @@ class Companion:
         return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
 
     # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
-    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=True):
-        """Aviso do app: toast (e voz, se ligada) no app e card de aviso no jogo. falar=False: só o texto, sem voz
-        nem som (02/12, usuário: oferta de tocaia comum ele lê e decide; voz só para o veterano troféu)."""
+    def avisar(self, texto, titulo=None, sub=None, icone="trilha", linhas=None, falar=False, card=True):
+        """Aviso do app: toast no app e card de aviso no jogo (card=False: sem o card no jogo).
+        03/12 (regras do usuário para os avisos sonoros): de fábrica é SÓ TEXTO, sem voz nem som. Voz (falar=True) só
+        em: oferta da missão urgente do veterano (85%+), resumo da zona ao aceitar essa missão, resumo ao chegar no
+        círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou) e fim da tocaia."""
         self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
-        # 02/12 (usuário: "o app do celular avisar mesmo em segundo plano"): o serviço do app Android lê /api/avisos
-        fila = self.__dict__.setdefault("_fila_avisos", [])
-        fila.append({"ts": self.aviso_tecla["ts"], "texto": texto, "titulo": titulo or "", "falar": bool(falar)})
-        del fila[:-40]
         self._aviso_card_em = time.time()
-        if titulo and self.situacoes_ligadas():
+        if titulo and card and self.situacoes_ligadas():
             try:
                 self.desenhar_abate(None, None, {
                     "categoria": "abate", "tipo": "abate", "icone": icone, "cor": (150, 110, 60), "titulo": titulo,
@@ -5782,35 +5786,22 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     if self.cfg.get("tocaia_troca_auto", True) is not False:
                         txt = painel.vigiar_troca_tocaia(self)
                         if txt:
-                            self.avisar(txt, titulo="Tocaia mudou de zona", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                            self.avisar(txt, titulo="Tocaia mudou de zona", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha", card=False)
                 except Exception as e:
                     print("troca da tocaia:", e)
-                try:      # 02/12: usou chamariz: algum bicho respondeu (veio até você)?
-                    for txt, tit in painel.vigiar_chamariz(self):
-                        self.avisar(txt, titulo=tit, icone="trilha")
-                except Exception as e:
-                    print("chamariz:", e)
-                try:      # 10 min no ponto e nada do bando: avisa uma vez
-                    txt = painel.vigiar_espera_emboscada(self)
-                    if txt:
-                        self.avisar(txt, titulo="O bando não veio", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
-                except Exception as e:
-                    print("espera na tocaia:", e)
-                try:      # o animal da tocaia está chegando ou chegou à zona (aviso falado)
+                # 03/12 (usuário: "não auxilia mais nas caçadas para não perder a imersão"): sem avisos do chamariz,
+                # do bando que não veio, de bicho chegando/se afastando da zona e do alvo durante a caçada. Só o resumo
+                # ao chegar no círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou), por voz.
+                try:
                     if self.cfg.get("aviso_chegada_emboscada", True) is not False:
-                        for txt, tit in painel.vigiar_chegada_emboscada(self):
-                            self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
-                        txt = painel.briefing_tocaia(self)               # 02/12: chegou no círculo: resumo por voz
+                        txt = painel.briefing_tocaia(self)
                         if txt:
-                            self.avisar(txt, titulo="Chegou na tocaia", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
-                        for txt, tit in painel.vigiar_alvo_tocaia(self):     # 02/12: o alvo lido no jogo, por voz
-                            self.avisar(txt, titulo=tit, sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
+                            self.avisar(txt, titulo="Chegou na tocaia", sub=(self.emboscada_ativa or {}).get("especie_nome"),
+                                        icone="trilha", falar=True)
                 except Exception as e:
                     print("chegada na tocaia:", e)
-                try:      # 94: o vento virou na tocaia
-                    txt = painel.vigiar_vento_emboscada(self)
-                    if txt:
-                        self.avisar(txt, titulo="O vento virou", sub="Seu cheiro vai para a zona", icone="vento")
+                try:      # 94: o vento virou na tocaia. 03/12: sem aviso (o vento só no resumo da chegada); a função
+                    painel.vigiar_vento_emboscada(self)   # segue rodando porque encerra a tocaia velha (3 h)
                 except Exception as e:
                     print("vento da tocaia:", e)
             if time.time() - getattr(self, "_censo_snap", 0) > 600:
@@ -6417,17 +6408,6 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/abates":
             with APP.lock:
                 return self.responder(200, APP.abates_detalhados())
-        if caminho == "/api/avisos":
-            # 02/12: o serviço do app Android (segundo plano) pergunta os avisos novos desde `desde`
-            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
-            try:
-                desde = float((q.get("desde") or ["0"])[0])
-            except ValueError:
-                desde = 0.0
-            fala = APP.cfg.get("avisos_falados", True) is not False
-            with APP.lock:
-                l = [dict(a, falar=a["falar"] and fala) for a in getattr(APP, "_fila_avisos", []) if a["ts"] > desde]
-            return self.responder(200, {"agora": time.time(), "avisos": l, "jogo": APP.conectado()})
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])

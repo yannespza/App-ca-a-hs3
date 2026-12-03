@@ -647,7 +647,7 @@ def t_nao_cruzar_caminho(c, mod, painel, **_):
     assert pl.get("cruza_caminho_m") is None or pl["cruza_caminho_m"] >= 60 or pl["cruza"], pl.get("cruza_caminho_m")
 
 
-@regra("Chegou no círculo da tocaia: resumo por voz uma vez (zona, alvo, lado, se vem e se vale esperar)")
+@regra("Chegou no círculo da tocaia: resumo por voz uma vez, SÓ vento e se o bicho ainda vai para lá ou se algo o assustou")
 def t_briefing_chegada(c, mod, painel, **_):
     esp = _rumo(Z_COMER, P, 120)
     eu = {"x": esp["x"] + 8000, "y": esp["y"], "z": P["z"]}           # a 80 m do ponto (círculo de 100 m)
@@ -661,13 +661,26 @@ def t_briefing_chegada(c, mod, painel, **_):
     c.emboscada_ativa = {"criada": 123.0, "nivel": NIVEL, "especie": ESP, "especie_nome": "Veado", "espera": esp,
                          "zona": dict(Z_COMER, tipo="Eating"), "missao": None, "rota": []}
     t = painel.briefing_tocaia(c)
-    assert t and "vazia" in t and "vindo para a zona" in t and "metros de você" in t, t
+    # 03/12 (usuário: "não auxilia mais nas caçadas"): só o vento e se ainda vai para a zona; sem distância, lado, tempo
+    assert t and "Vento" in t and "ainda está indo para a zona" in t, t
+    assert "metros" not in t and "minutos" not in t and "esquerda" not in t and "direita" not in t, t
     assert painel.briefing_tocaia(c) is None, "falou duas vezes no mesmo plano"
     # saiu (> 200 m) e voltou: fala de novo
     c.estado["pos"] = {"x": esp["x"] + 30000, "y": esp["y"], "z": P["z"]}
     assert painel.briefing_tocaia(c) is None
     c.estado["pos"] = eu
     assert painel.briefing_tocaia(c), "não falou ao voltar para o círculo"
+    # algo assustou o bicho
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [dict(a, alerta=True, comp="Running")]})
+    c.emboscada_ativa = dict(c.emboscada_ativa, criada=124.0)
+    t = painel.briefing_tocaia(c)
+    assert t and "Algo assustou o bando" in t, t
+    # vento levando o seu cheiro para a zona
+    vp_ruim = (math.degrees(math.atan2(Z_COMER["y"] - eu["y"], Z_COMER["x"] - eu["x"]))) % 360
+    c.estado["vento"] = {"angulo": vp_ruim if c.VENTO_SOPRA_PARA else (vp_ruim + 180) % 360}
+    c.emboscada_ativa = dict(c.emboscada_ativa, criada=125.0)
+    t = painel.briefing_tocaia(c)
+    assert t and "Cuidado: o vento está levando o seu cheiro para a zona" in t, t
     c.emboscada_ativa = None
 
 
@@ -755,7 +768,7 @@ def t_voltando_pelo_jogo(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("'Hora de sair' no app do PC: uma vez por plano, não no ponto; avisos vão para a fila do celular (segundo plano)")
+@regra("'Hora de sair' no app do PC: uma vez por plano, não no ponto, só texto (sem voz nem som)")
 def t_hora_sair_servidor(c, mod, painel, **_):
     cenario(c, mod, hora=8.95)
     falas = []
@@ -768,8 +781,8 @@ def t_hora_sair_servidor(c, mod, painel, **_):
     assert falas and falas[-1].startswith("Hora de sair"), falas
     c.vigiar_hora_sair()
     assert len(falas) == 1, f"falou duas vezes: {falas}"
-    fila = getattr(c, "_fila_avisos", [])
-    assert fila and fila[-1]["texto"].startswith("Hora de sair") and fila[-1]["falar"], fila[-1:]
+    at = c.aviso_tecla
+    assert at["texto"].startswith("Hora de sair") and not at["falar"] and at["silencio"], at
     # outro plano, mas você já está no círculo: não fala
     c.emboscada_ativa = dict(c.emboscada_ativa, criada=78.0, espera={"x": P["x"] + 2000, "y": P["y"]})
     c.vigiar_hora_sair()
@@ -922,6 +935,46 @@ def t_abate_tocaia_comum(c, mod, painel, **_):
     assert c.emboscada_ativa is None, "a tocaia continuou depois do abate"
     assert any("Tocaia encerrada" in f for f in falas), falas
     c.dados["abates"] = [a for a in c.dados["abates"] if str(a.get("id")) != "94"]
+
+
+@regra("Avisos sonoros (03/12): só oferta do veterano 85%+, resumo da zona ao aceitar, chegada no círculo e fim da tocaia")
+def t_avisos_sonoros(c, mod, painel, **_):
+    import companion as comp_mod
+    fonte = open(comp_mod.__file__, encoding="utf-8").read()
+    # sem ajuda durante a caçada: o ciclo não chama mais os avisos do chamariz, do bando chegando/se afastando,
+    # do alvo durante a caçada nem do bando que não veio
+    for f in ("painel.vigiar_chamariz(", "painel.vigiar_alvo_tocaia(", "painel.vigiar_chegada_emboscada(", "painel.vigiar_espera_emboscada("):
+        assert f not in fonte, f"o ciclo ainda avisa: {f}"
+    # aviso comum é só texto, de fábrica
+    c.avisar("teste", titulo=None)
+    assert not c.aviso_tecla["falar"] and c.aviso_tecla["silencio"], c.aviso_tecla
+    # com voz: só estes
+    falados = [ln for ln in fonte.splitlines() if "falar=True" in ln and "Voz (falar=True)" not in ln]
+    assert len(falados) == 7, f"{len(falados)} avisos com voz no companion (esperados 7: oferta do veterano, aceitar, " \
+                              f"tocaia marcada depois, chegada, alvo abatido, tocaia encerrada, veterano morreu)"
+    # aceitar a missão do veterano: resumo da zona por voz
+    alvo = {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"], "z": P["z"]}
+    a = _bicho(77, alvo, _rumo(alvo, Z_COMER, 70))
+    cenario(c, mod, hora=7.0, animais=[a])
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["77"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    painel.rastrear_animais(c)
+    m = {"id": "vu1", "status": "oferta", "urgente": True, "titulo": "URGENTE", "cond": {"alvo_id": 77, "taxidermia": True},
+         "tocaia": {"especie": ESP, "zona": {"x": Z_COMER["x"], "y": Z_COMER["y"]}}, "reserva": c.reserva()}
+    c.dados["missoes"] = [m]
+    falas = []
+    c.avisar = lambda texto, **k: falas.append((texto, k.get("falar")))
+    c._pino = lambda *a_, **k: None
+    try:
+        r = c.acao_missao("aceitar", "vu1")
+    finally:
+        c.avisar = lambda *a_, **k: None
+    assert r.get("ok", True) is not False, r
+    assert falas and falas[-1][1] is True and falas[-1][0].startswith("Missão do veterano aceita. A tocaia é na zona"), falas
+    assert "indo para lá" in falas[-1][0] and "vento a favor" in falas[-1][0], falas[-1][0]
+    c.dados["missoes"] = []
+    c.emboscada_ativa = None
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

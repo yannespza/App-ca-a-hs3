@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-03a",
+  "titulo": "Avisos sonoros: só o essencial da tocaia do veterano",
+  "itens": [
+   "Voz e som agora só em quatro momentos: a oferta da missão urgente do veterano (85%+), o resumo da zona ao aceitar essa missão, a chegada no círculo da tocaia e o fim da tocaia (abatido, tocaia encerrada ou veterano morto de velhice).",
+   "Ao aceitar a missão do veterano: que zona é, a que distância e em que direção fica, se ele está indo para lá e de que lado esperar com o vento. Sem zona ainda, o resumo vem quando o app marcar a tocaia.",
+   "Ao chegar no círculo da tocaia: só a sua posição em relação ao vento e se o bicho ainda está indo para a zona, se já está nela ou se algo o assustou. Sem distância, lado, tempo ou conselho.",
+   "Saíram (para não perder a imersão): avisos do chamariz, do bicho chegando ou se afastando da zona, do alvo durante a caçada, do bando que não veio e do vento que virou. Hora de sair, licença acabou, tocaia que mudou e os avisos da campanha ficam só em texto no app. Animal bom no binóculo, carcaça nova, foto enviada e munição baixa também ficam sem som.",
+   "Celular: saiu o aviso com o app fora da tela. O app do celular volta a ser como antes.",
+   "Precisa reinstalar o app do celular (o APK novo). Não precisa fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz17",
   "titulo": "Chamariz: avisos só nas missões de tocaia",
   "itens": [
