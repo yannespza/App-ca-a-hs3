@@ -134,14 +134,16 @@ def t_animal_na_zona(c, mod, painel, **_):
     assert v["agora"], v
 
 
-@regra("'Agora' só se a espera no ponto for até ~10 min; senão 'Mais tarde' com a hora de sair")
+@regra("Só pelo horário (sem bicho à vista na zona ou indo para ela) nunca é 'Agora': vai para 'Só pelo horário'")
 def t_agora_mais_tarde(c, mod, painel, **_):
     cenario(c, mod, hora=11.5)            # bebida 9–10 e 15–16: próxima janela às 15h
     v = next((o for o in painel.opcoes_tocaia(c) if o["especie"] == ESP), None)
     assert v and not v["agora"] and v["sair"] != "agora", f"devia ser mais tarde: {v}"
-    cenario(c, mod, hora=15.1)
+    cenario(c, mod, hora=15.1)            # zona no horário, mas o jogo não mostra nenhum bicho
     v = next(o for o in painel.opcoes_tocaia(c) if o["especie"] == ESP)
-    assert v["agora"], f"devia ser agora: {v}"
+    assert not v["agora"] and v["so_horario"], f"só o horário virou 'Dá para fazer agora': {v}"
+    pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+    assert pl.get("ok") and "quase nenhuma" not in str(pl.get("previsao")), f"prometeu espera curta só pelo horário: {pl.get('previsao')}"
 
 
 @regra("Ponto de espera: vento a favor (o cheiro não chega à zona) e longe de outras zonas (≥120 m)")
@@ -838,6 +840,24 @@ def t_veterano_85(c, mod, painel, **_):
     c.missao_veterano_urgente()
     assert any(m.get("urgente") and m["status"] == "oferta" for m in c.dados["missoes"]), "não saiu a de 86%"
     c.dados["missoes"] = []
+
+
+@regra("Bicho chegando mais perto de passagem, com o jogo dizendo que vai para OUTRA zona, não vira tocaia 'Agora' nesta")
+def t_carneiro_de_passagem(c, mod, painel, **_):
+    # 02/12 (usuário): card dizia "quase nada de espera" e, no ponto, o carneiro estava a mais de 400 m da zona
+    longe = _rumo(Z_BEBER, {"x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] - 30000}, 420)
+    for k in range(2):                                   # o jogo: dois trechos seguidos para a COMIDA
+        a = _bicho(61, longe, _rumo(longe, Z_COMER, 80))
+        cenario(c, mod, hora=15.1, animais=[a]) if k == 0 else (escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]}), None)
+        painel.rastrear_animais(c)
+        c._trilhas_animais["61"]["pernas"][-1] = (time.time() - (30 if k == 0 else 0),) + tuple(c._trilhas_animais["61"]["pernas"][-1][1:])
+    andando(c, 61, longe, Z_BEBER, 1.0)                  # e, de passagem, ele chegou mais perto da bebida
+    c._trilhas_animais["61"].update({"comp": "Walking"})
+    if painel.tem_leitura_destino(c, 61):
+        assert painel.previsao_viva(c, zona(Z_BEBER), ESP) is None, "contou como vindo para a bebida (o jogo diz comida)"
+    for o in painel.opcoes_tocaia(c):
+        if o["especie"] == ESP and dist({"x": o["zx"], "y": o["zy"]}, Z_BEBER) < 5:
+            assert not o["agora"], f"bebida virou 'agora' sem bicho indo para ela: {o}"
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

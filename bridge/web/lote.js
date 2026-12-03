@@ -397,14 +397,21 @@ async function carregarOpcoesTocaia() {
   const l = (r && r.lista) || [];
   if (!el) return;
   if (!l.length) { el.innerHTML = `<p class="item-sub">Nenhuma zona a menos de ~18 min a pé. Escolha em "Todas as espécies".</p>`; return; }
-  const agora = l.filter(o => o.agora), depois = l.filter(o => !o.agora).slice(0, 8);
+  // 02/12 (regra do usuário): "agora" e "mais tarde" só com o jogo mostrando o bicho na zona ou indo para ela;
+  // o que vem só do horário fica separado, sem prometer espera curta
+  const agora = l.filter(o => o.agora), depois = l.filter(o => !o.agora && !o.so_horario).slice(0, 8),
+    horario = l.filter(o => o.so_horario).slice(0, 8);
+  const legenda = o => o.agora ? `${esc(o.fonte)} · bicho em ~${o.min_ate_bando} min`
+    : o.so_horario ? `${o.sair === "agora" ? "zona no horário" : `horário às ${esc(o.sair)}`} · nenhum bicho à vista indo para lá`
+    : `sair às ${esc(o.sair)} · ${esc(o.fonte)}`;
   const chip = o => `<div class="toc-item"><button class="toc-chip${o.agora ? " agora" : ""}" onclick="embMissaoPrevia = null; planejarEmboscada('${esc(o.especie)}', ${o.zx}, ${o.zy})"><b>${esc(o.nome)}</b>
-    <small>${o.agora ? `${esc(o.fonte)} · bicho em ~${o.min_ate_bando} min` : `sair às ${esc(o.sair)} · ${esc(o.fonte)}`}</small>
+    <small>${legenda(o)}</small>
     ${o.viagem ? `<small class="toc-vr-linha">contando a viagem rápida até ${esc(o.viagem.nome)}</small>` : ""}</button>
     ${o.viagem ? `<button class="toc-ir" title="Viagem rápida" onclick="viajarTocaia(${o.viagem.x}, ${o.viagem.y}, ${o.viagem.z || 0}, '${esc(o.viagem.nome)}')">Viajar<small>+${o.viagem.min_reais} min a pé</small></button>` : ""}</div>`;
   el.innerHTML = (agora.length ? `<h4 class="toc-tit">Dá para fazer agora</h4><div class="toc-lista">${agora.map(chip).join("")}</div>`
-    : `<p class="item-sub">Agora nenhuma espécie perto está no horário. As próximas:</p>`)
-    + (depois.length ? `<h4 class="toc-tit">Mais tarde</h4><div class="toc-lista">${depois.map(chip).join("")}</div>` : "");
+    : `<p class="item-sub">Agora o jogo não mostra nenhum bicho perto na zona ou indo para ela.</p>`)
+    + (depois.length ? `<h4 class="toc-tit">Mais tarde</h4><div class="toc-lista">${depois.map(chip).join("")}</div>` : "")
+    + (horario.length ? `<h4 class="toc-tit">Só pelo horário (sem confirmação do jogo)</h4><div class="toc-lista">${horario.map(chip).join("")}</div>` : "");
 }
 // 02/12 (pedido do usuário): viagem rápida até o ponto de viagem mais perto da tocaia (agente, acampamento, torre
 // ou barraca do app). Depois de chegar, refaz a lista e o plano aberto a partir de lá.

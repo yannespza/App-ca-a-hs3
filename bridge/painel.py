@@ -1273,6 +1273,12 @@ def previsao_viva(c, z, tag, raio=900):
         if d > raio:
             continue
         mv = _movimento(c, a.get("id"), z)
+        if d >= 40 and tem_leitura_destino(c, a.get("id")):
+            # 02/12 (usuário, carneiro a 400 m numa tocaia de "quase nada de espera"): com a leitura do jogo,
+            # chegar mais perto de passagem não basta; só conta se o jogo diz que ele vai para ESTA zona
+            zi = indo_para(c, a.get("id"), tag)
+            if zi is None or _dist(zi, z) > 5:
+                continue
         if d < 40:
             eta = 0.0
         elif mv and mv[1] > 0.15:
@@ -1432,6 +1438,7 @@ def opcoes_tocaia(c):
                     f = viagem + 0.25 + fc
                     parado_longe = any(_dist(g, z) < 900 for g in bandos)
                     fonte, bando_h = ("horário (bando visto parado em outro lugar)" if parado_longe else "horário"), f
+                    nivel = 4 if parado_longe else 3
                     if parado_longe:
                         bando_h += 0.5                # menos certeza: empurra para depois
             chegada = viagem + 0.25
@@ -1446,7 +1453,12 @@ def opcoes_tocaia(c):
         if not melhor:
             continue
         nota, z, fonte, sair_em, chegada, espera, vr, nivel = melhor
-        out.append({"especie": tag, "nome": nome_especie(tag), "agora": sair_em <= 0.01, "fonte": fonte,
+        # 02/12 (regra do usuário): a tocaia é decidida pelo que o JOGO diz que o bicho vai fazer. Só pelo horário
+        # (nenhum bicho à vista na zona ou indo para ela) não entra em "Dá para fazer agora": vai para a lista
+        # "Só pelo horário", sem prometer espera curta.
+        so_horario = nivel >= 3
+        out.append({"especie": tag, "nome": nome_especie(tag), "agora": sair_em <= 0.01 and not so_horario,
+                    "so_horario": so_horario, "fonte": fonte,
                     "zona": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")), "zx": z["x"], "zy": z["y"],
                     "perto": _dist(pos, z) <= LEITURA_M, "dist": round(_dist(pos, z)), "nivel": nivel,
                     "min_ate_bando": round((chegada + max(0.0, espera - sair_em)) * HORA_JOGO_S / 60) if sair_em <= 0.01 else None,
@@ -1520,9 +1532,10 @@ def _texto_previsao(c, z, tag, ja, falta, viagem_h):
                     "chegue devagar, ele pode estar lá")
         return f"{_min_reais(espera)} reais (tem um animal vindo agora, a {vivo['dist']} m da zona)"
     espera = max(0.0, falta - viagem_h) if ja else 0.25
-    fonte = "pelos horários que você já viu" if z.get("horas") else "pelo horário padrão desse tipo de zona: pode variar"
-    quanto = "quase nenhuma" if espera * HORA_JOGO_S < 60 else f"até {_min_reais(espera)} reais"
-    return f"{quanto} ({fonte})"
+    fonte = "pelos horários que você já viu" if z.get("horas") else "pelo horário padrão desse tipo de zona"
+    # 02/12 (usuário): sem bicho na zona nem indo para ela, o app não sabe a espera; não promete "quase nenhuma"
+    quanto = "no horário da zona" if espera * HORA_JOGO_S < 60 else f"horário daqui a {_min_reais(espera)} reais"
+    return f"sem previsão do jogo (nenhum bicho à vista na zona ou indo para ela; {quanto}, {fonte})"
 
 
 def vigiar_troca_tocaia(c):

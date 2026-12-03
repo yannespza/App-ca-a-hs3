@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zz15",
+  "titulo": "Cards da aba Tocaia seguem as regras do jogo",
+  "itens": [
+   "\"Dá para fazer agora\" só mostra a espécie quando o jogo mostra o bicho na zona ou indo para ela. Antes, o card podia sair só pelo horário da zona e dizer \"quase nada de espera\" com o carneiro a mais de 400 m.",
+   "Bicho que só passa perto da zona, com o jogo dizendo que ele vai para outra, não conta mais como \"vindo para cá\" (nos cards, no plano e no resumo por voz).",
+   "O que vem só do horário fica numa lista separada, \"Só pelo horário (sem confirmação do jogo)\". O plano dessas zonas diz \"sem previsão do jogo\" em vez de prometer espera curta.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz14",
   "titulo": "Prévia da tocaia: tirar do mapa e recusar",
   "itens": [
