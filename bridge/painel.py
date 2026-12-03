@@ -597,6 +597,13 @@ def _dist(a, b):
     return math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
 
 
+def _segmentos_cruzam(a, b, c_, d):
+    """Os segmentos a-b e c_-d se cruzam?"""
+    def lado(p, q, r):
+        return (q["x"] - p["x"]) * (r["y"] - p["y"]) - (q["y"] - p["y"]) * (r["x"] - p["x"])
+    return lado(a, b, c_) * lado(a, b, d) < 0 and lado(c_, d, a) * lado(c_, d, b) < 0
+
+
 def _dist_segmento(p, a, b):
     ax, ay, bx, by, px, py = a["x"], a["y"], b["x"], b["y"], p["x"], p["y"]
     dx, dy = bx - ax, by - ay
@@ -861,6 +868,10 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                     penal += 6          # do outro lado da zona: o bando vem andando de frente para você
                 if _cruza_cheiro(p, vem, z, vp):
                     penal += 15
+                # 02/12 22h23 (tocaia da raposa): ponto do outro lado do caminho do bando (você de um lado, o ponto do
+                # outro) obriga a rota a cortar o caminho dele. Prefere o ponto do seu lado.
+                if _segmentos_cruzam(pos, p, vem, z):
+                    penal += 20
             if vj is not None and vj < 0.4:
                 penal += 40                     # o jogo mostrou árvore/morro tapando a zona: não serve
             if rel is not None:
@@ -916,8 +927,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             db = _dist(b, pt)
             if db < 150:
                 v += 10 * (1 - db / 150) + 2
-        if trajetos:                        # 02/12 (regra do usuário): nunca cruzar o caminho de um bicho até a zona
-            dt = perto_trajeto(pt)
+        if caminhos:                        # 02/12 (regra do usuário): nunca cruzar nem passar perto de um bicho ou do caminho dele
+            dt = perto_caminho(pt)
             if dt < 150:
                 v += 60 * (1 - dt / 150) + 15
         if rel is not None:                 # 02/12: relevo medido no jogo (encosta forte e paredão)
@@ -931,8 +942,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             db = _dist(b, {"x": x, "y": y})
             if db < 100:
                 v += 8 * (1 - db / 100)
-        if trajetos:
-            dt = perto_trajeto({"x": x, "y": y})
+        if caminhos:
+            dt = perto_caminho({"x": x, "y": y})
             if dt < 90:
                 v += 40 * (1 - dt / 90) + 10
         if rel is not None:
@@ -943,9 +954,29 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     outras_perto = [o for o in todas if _dist(o, z) > 5 and _dist(o, meio) <= raio_busca]   # toda zona que não é a do alvo
     try:      # animais vivos que o jogo mostra agora (até ~750 m de você)
         vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-        bichos = [{"x": a["x"], "y": a["y"]} for a in vivos if isinstance(a.get("x"), (int, float)) and _dist(a, meio) <= raio_busca]
+        vivos = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _dist(a, meio) <= raio_busca]
     except Exception:
-        bichos = []
+        vivos = []
+    # 02/12 22h23 (usuário, tocaia da raposa: "o caminho que ele deu passa diretamente pelo animal"): a rota só
+    # desviava com força do caminho de quem o jogo mostra INDO para uma zona. A raposa andava à toa a 155 m da zona,
+    # entre você e o ponto: o desvio era fraco (até +12) e o relevo ganhou; a rota passou a 52 m dela e cortou o
+    # caminho dela até a zona, sem aviso. Agora contam com o mesmo peso: o caminho de onde o próprio plano espera o
+    # bando chegar (vem → zona) e cada bicho médio/grande vivo (com o trecho que ele anda agora). Bicho pequeno
+    # (coelho, ave: o mod não manda "comp") fica com o desvio leve.
+    bichos = [{"x": a["x"], "y": a["y"]} for a in vivos if "comp" not in a]
+    caminhos = list(trajetos)
+    if vem:
+        caminhos.append(({"x": vem["x"], "y": vem["y"]}, z, None))
+    for a in vivos:
+        if "comp" not in a:
+            continue
+        dest = {"x": a["dx"], "y": a["dy"]} if isinstance(a.get("dx"), (int, float)) and isinstance(a.get("dy"), (int, float)) else None
+        if dest is None or _dist(dest, a) > 200:
+            dest = {"x": a["x"], "y": a["y"]}
+        caminhos.append(({"x": a["x"], "y": a["y"]}, dest, a.get("id")))
+
+    def perto_caminho(pt):
+        return min((_dist_segmento(pt, b, zz) for b, zz, _ in caminhos), default=1e9)
     rotas_c = []
     for giro in (0, -35, 35, -70, 70):
         aprox = _ponto(espera["x"], espera["y"], vp + giro, 120)
@@ -980,14 +1011,14 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     metros = sum(_dist(rota[k], rota[k + 1]) for k in range(len(rota) - 1))
     # 02/12: a rota (inteira, menos os últimos metros junto do ponto) passa a menos de 60 m do caminho de um bicho?
     cruza_m = None
-    if trajetos and len(rota) >= 2:
+    if caminhos and len(rota) >= 2:
         amostra = []
         for k in range(len(rota) - 1):
             a_, b_ = rota[k], rota[k + 1]
             n_ = max(1, int(_dist(a_, b_) // 20))
             amostra += [{"x": a_["x"] + (b_["x"] - a_["x"]) * t / n_, "y": a_["y"] + (b_["y"] - a_["y"]) * t / n_} for t in range(n_)]
         amostra = [q for q in amostra if _dist(q, espera) > 40]
-        cruza_m = min((perto_trajeto(q) for q in amostra), default=None)
+        cruza_m = min((perto_caminho(q) for q in amostra), default=None)
     pen_rota = pen_aprox + sum(1 for k in range(0, len(rota), max(1, len(rota) // 20)) if extra(rota[k]["x"], rota[k]["y"]) >= 8)
     viagem_h = horas_a_pe(c, metros)
     chegada = (h + falta) % 24
@@ -1037,7 +1068,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     if not z.get("descoberta"):
         avisos.append("A zona ainda não foi descoberta por você: o app sabe dela pelo jogo.")
     if cruza_m is not None and cruza_m < 80:
-        avisos.append(f"Atenção: não há rota que fique longe do caminho de um bicho até a zona (passa a {round(cruza_m)} m). "
+        avisos.append(f"Atenção: não há rota que fique longe de um bicho ou do caminho dele até a zona (passa a {round(cruza_m)} m). "
                       "Se puder, espere ele passar.")
     boas = [e for e in estruturas if 40 <= _dist(e, z) <= max(250, alcance * 1.8) and _dist(e, espera) > 15
             and not _cheiro_chega(e, z, vp, alcance=max(350, _dist(e, z) + 50)) and all(_dist(o, e) >= 60 for o in vizinhas)]
@@ -2075,6 +2106,13 @@ def vigiar_vento_emboscada(c):
     return None
 
 
+def _sem_abatidos(c, vivos):
+    """02/12 22h26 (usuário: abateu a raposa e a voz seguiu falando da posição dela): o mod lista também o bicho
+    morto (a carcaça continua sendo um animal do jogo). Para a voz, quem você já abateu não conta mais."""
+    mortos = {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])[-60:]}
+    return [a for a in vivos if str(a.get("id")) not in mortos] if mortos else list(vivos)
+
+
 def vigiar_chegada_emboscada(c):
     """02/12: com uma tocaia ativa, avisa (voz e card) quando um animal da espécie alvo se aproxima da zona
     (a menos de 250 m) e quando chega nela (a menos de 60 m). Um aviso por animal e por etapa; se ele se afastar
@@ -2083,7 +2121,7 @@ def vigiar_chegada_emboscada(c):
     if not e or not isinstance(e.get("zona"), dict) or e.get("missao"):
         return []                             # missão do Earl: quem avisa é vigiar_alvo_tocaia (o animal da missão)
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return []
     vistos = getattr(c, "_emb_chegada", None)
@@ -2163,7 +2201,7 @@ def briefing_tocaia(c, raio=100):
         return None
     st["feito"] = True
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         vivos = []
     z, tag = e["zona"], e.get("especie")
@@ -2256,7 +2294,7 @@ def vigiar_chamariz(c):
         st["ativo"] = False
         return []
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return []
     ponto = st["pos"] or pos
@@ -2308,7 +2346,7 @@ def vigiar_alvo_tocaia(c):
     if agora - st["ultimo"] < 10:
         return []
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return []
     vp = _vento_para(c)

@@ -1516,7 +1516,9 @@ class Companion:
             self.registrar_grupo(chave)
             d["abates"].append(ab)
             # 02/12 (usuário: "a voz tem que entender que eu abati"): abateu o alvo da tocaia de missão → a tocaia
-            # acaba (sem mais avisos do alvo) e o app diz o que falta
+            # acaba (sem mais avisos do alvo) e o app diz o que falta.
+            # 02/12 22h26 (usuário: "Eu abati e ele continuou me atualizando sobre a posição da raposa"): na tocaia
+            # comum (sem missão) também: abateu um bicho da espécie da tocaia → a tocaia acaba e a voz para.
             try:
                 e_ = getattr(self, "emboscada_ativa", None)
                 mm = next((m for m in d["missoes"] if e_ and m.get("id") == e_.get("missao")), None)
@@ -1526,6 +1528,12 @@ class Companion:
                     self._emb_jogo_em = 0
                     falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
                     self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha")
+                elif e_ and not e_.get("missao") and painel._mesma(ab.get("especie"), e_.get("especie")):
+                    self.emboscada_ativa = None
+                    d.pop("emboscada", None)
+                    self._emb_jogo_em = 0
+                    nome_ = nome_especie(ab.get("especie")) or "Animal"
+                    self.avisar(f"{nome_} abatido. Tocaia encerrada.", titulo="Abatido na tocaia", sub=nome_, icone="trilha")
             except Exception as e:
                 print("fim da tocaia no abate:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())

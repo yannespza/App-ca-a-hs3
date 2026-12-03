@@ -860,6 +860,56 @@ def t_carneiro_de_passagem(c, mod, painel, **_):
             assert not o["agora"], f"bebida virou 'agora' sem bicho indo para ela: {o}"
 
 
+@regra("Rota nunca passa perto de um bicho vivo (mesmo à toa) nem corta o caminho do bando até a zona")
+def t_rota_longe_do_bicho(c, mod, painel, **_):
+    # 02/12 22h23 (usuário, tocaia da raposa): "O caminho que ele deu passa diretamente pelo animal". A raposa andava à
+    # toa a ~150 m da zona, entre você e o ponto de espera; a rota passou a 52 m dela e cortou o caminho dela até a zona.
+    # mesma geometria da raposa (zona, raposa, você e o vento daquela hora)
+    raposa = {"x": Z_BEBER["x"] + 15377, "y": Z_BEBER["y"] + 1552}
+    eu = {"x": Z_BEBER["x"] + 20814, "y": Z_BEBER["y"] + 13795, "z": P["z"]}
+    a = _bicho(71, raposa, {"x": raposa["x"] + 200, "y": raposa["y"] + 1700})       # passos curtos, sem rumo para zona
+    for vento in (196.0, 0.0, 90.0, 270.0):
+        cenario(c, mod, pos=eu, vento=vento, animais=[a])
+        painel.rastrear_animais(c)
+        pl = painel.emboscada(c, ESP, zona_escolhida=Z_BEBER)
+        assert pl.get("ok"), pl
+        # a rota mede a distância até o bicho vivo (antes só media o caminho de quem o jogo mostra indo para a zona)
+        assert pl.get("cruza_caminho_m") is not None, "a rota não olhou o bicho vivo nem o caminho dele até a zona"
+        rota = pl["rota"]
+        amostra = []
+        for k in range(len(rota) - 1):
+            a_, b_ = rota[k], rota[k + 1]
+            n_ = max(1, int(dist(a_, b_) // 5))
+            amostra += [{"x": a_["x"] + (b_["x"] - a_["x"]) * t / n_, "y": a_["y"] + (b_["y"] - a_["y"]) * t / n_} for t in range(n_)]
+        amostra = [q for q in amostra if dist(q, pl["espera"]) > 40]
+        perto = min(dist(q, raposa) for q in amostra)
+        assert perto >= 80 or (pl["cruza"] and any("bicho" in x for x in pl["avisos"])), \
+            f"vento {vento}: rota a {perto:.0f} m da raposa sem aviso (cruza={pl.get('cruza')}, {pl.get('cruza_caminho_m')})"
+
+
+@regra("Tocaia comum: abateu um bicho da espécie → 'abatido, tocaia encerrada' e a voz para de falar dele")
+def t_abate_tocaia_comum(c, mod, painel, **_):
+    # 02/12 22h26 (usuário): "Eu abati e ele continuou me atualizando sobre a posição da raposa" (tocaia sem missão)
+    carcaca = {"id": 93, "especie": ESP, "x": Z_BEBER["x"] + 15000, "y": Z_BEBER["y"], "comp": "Idling"}
+    cenario(c, mod, pos={"x": Z_BEBER["x"] + 25000, "y": Z_BEBER["y"], "z": P["z"]}, animais=[carcaca])
+    c.dados.setdefault("abates", []).append({"id": "93", "especie": ESP, "ts": time.time()})
+    c.emboscada_ativa = {"criada": 7, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado"}
+    c._alvo_vigia, c._emb_chegada = None, None
+    assert painel.vigiar_chegada_emboscada(c) == [], "falou da carcaça chegando à zona"
+    assert painel._sem_abatidos(c, [carcaca]) == [], "o bicho abatido continua na leitura da voz"
+    c.dados["abates"].pop()
+    falas = []
+    c.avisar = lambda texto, **k: falas.append(texto)
+    c.dados.setdefault("missoes", [])
+    try:
+        c.processar({"tipo": "abate", "id": 94, "especie_jogo": ESP, "tiros": 1, "arma": "ID_Teste", "pos": {"x": carcaca["x"], "y": carcaca["y"], "z": 0}})
+    finally:
+        c.avisar = lambda *a, **k: None
+    assert c.emboscada_ativa is None, "a tocaia continuou depois do abate"
+    assert any("Tocaia encerrada" in f for f in falas), falas
+    c.dados["abates"] = [a for a in c.dados["abates"] if str(a.get("id")) != "94"]
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

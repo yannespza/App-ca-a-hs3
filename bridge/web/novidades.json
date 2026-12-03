@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-02zz16",
+  "titulo": "Tocaia: rota longe do bicho e fim da voz depois do abate",
+  "itens": [
+   "A rota da tocaia agora desvia com força de qualquer bicho médio ou grande que o jogo mostra perto (mesmo andando à toa) e do caminho por onde o próprio plano espera o bando chegar à zona. Antes, só desviava com força de quem o jogo mostrava indo para uma zona, e a rota da raposa passou a ~50 m dela.",
+   "O ponto de espera prefere ficar do seu lado do caminho do bando, para a rota não ter que cortar o caminho dele.",
+   "Quando não há rota que fique longe, o card avisa (\"passa a N m de um bicho ou do caminho dele\").",
+   "Tocaia sem missão: abateu um bicho da espécie, o app fala \"abatido, tocaia encerrada\" e para de falar dele. A voz também ignora a carcaça de qualquer bicho que você abateu.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz15",
   "titulo": "Cards da aba Tocaia seguem as regras do jogo",
   "itens": [
