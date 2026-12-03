@@ -817,6 +817,29 @@ def t_chamariz(c, mod, painel, **_):
     assert r and "Nenhum bicho respondeu" in r[0][0], r
 
 
+@regra("Missão urgente do veterano só com potencial de 85%+ (top 3 fraco não conta); a antiga abaixo disso é retirada sem multa")
+def t_veterano_85(c, mod, painel, **_):
+    cenario(c, mod, animais=[])
+    anim = {i: {"id": i, "especie": ESP, "sexo": i % 2, "idade_dias": 300 + i, "potencial": 0.3, "bando": 1} for i in range(1, 30)}
+    anim[601] = {"id": 601, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.80, "bando": 1}   # veterano, top 1, 80%
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    velha = {"id": "uv", "status": "oferta", "urgente": True, "reserva": c.reserva(), "cond": {"alvo_id": 999},
+             "alvo": {"id": 999, "potencial": 42}, "criada": time.time(), "tipo": "combo", "contados": []}
+    c.dados["missoes"] = [velha]
+    c.dados["veteranos_missao"] = []
+    c._vet_olhou = 0
+    c.missao_veterano_urgente()
+    assert velha["status"] == "recusada" and not velha.get("penalidade"), velha
+    novas = [m for m in c.dados["missoes"] if m.get("urgente") and m["status"] == "oferta"]
+    assert not novas, f"saiu missão para veterano de 80%: {[m['titulo'] for m in novas]}"
+    anim[601]["potencial"] = 0.86
+    c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
+    c._vet_olhou = 0
+    c.missao_veterano_urgente()
+    assert any(m.get("urgente") and m["status"] == "oferta" for m in c.dados["missoes"]), "não saiu a de 86%"
+    c.dados["missoes"] = []
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

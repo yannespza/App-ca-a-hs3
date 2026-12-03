@@ -2041,7 +2041,7 @@ class Companion:
         return None, None, False
 
     def missao_veterano_urgente(self):
-        """Troféu (potencial ≥ 75%, lendário ou entre os 3 melhores) que já é veterano no censo do save: o Earl manda
+        """Troféu (potencial ≥ 85%, regra de 02/12 21h48) que já é veterano no censo do save: o Earl manda
         uma missão urgente para abater e empalhar, onde quer que ele esteja. Uma por vez por reserva. Acompanha:
         vence se ele morrer de velhice (some do censo) e marca a tocaia quando ele aparece perto de você."""
         d, agora = self.dados, time.time()
@@ -2057,6 +2057,12 @@ class Companion:
         aberta = None
         for m in d["missoes"]:
             if not m.get("urgente") or m.get("reserva") != r or m["status"] not in ("oferta", "ativa"):
+                continue
+            if ((m.get("alvo") or {}).get("potencial") or 0) < missoes.VETERANO_MIN * 100:
+                # regra nova (85%+): o Earl retira a missão que saiu pela regra antiga, sem multa nem perda de confiança
+                m["status"] = "recusada" if m["status"] == "oferta" else "abandonada"
+                m["expirou"], m["motivo_fim"] = True, "abaixo de 85% de potencial (regra nova)"
+                self.salvar_pendente = True
                 continue
             alvo = (m.get("cond") or {}).get("alvo_id")
             if str(alvo) not in abatidos and int(alvo) not in pop["animais"]:
@@ -2100,13 +2106,8 @@ class Companion:
                 continue
             if populacao.classe_idx(a["idade_dias"], a["especie"], maiores.get(a["especie"])) != 5:
                 continue                                   # só Veterano
-            top3 = False
-            try:
-                dq = censo.destaque(pop, a["id"], a["especie"])
-                top3 = bool(dq and dq.get("posicao") and dq["posicao"] <= 3)
-            except Exception:
-                pass
-            if not ((a.get("potencial") or 0) >= 0.75 or a.get("lendario") or top3):
+            # 02/12 21h48 (usuário): só potencial de 85% para cima (saiu um bisão de 42% por ser top 3 da espécie)
+            if (a.get("potencial") or 0) < missoes.VETERANO_MIN:
                 continue
             # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
             cands.append(((a.get("lendario") and 1 or 0), a.get("potencial") or 0, a))

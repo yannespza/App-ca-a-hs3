@@ -1113,6 +1113,8 @@ def conta_agente(c, evento):
 # ------------------------------------------------------------------ 02/12: missão de tocaia do Earl
 # 02/12 (usuário: "aumente o raio da tocaia pra eu poder me posicionar melhor"): círculo do ponto sugerido
 RAIO_TOCAIA_M = 100
+# 02/12 21h48 (usuário): missão urgente do veterano só com potencial de 85% para cima (antes 75%, lendário ou top 3)
+VETERANO_MIN = 0.85
 
 TITULOS_TOCAIA = {
     "trofeu": ["Tocaia do veterano", "O velho da zona", "Troféu de tocaia", "Paciência paga", "O rei da encosta"],
