@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-03j",
+  "titulo": "Histórico de avisos se atualiza sozinho",
+  "itens": [
+   "Com a janela do Histórico de avisos aberta, um aviso novo aparece nela em até 5 segundos (antes só aparecia ao fechar e abrir de novo).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03i",
   "titulo": "Bandos: aprende mais rápido",
   "itens": [

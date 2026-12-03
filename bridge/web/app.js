@@ -2191,7 +2191,21 @@ async function abrirHistoricoAvisos(filtro) {
   try { havDados = await (await fetch("/api/historico_avisos")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
   desenharHistoricoAvisos();
 }
+// 03/12 (usuário: aviso do bisão "não foi pro histórico"; estava guardado, a janela aberta é que não atualizava):
+// com a janela aberta, confere a cada 5 s e redesenha quando chega aviso novo, sem perder a rolagem
+setInterval(async () => {
+  if (!document.querySelector(".hav-filtros")) return;
+  let d;
+  try { d = await (await fetch("/api/historico_avisos")).json(); } catch { return; }
+  if (!havDados || d.total !== havDados.total || JSON.stringify(d.bandos) !== JSON.stringify(havDados.bandos)) {
+    havDados = d;
+    if (document.querySelector(".hav-filtros")) desenharHistoricoAvisos();
+  }
+}, 5000);
 function desenharHistoricoAvisos() {
+  const corpo0 = document.querySelector(".hav-filtros")?.closest(".mo-jan-corpo");
+  const rolagem = corpo0 ? corpo0.scrollTop : 0;
+  setTimeout(() => { const c = document.querySelector(".hav-filtros")?.closest(".mo-jan-corpo"); if (c) c.scrollTop = rolagem; }, 0);
   const d = havDados || { avisos: [], bandos: [] };
   const nomes = { todos: "Todos", bandos: "Bandos", tocaia: "Tocaia", geral: "Outros" };
   const lista = d.avisos.filter(a => havFiltro === "todos" || a.tipo === havFiltro);
