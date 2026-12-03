@@ -1,12 +1,19 @@
 [
  {
+  "id": "2026-12-03i",
+  "titulo": "Bandos: aprende mais rápido",
+  "itens": [
+   "Aprende mais rápido: além do bicho parado numa zona, conta também o bicho andando quando o trecho dele termina dentro de uma zona (vale zona descoberta ou não).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03h",
   "titulo": "Histórico de avisos",
   "itens": [
    "Novo no menu ☰: Histórico de avisos. Todo aviso do app fica guardado na carreira (não se perde ao fechar), com a data, o dia e a hora do jogo e a reserva.",
    "Filtros: Todos, Bandos, Tocaia e Outros. No topo, quantos bandos de cada reserva o app já aprendeu; no filtro Bandos, também por espécie.",
    "Os bandos aprendidos antes desta versão entram uma vez, juntos, no histórico.",
-   "Aprende mais rápido: além do bicho parado numa zona, conta também o bicho andando quando o trecho dele termina dentro de uma zona (vale zona descoberta ou não).",
    "Não precisa reinstalar o app do celular nem fechar o jogo."
   ]
  },
