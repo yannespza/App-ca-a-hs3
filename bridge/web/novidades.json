@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-02zz12",
+  "titulo": "Voz entende o abate e o chamariz",
+  "itens": [
+   "Abateu o alvo da tocaia de missão: o app diz \"Alvo abatido\" (e, na missão urgente, que falta empalhar), encerra a tocaia e para de falar dele. Antes ele continuava acompanhando o animal e falava que ele se afastava a 2000 m.",
+   "Chamariz: com o chamador na mão, o app escuta o jogo. Se algum bicho passar a andar até você, avisa: \"O chamariz funcionou: o veterano está vindo até você, a 180 metros, à frente, à direita, com mais 2 do bando. Fique parado e não chame de novo.\" Se ninguém responder em 1 minuto e meio depois de guardar o chamador, avisa também.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz11",
   "titulo": "Celular avisa mesmo com o app fora da tela",
   "itens": [

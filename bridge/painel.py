@@ -2215,6 +2215,68 @@ def briefing_tocaia(c, raio=100):
     return " ".join(frases)
 
 
+def vigiar_chamariz(c):
+    """02/12 (usuário: "tem que entender quando eu uso chamariz e dizer se teve efeito no animal ou no bando").
+    O mod lê o item na sua mão (arma_mao.json): com um chamador (B_CallerInstance_*) na mão começa uma janela de
+    escuta. Bicho que passa a andar até onde você está (o trecho que o jogo mostra termina a até 70 m de você,
+    vindo de mais longe) respondeu: avisa uma vez quem veio (o alvo da missão primeiro), de quanto longe, de que
+    lado e quantos do bando vieram junto. Sem resposta 90 s depois de guardar o chamador: avisa também.
+    Devolve [(texto, título)]."""
+    pos = (c.estado or {}).get("pos")
+    if not isinstance(pos, dict):
+        return []
+    agora = time.time()
+    st = c.__dict__.setdefault("_chamariz", {"ativo": False, "desde": 0, "ultimo_na_mao": 0, "pos": None,
+                                             "responderam": {}, "avisado": False, "sem_resposta": False})
+    try:
+        am = c.cache.json(c.caminho("arma_mao.json"), None) or {}
+    except Exception:
+        am = {}
+    na_mao = "Caller" in str(am.get("classe") or "") or "Caller" in str(am.get("item") or "")
+    if na_mao:
+        if not st["ativo"] or agora - st["ultimo_na_mao"] > 120:
+            st.update(ativo=True, desde=agora, responderam={}, avisado=False, sem_resposta=False)
+        st["ultimo_na_mao"], st["pos"] = agora, {"x": pos["x"], "y": pos["y"]}
+    if not st["ativo"]:
+        return []
+    if agora - st["ultimo_na_mao"] > 240:
+        st["ativo"] = False
+        return []
+    try:
+        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return []
+    ponto = st["pos"] or pos
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)) or not isinstance(a.get("dx"), (int, float)) or a.get("alerta"):
+            continue
+        fim = _dist({"x": a["dx"], "y": a["dy"]}, ponto)
+        d = _dist(a, pos)
+        if fim <= 70 and d > 70 and str(a.get("id")) not in st["responderam"]:
+            st["responderam"][str(a.get("id"))] = {"d": d, "especie": a.get("especie"), "a": a}
+    out = []
+    if st["responderam"] and not st["avisado"]:
+        st["avisado"] = True
+        e = getattr(c, "emboscada_ativa", None) or {}
+        m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e.get("missao")), None) if e.get("missao") else None
+        aid = str(((m or {}).get("cond") or {}).get("alvo_id") or "")
+        r = st["responderam"]
+        if aid and aid in r:
+            q = r[aid]
+            quem = "o veterano" if (m or {}).get("urgente") else "o alvo da missão"
+        else:
+            q = min(r.values(), key=lambda v: v["d"])
+            quem = "um " + ((nome_especie(q["especie"]) or "animal").lower())
+        junto = sum(1 for k, v in r.items() if v is not q and _mesma(v["especie"], q["especie"]))
+        out.append((f"O chamariz funcionou: {quem} está vindo até você, a {round(q['d'])} metros, {_lado_de_voce(c, pos, q['a'])}"
+                    + (f", com mais {junto} do bando" if junto else "") + ". Fique parado e não chame de novo.",
+                    "Chamariz funcionou"))
+    elif not st["responderam"] and not st["sem_resposta"] and not na_mao and agora - st["ultimo_na_mao"] > 90:
+        st["sem_resposta"] = True
+        out.append(("Nenhum bicho respondeu ao chamariz até agora.", "Chamariz sem resposta"))
+    return out
+
+
 def vigiar_alvo_tocaia(c):
     """02/12 (pedido do usuário: "esse tipo de leitura o app deve fazer e avisar por voz"): com a tocaia em uso, lê
     no jogo o alvo e avisa quando muda o que ele está fazendo:
@@ -2243,6 +2305,10 @@ def vigiar_alvo_tocaia(c):
     if e.get("missao"):
         m = next((m for m in (c.dados or {}).get("missoes") or [] if m.get("id") == e["missao"] and m.get("status") == "ativa"), None)
         alvo_id = str(((m or {}).get("cond") or {}).get("alvo_id")) if m else None
+        # 02/12 (usuário: "a voz tem que entender que eu abati o veado", e falou que ele se afastava a 2000 m):
+        # alvo já abatido não é mais acompanhado
+        if alvo_id and alvo_id in {str(x.get("id")) for x in ((c.dados or {}).get("abates") or [])[-60:]}:
+            return []
 
     def cheiro(a):
         return " Cuidado: o vento leva o seu cheiro até ele." if vp is not None and _cheiro_chega(pos, a, vp, alcance=400) \

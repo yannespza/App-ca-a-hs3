@@ -1515,6 +1515,19 @@ class Companion:
                 print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
             d["abates"].append(ab)
+            # 02/12 (usuário: "a voz tem que entender que eu abati"): abateu o alvo da tocaia de missão → a tocaia
+            # acaba (sem mais avisos do alvo) e o app diz o que falta
+            try:
+                e_ = getattr(self, "emboscada_ativa", None)
+                mm = next((m for m in d["missoes"] if e_ and m.get("id") == e_.get("missao")), None)
+                if mm and str((mm.get("cond") or {}).get("alvo_id")) == id_:
+                    self.emboscada_ativa = None
+                    d.pop("emboscada", None)
+                    self._emb_jogo_em = 0
+                    falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
+                    self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha")
+            except Exception as e:
+                print("fim da tocaia no abate:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm só do F9. Conta para a missão urgente do veterano
@@ -2384,7 +2397,7 @@ class Companion:
                 continue
             c_ = m.get("cond") or {}
             alvo = c_.get("alvo_id") if c_.get("alvo_id") is not None else None
-            if alvo is None:
+            if alvo is None or str(alvo) in {str(x.get("id")) for x in (self.dados.get("abates") or [])[-60:]}:
                 continue
             esp = m["tocaia"].get("especie")
             z, motivo = painel.zona_do_alvo(self, alvo, esp)
@@ -5763,6 +5776,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                             self.avisar(txt, titulo="Tocaia mudou de zona", sub=(self.emboscada_ativa or {}).get("especie_nome"), icone="trilha")
                 except Exception as e:
                     print("troca da tocaia:", e)
+                try:      # 02/12: usou chamariz: algum bicho respondeu (veio até você)?
+                    for txt, tit in painel.vigiar_chamariz(self):
+                        self.avisar(txt, titulo=tit, icone="trilha")
+                except Exception as e:
+                    print("chamariz:", e)
                 try:      # 10 min no ponto e nada do bando: avisa uma vez
                     txt = painel.vigiar_espera_emboscada(self)
                     if txt:

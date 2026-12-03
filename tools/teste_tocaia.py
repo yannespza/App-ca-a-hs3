@@ -776,6 +776,47 @@ def t_hora_sair_servidor(c, mod, painel, **_):
     c.emboscada_ativa = None
 
 
+@regra("Alvo abatido: a voz para de acompanhar ele (nada de 'se afastando a 2000 m')")
+def t_alvo_abatido(c, mod, painel, **_):
+    cenario(c, mod, animais=[{"id": 91, "especie": ESP, "x": P["x"] - 200000, "y": P["y"], "comp": "Walking"}])
+    c.dados.setdefault("missoes", []).append({"id": "mk", "status": "ativa", "cond": {"alvo_id": 91, "taxidermia": True}})
+    c.emboscada_ativa = {"criada": 5, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mk"}
+    c.dados.setdefault("abates", []).append({"id": "91", "especie": ESP, "ts": time.time()})
+    c._alvo_vigia = None
+    assert painel.vigiar_alvo_tocaia(c) == [], "continuou falando do alvo abatido"
+    c.dados["abates"].pop()
+    c.dados["missoes"] = []
+    c.emboscada_ativa = None
+
+
+@regra("Chamariz: diz se o bicho/bando respondeu (veio até você) ou se ninguém respondeu")
+def t_chamariz(c, mod, painel, **_):
+    longe = {"x": P["x"] - 18000, "y": P["y"] + 4000}
+    eu = {"x": P["x"], "y": P["y"]}
+    outro_lado = {"x": longe["x"] - 30000, "y": longe["y"]}
+    bando = [_bicho(201 + k, {"x": longe["x"] + k * 300, "y": longe["y"]}, _rumo(longe, outro_lado, 60)) for k in range(3)]
+    cenario(c, mod, animais=bando)
+    c.__dict__.pop("_chamariz", None)
+    escrever(mod, "arma_mao.json", {"item": "ID_Deer", "classe": "B_CallerInstance_Deer_C", "espaco": 6})
+    r = painel.vigiar_chamariz(c)
+    assert r == [], f"falou antes de algum bicho andar até você: {r}"
+    for b in bando:
+        b["dx"], b["dy"] = eu["x"] + 2000, eu["y"]          # o trecho agora termina a 20 m de você
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
+    r = painel.vigiar_chamariz(c)
+    assert r and "funcionou" in r[0][0] and "mais 2 do bando" in r[0][0], r
+    assert painel.vigiar_chamariz(c) == [], "repetiu o aviso"
+    # sem resposta: guardou o chamador há 2 min e ninguém veio
+    c.__dict__.pop("_chamariz", None)
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(210, longe, None, comp="Eating")]})
+    escrever(mod, "arma_mao.json", {"item": "ID_Deer", "classe": "B_CallerInstance_Deer_C", "espaco": 6})
+    painel.vigiar_chamariz(c)
+    escrever(mod, "arma_mao.json", {"item": None, "espaco": -1})
+    c._chamariz["ultimo_na_mao"] -= 100
+    r = painel.vigiar_chamariz(c)
+    assert r and "Nenhum bicho respondeu" in r[0][0], r
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
