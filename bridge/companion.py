@@ -6163,6 +6163,29 @@ def porta_em_uso(porta):
     with socket.socket() as sk:
         return sk.connect_ex(("127.0.0.1", porta)) == 0
 
+
+def porta_e_do_companion(porta):
+    """03/12 (usuário: com o App de Carreira do PES aberto, abrir o HS3 Companion abria o app do PES): a porta ocupada
+    só é "o app já está aberto" se quem responde é o HS3 Companion (/api/ping diz app = hs3companion)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/ping", timeout=2) as r:
+            return json.loads(r.read(4096).decode("utf-8", "replace")).get("app") == "hs3companion"
+    except Exception:
+        return False
+
+
+def aviso_porta_ocupada(porta):
+    """Outro programa está na porta do app: diz isso numa janela do Windows (e no console) em vez de abrir o outro."""
+    msg = (f"A porta {porta} do HS3 Companion está sendo usada por outro programa (por exemplo, o App de Carreira do "
+           f"PES numa versão antiga). Feche esse programa ou atualize-o e abra o HS3 Companion de novo.")
+    print(msg)
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, msg, "HS3 Companion", 0x30)
+    except Exception:
+        pass
+
 APP = None
 ATUALIZADOR = None
 
@@ -6625,8 +6648,11 @@ def main():
             time.sleep(0.5)
     limpar_antigos()
     if porta_em_uso(cfg["porta"]):
-        # já está rodando: só abre a janela de novo
-        abrir_janela(url)
+        if porta_e_do_companion(cfg["porta"]):
+            # já está rodando: só abre a janela de novo
+            abrir_janela(url)
+        else:
+            aviso_porta_ocupada(cfg["porta"])
         return
     APP = Companion()
     try:   # erros automáticos (só se ligado em Ajustes)

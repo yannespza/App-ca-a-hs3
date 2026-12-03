@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-03b",
+  "titulo": "Não abre mais o app do PES no lugar do HS3",
+  "itens": [
+   "Corrigido: com o App de Carreira do PES aberto, abrir o HS3 Companion mostrava a janela do PES. Os dois usavam a mesma porta (8765). O App de Carreira passou para a porta 8775 (versão 4.17.2).",
+   "E o HS3 Companion agora confere quem está na porta antes de abrir a janela: se for outro programa, ele avisa numa janela em vez de abrir o outro app.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03a",
   "titulo": "Avisos sonoros: só o essencial da tocaia do veterano",
   "itens": [
