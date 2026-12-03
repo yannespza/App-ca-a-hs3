@@ -710,7 +710,7 @@ function renderOfertas(d) {
       ${alvoTocaia(m)}
       ${m.indo ? `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela (quando a missão saiu)</div>` : ""}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
-        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y})">Ver tocaia</button>` : ""}
+        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver tocaia</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
@@ -1254,7 +1254,12 @@ function moMissao(id) {
   renderArmario(true);
 }
 
-function moFecharModal() { document.querySelectorAll(".mo-modal").forEach(m => m.remove()); }
+function moFecharModal() {
+  const tinhaTocaia = !!document.getElementById("emb-plano");
+  document.querySelectorAll(".mo-modal").forEach(m => m.remove());
+  // 02/12: fechar a janela da Tocaia tira a prévia do mapa (a tocaia em uso continua)
+  if (tinhaTocaia && typeof tirarPrevia === "function" && typeof emboscadaPrevia !== "undefined" && emboscadaPrevia) tirarPrevia();
+}
 function moModal(html) {
   moFecharModal();
   const m = document.createElement("div");

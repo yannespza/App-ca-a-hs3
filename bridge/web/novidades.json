@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-02zz14",
+  "titulo": "Prévia da tocaia: tirar do mapa e recusar",
+  "itens": [
+   "No \"Ver tocaia\" (prévia), o cartão agora tem \"Tirar do mapa\" (apaga a rota da prévia; a tocaia em uso, se houver, volta a aparecer).",
+   "Se a prévia veio de uma oferta do Earl, tem também \"Recusar missão\" e \"Aceitar missão\" ali mesmo.",
+   "Fechar a janela da Tocaia também tira a prévia do mapa.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz13",
   "titulo": "Missão urgente do veterano só de 85% para cima",
   "itens": [
