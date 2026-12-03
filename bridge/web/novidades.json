@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-02zz17",
+  "titulo": "Chamariz: avisos só nas missões de tocaia",
+  "itens": [
+   "O aviso falado do chamariz (\"funcionou\" ou \"nenhum bicho respondeu\") agora só sai com uma tocaia de missão aceita em uso. Fora disso, o app fica calado quando você usa o chamador.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-02zz16",
   "titulo": "Tocaia: rota longe do bicho e fim da voz depois do abate",
   "itens": [

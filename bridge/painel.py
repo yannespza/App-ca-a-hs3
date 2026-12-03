@@ -2272,9 +2272,15 @@ def vigiar_chamariz(c):
     escuta. Bicho que passa a andar até onde você está (o trecho que o jogo mostra termina a até 70 m de você,
     vindo de mais longe) respondeu: avisa uma vez quem veio (o alvo da missão primeiro), de quanto longe, de que
     lado e quantos do bando vieram junto. Sem resposta 90 s depois de guardar o chamador: avisa também.
-    Devolve [(texto, título)]."""
+    Devolve [(texto, título)].
+    02/12 22h56 (usuário): só nas missões de tocaia (tocaia em uso ligada a uma missão aceita). Fora disso, calado."""
     pos = (c.estado or {}).get("pos")
     if not isinstance(pos, dict):
+        return []
+    e_m = getattr(c, "emboscada_ativa", None) or {}
+    if not e_m.get("missao") or not any(m.get("id") == e_m["missao"] and m.get("status") == "ativa"
+                                        for m in (c.dados or {}).get("missoes") or []):
+        c.__dict__.pop("_chamariz", None)
         return []
     agora = time.time()
     st = c.__dict__.setdefault("_chamariz", {"ativo": False, "desde": 0, "ultimo_na_mao": 0, "pos": None,

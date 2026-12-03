@@ -800,6 +800,18 @@ def t_chamariz(c, mod, painel, **_):
     cenario(c, mod, animais=bando)
     c.__dict__.pop("_chamariz", None)
     escrever(mod, "arma_mao.json", {"item": "ID_Deer", "classe": "B_CallerInstance_Deer_C", "espaco": 6})
+    # 02/12 22h56 (usuário): só nas missões de tocaia. Sem missão (tocaia comum ou nenhuma), calado
+    for b in bando:
+        b["dx"], b["dy"] = eu["x"] + 2000, eu["y"]
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
+    c.emboscada_ativa = {"criada": 9, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado"}
+    assert painel.vigiar_chamariz(c) == [], "falou do chamariz fora de missão de tocaia"
+    c.emboscada_ativa = None
+    assert painel.vigiar_chamariz(c) == [], "falou do chamariz sem tocaia"
+    bando = [_bicho(201 + k, {"x": longe["x"] + k * 300, "y": longe["y"]}, _rumo(longe, outro_lado, 60)) for k in range(3)]
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": bando})
+    c.dados.setdefault("missoes", []).append({"id": "mc", "status": "ativa", "cond": {}})
+    c.emboscada_ativa = {"criada": 9, "zona": Z_BEBER, "espera": Z_BEBER, "especie": ESP, "especie_nome": "Veado", "missao": "mc"}
     r = painel.vigiar_chamariz(c)
     assert r == [], f"falou antes de algum bicho andar até você: {r}"
     for b in bando:
@@ -817,6 +829,8 @@ def t_chamariz(c, mod, painel, **_):
     c._chamariz["ultimo_na_mao"] -= 100
     r = painel.vigiar_chamariz(c)
     assert r and "Nenhum bicho respondeu" in r[0][0], r
+    c.dados["missoes"] = [m for m in c.dados["missoes"] if m.get("id") != "mc"]
+    c.emboscada_ativa = None
 
 
 @regra("Missão urgente do veterano só com potencial de 85%+ (top 3 fraco não conta); a antiga abaixo disso é retirada sem multa")
