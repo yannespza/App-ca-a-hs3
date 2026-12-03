@@ -964,3 +964,8 @@ body.apk .so-apk { display: inline-flex !important; }
 .hav-i p { margin: 2px 0 0; }
 .hav-i.hav-t-bandos { border-left-color: var(--ambar); }
 .hav-i.hav-t-tocaia { border-left-color: #8a4b2a; }
+
+/* 03/12: folga da tocaia do Earl (ele chega × você chega) */
+.toc-folga { color: #3f6b2a; }
+.toc-folga.justa { color: #9a6a12; }
+.toc-folga.ruim { color: #a33a2a; }

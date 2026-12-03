@@ -660,7 +660,10 @@ function indoTocaia(m) {
   let h = "";
   if (m.indo && m.status === "oferta") {
     const t = m.indo.chega_min ? ` · ele chega em ~${m.indo.chega_min} min${m.indo.voce_min != null ? `, você em ~${m.indo.voce_min} min` : ""}` : "";
-    h += `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela agora${t}</div>`;
+    const folga = m.indo.chega_min && m.indo.voce_min != null ? m.indo.chega_min - m.indo.voce_min : null;
+    const quando = m.indo.ts ? Math.max(0, Math.round(Date.now() / 1000 - m.indo.ts)) : null;
+    const nota = folga == null ? "" : folga >= 5 ? "dá tempo com folga" : folga >= 2 ? "dá tempo, mas vá já" : "não dá mais tempo";
+    h += `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela agora${t}${nota ? ` · <b class="toc-folga${folga < 2 ? " ruim" : folga < 5 ? " justa" : ""}">${nota}</b>` : ""}${quando != null ? ` <small>(lido há ${quando < 60 ? quando + " s" : Math.round(quando / 60) + " min"})</small>` : ""}</div>`;
   }
   if (m.prazo_min) {
     if (m.status === "ativa" && m.aceita_em) {

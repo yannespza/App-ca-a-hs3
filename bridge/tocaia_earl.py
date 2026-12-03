@@ -84,9 +84,30 @@ class TocaiaEarl:
     def _toc_indo(self, m, a, z, dzz, pl):
         zn = (pl.get("zona") or {}).get("tipo_nome") or NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
         bicho, voce = pl.get("_tempos") or (None, None)
+        pos = (self.estado or {}).get("pos") or {}
+        esp = pl.get("espera") or {}
+        d_voce = math.hypot(esp["x"] - pos["x"], esp["y"] - pos["y"]) / 100 if "x" in esp and "x" in pos else None
         m["indo"] = {"dist": round(dzz), "zona": zn.lower(), "ts": time.time(),
-                     "chega_min": max(1, round(bicho)) if bicho else None, "voce_min": max(1, round(voce)) if voce is not None else None}
+                     "chega_min": max(1, round(bicho)) if bicho else None, "voce_min": max(1, round(voce)) if voce is not None else None,
+                     "voce_dist0": d_voce, "voce_min0": voce, "a_pe": not pl.get("viagem_rapida")}
         return zn
+
+    def _toc_tempos_agora(self, m, a, z, dzz):
+        """03/12 (usuário: "precisa atualizar o tempo que o animal vai chegar pra eu saber se quando eu for aceitar,
+        ainda vale a pena"): a cada leitura (15 s), sem refazer o plano: o tempo dele pela distância de agora e a
+        velocidade medida; o seu, a pé, na proporção da distância que falta até o ponto. Devolve (ele, você) em min."""
+        ind = m.get("indo") or {}
+        mv = painel._movimento(self, a["id"], z)
+        vel = mv[1] if mv and mv[1] >= 0.3 else 0.6
+        bicho = dzz / vel / 60
+        voce = ind.get("voce_min0")
+        pos = (self.estado or {}).get("pos") or {}
+        loc = m.get("local") or {}
+        if voce is not None and ind.get("a_pe") and ind.get("voce_dist0") and "x" in pos and "x" in loc:
+            voce = voce * (math.hypot(loc["x"] - pos["x"], loc["y"] - pos["y"]) / 100) / ind["voce_dist0"]
+        ind.update(dist=round(dzz), ts=time.time(), chega_min=max(1, round(bicho)),
+                   voce_min=max(1, round(voce)) if voce is not None else ind.get("voce_min"))
+        return bicho, voce
 
     def _toc_seguir_oferta(self, m, a, abatidos, agora):
         """03/12 (usuário): a oferta segue o bicho. Ela só existe enquanto o jogo mostra o alvo indo para a zona dela.
@@ -114,9 +135,12 @@ class TocaiaEarl:
         atual = (m.get("tocaia") or {}).get("zona") or {}
         mesma = atual and math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < 50
         if mesma and agora - m.get("replanejada_em", 0) < 45:
-            if m.get("indo"):
-                m["indo"]["dist"] = round(dzz)
-            return None
+            bicho, voce = self._toc_tempos_agora(m, a, z, dzz)
+            if voce is None or voce + 2 <= bicho:
+                self.salvar_pendente = True
+                return None
+            # pela conta rápida ele já chegaria antes: refaz o plano agora (com viagem rápida pode ainda dar);
+            # se nem assim der, a oferta sai da lista
         pl, motivo = self._toc_plano(esp, a, z, dzz)
         if pl == "medindo":
             return None

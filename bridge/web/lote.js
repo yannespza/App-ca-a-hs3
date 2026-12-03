@@ -239,7 +239,7 @@ async function abrirEmboscada() {
   if (!lista.length) return moAviso("Entre numa reserva para planejar a tocaia.", "erro");
   moModal(`<header class="mo-jan-topo"><div><h3>Tocaia</h3><small>O app usa as zonas do jogo (até as que você não descobriu), o vento e a hora para achar onde esperar</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo">${missoesTocaiaHtml()}<div id="toc-opcoes"><p class="item-sub">Vendo o que dá para fazer agora…</p></div>
+    <div class="mo-jan-corpo"><div id="toc-missoes-box">${missoesTocaiaHtml()}</div><div id="toc-opcoes"><p class="item-sub">Vendo o que dá para fazer agora…</p></div>
       <details class="emb-det"><summary>Todas as espécies</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="embMissaoPrevia = null; planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
       <div id="emb-plano"></div></div>`);
   carregarOpcoesTocaia();
@@ -297,11 +297,21 @@ async function aceitarMissaoTocaia(id) {
   if (embMissaoPrevia === id) embMissaoPrevia = null;
   setTimeout(() => { if ($("toc-opcoes")) abrirEmboscada(); }, 1200);
 }
+// 03/12 (usuário: "precisa atualizar o tempo que o animal vai chegar pra eu saber se quando eu for aceitar, ainda
+// vale a pena"): com a janela da Tocaia aberta, as missões do Earl e o "Dá para fazer agora" se atualizam a cada 15 s
+// (o app confere o bicho a cada 15 s; oferta que deixou de valer some da lista)
+setInterval(() => {
+  const box = $("toc-missoes-box");
+  if (!box || !$("toc-opcoes")) return;
+  const html = missoesTocaiaHtml();
+  if (html !== box.innerHTML) box.innerHTML = html;
+  carregarOpcoesTocaia(true);
+}, 15000);
 // 02/12: o que dá para fazer agora (sair já e esperar até ~10 min) e o que só mais tarde
-async function carregarOpcoesTocaia() {
+async function carregarOpcoesTocaia(silencioso) {
   const el = $("toc-opcoes");
   let r;
-  try { r = await (await fetch("/api/tocaia_opcoes")).json(); } catch { el.innerHTML = ""; return; }
+  try { r = await (await fetch("/api/tocaia_opcoes")).json(); } catch { if (el && !silencioso) el.innerHTML = ""; return; }
   const l = (r && r.lista) || [];
   if (!el) return;
   if (!l.length) { el.innerHTML = `<p class="item-sub">Nenhuma zona a menos de ~18 min a pé. Escolha em "Todas as espécies".</p>`; return; }

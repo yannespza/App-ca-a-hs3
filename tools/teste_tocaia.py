@@ -847,6 +847,16 @@ def t_oferta_segue_bicho(c, mod, painel, **_):
     m = of[0]
     assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and m["indo"]["chega_min"] >= m["indo"]["voce_min"] + 2, m["indo"]
     assert m.get("prazo_min") == 45 and m.get("prazo_dia") is None, m
+    # 03/12: o tempo dele se atualiza a cada leitura (sem refazer o plano)
+    antes = m["indo"]["chega_min"]
+    perto = _rumo(Z_COMER, de, 260)
+    a2 = _bicho(801, perto, _rumo(perto, Z_COMER, 90))
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [a2]})
+    painel.rastrear_animais(c)
+    m["replanejada_em"], c._toc_earl_olhou = time.time(), 0
+    c.oferecer_tocaia_earl()
+    assert m["status"] == "oferta", m.get("motivo_fim")
+    assert m["indo"]["chega_min"] < antes and m["indo"]["dist"] < 300, (antes, m["indo"])
     # mudou de ideia: agora vai para o descanso → a oferta vai junto
     c.__dict__.pop("_trilhas_animais", None)
     for k in range(2):

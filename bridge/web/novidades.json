@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-03l",
+  "titulo": "Tocaia: tempo do bicho ao vivo",
+  "itens": [
+   "Nas ofertas de tocaia do Earl, o tempo até o bicho chegar e o seu tempo até o ponto se atualizam a cada 15 s, com quanto tempo faz a leitura e um aviso: \"dá tempo com folga\", \"dá tempo, mas vá já\" ou \"não dá mais tempo\".",
+   "Quando pela conta ele já chegaria antes de você, o app refaz o plano na hora (com viagem rápida pode ainda dar); se não der, a oferta sai da lista.",
+   "Com a janela da Tocaia aberta, as missões do Earl e o \"Dá para fazer agora\" se atualizam sozinhos a cada 15 s.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-03k",
   "titulo": "Viagem rápida até a barraca de longe",
   "itens": [
