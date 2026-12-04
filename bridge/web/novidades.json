@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-04j",
+  "titulo": "Voltar ao último local ao reabrir o jogo",
+  "itens": [
+   "Corrigido: ao fechar e abrir o jogo, você nascia na base em vez de voltar ao último lugar. O pedido de viagem saía enquanto o jogo ainda estava abrindo e se perdia. Agora o app espera um pouco mais, confere se você chegou e repete o pedido (até 4 vezes) — a não ser que você já tenha saído andando.",
+   "Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-04i",
   "titulo": "Zonas dos bandos aprendidos descobertas no mapa do jogo",
   "itens": [

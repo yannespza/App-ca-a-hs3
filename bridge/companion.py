@@ -2247,7 +2247,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 destino = None   # posição gravada antes da v0.1.39 (podia ser no meio de uma queda)
             self.anterior = destino if destino and (distancia_m(self.estado["pos"], destino) or 0) > 150 else None
             if self.cfg.get("voltar_ao_ultimo_local") and destino and (distancia_m(self.estado["pos"], destino) or 0) > 150:
-                self.teleporte = (destino, agora + 12)     # espera o mapa carregar um pouco
+                self.teleporte = (destino, agora + 20)     # espera o mapa carregar um pouco
                 self.aviso_teleporte = "Voltando ao último local em instantes…"
         self.estava_em = nivel
         if self.teleporte:
@@ -2258,7 +2258,29 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 self.teleporte = None
                 self.aviso_teleporte = None
                 self.pausa_pos_ate = agora + 45
+                # 04/12 (usuário reabriu o jogo e nasceu na base): o pedido pode cair enquanto o jogo ainda abre (o mod
+                # descarta o cmd.txt antigo ao iniciar). Confere e repete até 4 vezes, se você ainda não saiu andando.
+                p0 = self.estado.get("pos") or {}
+                self._volta = {"destino": destino, "enviado": agora, "n": 1, "de": (p0.get("x"), p0.get("y")), "nivel": nivel}
             return
+        vt = getattr(self, "_volta", None)
+        if vt and nivel:
+            p = self.estado.get("pos") or {}
+            if p.get("x") is not None:
+                perto = (distancia_m(p, vt["destino"]) or 0) <= 150
+                andou = vt["de"][0] is not None and math.hypot(p["x"] - vt["de"][0], p["y"] - vt["de"][1]) / 100 > 60
+                if perto or andou or vt["n"] >= 4 or vt.get("nivel") != nivel:
+                    self._volta = None
+                elif agora - vt["enviado"] > 25:
+                    d = vt["destino"]
+                    self.enviar_comando([f"teleport {d['x']:.0f} {d['y']:.0f} {d['z']:.0f}"])
+                    self.vigiar_queda(d["x"], d["y"], d["z"])
+                    vt["enviado"], vt["n"] = agora, vt["n"] + 1
+                    self.pausa_pos_ate = agora + 45
+                    print("voltar ao último local: repetindo o pedido", vt["n"])
+                    return
+        elif vt and not nivel:
+            pass                 # jogo fechado/carregando: espera
         # depois de uma viagem: se o chão ainda não tinha carregado e o caçador está caindo, manda de novo para o ponto
         v = getattr(self, "_vigia", None)
         if v and nivel:

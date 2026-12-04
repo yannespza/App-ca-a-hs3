@@ -245,6 +245,23 @@ try:
     k.evento_autoandar({"estado": "fim", "motivo": "travou", "rota": "y", "x": 382032, "y": -207183})
     confere(k.dados["bloqueios"]["Colorado_BlockOut"][-1][:2] == [382032, -207183], "travou: o lugar fica guardado como bloqueio")
     confere(k._extra_terreno()(382032, -207183) >= 300, "bloqueio pesa na rota a pé")
+    # --- voltar ao último local (04/12: o pedido caiu enquanto o jogo abria; agora confere e repete)
+    k.cfg["voltar_ao_ultimo_local"] = True
+    longe = {"x": -111123.0, "y": -346002.0, "z": -19032.0}
+    k.dados["ultima_pos"]["Colorado_BlockOut"] = dict(longe, ts=time.time(), chao=True, solo=True)
+    k.estava_em, k.teleporte, k._volta = None, None, None
+    k.estado["pos"] = {"x": -221791.0, "y": -231501.0, "z": -33194.0}
+    k.cuidar_posicao()
+    k.teleporte = (k.teleporte[0], 0)
+    enviados.clear()
+    k.cuidar_posicao()
+    k._volta["enviado"] -= 30
+    k.cuidar_posicao()
+    confere(len([l for l in enviados if l.startswith("teleport")]) == 2, "voltar ao último local: repete o pedido se não chegou")
+    k.estado["pos"] = dict(longe)
+    k._volta["enviado"] -= 30
+    k.cuidar_posicao()
+    confere(k._volta is None, "chegou: para de pedir")
     # --- patrulha: ponto de observação numa estrada
     cand = k._ponto_estrada((470000.0, -110000.0), (479708.0, -109387.0))
     confere(cand is not None and 250 <= math.hypot(cand[0] - 470000, cand[1] + 110000) / 100 <= 650,
