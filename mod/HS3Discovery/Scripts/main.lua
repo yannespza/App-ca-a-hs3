@@ -572,7 +572,7 @@ local function readKill(info)
     return t
 end
 
-teclaF9, teclaF8, teclaF7 = false, false, false
+teclaF9, teclaF8, teclaF7, teclaF6 = false, false, false, false
 -- F9 sem interface (02/12, ideia 61): esconde o HUD do jogo (e os cards do app, que moram nele) na hora da foto.
 -- Volta quando o app avisa que tirou (comando hud_volta) ou em 4 s.
 local hudFoto = nil
@@ -598,6 +598,12 @@ local function emitirTeclas()
     if hudFoto and os.time() >= hudFoto.ate then hudVolta() end
     if teclaF8 then teclaF8 = false; emit("tecla", { tecla = "carro" }) end
     if teclaF7 then teclaF7 = false; emit("tecla", { tecla = "marca" }) end
+    if teclaF6 then              -- 04/12: andar sozinho pela rota do GPS do app (F6 de novo para)
+        teclaF6 = false
+        local A = _G.HS3_AUTO
+        if A and A.handle and _G.HS3_AUTO_MOD then _G.HS3_AUTO_MOD.parar("f6")
+        else emit("tecla", { tecla = "andar" }) end
+    end
 end
 
 -- F9: print rápido para a Sala de troféus (o app do PC tira o print). Só grava um evento.
@@ -606,6 +612,7 @@ pcall(function()
     RegisterKeyBind(Key.F9, function() teclaF9 = true end)
     RegisterKeyBind(Key.F8, function() teclaF8 = true end)   -- trazer o carro para perto
     RegisterKeyBind(Key.F7, function() teclaF7 = true end)   -- marcar este lugar no app
+    RegisterKeyBind(Key.F6, function() teclaF6 = true end)   -- andar sozinho pela rota do app
 end)
 
 pcall(function()
@@ -1521,6 +1528,15 @@ local function lerComandos()
                             log("carro trazido: " .. (ok and "OK" or tostring(e)))
                         end
                     end
+                elseif cmd == "autoandar" then
+                    -- autoandar iniciar (lê rota_auto.txt) | autoandar parar <motivo>
+                    local A = modulo("autoandar.lua")
+                    _G.HS3_AUTO_MOD = A
+                    if not A then log("autoandar.lua não carregou")
+                    elseif arg == "iniciar" then
+                        local _, _, curto = currentLevel()
+                        A.iniciar({ DIR = DIR, nivel = curto })
+                    else A.parar(ref ~= "" and ref or "app") end
                 elseif cmd == "hud_volta" then
                     hudVolta()
                 elseif cmd == "cao" then

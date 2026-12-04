@@ -1,0 +1,213 @@
+"""Testes do andar automático e do modo rota (bridge/autoandar.py). Roda no CI junto com os da tocaia.
+python tools/teste_autoandar.py"""
+import json
+import os
+import sys
+import tempfile
+import time
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(AQUI, "..", "bridge"))
+
+import autoandar  # noqa: E402
+
+falhas = 0
+
+
+def confere(cond, nome):
+    global falhas
+    print(("ok   " if cond else "FALHA ") + nome)
+    if not cond:
+        falhas += 1
+
+
+class Cache:
+    def json(self, path, padrao):
+        try:
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return padrao
+
+
+class Falso(autoandar.AutoAndar):
+    """Só o que o AutoAndar usa da Companion."""
+    def __init__(self, pasta):
+        self.pasta = pasta
+        self.dados = {"abates": []}
+        self.cfg = {}
+        self.cache = Cache()
+        self.estado = {"mapa": "Colorado_BlockOut", "pos": {"x": 466129.0, "y": -29151.0, "z": -54563.0}}
+        self.comandos = []
+        self.salvar_pendente = False
+        self.desenhados = []
+
+    def nivel(self):
+        return self.estado.get("mapa")
+
+    def em_reserva(self):
+        return True
+
+    def conectado(self):
+        return True
+
+    def caminho(self, nome):
+        return os.path.join(self.pasta, nome)
+
+    def enviar_comando(self, linhas):
+        self.comandos += linhas
+        return True
+
+    def escrever_emboscada_jogo(self, forcar=False):
+        pass
+
+    def desenhar_abate(self, a, b, s):
+        self.desenhados.append(s)
+
+
+pasta = tempfile.mkdtemp()
+with open(os.path.join(pasta, "mapa_Colorado_BlockOut.json"), "w") as f:
+    json.dump({"tamanho_mundo": 1224200.0}, f)
+c = Falso(pasta)
+
+# --- trecho longo vai pela estrada; trecho curto vai direto a pé
+t = autoandar.trecho("Colorado_BlockOut", 1224200.0, (466129, -29151), (400495, -431741))
+confere(bool(t.get("estrada")) and t["m"] > 4000, "trecho longo usa a estrada (%s m)" % t.get("m"))
+t2 = autoandar.trecho("Colorado_BlockOut", 1224200.0, (466129, -29151), (468129, -29151))
+confere(bool(t2.get("a_pe")) and t2["m"] == 20, "parada a 20 m vai direto a pé")
+pts = autoandar.juntar_trechos([t, t2])
+confere(len(pts) > 100 and all(isinstance(p, tuple) for p in pts), "juntar_trechos monta a lista única (%d pontos)" % len(pts))
+confere(all(autoandar._d(pts[i], pts[i + 1]) > 50 for i in range(len(pts) - 1)), "sem pontos repetidos seguidos")
+
+# --- modo rota: pino do jogo vira parada, sem repetir; app acrescenta; limite e ordem
+confere(c.acao_rota({"acao": "add", "x": 1, "y": 1})["ok"] is False, "sem modo rota não acrescenta parada")
+c.estado["pino_jogo"] = {"x": 470000.0, "y": -30000.0, "z": 0}
+r = c.acao_rota({"acao": "modo", "ligar": True})
+confere(r["ok"] and len(c.paradas()) == 1, "ligar o modo rota com pino já marcado: vira a parada 1")
+c.vigiar_paradas()
+confere(len(c.paradas()) == 1, "o mesmo pino não entra duas vezes")
+c.estado["pino_jogo"] = {"x": 480000.0, "y": -40000.0, "z": 0}
+c.vigiar_paradas()
+confere(len(c.paradas()) == 2 and c.paradas()[1]["origem"] == "jogo", "pino novo no jogo vira a parada 2")
+r = c.acao_rota({"acao": "add", "x": 490000, "y": -50000})
+confere(r["ok"] and r["n"] == 3, "parada pelo mapa do app vira a 3")
+confere(c.acao_rota({"acao": "add", "x": 490100, "y": -50000})["ok"] is False, "parada a 1 m de outra é recusada")
+p3 = c.paradas()[2]["id"]
+c.acao_rota({"acao": "subir", "id": p3})
+confere([p["n"] for p in c.paradas()] == [1, 2, 3] and c.paradas()[1]["id"] == p3, "subir troca a ordem e renumera")
+for i in range(10):
+    c.acao_rota({"acao": "add", "x": 300000 + i * 10000, "y": 0})
+confere(len(c.paradas()) == autoandar.MAX_PARADAS, "no máximo 9 paradas")
+c.acao_rota({"acao": "limpar"})
+confere(c.paradas() == [], "limpar tira todas")
+
+# --- andar automático: grava rota_auto.txt e manda o comando
+c.acao_rota({"acao": "add", "x": 470000, "y": -30000})
+c.acao_rota({"acao": "add", "x": 480000, "y": -40000})
+r = c.iniciar_autoandar()
+confere(r["ok"] and c.comandos[-1] == "autoandar iniciar", "começar manda 'autoandar iniciar'")
+with open(os.path.join(pasta, "rota_auto.txt"), encoding="utf-8") as f:
+    linhas = f.read().splitlines()
+confere(linhas[0].startswith("#rota ") and linhas[0].endswith(" Colorado_BlockOut") and len(linhas) > 3, "rota_auto.txt com cabeçalho e pontos")
+tr = c.tempo_rota()
+confere(tr and tr["m"] > 0 and tr["andando_s"] > tr["correndo_s"] > 0 and tr["paradas"] == 2, "tempo andando e correndo pela rota (%s)" % tr)
+x, y = map(float, linhas[-1].split("\t"))
+confere(abs(x - 480000) < 1 and abs(y + 40000) < 1, "o último ponto é a última parada")
+
+# --- bicho médio/grande perto para; pequeno não; quem estava perto no começo é ignorado
+c.autoandar["ativo"] = True
+with open(os.path.join(pasta, "animais.json"), "w") as f:
+    json.dump({"animais": [{"id": 1, "especie": "Animals.Types.Rabbit.Cottontail", "x": 466200.0, "y": -29151.0},
+                           {"id": 2, "especie": "Animals.Types.Deer.MountainMule", "x": 480129.0, "y": -29151.0}]}, f)
+c.cuidar_autoandar()
+confere(not any("parar" in l for l in c.comandos), "coelho perto e veado a 140 m: não para")
+with open(os.path.join(pasta, "animais.json"), "w") as f:
+    json.dump({"animais": [{"id": 1, "especie": "Animals.Types.Rabbit.Cottontail", "x": 466200.0, "y": -29151.0},
+                           {"id": 3, "especie": "Animals.Types.Elk.Rocky", "x": 470000.0, "y": -29151.0}]}, f)
+c.autoandar["animais_em"] = 0
+c.cuidar_autoandar()
+confere(c.comandos[-1] == "autoandar parar animal", "uapiti novo a 39 m para o andar")
+c.evento_autoandar({"tipo": "autoandar", "estado": "fim", "motivo": "animal", "rota": c.autoandar["rota"], "andou_m": 300})
+confere(c.autoandar is None and c.desenhados and c.desenhados[-1]["titulo"] == "Bicho por perto", "fim por bicho: card no jogo")
+
+# --- parada alcançada sai da lista; chegou limpa
+c.iniciar_autoandar()
+c.autoandar["ativo"] = True
+c.estado["pos"] = {"x": 470500.0, "y": -30000.0, "z": 0}
+c.autoandar["animais_em"] = time.time()
+c.cuidar_autoandar()
+confere(len(c.paradas()) == 1, "passou pela parada 1: ela sai da lista")
+c.evento_autoandar({"estado": "fim", "motivo": "chegou", "rota": c.autoandar["rota"], "andou_m": 1500})
+confere(c.paradas() == [] and c.desenhados[-1]["titulo"] == "Chegou", "chegou: paradas limpas e card")
+c.evento_autoandar({"estado": "fim", "motivo": "voce", "andou_m": 10})
+confere("você assumiu" in c.aviso_tecla["texto"], "S/W: só aviso de texto")
+
+# --- sem destino
+c.acao_rota({"acao": "modo", "ligar": False})
+c.estado.pop("pino_jogo", None)
+confere(c.iniciar_autoandar()["ok"] is False, "sem pino nem paradas: não começa")
+
+# --- com o app de verdade (Companion), numa pasta temporária: tecla F6, eventos do mod, mapa do jogo e /api
+import shutil  # noqa: E402
+RAIZ = os.path.dirname(AQUI)
+tmp = tempfile.mkdtemp(prefix="teste_autoandar_")
+app = os.path.join(tmp, "app")
+shutil.copytree(os.path.join(RAIZ, "bridge"), app, ignore=shutil.ignore_patterns("__pycache__", "voz", "*.json"))
+for nome in os.listdir(os.path.join(RAIZ, "bridge")):
+    if nome.endswith(".json") and nome not in ("config.json", "dados_hs3.json", "censo_hs3.json"):
+        shutil.copy2(os.path.join(RAIZ, "bridge", nome), os.path.join(app, nome))
+mod = os.path.join(tmp, "mod")
+os.makedirs(mod)
+with open(os.path.join(app, "config.json"), "w", encoding="utf-8") as f:
+    json.dump({"pasta_mod": mod, "abrir_navegador": False}, f)
+with open(os.path.join(mod, "mapa_Colorado_BlockOut.json"), "w", encoding="utf-8") as f:
+    json.dump({"nivel": "Colorado_BlockOut", "pixels": 8192, "tamanho_mundo": 1224200.0}, f)
+with open(os.path.join(mod, "state.json"), "w", encoding="utf-8") as f:
+    json.dump({"ok": True, "mapa": "Colorado_BlockOut", "mapa_caminho": "/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut",
+               "pos": {"x": 466129.0, "y": -29151.0, "z": -54563.0}, "yaw": 0, "hora": 10.0, "slot": "SAVESLOT_9",
+               "pino_jogo": {"x": 400495.0, "y": -431741.0, "z": -55126.0}}, f)
+sys.path.insert(0, app)
+os.chdir(app)
+try:
+    import companion  # noqa: E402
+    k = companion.Companion()
+    k.avisar = lambda *a, **kw: None
+    enviados = []
+    k.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    k.ler_estado()
+    snap = k.snapshot()
+    t = (snap.get("rota_auto") or {}).get("tempo")
+    confere(t and t["m"] > 4000 and t["andando_s"] > t["correndo_s"], "snapshot traz o tempo até o pino pela rota (%s)" % t)
+    with open(os.path.join(mod, "events.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"tipo": "tecla", "tecla": "andar", "seq": 1, "ts": time.time()}) + "\n")
+    k.ciclo()
+    confere("autoandar iniciar" in enviados and os.path.exists(os.path.join(mod, "rota_auto.txt")), "F6 no jogo começa o andar automático")
+    rid = k.autoandar["rota"]
+    with open(os.path.join(mod, "events.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"tipo": "autoandar", "estado": "inicio", "rota": rid, "seq": 2, "ts": time.time()}) + "\n")
+    k.ciclo()
+    confere(k.snapshot()["rota_auto"]["andando"] is True, "evento de início: app mostra andando")
+    with open(os.path.join(mod, "events.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"tipo": "autoandar", "estado": "fim", "motivo": "travou", "rota": rid, "andou_m": 80, "falta_m": 4000,
+                            "seq": 3, "ts": time.time()}) + "\n")
+    k.ciclo()
+    confere(k.autoandar is None and "travou" in k.aviso_tecla["texto"], "evento de fim (travou): aviso e card")
+    k.acao_rota({"acao": "modo", "ligar": True})
+    k.acao_rota({"acao": "add", "x": 470000, "y": -30000})
+    k.escrever_emboscada_jogo(forcar=True)
+    with open(os.path.join(mod, "emboscada_jogo.txt"), encoding="utf-8") as f:
+        emb = f.read()
+    confere("\tparada1" in emb and "\tparada2" in emb and "Rota: parada 2" in emb, "paradas numeradas no mapa do jogo")
+    r = k.rota_pino()
+    confere(r.get("ok") and len(r.get("trechos") or []) == 2, "/api/rota com paradas devolve os trechos")
+except Exception:
+    import traceback
+    traceback.print_exc()
+    confere(False, "app de verdade sem erro")
+finally:
+    os.chdir(RAIZ)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+print()
+print("FALHAS:", falhas)
+sys.exit(1 if falhas else 0)

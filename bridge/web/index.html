@@ -88,6 +88,9 @@
         <button class="btn-mapa" id="btn-tempo" onclick="abrirTempo()" style="display:none" title="Passar o tempo, como dormir na cama do acampamento">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="btn-tempo-hora">Passar tempo</span></button>
         <button class="btn-mapa" id="btn-tirar-pino" onclick="tirarPino()" style="display:none">Tirar pino</button>
+        <button class="btn-mapa" id="btn-rota" onclick="alternarModoRota()" style="display:none" title="Modo rota: cada pino que você marcar no jogo e cada parada que puser aqui no mapa entram na rota (até 9). Depois é só apertar F6 no jogo ou Andar sozinho.">🧭 Rota <small id="rota-n"></small></button>
+        <button class="btn-mapa" id="btn-rota-limpar" onclick="rotaAcao('limpar')" style="display:none" title="Tira todas as paradas da rota">Limpar paradas</button>
+        <button class="btn-mapa" id="btn-andar" onclick="andarSozinho()" style="display:none" title="O personagem segue sozinho a rota do GPS até o pino (ou pelas paradas). No jogo: F6 começa e para; Shift corre; S para.">🚶 Andar sozinho</button>
         <label class="btn-mapa alterna" title="Ao entrar na reserva, volta para onde você estava quando saiu"><input type="checkbox" id="f-voltar"><span>Voltar ao último local ao entrar</span></label><span class="ajuda-mapa" data-ajuda="voltar"></span>
       </div>
       </div>

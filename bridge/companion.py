@@ -55,6 +55,7 @@ import compat
 from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
+from autoandar import AutoAndar
 
 
 # ------------------------------------------------------------------ caminhos
@@ -506,7 +507,7 @@ def morte_natural(ab):
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar):
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = threading.Lock()
@@ -1398,6 +1399,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo):
                                                                 "Teleporte": "não saiu do lugar, trouxe para o seu lado"}.get(ev.get("comando"), ev.get("comando"))
             self.aviso_tecla = {"ts": time.time(), "texto": f"Cão: {nome}" + ("" if ev.get("ok") else f" não foi ({ev.get('erro') or 'o jogo recusou'})")}
             return []
+        elif tipo == "autoandar":
+            self.evento_autoandar(ev)
+            return []
         elif tipo == "tecla":
             pos = (self.estado or {}).get("pos") or {}
             if not pos or not self.em_reserva():
@@ -1422,6 +1426,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo):
                 x, y = pos["x"] + math.cos(yaw) * 1000, pos["y"] + math.sin(yaw) * 1000
                 self.enviar_comando([f"carro {x:.0f} {y:.0f}"])
                 self.aviso_tecla = {"ts": time.time(), "texto": "F8: trazendo o carro para perto de você."}
+            elif ev.get("tecla") == "andar":     # F6 (04/12): anda sozinho pela rota do GPS (pino ou paradas)
+                self.iniciar_autoandar()
             elif ev.get("tecla") == "marca":     # F7: marca este lugar no mapa do app
                 nv = self.nivel()
                 lista = d.setdefault("marcas", {}).setdefault(nv, [])
@@ -1800,7 +1806,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo):
         return {"ok": True}
 
     def rota_pino(self):
-        """GPS: rota de carro da sua posição até o pino, pelas estradas da reserva (bridge/rotas.py)."""
+        """GPS: rota de carro da sua posição até o pino, pelas estradas da reserva (bridge/rotas.py).
+        04/12: com o modo rota ligado e paradas marcadas, a rota passa por todas (trechos, autoandar.py)."""
+        if self.modo_rota() and self.paradas():
+            return self.rota_paradas()
         nivel = self.nivel()
         pos = self.estado.get("pos") or {}
         pj = self.estado.get("pino_jogo")
@@ -3969,6 +3978,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 self.dados["jogador"] = nome.strip()
                 self.salvar_pendente = True
             self._passo("vigiar_pino", self.vigiar_pino)
+            self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
+            self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
             self._passo("separar_por_reserva", self.separar_por_reserva)
             self._passo("ler_animais", self.ler_animais)
             mudou = False
@@ -4293,6 +4304,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "reputacao_mapa_atual": rep, "agentes": agentes, "earl": earl, "contratos_feitos": self.contratos_feitos(),
                 "mapa": self.info_mapa(),
                 "pino_app": self.dados.get("pino_app"),
+                "rota_auto": self.info_autoandar(),
                 "rastreados": rastreados, "ultimo_marcado": getattr(self, "ultimo_marcado", None),
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
@@ -4806,6 +4818,9 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/tempo":
             with APP.lock:
                 return self.responder(200, APP.passar_tempo(corpo.get("horas"), corpo.get("ate")))
+        if p == "/api/rota_auto":
+            with APP.lock:
+                return self.responder(200, APP.acao_rota(corpo))
         if p == "/api/pino/remover":
             with APP.lock:
                 return self.responder(200, APP.remover_pino())

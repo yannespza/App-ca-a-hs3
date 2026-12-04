@@ -305,11 +305,28 @@ async function desenharRota(pino, st) {
   let r;
   try { r = await (await fetch("/api/rota")).json(); } catch (e) { return; }
   if (!r || !r.ok) { if (rotaCamada) { mapa.removeLayer(rotaCamada); rotaCamada = null; rotaChave = ""; } return; }
+  const ll = (p) => toLL({ x: p[0], y: p[1] });
+  if (r.trechos) {          // 04/12: modo rota, passando por todas as paradas
+    const chaveT = JSON.stringify(r.trechos.map((t) => t.a_pe ? [t.a_pe[0], t.a_pe.length] : [t.estrada[0], t.estrada.length, t.ate_estrada[0]]));
+    if (chaveT === rotaChave) return;
+    rotaChave = chaveT;
+    if (rotaCamada) mapa.removeLayer(rotaCamada);
+    const total = r.m_total >= 1000 ? (r.m_total / 1000).toFixed(1).replace(".", ",") + " km" : r.m_total + " m";
+    const camadas = [];
+    for (const t of r.trechos) {
+      if (t.a_pe) { camadas.push(L.polyline(t.a_pe.map(ll), { color: "#38e05a", weight: 3, opacity: 0.9, dashArray: "6 8" }).bindTooltip(`Rota: ${total} no total`, { sticky: true })); continue; }
+      camadas.push(L.polyline(t.estrada.map(ll), { color: "#0b3d14", weight: 9, opacity: 0.75, interactive: false }),
+        L.polyline(t.estrada.map(ll), { color: "#38e05a", weight: 5, opacity: 0.95 }).bindTooltip(`Rota: ${total} no total`, { sticky: true }),
+        L.polyline(t.ate_estrada.map(ll), { color: "#38e05a", weight: 3, opacity: 0.9, dashArray: "6 8", interactive: false }),
+        L.polyline(t.da_estrada.map(ll), { color: "#38e05a", weight: 3, opacity: 0.9, dashArray: "6 8", interactive: false }));
+    }
+    rotaCamada = L.layerGroup(camadas).addTo(mapa);
+    return;
+  }
   const chave = JSON.stringify([r.estrada[0], r.estrada[r.estrada.length - 1], r.estrada.length, r.ate_estrada[0]]);
   if (chave === rotaChave) return;
   rotaChave = chave;
   if (rotaCamada) mapa.removeLayer(rotaCamada);
-  const ll = (p) => toLL({ x: p[0], y: p[1] });
   const linha = r.estrada.map(ll);
   const km = r.km_estrada >= 1 ? r.km_estrada.toFixed(1).replace(".", ",") + " km" : Math.round(r.km_estrada * 1000) + " m";
   rotaCamada = L.layerGroup([
@@ -355,7 +372,8 @@ function perguntarPino(ll, rotulo, destino) {
   pinoPendente = { ll, rotulo };
   destinoIr = destino || null;
   const html = `<div class="pp-caixa" style="text-align:center"><b>${esc(rotulo || "Novo pino")}</b><br>
-    <button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 Colocar pino aqui</button>
+    ${rotaInfo.modo_rota ? `<button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="addParada(event)">➕ Parada ${rotaInfo.paradas.length + 1} aqui</button>`
+      : `<button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 Colocar pino aqui</button>`}
     ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
     ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
     ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">🐕 Mandar o cão aqui</button>` : ""}</div>`;
@@ -375,7 +393,60 @@ async function confirmarPino(ev) {
   await post("/api/pino", { x: w.x, y: w.y, rotulo });
   atualizar();
 }
-mapa.on("click", (e) => perguntarPino(e.latlng, "Meu pino"));
+mapa.on("click", (e) => perguntarPino(e.latlng, rotaInfo.modo_rota ? "Nova parada da rota" : "Meu pino"));
+
+// ---- 04/12: modo rota (várias paradas) e andar automático (F6 no jogo)
+let rotaInfo = { modo_rota: false, paradas: [] }, paradasTexto = "";
+const grupoParadas = L.layerGroup().addTo(mapa);
+async function rotaAcao(acao, extra) {
+  const r = await post("/api/rota_auto", Object.assign({ acao }, extra || {})).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  mapa.closePopup();
+  if (!r.ok) await perguntar(r.erro || "Não deu.", "Ok");
+  atualizar();
+  return r;
+}
+async function alternarModoRota() {
+  const ligar = !rotaInfo.modo_rota;
+  const r = await rotaAcao("modo", { ligar });
+  if (r.ok && ligar) moAviso("Modo rota ligado: cada pino que você marcar no jogo e cada clique \"Parada\" aqui no mapa entram na rota. F6 no jogo anda sozinho.", "ok");
+}
+async function addParada(ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  if (!pinoPendente) return;
+  const w = fromLL(pinoPendente.ll); pinoPendente = null;
+  await rotaAcao("add", { x: w.x, y: w.y });
+}
+async function andarSozinho() {
+  if (rotaInfo.andando || rotaInfo.pedido) return rotaAcao("parar");
+  const r = await rotaAcao("andar");
+  if (r.ok) moAviso("Andando sozinho. No jogo: Shift corre, S ou F6 param.", "ok");
+}
+function desenharParadas(d) {
+  rotaInfo = d.rota_auto || { modo_rota: false, paradas: [] };
+  const emReserva = d.em_reserva && d.reserva;
+  const n = rotaInfo.paradas.length;
+  $("btn-rota").style.display = emReserva ? "" : "none";
+  $("btn-rota").classList.toggle("ativo", !!rotaInfo.modo_rota);
+  $("rota-n").textContent = rotaInfo.modo_rota ? `${n}/${rotaInfo.max_paradas || 9}` : "";
+  $("btn-rota-limpar").style.display = emReserva && rotaInfo.modo_rota && n ? "" : "none";
+  const temDestino = (rotaInfo.modo_rota && n) || d.estado?.pino_jogo || d.pino_app;
+  $("btn-andar").style.display = emReserva && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
+  $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
+  $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
+  const lista = rotaInfo.modo_rota ? rotaInfo.paradas : [];
+  const t = JSON.stringify(lista.map((p) => [p.id, p.n, Math.round(p.x), Math.round(p.y)]));
+  if (t === paradasTexto) return;
+  paradasTexto = t;
+  grupoParadas.clearLayers();
+  for (const p of lista) {
+    L.marker(toLL(p), { icon: L.divIcon({ className: "", html: `<div class="mk-parada">${p.n}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 950 })
+      .bindTooltip(`Parada ${p.n}` + (p.origem === "jogo" ? " (pino do jogo)" : ""))
+      .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>Parada ${p.n}</b><br>
+        ${p.n > 1 ? `<button class="btn-papel" style="margin-top:6px" onclick="rotaAcao('subir',{id:'${esc(p.id)}'})" title="Passa por esta parada antes da anterior">⬆ Antes da ${p.n - 1}</button><br>` : ""}
+        <button class="btn-papel" style="margin-top:6px" onclick="rotaAcao('tirar',{id:'${esc(p.id)}'})">Tirar parada</button></div>`)
+      .addTo(grupoParadas);
+  }
+}
 
 // ---- barracas (Loja do Earl): até 15 por reserva, pagas com o dinheiro do jogo, viram ponto de viagem
 const grupoBarracas = L.layerGroup().addTo(mapa);
@@ -616,9 +687,10 @@ function atualizarMarcadores(d) {
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
-    marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}`);
+    marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (!d.rota_auto?.modo_rota && tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
-  desenharRota(pino, st);
+  desenharRota((d.rota_auto?.modo_rota && d.rota_auto.paradas.length) ? d.rota_auto.paradas[0] : pino, st);
+  desenharParadas(d);
   window._rastreados = d.rastreados || [];
   desenharBarracas(d);
   desenharCao(d);
@@ -641,6 +713,15 @@ function atualizarMarcadores(d) {
   mostrarAvistado(d.ultimo_marcado);
 }
 
+// 04/12 (usuário): tempo real até o pino (ou pelas paradas) pela rota do andar automático: andando e correndo
+function minTxt(s) { if (s == null) return "–"; const m = Math.round(s / 60); return m < 1 ? "<1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; }
+function tempoRotaTxt(d) { const t = d.rota_auto?.tempo; return t ? `🚶 ${minTxt(t.andando_s)} · 🏃 ${minTxt(t.correndo_s)}` : ""; }
+function tempoRotaHud(d, pino, st) {
+  const t = d.rota_auto?.tempo;
+  const paradas = d.rota_auto?.modo_rota && d.rota_auto.paradas.length;
+  if (t) return [paradas ? `Rota · ${paradas} parada${paradas === 1 ? "" : "s"}` : "Pino · pela rota", metros(t.m), tempoRotaTxt(d)];
+  return ["Pino", pino && pino.x ? metros(distancia(st.pos, pino)) : "–", pino && pino.x ? "até o pino" : "nenhum pino"];
+}
 function distancia(a, b) { if (!a || !b) return null; return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0)) / 100; }
 
 // ------------------------------------------------------------------ contratos
@@ -890,7 +971,7 @@ async function atualizar() {
   const hud = [
     ["Posição", st.pos ? `${Math.round(st.pos.x / 100)} · ${Math.round(st.pos.y / 100)}` : "–", st.pos ? `altitude ${Math.round(st.pos.z / 100)} m` : ""],
     ["Animais rastreados", fmt((d.rastreados || []).length), prox ? `mais perto: ${esc(prox.especie_nome || prox.grupo_nome)}, ${metros(prox.distancia_m)}` : "marque com o binóculo"],
-    ["Pino", pino && pino.x ? metros(distancia(st.pos, pino)) : "–", pino && pino.x ? "até o pino" : "nenhum pino"],
+    tempoRotaHud(d, pino, st),
   ];
   $("telemetria").innerHTML = d.em_reserva ? hud.map(([k, v, s]) => `<div class="hud-item"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join("") : "";
   const s = d.estatisticas;

@@ -57,6 +57,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_tocaia.py
 
+      - name: Testes do andar automático e do modo rota
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_autoandar.py
+
       - name: Gravar versão
         shell: pwsh
         run: Set-Content -Path bridge/versao.txt -Value "0.1.${{ github.run_number }}" -NoNewline

@@ -128,6 +128,7 @@ O que tem em cada aba:
 
 
 TECLAS NO JOGO (o app e o jogo abertos)
+- F6: anda sozinho pela rota do GPS do app até o pino (ou pelas paradas do modo rota). Shift corre; S ou F6 de novo param.
 - F7: marca o lugar onde você está no mapa do app.
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
 - F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).

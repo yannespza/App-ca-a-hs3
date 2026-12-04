@@ -111,6 +111,11 @@ class CardsJogo:
                                            round(z / 1000) * 1000, "Rota da tocaia", "rota"))
                         mi += 1
                     acum += L
+        # 04/12: paradas do modo rota (andar automático), numeradas (ícones emb_parada1..9.png)
+        if self.em_reserva() and self.modo_rota():
+            zp = round(((pos or {}).get("z") or 0) / 1000) * 1000 if isinstance(pos, dict) else 0
+            for p in self.paradas():
+                linhas.append((f"par{p['n']}", p["x"], p["y"], p.get("z") or zp, f"Rota: parada {p['n']}", f"parada{p['n']}"))
         corpo = "".join(f"{i}\t{x:.1f}\t{y:.1f}\t{zz:.1f}\t{' '.join(str(nm).split())}\t{t}\n" for i, x, y, zz, nm, t in linhas)
         versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
         texto = f"#versao {versao} {nivel}\n{corpo}"

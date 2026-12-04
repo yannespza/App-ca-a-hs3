@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-04a",
+  "titulo": "Andar sozinho (F6) e rota com várias paradas",
+  "itens": [
+   "F6 no jogo: o personagem anda sozinho pela rota do GPS do app até o pino, usando o andar automático do próprio jogo (o mesmo da tecla Z). Vai a pé até a estrada, segue a estrada e sai dela a pé até o destino.",
+   "Desvia sozinho de árvores e pedras no caminho; se travar de vez, para e mostra um card no jogo.",
+   "Shift corre sem perder o comando (Shift de novo volta a andar). S, W ou F6 de novo param. Também para se aparecer um bicho médio ou grande a 120 m, com um card no jogo.",
+   "Novo botão 🧭 Rota no mapa: com ele ligado, cada pino que você marcar no jogo e cada \"Parada aqui\" no mapa do app entram na rota (até 9, numeradas nos dois mapas). A parada pela qual você passou sai da lista. Clique numa parada para tirar ou passar antes da anterior.",
+   "Botão 🚶 Andar sozinho no mapa do app (PC e celular) faz o mesmo que o F6.",
+   "No quadro do pino: a distância pela rota e o tempo real até lá andando 🚶 e correndo 🏃 (com paradas, o total da rota).",
+   "Precisa fechar e abrir o jogo depois de atualizar (a tecla F6 é registrada quando o jogo abre). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-03l",
   "titulo": "Tocaia: tempo do bicho ao vivo",
   "itens": [
