@@ -421,7 +421,8 @@ async function marcarPassagem(ev) {
   const r = await rotaAcao("passagem", { x: w.x, y: w.y });
   if (r.ok) moAviso("Passagem marcada: as rotas passam a atravessar o rio por aqui. (O app também aprende sozinho por onde você atravessa.)", "ok");
 }
-let marcPatrulha = null;
+let marcPatrulha = null, circPatrulha = null;
+const RAIO_LEITURA_M = 750;
 async function addParada(ev, ligar) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   if (!pinoPendente) return;
@@ -457,6 +458,14 @@ function desenharParadas(d) {
   $("btn-andar").style.display = emReserva && !pat.ativa && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
   $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
+  // 04/12 (usuário): na patrulha, círculo da área que está sendo mapeada em volta do caçador (o jogo mostra os bichos
+  // até ~750 m; é dessa área que o app aprende os bandos)
+  const eu = d.estado?.pos;
+  if (pat.ativa && eu) {
+    const c = toLL(eu), borda = toLL({ x: eu.x + RAIO_LEITURA_M * 100, y: eu.y });
+    if (!circPatrulha) circPatrulha = L.circle(c, { radius: Math.abs(borda[1] - c[1]), color: "#38e05a", weight: 2, dashArray: "8 6", fillColor: "#38e05a", fillOpacity: 0.07, interactive: false }).addTo(mapa);
+    else circPatrulha.setLatLng(c).setRadius(Math.abs(borda[1] - c[1]));
+  } else if (circPatrulha) { mapa.removeLayer(circPatrulha); circPatrulha = null; }
   // alvo da patrulha (ponto de observação)
   const pp = pat.ativa && pat.ponto;
   if (pp) {

@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-04k",
+  "titulo": "Patrulha: área que está sendo mapeada",
+  "itens": [
+   "Durante a patrulha, o mapa do app mostra um círculo verde tracejado em volta de você: é a área de ~750 m onde o jogo mostra os bichos e de onde o app está aprendendo os bandos. Ele anda junto com você.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04j",
   "titulo": "Voltar ao último local ao reabrir o jogo",
   "itens": [
