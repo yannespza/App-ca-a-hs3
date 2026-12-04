@@ -1,0 +1,72 @@
+/* Visual: mapa — só vale com body.v-mapa (troca em Ajustes > Visual do app) */
+/* mapa em tela cheia: tudo flutua por cima dele (cores do rancho) */
+.v-mapa .app { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); position: relative; }
+.v-mapa .palco { grid-column: 1; grid-row: 1; padding: 0; gap: 0; grid-template-columns: minmax(0,1fr); }
+.v-mapa .mapa-papel { border: 0; outline: 0; border-radius: 0; }
+.v-mapa .topo { grid-column: 1 / -1 !important; grid-row: 1 / -1 !important; position: absolute; z-index: 900; top: 14px; left: 14px; right: 14px; background: transparent; border: 0; padding: 0; pointer-events: none; align-items: flex-start; }
+.v-mapa .topo > * { pointer-events: auto; }
+.v-mapa .marca-app { background: rgba(58,35,22,.94); border-radius: 12px; padding: 10px 16px; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.v-mapa .marca-app h1 { font-size: 22px !important; }
+.v-mapa .numeros { gap: 8px; }
+.v-mapa .num { background: rgba(58,35,22,.94) !important; border: 0 !important; border-radius: 12px !important; box-shadow: 0 4px 14px rgba(0,0,0,.3) !important; padding: 8px 16px !important; }
+.v-mapa .topo .btn { border-radius: 12px !important; height: 52px; }
+/* doca flutuante embaixo */
+.v-mapa .trilho { grid-column: 1 / -1 !important; grid-row: 1 / -1 !important; align-self: end; position: absolute; z-index: 900; left: 50%; transform: translateX(-50%); bottom: 18px; top: auto; flex-direction: row; gap: 4px; padding: 6px;
+  background: rgba(58,35,22,.95); border: 0; border-radius: 18px; box-shadow: 0 6px 20px rgba(0,0,0,.35); height: auto; }
+.v-mapa .marca, .v-mapa .trilho-rodape { display: none; }
+.v-mapa .trilho button { flex-direction: row; gap: 8px; padding: 9px 16px; margin: 0; background: transparent !important; border: 0 !important; box-shadow: none !important;
+  color: var(--papel) !important; border-radius: 13px; font-size: 13px !important; }
+.v-mapa .trilho button svg { stroke: var(--papel); width: 22px; height: 22px; }
+.v-mapa .trilho button.ativo { background: var(--papel) !important; color: var(--tinta) !important; }
+.v-mapa .trilho button.ativo svg { stroke: var(--tinta); }
+.v-mapa .trilho button.trilho-config { margin-top: 0 !important; }
+.v-mapa .trilho button.trilho-config span { display: none; }
+/* Earl: cartão flutuante à direita */
+.v-mapa .lado { position: absolute; z-index: 850; top: 114px; right: 14px; bottom: 90px; width: 370px; box-shadow: 0 8px 24px rgba(0,0,0,.3); border-radius: 14px; border-width: 2px; }
+.v-mapa .barra-mapa { top: 118px; right: 400px; }
+.v-mapa .hud-tele { bottom: 96px; }
+.v-mapa .dica-mapa { display: none; }
+.v-mapa .leaflet-bottom.leaflet-right { right: 396px; bottom: 80px; }
+.v-mapa .painel-papel { padding-top: 96px; padding-bottom: 100px; }
+@media (max-width: 820px) {
+  .v-mapa .app { grid-template-rows: minmax(0,1fr) !important; }
+  .v-mapa .palco { grid-row: 1 !important; padding: 0 !important; }
+  .v-mapa .mapa-papel { border: 0 !important; border-radius: 0 !important; }
+  .v-mapa .topo { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; flex-wrap: nowrap; }
+  .v-mapa .marca-app { padding: 6px 10px; border-radius: 10px; }
+  .v-mapa .marca-app h1 { font-size: 15px !important; }
+  .v-mapa .num { padding: 4px 10px !important; border-radius: 10px !important; }
+  .v-mapa .topo .btn { height: 42px; }
+  .v-mapa .barra-mapa { top: calc(76px + env(safe-area-inset-top)); right: 8px; }
+  .v-mapa .trilho { grid-row: 1 / -1 !important; left: 10px; right: 10px; transform: none; bottom: max(14px, env(safe-area-inset-bottom)); padding: 5px; border-radius: 18px; border-top: 0 !important; }
+  .v-mapa .trilho button { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 7px 0 5px !important; font-size: 10px !important; border-radius: 13px; }
+  .v-mapa .trilho button.trilho-config span { display: inline; }
+  .v-mapa .painel-papel { padding-top: 70px; padding-bottom: 100px; }
+  .v-mapa body[data-aba="contratos"] .lado, .v-mapa[data-aba="contratos"] .lado { position: absolute; inset: 70px 8px 90px; width: auto; }
+}
+/* ===== botões e fontes: pílulas modernas ===== */
+body.v-mapa { font-family: "Nunito", system-ui, sans-serif !important; }
+.v-mapa .btn, .v-mapa .btn-papel, .v-mapa .kit-btn, .v-mapa .btn-mapa, .v-mapa .mo-seta, .v-mapa .segmentos button, .v-mapa .camadas span, .v-mapa .loja-secoes button, .v-mapa .filtros button, .v-mapa .ag-i, .v-mapa .leaflet-control-zoom a, .v-mapa .cac-abas button
+{ font: 800 13px "Nunito", system-ui, sans-serif !important; letter-spacing: .2px !important; text-transform: none !important;
+  background: #fbf6ea !important; color: #3a2316 !important; border: 0 !important; border-radius: 999px !important;
+  box-shadow: 0 2px 8px rgba(40,24,12,.22) !important; padding: 7px 14px !important; }
+.v-mapa .btn:not(.sec):not(.fantasma), .v-mapa .btn-papel.verde, .v-mapa .kit-btn:not(.sec), .v-mapa .mo-principal, .v-mapa .segmentos button.ativo, .v-mapa .camadas input:checked + span, .v-mapa .loja-secoes button.ativo, .v-mapa .filtros button.ativo, .v-mapa .cac-abas button.ativo
+{ background: #3a2316 !important; color: #fbf6ea !important; box-shadow: 0 2px 8px rgba(40,24,12,.35) !important; }
+.v-mapa .btn-mapa.ativo { background: #a3441c !important; color: #fff !important; }
+.v-mapa .leaflet-control-zoom { border: 0 !important; box-shadow: 0 2px 8px rgba(40,24,12,.22) !important; border-radius: 14px !important; overflow: hidden; }
+.v-mapa .leaflet-control-zoom a { border-radius: 0 !important; padding: 0 !important; box-shadow: none !important; }
+.v-mapa .camadas, .v-mapa .mapa-botoes { gap: 8px !important; display: flex; flex-wrap: wrap; }
+.v-mapa .trilho button { font: 800 14px "Nunito", system-ui, sans-serif !important; text-transform: none !important; letter-spacing: .2px !important; }
+.v-mapa .marca-app h1, .v-mapa .npc-nome, .v-mapa .of-titulo, .v-mapa .at-titulo, .v-mapa .painel-papel h2, .v-mapa .pag-topo h2, .v-mapa .painel-papel h3, .v-mapa .mo-jan-topo h3 { font-family: "Nunito", sans-serif !important; font-weight: 800 !important; text-transform: none !important; letter-spacing: 0 !important; }
+.v-mapa .local h1#nome-reserva, .v-mapa .num-rot { font-family: "Nunito", sans-serif !important; font-weight: 800 !important; }
+.v-mapa .num b, .v-mapa .hud-item b, .v-mapa .recomp { font-family: "Nunito", sans-serif !important; font-weight: 800 !important; }
+.v-mapa .lado, .v-mapa .hud-item, .v-mapa .oferta, .v-mapa .seg.ativo { border-radius: 18px !important; }
+.v-mapa .lado { border: 0 !important; background: #fbf6ea !important; }
+.v-mapa .oferta { border: 0 !important; background: #fff !important; box-shadow: 0 1px 4px rgba(40,24,12,.15); }
+.v-mapa .seg.ativo { border: 0 !important; background: #f1e9d6 !important; }
+.v-mapa .hud-item { border: 0 !important; box-shadow: 0 2px 10px rgba(40,24,12,.25) !important; }
+.v-mapa .of-dif { font-family: "Nunito", sans-serif !important; font-weight: 800; border-radius: 999px; padding: 1px 10px; }
+.v-mapa .npc-frase { font-family: "Nunito", sans-serif; font-style: italic; font-size: 15px; color: #a3441c; }
+.v-mapa .segmentos button { border-radius: 999px !important; margin: 0 4px 4px 0 !important; }
+.v-mapa .btn-mapa.ativo svg { stroke: #fff !important; }
+@media (max-width: 820px) { .v-mapa .camadas, .v-mapa .mapa-botoes { flex-wrap: nowrap !important; } }

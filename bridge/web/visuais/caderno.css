@@ -1,0 +1,105 @@
+/* Visual: caderno — só vale com body.v-caderno (troca em Ajustes > Visual do app) */
+body.v-caderno {
+  --papel: #f6f3e8; --papel-2: #efe9d6; --papel-3: #e2dac0; --tinta: #23301e; --tinta-2: #4b5a42; --liquen: #5f6b55;
+  --abeto: var(--papel); --casca: var(--papel-2); --casca-2: var(--papel-3); --nevoa: var(--tinta); --linha: rgba(35,48,30,.25);
+  --ferrugem: #b3372a; --ouro: #b3372a; --ambar: #8a5a0a; --musgo: #3f6f2a; --sangue: #b3372a; --agua: #2f6f9a;
+  --maq: "Courier New", "Courier Prime", ui-monospace, monospace;
+  --rel-claro: none; --rel-escuro: none;
+  color: var(--tinta);
+}
+/* papel pautado */
+.v-caderno .app { background: #f6f3e8 repeating-linear-gradient(transparent 0 27px, rgba(47,111,154,.13) 27px 28px); grid-template-columns: minmax(0,1fr) 74px; }
+/* abas como orelhas de fichário na borda direita */
+.v-caderno .trilho { grid-column: 2; grid-row: 1 / 3; background: transparent; border: 0; border-left: 2px solid var(--tinta); padding: 96px 0 14px; gap: 6px; backdrop-filter: none; }
+.v-caderno .marca { display: none; }
+.v-caderno .trilho button { margin: 0 !important; padding: 12px 4px 10px 2px; border: 2px solid var(--tinta) !important; border-left: 0 !important; border-radius: 0 12px 12px 0 !important;
+  box-shadow: 2px 2px 0 rgba(35,48,30,.25) !important; font: 700 11.5px var(--maq) !important; letter-spacing: .3px; text-transform: uppercase; color: var(--tinta) !important; margin-left: -2px !important; }
+.v-caderno .trilho button[data-aba="mapa"] { background: #f3d77a !important; }
+.v-caderno .trilho button[data-aba="armario"] { background: #b9d7a0 !important; }
+.v-caderno .trilho button[data-aba="enciclopedia"] { background: #a9cbe4 !important; }
+.v-caderno .trilho button[data-aba="contratos"] { background: #f2b9a6 !important; }
+.v-caderno .trilho button[data-aba="cacadas"] { background: #f0c08a !important; }
+.v-caderno .trilho button.trilho-config { background: var(--papel-2) !important; margin-top: auto !important; }
+.v-caderno .trilho button svg { stroke: var(--tinta); stroke-width: 1.8; }
+.v-caderno .trilho button.ativo { transform: translateX(-2px); width: calc(100% + 8px); box-shadow: 4px 3px 0 var(--tinta) !important; }
+.v-caderno .trilho button.ativo::before { display: none; }
+.v-caderno .trilho-rodape { display: none; }
+.v-caderno .topo { grid-column: 1; background: transparent; color: var(--tinta); border-bottom: 3px double var(--tinta); padding: 14px 24px 10px; margin: 0 6px 0 22px; }
+.v-caderno .marca-app h1 { font: 700 24px/1 var(--maq); color: var(--tinta); letter-spacing: -.5px; }
+.v-caderno .local h1#nome-reserva { font: 700 13px var(--maq); color: var(--ferrugem); letter-spacing: 3px; opacity: 1; border: 2px solid var(--ferrugem); display: inline-block; padding: 1px 8px; transform: rotate(-2deg); width: max-content; }
+.v-caderno .conexao { color: var(--liquen); font-family: var(--maq); font-size: 12px; }
+.v-caderno .num { background: transparent !important; border: 0 !important; border-left: 2px solid var(--tinta) !important; border-radius: 0; padding: 2px 14px; }
+.v-caderno .num-rot { font: 700 11px var(--maq); color: var(--liquen); letter-spacing: 1px; }
+.v-caderno .num b { font: 700 22px var(--maq); color: var(--tinta); letter-spacing: -1px; }
+.v-caderno .num:first-child b { color: var(--musgo); }
+.v-caderno .num-sub { color: var(--liquen); font-family: var(--maq); }
+.v-caderno .trilha { background: rgba(35,48,30,.15); } .v-caderno .trilha i { background: var(--tinta); }
+.v-caderno .palco { grid-column: 1; padding: 14px 10px 18px 22px; }
+.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .mo-seta, .v-caderno .segmentos button, .v-caderno .camadas span,
+.v-caderno .loja-secoes button, .v-caderno .filtros button, .v-caderno .ag-i, .v-caderno .leaflet-control-zoom a, .v-caderno .cac-abas button {
+  font-family: var(--maq) !important; font-weight: 700; letter-spacing: 0 !important; background: var(--papel) !important; color: var(--tinta) !important;
+  border: 1.5px solid var(--tinta) !important; border-radius: 3px !important; box-shadow: 2px 2px 0 var(--tinta) !important; }
+.v-caderno .btn:not(.sec):not(.fantasma), .v-caderno .btn-papel.verde, .v-caderno .kit-btn:not(.sec), .v-caderno .mo-principal, .v-caderno .topo .btn {
+  background: var(--papel) !important; color: var(--ferrugem) !important; border: 2px solid var(--ferrugem) !important; box-shadow: none !important; }
+.v-caderno .segmentos button.ativo, .v-caderno .camadas input:checked + span, .v-caderno .loja-secoes button.ativo, .v-caderno .filtros button.ativo, .v-caderno .cac-abas button.ativo {
+  background: var(--tinta) !important; color: var(--papel) !important; }
+.v-caderno .mapa-papel { border: 0; outline: 0; border-radius: 2px; box-shadow: 0 0 0 1.5px var(--tinta), 6px 7px 0 rgba(35,48,30,.18); overflow: visible; }
+.v-caderno .mapa-papel #mapa { border-radius: 2px; }
+.v-caderno .mapa-papel::before, .v-caderno .mapa-papel::after { content: ""; position: absolute; z-index: 800; width: 110px; height: 26px; background: rgba(240,225,170,.75); border: 1px solid rgba(160,140,90,.35); pointer-events: none; }
+.v-caderno .mapa-papel::before { top: -12px; left: -28px; transform: rotate(-32deg); }
+.v-caderno .mapa-papel::after { bottom: -12px; right: -28px; transform: rotate(-32deg); }
+.v-caderno .mapa-img { filter: saturate(.75) contrast(1.02); }
+.v-caderno .lado { background: var(--papel); border: 1.5px solid var(--tinta); border-radius: 2px; box-shadow: 6px 7px 0 rgba(35,48,30,.18); }
+.v-caderno .npc-nome { font: 700 22px var(--maq); } .v-caderno .npc-funcao { font-family: var(--maq); }
+.v-caderno .npc-frase { font-family: var(--script); color: #2f5f8a; font-size: 20px; }
+.v-caderno .earl img { border: 2px solid var(--tinta); border-radius: 2px; transform: rotate(-3deg); background: #fff; padding: 3px; }
+.v-caderno .seg.ativo { background: var(--papel); border: 1.5px solid var(--tinta); border-radius: 0 3px 3px 3px; }
+.v-caderno .oferta, .v-caderno .ativa { background: #fffdf5; border: 1.5px dashed var(--tinta); border-radius: 2px; }
+.v-caderno .of-titulo, .v-caderno .at-titulo { font-family: var(--maq) !important; font-weight: 700; }
+.v-caderno .of-dif { font-family: var(--maq) !important; border: 2px solid currentColor; background: transparent !important; color: var(--ferrugem) !important; transform: rotate(-3deg); display: inline-block; padding: 0 6px; }
+.v-caderno .recomp { font-family: var(--maq); color: var(--musgo); }
+.v-caderno .hud-item, .v-caderno .mapa-aviso, .v-caderno .leaflet-tooltip, .v-caderno .leaflet-popup-content-wrapper, .v-caderno .mo-toast {
+  background: #fffdf5 !important; color: var(--tinta) !important; border: 1.5px solid var(--tinta) !important; border-radius: 2px !important; box-shadow: 3px 3px 0 var(--tinta) !important; }
+.v-caderno .hud-item b { font-family: var(--maq); letter-spacing: -1px; }
+.v-caderno .painel-papel { background: #f6f3e8 !important; }
+.v-caderno .painel-papel h2, .v-caderno .pag-topo h2, .v-caderno .painel-papel h3, .v-caderno .mo-jan-topo h3 { font-family: var(--maq) !important; font-weight: 700; }
+.v-caderno .item, .v-caderno .mo-opcao, .v-caderno .cac-bloco, .v-caderno .sala-i, .v-caderno .mo-bloco { background: #fffdf5 !important; border: 1.5px solid var(--tinta) !important; border-radius: 2px !important; }
+.v-caderno input, .v-caderno select, .v-caderno textarea { background: #fffdf5 !important; border: 1.5px solid var(--tinta) !important; border-radius: 2px; font-family: var(--maq); }
+.v-caderno .mo-janela { background: #f6f3e8 !important; border: 2px solid var(--tinta) !important; border-radius: 2px !important; box-shadow: 8px 8px 0 rgba(35,48,30,.3) !important; }
+.v-caderno .cont { background: var(--ferrugem) !important; }
+@media (max-width: 820px) {
+  .v-caderno .app { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) !important; }
+  .v-caderno .topo { grid-row: 1; margin: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; border-bottom: 0; }
+  .v-caderno .marca-app h1 { font-size: 17px !important; }
+  /* abas de fichário no alto */
+  .v-caderno .trilho { grid-row: 2 !important; grid-column: 1; flex-direction: row; border: 0; border-bottom: 2px solid var(--tinta); padding: 0 8px; gap: 3px; background: transparent !important; overflow: visible; align-items: flex-end; }
+  .v-caderno .trilho button { flex: 1 1 0; border: 2px solid var(--tinta) !important; border-bottom: 0 !important; border-radius: 10px 10px 0 0 !important; padding: 6px 0 4px !important;
+    font-size: 10px !important; box-shadow: none !important; margin: 0 !important; width: auto; transform: none; }
+  .v-caderno .trilho button.ativo { padding-top: 10px !important; width: auto; transform: translateY(2px); box-shadow: none !important; }
+  .v-caderno .trilho button svg { width: 18px; height: 18px; }
+  .v-caderno .trilho button.trilho-config { margin-top: 0 !important; }
+  .v-caderno .palco { grid-row: 3 !important; padding: 8px 8px 10px; }
+  .v-caderno .mapa-papel::before, .v-caderno .mapa-papel::after { width: 70px; height: 18px; }
+  .v-caderno .num { padding: 0 8px; }
+}
+.v-caderno .num.clicavel { box-shadow: none !important; background: transparent !important; }
+/* ===== botões e fontes: etiquetas e carimbos ===== */
+body.v-caderno { --maq: "Special Elite", "Courier New", monospace; }
+.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .mo-seta, .v-caderno .segmentos button, .v-caderno .camadas span, .v-caderno .loja-secoes button, .v-caderno .filtros button, .v-caderno .ag-i, .v-caderno .leaflet-control-zoom a, .v-caderno .cac-abas button
+{ font: 400 13px "Special Elite", "Courier New", monospace !important; letter-spacing: 0 !important; text-transform: none !important;
+  background: #eadfc2 !important; color: #23301e !important; border: 1.5px dashed #23301e !important; border-radius: 2px !important; box-shadow: 1px 2px 0 rgba(35,48,30,.25) !important; }
+.v-caderno .camadas input:checked + span, .v-caderno .segmentos button.ativo, .v-caderno .cac-abas button.ativo, .v-caderno .filtros button.ativo, .v-caderno .loja-secoes button.ativo {
+  background: #f6e36a !important; border-style: solid !important; box-shadow: 1px 2px 0 rgba(35,48,30,.25) !important; color: #23301e !important; }
+.v-caderno .btn:not(.sec):not(.fantasma), .v-caderno .btn-papel.verde, .v-caderno .kit-btn:not(.sec), .v-caderno .mo-principal, .v-caderno .topo .btn {
+  font: 400 15px "Special Elite", monospace !important; text-transform: uppercase !important; letter-spacing: 2px !important; background: transparent !important; color: #b3372a !important;
+  border: 3px double #b3372a !important; border-radius: 4px !important; box-shadow: none !important; transform: rotate(-2deg); }
+.v-caderno .btn-mapa:nth-child(odd), .v-caderno .camadas label:nth-child(odd) span { transform: rotate(-.8deg); }
+.v-caderno .btn-mapa:nth-child(even), .v-caderno .camadas label:nth-child(even) span { transform: rotate(.7deg); }
+.v-caderno .trilho button { font: 400 11px "Special Elite", monospace !important; text-transform: none !important; }
+.v-caderno .marca-app h1, .v-caderno .npc-nome, .v-caderno .num b, .v-caderno .hud-item b, .v-caderno .of-titulo, .v-caderno .at-titulo,
+.v-caderno .painel-papel h2, .v-caderno .pag-topo h2, .v-caderno .painel-papel h3, .v-caderno .mo-jan-topo h3 { font-family: "Special Elite", monospace !important; font-weight: 400 !important; }
+.v-caderno .npc-frase { font: 700 23px/1.15 "Caveat", cursive !important; color: #2f5f8a; }
+.v-caderno .of-dif { font: 400 13px "Special Elite", monospace !important; }
+.v-caderno .recomp { font-family: "Caveat", cursive !important; font-size: 22px; font-weight: 700; color: #2f5f8a; }
+.v-caderno .local h1#nome-reserva { font: 400 13px "Special Elite", monospace !important; letter-spacing: 3px; }
+.v-caderno .num b { line-height: 1.25 !important; margin-top: 3px; display: block; }

@@ -1,0 +1,91 @@
+/* Visual: parque — só vale com body.v-parque (troca em Ajustes > Visual do app) */
+body.v-parque {
+  --papel: #efe9d9; --papel-2: #e5dcc4; --papel-3: #d7cba9; --tinta: #3a2717; --tinta-2: #6a4a2e; --liquen: #6d5a43;
+  --abeto: var(--papel); --casca: var(--papel-2); --casca-2: var(--papel-3); --nevoa: var(--tinta); --linha: rgba(58,39,23,.28);
+  --ferrugem: #b5531d; --ouro: #f2c94c; --ambar: #8a5a0a; --musgo: #2f5a3a; --sangue: #a3301e; --agua: #2f6f9a;
+  --placa: #5b3a21; --placa-esc: #43291a; --amarelo: #f2c94c; --floresta: #2f5a3a;
+  color: var(--tinta);
+}
+.v-parque .app { background: var(--papel); grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr); }
+/* placa de madeira entalhada no alto, com as abas como plaquinhas */
+.v-parque .topo { grid-column: 1; grid-row: 1; background: var(--placa); border: 0; padding: 14px 28px 12px; position: relative; }
+.v-parque .topo::after { content: ""; position: absolute; inset: 6px 10px 0; border: 2px solid var(--amarelo); border-bottom: 0; border-radius: 10px 10px 0 0; pointer-events: none; opacity: .9; }
+.v-parque .marca-app h1 { font: 400 30px/1 var(--oeste) !important; color: var(--amarelo) !important; letter-spacing: 1px; }
+.v-parque .local h1#nome-reserva { color: #f6e4a8; font: 700 14px var(--cond); letter-spacing: 4px; }
+.v-parque .conexao { color: #e6d3a0; }
+.v-parque .num { border: 2px solid var(--amarelo) !important; background: var(--placa-esc) !important; box-shadow: none !important; }
+.v-parque .num-rot { color: #e6d3a0; } .v-parque .num b { color: #fff3cf; } .v-parque .num:first-child b { color: var(--amarelo); }
+.v-parque .trilha i { background: var(--amarelo); }
+.v-parque .trilho { grid-column: 1; grid-row: 2; flex-direction: row; align-items: stretch; background: var(--placa); border: 0; padding: 0 22px 12px 38px; gap: 8px; position: relative; backdrop-filter: none; }
+.v-parque .trilho::after { content: ""; position: absolute; left: 10px; right: 10px; top: 0; bottom: 6px; border: 2px solid var(--amarelo); border-top: 0; border-radius: 0 0 10px 10px; pointer-events: none; opacity: .9; }
+.v-parque .marca, .v-parque .trilho-rodape { display: none; }
+.v-parque .trilho button { flex-direction: row; gap: 8px; padding: 8px 18px; margin: 0; background: var(--placa-esc) !important; border: 2px solid var(--amarelo) !important;
+  border-radius: 6px; box-shadow: inset 0 2px 0 rgba(0,0,0,.35) !important; color: var(--amarelo) !important; font: 700 14px var(--cond) !important; letter-spacing: 2px; z-index: 1; }
+.v-parque .trilho button svg { width: 20px; height: 20px; stroke: var(--amarelo); }
+.v-parque .trilho button.ativo { background: var(--amarelo) !important; color: var(--placa-esc) !important; }
+.v-parque .trilho button.ativo svg { stroke: var(--placa-esc); }
+.v-parque .trilho button.trilho-config { margin-left: auto; margin-top: 0 !important; }
+.v-parque .trilho button.trilho-config span { display: none; }
+.v-parque .palco { grid-column: 1; grid-row: 3; padding: 16px 20px 18px; }
+.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .mo-seta, .v-parque .segmentos button, .v-parque .camadas span,
+.v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button {
+  background: #f7f1e1 !important; color: var(--tinta) !important; border: 2px solid var(--placa) !important; border-radius: 6px !important; box-shadow: 0 2px 0 var(--placa) !important; }
+.v-parque .btn:not(.sec):not(.fantasma), .v-parque .btn-papel.verde, .v-parque .kit-btn:not(.sec), .v-parque .mo-principal,
+.v-parque .segmentos button.ativo, .v-parque .camadas input:checked + span, .v-parque .loja-secoes button.ativo, .v-parque .filtros button.ativo, .v-parque .cac-abas button.ativo {
+  background: var(--floresta) !important; color: #f3ecd6 !important; border-color: #1f3d27 !important; box-shadow: 0 2px 0 #1f3d27 !important; }
+.v-parque .topo .btn { background: var(--placa-esc) !important; color: var(--amarelo) !important; border-color: var(--amarelo) !important; box-shadow: none !important; }
+.v-parque .mapa-papel { border: 4px solid var(--placa); outline: 0; border-radius: 10px; }
+.v-parque .lado { background: var(--papel); border: 4px solid var(--placa); border-radius: 10px; }
+.v-parque .earl { background: var(--placa); margin: -16px -16px 0; padding: 12px 16px; border-radius: 4px 4px 0 0; }
+.v-parque .npc-nome { color: var(--amarelo); } .v-parque .npc-funcao { color: #e6d3a0; }
+.v-parque .earl img { border-color: var(--amarelo); }
+.v-parque .ajuda-npc { filter: invert(1); }
+.v-parque .npc-frase { color: var(--floresta); margin-top: 12px; }
+.v-parque .oferta, .v-parque .ativa { background: #f7f1e1; border: 2px solid var(--placa); border-radius: 8px; }
+.v-parque .of-titulo, .v-parque .at-titulo { color: var(--floresta); }
+.v-parque .recomp { color: var(--floresta); }
+.v-parque .seg.ativo { background: var(--papel-2); border-color: var(--placa); }
+.v-parque .hud-item, .v-parque .mapa-aviso, .v-parque .leaflet-tooltip, .v-parque .leaflet-popup-content-wrapper, .v-parque .mo-toast {
+  background: rgba(247,241,225,.96) !important; border: 2px solid var(--placa) !important; box-shadow: 0 3px 0 var(--placa) !important; border-radius: 8px !important; }
+.v-parque .painel-papel { background: var(--papel) !important; }
+.v-parque .painel-papel h2, .v-parque .pag-topo h2 { color: var(--floresta); }
+.v-parque .item, .v-parque .mo-opcao, .v-parque .cac-bloco, .v-parque .sala-i, .v-parque .mo-bloco { background: #f7f1e1 !important; border: 2px solid var(--placa) !important; border-radius: 8px !important; }
+.v-parque .mo-janela { border: 4px solid var(--placa) !important; box-shadow: 0 10px 30px rgba(0,0,0,.35) !important; }
+@media (max-width: 820px) {
+  .v-parque .app { grid-template-rows: auto minmax(0,1fr) auto !important; }
+  .v-parque .topo { padding: calc(12px + env(safe-area-inset-top)) 16px 10px; }
+  .v-parque .topo::after { inset: 4px 6px 4px; border-bottom: 2px solid var(--amarelo); border-radius: 8px; }
+  .v-parque .marca-app h1 { font-size: 19px !important; }
+  .v-parque .trilho { grid-row: 3 !important; padding: 8px 8px max(12px, env(safe-area-inset-bottom)); gap: 4px; }
+  .v-parque .trilho::after { inset: 4px 4px 6px; border-top: 2px solid var(--amarelo); border-radius: 8px; }
+  .v-parque .trilho button { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 6px 0 !important; font-size: 10px !important; letter-spacing: .5px; border-width: 1.5px !important; }
+  .v-parque .trilho button.trilho-config { margin-left: 0; }
+  .v-parque .palco { grid-row: 2 !important; padding: 8px; }
+  .v-parque .mapa-papel { border-width: 3px; }
+}
+@media (max-width: 820px) {
+  .v-parque .app { grid-template-columns: minmax(0,1fr) !important; }
+  .v-parque .topo, .v-parque .trilho { min-width: 0; max-width: 100vw; overflow: hidden; }
+  .v-parque .trilho button { min-width: 0; }
+  .v-parque .marca-app { min-width: 0; flex: 1 1 auto !important; }
+  .v-parque .marca-app h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 820px) {
+  .v-parque .marca-app > h1:first-child { display: none; }
+  .v-parque .local h1#nome-reserva { font: 400 24px/1 var(--oeste); color: var(--amarelo); letter-spacing: 1px; margin-top: 0; }
+}
+/* ===== botões e fontes: plaquinhas de madeira entalhada ===== */
+.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .mo-seta, .v-parque .segmentos button, .v-parque .camadas span, .v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button
+{ font: 700 13.5px "Zilla Slab", Georgia, serif !important; letter-spacing: 1.2px !important; text-transform: uppercase;
+  background: repeating-linear-gradient(92deg, rgba(0,0,0,0) 0 7px, rgba(0,0,0,.07) 7px 9px), linear-gradient(#6b4528, #4f311c) !important;
+  color: #f2c94c !important; border: 2px solid #2e1c10 !important; border-radius: 5px !important;
+  box-shadow: inset 0 0 0 2px rgba(242,201,76,.55), 0 3px 0 #2e1c10 !important; text-shadow: 0 -1px 0 rgba(0,0,0,.5); }
+.v-parque .btn:not(.sec):not(.fantasma), .v-parque .btn-papel.verde, .v-parque .kit-btn:not(.sec), .v-parque .mo-principal, .v-parque .segmentos button.ativo, .v-parque .camadas input:checked + span, .v-parque .loja-secoes button.ativo, .v-parque .filtros button.ativo, .v-parque .cac-abas button.ativo
+{ background: repeating-linear-gradient(92deg, rgba(0,0,0,0) 0 7px, rgba(0,0,0,.08) 7px 9px), linear-gradient(#3b6b47, #254a30) !important;
+  color: #fff3cf !important; border-color: #14291a !important; box-shadow: inset 0 0 0 2px rgba(255,243,207,.5), 0 3px 0 #14291a !important; }
+.v-parque .trilho button { font: 700 15px "Zilla Slab", Georgia, serif !important; }
+.v-parque .marca-app h1, .v-parque .npc-nome, .v-parque .painel-papel h2, .v-parque .pag-topo h2, .v-parque .mo-jan-topo h3 { font-family: "Alfa Slab One", Georgia, serif !important; font-weight: 400 !important; letter-spacing: .5px !important; }
+.v-parque .local h1#nome-reserva, .v-parque .num-rot, .v-parque .num b, .v-parque .hud-item b, .v-parque .of-titulo, .v-parque .at-titulo, .v-parque .recomp, .v-parque .painel-papel h3 { font-family: "Zilla Slab", Georgia, serif !important; font-weight: 700 !important; }
+.v-parque .of-dif { font-family: "Zilla Slab", serif !important; }
+@media (max-width: 820px) { .v-parque .local h1#nome-reserva { font: 400 24px/1 "Alfa Slab One", Georgia, serif !important; } }
+@media (max-width: 820px) { .v-parque .trilho button { font-size: 11px !important; letter-spacing: .2px !important; } }

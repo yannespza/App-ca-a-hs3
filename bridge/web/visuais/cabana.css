@@ -1,0 +1,77 @@
+/* Visual: cabana — só vale com body.v-cabana (troca em Ajustes > Visual do app) */
+body.v-cabana {
+  --papel: #2a1d15; --papel-2: #33241a; --papel-3: #45311f; --tinta: #ecdcbc; --tinta-2: #c9a876; --liquen: #bba27a;
+  --abeto: var(--papel); --casca: var(--papel-2); --casca-2: var(--papel-3); --nevoa: var(--tinta); --linha: rgba(217,164,65,.35);
+  --ferrugem: #e08a3a; --ouro: #e3b04f; --ambar: #e3b04f; --musgo: #9cc46a; --sangue: #ff7a5c; --agua: #6fb3e0; --latao: #d9a441;
+  --rel-claro: inset 0 1px 0 #5c4330, 0 3px 0 #0e0805; --rel-escuro: inset 0 1px 0 #ffe7a8, 0 3px 0 #0e0805;
+  background: #1c130d; color: var(--tinta);
+}
+.v-cabana .app { background: #1c130d; grid-template-columns: 200px minmax(0,1fr); }
+/* menu largo: ícone e nome lado a lado, nome do app no alto */
+.v-cabana .trilho { background: #140d08; border-right: 2px solid var(--latao); padding: 18px 12px; gap: 6px; }
+.v-cabana .marca { height: auto; margin-bottom: 18px; justify-content: start; }
+.v-cabana .marca-selo { width: auto; height: auto; border: 0; outline: 0; background: none; font: 400 22px/1.05 var(--oeste); color: var(--latao); text-align: left; }
+.v-cabana .marca-selo::after { content: "Painel do Caçador"; display: block; font: 700 11px var(--cond); letter-spacing: 2.5px; text-transform: uppercase; color: var(--liquen); margin-top: 4px; }
+.v-cabana .trilho button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 11px 14px; font: 700 14px var(--cond) !important; letter-spacing: 1.5px;
+  background: transparent !important; border: 1px solid transparent !important; box-shadow: none !important; color: var(--tinta) !important; border-radius: 6px; margin: 0; }
+.v-cabana .trilho button svg { width: 22px; height: 22px; stroke: var(--latao); }
+.v-cabana .trilho button:hover { background: rgba(217,164,65,.08) !important; }
+.v-cabana .trilho button.ativo { background: linear-gradient(90deg, rgba(217,164,65,.22), rgba(217,164,65,.04)) !important; border-color: rgba(217,164,65,.5) !important; color: #ffe7b0 !important; }
+.v-cabana .trilho button.ativo svg { stroke: #ffe7b0; }
+.v-cabana .topo { background: transparent; border-bottom: 0; padding: 16px 22px 12px; }
+.v-cabana .marca-app > h1:first-child { display: none; }
+.v-cabana .local h1#nome-reserva { font: 400 30px/1 var(--oeste); letter-spacing: .5px; text-transform: none; color: var(--tinta); opacity: 1; margin: 0; }
+.v-cabana .conexao { color: var(--liquen); margin-top: 6px; }
+.v-cabana .num { background: #140d08 !important; border: 1px solid rgba(217,164,65,.55) !important; border-radius: 8px; }
+.v-cabana .num-rot { color: var(--liquen); }
+.v-cabana .num b { color: var(--tinta); }
+.v-cabana .num:first-child b { color: var(--latao); }
+.v-cabana .trilha { background: rgba(217,164,65,.2); } .v-cabana .trilha i { background: var(--latao); }
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span,
+.v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .leaflet-control-zoom a, .v-cabana .cac-abas button {
+  background: #2e2017 !important; color: var(--tinta) !important; border: 1px solid rgba(217,164,65,.6) !important; box-shadow: 0 2px 0 #0e0805 !important; }
+.v-cabana .btn:not(.sec):not(.fantasma), .v-cabana .btn-papel.verde, .v-cabana .kit-btn:not(.sec), .v-cabana .segmentos button.ativo, .v-cabana .camadas input:checked + span,
+.v-cabana .loja-secoes button.ativo, .v-cabana .filtros button.ativo, .v-cabana .mo-principal, .v-cabana .cac-abas button.ativo, .v-cabana .topo .btn {
+  background: var(--latao) !important; color: #24170e !important; border-color: var(--latao) !important; }
+.v-cabana .mapa-papel { border: 2px solid var(--latao); outline: 0; border-radius: 10px; }
+.v-cabana .mapa-img { filter: brightness(.82) sepia(.25) saturate(.9); }
+.v-cabana .lado { background: var(--papel-2); border: 2px solid var(--latao); border-radius: 10px; }
+.v-cabana .npc-nome { color: #ffe7b0; } .v-cabana .npc-frase { color: var(--latao); }
+.v-cabana .seg.ativo { background: var(--papel); border: 1px solid rgba(217,164,65,.5); }
+.v-cabana .oferta, .v-cabana .ativa { background: var(--papel-2); border: 1px solid rgba(217,164,65,.45); }
+.v-cabana .of-fala, .v-cabana .npc-funcao, .v-cabana .item-sub { color: var(--liquen); }
+.v-cabana .hud-item, .v-cabana .mapa-aviso, .v-cabana .leaflet-tooltip, .v-cabana .leaflet-popup-content-wrapper, .v-cabana .mo-toast {
+  background: rgba(28,19,13,.92) !important; color: var(--tinta) !important; border: 1px solid var(--latao) !important; box-shadow: 0 4px 12px rgba(0,0,0,.45) !important; }
+.v-cabana .dica-mapa { background: rgba(28,19,13,.85); color: var(--liquen); }
+.v-cabana .painel-papel { background: var(--papel) !important; }
+.v-cabana .item, .v-cabana .mo-opcao, .v-cabana .cac-bloco, .v-cabana .sala-i, .v-cabana .mo-bloco { background: var(--papel-2) !important; border: 1px solid rgba(217,164,65,.4) !important; }
+.v-cabana input, .v-cabana select, .v-cabana textarea { background: #1a110b !important; color: var(--tinta) !important; border: 1px solid var(--latao) !important; }
+.v-cabana .mo-janela { background: var(--papel) !important; border: 2px solid var(--latao) !important; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+@media (max-width: 820px) {
+  .v-cabana .app { grid-template-columns: minmax(0,1fr); }
+  .v-cabana .trilho { border-right: 0; border-top: 2px solid var(--latao); padding: 4px 4px max(10px, env(safe-area-inset-bottom)); background: #140d08; }
+  .v-cabana .trilho button { flex-direction: column; gap: 3px; padding: 7px 0 5px; font-size: 10.5px !important; letter-spacing: .5px; justify-content: center; }
+  .v-cabana .local h1#nome-reserva { font-size: 22px; }
+  .v-cabana .marca-app > h1:first-child { display: none; }
+  .v-cabana .topo { padding: calc(10px + env(safe-area-inset-top)) 12px 8px; }
+}
+.v-cabana .trilho button.trilho-config { margin-top: auto !important; } @media (max-width:820px){ .v-cabana .trilho button.trilho-config { margin-top: 0 !important; } }
+/* ===== botões e fontes: placas de latão ===== */
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span, .v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .leaflet-control-zoom a, .v-cabana .cac-abas button
+{ font: 700 12px "Cinzel", Georgia, serif !important; letter-spacing: 1.6px !important; text-transform: uppercase;
+  background: linear-gradient(#3c2b1e, #241810) !important; color: #f1dfb6 !important; border: 1px solid #d9a441 !important; border-radius: 3px !important;
+  outline: 1px solid rgba(217,164,65,.35); outline-offset: 2px; box-shadow: 0 3px 6px rgba(0,0,0,.45) !important; }
+.v-cabana .btn:not(.sec):not(.fantasma), .v-cabana .btn-papel.verde, .v-cabana .kit-btn:not(.sec), .v-cabana .mo-principal, .v-cabana .segmentos button.ativo, .v-cabana .camadas input:checked + span, .v-cabana .loja-secoes button.ativo, .v-cabana .filtros button.ativo, .v-cabana .cac-abas button.ativo
+{ background: linear-gradient(#f5d88a, #c98f2c) !important; color: #2a1a0c !important; border-color: #8a5d16 !important; outline-color: rgba(245,216,138,.5);
+  box-shadow: inset 0 1px 0 #fff3c9, 0 3px 6px rgba(0,0,0,.45) !important; text-shadow: 0 1px 0 rgba(255,240,200,.6); }
+.v-cabana .camadas { gap: 9px; } .v-cabana .mapa-botoes { gap: 9px; display: flex; flex-wrap: wrap; }
+.v-cabana .trilho button { font: 700 13px "Cinzel", Georgia, serif !important; letter-spacing: 1.5px !important; }
+.v-cabana .local h1#nome-reserva, .v-cabana .npc-nome, .v-cabana .painel-papel h2, .v-cabana .pag-topo h2, .v-cabana .mo-jan-topo h3 { font-family: "Cinzel", Georgia, serif !important; font-weight: 700 !important; letter-spacing: 1px; }
+.v-cabana .marca-selo { font-family: "Cinzel", Georgia, serif !important; font-weight: 700; }
+.v-cabana .num b, .v-cabana .hud-item b, .v-cabana .recomp { font-family: "Cinzel", Georgia, serif !important; font-weight: 700; }
+.v-cabana .num-rot, .v-cabana .of-titulo, .v-cabana .at-titulo { font-family: "Cinzel", Georgia, serif !important; }
+.v-cabana .of-dif { font-family: "Cinzel", serif !important; background: transparent !important; border: 1px solid currentColor; padding: 0 6px; }
+@media (max-width: 820px) {
+  .v-cabana .camadas, .v-cabana .mapa-botoes { flex-wrap: nowrap !important; }
+  .v-cabana .trilho button { font-size: 9.5px !important; letter-spacing: .2px !important; }
+}

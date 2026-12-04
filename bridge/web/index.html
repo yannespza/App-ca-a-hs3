@@ -12,9 +12,12 @@
 <link rel="stylesheet" href="/lib/leaflet.css">
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/tema.css">
+<link rel="stylesheet" href="/visuais/base.css">
+<script>try{var hv=localStorage.getItem("hs3_visual");if(hv&&hv!=="rancho"&&/^[a-z]+$/.test(hv))document.write('<link rel="stylesheet" id="visual-css" href="/visuais/'+hv+'.css">')}catch(e){}</script>
 <meta name="theme-color" content="#3a2316">
 </head>
 <body>
+<script>try{var bv=localStorage.getItem("hs3_visual");if(bv&&bv!=="rancho"&&/^[a-z]+$/.test(bv))document.body.className+=" v-org v-"+bv}catch(e){}</script>
 <div class="app">
 
   <!-- trilho de navegação -->
@@ -55,6 +58,7 @@
         <button class="so-pc" onclick="fecharMenuTopo();abrirCelular()">📱 Abrir no celular</button>
         <button class="so-apk" onclick="fecharMenuTopo();trocarPc()">🖥 Trocar de PC</button>
         <button onclick="fecharMenuTopo();abrirHistoricoAvisos()">🔔 Histórico de avisos</button>
+        <button onclick="abrirVisuais()">🎨 Visual do app</button>
         <button id="btn-noite" onclick="alternarNoite()">☾ Noite</button>
         <button class="so-pc" id="btn-vertical" onclick="alternarVertical()">⇅ Vertical</button>
         <button id="btn-atualizar" onclick="clicarAtualizar()">Procurar atualização</button>
@@ -67,6 +71,7 @@
   <main class="palco">
     <section class="mapa-papel so-mapa">
       <div id="mapa"></div>
+      <div class="sub-abas" id="sub-abas" hidden></div>
       <div id="lic-alerta" class="lic-alerta" style="display:none"></div>
       <div class="barra-mapa">
       <div class="camadas legenda">
@@ -186,5 +191,6 @@
 <script src="/kit.js"></script>
 <script src="/instalacao.js"></script>
 <script src="/celular.js"></script>
+<script src="/visuais.js"></script>
 </body>
 </html>

@@ -29,6 +29,10 @@ function desenharInstalacao() {
     s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra o <b>Diário</b> e clique em “Ler dados do jogo”.</p>
                 <p>Save do jogo: ${s.save ? `<code>${esc(s.save)}</code> (o app não mexe nele)` : "não encontrado ainda (aparece depois de jogar a primeira vez)"}</p>`
              : `<p>Depois de instalar, o app guarda a pasta e não pergunta mais.</p>`);
+  const visual = `<div class="inst-passo"><span class="inst-marca">🎨</span><div><h4>Visual do app</h4>
+      <p>Seis visuais (Rancho, Cabana à noite, Caderno de campo, Tático, Placa de parque e Mapa em tela cheia). Troca na hora, sem fechar o app nem o jogo; cada aparelho guarda o seu.
+      Em uso aqui: <b>${esc((VISUAIS.find(v => v[0] === visualAtual()) || [, "Rancho"])[1])}</b>.</p>
+      <button class="kit-btn" onclick="abrirVisuais()">Escolher o visual</button></div></div>`;
   const carr = (ultimoEstado || {}).carreira;
   const zero = `<div class="inst-passo"><span class="inst-marca">↺</span><div><h4>Carreiras e jogo novo</h4>
       <p>Cada save do jogo tem a sua carreira no app: contratos, abates, troféus, censo, barracas e patente.
@@ -96,7 +100,7 @@ function desenharInstalacao() {
       <button class="kit-btn ${(ultimoEstado || {}).config?.mod_desligado ? "" : "sec"}" onclick="modLigar(${(ultimoEstado || {}).config?.mod_desligado ? "true" : "false"})">${(ultimoEstado || {}).config?.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod (emergência)"}</button></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
+    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${visual}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
 }
 async function modLigar(ligar) {
