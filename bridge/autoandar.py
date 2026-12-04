@@ -147,7 +147,11 @@ class AutoAndar:
             return {"ok": True, "modo_rota": ligar}
         if acao == "add":
             if not self.modo_rota():
-                return {"ok": False, "erro": "Ligue o modo rota primeiro."}
+                if not corpo.get("ligar"):
+                    return {"ok": False, "erro": "Ligue o modo rota primeiro."}
+                # 04/12 (usuário marcou um 2º pino e só mudou o pino de lugar): "Somar como parada" no mapa do app liga
+                # o modo rota sozinho; o pino que já estava vira a parada 1
+                self.acao_rota({"acao": "modo", "ligar": True})
             try:
                 return self._add_parada(float(corpo["x"]), float(corpo["y"]), None, "app")
             except (KeyError, TypeError, ValueError):

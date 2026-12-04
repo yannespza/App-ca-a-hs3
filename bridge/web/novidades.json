@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-04b",
+  "titulo": "Paradas da rota mais fáceis",
+  "itens": [
+   "Com um pino já marcado, clicar em outro lugar do mapa do app agora dá duas opções: \"Mudar o pino para cá\" ou \"➕ Somar como parada 2 (rota)\". A segunda liga o modo rota sozinha: o pino vira a parada 1 e o clique a parada 2.",
+   "Com o modo rota ligado, cada clique no mapa soma uma parada, e cada pino marcado no mapa do jogo também.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04a",
   "titulo": "Andar sozinho (F6) e rota com várias paradas",
   "itens": [

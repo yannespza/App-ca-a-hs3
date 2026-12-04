@@ -373,7 +373,8 @@ function perguntarPino(ll, rotulo, destino) {
   destinoIr = destino || null;
   const html = `<div class="pp-caixa" style="text-align:center"><b>${esc(rotulo || "Novo pino")}</b><br>
     ${rotaInfo.modo_rota ? `<button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="addParada(event)">➕ Parada ${rotaInfo.paradas.length + 1} aqui</button>`
-      : `<button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 Colocar pino aqui</button>`}
+      : `<button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
+         ${temPino() ? `<br><button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="addParada(event, true)" title="Liga o modo rota: o pino atual vira a parada 1 e este ponto a parada 2">➕ Somar como parada 2 (rota)</button>` : ""}`}
     ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
     ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
     ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">🐕 Mandar o cão aqui</button>` : ""}</div>`;
@@ -410,11 +411,13 @@ async function alternarModoRota() {
   const r = await rotaAcao("modo", { ligar });
   if (r.ok && ligar) moAviso("Modo rota ligado: cada pino que você marcar no jogo e cada clique \"Parada\" aqui no mapa entram na rota. F6 no jogo anda sozinho.", "ok");
 }
-async function addParada(ev) {
+function temPino() { const d = ultimoEstado || {}; return !!((d.estado?.pino_jogo && d.estado.pino_jogo.x) || d.pino_app); }
+async function addParada(ev, ligar) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   if (!pinoPendente) return;
   const w = fromLL(pinoPendente.ll); pinoPendente = null;
-  await rotaAcao("add", { x: w.x, y: w.y });
+  const r = await rotaAcao("add", { x: w.x, y: w.y, ligar: !!ligar });
+  if (r.ok && ligar) moAviso("Modo rota ligado: o pino virou a parada 1. Agora cada clique no mapa (e cada pino que marcar no jogo) soma uma parada. F6 no jogo anda sozinho.", "ok");
 }
 async function andarSozinho() {
   if (rotaInfo.andando || rotaInfo.pedido) return rotaAcao("parar");

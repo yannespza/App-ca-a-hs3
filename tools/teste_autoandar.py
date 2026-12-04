@@ -82,6 +82,12 @@ confere(all(autoandar._d(pts[i], pts[i + 1]) > 50 for i in range(len(pts) - 1)),
 # --- modo rota: pino do jogo vira parada, sem repetir; app acrescenta; limite e ordem
 confere(c.acao_rota({"acao": "add", "x": 1, "y": 1})["ok"] is False, "sem modo rota não acrescenta parada")
 c.estado["pino_jogo"] = {"x": 470000.0, "y": -30000.0, "z": 0}
+r = c.acao_rota({"acao": "add", "x": 480000, "y": -40000, "ligar": True})
+confere(r["ok"] and c.modo_rota() and len(c.paradas()) == 2 and c.paradas()[0]["origem"] == "jogo",
+        "\"Somar como parada\" sem o modo ligado: liga, o pino vira a 1 e o clique a 2")
+c.acao_rota({"acao": "limpar"})
+c.acao_rota({"acao": "modo", "ligar": False})
+c.estado["pino_jogo"] = {"x": 470000.0, "y": -30000.0, "z": 0}
 r = c.acao_rota({"acao": "modo", "ligar": True})
 confere(r["ok"] and len(c.paradas()) == 1, "ligar o modo rota com pino já marcado: vira a parada 1")
 c.vigiar_paradas()
