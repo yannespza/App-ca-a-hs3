@@ -272,12 +272,26 @@ try:
         ult = f.read().splitlines()[-1].split("\t")
     dist_ult = math.hypot(float(ult[0]) - 568129, float(ult[1]) + 29151) / 100
     confere(300 < dist_ult < 420, "para a ~350 m do bando (%.0f m)" % dist_ult)
+    # aprendido no caminho: troca de destino na hora
+    votos_222 = k.dados["bando_zonas"]["Colorado_BlockOut"].get(E + "|2")
+    k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = {"222": 2}
+    enviados.clear()
+    k.cuidar_patrulha()
+    confere(k.patrulha["estado"] == "planejar", "bando do destino aprendido no caminho: replaneja na hora")
+    k.cuidar_patrulha()
+    confere(k.patrulha["estado"] in ("andando", "viajando") and "autoandar iniciar" in enviados, "e já vai para o próximo bando")
+    if votos_222 is None:
+        k.dados["bando_zonas"]["Colorado_BlockOut"].pop(E + "|2", None)
+    else:
+        k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = votos_222
+    k.patrulha.update(estado="planejar", recentes={})
+    k.cuidar_patrulha()
     k.evento_autoandar({"estado": "fim", "motivo": "chegou", "rota": k.autoandar["rota"]})
     confere(k.patrulha["estado"] == "esperando", "chegou: espera olhando")
     k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = {"222": 2}
     k.estado["pos"] = {"x": 532000.0, "y": -29151.0, "z": 0}
     k.cuidar_patrulha()
-    confere(k.patrulha["aprendeu"] == 1 and k.patrulha["faltam"] == 1, "aprendeu o bando enquanto esperava")
+    confere(k.patrulha["aprendeu"] >= 1 and k.patrulha["faltam"] == 1, "aprendeu o bando enquanto esperava")
     k.cuidar_patrulha()
     confere(k.patrulha["estado"] in ("andando", "viajando") and k.patrulha["alvo_nome"], "segue para o próximo bando")
     k.patrulha["estado"], k.patrulha["espera_ini"], k.patrulha["alvos"] = "esperando", time.time() - 999, ["333"]

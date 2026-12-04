@@ -167,6 +167,13 @@ class Patrulha:
                 p.setdefault("chegou_em", time.time())
             return
         if est == "andando":
+            # 04/12 (usuário): os bandos do destino foram aprendidos no caminho → troca de destino na hora
+            # (a rota nova substitui a atual no mod; não precisa parar antes)
+            if p.get("alvos") and not any(g in falta for g in p["alvos"]):
+                p["estado"] = "planejar"
+                p["trocou"] = p.get("trocou", 0) + 1
+                self.aviso_tecla = {"ts": time.time(), "texto": f"Patrulha: o bando de {p.get('alvo_nome') or '?'} foi aprendido no caminho; indo para o próximo."}
+                return
             aa = getattr(self, "autoandar", None)
             if not aa and time.time() - p.get("andando_em", 0) > 20:
                 p["estado"] = "planejar"           # o andar não começou (o mod não respondeu): planeja de novo

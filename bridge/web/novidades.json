@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-04g",
+  "titulo": "Patrulha troca de destino no caminho",
+  "itens": [
+   "Se os bandos para onde a patrulha está indo forem aprendidos no caminho (o app aprende com todo bicho que o jogo mostra até ~750 m, andando ou parado), ela muda de destino na hora e vai direto para o próximo bando, sem ir até o ponto nem esperar lá.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04f",
   "titulo": "Patrulha não fica parada no mesmo lugar",
   "itens": [
