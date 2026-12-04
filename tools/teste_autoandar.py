@@ -283,6 +283,12 @@ try:
     k.patrulha["estado"], k.patrulha["espera_ini"], k.patrulha["alvos"] = "esperando", time.time() - 999, ["333"]
     k.cuidar_patrulha()
     confere(k._visitas().get("333") == 1, "bando que não apareceu em 3 min conta uma visita")
+    k.patrulha["estado"] = "planejar"
+    k.cuidar_patrulha()
+    confere(k.patrulha is None or k.patrulha.get("alvos") != ["333"],
+            "bando olhado agora há pouco não vira alvo de novo em seguida (%s)" % (k.patrulha or {}).get("alvos"))
+    if k.patrulha is None:
+        k.acao_rota({"acao": "patrulha"})
     k.autoandar = {"rota": "x", "patrulha": True, "ativo": True, "pedido_em": time.time()}
     k.evento_autoandar({"estado": "fim", "motivo": "voce", "rota": "x"})
     confere(k.patrulha is None, "S no jogo para a patrulha")

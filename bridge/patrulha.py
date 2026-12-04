@@ -22,6 +22,7 @@ ESTRADA_MIN_M, ESTRADA_MAX_M = 250, 650     # 04/12: ponto de observação de pr
 COBRE_M = 700                  # bandos a esta distância do ponto contam como "vistos" daqui
 VIAGEM_SE_M = 2000             # mais longe que isso: tenta viagem rápida
 VISITAS_MAX = 3
+REVISITA_S = 1800              # 04/12: bando olhado sem aparecer só volta a ser alvo nesta patrulha depois de 30 min
 
 
 def _d(a, b):
@@ -103,8 +104,11 @@ class Patrulha:
 
     def _contar_visita(self, alvos):
         v = self._visitas()
+        p = getattr(self, "patrulha", None)
         for g in alvos:
             v[g] = v.get(g, 0) + 1
+            if p is not None:
+                p.setdefault("recentes", {})[g] = time.time()
         self.salvar_pendente = True
 
     def _ponto_viagem_para(self, alvo):
@@ -176,7 +180,15 @@ class Patrulha:
             return
         # planejar: o bando que falta mais perto (os visitados 3 vezes ficam para a próxima patrulha)
         visitas = self._visitas()
+        recentes = p.get("recentes") or {}
         cands = {g: b for g, b in falta.items() if visitas.get(g, 0) < VISITAS_MAX}
+        # 04/12 (usuário: "está há muito tempo parado"): o mesmo bando não é olhado de novo logo em seguida (ficava
+        # 3 x 3 min no mesmo ponto); só depois de 30 min, quando os outros já foram vistos
+        livres = {g: b for g, b in cands.items() if time.time() - recentes.get(g, 0) > REVISITA_S}
+        if cands and not livres:
+            self.parar_patrulha("os bandos que faltam já foram olhados agora há pouco; tente de novo mais tarde")
+            return
+        cands = livres
         if not cands:
             for g in falta:
                 visitas.pop(g, None)            # na próxima patrulha tenta de novo (outra hora do dia)

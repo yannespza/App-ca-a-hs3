@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-04f",
+  "titulo": "Patrulha não fica parada no mesmo lugar",
+  "itens": [
+   "Corrigido: quando um bando não aparecia nos 3 min de espera, a patrulha escolhia o mesmo bando de novo e ficava até 9 min parada no mesmo ponto. Agora ela segue para o próximo bando, e só volta a um bando que não apareceu depois de 30 min (quando os outros já foram vistos).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04e",
   "titulo": "Andar sozinho: desvia de morro impossível e usa as trilhas finas",
   "itens": [
