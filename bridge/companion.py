@@ -1403,6 +1403,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         elif tipo == "autoandar":
             self.evento_autoandar(ev)
             return []
+        elif tipo == "zonas_descobertas":
+            if ev.get("n"):
+                self.aviso_tecla = {"ts": time.time(), "texto": f"Mapa do jogo: {ev['n']} zonas de bandos aprendidos foram descobertas."}
+                try:
+                    self.guardar_aviso(self.aviso_tecla["texto"], "Zonas descobertas", "bandos")
+                except Exception:
+                    pass
+            return []
         elif tipo == "tecla":
             pos = (self.estado or {}).get("pos") or {}
             if not pos or not self.em_reserva():
@@ -3987,6 +3995,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
             self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
             self._passo("cuidar_patrulha", self.cuidar_patrulha)      # 04/12: patrulha de bandos
+            self._passo("descobrir_zonas_jogo", self.descobrir_zonas_jogo)   # 04/12: zonas de bando aprendido no mapa do jogo
             self._passo("separar_por_reserva", self.separar_por_reserva)
             self._passo("ler_animais", self.ler_animais)
             mudou = False

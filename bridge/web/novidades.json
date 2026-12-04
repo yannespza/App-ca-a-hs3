@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-04i",
+  "titulo": "Zonas dos bandos aprendidos descobertas no mapa do jogo",
+  "itens": [
+   "Cada bando que o app aprende (pela patrulha, andando ou caçando) tem as zonas dele (comer, beber, descansar) descobertas sozinhas no mapa do próprio jogo, sem você precisar ir até elas. As que já foram aprendidas são descobertas logo que você entra na reserva (uns 2 min depois, de 60 em 60).",
+   "Testado: a zona de descanso de um bando de cauda-branca apareceu no mapa do jogo.",
+   "Precisa fechar e abrir o jogo depois de atualizar (o mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-04h",
   "titulo": "Zonas dos bandos aprendidos no mapa do app",
   "itens": [

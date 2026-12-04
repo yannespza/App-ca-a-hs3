@@ -49,6 +49,38 @@ class Patrulha:
                 z["aprendida"] = True
         return lista
 
+    # --- 04/12 (usuário): zonas dos bandos aprendidos viram descobertas no mapa do JOGO (comando "descobrir" do mod;
+    # sonda 09h39: o jogo mostrou a zona). Liga/desliga: cfg "descobrir_zonas_jogo" (ligado de fábrica).
+    DESCOBRIR_LOTE = 60
+
+    def descobrir_zonas_jogo(self):
+        if self.cfg.get("descobrir_zonas_jogo", True) is False:
+            return
+        if not self.em_reserva() or not self.conectado():
+            self._reserva_desde = None
+            return
+        nv = self.nivel()
+        if getattr(self, "_reserva_desde", None) is None or self._reserva_desde[0] != nv:
+            self._reserva_desde = (nv, time.time())
+            return
+        # espera a reserva carregar e o mod sair do período calmo; depois, no máximo um pedido a cada 20 s
+        if time.time() - self._reserva_desde[1] < 150 or time.time() - getattr(self, "_descobrir_em", 0) < 20:
+            return
+        self._descobrir_em = time.time()
+        sabidos = self.bandos_sabidos()
+        if not sabidos:
+            return
+        pend = self.__dict__.setdefault("_descobrir_pend", {})
+        agora = time.time()
+        faltam = [z["hash"] for z in self.zonas() if not z.get("descoberta") and z.get("hash") is not None
+                  and str(z.get("bando_jogo")) in sabidos and agora - pend.get(z["hash"], 0) > 120]
+        if not faltam:
+            return
+        lote = faltam[:self.DESCOBRIR_LOTE]
+        if self.enviar_comando(["descobrir " + " ".join(str(int(h)) for h in lote)]):
+            for h in lote:
+                pend[h] = agora
+
     def _bandos_faltando(self):
         """{bando do mapa: {"c": (x, y), "especie", "n_zonas"}} dos bandos médios/grandes ainda não aprendidos."""
         sabidos = self.bandos_sabidos()

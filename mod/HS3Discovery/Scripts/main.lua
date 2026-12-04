@@ -755,6 +755,46 @@ local function contarDescobertas()
     return n
 end
 
+-- 04/12 (usuário: "a cada bando estudado descobrir a zona no meu mapa"): marca zonas como descobertas no estado de
+-- descobertas do save (NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList). Sonda 04/12 09h39: item
+-- NOVO de tabela Lua {ActorHash, DiscoveryStatus = Map.UI.POI.Discovered}; o mapa do jogo mostrou a zona. Nunca
+-- copia item do jogo (crash 11). Zona que já está na lista com outro estado: troca só o estado.
+local function descobrirZonas(hashes)
+    local _, nome = currentLevel()
+    local save = FindFirstOf("NavigationSaveData")
+    if not nome or not valid(save) then return 0 end
+    local lista
+    save.DiscoverStatusLists:ForEach(function(_, e)
+        local d = e:get()
+        if d.LevelName:ToString() == nome then lista = d.DiscoveryStatesList end
+    end)
+    if not lista then return 0 end
+    local tag = "Map.UI.POI.Discovered"
+    local quer, feitos = {}, 0
+    for _, h in ipairs(hashes) do quer[h] = true end
+    local trocar = {}
+    lista:ForEach(function(i, st)
+        local v = st:get()
+        if quer[v.ActorHash] then
+            quer[v.ActorHash] = nil
+            if v.DiscoveryStatus.TagName:ToString() ~= tag then trocar[#trocar + 1] = i end
+        end
+    end)
+    for _, i in ipairs(trocar) do
+        if pcall(function() lista[i].DiscoveryStatus = { TagName = FName(tag) } end) then feitos = feitos + 1 end
+    end
+    for _, h in ipairs(hashes) do
+        if quer[h] then
+            quer[h] = nil
+            local n = lista:GetArrayNum()
+            local okA = pcall(function() lista[n + 1] = { ActorHash = h, DiscoveryStatus = { TagName = FName(tag) } } end)
+            if not okA or lista:GetArrayNum() ~= n + 1 then break end
+            feitos = feitos + 1
+        end
+    end
+    return feitos
+end
+
 local function exportFog()
     local _, nome, curto = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
@@ -1528,6 +1568,13 @@ local function lerComandos()
                             log("carro trazido: " .. (ok and "OK" or tostring(e)))
                         end
                     end
+                elseif cmd == "descobrir" then
+                    -- descobrir <hash> <hash> ...: zonas de bandos aprendidos pelo app viram descobertas no mapa do jogo
+                    local hs = {}
+                    for h in line:sub(10):gmatch("%-?%d+") do hs[#hs + 1] = tonumber(h) end
+                    local n = descobrirZonas(hs)
+                    log("descobrir: " .. n .. " de " .. #hs .. " zonas")
+                    emit("zonas_descobertas", { n = n, pedidas = #hs })
                 elseif cmd == "autoandar" then
                     -- autoandar iniciar (lê rota_auto.txt) | autoandar parar <motivo>
                     local A = modulo("autoandar.lua")

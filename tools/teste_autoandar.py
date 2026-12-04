@@ -262,6 +262,17 @@ try:
         json.dump(zonas, f)
     k._zonas_cache = None
     k.dados.setdefault("bando_zonas", {})["Colorado_BlockOut"] = {E + "|1": {"111": 3}}
+    enviados.clear()
+    k._reserva_desde = (k.nivel(), time.time() - 999)
+    k._descobrir_em = 0
+    k.descobrir_zonas_jogo()
+    cmd = [l for l in enviados if l.startswith("descobrir ")]
+    confere(cmd and sorted(map(int, cmd[0].split()[1:])) == [1110, 1111, 1112],
+            "zonas do bando aprendido (e só dele) vão para o mapa do jogo (%s)" % cmd)
+    enviados.clear()
+    k._descobrir_em = 0
+    k.descobrir_zonas_jogo()
+    confere(not [l for l in enviados if l.startswith("descobrir ")], "não repete o pedido logo em seguida")
     zm = k.zonas_mapa()
     confere(sum(1 for z in zm if z.get("aprendida")) == 3 and
             not any(z.get("aprendida") for z in zm if str(z.get("bando_jogo")) == "222"),
