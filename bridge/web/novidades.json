@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-04c",
+  "titulo": "Patrulha de bandos",
+  "itens": [
+   "Novo botão 🔭 Patrulha no mapa: o personagem vai sozinho até cada bando médio ou grande que o app ainda não aprendeu nesta reserva, para a uns 350 m (o jogo mostra os bichos até ~750 m), espera até 3 min olhando e segue para o bando mais perto. Vai até você parar.",
+   "Longe do próximo bando (mais de 2 km), usa a viagem rápida até o agente, acampamento, torre ou barraca mais perto dele.",
+   "O que já aprendeu fica guardado: cada patrulha vai só nos bandos que faltam. Bando que não apareceu em 3 visitas fica para a próxima patrulha (outra hora do dia).",
+   "Na patrulha o andar não para por bicho perto. Para com o botão ■ Parar patrulha, com S, W ou F6 no jogo, ou quando aprender todos; no fim, um card no jogo diz quantos aprendeu.",
+   "O quadro do mapa mostra a patrulha: quantos faltam, para onde está indo e quantos aprendeu.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04b",
   "titulo": "Paradas da rota mais fáceis",
   "itens": [

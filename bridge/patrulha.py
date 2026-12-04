@@ -1,0 +1,192 @@
+"""Patrulha de bandos (04/12/2026).
+
+Pedido do usuário: "fazer o app ler vários bandos sem eu precisar estar de fato jogando". Um botão: o app junta os
+bandos médios e grandes da reserva que ainda não aprendeu (zonas do mapa sem voto suficiente em bando_zonas), vai
+até um ponto a ~350 m de cada um com o andar automático (sem parar por bicho perto), espera até 3 min ali (o jogo
+mostra os bichos até ~750 m; o app aprende com o bicho calmo dentro da zona ou indo para ela) e segue para o próximo,
+sempre o mais perto. Longe (> 2 km) usa a viagem rápida até o ponto de viagem (agente, acampamento, torre, barraca)
+mais perto do próximo bando. O que já aprendeu fica guardado (bando_zonas); bando visitado 3 vezes sem aparecer fica
+para a próxima patrulha. Para com o botão, com S/W/F6 no jogo, ou quando não falta nenhum.
+A classe Companion herda estes métodos (Patrulha)."""
+import math
+import time
+
+import missoes
+import painel
+from especies import grupo_de, nome_especie
+
+ESPERA_S = 180
+OBSERVA_M = 350                # para tão longe do centro do bando
+COBRE_M = 700                  # bandos a esta distância do ponto contam como "vistos" daqui
+VIAGEM_SE_M = 2000             # mais longe que isso: tenta viagem rápida
+VISITAS_MAX = 3
+
+
+def _d(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) / 100
+
+
+class Patrulha:
+    def _bandos_faltando(self):
+        """{bando do mapa: {"c": (x, y), "especie", "n_zonas"}} dos bandos médios/grandes ainda não aprendidos."""
+        nv = self.nivel()
+        tabela = ((self.dados.get("bando_zonas") or {}).get(nv) or {})
+        sabidos = set()
+        for b, votos in tabela.items():
+            if votos and painel._bando_aprendido(self, b, nv):
+                sabidos.add(str(max(votos.items(), key=lambda kv: kv[1])[0]))
+        grupos = {}
+        for z in self.zonas():
+            g = z.get("bando_jogo")
+            if g is None or grupo_de(z.get("especie"))[0] in missoes.PEQUENOS or not isinstance(z.get("x"), (int, float)):
+                continue
+            if str(g) in sabidos:
+                continue
+            grupos.setdefault(str(g), []).append(z)
+        return {g: {"c": (sum(z["x"] for z in zs) / len(zs), sum(z["y"] for z in zs) / len(zs)),
+                    "especie": zs[0].get("especie"), "n_zonas": len(zs)} for g, zs in grupos.items()}
+
+    def _visitas(self):
+        return self.dados.setdefault("patrulha_visitas", {}).setdefault(self.nivel() or "", {})
+
+    def info_patrulha(self):
+        p = getattr(self, "patrulha", None)
+        if not p:
+            return {"ativa": False}
+        return {"ativa": True, "estado": p.get("estado"), "faltam": p.get("faltam"), "aprendeu": p.get("aprendeu", 0),
+                "alvo": p.get("alvo_nome"), "alvo_m": p.get("alvo_m"), "inicio": p.get("inicio")}
+
+    def iniciar_patrulha(self):
+        if not self.em_reserva() or not self.conectado():
+            return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        falta = self._bandos_faltando()
+        if not falta:
+            return {"ok": False, "erro": "O app já aprendeu todos os bandos médios e grandes desta reserva."}
+        self.patrulha = {"estado": "planejar", "inicio": time.time(), "faltam": len(falta), "faltam_ini": len(falta),
+                         "aprendeu": 0, "viajou": False}
+        self.aviso_tecla = {"ts": time.time(), "texto": f"Patrulha de bandos começou: faltam {len(falta)} nesta reserva. "
+                                                        "S, F6 ou o botão param."}
+        return {"ok": True, "faltam": len(falta)}
+
+    def parar_patrulha(self, motivo="você parou"):
+        p = getattr(self, "patrulha", None)
+        if not p:
+            return {"ok": True}
+        self.patrulha = None
+        aa = getattr(self, "autoandar", None)
+        if aa and aa.get("patrulha"):
+            self.enviar_comando(["autoandar parar app"])
+        minutos = round((time.time() - p["inicio"]) / 60)
+        texto = f"Patrulha parou ({motivo}): aprendeu {p.get('aprendeu', 0)} bandos em {minutos} min; faltam {p.get('faltam')}."
+        self._aviso_auto(texto, card=True, titulo="Patrulha de bandos", sub=motivo.capitalize(),
+                         linhas=[("Aprendidos", f"{p.get('aprendeu', 0)} em {minutos} min"), ("Faltam", str(p.get("faltam")))])
+        try:
+            self.guardar_aviso(texto, "Patrulha de bandos", "bandos")
+        except Exception:
+            pass
+        return {"ok": True}
+
+    def patrulha_evento(self, motivo):
+        """Fim de um trecho do andar automático durante a patrulha."""
+        p = getattr(self, "patrulha", None)
+        if not p:
+            return
+        if motivo == "chegou":
+            p["estado"], p["espera_ini"] = "esperando", time.time()
+        elif motivo in ("travou", "sem_rota"):
+            self._contar_visita(p.get("alvos") or [])
+            p["estado"] = "planejar"
+        elif motivo in ("voce", "f6", "personagem", "no_carro", "outra_reserva", "sem_personagem", "jogo_recusou"):
+            self.parar_patrulha({"voce": "você assumiu o controle", "f6": "F6"}.get(motivo, motivo.replace("_", " ")))
+
+    def _contar_visita(self, alvos):
+        v = self._visitas()
+        for g in alvos:
+            v[g] = v.get(g, 0) + 1
+        self.salvar_pendente = True
+
+    def _ponto_viagem_para(self, alvo):
+        """O ponto de viagem rápida (agente, acampamento, torre, barraca) mais perto do alvo: (ponto, metros)."""
+        cands = [p for p in self.pois() if p.get("categoria") in ("npc", "acampamento", "torre") and p.get("descoberto") and "x" in p]
+        cands += [b for b in self.barracas() if not b.get("pendente") and "x" in b]
+        melhor = None
+        for p in cands:
+            dm = _d((p["x"], p["y"]), alvo)
+            if melhor is None or dm < melhor[1]:
+                melhor = (p, dm)
+        return melhor
+
+    def cuidar_patrulha(self):
+        p = getattr(self, "patrulha", None)
+        if not p:
+            return
+        if not self.em_reserva() or not self.conectado():
+            self.parar_patrulha("saiu da reserva ou fechou o jogo")
+            return
+        pos = (self.estado or {}).get("pos") or {}
+        if pos.get("x") is None:
+            return
+        eu = (pos["x"], pos["y"])
+        falta = self._bandos_faltando()
+        antes = p.get("faltam")
+        p["faltam"] = len(falta)
+        if antes is not None and len(falta) < antes:
+            p["aprendeu"] = p.get("aprendeu", 0) + (antes - len(falta))
+        if not falta:
+            self.parar_patrulha("todos os bandos aprendidos")
+            return
+        est = p.get("estado")
+        if est == "viajando":
+            dest = p["viagem"]
+            chegou = _d(eu, dest) < 300
+            if (chegou and time.time() - p.get("chegou_em", time.time()) > 6) or time.time() - p["viagem_em"] > 30:
+                p["estado"] = "planejar"
+            elif chegou:
+                p.setdefault("chegou_em", time.time())
+            return
+        if est == "andando":
+            aa = getattr(self, "autoandar", None)
+            if not aa and time.time() - p.get("andando_em", 0) > 20:
+                p["estado"] = "planejar"           # o andar não começou (o mod não respondeu): planeja de novo
+            return
+        if est == "esperando":
+            alvos = [g for g in p.get("alvos") or [] if g in falta]
+            perto = [g for g, b in falta.items() if _d(eu, b["c"]) <= COBRE_M]
+            if not alvos and not perto or time.time() - p["espera_ini"] > ESPERA_S:
+                self._contar_visita([g for g in set(alvos) | set(perto)])
+                p["estado"] = "planejar"
+            return
+        # planejar: o bando que falta mais perto (os visitados 3 vezes ficam para a próxima patrulha)
+        visitas = self._visitas()
+        cands = {g: b for g, b in falta.items() if visitas.get(g, 0) < VISITAS_MAX}
+        if not cands:
+            for g in falta:
+                visitas.pop(g, None)            # na próxima patrulha tenta de novo (outra hora do dia)
+            self.parar_patrulha(f"os {len(falta)} que faltam não apareceram em {VISITAS_MAX} visitas; tente outra hora do dia")
+            return
+        g, b = min(cands.items(), key=lambda kv: _d(eu, kv[1]["c"]))
+        c = b["c"]
+        dist = _d(eu, c)
+        p["alvo_nome"] = nome_especie(b["especie"]) or "bando"
+        p["alvos"] = [h for h, bb in falta.items() if _d(c, bb["c"]) <= COBRE_M]
+        if dist <= OBSERVA_M + 100:
+            p["estado"], p["espera_ini"], p["alvo_m"] = "esperando", time.time(), round(dist)
+            return
+        # ponto de observação: a 350 m do centro do bando, do lado de onde você vem
+        f = (dist - OBSERVA_M) / dist
+        ponto = (eu[0] + (c[0] - eu[0]) * f, eu[1] + (c[1] - eu[1]) * f)
+        p["alvo_m"] = round(_d(eu, ponto))
+        if p["alvo_m"] > VIAGEM_SE_M and not p.get("viajou"):
+            via = self._ponto_viagem_para(ponto)
+            if via and via[1] + 1000 < p["alvo_m"]:
+                r = self.ir_ate({"x": via[0]["x"], "y": via[0]["y"], "z": via[0].get("z")})
+                if r.get("ok"):
+                    p.update(estado="viajando", viagem=(via[0]["x"], via[0]["y"]), viagem_em=time.time(), viajou=True)
+                    p.pop("chegou_em", None)
+                    return
+        p["viajou"] = False
+        r = self.iniciar_autoandar([ponto], patrulha=True)
+        if r.get("ok"):
+            p["estado"], p["andando_em"] = "andando", time.time()
+        else:
+            self._contar_visita(p["alvos"])

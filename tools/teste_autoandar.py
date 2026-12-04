@@ -1,6 +1,7 @@
 """Testes do andar automático e do modo rota (bridge/autoandar.py). Roda no CI junto com os da tocaia.
 python tools/teste_autoandar.py"""
 import json
+import math
 import os
 import sys
 import tempfile
@@ -206,6 +207,43 @@ try:
     confere("\tparada1" in emb and "\tparada2" in emb and "Rota: parada 2" in emb, "paradas numeradas no mapa do jogo")
     r = k.rota_pino()
     confere(r.get("ok") and len(r.get("trechos") or []) == 2, "/api/rota com paradas devolve os trechos")
+    # --- patrulha de bandos
+    k.acao_rota({"acao": "modo", "ligar": False})
+    E = "Animals.Types.Deer.MountainMule"
+    zonas = []
+    for g, (cx, cy) in {111: (466129, -10000), 222: (566129, -29151), 333: (966129, -29151)}.items():
+        for i, tipo in enumerate(("Eating", "Drinking", "Resting")):
+            zonas.append({"grupo": g, "especie": E, "descoberta": False, "hash": g * 10 + i, "tipo": tipo, "x": cx + i * 2000, "y": cy})
+    zonas.append({"grupo": 999, "especie": "Animals.Types.Rabbit.Cottontail", "descoberta": False, "hash": 9990, "tipo": "Eating",
+                  "x": 467000, "y": -29151})
+    with open(os.path.join(mod, "zonas_Colorado_BlockOut.json"), "w", encoding="utf-8") as f:
+        json.dump(zonas, f)
+    k._zonas_cache = None
+    k.dados.setdefault("bando_zonas", {})["Colorado_BlockOut"] = {E + "|1": {"111": 3}}
+    enviados.clear()
+    r = k.acao_rota({"acao": "patrulha"})
+    confere(r.get("ok") and r.get("faltam") == 2, "patrulha: faltam 2 (aprendido e coelho fora) (%s)" % r)
+    k.cuidar_patrulha()
+    confere(k.patrulha["estado"] == "andando" and "autoandar iniciar" in enviados and k.autoandar.get("patrulha"),
+            "patrulha anda até o bando mais perto")
+    with open(os.path.join(mod, "rota_auto.txt"), encoding="utf-8") as f:
+        ult = f.read().splitlines()[-1].split("\t")
+    dist_ult = math.hypot(float(ult[0]) - 568129, float(ult[1]) + 29151) / 100
+    confere(300 < dist_ult < 420, "para a ~350 m do bando (%.0f m)" % dist_ult)
+    k.evento_autoandar({"estado": "fim", "motivo": "chegou", "rota": k.autoandar["rota"]})
+    confere(k.patrulha["estado"] == "esperando", "chegou: espera olhando")
+    k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = {"222": 2}
+    k.estado["pos"] = {"x": 532000.0, "y": -29151.0, "z": 0}
+    k.cuidar_patrulha()
+    confere(k.patrulha["aprendeu"] == 1 and k.patrulha["faltam"] == 1, "aprendeu o bando enquanto esperava")
+    k.cuidar_patrulha()
+    confere(k.patrulha["estado"] in ("andando", "viajando") and k.patrulha["alvo_nome"], "segue para o próximo bando")
+    k.patrulha["estado"], k.patrulha["espera_ini"], k.patrulha["alvos"] = "esperando", time.time() - 999, ["333"]
+    k.cuidar_patrulha()
+    confere(k._visitas().get("333") == 1, "bando que não apareceu em 3 min conta uma visita")
+    k.autoandar = {"rota": "x", "patrulha": True, "ativo": True, "pedido_em": time.time()}
+    k.evento_autoandar({"estado": "fim", "motivo": "voce", "rota": "x"})
+    confere(k.patrulha is None, "S no jogo para a patrulha")
 except Exception:
     import traceback
     traceback.print_exc()

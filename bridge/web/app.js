@@ -424,6 +424,13 @@ async function andarSozinho() {
   const r = await rotaAcao("andar");
   if (r.ok) moAviso("Andando sozinho. No jogo: Shift corre, S ou F6 param.", "ok");
 }
+async function patrulha() {
+  if (rotaInfo.patrulha?.ativa) return rotaAcao("parar_patrulha");
+  if (!await perguntar("Patrulha de bandos: o personagem vai sozinho até cada bando médio ou grande que o app ainda não aprendeu nesta reserva, para a uns 350 m, espera até 3 min olhando e segue para o mais perto. Longe, usa a viagem rápida.\n\nVai até você parar (botão, S ou F6 no jogo). Deixe o jogo e o app abertos.", "Começar")) return;
+  const r = await rotaAcao("patrulha");
+  if (r.ok) moAviso(`Patrulha começou: faltam ${r.faltam} bandos nesta reserva.`, "ok");
+}
+const PATRULHA_EST = { planejar: "escolhendo o próximo", viajando: "viagem rápida", andando: "indo", esperando: "olhando" };
 function desenharParadas(d) {
   rotaInfo = d.rota_auto || { modo_rota: false, paradas: [] };
   const emReserva = d.em_reserva && d.reserva;
@@ -433,7 +440,11 @@ function desenharParadas(d) {
   $("rota-n").textContent = rotaInfo.modo_rota ? `${n}/${rotaInfo.max_paradas || 9}` : "";
   $("btn-rota-limpar").style.display = emReserva && rotaInfo.modo_rota && n ? "" : "none";
   const temDestino = (rotaInfo.modo_rota && n) || d.estado?.pino_jogo || d.pino_app;
-  $("btn-andar").style.display = emReserva && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
+  const pat = rotaInfo.patrulha || {};
+  $("btn-patrulha").style.display = emReserva ? "" : "none";
+  $("btn-patrulha").classList.toggle("ativo", !!pat.ativa);
+  $("btn-patrulha").textContent = pat.ativa ? `■ Parar patrulha (${pat.faltam})` : "🔭 Patrulha";
+  $("btn-andar").style.display = emReserva && !pat.ativa && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
   $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
   const lista = rotaInfo.modo_rota ? rotaInfo.paradas : [];
@@ -720,6 +731,9 @@ function atualizarMarcadores(d) {
 function minTxt(s) { if (s == null) return "–"; const m = Math.round(s / 60); return m < 1 ? "<1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; }
 function tempoRotaTxt(d) { const t = d.rota_auto?.tempo; return t ? `🚶 ${minTxt(t.andando_s)} · 🏃 ${minTxt(t.correndo_s)}` : ""; }
 function tempoRotaHud(d, pino, st) {
+  const pat = d.rota_auto?.patrulha;
+  if (pat?.ativa) return ["Patrulha de bandos", `faltam ${pat.faltam}`,
+    `${PATRULHA_EST[pat.estado] || pat.estado}${pat.alvo ? ` · ${esc(pat.alvo)}` : ""}${pat.alvo_m != null && pat.estado !== "esperando" ? ` (${metros(pat.alvo_m)})` : ""} · aprendeu ${pat.aprendeu}`];
   const t = d.rota_auto?.tempo;
   const paradas = d.rota_auto?.modo_rota && d.rota_auto.paradas.length;
   if (t) return [paradas ? `Rota · ${paradas} parada${paradas === 1 ? "" : "s"}` : "Pino · pela rota", metros(t.m), tempoRotaTxt(d)];

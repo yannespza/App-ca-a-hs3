@@ -56,6 +56,7 @@ from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
+from patrulha import Patrulha
 
 
 # ------------------------------------------------------------------ caminhos
@@ -507,7 +508,7 @@ def morte_natural(ab):
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = threading.Lock()
@@ -3980,6 +3981,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("vigiar_pino", self.vigiar_pino)
             self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
             self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
+            self._passo("cuidar_patrulha", self.cuidar_patrulha)      # 04/12: patrulha de bandos
             self._passo("separar_por_reserva", self.separar_por_reserva)
             self._passo("ler_animais", self.ler_animais)
             mudou = False
