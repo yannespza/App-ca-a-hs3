@@ -13,10 +13,12 @@ import time
 
 import missoes
 import painel
+import rotas
 from especies import grupo_de, nome_especie
 
 ESPERA_S = 180
-OBSERVA_M = 350                # para tão longe do centro do bando
+OBSERVA_M = 350                # para tão longe do centro do bando (fora da estrada)
+ESTRADA_MIN_M, ESTRADA_MAX_M = 250, 650     # 04/12: ponto de observação de preferência numa estrada/trilha nesta faixa
 COBRE_M = 700                  # bandos a esta distância do ponto contam como "vistos" daqui
 VIAGEM_SE_M = 2000             # mais longe que isso: tenta viagem rápida
 VISITAS_MAX = 3
@@ -54,7 +56,7 @@ class Patrulha:
         if not p:
             return {"ativa": False}
         return {"ativa": True, "estado": p.get("estado"), "faltam": p.get("faltam"), "aprendeu": p.get("aprendeu", 0),
-                "alvo": p.get("alvo_nome"), "alvo_m": p.get("alvo_m"), "inicio": p.get("inicio")}
+                "alvo": p.get("alvo_nome"), "alvo_m": p.get("alvo_m"), "inicio": p.get("inicio"), "ponto": p.get("ponto")}
 
     def iniciar_patrulha(self):
         if not self.em_reserva() or not self.conectado():
@@ -116,6 +118,22 @@ class Patrulha:
                 melhor = (p, dm)
         return melhor
 
+    def _ponto_estrada(self, c, eu):
+        g = rotas.grafo(self.nivel())
+        if g is None:
+            return None
+        melhor = None
+        cx, cy = int(c[0] // 20000), int(c[1] // 20000)          # grade de 200 m do grafo
+        idx = [i for gx in range(cx - 4, cx + 5) for gy in range(cy - 4, cy + 5) for i in g.grade.get((gx, gy), ())]
+        for i in idx[::3]:
+            q = g.pts[i]
+            dc = _d(q, c)
+            if ESTRADA_MIN_M <= dc <= ESTRADA_MAX_M:
+                de = _d(q, eu)
+                if melhor is None or de < melhor[0]:
+                    melhor = (de, q)
+        return melhor[1] if melhor else None
+
     def cuidar_patrulha(self):
         p = getattr(self, "patrulha", None)
         if not p:
@@ -170,11 +188,15 @@ class Patrulha:
         p["alvo_nome"] = nome_especie(b["especie"]) or "bando"
         p["alvos"] = [h for h, bb in falta.items() if _d(c, bb["c"]) <= COBRE_M]
         if dist <= OBSERVA_M + 100:
-            p["estado"], p["espera_ini"], p["alvo_m"] = "esperando", time.time(), round(dist)
+            p["estado"], p["espera_ini"], p["alvo_m"], p["ponto"] = "esperando", time.time(), round(dist), None
             return
-        # ponto de observação: a 350 m do centro do bando, do lado de onde você vem
-        f = (dist - OBSERVA_M) / dist
-        ponto = (eu[0] + (c[0] - eu[0]) * f, eu[1] + (c[1] - eu[1]) * f)
+        # ponto de observação (04/12, usuário: "priorize estradas e trilhas"): numa estrada/trilha a 250–650 m do centro
+        # do bando, a mais perto de você; sem estrada ali, a 350 m do centro, do lado de onde você vem
+        ponto = self._ponto_estrada(c, eu)
+        if ponto is None:
+            f = (dist - OBSERVA_M) / dist
+            ponto = (eu[0] + (c[0] - eu[0]) * f, eu[1] + (c[1] - eu[1]) * f)
+        p["ponto"] = [round(ponto[0]), round(ponto[1])]
         p["alvo_m"] = round(_d(eu, ponto))
         if p["alvo_m"] > VIAGEM_SE_M and not p.get("viajou"):
             via = self._ponto_viagem_para(ponto)

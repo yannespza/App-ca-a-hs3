@@ -15,8 +15,78 @@ _PASTA = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(_
 _cache = {}
 
 
+# 04/12 (usuário: "havia uma ponte ao lado do jogador, mas a trilha preferiu ir pela água"): máscara de água fina
+# (agua2k_<nivel>.png, 2048 px, ~6 m; tools/agua2k_build.py). Ponte e vau não são azuis no mapa (a estrada/trilha é
+# desenhada por cima), então só a água de verdade fica marcada. Trecho do grafo que cruza água (pulo do esqueleto ou
+# ligação sem estrada desenhada) custa 50x; a ligação até a estrada que cruza água também.
+MUNDO = {"Colorado_BlockOut": 1224200.0, "Texas_a": 1224000.0}
+PESO_AGUA = 50.0
+_agua2k = {}
+# Passagens (pontes e vaus) que o mapa pinta de azul: células da máscara fina (2048) que valem como chão seco.
+# O app aprende sozinho por onde você (ou o carro) atravessou um rio e o usuário pode marcar no mapa (companion).
+_passagens = {}
+
+
+def definir_passagens(nivel, celulas):
+    """celulas: conjunto de (cx, cy) da máscara de 2048. Refaz o grafo da reserva na próxima rota."""
+    novo = set(celulas)
+    if _passagens.get(nivel) == novo:
+        return False
+    _passagens[nivel] = novo
+    _cache.pop(nivel, None)
+    return True
+
+
+def celulas_cruzadas(nivel, a, b, folga=1):
+    """Células de água (máscara fina) que o segmento a–b atravessa, com `folga` células de cada lado."""
+    m = agua_fina(nivel)
+    if m is None:
+        return set()
+    out = set()
+    for cx, cy in _linha(m.cel(*a), m.cel(*b)):
+        if m.m[cx, cy] > 127:
+            for dx in range(-folga, folga + 1):
+                for dy in range(-folga, folga + 1):
+                    out.add((cx + dx, cy + dy))
+    return out
+
+
+class AguaFina:
+    def __init__(self, img, mundo, nivel=None):
+        self.n = img.size[0]
+        self.mundo = mundo
+        self.m = img.convert("L").load()
+        self.nivel = nivel
+
+    def cel(self, x, y):
+        n = self.n
+        return (min(n - 1, max(0, int((x / self.mundo + 0.5) * n))), min(n - 1, max(0, int((y / self.mundo + 0.5) * n))))
+
+    def mundo_de(self, cx, cy):
+        n = self.n
+        return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
+
+    def agua(self, cx, cy):
+        return self.m[cx, cy] > 127 and (cx, cy) not in _passagens.get(self.nivel, ())
+
+    def cruza(self, a, b):
+        """O segmento a–b (mundo) passa por água? (as pontas não contam: começar/terminar na margem pode)"""
+        cs = _linha(self.cel(*a), self.cel(*b))
+        return any(self.agua(*c) for c in cs[1:-1]) if len(cs) > 2 else False
+
+
+def agua_fina(nivel, mundo=None):
+    if nivel not in _agua2k:
+        try:
+            from PIL import Image
+            _agua2k[nivel] = AguaFina(Image.open(os.path.join(_PASTA, f"agua2k_{nivel}.png")), mundo or MUNDO.get(nivel, 1224000.0), nivel)
+        except Exception:
+            _agua2k[nivel] = None
+    return _agua2k[nivel]
+
+
 class Grafo:
-    def __init__(self, dados):
+    def __init__(self, dados, agua=None):
         pts, viz = [], []
         idx = {}
 
@@ -38,9 +108,12 @@ class Grafo:
                 if u == v:
                     continue
                 w = math.dist(pts[u], pts[v]) * fator
+                if agua is not None and agua.cruza(pts[u], pts[v]):
+                    w *= PESO_AGUA
                 viz[u].append((v, w))
                 viz[v].append((u, w))
         self.pts, self.viz = pts, viz
+        self.agua = agua
         # grade de 200 m para achar o ponto de estrada mais perto rápido
         self.grade = {}
         for i, (x, y) in enumerate(pts):
@@ -60,20 +133,24 @@ class Grafo:
         return []
 
     def rota(self, origem, destino):
-        """Caminho mais curto. Os trechos até a estrada (a pé ou fora da via) contam 3x a distância."""
-        o = self.perto(*origem)
-        d = self.perto(*destino)
+        """Caminho mais curto. Os trechos até a estrada (a pé ou fora da via) contam 3x a distância; se a ligação até a
+        estrada cruza água (rio sem ponte), 50x."""
+        o = self.perto(*origem, n=12)
+        d = self.perto(*destino, n=12)
         if not o or not d:
             return None
         FORA = 3.0
         dist, ant = {}, {}
         fila = []
+        def fora(p, q):
+            c = math.dist(p, q) * FORA
+            return c * PESO_AGUA if self.agua is not None and self.agua.cruza(p, q) else c
         for i in o:
-            c = math.dist(origem, self.pts[i]) * FORA
+            c = fora(origem, self.pts[i])
             dist[i] = c
             ant[i] = None
             heapq.heappush(fila, (c, i))
-        fim = {i: math.dist(destino, self.pts[i]) * FORA for i in d}
+        fim = {i: fora(self.pts[i], destino) for i in d}
         melhor, alvo = math.inf, None
         while fila:
             c, u = heapq.heappop(fila)
@@ -113,10 +190,11 @@ _agua = {}
 
 
 class Agua:
-    def __init__(self, img, mundo):
+    def __init__(self, img, mundo, nivel=None):
         self.n = img.size[0]
         self.mundo = mundo
         self.m = img.convert("L").load()
+        self.nivel = nivel if self.n == 2048 else None      # passagens valem só na máscara fina
 
     def cel(self, x, y):
         n = self.n
@@ -127,13 +205,15 @@ class Agua:
         return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
 
     def agua(self, cx, cy):
-        return self.m[cx, cy] > 127
+        return self.m[cx, cy] > 127 and (cx, cy) not in _passagens.get(self.nivel, ())
 
-    def caminho(self, a, b, margem=40, limite=60000):
+    def caminho(self, a, b, margem=None, limite=250000):
         """A* em 8 direções, só numa caixa em volta dos dois pontos. Devolve pontos do mundo ou None."""
         (ax, ay), (bx, by) = self.cel(*a), self.cel(*b)
         if (ax, ay) == (bx, by):
             return None
+        if margem is None:
+            margem = 40 * self.n // 1024           # ~480 m de folga em volta (a máscara fina tem o dobro de células)
         x0, x1 = max(0, min(ax, bx) - margem), min(self.n - 1, max(ax, bx) + margem)
         y0, y1 = max(0, min(ay, by) - margem), min(self.n - 1, max(ay, by) + margem)
         h = lambda x, y: math.hypot(x - bx, y - by)
@@ -152,7 +232,8 @@ class Agua:
                 nx_, ny_ = x + dx, y + dy
                 if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
                     continue
-                pen = 40 if self.agua(nx_, ny_) and (nx_, ny_) != (bx, by) else 1   # água só se não tiver outro jeito
+                # água só se não tiver outro jeito (04/12: 400x; o personagem não entra na água fora das passagens)
+                pen = 400 if self.agua(nx_, ny_) and (nx_, ny_) != (bx, by) else 1
                 nc = c + w * pen
                 if nc < custo.get((nx_, ny_), math.inf):
                     custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
@@ -185,7 +266,8 @@ def agua(nivel, mundo):
     if nivel not in _agua:
         try:
             from PIL import Image
-            _agua[nivel] = Agua(Image.open(os.path.join(_PASTA, f"agua_{nivel}.png")), mundo)
+            fina = os.path.join(_PASTA, f"agua2k_{nivel}.png")       # 04/12: rios estreitos também
+            _agua[nivel] = Agua(Image.open(fina if os.path.exists(fina) else os.path.join(_PASTA, f"agua_{nivel}.png")), mundo, nivel)
         except Exception:
             _agua[nivel] = None
     return _agua[nivel]
@@ -205,7 +287,7 @@ def grafo(nivel):
         caminho = os.path.join(_PASTA, f"estradas_{nivel}.json")
         try:
             with open(caminho, encoding="utf-8") as f:
-                _cache[nivel] = Grafo(json.load(f))
+                _cache[nivel] = Grafo(json.load(f), agua_fina(nivel))
         except (OSError, ValueError):
             _cache[nivel] = None
     return _cache[nivel]

@@ -80,6 +80,30 @@ pts = autoandar.juntar_trechos([t, t2])
 confere(len(pts) > 100 and all(isinstance(p, tuple) for p in pts), "juntar_trechos monta a lista única (%d pontos)" % len(pts))
 confere(all(autoandar._d(pts[i], pts[i + 1]) > 50 for i in range(len(pts) - 1)), "sem pontos repetidos seguidos")
 
+# --- água (04/12): máscara fina pega o rio estreito; ligação até a estrada não cruza rio se houver outro jeito
+import rotas  # noqa: E402
+mf = rotas.agua_fina("Colorado_BlockOut")
+confere(mf is not None and mf.cruza((476933, -110659), (480221, -109464)), "máscara fina vê o rio estreito do teste do usuário")
+confere(not mf.cruza((479708, -109387), (480449, -109383)), "na estrada vermelha não tem água")
+g = rotas.grafo("Colorado_BlockOut")
+viz_agua = sum(1 for u in range(len(g.pts)) for v, w in g.viz[u] if mf.cruza(g.pts[u], g.pts[v]))
+confere(viz_agua > 0, "trechos do grafo que cruzam água ficam marcados (%d)" % viz_agua)
+# passagem aprendida andando: atravessou o rio a pé = ponte/vau
+c.estado = {"mapa": "Colorado_BlockOut", "pos": {"x": 476933.0, "y": -110659.0, "z": 0}, "ts": 1}
+c.aprender_passagens()
+c.estado = {"mapa": "Colorado_BlockOut", "pos": {"x": 479900.0, "y": -109500.0, "z": 0}, "ts": 2}
+c.aprender_passagens()
+confere(len((c.dados.get("passagens") or {}).get("Colorado_BlockOut") or []) > 0, "atravessar o rio andando vira passagem")
+confere(not mf.cruza((476933, -110659), (479900, -109500)), "com a passagem, aquele trecho não conta mais como água")
+c.estado = {"mapa": "Colorado_BlockOut", "pos": {"x": 300000.0, "y": -110659.0, "z": 0}, "ts": 3}
+antes = len(c.dados["passagens"]["Colorado_BlockOut"])
+c.aprender_passagens()
+confere(len(c.dados["passagens"]["Colorado_BlockOut"]) == antes, "viagem rápida (pulo grande) não vira passagem")
+confere(c.marcar_passagem(478500, -110000)["ok"] in (True, False), "marcar passagem no mapa responde")
+c.dados["passagens"] = {}
+c.carregar_passagens()
+c.estado = {"mapa": "Colorado_BlockOut", "pos": {"x": 466129.0, "y": -29151.0, "z": -54563.0}}
+
 # --- modo rota: pino do jogo vira parada, sem repetir; app acrescenta; limite e ordem
 confere(c.acao_rota({"acao": "add", "x": 1, "y": 1})["ok"] is False, "sem modo rota não acrescenta parada")
 c.estado["pino_jogo"] = {"x": 470000.0, "y": -30000.0, "z": 0}
@@ -207,6 +231,16 @@ try:
     confere("\tparada1" in emb and "\tparada2" in emb and "Rota: parada 2" in emb, "paradas numeradas no mapa do jogo")
     r = k.rota_pino()
     confere(r.get("ok") and len(r.get("trechos") or []) == 2, "/api/rota com paradas devolve os trechos")
+    # --- rota do andar automático aparece no GPS
+    k.acao_rota({"acao": "limpar"})
+    k.iniciar_autoandar([(470000.0, -30000.0)])
+    r = k.rota_pino()
+    confere(r.get("andando") and r.get("trechos"), "andando: /api/rota mostra a rota que ele está fazendo")
+    k.autoandar = None
+    # --- patrulha: ponto de observação numa estrada
+    cand = k._ponto_estrada((470000.0, -110000.0), (479708.0, -109387.0))
+    confere(cand is not None and 250 <= math.hypot(cand[0] - 470000, cand[1] + 110000) / 100 <= 650,
+            "patrulha: ponto de observação numa estrada a 250–650 m do bando (%s)" % (cand,))
     # --- patrulha de bandos
     k.acao_rota({"acao": "modo", "ligar": False})
     E = "Animals.Types.Deer.MountainMule"

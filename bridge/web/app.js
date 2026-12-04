@@ -376,6 +376,7 @@ function perguntarPino(ll, rotulo, destino) {
       : `<button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
          ${temPino() ? `<br><button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="addParada(event, true)" title="Liga o modo rota: o pino atual vira a parada 1 e este ponto a parada 2">➕ Somar como parada 2 (rota)</button>` : ""}`}
     ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
+    <br><button class="btn-papel" style="margin-top:6px" onclick="marcarPassagem(event)" title="Ponte ou vau que o mapa pinta como água: as rotas do app passam a usar este lugar para atravessar o rio">🌉 Ponte ou passagem aqui</button>
     ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
     ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">🐕 Mandar o cão aqui</button>` : ""}</div>`;
   // no celular a telemetria fica no alto: o mapa se ajeita para o balão não ficar escondido atrás dela
@@ -412,6 +413,14 @@ async function alternarModoRota() {
   if (r.ok && ligar) moAviso("Modo rota ligado: cada pino que você marcar no jogo e cada clique \"Parada\" aqui no mapa entram na rota. F6 no jogo anda sozinho.", "ok");
 }
 function temPino() { const d = ultimoEstado || {}; return !!((d.estado?.pino_jogo && d.estado.pino_jogo.x) || d.pino_app); }
+async function marcarPassagem(ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  if (!pinoPendente) return;
+  const w = fromLL(pinoPendente.ll); pinoPendente = null;
+  const r = await rotaAcao("passagem", { x: w.x, y: w.y });
+  if (r.ok) moAviso("Passagem marcada: as rotas passam a atravessar o rio por aqui. (O app também aprende sozinho por onde você atravessa.)", "ok");
+}
+let marcPatrulha = null;
 async function addParada(ev, ligar) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   if (!pinoPendente) return;
@@ -447,6 +456,12 @@ function desenharParadas(d) {
   $("btn-andar").style.display = emReserva && !pat.ativa && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
   $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
+  // alvo da patrulha (ponto de observação)
+  const pp = pat.ativa && pat.ponto;
+  if (pp) {
+    if (!marcPatrulha) marcPatrulha = L.marker(toLL({ x: pp[0], y: pp[1] }), { icon: L.divIcon({ className: "", html: '<div class="mk-parada" style="font-size:15px">🔭</div>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 960 }).addTo(mapa);
+    marcPatrulha.setLatLng(toLL({ x: pp[0], y: pp[1] })).bindTooltip(`Patrulha: olhar o bando de ${esc(pat.alvo || "?")} daqui`);
+  } else if (marcPatrulha) { mapa.removeLayer(marcPatrulha); marcPatrulha = null; }
   const lista = rotaInfo.modo_rota ? rotaInfo.paradas : [];
   const t = JSON.stringify(lista.map((p) => [p.id, p.n, Math.round(p.x), Math.round(p.y)]));
   if (t === paradasTexto) return;
@@ -703,7 +718,10 @@ function atualizarMarcadores(d) {
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
     marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (!d.rota_auto?.modo_rota && tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
-  desenharRota((d.rota_auto?.modo_rota && d.rota_auto.paradas.length) ? d.rota_auto.paradas[0] : pino, st);
+  // 04/12: andando sozinho (inclusive na patrulha) o GPS mostra a rota que ele está fazendo
+  const ra = d.rota_auto || {};
+  desenharRota((ra.andando || ra.pedido) ? (ra.patrulha?.ponto ? { x: ra.patrulha.ponto[0], y: ra.patrulha.ponto[1] } : st.pos)
+    : (ra.modo_rota && ra.paradas.length) ? ra.paradas[0] : pino, st);
   desenharParadas(d);
   window._rastreados = d.rastreados || [];
   desenharBarracas(d);

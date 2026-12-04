@@ -1809,6 +1809,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
     def rota_pino(self):
         """GPS: rota de carro da sua posição até o pino, pelas estradas da reserva (bridge/rotas.py).
         04/12: com o modo rota ligado e paradas marcadas, a rota passa por todas (trechos, autoandar.py)."""
+        andando = self.rota_andando()
+        if andando:
+            return andando
         if self.modo_rota() and self.paradas():
             return self.rota_paradas()
         nivel = self.nivel()
@@ -3979,6 +3982,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 self.dados["jogador"] = nome.strip()
                 self.salvar_pendente = True
             self._passo("vigiar_pino", self.vigiar_pino)
+            self._passo("carregar_passagens", self.carregar_passagens)  # 04/12: pontes e vaus aprendidos
+            self._passo("aprender_passagens", self.aprender_passagens)
             self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
             self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
             self._passo("cuidar_patrulha", self.cuidar_patrulha)      # 04/12: patrulha de bandos

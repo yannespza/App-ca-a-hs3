@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-04d",
+  "titulo": "Rotas sem atravessar rio + patrulha pelas estradas",
+  "itens": [
+   "Corrigido: a rota a pé atravessava o rio do lado de uma ponte. O app agora usa um mapa de água bem mais fino (pega rios estreitos) e evita cruzar água fora das passagens, tanto no GPS quanto no andar sozinho e na patrulha.",
+   "Pontes e vaus que o mapa pinta de azul: o app aprende sozinho por onde você (a pé ou de carro) atravessou um rio, e passa a usar essas passagens nas rotas. Você também pode marcar: clique no mapa e escolha \"🌉 Ponte ou passagem aqui\".",
+   "Patrulha: o ponto de observação de cada bando agora fica de preferência numa estrada ou trilha, a 250–650 m do bando; só sem estrada perto ele para fora dela.",
+   "O GPS do mapa mostra a rota que o personagem está fazendo enquanto anda sozinho, inclusive na patrulha, e o ponto de observação (🔭).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04c",
   "titulo": "Patrulha de bandos",
   "itens": [

@@ -172,6 +172,11 @@ class AutoAndar:
             return {"ok": True}
         if acao == "andar":
             return self.iniciar_autoandar()
+        if acao == "passagem":
+            try:
+                return self.marcar_passagem(float(corpo["x"]), float(corpo["y"]))
+            except (KeyError, TypeError, ValueError):
+                return {"ok": False, "erro": "Ponto inválido."}
         if acao == "patrulha":
             return self.iniciar_patrulha()
         if acao == "parar_patrulha":
@@ -222,6 +227,79 @@ class AutoAndar:
         self._trechos_cache = (chave, res)
         return res
 
+    def rota_andando(self):
+        """04/12 (usuário): a rota que o andar automático está fazendo (inclusive na patrulha) aparece no GPS do app."""
+        aa = getattr(self, "autoandar", None)
+        if aa and aa.get("trechos"):
+            return {"ok": True, "trechos": aa["trechos"], "m_total": aa.get("m_total") or 0, "andando": True}
+        return None
+
+    # --- passagens (pontes e vaus): a máscara de água do mapa pinta o rio por baixo de algumas pontes
+    def carregar_passagens(self):
+        nv = self.nivel()
+        if not nv:
+            return
+        lista = (self.dados.get("passagens") or {}).get(nv) or []
+        if getattr(self, "_passagens_n", None) == (nv, len(lista)):
+            return
+        self._passagens_n = (nv, len(lista))
+        cel = set()
+        for k in lista:
+            try:
+                cx, cy = k.split(",")
+                cel.add((int(cx), int(cy)))
+            except ValueError:
+                pass
+        rotas.definir_passagens(nv, cel)
+        self._trechos_cache = None
+
+    def _somar_passagem(self, celulas):
+        nv = self.nivel()
+        if not nv or not celulas:
+            return 0
+        lista = self.dados.setdefault("passagens", {}).setdefault(nv, [])
+        tem = set(lista)
+        novas = [f"{cx},{cy}" for cx, cy in sorted(celulas) if f"{cx},{cy}" not in tem]
+        lista.extend(novas)
+        del lista[:-6000]
+        if novas:
+            self.salvar_pendente = True
+            self.carregar_passagens()
+        return len(novas)
+
+    def aprender_passagens(self):
+        """Por onde você (a pé ou de carro) atravessou um rio do mapa é ponte ou vau: vira passagem para as rotas."""
+        if not self.em_reserva():
+            self._pos_passagem = None
+            return
+        st = self.estado or {}
+        pos = st.get("pos") or {}
+        if pos.get("x") is None:
+            return
+        atual = (self.nivel(), pos["x"], pos["y"], st.get("ts"))
+        ant = getattr(self, "_pos_passagem", None)
+        self._pos_passagem = atual
+        if not ant or ant[0] != atual[0] or ant[3] == atual[3] or time.time() < getattr(self, "pausa_pos_ate", 0):
+            return
+        d = math.hypot(atual[1] - ant[1], atual[2] - ant[2]) / 100
+        if not 0.5 < d < 40:              # parado, ou viagem rápida (pulo grande)
+            return
+        cel = rotas.celulas_cruzadas(self.nivel(), (ant[1], ant[2]), (atual[1], atual[2]))
+        if cel and self._somar_passagem(cel):
+            print(f"passagem aprendida: {len(cel)} células perto de {atual[1]:.0f},{atual[2]:.0f}")
+
+    def marcar_passagem(self, x, y):
+        nv = self.nivel()
+        m = rotas.agua_fina(nv) if nv else None
+        if m is None:
+            return {"ok": False, "erro": "Sem máscara de água nesta reserva."}
+        cx, cy = m.cel(x, y)
+        cel = {(cx + dx, cy + dy) for dx in range(-3, 4) for dy in range(-3, 4) if m.m[cx + dx, cy + dy] > 127}
+        if not cel:
+            return {"ok": False, "erro": "Aqui não tem água no mapa: não precisa marcar."}
+        self._somar_passagem(cel)
+        return {"ok": True}
+
     def rota_paradas(self):
         ps = self.paradas()
         return self._trechos([(p["x"], p["y"]) for p in ps]) if ps else {"ok": False}
@@ -264,6 +342,7 @@ class AutoAndar:
             return {"ok": False, "erro": "O jogo não está aberto."}
         m_total = sum(t.get("m") or 0 for t in trechos)
         self.autoandar = {"rota": rid, "pedido_em": time.time(), "ativo": False, "m_total": m_total, "patrulha": patrulha,
+                          "trechos": trechos,
                           "paradas": len(destinos), "ignorar": self._animais_perto(ANIMAL_PARAR_M * 1.5)}
         if patrulha:
             return {"ok": True, "m_total": m_total}
