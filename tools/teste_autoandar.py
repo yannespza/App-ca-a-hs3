@@ -262,6 +262,10 @@ try:
         json.dump(zonas, f)
     k._zonas_cache = None
     k.dados.setdefault("bando_zonas", {})["Colorado_BlockOut"] = {E + "|1": {"111": 3}}
+    zm = k.zonas_mapa()
+    confere(sum(1 for z in zm if z.get("aprendida")) == 3 and
+            not any(z.get("aprendida") for z in zm if str(z.get("bando_jogo")) == "222"),
+            "zonas do bando aprendido vão marcadas para o mapa do app")
     enviados.clear()
     r = k.acao_rota({"acao": "patrulha"})
     confere(r.get("ok") and r.get("faltam") == 2, "patrulha: faltam 2 (aprendido e coelho fora) (%s)" % r)

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-04h",
+  "titulo": "Zonas dos bandos aprendidos no mapa do app",
+  "itens": [
+   "As zonas (comer, beber, descansar) de cada bando que o app já aprendeu aparecem no mapa do app, mesmo que você ainda não tenha descoberto no jogo. Elas ficam com a borda tracejada; as descobertas no jogo continuam com a borda cheia.",
+   "A cada bando novo aprendido (inclusive pela patrulha), as zonas dele entram no mapa sozinhas.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04g",
   "titulo": "Patrulha troca de destino no caminho",
   "itens": [

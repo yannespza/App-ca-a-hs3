@@ -4646,7 +4646,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.melhor_hora(tag))
         if caminho == "/api/zonas":
             with APP.lock:
-                return self.responder(200, APP.zonas())
+                return self.responder(200, APP.zonas_mapa())
         if caminho == "/api/historico_avisos":
             with APP.lock:
                 lista = list(reversed(APP.dados.get("avisos_hist") or []))

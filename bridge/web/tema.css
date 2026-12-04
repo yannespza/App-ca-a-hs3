@@ -627,3 +627,6 @@ body.noite .topo-menu button { color: #ecdcb8; }
 .dp-cacar { margin: 10px 0 14px; }
 .mo-comparar { margin-left: 10px; vertical-align: middle; }
 .mo-kit-abas { margin: 6px 0 10px; }
+
+/* 04/12: zona de bando aprendido pelo app, ainda não descoberta no jogo */
+.mk-zona.so-app { border-style: dashed !important; opacity: .8; }

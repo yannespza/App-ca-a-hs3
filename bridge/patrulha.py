@@ -30,14 +30,28 @@ def _d(a, b):
 
 
 class Patrulha:
-    def _bandos_faltando(self):
-        """{bando do mapa: {"c": (x, y), "especie", "n_zonas"}} dos bandos médios/grandes ainda não aprendidos."""
+    def bandos_sabidos(self):
+        """Bandos do mapa (chave bando_jogo das zonas) que o app já aprendeu nesta reserva."""
         nv = self.nivel()
         tabela = ((self.dados.get("bando_zonas") or {}).get(nv) or {})
         sabidos = set()
         for b, votos in tabela.items():
             if votos and painel._bando_aprendido(self, b, nv):
                 sabidos.add(str(max(votos.items(), key=lambda kv: kv[1])[0]))
+        return sabidos
+
+    def zonas_mapa(self):
+        """04/12 (usuário): zonas para o mapa do app; as de bando aprendido aparecem mesmo sem descobrir no jogo."""
+        sabidos = self.bandos_sabidos()
+        lista = self.zonas()
+        for z in lista:
+            if str(z.get("bando_jogo")) in sabidos:
+                z["aprendida"] = True
+        return lista
+
+    def _bandos_faltando(self):
+        """{bando do mapa: {"c": (x, y), "especie", "n_zonas"}} dos bandos médios/grandes ainda não aprendidos."""
+        sabidos = self.bandos_sabidos()
         grupos = {}
         for z in self.zonas():
             g = z.get("bando_jogo")

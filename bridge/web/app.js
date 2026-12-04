@@ -46,11 +46,12 @@ async function carregarZonas() {
   zonasTexto = texto + fEsp + hh;
   grupoZonas.clearLayers();
   for (const z of lista) {
-    if (!z.descoberta || (fEsp && z.especie !== fEsp)) continue;
+    // 04/12: zona de bando que o app já aprendeu aparece mesmo sem ter sido descoberta no jogo (borda tracejada)
+    if (!(z.descoberta || z.aprendida) || (fEsp && z.especie !== fEsp)) continue;
     const [nome, cls] = TIPO_ZONA[z.tipo] || [z.tipo, "comer"];
-    const at = ativa(z), tam = at ? 40 : 22;
-    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
-      .bindTooltip(`<b>${esc(z.especie_nome || "")}</b><br>Zona de ${nome.toLowerCase()}${at ? "<br><b>Ativa agora</b>" : ""}`)
+    const at = ativa(z), tam = at ? 40 : 22, soApp = !z.descoberta;
+    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""} ${soApp ? "so-app" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
+      .bindTooltip(`<b>${esc(z.especie_nome || "")}</b><br>Zona de ${nome.toLowerCase()}${at ? "<br><b>Ativa agora</b>" : ""}${soApp ? "<br><i>Bando aprendido pelo app (no jogo ainda não descoberta)</i>" : ""}`)
       .bindPopup(() => popupZona(z, nome), { maxWidth: 300, autoPanPadding: [20, 60] })
       .on("click", () => marcarSeguindo(false))
       .addTo(grupoZonas);
