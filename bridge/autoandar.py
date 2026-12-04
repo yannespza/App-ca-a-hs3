@@ -59,23 +59,42 @@ def juntar_trechos(trechos):
     return pts
 
 
-def trecho(nivel, mundo, a, b):
-    """Um trecho de a até b: pela estrada (rota de carro) ou direto a pé quando a parada está mais perto em linha reta
-    do que o pedaço fora da estrada."""
+def _comp(pts):
+    return sum(_d(pts[i], pts[i + 1]) for i in range(len(pts) - 1)) / 100
+
+
+def trecho(nivel, mundo, a, b, extra=None, rapido=False):
+    """Um trecho de a até b: pela estrada (rota de carro) ou direto a pé.
+    04/12 (usuário: a rota mandava subir um morro impossível; "priorize estradas e trilhas"): os pedaços a pé (até a
+    estrada, da estrada até o destino, ou direto) saem do terreno fino (rotas.caminhada fino=True): trilhas finas do
+    mapa bem baratas, água quase proibida, rocha/neve e encosta forte medida no jogo caras (`extra`), lugares onde o
+    personagem já travou caros. Direto a pé só quando o caminho a pé é mais curto que a rota pela estrada.
+    rapido=True (só para estimar a distância): pedaços a pé em linha reta, sem o terreno."""
     r = None
     try:
-        r = rotas.rota(nivel, a, b, mundo)
+        r = rotas.rota(nivel, a, b, None)
     except Exception as e:
         print("rota (andar automático):", e)
-    reto = _d(a, b) / 100
-    if not r or reto <= (r.get("m_fora") or 0):
+
+    def pe(p, q):
+        p, q = (round(p[0]), round(p[1])), (round(q[0]), round(q[1]))
+        if rapido or not mundo or _d(p, q) < 5000:
+            return [list(p), list(q)]
         try:
-            pe = rotas.a_pe(nivel, mundo, a, b) if mundo else [list(a), list(b)]
-        except Exception:
-            pe = [list(a), list(b)]
-        return {"a_pe": [[round(p[0]), round(p[1])] for p in pe], "m": round(reto)}
-    m = r["km_estrada"] * 1000 + (r.get("m_fora") or 0)
-    return dict(r, m=round(m))
+            return [[round(v[0]), round(v[1])] for v in rotas.caminhada(nivel, mundo, p, q, extra, fino=True)["pontos"]]
+        except Exception as e:
+            print("caminhada (andar automático):", e)
+            return [list(p), list(q)]
+    reto = _d(a, b) / 100
+    direto = None
+    if not r or reto <= 1500:
+        direto = pe(a, b)
+    if r:
+        ate, da = pe(a, r["estrada"][0]), pe(r["estrada"][-1], b)
+        m_estrada = r["km_estrada"] * 1000 + _comp(ate) + _comp(da)
+        if direto is None or _comp(direto) > m_estrada * 0.9:
+            return dict(r, ate_estrada=ate, da_estrada=da, m=round(m_estrada))
+    return {"a_pe": direto, "m": round(_comp(direto))}
 
 
 class AutoAndar:
@@ -208,23 +227,57 @@ class AutoAndar:
         except Exception:
             return 1224000
 
-    def _trechos(self, destinos):
-        """Rota da sua posição passando pelos destinos (trechos), com cache enquanto você anda pouco (30 m)."""
+    def _extra_terreno(self):
+        """Custo extra por ponto na rota a pé: encosta forte/paredão medidos no jogo (relevo) e lugares onde o
+        andar automático já travou."""
+        rel = self.relevo_obj() if hasattr(self, "relevo_obj") else None
+        bl = [(b[0], b[1]) for b in ((self.dados.get("bloqueios") or {}).get(self.nivel()) or [])]
+
+        def extra(x, y):
+            v = 0.0
+            if rel is not None:
+                v += rotas.custo_declive(rel.declive(x, y))
+            for bx, by in bl:
+                if abs(bx - x) < 5000 and abs(by - y) < 5000:
+                    dm = math.hypot(bx - x, by - y) / 100
+                    if dm < 50:
+                        v += 300 if dm < 25 else 60
+            return v
+        return extra
+
+    def anotar_bloqueio(self, x, y):
+        nv = self.nivel()
+        if not nv or x is None:
+            return
+        lista = self.dados.setdefault("bloqueios", {}).setdefault(nv, [])
+        lista.append([round(x), round(y), round(time.time())])
+        del lista[:-300]
+        self.salvar_pendente = True
+        self._trechos_cache = None
+
+    def _trechos(self, destinos, rapido=False):
+        """Rota da sua posição passando pelos destinos (trechos), com cache enquanto você anda pouco
+        (estimativa rápida: 30 m; rota com terreno: 150 m)."""
         nivel = self.nivel()
         pos = (self.estado or {}).get("pos") or {}
         if not (nivel and destinos and pos.get("x") is not None):
             return {"ok": False}
-        chave = (nivel, round(pos["x"] / 3000), round(pos["y"] / 3000), tuple((round(x), round(y)) for x, y in destinos))
-        c = getattr(self, "_trechos_cache", None)
-        if c and c[0] == chave:
-            return c[1]
+        q = 3000 if rapido else 15000
+        chave = (nivel, rapido, round(pos["x"] / q), round(pos["y"] / q), tuple((round(x), round(y)) for x, y in destinos))
+        cache = self.__dict__.setdefault("_trechos_caches", {})
+        if self.__dict__.get("_trechos_cache", 1) is None or len(cache) > 20:    # bloqueio/passagem nova: refaz
+            cache.clear()
+            self._trechos_cache = True
+        if chave in cache:
+            return cache[chave]
         mundo = self._mundo()
+        extra = None if rapido else self._extra_terreno()
         trechos, a = [], (pos["x"], pos["y"])
         for b in destinos:
-            trechos.append(trecho(nivel, mundo, a, b))
+            trechos.append(trecho(nivel, mundo, a, b, extra, rapido))
             a = b
         res = {"ok": True, "trechos": trechos, "m_total": sum(t.get("m") or 0 for t in trechos)}
-        self._trechos_cache = (chave, res)
+        cache[chave] = res
         return res
 
     def rota_andando(self):
@@ -306,12 +359,25 @@ class AutoAndar:
 
     def tempo_rota(self):
         """04/12 (usuário): distância pela rota até o pino (ou passando pelas paradas) e o tempo real andando e correndo."""
-        r = self._trechos(self.destinos_rota()) if self.em_reserva() else {"ok": False}
+        aa = getattr(self, "autoandar", None)
+        if aa and aa.get("trechos"):          # andando: o que falta da rota que ele está fazendo
+            return self._tempo(self._falta_rota(aa), len(aa["trechos"]))
+        r = self._trechos(self.destinos_rota(), rapido=True) if self.em_reserva() else {"ok": False}
         if not r.get("ok"):
             return None
-        m = r["m_total"]
-        return {"m": m, "andando_s": round(m / VEL_ANDAR_AUTO), "correndo_s": round(m / painel.vel_correr(self)),
-                "paradas": len(r["trechos"])}
+        return self._tempo(r["m_total"], len(r["trechos"]))
+
+    def _tempo(self, m, n):
+        return {"m": m, "andando_s": round(m / VEL_ANDAR_AUTO), "correndo_s": round(m / painel.vel_correr(self)), "paradas": n}
+
+    def _falta_rota(self, aa):
+        pts = aa.get("pts") or []
+        pos = (self.estado or {}).get("pos") or {}
+        if len(pts) < 2 or pos.get("x") is None:
+            return aa.get("m_total") or 0
+        eu = (pos["x"], pos["y"])
+        i = min(range(len(pts)), key=lambda k: _d(pts[k], eu))
+        return round((_d(eu, pts[i]) + sum(_d(pts[k], pts[k + 1]) for k in range(i, len(pts) - 1))) / 100)
 
     # --- andar automático
     def iniciar_autoandar(self, destinos=None, patrulha=False):
@@ -342,7 +408,7 @@ class AutoAndar:
             return {"ok": False, "erro": "O jogo não está aberto."}
         m_total = sum(t.get("m") or 0 for t in trechos)
         self.autoandar = {"rota": rid, "pedido_em": time.time(), "ativo": False, "m_total": m_total, "patrulha": patrulha,
-                          "trechos": trechos,
+                          "trechos": trechos, "pts": pts,
                           "paradas": len(destinos), "ignorar": self._animais_perto(ANIMAL_PARAR_M * 1.5)}
         if patrulha:
             return {"ok": True, "m_total": m_total}
@@ -402,6 +468,9 @@ class AutoAndar:
             return
         motivo = ev.get("motivo") or "?"
         andou = ev.get("andou_m") or 0
+        if motivo == "travou":            # 04/12: lugar onde travou (morro impossível, pedra) fica caro nas próximas rotas
+            pos = (self.estado or {}).get("pos") or {}
+            self.anotar_bloqueio(ev.get("x", pos.get("x")), ev.get("y", pos.get("y")))
         if aa.get("patrulha"):
             if ev.get("rota") in (None, aa.get("rota")):
                 self.autoandar = None

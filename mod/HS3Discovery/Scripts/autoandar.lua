@@ -41,15 +41,16 @@ function M.parar(motivo)
     S.handle = nil
     pcall(function() CancelDelayedAction(h) end)
     pcall(function() if ok(S.pc) then S.pc:SetIsAutoRunning(false) end end)
-    local andou, falta = (S.percorrido or 0) / 100, nil
+    local andou, falta, px, py = (S.percorrido or 0) / 100, nil, nil, nil
     pcall(function()
         local l = S.pawn:K2_GetActorLocation()
         local q = S.pts[#S.pts]
         falta = math.sqrt((q[1] - l.X) ^ 2 + (q[2] - l.Y) ^ 2) / 100
+        px, py = math.floor(l.X + 0.5), math.floor(l.Y + 0.5)
     end)
     HS3.log(string.format("autoandar: fim (%s), andou %.0f m", tostring(motivo), andou))
     HS3.emit("autoandar", { estado = "fim", motivo = tostring(motivo or "?"), rota = S.id, andou_m = math.floor(andou + 0.5),
-                            falta_m = falta and math.floor(falta + 0.5) or nil, desvios = S.desvios or 0 })
+                            falta_m = falta and math.floor(falta + 0.5) or nil, desvios = S.desvios or 0, x = px, y = py })
 end
 
 -- algo em pé no rumo (graus)? ignora chão e ladeira (normal apontando para cima)
@@ -66,7 +67,8 @@ local function bloqueado(KSL, pawn, x, y, z, rumo)
                 bateu = KSL:LineTraceSingle(pawn, { X = ox, Y = oy, Z = oz },
                     { X = ox + fx * RAIO_CM, Y = oy + fy * RAIO_CM, Z = oz }, 0, false, {}, 0, hit, true, SEM_COR, SEM_COR, 0)
             end)
-            if bateu and hit.ImpactNormal and hit.ImpactNormal.Z < 0.6 then return true end
+            -- 04/12: chão mais inclinado que ~45° (normal < 0,7) é parede para o personagem (morro impossível)
+            if bateu and hit.ImpactNormal and hit.ImpactNormal.Z < 0.7 then return true end
         end
     end
     return false
@@ -102,6 +104,9 @@ function M.iniciar(ctx)
     local hist = {}
     local desvioRumo, desvioAte = nil, 0
     local travadas, ladoTrava = 0, 1
+    -- 04/12 (usuário: "ele continua tentando subir o morro sem parar"): sem chegar mais perto do ponto da rota em 8 s
+    -- (escorregando, andando de lado no morro) também é travar: vira 90° por 3 s; na 3ª vez para e avisa o app
+    local melhor, avancoEm, semProgresso, idxVisto = math.huge, 0, 0, 1
     local pts = r.pts
     HS3.log(string.format("autoandar: começou (%d pontos)", #pts))
     HS3.emit("autoandar", { estado = "inicio", rota = r.id, pontos = #pts })
@@ -131,6 +136,16 @@ function M.iniciar(ctx)
         local q = pts[idx]
         if idx == #pts and dist(x, y, q) < CHEGOU_CM then M.parar("chegou"); return end
         local quer = math.deg(math.atan(q[2] - y, q[1] - x))
+        local dq = dist(x, y, q)
+        if idx ~= idxVisto then idxVisto, melhor, avancoEm, semProgresso = idx, dq, t, 0 end
+        if dq < melhor - 150 then melhor, avancoEm = dq, t end
+        if t - avancoEm > 8 and t > desvioAte then
+            semProgresso = semProgresso + 1
+            if semProgresso > 2 then M.parar("travou"); return end
+            desvioRumo, desvioAte = quer + 90 * ladoTrava, t + 3
+            ladoTrava = -ladoTrava
+            avancoEm, melhor = t + 3, dq
+        end
 
         -- travou? (menos de 0,7 m em 2 s)
         hist[#hist + 1] = { x, y }

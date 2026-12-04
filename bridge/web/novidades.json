@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-04e",
+  "titulo": "Andar sozinho: desvia de morro impossível e usa as trilhas finas",
+  "itens": [
+   "Corrigido: a rota a pé mandava subir um morro de pedra impossível e o personagem ficava tentando sem parar.",
+   "Os trechos a pé agora saem do terreno: o app usa as trilhas finas marrom-claras do mapa (bem mais baratas), contorna as áreas de pedra e as encostas fortes que o jogo já mediu, e não entra na água. Só vai direto pelo mato quando é bem mais curto que pela estrada.",
+   "No jogo: se ele não chega mais perto do próximo ponto em 8 s (escorregando ou andando de lado no morro), vira 90° e tenta de novo; na 3ª vez para. Chão mais inclinado que ~45° conta como parede.",
+   "Onde ele travou fica guardado: as próximas rotas (e a patrulha, que replaneja sozinha) passam longe dali.",
+   "Precisa fechar e abrir o jogo depois de atualizar (o mod do andar automático mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-04d",
   "titulo": "Rotas sem atravessar rio + patrulha pelas estradas",
   "itens": [

@@ -313,11 +313,19 @@ _terreno = {}
 
 
 class Terreno:
-    def __init__(self, nivel, mundo, n=512):
+    def __init__(self, nivel, mundo, n=512, fino=False):
         from PIL import Image
         self.mundo, self.n = mundo, n
         carregar = lambda nome: Image.open(os.path.join(_PASTA, f"{nome}_{nivel}.png")).convert("L").resize((n, n), Image.BILINEAR).load()
-        self.agua = carregar("agua")
+        self.nivel = nivel
+        fina = os.path.join(_PASTA, f"agua2k_{nivel}.png")
+        if os.path.exists(fina):
+            # 04/12: máscara fina reduzida pelo MÁXIMO (rio estreito não some na célula grande)
+            self.agua = Image.open(fina).convert("L").resize((n, n), Image.BOX).point(lambda v: 255 if v > 0 else 0).load()
+            self.k_fina = 2048 // n
+        else:
+            self.agua = carregar("agua")
+            self.k_fina = None
         try:
             self.relevo = carregar("relevo")
         except OSError:
@@ -331,14 +339,29 @@ class Terreno:
         try:
             with open(os.path.join(_PASTA, f"estradas_{nivel}.json"), encoding="utf-8") as f:
                 ed = json.load(f)
+            af = agua_fina(nivel, mundo)
             for a, b, _c, meio in ed["arestas"]:
                 linha = [ed["nos"][a]] + meio + [ed["nos"][b]]
                 for i in range(len(linha) - 1):
+                    if af is not None and af.cruza(linha[i], linha[i + 1]):
+                        continue           # pulo do esqueleto por cima da água: não é ponte
                     c1, c2 = self.cel(*linha[i]), self.cel(*linha[i + 1])
                     for q in _linha(c1, c2):
                         self.trilha.add(q)
         except (OSError, ValueError, KeyError):
             pass
+        self.custo_trilha = 0.85
+        if fino:      # 04/12 (andar automático): trilhas finas (tools/trilhas2k_build.py) e trilha bem mais barata
+            self.custo_trilha = 0.55
+            try:
+                t2 = Image.open(os.path.join(_PASTA, f"trilhas2k_{nivel}.png")).convert("L")
+                t2 = t2.resize((n, n), Image.BOX).load()
+                for cx in range(n):
+                    for cy in range(n):
+                        if t2[cx, cy] > 0:
+                            self.trilha.add((cx, cy))
+            except OSError:
+                pass
         try:      # trilhas a pé tiradas da imagem do mapa (tools/trilhas_build.py; só onde a cor é confiável)
             tr = Image.open(os.path.join(_PASTA, f"trilhas_{nivel}.png")).convert("L").resize((n, n), Image.BOX).load()
             for cx in range(n):
@@ -363,15 +386,28 @@ class Terreno:
         cx, cy = self.cel(x, y)
         return m[cx, cy] / 255.0
 
+    def eh_agua(self, cx, cy):
+        if self.agua[cx, cy] <= 127:
+            return False
+        pas = _passagens.get(self.nivel)
+        if pas and self.k_fina:
+            k = self.k_fina
+            if any((cx * k + i, cy * k + j) in pas for i in range(k) for j in range(k)):
+                return False
+        return True
+
     def custo(self, cx, cy):
-        if (cx, cy) in self.trilha and self.agua[cx, cy] <= 127:
-            return 0.85                  # na trilha: um pouco mais fácil; atalho pelo vale ganha quando encurta
+        if (cx, cy) in self.trilha:
+            return self.custo_trilha     # na trilha (ponte inclusa): mais fácil; atalho pelo vale ganha quando encurta
         c = 1.0
-        if self.agua[cx, cy] > 127:
-            c += 40
+        if self.eh_agua(cx, cy):
+            c += 400                     # 04/12: o personagem não entra na água fora das passagens
         if self.relevo is not None:
             r = self.relevo[cx, cy] / 255.0
-            c += r * 2 + r ** 4 * 16  # rocha e neve pesam muito (contorna); morro com mata, pouco (passa por cima)
+            if self.custo_trilha < 0.85:
+                c += r * 4 + r ** 3 * 40   # andar automático (04/12): rocha cinza costuma ser paredão; contorna mais
+            else:
+                c += r * 2 + r ** 4 * 16  # rocha e neve pesam muito (contorna); morro com mata, pouco (passa por cima)
         return c
 
     def caminho(self, a, b, extra=None, margem=40, limite=150000, vento_para=None):
@@ -431,22 +467,29 @@ class Terreno:
         return [list(a)] + [self.mundo_de(x, y) for x, y in pts[1:-1]] + [list(b)]
 
 
-def terreno(nivel, mundo):
-    if nivel not in _terreno:
+def terreno(nivel, mundo, fino=False):
+    chave = (nivel, fino)
+    if chave not in _terreno:
         try:
-            _terreno[nivel] = Terreno(nivel, mundo)
+            _terreno[chave] = Terreno(nivel, mundo, 1024 if fino else 512, fino)
         except Exception as e:
             print("terreno:", e)
-            _terreno[nivel] = None
-    return _terreno[nivel]
+            _terreno[chave] = None
+    return _terreno[chave]
 
 
-def caminhada(nivel, mundo, a, b, extra=None, vento_para=None):
+def terreno_limpar(nivel):
+    """Passagens novas: refaz o terreno (água e trilhas) na próxima rota."""
+    for k in [k for k in _terreno if k[0] == nivel]:
+        _terreno.pop(k, None)
+
+
+def caminhada(nivel, mundo, a, b, extra=None, vento_para=None, fino=False):
     """Rota a pé de a até b pelo terreno: segue trilhas e estradas do mapa quando estão no caminho (custam ~metade),
     desvia de água, rocha/neve e encosta forte, e do custo `extra`. Devolve {"pontos", "trilha_m"}."""
-    t = terreno(nivel, mundo)
+    t = terreno(nivel, mundo, fino)
     a, b = tuple(a), tuple(b)
-    pts = t.caminho(a, b, extra, vento_para=vento_para) if t else None
+    pts = t.caminho(a, b, extra, vento_para=vento_para, limite=400000 if fino else 150000) if t else None
     if not pts:
         return {"pontos": [list(a), list(b)], "trilha_m": 0}
     trilha = 0.0

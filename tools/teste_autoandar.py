@@ -237,6 +237,14 @@ try:
     r = k.rota_pino()
     confere(r.get("andando") and r.get("trechos"), "andando: /api/rota mostra a rota que ele está fazendo")
     k.autoandar = None
+    # --- morro impossível (04/12): rota a pé pelo terreno fino (desvia da rocha do teste do usuário) e lugar onde travou
+    t_morro = autoandar.trecho("Colorado_BlockOut", 1224200.0, (381068, -205328), (397207, -234618))
+    reto_m = math.hypot(397207 - 381068, -234618 + 205328) / 100
+    confere(t_morro["m"] > reto_m * 1.2, "rota a pé não sobe a rocha em linha reta (%s m, reta %.0f m)" % (t_morro["m"], reto_m))
+    k.autoandar = {"rota": "y", "ativo": True, "pedido_em": time.time(), "patrulha": False}
+    k.evento_autoandar({"estado": "fim", "motivo": "travou", "rota": "y", "x": 382032, "y": -207183})
+    confere(k.dados["bloqueios"]["Colorado_BlockOut"][-1][:2] == [382032, -207183], "travou: o lugar fica guardado como bloqueio")
+    confere(k._extra_terreno()(382032, -207183) >= 300, "bloqueio pesa na rota a pé")
     # --- patrulha: ponto de observação numa estrada
     cand = k._ponto_estrada((470000.0, -110000.0), (479708.0, -109387.0))
     confere(cand is not None and 250 <= math.hypot(cand[0] - 470000, cand[1] + 110000) / 100 <= 650,
