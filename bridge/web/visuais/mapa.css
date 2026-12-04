@@ -70,3 +70,26 @@ body.v-mapa { font-family: "Nunito", system-ui, sans-serif !important; }
 .v-mapa .segmentos button { border-radius: 999px !important; margin: 0 4px 4px 0 !important; }
 .v-mapa .btn-mapa.ativo svg { stroke: #fff !important; }
 @media (max-width: 820px) { .v-mapa .camadas, .v-mapa .mapa-botoes { flex-wrap: nowrap !important; } }
+/* 04/12 tarde: arrumação. Earl flutuante só na tela do mapa; páginas (Mochila, Diário, Caçadas…) sem nada por cima */
+body.v-mapa:not([data-aba="mapa"]):not([data-aba="contratos"]) .lado { display: none !important; }
+.v-mapa .painel-papel { padding: 118px 28px 110px !important; }
+.v-mapa.tem-sub .painel-papel { padding-top: 160px !important; }
+.v-mapa .sub-abas:not([hidden]) { top: 108px !important; }
+.v-mapa .barra-mapa { left: 14px; }
+/* vertical (segundo monitor em pé): Earl ocupa a largura toda na aba Earl, barra do mapa sem a coluna do Earl */
+.v-mapa.vertical .barra-mapa { right: 14px; }
+.v-mapa.vertical .leaflet-bottom.leaflet-right { right: 10px; }
+.v-mapa.vertical[data-aba="contratos"] .lado { left: 14px; right: 14px; width: auto; top: 114px; bottom: 96px; }
+.v-mapa.vertical[data-aba="contratos"] .mapa-papel { display: block !important; }
+.v-mapa.vertical[data-aba="contratos"] #mapa { visibility: visible; }
+@media (max-width: 820px) {
+  .v-mapa .painel-papel { padding: 84px 12px 100px !important; }
+  .v-mapa.tem-sub .painel-papel { padding-top: 126px !important; }
+  .v-mapa .sub-abas:not([hidden]) { top: 78px !important; }
+  .v-mapa[data-aba="contratos"] .lado { position: absolute; display: flex !important; left: 8px; right: 8px; top: 78px; bottom: 92px; width: auto; }
+}
+.v-mapa .painel-papel { background: #efe7d2 !important; }
+.v-mapa .cac-bloco, .v-mapa .item, .v-mapa .mo-bloco, .v-mapa .mo-opcao, .v-mapa .sala-i, .v-mapa .mj-esp, .v-mapa .mj-bol, .v-mapa .mj-indice, .v-mapa .rec {
+  border: 0 !important; border-radius: 16px !important; background: #fbf6ea !important; box-shadow: 0 1px 6px rgba(40,24,12,.12) !important; }
+.v-mapa .mo-janela { border: 0 !important; border-radius: 20px !important; box-shadow: 0 12px 40px rgba(40,24,12,.35) !important; }
+.v-mapa input, .v-mapa select, .v-mapa textarea { border: 1.5px solid #d8ccb0 !important; border-radius: 12px !important; background: #fff !important; }

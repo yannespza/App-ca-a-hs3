@@ -75,3 +75,22 @@ body.v-cabana {
   .v-cabana .camadas, .v-cabana .mapa-botoes { flex-wrap: nowrap !important; }
   .v-cabana .trilho button { font-size: 9.5px !important; letter-spacing: .2px !important; }
 }
+/* 04/12 tarde: arrumação — letras mais compactas, títulos dos contratos sem caixa alta */
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span,
+.v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .cac-abas button {
+  font-size: 11px !important; letter-spacing: .7px !important; outline-offset: 1px; padding-left: 10px !important; padding-right: 10px !important; }
+.v-cabana .segmentos { gap: 5px; } .v-cabana .segmentos button { padding: 6px 8px !important; }
+.v-cabana .of-titulo, .v-cabana .at-titulo { font-family: var(--corpo) !important; font-weight: 700 !important; font-size: 16px; text-transform: none !important; letter-spacing: 0 !important; color: #ffe7b0; }
+.v-cabana .of-dif { font-size: 11px !important; padding: 1px 7px; vertical-align: 2px; }
+.v-cabana .painel-papel h3, .v-cabana .rep-sec { font-family: "Cinzel", Georgia, serif !important; font-weight: 700; letter-spacing: 1px; }
+.v-cabana .num-rot { font-size: 10px; letter-spacing: 1.5px; }
+.v-cabana .camadas, .v-cabana .mapa-botoes { gap: 7px !important; }
+/* vertical (segundo monitor em pé): menu vira faixa no alto, o mapa ganha a largura toda */
+.v-cabana.vertical .app { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr); }
+.v-cabana.vertical .topo { grid-column: 1; grid-row: 1; }
+.v-cabana.vertical .trilho { grid-column: 1; grid-row: 2; flex-direction: row; align-items: center; gap: 6px; padding: 6px 22px 10px; border-right: 0; border-bottom: 2px solid var(--latao); background: #140d08; }
+.v-cabana.vertical .marca, .v-cabana.vertical .trilho-rodape { display: none; }
+.v-cabana.vertical .trilho button { padding: 8px 14px; }
+.v-cabana.vertical .trilho button.trilho-config { margin: 0 0 0 auto !important; }
+.v-cabana.vertical .palco { grid-column: 1; grid-row: 3; padding-top: 14px; }
+.v-cabana.vertical .marca-app > h1:first-child { display: block; font: 700 13px "Cinzel", Georgia, serif; letter-spacing: 2.5px; color: var(--latao); text-transform: uppercase; margin-bottom: 4px; }

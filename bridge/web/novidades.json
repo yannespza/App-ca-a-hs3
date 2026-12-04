@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-04m",
+  "titulo": "Cabana à noite e Mapa em tela cheia arrumados",
+  "itens": [
+   "Cabana à noite: letras dos botões mais compactas, títulos dos contratos sem caixa alta e menos linhas quebradas no Earl.",
+   "Cabana à noite no PC em pé (vertical): o menu vira uma faixa no alto e o mapa ganha a largura toda.",
+   "Mapa em tela cheia: o cartão do Earl só flutua na tela do mapa; Mochila, Diário e Caçadas abrem limpos, sem nada por cima e sem ficar atrás do cabeçalho. No vertical, a aba Earl ocupa a largura toda. Quadros com cantos arredondados, no mesmo estilo dos botões.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04l",
   "titulo": "6 visuais para escolher",
   "itens": [
