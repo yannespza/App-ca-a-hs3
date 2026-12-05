@@ -2404,7 +2404,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
     def configurar(self, chave, valor):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
-                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos"):
+                     "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
+                     "descobrir_zonas_jogo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -4481,6 +4482,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
+                           "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),

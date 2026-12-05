@@ -282,6 +282,15 @@ try:
     enviados.clear()
     k._reserva_desde = (k.nivel(), time.time() - 999)
     k._descobrir_em = 0
+    k.cfg.pop("descobrir_zonas_jogo", None)
+    k.descobrir_zonas_jogo()
+    confere(not [l for l in enviados if l.startswith("descobrir ")],
+            "05/12: marcar zonas no mapa do jogo vem desligado de fábrica (o jogo fechou nessa marcação)")
+    k.cfg["descobrir_zonas_jogo"] = True
+    k.autoandar = {"ativo": True, "pedido_em": time.time()}
+    k.descobrir_zonas_jogo()
+    confere(not [l for l in enviados if l.startswith("descobrir ")], "05/12: ligado, mas não marca com a patrulha andando")
+    k.autoandar = None
     k.descobrir_zonas_jogo()
     cmd = [l for l in enviados if l.startswith("descobrir ")]
     confere(cmd and sorted(map(int, cmd[0].split()[1:])) == [1110, 1111, 1112],

@@ -50,12 +50,17 @@ class Patrulha:
         return lista
 
     # --- 04/12 (usuário): zonas dos bandos aprendidos viram descobertas no mapa do JOGO (comando "descobrir" do mod;
-    # sonda 09h39: o jogo mostrou a zona). Liga/desliga: cfg "descobrir_zonas_jogo" (ligado de fábrica).
+    # sonda 09h39: o jogo mostrou a zona). Liga/desliga: cfg "descobrir_zonas_jogo".
+    # 05/12 15h12: o jogo fechou ("Loading is stuck, flush will never finish") no mesmo segundo em que o mod marcou 2 zonas
+    # como descobertas, com a patrulha andando (o mapa carregando). Marcar acrescenta itens na lista de descobertas do
+    # save, e o jogo reage carregando os ícones da zona. Agora vem DESLIGADO de fábrica (opção em Ajustes).
     DESCOBRIR_LOTE = 60
 
     def descobrir_zonas_jogo(self):
-        if self.cfg.get("descobrir_zonas_jogo", True) is False:
+        if self.cfg.get("descobrir_zonas_jogo") is not True:
             return
+        if getattr(self, "autoandar", None):
+            return                     # com o andar automático/patrulha andando o jogo carrega o mapa: não marca
         if not self.em_reserva() or not self.conectado():
             self._reserva_desde = None
             return

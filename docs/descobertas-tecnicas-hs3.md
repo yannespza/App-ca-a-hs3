@@ -142,6 +142,13 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Copiar ou aumentar TArray de structs do jogo pelo Lua (arr[n+1] = arr[1] é cópia rasa): corrompeu memória (mapa grande, 30/11). Nunca fazer.
 - Reler NavigationContentComponent.NavigationActorDataMap/ChildsMap logo após uma descoberta (ACCESS_VIOLATION 0xffffffffffffffff em lua_rawget, 30/11, ao ver uma uapiti). Agora as posições são lidas uma vez por reserva e guardadas.
 - LoopAsync mexendo no Lua em paralelo com os ganchos do jogo (ACCESS_VIOLATION 0x0 em Lua::get_string, 01/12, marcando vários coelhos de uma vez). O LoopAsync roda numa linha separada que usa o mesmo Lua. Regra: todo laço usa LoopInGameThreadWithDelay (helper loopJogo / _G.HS3_LOOP no main.lua); as teclas (RegisterKeyBind) só ligam uma flag, e o laço do jogo grava o evento.
+- 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
+  finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
+  ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de
+  lista, que a regra do TArray já desaconselha — e o mapa do jogo reage carregando os ícones da zona, os mesmos que
+  fecharam o jogo com LoadAsset_Blocking). O mundo carregava em volta (patrulha andando). Rodou ~10 vezes antes no
+  dia sem problema: é intermitente. Desde a v0.1.288 a marcação vem DESLIGADA de fábrica (Ajustes) e nunca roda com
+  a patrulha/andar automático ativo. Não confirmado 100% (a pilha só mostra o gancho de Tick do UE4SS).
 - Escrever propriedade soft pelo Lua (PreviewMesh, 01/12) fechou o jogo. Nunca.
 - Carregar classe por caminho suave (02/12, 08:11): KSL:LoadClassAsset_Blocking(KSL:MakeSoftClassPath(...)) numa sonda de balística → ACCESS_VIOLATION 0x70 em push_softobjectproperty (call_ufunction_from_lua). A sonda listava as balas pelo registro de assets (AssetRegistry:GetAssetsByPath) e carregava cada classe. Nunca usar LoadClassAsset_Blocking / MakeSoftClassPath / TSoftClassPtr pelo Lua; não usar o registro de assets para carregar classes. A balística das munições ficou com valores de referência (bridge/balistica.py). Os carregamentos de item por GetSoftObjectReferenceFromPrimaryAssetId + LoadAsset_Blocking (loja, compra, nítido, exportar) seguem seguros.
 
