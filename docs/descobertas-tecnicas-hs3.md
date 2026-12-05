@@ -70,6 +70,10 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 
 ### Chamado pelo mod (ideia 2, 05/12 13h40–14h05, sondas tools/dev-mod/sonda_chamado1–8 e sonda_equipar1–3) ✅
 
+> 05/12 14h19: ideia DESCARTADA pelo usuário (a tocaia já funciona com o horário certo). Nada disso está no app nem no mod;
+> fica só o registro técnico. Conferido no jogo depois (sonda_verificar1): mão no telêmetro, nenhum chamador vivo com
+> alcance alterado, nenhum erro do mod.
+
 - Os bichos não têm audição do motor: AIPerceptionComponent só com AISenseConfig_Sight (SightRadius 390 m).
   ReportNoiseEvent não serve. O chamado é do EcoSim (C++ interno, sem função exposta).
 - Chamador = B_CallerInstance_<X>_C → B_HS3LureInstance_Base_C → HS3LureInstance (/Script/HS3WeaponsRuntime):
