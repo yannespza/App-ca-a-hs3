@@ -159,10 +159,6 @@ def lista(c):
         a.update({"grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(esp) or nome,
                   "sexo_nome": SEXO.get(a.get("sexo"), "?"), "motivos": motivos, "nivel": nivel_t,
                   "vezes": vezes[k], "primeiro_dia": primeiro.get(k), **extra})
-        if pop and str(k).isdigit():                      # o censo traz a idade de hoje (o avistamento, a do dia em que viu)
-            pa = pop["animais"].get(int(k)) or {}
-            if pa.get("idade_dias"):
-                a["idade_dias"] = pa["idade_dias"]
         try:
             a["idade_classe"] = c.classe_idade(a)
         except Exception:
