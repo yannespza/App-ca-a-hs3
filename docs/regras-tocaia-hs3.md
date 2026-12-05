@@ -51,6 +51,7 @@ Voz e som só em quatro momentos. Todo o resto é só texto no app (avisar é si
 
 - A zona da tocaia de um alvo = a zona para onde o jogo mostra ele indo; parado dentro de uma zona dele, essa (painel.zona_do_alvo). Vale para a missão urgente e a tocaia comum do Earl. Sem isso não marca tocaia em zona qualquer.
 - Alvo de missão ativa muda de rumo para outra zona (vigiar_rumo_alvo, a cada 10 s): caçador a > 300 m do ponto → a tocaia vai sozinha (no máximo a cada 3 min); caçador a ≤ 300 m → não mexe e deixa o botão "Mudar a tocaia para onde ele vai" (/api/tocaia_mudar). Os dois avisos são só texto.
+- 05/12 (alarme falso no troféu de 05/12: "mudou de rumo" com ele já na zona; ficou e foi abatido lá): alvo a ≤ 130 m do centro da zona da tocaia não "mudou de rumo" (um trecho apontando para fora é ele andando dentro da zona). A virada para outra zona tem de se repetir por 30 s antes de avisar ou mudar (RUMO_NA_ZONA_M, RUMO_CONFIRMA_S em tocaia_earl.py).
 - Alvo que saiu da zona depois de sair e entrar no jogo: a missão não é cancelada sozinha (decisão do usuário, 02/12).
 
 ## Ponto de espera
@@ -77,6 +78,7 @@ Voz e som só em quatro momentos. Todo o resto é só texto no app (avisar é si
 
 - CORRENDO até ~200 m do ponto, agachado só no fim (corrida medida nos passos dele; padrão 4,5 m/s; medida 5,2 m/s).
 - Chegar ao ponto e não esperar mais que ~10 min reais.
+- 05/12 (usuário: "fica mais real e menos artificial"): o horário das zonas vem do jogo. O mod lê do EcoSim os horários de comer e dormir de cada espécie (Scripts\horarios.lua → horarios_<mapa>.json; cópia na pasta da carreira). Zona de comer = horário de comer; de dormir = horário de dormir; de beber/andar = horas da tabela padrão em que a espécie está acordada (noturno: todas as horas acordadas). O que o app aprendeu olhando a zona e o binóculo continua mandando; a tabela padrão só vale sem o horário do jogo. Ex.: veado-de-cauda-branca no Colorado come 4h23–9h41 e 14h17–19h35 (a tabela padrão só tinha 17h–19h à tarde).
 - "Hora de sair": uma vez por plano, no app do PC, só texto; não aparece com você já no círculo.
 - Viagem rápida até o ponto mais perto (agente, acampamento, torre, barraca; fora de zonas e sem levar o cheiro). Marcas da tocaia não são pontos de viagem rápida.
 - De carro perto da zona espanta os bichos. Ideia pendente: sugerir onde largar o carro.

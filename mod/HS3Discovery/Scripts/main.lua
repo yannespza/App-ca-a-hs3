@@ -1460,6 +1460,14 @@ local function periodic()
         end)
     end
     if exportarEm and os.time() >= exportarEm then exportarEm = nil; pcall(exportPois) end
+    -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
+    -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
+    if curto and ticks % 30 == 17 and os.time() > calmoAte then
+        pcall(function()
+            local Hr = modulo("horarios.lua")
+            if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
+        end)
+    end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
     if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then

@@ -554,14 +554,63 @@ def historico_zona(c, z):
     return {"total": len(hs), "veio": sum(1 for t in hs if t["veio"])}
 
 
+def horas_de_intervalos(ivs):
+    """05/12: intervalos do jogo [[início, fim], ...] em horas do dia (fim < início = passa da meia-noite) -> horas
+    cheias em que o bicho está ali pelo menos meia hora."""
+    horas = set()
+    for iv in ivs or []:
+        try:
+            a, b = float(iv[0]) % 24, float(iv[1]) % 24
+        except (TypeError, ValueError, IndexError):
+            continue
+        trechos = [(a, b)] if a <= b else [(a, 24.0), (0.0, b)]
+        for h in range(24):
+            dentro = sum(max(0.0, min(h + 1, y) - max(h, x)) for x, y in trechos)
+            if dentro >= 0.5:
+                horas.add(h)
+    return sorted(horas)
+
+
+def horario_especie(horarios, especie):
+    """O horário do jogo da espécie (horarios_<mapa>.json do mod). Aceita etiqueta mais curta ou mais longa
+    (Deer.WhiteTail x Deer.WhiteTail.Colorado)."""
+    if not horarios or not especie:
+        return None
+    if especie in horarios:
+        return horarios[especie]
+    for tag, h in horarios.items():
+        if tag.startswith(especie + ".") or especie.startswith(tag + "."):
+            return h
+    return None
+
+
+def horas_jogo(horarios, especie, tipo):
+    """05/12 (usuário: "fica mais real e menos artificial"): horas da zona pelo horário real da espécie no jogo.
+    Comer = horário de comer; Dormir = horário de dormir; Beber/Andar = as horas da tabela padrão em que a espécie
+    está acordada (noturno sem nenhuma: todas as horas acordadas). None se o jogo não deu horário dessa espécie (fica a tabela padrão)."""
+    h = horario_especie(horarios, especie)
+    if not isinstance(h, dict):
+        return None
+    comer, dormir = horas_de_intervalos(h.get("comer")), horas_de_intervalos(h.get("dormir"))
+    if tipo == "Eating":
+        return comer or None
+    if tipo == "Sleeping":
+        return dormir or None
+    if tipo in ("Drinking", "Roaming") and dormir:
+        no_padrao = [x for x in HORARIO_PADRAO.get(tipo, []) if x not in dormir]
+        # bicho noturno (raposa): nenhuma hora da tabela padrão está acordada -> todas as horas acordadas
+        return no_padrao or [x for x in range(24) if x not in dormir] or None
+    return None
+
+
 def horas_da_zona(z):
     """Horas em que o bando costuma estar na zona. 02/12: o que o app aprendeu olhando a zona no jogo vem
-    primeiro; depois as marcações no binóculo; senão o padrão do tipo de zona, sem as horas em que o app já viu
-    a zona vazia várias vezes."""
+    primeiro; depois as marcações no binóculo; senão o horário da espécie no jogo (05/12) ou o padrão do tipo de
+    zona, sem as horas em que o app já viu a zona vazia várias vezes."""
     hs = z.get("horas_brutas") or z.get("horas")
     if hs:
         return hs
-    padrao = HORARIO_PADRAO.get(z.get("tipo"), [])
+    padrao = z.get("horas_jogo") or HORARIO_PADRAO.get(z.get("tipo"), [])
     vazias = set(z.get("horas_vazias") or [])
     sobra = [x for x in padrao if x not in vazias]
     return sobra or padrao
@@ -1137,7 +1186,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             "zona_aberta": round(abertura(terr0, z, 80), 2),
             "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                      "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z),
-                     "horas_fonte": z.get("horas_fonte") or ("binóculo" if z.get("horas") else "padrão"),
+                     "horas_fonte": z.get("horas_fonte") or ("binóculo" if z.get("horas") else ("horário do jogo" if z.get("horas_jogo") else "padrão")),
                      "historico": historico_zona(c, z)},
             "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome"),
                        "visao": vis},

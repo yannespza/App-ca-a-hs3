@@ -514,6 +514,15 @@ def t_briefing_chegada(c, mod, painel, **_):
     c.emboscada_ativa = None
 
 
+def _confirmar_rumo(c, mid):
+    """05/12: a virada só vale depois de 30 s: volta o relógio da 1ª leitura e olha de novo."""
+    if mid in (getattr(c, "_rumo_conf", None) or {}):
+        ch, t = c._rumo_conf[mid]
+        c._rumo_conf[mid] = (ch, t - 40)
+    c._rumo_olhou = 0
+    c.vigiar_rumo_alvo()
+
+
 @regra("Missão com alvo: tocaia na zona para onde ele vai; mudou de rumo → longe muda sozinha, no ponto só avisa e sugere")
 def t_rumo_do_alvo(c, mod, painel, **_):
     longe = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
@@ -543,7 +552,10 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.cfg["relevo_jogo"] = False                  # sem esperar a medida do mod (nada responde no teste)
     c.estado["pos"] = {"x": esp_b["x"] + 60000, "y": esp_b["y"], "z": P["z"]}
     c._rumo_olhou = 0
+    c._rumo_conf = {}
     c.vigiar_rumo_alvo()
+    assert dist(m["tocaia"]["zona"], Z_BEBER) < 5 and not falas, "mudou na 1ª leitura (a virada tem de durar 30 s)"
+    _confirmar_rumo(c, "mx")
     assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and falas and "Mudei a tocaia" in falas[-1], (m["tocaia"], falas)
     # agora com a tocaia na comida e você no ponto dela, ele vira para a bebida: não muda, avisa e sugere
     lado = _rumo(Z_BEBER, {"x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] + 20000}, 380)   # do outro lado da bebida
@@ -560,6 +572,7 @@ def t_rumo_do_alvo(c, mod, painel, **_):
         m["tocaia_mudou_em"] = 0
         c._rumo_olhou = 0
         c.vigiar_rumo_alvo()
+        _confirmar_rumo(c, "mx")
         assert dist(m["tocaia"]["zona"], Z_COMER) < 5, "mudou a tocaia com você no ponto"
         assert m.get("sugestao_zona") and "botão" in falas[-1], (m.get("sugestao_zona"), falas[-1:])
         r = c.mudar_tocaia_para_alvo("mx")
@@ -568,6 +581,66 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.dados["missoes"] = []
     c.emboscada_ativa = None
     c.cfg["relevo_jogo"] = rel_antes
+
+
+@regra("Alvo dentro/na beira da zona da tocaia (≤ 130 m) não 'mudou de rumo', mesmo com um trecho apontando para outra zona")
+def t_rumo_alvo_na_zona(c, mod, painel, **_):
+    # 05/12: o troféu estava a ~90–120 m do centro da zona de comer; um trecho apontou para a bebida e o app avisou
+    # "esta tocaia não deve dar certo". Ele ficou e foi abatido lá. Na zona = não avisa nem muda.
+    dentro = _rumo(Z_COMER, Z_BEBER, 100)                      # 100 m do centro da comida, na direção da bebida
+    cenario(c, mod, animais=[_bicho(91, dentro, _rumo(dentro, Z_BEBER, 90))])
+    painel.rastrear_animais(c)
+    pr = c._trilhas_animais["91"]["pernas"]
+    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
+    painel.rastrear_animais(c)
+    esp_c = _rumo(Z_COMER, P, 120)
+    m = {"id": "mz", "status": "ativa", "tipo": "combo", "cond": {"alvo_id": 91}, "reserva": c.reserva(),
+         "tocaia": {"especie": ESP, "zona": dict(Z_COMER)}, "local": {"x": esp_c["x"], "y": esp_c["y"], "z": 0, "raio_m": 100},
+         "criada": 0, "contados": [], "meta": 1}
+    c.dados["missoes"] = [m]
+    falas = []
+    c.avisar = lambda *a_, **k: falas.append(a_[0] if a_ else "")
+    for pos in ({"x": esp_c["x"] + 2000, "y": esp_c["y"], "z": P["z"]}, {"x": esp_c["x"] + 60000, "y": esp_c["y"], "z": P["z"]}):
+        c.estado["pos"] = pos                                   # no ponto e longe dele
+        c._rumo_olhou = 0
+        c._rumo_conf = {}
+        c.vigiar_rumo_alvo()
+        _confirmar_rumo(c, "mz")
+        assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and not m.get("sugestao_zona") and not falas, (m["tocaia"], falas)
+    c.avisar = lambda *a, **k: None
+    c.dados["missoes"] = []
+
+
+@regra("Horário das zonas vem do jogo (comer/dormir da espécie no EcoSim); sem ele, a tabela padrão")
+def t_horario_do_jogo(c, mod, painel, **_):
+    import os as _os
+    cenario(c, mod)
+    sem = {z["tipo"]: painel.horas_da_zona(z) for z in c.zonas()}
+    assert sem["Eating"] == painel.HORARIO_PADRAO["Eating"], sem
+    # veado-de-cauda-branca no Colorado (sonda_horario5, 05/12): come 4,38–9,68 e 14,28–19,58; dorme no resto
+    escrever(mod, f"horarios_{NIVEL}.json", {"ts": time.time(), "nivel": NIVEL, "especies": {
+        ESP: {"comer": [[4.38, 9.68], [14.28, 19.58]], "dormir": [[19.58, 4.38], [9.68, 14.28]], "periodo": "Crepuscular"}}})
+    c._zonas_cache = None
+    zs = {z["tipo"]: z for z in c.zonas()}
+    comer = painel.horas_da_zona(zs["Eating"])
+    assert comer == [4, 5, 6, 7, 8, 9, 14, 15, 16, 17, 18, 19], comer
+    assert all(h not in painel.horas_da_zona(zs["Drinking"]) for h in (10, 11, 12, 13)), "bebida no horário de dormir"
+    # 16h (o troféu de 05/12 foi abatido na zona de comer às 16h53): agora é horário de comer
+    assert 16 in comer and 16 not in painel.HORARIO_PADRAO["Eating"]
+    # o jogo fechado: vale a cópia guardada na pasta da carreira
+    _os.remove(_os.path.join(mod, f"horarios_{NIVEL}.json"))
+    c._zonas_cache = None
+    assert painel.horas_da_zona({z["tipo"]: z for z in c.zonas()}["Eating"]) == comer, "perdeu o horário com o jogo fechado"
+    # raposa (noturna): beber/andar só nas horas acordada
+    hs = painel.horas_jogo({"Animals.Types.Fox.Red": {"comer": [[19.58, 4.38]], "dormir": [[4.38, 19.58]]}},
+                           "Animals.Types.Fox.Red", "Drinking")
+    assert hs and all(h >= 20 or h <= 3 for h in hs), hs
+    # limpa a cópia da carreira (as outras regras usam a tabela padrão)
+    import sys as _sys
+    copia = _os.path.join(_os.path.dirname(_sys.modules[type(c).__module__].DADOS_PATH), f"horarios_{NIVEL}.json")
+    if _os.path.exists(copia):
+        _os.remove(copia)
+    c._zonas_cache = None
 
 
 @regra("'Hora de sair' no app do PC: uma vez por plano, não no ponto, só texto (sem voz nem som)")

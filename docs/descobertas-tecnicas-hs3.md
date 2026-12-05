@@ -91,6 +91,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   e o chamado toca normal. 3 chamados de 30 em 30 s com a patrulha andando: gato-do-mato a 88 m fugiu (alerta) e
   depois do 2º chamado voltou a vir (destino 164 → 134 m); puma 228 → 200 m; urso a 573 m não veio (raio maior sem
   efeito visível nesse teste). Predadores respondem bem menos que os veados.
+- Horário real das espécies (sondas tools/dev-mod/sonda_horario1–5, 05/12) ✅: Default__EcoSimDataFunctionLibrary
+  (/Script/HS3AnimalsRuntime), funções puras com o HS3GameStateBase: GetFeedingScheduleOfSpecies(gs, {TagName}) e
+  GetSleepingScheduleOfSpecies → tabela Lua de LocalUnrealParam; :get() dá AnimalTimeInterval {BeginTime, EndTime}
+  (DateTime.Ticks; hora = Ticks % 864000000000 / 36000000000). GetActivityPeriodGameplayTagOfSpecies →
+  Animals.ActivityPeriod.Diurnal/Crepuscular/Nocturnal. GetLivingAnimalSpeciesInCurrentWorld voltou vazio pela leitura
+  direta do contêiner. Colorado: crepusculares (veados, uapiti, carneiro, urso, lobo, lince-pardo) comem 4,38–9,68 e
+  14,28–19,58 e dormem no resto; diurnos (puma, aves, bisão) comem 7,38–16,58; raposa (noturna) come 19,58–4,38.
+  Mod: Scripts\horarios.lua grava horarios_<mapa>.json; o app usa no horário das zonas.
 - Ideia para a raposa: trocar NO LUGAR uma etiqueta do AnimalTags do chamador na mão (ex.: Wolf.Gray → Fox), sem
   aumentar a lista (regra do TArray). Não testado.
 - A conferir: aumentar DetectionRadiusMeter no chamador na mão antes de tocar (trazer bando de mais longe, inclusive

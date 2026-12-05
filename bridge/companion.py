@@ -1081,13 +1081,31 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
             mt = os.path.getmtime(self.caminho(f"zonas_{nivel}.json"))
         except OSError:
             mt = 0
-        chave = (nivel, mt, len(self.dados.get("avistamentos") or []))
+        try:
+            mt_h = os.path.getmtime(self.caminho(f"horarios_{nivel}.json"))
+        except OSError:
+            mt_h = 0
+        chave = (nivel, mt, mt_h, len(self.dados.get("avistamentos") or []))
         c = getattr(self, "_zonas_cache", None)
         if c and c[0] == chave and time.time() - c[1] < 10:
             return [dict(z) for z in c[2]]
         lista = self._zonas_calc(nivel)
         self._zonas_cache = (chave, time.time(), lista)
         return [dict(z) for z in lista]
+
+    def horarios_especies(self, nivel):
+        """05/12: horários de comer/dormir de cada espécie lidos do jogo pelo mod (horarios_<mapa>.json). Guarda uma
+        cópia na pasta da carreira para valer com o jogo fechado."""
+        copia = os.path.join(os.path.dirname(DADOS_PATH), f"horarios_{nivel}.json")
+        d = carregar_json(self.caminho(f"horarios_{nivel}.json"), None)
+        if isinstance(d, dict) and isinstance(d.get("especies"), dict) and d["especies"]:
+            salvos = getattr(self, "_horarios_salvos", {})
+            if salvos.get(nivel) != d.get("ts"):
+                salvar_json(copia, d)
+                self._horarios_salvos = dict(salvos, **{nivel: d.get("ts")})
+            return d["especies"]
+        d = carregar_json(copia, None)
+        return (d.get("especies") or {}) if isinstance(d, dict) else {}
 
     def _zonas_calc(self, nivel):
         lista = carregar_json(self.caminho(f"zonas_{nivel}.json"), []) or []
@@ -1113,8 +1131,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
             if z.get("descoberta"):
                 tipos_do_bando.setdefault((z.get("especie"), z.get("grupo")), set()).add(z.get("tipo"))
         obs = (self.dados.get("zona_presenca") or {}).get(nivel) or {}
+        horarios = self.horarios_especies(nivel)
         for z in lista:
             z["especie_nome"] = nome_especie(z.get("especie")) or z.get("especie")
+            # 05/12: horário real da espécie no jogo (comer/dormir do EcoSim) no lugar da tabela padrão
+            hj = painel.horas_jogo(horarios, z.get("especie"), z.get("tipo"))
+            if hj:
+                z["horas_jogo"] = hj
             # 02/12: horário aprendido olhando a zona no jogo (vale para toda zona, descoberta ou não)
             try:
                 com, vazias = painel.horas_aprendidas(obs.get(f"{round(z['x'])},{round(z['y'])}"))
@@ -1147,7 +1170,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 # horas do padrão que o app ainda não olhou o bastante continuam valendo (não some horário sem prova)
                 r = obs.get(f"{round(z['x'])},{round(z['y'])}") or {}
                 pouco = {h for h in range(24) if (r.get("sim") or [0] * 24)[h] + (r.get("nao") or [0] * 24)[h] < 3}
-                extra = {h for h in painel.HORARIO_PADRAO.get(z.get("tipo"), []) if h in pouco and h not in set(z.get("horas_vazias") or [])}
+                base = z.get("horas_jogo") or painel.HORARIO_PADRAO.get(z.get("tipo"), [])
+                extra = {h for h in base if h in pouco and h not in set(z.get("horas_vazias") or [])}
                 z["horas"] = sorted(set(z["horas_aprendidas"]) | extra)
                 z["horas_fonte"] = "aprendido no jogo"
         return lista

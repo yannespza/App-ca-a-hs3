@@ -11,6 +11,10 @@ import populacao
 from especies import NOME_ZONA_TIPO, distancia_m, grupo_de, nome_especie
 
 
+# 05/12: "alvo mudou de rumo" só com a virada confirmada por 30 s e com o alvo fora da zona da tocaia (> 130 m do centro)
+RUMO_NA_ZONA_M = 130
+RUMO_CONFIRMA_S = 30
+
 class TocaiaEarl:
     def usar_tocaia(self, tag, ze=None, missao=None):
         """Põe um plano de tocaia em uso (janela da Tocaia ou missão de tocaia do Earl)."""
@@ -462,8 +466,30 @@ class TocaiaEarl:
             if z is None or motivo != "indo":
                 continue
             atual = m["tocaia"]["zona"]
+            conf = getattr(self, "_rumo_conf", None)
+            if conf is None:
+                conf = self._rumo_conf = {}
             if math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < 50:
                 m.pop("sugestao_zona", None)
+                conf.pop(m.get("id"), None)
+                continue
+            # 05/12 (usuário: avisou "mudou de rumo" com o troféu já na zona da tocaia; ele ficou e foi abatido lá):
+            # alvo dentro ou na beira da zona da tocaia (≤ 130 m do centro) não "mudou de rumo": um trecho apontando
+            # para fora é o bicho andando dentro da zona. E a virada tem de se repetir por 30 s antes de avisar/mudar.
+            try:
+                vivos_ = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                a_ = next((x for x in vivos_ if str(x.get("id")) == str(alvo)), None)
+            except Exception:
+                a_ = None
+            if a_ and math.hypot(a_["x"] - atual["x"], a_["y"] - atual["y"]) / 100 <= RUMO_NA_ZONA_M:
+                conf.pop(m.get("id"), None)
+                continue
+            chave_c = (round(z["x"]), round(z["y"]))
+            c0 = conf.get(m.get("id"))
+            if not c0 or c0[0] != chave_c:
+                conf[m.get("id")] = (chave_c, agora)
+                continue
+            if agora - c0[1] < RUMO_CONFIRMA_S:
                 continue
             nome = (nome_especie(esp) or "o alvo").lower()
             quem = "o veterano" if m.get("urgente") else f"o {nome} da missão"
