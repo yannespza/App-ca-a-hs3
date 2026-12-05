@@ -2,7 +2,7 @@
 
 ## Ambiente
 
-- Steam, Windows, offline. Jogo: D:\SteamLibrary\steamapps\common\HS3 | Save: %USERPROFILE%\AppData\Local\HS3
+- Steam, Windows, offline. Jogo: <biblioteca da Steam>\steamapps\common\HS3 | Save: %LOCALAPPDATA%\HS3
 - Versão do jogo 1.0.0-481; Unreal Engine 5.7 (base Lyra).
 - UE4SS v4.0.0 (12/11/2026) em HS3\Binaries\Win64\ue4ss. Tem o sistema novo de ações atrasadas (LoopInGameThreadWithDelay, ExecuteInGameThreadWithDelay, CancelDelayedAction).
 - Raio-X em ue4ss\CXXHeaderDump (HS3CoreRuntime, HS3AnimalsRuntime, HS3WeaponsRuntime, HS3CompanionsRuntime, HS3VehiclesRuntime, NSGUINavigation, EnvironmentManagerRuntime).
@@ -14,7 +14,7 @@
 | Ler dinheiro | HS3StoreSaveGame.CurrencyTypeList | OK (a cada 1 s) |
 | Ler reputação ("XP") e pontos de campo | HS3ReputationSaveSlotChunk.ReputationSaveDataPerMap[mapa].ReputationPerVendor · HS3StoreSaveGame.LevelSpecificCurrencies[mapa].Currencies | OK, mas são mapas dentro de mapas: lidos só a cada 10 s (v0.1.26) |
 | Posição do jogador | HS3PlayerController.Pawn:K2_GetActorLocation() (cm) | OK |
-| Nome do jogador | HS3PlayerController.PlayerState:GetPlayerName() → "Fulano_Silva" (o mesmo "Atirador" da tela de abate) | OK 02/12; vai em state.json como jogador |
+| Nome do jogador | HS3PlayerController.PlayerState:GetPlayerName() → nome do jogador (o mesmo "Atirador" da tela de abate) | OK 02/12; vai em state.json como jogador |
 | Animal marcado no binóculo | hook /HS3Animals/UI/HUD/B_AnimalSpottedNotification.B_AnimalSpottedNotification_C:ApplyPayload | OK: id, espécie, sexo, lendário, genética, potencial, idade, posição |
 | Classe de idade | só no abate: AnimalCosmeticInfo.AgeGroup (EAgeGroupDetailed: 0 Filhote, 1 Jovem, 2 Adulto jovem, 3 Adulto, 4 Adulto maduro, 5 Veterano). Vivos: idade ÷ referência da espécie no censo (p95) com limites 0,10 / 0,35 / 0,72 / 0,78 / 1,15, medidos em 29 abates; abates da espécie refinam | OK 30/11. Caça pequena (coelho, aves) não está no censo → mostra dias |
 | Ano do jogo (02/12) | pelo censo: a idade dos animais sobe 365 de uma vez a cada 4 dias do jogo (viradas nos dias 9, 13, 17…: (dia − 1) % 4 == 0) | usado no calendário de maturação e na temporada do Earl (estimativa) |
