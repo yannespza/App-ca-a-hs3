@@ -68,6 +68,27 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - A conferir: o mesmo pedido com o bicho a < 300 m (longe a malha/movimento podem estar reduzidos), e se
   LockMovement/UnlockMovement ou NotifyBehaviour ajudam o pedido a valer. Nada de escrever CurrMoveTarget/ForcedBehaviour.
 
+### Chamado pelo mod (ideia 2, 05/12 13h40–14h05, sondas tools/dev-mod/sonda_chamado1–8 e sonda_equipar1–3) ✅
+
+- Os bichos não têm audição do motor: AIPerceptionComponent só com AISenseConfig_Sight (SightRadius 390 m).
+  ReportNoiseEvent não serve. O chamado é do EcoSim (C++ interno, sem função exposta).
+- Chamador = B_CallerInstance_<X>_C → B_HS3LureInstance_Base_C → HS3LureInstance (/Script/HS3WeaponsRuntime):
+  DetectionRadiusMeter 500, DurationSeconds 30, ProbabilityOfSuccess 1.0, AnimalTags, AnimalGender, idade/pontuação.
+  Raposa não está em nenhum chamador (o de predador: coiote, lobo, lince, puma, urso, gato-do-mato).
+- Pôr item na mão sem tecla: HS3InventoryManagerComponent:EquipItemInSlot(espaço, false, false) (espaço absoluto:
+  GetItemAssetIdFromSlotIndex(i).PrimaryAssetName; na mochila do usuário: 5 veado, 6 alce, 7 predador). Voltar: o
+  CurrentSlotIndex de antes. OK, sem efeito colateral.
+- Tocar o chamado: LyraAbilitySystemComponent do PlayerState:TryActivateAbilityByClass(GA_Call_<X>_C, true)
+  (/HS3Weapons/Gear/Callers/Caller_Deer/Data/GA_Call_Deer.GA_Call_Deer_C; base GA_CallAnimal_C, etiqueta
+  Ability.Type.Action.LureAnimal, sem etiquetas bloqueadoras). 2 s depois de equipar → false (ainda equipando);
+  5 s depois → true, toca a animação do chamado.
+- Resultado: 5 veados-de-cauda-branca a 278–441 m, ~6 s depois do chamado todos trocam o destino para mais perto do
+  ponto e andam até ele em trechos (~1 m/s): 278→229, 288→233, 296→237, 301→243, 441→395 m em 55 s. O ponto é onde o
+  jogador estava (com a patrulha andando). Perto do fim alguns ficam em alerta (jogador perto/vento).
+- HunterInterfaceComponent (jogador no EcoSim): SetNoiseEmissionFactor, SetOdorEmissionFactor, SetVisibilityFactor.
+- A conferir: aumentar DetectionRadiusMeter no chamador na mão antes de tocar (trazer bando de mais longe, inclusive
+  fora dos ~800 m de atores); repetir o chamado a cada 30 s; se o bando chega até o ponto.
+
 ## Roupas (como o jogo calcula)
 
 - HS3AttributeSet_Detection: fator = clamp((soma dos atributos das 6 peças vestidas + 150) / 600). Ex.: visual 410 → 0,9333; som 420 → 0,95; cheiro 460 → 1,0.
