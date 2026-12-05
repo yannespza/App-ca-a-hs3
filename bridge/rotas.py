@@ -34,6 +34,7 @@ def definir_passagens(nivel, celulas):
         return False
     _passagens[nivel] = novo
     _cache.pop(nivel, None)
+    terreno_limpar(nivel)      # 04/12: a trilha que cruza a passagem nova passa a valer (antes só depois de reabrir o app)
     return True
 
 
@@ -51,12 +52,10 @@ def celulas_cruzadas(nivel, a, b, folga=1):
     return out
 
 
-class AguaFina:
-    def __init__(self, img, mundo, nivel=None):
-        self.n = img.size[0]
-        self.mundo = mundo
-        self.m = img.convert("L").load()
-        self.nivel = nivel
+class Grade:
+    """Conversão mundo (cm) <-> célula da imagem n×n (04/12: era repetida em três classes)."""
+    n = 1
+    mundo = 1
 
     def cel(self, x, y):
         n = self.n
@@ -65,6 +64,14 @@ class AguaFina:
     def mundo_de(self, cx, cy):
         n = self.n
         return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
+
+
+class AguaFina(Grade):
+    def __init__(self, img, mundo, nivel=None):
+        self.n = img.size[0]
+        self.mundo = mundo
+        self.m = img.convert("L").load()
+        self.nivel = nivel
 
     def agua(self, cx, cy):
         return self.m[cx, cy] > 127 and (cx, cy) not in _passagens.get(self.nivel, ())
@@ -189,23 +196,10 @@ class Grafo:
 _agua = {}
 
 
-class Agua:
+class Agua(AguaFina):
     def __init__(self, img, mundo, nivel=None):
-        self.n = img.size[0]
-        self.mundo = mundo
-        self.m = img.convert("L").load()
+        super().__init__(img, mundo, nivel)
         self.nivel = nivel if self.n == 2048 else None      # passagens valem só na máscara fina
-
-    def cel(self, x, y):
-        n = self.n
-        return (min(n - 1, max(0, int((x / self.mundo + 0.5) * n))), min(n - 1, max(0, int((y / self.mundo + 0.5) * n))))
-
-    def mundo_de(self, cx, cy):
-        n = self.n
-        return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
-
-    def agua(self, cx, cy):
-        return self.m[cx, cy] > 127 and (cx, cy) not in _passagens.get(self.nivel, ())
 
     def caminho(self, a, b, margem=None, limite=250000):
         """A* em 8 direções, só numa caixa em volta dos dois pontos. Devolve pontos do mundo ou None."""
@@ -312,7 +306,7 @@ def rota(nivel, origem, destino, mundo=None):
 _terreno = {}
 
 
-class Terreno:
+class Terreno(Grade):
     def __init__(self, nivel, mundo, n=512, fino=False):
         from PIL import Image
         self.mundo, self.n = mundo, n
@@ -370,14 +364,6 @@ class Terreno:
                         self.trilha.add((cx, cy))
         except OSError:
             pass
-
-    def cel(self, x, y):
-        n = self.n
-        return (min(n - 1, max(0, int((x / self.mundo + 0.5) * n))), min(n - 1, max(0, int((y / self.mundo + 0.5) * n))))
-
-    def mundo_de(self, cx, cy):
-        n = self.n
-        return [round(((cx + 0.5) / n - 0.5) * self.mundo), round(((cy + 0.5) / n - 0.5) * self.mundo)]
 
     def valor(self, camada, x, y):
         m = getattr(self, camada)
@@ -554,18 +540,6 @@ class Relevo:
                 n += 1
         self._dc = {}
         return n
-
-    def em(self, x, y):
-        ix, iy = round(x / self.passo), round(y / self.passo)
-        v = self.z.get((ix, iy))
-        if v is not None:
-            return v
-        for r in (1, 2):
-            vs = [self.z.get((ix + dx, iy + dy)) for dx in range(-r, r + 1) for dy in range(-r, r + 1)]
-            vs = [w for w in vs if w is not None]
-            if vs:
-                return sum(vs) / len(vs)
-        return None
 
     def cobertura(self, xmin, ymin, xmax, ymax, passo):
         """Fração (0 a 1) dos pontos da grade `passo` dentro da caixa que já têm altura (perto de um ponto medido)."""

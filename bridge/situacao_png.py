@@ -89,15 +89,6 @@ def _icone(d, tipo, cx, cy, r, cor, fundo):
             d.arc((cx - rr, cy - rr, cx + rr, cy + rr), -45, 45, fill=cor if k < n else cor[:3] + (70,), width=w)
 
 
-def _seta(d, cx, cy, r, graus, cor):
-    """Seta num círculo apontando para o rumo relativo (0 = para cima/à frente, 90 = direita)."""
-    a = math.radians(graus)
-    def pt(dx, dy):     # gira (dx, dy) pelo ângulo; y da tela cresce para baixo
-        return (cx + dx * math.cos(a) - dy * math.sin(a), cy + dx * math.sin(a) + dy * math.cos(a))
-    d.ellipse((cx - r * 1.25, cy - r * 1.25, cx + r * 1.25, cy + r * 1.25), outline=cor, width=max(2, round(r / 5)))
-    d.polygon([pt(0, -r), pt(r * 0.62, r * 0.55), pt(0, r * 0.25), pt(-r * 0.62, r * 0.55)], fill=(250, 246, 230))
-
-
 def _silhueta(pasta_web, grupo, especie, h, cor, max_w=None):
     try:
         m = ficha_png._silhueta(pasta_web, grupo, especie)

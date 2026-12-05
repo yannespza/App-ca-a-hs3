@@ -1,0 +1,174 @@
+"""Testes do servidor do app (04/12/2026). Roda antes de cada versão (CI).
+
+Sobe o app de verdade (bridge/companion.py) numa pasta temporária, com um jogo de mentira (state.json e
+events.jsonl), e confere:
+- o cadeado do app: reentrante e com espera limitada (acquire com timeout) em outra linha;
+- respostas pedidas com o cadeado na mão só saem pela rede depois de soltá-lo;
+- as rotas principais da página respondem (GET e POST);
+- o estado guardado por 0,9 s é refeito quando chega evento do jogo;
+- os pagamentos que o app manda ao mod têm referência única (a fixa só pagava a 1ª vez na sessão).
+Nada aqui fala com o jogo.
+
+uso: python tools/teste_servidor.py        (sai com código 1 se algo quebrar)
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(AQUI)
+falhas = []
+
+
+def confere(cond, nome):
+    print(("ok   " if cond else "FALHA ") + nome)
+    if not cond:
+        falhas.append(nome)
+
+
+tmp = tempfile.mkdtemp(prefix="teste_servidor_")
+app = os.path.join(tmp, "app")
+shutil.copytree(os.path.join(RAIZ, "bridge"), app, ignore=shutil.ignore_patterns("__pycache__", "voz", "*.json"))
+for nome in os.listdir(os.path.join(RAIZ, "bridge")):
+    if nome.endswith(".json") and nome not in ("config.json", "dados_hs3.json", "censo_hs3.json"):
+        shutil.copy2(os.path.join(RAIZ, "bridge", nome), os.path.join(app, nome))
+mod = os.path.join(tmp, "mod")
+os.makedirs(mod)
+with open(os.path.join(app, "config.json"), "w", encoding="utf-8") as f:
+    json.dump({"pasta_mod": mod, "abrir_navegador": False}, f)
+with open(os.path.join(mod, "mapa_Colorado_BlockOut.json"), "w", encoding="utf-8") as f:
+    json.dump({"nivel": "Colorado_BlockOut", "pixels": 8192, "tamanho_mundo": 1224200.0}, f)
+with open(os.path.join(mod, "state.json"), "w", encoding="utf-8") as f:
+    json.dump({"ok": True, "mapa": "Colorado_BlockOut", "mapa_caminho": "/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut",
+               "pos": {"x": 466129.0, "y": -29151.0, "z": -54563.0}, "yaw": 0, "hora": 10.0, "slot": "SAVESLOT_9"}, f)
+sys.path.insert(0, app)
+os.chdir(app)
+servidor = None
+try:
+    import companion  # noqa: E402
+
+    k = companion.Companion()
+    k.avisar = lambda *a, **kw: None
+    companion.APP = k
+    k.ler_estado()
+
+    # --- cadeado
+    with k.lock:
+        with k.lock:
+            confere(k.lock.meu(), "cadeado reentrante: pegar duas vezes na mesma linha não trava")
+    confere(not k.lock.meu(), "cadeado solto depois dos dois 'with'")
+    resultado = {}
+
+    def outra_linha():
+        resultado["pegou"] = k.lock.acquire(timeout=0.2)
+        if resultado["pegou"]:
+            k.lock.release()
+    with k.lock:
+        t = threading.Thread(target=outra_linha)
+        t.start()
+        t.join()
+    confere(resultado.get("pegou") is False, "outra linha espera no máximo o tempo pedido (acquire com timeout)")
+
+    # --- resposta pedida com o cadeado na mão sai só depois
+    class Falso(companion.Handler):
+        def __init__(self):
+            self.enviado = []
+
+        def _enviar(self, *p):
+            self.enviado.append((p, k.lock.meu()))
+    h = Falso()
+
+    def rota():
+        with k.lock:
+            return h.responder(200, {"a": 1})
+    h._com_adiado(rota)
+    confere(len(h.enviado) == 1 and h.enviado[0][1] is False, "resposta com o cadeado na mão sai pela rede depois de soltá-lo")
+    h2 = Falso()
+    h2._com_adiado(lambda: h2.responder(200, {"a": 1}))
+    confere(len(h2.enviado) == 1, "resposta sem cadeado sai direto")
+
+    # --- servidor de verdade
+    servidor = companion.Servidor(("127.0.0.1", 0), companion.Handler)
+    porta = servidor.server_address[1]
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{porta}"
+
+    def get(caminho):
+        with urllib.request.urlopen(base + caminho, timeout=20) as r:
+            return r.status, r.read()
+
+    def post(caminho, corpo):
+        req = urllib.request.Request(base + caminho, data=json.dumps(corpo).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.read()
+
+    for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/abates", "/api/trofeus",
+                    "/api/zonas", "/album", "/"):
+        try:
+            st, corpo = get(caminho)
+            ok = st == 200 and len(corpo) > 0
+            if ok and caminho.startswith("/api/"):
+                json.loads(corpo)
+        except Exception as e:
+            ok = False
+            print("   ", caminho, e)
+        confere(ok, f"GET {caminho} responde")
+    try:
+        st, corpo = post("/api/novidade_vista", {"id": "teste"})
+        confere(st == 200, "POST /api/novidade_vista responde")
+    except Exception as e:
+        confere(False, f"POST /api/novidade_vista responde ({e})")
+    confere(not k.lock.meu(), "cadeado solto depois dos pedidos")
+
+    # pedidos ao mesmo tempo (PC + celular) com o ciclo do app rodando
+    erros = []
+
+    def martelar():
+        for _ in range(15):
+            try:
+                get("/api/estado")
+            except Exception as e:
+                erros.append(e)
+    linhas = [threading.Thread(target=martelar) for _ in range(4)]
+    for t in linhas:
+        t.start()
+    for _ in range(4):
+        k.ciclo()
+    for t in linhas:
+        t.join(60)
+    confere(not erros and not any(t.is_alive() for t in linhas), "60 pedidos ao mesmo tempo com o ciclo rodando, sem travar")
+
+    # --- estado guardado é refeito quando chega evento do jogo
+    s1 = k.snapshot()
+    confere(k.snapshot() is s1, "estado guardado por 0,9 s (PC e celular usam o mesmo)")
+    with open(os.path.join(mod, "events.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"tipo": "tecla", "tecla": "nada", "seq": 1, "ts": time.time()}) + "\n")
+    k.ciclo()
+    confere(k.snapshot() is not s1, "evento novo do jogo refaz o estado na hora")
+
+    # --- referências dos pagamentos (o mod ignora a 2ª vez a mesma referência na sessão)
+    fixas = []
+    for nome in os.listdir(os.path.join(RAIZ, "bridge")):
+        if nome.endswith(".py"):
+            with open(os.path.join(RAIZ, "bridge", nome), encoding="utf-8") as f:
+                for n, linha in enumerate(f, 1):
+                    m = re.search(r'"(add_credits|add_rep|cobrar)\s+[^"]*?\s([A-Za-z_]+)"', linha)
+                    if m and m.group(2) not in ("reembolso_cameras",):    # o reembolso só acontece uma vez na vida
+                        fixas.append(f"{nome}:{n}")
+    confere(not fixas, "pagamentos com referência única " + (str(fixas) if fixas else ""))
+finally:
+    if servidor:
+        servidor.shutdown()
+    os.chdir(RAIZ)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+print()
+print("FALHAS:", len(falhas))
+sys.exit(1 if falhas else 0)

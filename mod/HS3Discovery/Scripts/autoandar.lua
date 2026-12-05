@@ -39,7 +39,7 @@ function M.parar(motivo)
     if not S.handle then return end
     local h = S.handle
     S.handle = nil
-    pcall(function() CancelDelayedAction(h) end)
+    pcall(function() _G.HS3_PARAR(h) end)
     pcall(function() if ok(S.pc) then S.pc:SetIsAutoRunning(false) end end)
     local andou, falta, px, py = (S.percorrido or 0) / 100, nil, nil, nil
     pcall(function()
@@ -93,6 +93,7 @@ function M.iniciar(ctx)
     if nomePawn:find("Vehicle") then return falhou("no_carro") end
     local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
     if not ok(KSL) then return falhou("sem_raio") end
+    if not _G.HS3_LOOP then return falhou("mod") end   -- 04/12: o mod principal ainda não carregou
     local okL = pcall(function() pc:SetIsAutoRunning(true) end)
     if not okL then return falhou("jogo_recusou") end
 
@@ -111,7 +112,7 @@ function M.iniciar(ctx)
     HS3.log(string.format("autoandar: começou (%d pontos)", #pts))
     HS3.emit("autoandar", { estado = "inicio", rota = r.id, pontos = #pts })
 
-    S.handle = HS3_LOOP(150, function()
+    S.handle = _G.HS3_LOOP(150, function()
         if not S.handle then return end
         passos = passos + 1
         if not (ok(pc) and ok(pawn)) then M.parar("personagem"); return end

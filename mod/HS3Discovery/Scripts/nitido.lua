@@ -143,7 +143,7 @@ function M.iniciar(ctx)
     if _G.HS3_LOOP then
         local h
         h = _G.HS3_LOOP(500, function()
-            if acabou then if h and CancelDelayedAction then pcall(CancelDelayedAction, h) end; return end
+            if acabou then if _G.HS3_PARAR then _G.HS3_PARAR(h) end; return end
             corpo()
         end)
     else

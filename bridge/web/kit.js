@@ -14,7 +14,7 @@ async function carregarKit(tag, forcar) {
   kit = d; kitTag = tag;
   desenharKit();
 }
-setInterval(() => { if (abaAtual === "armario" && kitTag && $("kit")) carregarKit(kitTag); }, 8000);   // 03/12: o kit mora no passo 2 da Mochila
+setInterval(() => { if (!document.hidden && abaAtual === "armario" && kitTag && $("kit")) carregarKit(kitTag); }, 8000);   // 03/12: o kit mora no passo 2 da Mochila
 
 const kitPode = () => kit && kit.em_reserva && kit.lida && !kit.fila && Date.now() > kitOcupadoAte;
 const kitFoto = (i, larga) => moFoto(i, larga ? "larga" : "");

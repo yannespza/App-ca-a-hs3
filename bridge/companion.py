@@ -507,11 +507,43 @@ def morte_natural(ab):
     return (ab.get("tiros") or 0) == 0 and sem_arma and not ab.get("orgaos")
 
 
+class Cadeado:
+    """Cadeado do app (04/12): reentrante, e sabe se está na mão de quem pergunta (as respostas da rede esperam
+    ele ser solto para sair; ver Handler.responder)."""
+
+    def __init__(self):
+        self._l = threading.RLock()
+        self._dono = None
+        self._n = 0
+
+    def acquire(self, blocking=True, timeout=-1):
+        ok = self._l.acquire(blocking, timeout)
+        if ok:
+            self._dono = threading.get_ident()
+            self._n += 1
+        return ok
+
+    def release(self):
+        self._n -= 1
+        if self._n == 0:
+            self._dono = None
+        self._l.release()
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, *a):
+        self.release()
+
+    def meu(self):
+        return self._dono == threading.get_ident()
+
+
 # ------------------------------------------------------------------ núcleo
 class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
     def __init__(self):
         self.cfg = carregar_config()
-        self.lock = threading.Lock()
+        self.lock = Cadeado()   # 04/12: reentrante (pegar de novo dentro do ciclo travou o app em 01/12)
         self.estado = {}
         self.estado_lido_em = 0
         atual = self.cfg.get("carreira_atual")
@@ -735,6 +767,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         print(f"carreira: {info['nome']} ({'existente' if existia else 'nova'}) — {slot}, criado em {data}")
         self.manter_ofertas()
 
+    def _ref_carreira(self):
+        """Pedaço da referência de pagamento que muda de uma carreira (save) para outra (04/12: o mod guarda as
+        referências pagas em pagos.txt, que vale para todos os saves)."""
+        return re.sub(r"\W", "", str(self.cfg.get("carreira_atual") or ""))[-10:]
+
     # --- arquivos do mod
     def caminho(self, nome):
         return os.path.join(self.cfg["pasta_mod"] or os.path.join(BASE_DIR, "_mod_nao_instalado_"), nome)
@@ -779,6 +816,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         if ultimo < 0:
             return []
         self.dados["eventos_offset"] = off + ultimo + 1
+        self._snap = None             # chegou novidade do jogo: a página não pode ver o estado guardado
         eventos = []
         for linha in bruto[: ultimo + 1].splitlines():
             try:
@@ -1331,7 +1369,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 ab["natural"] = True
                 d["carcacas_recolhidas"] = (d.get("carcacas_recolhidas") or [])[-49:] + [ab]
                 # limpeza sanitária: carcaça natural recolhida paga um pouco e conta no relatório do ano
-                if id_ not in d.get("carcacas", {}) and self.enviar_comando(["add_credits 80 limpeza_sanitaria"]):
+                if id_ not in d.get("carcacas", {}) and self.enviar_comando([f"add_credits 80 san{id_}"]):   # 04/12: referência única (a fixa só pagava a 1ª da sessão)
                     ab["pago_sanitaria"] = 80
                 return avaliar_missoes(d, {"tipo": "carcaca_recolhida", "id": id_, "ts": time.time()}, self.reserva())
             try:
@@ -4245,6 +4283,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return saida
 
     def snapshot(self):
+        """Estado para a página. 04/12: o PC e o celular pedem a cada segundo e a ficha de cada animal marcado era
+        recalculada a cada pedido, com o cadeado preso; agora vale o mesmo resultado por 0,9 s (ações zeram)."""
+        c = getattr(self, "_snap", None)
+        if c and time.time() - c[0] < 0.9:
+            return c[1]
+        r = self._snapshot()
+        self._snap = (time.time(), r)
+        return r
+
+    def _snapshot(self):
         with self.lock:
             st = self.estado
             pos, yaw = st.get("pos"), st.get("yaw")
@@ -4510,6 +4558,14 @@ class Handler(BaseHTTPRequestHandler):
             corpo = json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if isinstance(corpo, str):
             corpo = corpo.encode("utf-8")
+        # 04/12: com o cadeado do app na mão, a resposta só sai pela rede depois de soltá-lo (ver do_GET/do_POST).
+        # Antes o envio para o celular acontecia com o cadeado preso: Wi-Fi lento = ciclo do app parado.
+        if APP.lock.meu():
+            self._adiado = (codigo, corpo, tipo, cache)
+            return
+        self._enviar(codigo, corpo, tipo, cache)
+
+    def _enviar(self, codigo, corpo, tipo, cache):
         extra = {}
         # respostas grandes (zonas, mochila, loja): o navegador revalida e, se nada mudou, recebe só "304" (bom no celular pelo Wi-Fi)
         if codigo == 200 and not cache and tipo.startswith("application/json") and len(corpo) > 8000:
@@ -4582,7 +4638,24 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             return self.responder(200, f.read(), tipo)
 
+    def _com_adiado(self, fn):
+        self._adiado = None
+        try:
+            fn()
+        finally:
+            p, self._adiado = self._adiado, None
+            if p:
+                self._enviar(*p)
+
     def do_GET(self):
+        self._com_adiado(self._get)
+
+    def do_POST(self):
+        APP._snap = None          # depois de uma ação a página vê o resultado já no próximo pedido
+        self._com_adiado(self._post)
+        APP._snap = None
+
+    def _get(self):
         if self.path.split("?")[0] == "/api/ping":
             # o app Android procura o PC na rede por aqui (sem PIN: só diz que é o HS3 Companion)
             corpo = json.dumps({"app": "hs3companion", "versao": VERSAO, "celular": bool(APP.cfg.get("celular")),
@@ -4806,7 +4879,7 @@ class Handler(BaseHTTPRequestHandler):
             ext = os.path.splitext(arq)[1]
             self.responder(200, f.read(), TIPOS.get(ext, "application/octet-stream"), cache=ext in (".png", ".jpg", ".woff2"))
 
-    def do_POST(self):
+    def _post(self):
         if not self.porteiro():
             return
         if self.path in ("/api/sair", "/api/instalacao", "/api/celular") and not self.local():

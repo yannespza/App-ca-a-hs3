@@ -654,7 +654,7 @@ $("f-manejo").onchange = (e) => {
   else { mapa.removeLayer(grupoManejo); carregarZonas(); }
 };
 $("mj-filtro").onchange = () => { manejoTexto = ""; carregarManejoMapa(); };
-setInterval(carregarManejoMapa, 20000);
+setInterval(() => { if (!document.hidden) carregarManejoMapa(); }, 20000);
 $("f-estr").onchange = (e) => e.target.checked ? grupoEstr.addTo(mapa) : mapa.removeLayer(grupoEstr);
 $("f-animais").onchange = (e) => e.target.checked ? grupoAnimais.addTo(mapa) : mapa.removeLayer(grupoAnimais);
 function atualizarAnimais(lista) {
@@ -1061,9 +1061,16 @@ async function atualizar() {
 }
 
 atualizar();
-setInterval(atualizar, 1000);
-setInterval(() => { if (nivelAtual) carregarPois(); }, 15000);
-setInterval(() => { if (nivelAtual) carregarZonas(); }, 6000);
+// 04/12: com a página escondida (minimizada, outra aba, tela do celular apagada) não pergunta nada ao app do PC;
+// ao voltar, atualiza na hora
+setInterval(() => { if (!document.hidden) atualizar(); }, 1000);
+setInterval(() => { if (nivelAtual && !document.hidden) carregarPois(); }, 15000);
+setInterval(() => { if (nivelAtual && !document.hidden) carregarZonas(); }, 6000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  atualizar();
+  if (nivelAtual) { carregarZonas(); carregarPois(); }
+});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
 
@@ -1806,7 +1813,7 @@ function atualizarAba() {
   else if (abaAtual === "enciclopedia") renderEnciclopedia();
   else if (abaAtual === "manejo") renderManejo();
 }
-setInterval(() => { if (abaAtual === "armario" || abaAtual === "loja" || abaAtual === "manejo") atualizarAba(); }, 8000);
+setInterval(() => { if (!document.hidden && (abaAtual === "armario" || abaAtual === "loja" || abaAtual === "manejo")) atualizarAba(); }, 8000);
 
 // ---------------------------------------------------------------- Manejo da reserva (só no app: nada aqui mexe no jogo)
 let manejoAssin = "", agendaDados = [];

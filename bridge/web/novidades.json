@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-04n",
+  "titulo": "Revisão do app: correções e mais leveza",
+  "itens": [
+   "Corrigido: a limpeza sanitária (carcaça natural recolhida) e o relatório anual de manejo só pagavam a primeira vez em cada sessão do jogo. Agora pagam sempre.",
+   "Corrigido: se um pagamento falhava no jogo, o app reenviava e o mod ignorava como \"repetido\", então o dinheiro nunca entrava. Agora só conta como pago o que deu certo, e o mod lembra o que já pagou mesmo depois de fechar o jogo (não paga duas vezes).",
+   "Corrigido: comandos do app para o jogo podiam se perder ou rodar duas vezes (ex.: passar o tempo). O mod agora pega o arquivo de comandos de uma vez só.",
+   "Mais leve: o celular com Wi‑Fi lento não trava mais o app do PC, e o estado do jogo é calculado uma vez para o PC e o celular juntos.",
+   "Mais leve: com o app minimizado ou a tela do celular apagada, a página para de perguntar ao PC e volta a atualizar na hora em que você abre.",
+   "Rotas a pé: depois que o app aprende uma ponte ou vau novo, as trilhas que passam por ele já valem na hora (antes só depois de reabrir o app).",
+   "Precisa fechar e abrir o jogo uma vez (o mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-04m",
   "titulo": "Cabana à noite e Mapa em tela cheia arrumados",
   "itens": [

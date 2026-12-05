@@ -316,7 +316,7 @@ class CensoManejo:
                 rel["bonus"] = int(max(0, min(4000, rel["bonus"] + extra)))
         except Exception as e:
             print("relatório censo:", e)
-        if rel["bonus"] > 0 and self.enviar_comando([f"add_credits {rel['bonus']} relatorio_manejo"]):
+        if rel["bonus"] > 0 and self.enviar_comando([f"add_credits {rel['bonus']} rel{self._ref_carreira()}{nv}_{reg['numero']}"]):   # 04/12: única por carreira e ano
             rel["pago"] = True
         d.setdefault("relatorios_manejo", []).append(rel)
         del d["relatorios_manejo"][:-12]

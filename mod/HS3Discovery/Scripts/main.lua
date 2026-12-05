@@ -311,17 +311,51 @@ local function credits()
     return v
 end
 
-local pagos = {}   -- referências já pagas nesta sessão (evita pagar duas vezes o mesmo contrato)
-local function jaPago(recurso, ref)
+-- referências já pagas (evita pagar duas vezes o mesmo contrato). 04/12: ficam gravadas em pagos.txt, para valer
+-- também depois de fechar e abrir o jogo (o app reenvia pagamento sem confirmação), e dinheiro/reputação só contam
+-- como pagos quando deram certo (antes, uma falha marcava a referência e o reenvio era ignorado como "repetido").
+local PAGOS_FILE = DIR .. "pagos.txt"
+local pagos = {}
+do
+    local f = io.open(PAGOS_FILE, "r")
+    if f then
+        local linhas = {}
+        for l in f:lines() do
+            if l ~= "" then pagos[l] = true; linhas[#linhas + 1] = l end
+        end
+        f:close()
+        if #linhas > 3000 then     -- guarda só as 1500 mais novas
+            local g = io.open(PAGOS_FILE, "w")
+            if g then
+                pagos = {}
+                for i = #linhas - 1499, #linhas do pagos[linhas[i]] = true; g:write(linhas[i] .. "\n") end
+                g:close()
+            end
+        end
+    end
+end
+local function jaFeito(recurso, ref)
     if not ref or ref == "" then return false end
     local k = recurso .. ":" .. ref
     if pagos[k] then log("pagamento repetido ignorado: " .. k); return true end
+    return false
+end
+local function marcarPago(recurso, ref)
+    if not ref or ref == "" then return end
+    local k = recurso .. ":" .. ref
+    if pagos[k] then return end
     pagos[k] = true
+    local f = io.open(PAGOS_FILE, "a")
+    if f then f:write(k .. "\n"); f:close() end
+end
+local function jaPago(recurso, ref)      -- confere e já marca (cobranças, licença, munição)
+    if jaFeito(recurso, ref) then return true end
+    marcarPago(recurso, ref)
     return false
 end
 
 local function giveCredits(amount, ref)
-    if jaPago("creditos", ref) then
+    if jaFeito("creditos", ref) then
         emit("recompensa", { recurso = "creditos", valor = amount, ok = true, ref = ref, repetido = true }); return
     end
     local before = credits()
@@ -332,6 +366,7 @@ local function giveCredits(amount, ref)
     end)
     local after = credits()
     local success = ok and before ~= nil and after ~= nil and after > before
+    if success or (ok and (before == nil or after == nil)) then marcarPago("creditos", ref) end   -- sem como conferir: conta como pago
     log(string.format("add_credits %d: %s (%s -> %s)", amount, success and "OK" or "FALHOU", tostring(before), tostring(after)))
     emit("recompensa", { recurso = "creditos", valor = amount, ok = success, antes = before, depois = after, ref = ref, erro = (not ok) and tostring(err) or nil })
 end
@@ -351,7 +386,7 @@ local function repSalva(mapaCurto, vendedor)
 end
 
 local function giveReputation(amount, ref, vendedor)
-    if jaPago("reputacao", ref) then
+    if jaFeito("reputacao", ref) then
         emit("recompensa", { recurso = "reputacao", valor = amount, ok = true, ref = ref, repetido = true }); return
     end
     -- agente que recebe os pontos (o contrato do Earl diz qual); sem agente: Atirador esportivo
@@ -375,6 +410,7 @@ local function giveReputation(amount, ref, vendedor)
         if not okB then err = errB end
     end
     local success = before ~= nil and after ~= nil and after ~= before
+    if success or (ok and (before == nil or after == nil)) then marcarPago("reputacao", ref) end
     log(string.format("add_rep %d (%s): %s (%s -> %s)", amount, metodo, success and "OK" or "FALHOU", tostring(before), tostring(after)))
     emit("recompensa", { recurso = "reputacao", valor = amount, ok = success, antes = before, depois = after, ref = ref, erro = (not success) and tostring(err) or nil })
 end
@@ -1504,17 +1540,39 @@ local function loopJogo(ms, fn)
     if LoopInGameThreadWithDelay then
         return LoopInGameThreadWithDelay(ms, function() pcall(fn) end)
     end
-    LoopAsync(ms, function() ExecuteInGameThread(function() pcall(fn) end); return false end)
+    -- UE4SS antigo: o laço para quando a função devolve true (04/12: antes devolvia nada e não dava para parar)
+    local h = { parado = false }
+    LoopAsync(ms, function()
+        if h.parado then return true end
+        ExecuteInGameThread(function() if not h.parado then pcall(fn) end end)
+        return false
+    end)
+    return h
 end
 _G.HS3_LOOP = loopJogo
+-- para um laço criado pelo HS3_LOOP (serve para os dois jeitos acima)
+_G.HS3_PARAR = function(h)
+    if h == nil then return end
+    if type(h) == "table" and h.parado ~= nil then h.parado = true; return end
+    if CancelDelayedAction then pcall(CancelDelayedAction, h) end
+end
 
 local function lerComandos()
-    local f = io.open(CMD_FILE, "r")
+    -- 04/12: primeiro troca o nome (cmd.txt -> cmd.lendo) e só depois lê. Antes lia e apagava: um comando escrito
+    -- pelo app entre as duas coisas se perdia, e no Windows o apagar falhava com o app escrevendo, e os mesmos
+    -- comandos rodavam de novo no segundo seguinte. Se o app estiver escrevendo, a troca falha e tenta no próximo.
+    local LENDO = CMD_FILE .. ".lendo"
+    local f0 = io.open(CMD_FILE, "r")
+    if not f0 then return false end
+    f0:close()
+    os.remove(LENDO)
+    if not os.rename(CMD_FILE, LENDO) then return false end
+    local f = io.open(LENDO, "r")
     if not f then return false end
     local text = f:read("*a") or ""
     f:close()
+    os.remove(LENDO)
     if text:match("^%s*$") then return false end
-    os.remove(CMD_FILE)
     for line in text:gmatch("[^\r\n]+") do
         local cmd, arg, ref = line:match("^(%S+)%s*(%S*)%s*(%S*)")
         local n = tonumber(arg)
@@ -1717,5 +1775,6 @@ end
 do
     local f = io.open(CMD_FILE, "r")
     if f then f:close(); os.remove(CMD_FILE); log("cmd.txt antigo descartado ao iniciar") end
+    os.remove(CMD_FILE .. ".lendo")
 end
 log("HS3 Companion carregado. Pasta: " .. DIR)
