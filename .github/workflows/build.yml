@@ -62,7 +62,17 @@ jobs:
         env:
           VERSAO_APP: 0.1.${{ github.run_number }}
           NUMERO_APP: ${{ github.run_number }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Segredos da chave de assinatura (ANDROID_KEYSTORE_*) vazios: o APK não foi gerado."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hs3-release.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/hs3-release.jks"
           gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../HS3Companion.apk
 
