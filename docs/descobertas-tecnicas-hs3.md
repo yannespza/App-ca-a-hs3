@@ -127,6 +127,7 @@
 - 02/12: lote grande em bridge/painel.py (+ balistica.py, web/lote.js): emboscada, energia/licença/zonas na ficha, estande, coleção, lucro, dossiês, maturação, gráfico da população, comparar armas, temporada do Earl e preço pelo censo, troféu para compartilhar, avisos falados, cópia automática do save (copias_do_save\saveslot_N\, 12 últimas).
 - v0.1.190–192 (02/12): emboscada com rota por trilhas e terreno, ponto com visão, equipamento, plano que acompanha o jogador, zonas abertas e alternativas, rota contra o vento e longe de animais vivos, emboscada no mapa do jogo, aviso falado de chegada à zona.
 - 02/12 tarde/noite: tocaia (regras em docs/regras-tocaia-hs3.md), missões de tocaia e urgentes do Earl, campanha do Earl e confiança, relevo/visão medidos no jogo, arma na mão, fotos dos cães pelo rosto, testes automáticos no CI.
+- 05/12: aba Troféus (bridge/trofeus_vistos.py, web/trofeus.js, /api/trofeus_vistos): só avistamentos de possíveis troféus (lendário, genética × pontos máx. ≥ ouro, top 3 machos do censo ou potencial ≥ 75%; cervos/carneiros/antílopes/bisões só machos; some quem foi abatido ou sumiu do censo), camada "Troféus vistos" no mapa e Viajar ao ponto de viagem mais perto da zona da espécie (até 400 m do avistamento). Ficha do mapa passou a mostrar a classe de idade.
 
 ## Não funcionou
 

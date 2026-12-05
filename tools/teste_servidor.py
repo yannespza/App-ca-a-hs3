@@ -109,7 +109,7 @@ try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.status, r.read()
 
-    for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/abates", "/api/trofeus",
+    for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/abates", "/api/trofeus", "/api/trofeus_vistos",
                     "/api/zonas", "/album", "/"):
         try:
             st, corpo = get(caminho)
