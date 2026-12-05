@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-04o",
+  "titulo": "Erros do jogo e do mod vão sozinhos para conserto",
+  "itens": [
+   "Quando o jogo fecha sozinho, ou o mod registra uma falha (ex.: um pagamento que não entrou), o app manda o aviso sozinho, com o motivo e o fim dos registros, como já fazia com os erros do próprio app. Usa a mesma opção de Ajustes (envio automático de erros); desligando, nada é enviado. O arquivo grande da queda (.dmp) não sai do seu PC.",
+   "Cada versão nova agora passa por uma conferência automática antes de sair (mod, app e página). Se algo estiver quebrado, a versão não sai e o app que você tem continua funcionando.",
+   "Se um dia o app do celular falhar ao ser gerado, a versão leva o anterior: o QR code de baixar o app do celular não dá mais erro.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04n",
   "titulo": "Revisão do app: correções e mais leveza",
   "itens": [

@@ -5038,6 +5038,15 @@ def main():
                       lambda: relatos.identidade(APP.cfg, lambda: salvar_json(CONFIG_PATH, APP.cfg)), VERSAO).instalar()
     except Exception:
         pass
+    try:   # 04/12: erros do mod e quedas do jogo também (mesma opção em Ajustes)
+        def _salvar_cfg():
+            with APP.lock:
+                salvar_json(CONFIG_PATH, APP.cfg)
+        relatos.VigiaJogo(lambda: APP.cfg.get("relatos_auto", True) is True,
+                          lambda: relatos.identidade(APP.cfg, _salvar_cfg), VERSAO,
+                          lambda: APP.cfg.get("pasta_mod"), lambda: APP.cfg.setdefault("vigia_jogo", {}), _salvar_cfg).instalar()
+    except Exception as e:
+        print("vigia do jogo:", e)
     limpar_antigos(APP.cfg.get("pasta_mod"))
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:

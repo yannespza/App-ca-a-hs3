@@ -1,6 +1,6 @@
 """Máscara de água (rios e lagos) da imagem do mapa, para a rota a pé desviar (02/12).
 uso: python agua_build.py mapa_<nivel>.png mapa_<nivel>.json agua_<nivel>.png  (sai 1024x1024, 1 = água)"""
-import sys, json, numpy as np
+import sys, numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 Image.MAX_IMAGE_PIXELS = None

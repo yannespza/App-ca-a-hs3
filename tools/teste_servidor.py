@@ -163,6 +163,39 @@ try:
                     if m and m.group(2) not in ("reembolso_cameras",):    # o reembolso só acontece uma vez na vida
                         fixas.append(f"{nome}:{n}")
     confere(not fixas, "pagamentos com referência única " + (str(fixas) if fixas else ""))
+    # --- vigia do jogo: erros do mod e quedas do jogo viram relato automático (sem internet aqui: envio falso)
+    import relatos  # noqa: E402
+    enviados = []
+    relatos.enviar = lambda inst, tok, ver, tipo, texto, dados=None, ass=None: enviados.append((texto, dados)) or {"ok": True}
+    jogo = os.path.join(tmp, "Win64")
+    pasta_mod = os.path.join(jogo, "ue4ss", "Mods", "HS3Discovery")
+    os.makedirs(pasta_mod)
+    local = os.path.join(tmp, "local")
+    os.makedirs(os.path.join(local, "HS3", "Saved", "Crashes"))
+    os.environ["LOCALAPPDATA"] = local
+    with open(os.path.join(pasta_mod, "output.txt"), "w", encoding="utf-8") as f:
+        f.write("2026-12-04 10:00:00 erro antigo que não conta\n")
+    est = {}
+    v = relatos.VigiaJogo(lambda: True, lambda: ("i", "t"), "teste", lambda: pasta_mod, lambda: est, lambda: None)
+    v.passo()
+    confere(not enviados, "vigia: na primeira vez não manda nada do que já estava lá")
+    with open(os.path.join(pasta_mod, "output.txt"), "a", encoding="utf-8") as f:
+        f.write("2026-12-04 10:01:00 HS3 Companion carregado\n2026-12-04 10:02:00 add_credits 80: FALHOU (12 -> 12)\n")
+    v.passo()
+    confere(len(enviados) == 1 and "FALHOU" in enviados[0][0], "vigia: erro novo do mod vira relato (%s)" % [e[0] for e in enviados])
+    with open(os.path.join(pasta_mod, "output.txt"), "a", encoding="utf-8") as f:
+        f.write("2026-12-04 10:03:00 add_credits 95: FALHOU (40 -> 40)\n")
+    v.passo()
+    confere(len(enviados) == 1, "vigia: o mesmo erro com outros números não repete")
+    time.sleep(0.05)
+    queda = os.path.join(local, "HS3", "Saved", "Crashes", "UECC-Windows-123")
+    os.makedirs(queda)
+    with open(os.path.join(queda, "CrashContext.runtime-xml"), "w", encoding="utf-8") as f:
+        f.write("<FGenericCrashContext><ErrorMessage>EXCEPTION_ACCESS_VIOLATION reading address 0x00000070</ErrorMessage></FGenericCrashContext>")
+    v.passo()
+    confere(len(enviados) == 2 and "ACCESS_VIOLATION" in enviados[1][0], "vigia: queda do jogo vira relato com o motivo")
+    v.passo()
+    confere(len(enviados) == 2, "vigia: a mesma queda não é mandada de novo")
 finally:
     if servidor:
         servidor.shutdown()

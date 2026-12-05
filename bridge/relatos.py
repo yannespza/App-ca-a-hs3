@@ -8,6 +8,7 @@ import builtins
 import hashlib
 import json
 import platform
+import re
 import secrets
 import sys
 import threading
@@ -152,3 +153,121 @@ class Vigia:
                            {"pilha": e["pilha"], **sistema()}, e["ass"])
                 except Exception:
                     pass
+
+
+# ------------------------------------------------------------------ erros do mod e quedas do jogo (04/12)
+_ERRO_MOD = re.compile(r"(attempt to|stack traceback|\.lua:\d+:|FALHOU|\berro\b|\berror\b)", re.I)
+
+
+def _assinatura(texto):
+    """Mesma assinatura para o mesmo erro (sem números, que mudam: horário, ids, posições)."""
+    base = re.sub(r"\d+", "#", texto)[:160]
+    return hashlib.sha1(base.encode("utf-8")).hexdigest()[:24]
+
+
+def _fim_texto(caminho, linhas=60, max_bytes=16000):
+    try:
+        with open(caminho, "rb") as f:
+            f.seek(0, 2)
+            n = f.tell()
+            f.seek(max(0, n - max_bytes))
+            return "\n".join(f.read().decode("utf-8", "replace").splitlines()[-linhas:])
+    except OSError:
+        return ""
+
+
+class VigiaJogo:
+    """Erros do mod (output.txt) e quedas do jogo (%LOCALAPPDATA%\\HS3\\Saved\\Crashes e crash_*.dmp do UE4SS)
+    vão sozinhos para os relatos, como os erros do app. Só lê arquivos; nada é enviado com a opção desligada.
+    No máximo 1 por tipo de erro por sessão (o servidor guarda 1 por dia). O arquivo .dmp não é enviado."""
+
+    def __init__(self, ligado, quem, versao, pasta_mod, estado, salvar):
+        self.ligado, self.quem, self.versao = ligado, quem, versao
+        self.salvar = salvar                # grava o config (estado acima)
+        self.pasta_mod = pasta_mod          # função: pasta do mod (muda se o usuário trocar)
+        self.estado = estado                # função: dict guardado no config (posição lida do log, última queda vista)
+        self.vistos = set()
+
+    def instalar(self):
+        threading.Thread(target=self._laco, daemon=True, name="vigia_jogo").start()
+
+    def _laco(self):
+        time.sleep(30)
+        while True:
+            try:
+                if self.ligado():
+                    antes = dict(self.estado())
+                    self.passo()
+                    if self.estado() != antes:
+                        self.salvar()
+            except Exception as e:
+                print("vigia do jogo:", e)
+            time.sleep(60)
+
+    def _enviar(self, texto, dados, ass):
+        if ass in self.vistos or len(self.vistos) > 40:
+            return
+        self.vistos.add(ass)
+        inst, token = self.quem()
+        enviar(inst, token, self.versao, "auto", texto, {**dados, **sistema()}, ass)
+
+    def passo(self):
+        import os
+        pasta = self.pasta_mod() or ""
+        est = self.estado()
+        # 1) linhas novas do registro do mod com cara de erro
+        saida = os.path.join(pasta, "output.txt")
+        if pasta and os.path.isfile(saida):
+            tam = os.path.getsize(saida)
+            ini = est.get("log_mod_pos", tam)          # na primeira vez começa do fim: erros antigos não contam
+            if tam < ini:
+                ini = 0                                # o mod encurta o arquivo ao iniciar
+            if tam > ini:
+                with open(saida, "rb") as f:
+                    f.seek(max(ini, tam - 200000))
+                    novas = f.read().decode("utf-8", "replace").splitlines()
+                for linha in novas:
+                    if _ERRO_MOD.search(linha) and "pagamento repetido" not in linha:
+                        txt = re.sub(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ", "", linha.strip())[:400]
+                        self._enviar("Mod: " + txt, {"origem": "mod", "log_mod": _fim_texto(saida, 40)}, _assinatura("mod" + txt))
+            est["log_mod_pos"] = tam
+        # 2) queda do jogo: pasta nova em Saved\Crashes ou crash_*.dmp novo na pasta do UE4SS
+        ultimo = est.get("queda_vista", 0)
+        novos = []
+        crashes = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "Crashes")
+        ue4ss = os.path.dirname(os.path.dirname(os.path.normpath(pasta))) if pasta else ""
+        for base, eh_pasta in ((crashes, True), (ue4ss, False), (os.path.dirname(ue4ss) if ue4ss else "", False)):
+            if not base or not os.path.isdir(base):
+                continue
+            for nome in os.listdir(base):
+                cam = os.path.join(base, nome)
+                if eh_pasta and not os.path.isdir(cam):
+                    continue
+                if not eh_pasta and not (nome.lower().startswith("crash") and nome.lower().endswith(".dmp")):
+                    continue
+                try:
+                    m = os.path.getmtime(cam)
+                except OSError:
+                    continue
+                if m > ultimo:
+                    novos.append((m, cam))
+        if novos:
+            m, cam = max(novos)
+            if ultimo:                                 # na primeira vez só anota (quedas antigas não contam)
+                motivo = ""
+                if os.path.isdir(cam):
+                    for arq in os.listdir(cam):
+                        if arq.lower().endswith((".runtime-xml", ".xml")):
+                            t = _fim_texto(os.path.join(cam, arq), 400, 60000)
+                            achou = re.search(r"<ErrorMessage>(.*?)</ErrorMessage>", t, re.S)
+                            if achou:
+                                motivo = achou.group(1).strip()[:300]
+                            break
+                self._enviar("Jogo fechou sozinho" + (f": {motivo}" if motivo else ""),
+                             {"origem": "queda", "quando": time.strftime("%Y-%m-%d %H:%M", time.localtime(m)),
+                              "log_ue4ss": _fim_texto(os.path.join(ue4ss, "UE4SS.log"), 80) if ue4ss else "",
+                              "log_mod": _fim_texto(saida, 60) if pasta else ""},
+                             _assinatura(f"queda{m:.0f}"))
+            est["queda_vista"] = max(m, ultimo)
+        elif not ultimo:
+            est["queda_vista"] = time.time()

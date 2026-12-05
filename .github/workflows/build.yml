@@ -3,12 +3,45 @@ name: Gerar HS3Companion.exe
 on:
   push:
     branches: [main]
+    paths-ignore:            # 04/12: mudança só em texto de documentação não gera versão nova
+      - "**.md"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  # 04/12: conferência antes de cada versão. Se falhar, a versão não sai (o app instalado continua o de antes).
+  checagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar ferramentas
+        run: |
+          pip install pyflakes pillow
+          sudo apt-get update -q
+          sudo apt-get install -y -q luarocks lua5.4 liblua5.4-dev
+          sudo luarocks install luacheck
+
+      - name: Lua do mod (nome que não existe, função usada antes de declarar)
+        run: luacheck mod/HS3Discovery/Scripts
+
+      - name: Python do app (nome que não existe, erro de digitação)
+        run: python -m pyflakes bridge tools
+
+      - name: Scripts da página juntos (nome repetido entre arquivos)
+        run: sh tools/checar_web.sh
+
+      - name: Testes do servidor, pagamentos e vigia de erros
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_servidor.py
+
   android:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -39,11 +72,13 @@ jobs:
           path: HS3Companion.apk
 
   build:
-    needs: android
-    if: always()
+    needs: [checagem, android]
+    if: always() && needs.checagem.result == 'success'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
 
       - uses: actions/setup-python@v5
         with:
@@ -62,9 +97,28 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_autoandar.py
 
+      - name: Testes do servidor, pagamentos e vigia de erros
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_servidor.py
+
       - name: Gravar versão
         shell: pwsh
         run: Set-Content -Path bridge/versao.txt -Value "0.1.${{ github.run_number }}" -NoNewline
+
+      - name: Popup "O que mudou" automático (se a versão não trouxe um)
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+          ANTES: ${{ github.event.before }}
+        run: |
+          git log -1 --format=%B > msg_commit.txt
+          if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
+            git diff --name-only "$ANTES" HEAD > mudados.txt
+          else
+            git diff --name-only HEAD~1 HEAD > mudados.txt || true
+          fi
+          python tools/novidades_auto.py "0.1.${{ github.run_number }}" msg_commit.txt mudados.txt
 
       - name: Gerar executável
         working-directory: bridge
@@ -85,6 +139,21 @@ jobs:
         with:
           name: apk
 
+      # 04/12: se o app do celular não foi gerado, a versão leva o da versão anterior (o QR code e o link
+      # "baixar o app do celular" apontam para a versão mais nova e davam erro) e avisa no texto da versão
+      - name: App do celular faltando? Usar o da versão anterior
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f HS3Companion.apk ]; then
+            echo "AVISO_APK=" >> "$GITHUB_ENV"
+          else
+            echo "::warning::O app do celular não foi gerado nesta versão; vai o da versão anterior."
+            gh release download --repo "${{ github.repository }}" --pattern HS3Companion.apk --dir . || true
+            echo "AVISO_APK=⚠ O app do celular não mudou nesta versão (a geração falhou; vai o da versão anterior)." >> "$GITHUB_ENV"
+          fi
+
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
@@ -92,6 +161,7 @@ jobs:
           name: HS3 Companion v0.1.${{ github.run_number }}
           body: |
             Baixe **HS3Companion.zip**, extraia e siga o LEIA-ME.txt.
+            ${{ env.AVISO_APK }}
             Commit: ${{ github.sha }}
           fail_on_unmatched_files: false
           files: |
