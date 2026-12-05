@@ -86,6 +86,13 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   ponto e andam até ele em trechos (~1 m/s): 278→229, 288→233, 296→237, 301→243, 441→395 m em 55 s. O ponto é onde o
   jogador estava (com a patrulha andando). Perto do fim alguns ficam em alerta (jogador perto/vento).
 - HunterInterfaceComponent (jogador no EcoSim): SetNoiseEmissionFactor, SetOdorEmissionFactor, SetVisibilityFactor.
+- Chamador de predador (sonda_chamado9, 05/12 13h50): AnimalTags lidas ao vivo = Bobcat, Wolf.Gray, Bear.Black,
+  Canine.Coyote, Lynx, Cougar (raposa NÃO está). DetectionRadiusMeter do chamador na mão aceita escrita (500 → 1500)
+  e o chamado toca normal. 3 chamados de 30 em 30 s com a patrulha andando: gato-do-mato a 88 m fugiu (alerta) e
+  depois do 2º chamado voltou a vir (destino 164 → 134 m); puma 228 → 200 m; urso a 573 m não veio (raio maior sem
+  efeito visível nesse teste). Predadores respondem bem menos que os veados.
+- Ideia para a raposa: trocar NO LUGAR uma etiqueta do AnimalTags do chamador na mão (ex.: Wolf.Gray → Fox), sem
+  aumentar a lista (regra do TArray). Não testado.
 - A conferir: aumentar DetectionRadiusMeter no chamador na mão antes de tocar (trazer bando de mais longe, inclusive
   fora dos ~800 m de atores); repetir o chamado a cada 30 s; se o bando chega até o ponto.
 
