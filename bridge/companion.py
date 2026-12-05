@@ -551,6 +551,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
             info = (self.cfg.get("carreiras") or {}).get(atual)
             usar_carreira(pasta_carreira(info["pasta"] if info else atual))   # sem registro: versão anterior (pasta = slot)
         self.dados = self._abrir_dados()
+        se = self.dados.get("sessao_aberta")     # 04/12: sessão de caça que estava aberta quando o app fechou
+        if isinstance(se, dict) and isinstance(se.get("visto"), (int, float)) and "inicio" in se:
+            self.sessao = se
         self.gerando = False
         self._pois_cache = (None, 0, [])
         self.salvar_pendente = False
@@ -736,6 +739,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                             shutil.move(os.path.join(BASE_DIR, nome), os.path.join(destino, nome))
                         except OSError as e:
                             print("carreira:", e)
+        self._fechar_sessao()           # 04/12: a sessão de caça aberta fica na carreira de antes
         salvar_json(DADOS_PATH, self.dados)
         usar_carreira(pasta_carreira(info["pasta"]))
         existia = os.path.exists(DADOS_PATH)
@@ -1802,6 +1806,16 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                         m["local"] = loc
                 if m.get("local"):
                     self._pino(m["local"], m["titulo"], m["id"])
+                # 04/12: um setup salvo serve melhor para a espécie do contrato? A página oferece trocar com um toque
+                try:
+                    tag = (m.get("cond") or {}).get("especie") or (m.get("alvo") or {}).get("especie") \
+                        or (m.get("tocaia") or {}).get("especie")
+                    sug = painel.sugerir_setup(self, tag) if tag and self.em_reserva() else None
+                    if sug:
+                        self.salvar_pendente = True
+                        return {"ok": True, "setup": sug}
+                except Exception as e:
+                    print("setup sugerido:", e)
             elif acao == "recusar" and m["status"] == "oferta":
                 m["status"] = "recusada"
             elif acao == "abandonar" and m["status"] == "ativa" and m.get("tocaia_earl"):
@@ -3200,12 +3214,24 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     se["ganhos" if dif > 0 else "gastos"] = se.get("ganhos" if dif > 0 else "gastos", 0) + abs(dif)
                 se["visto"], se["cred"] = agora, cred if cred is not None else se.get("cred")
         elif se and agora - se["visto"] > 600:       # 10 min sem jogo: a sessão acabou
+            self._fechar_sessao()
+        # 04/12: a sessão aberta fica guardada (a cada 1 min): se o app fechar ou reiniciar no meio, ela continua
+        se = getattr(self, "sessao", None)
+        if se and agora - se.get("_guardada", 0) > 60:
+            se["_guardada"] = agora
+            self.dados["sessao_aberta"] = se
+            self.salvar_pendente = True
+
+    def _fechar_sessao(self):
+        se = getattr(self, "sessao", None)
+        if se:
             r = self.resumo_sessao()
-            if r and r["minutos"] >= 5:
+            if r and r.get("minutos", 0) >= 5:
                 self.dados.setdefault("sessoes", []).append(dict(r, fim=se["visto"]))
                 del self.dados["sessoes"][:-20]
-                self.salvar_pendente = True
-            self.sessao = None
+        self.sessao = None
+        if self.dados.pop("sessao_aberta", None) is not None or se:
+            self.salvar_pendente = True
 
     def resumo_sessao(self):
         se = getattr(self, "sessao", None)

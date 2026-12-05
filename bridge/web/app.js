@@ -441,6 +441,20 @@ async function patrulha() {
   const r = await rotaAcao("patrulha");
   if (r.ok) moAviso(`Patrulha começou: faltam ${r.faltam} bandos nesta reserva.`, "ok");
 }
+// 04/12: a patrulha parou porque o jogo fechou: ao voltar à mesma reserva, oferece continuar (uma vez por entrada)
+let patrulhaOfertada = null;
+function oferecerRetomarPatrulha(pat, chave) {
+  if (!pat.pode_retomar) { if (!chave) patrulhaOfertada = null; return; }
+  if (patrulhaOfertada === chave) return;
+  patrulhaOfertada = chave;
+  setTimeout(async () => {
+    const sim = await perguntar(`A patrulha de bandos parou quando o jogo fechou${pat.aprendeu ? ` (já tinha aprendido ${pat.aprendeu})` : ""}. Continuar de onde parou? Os bandos já aprendidos ficam de fora.`, "Continuar");
+    if (sim) {
+      const r = await rotaAcao("patrulha");
+      if (r.ok) moAviso(`Patrulha continuou: faltam ${r.faltam} bandos nesta reserva.`, "ok");
+    } else rotaAcao("esquecer_patrulha");
+  }, 4000);
+}
 const PATRULHA_EST = { planejar: "escolhendo o próximo", viajando: "viagem rápida", andando: "indo", esperando: "olhando" };
 function desenharParadas(d) {
   rotaInfo = d.rota_auto || { modo_rota: false, paradas: [] };
@@ -452,6 +466,7 @@ function desenharParadas(d) {
   $("btn-rota-limpar").style.display = emReserva && rotaInfo.modo_rota && n ? "" : "none";
   const temDestino = (rotaInfo.modo_rota && n) || d.estado?.pino_jogo || d.pino_app;
   const pat = rotaInfo.patrulha || {};
+  oferecerRetomarPatrulha(pat, emReserva ? d.reserva : null);
   $("btn-patrulha").style.display = emReserva ? "" : "none";
   $("btn-patrulha").classList.toggle("ativo", !!pat.ativa);
   $("btn-patrulha").textContent = pat.ativa ? `■ Parar patrulha (${pat.faltam})` : "🔭 Patrulha";
@@ -526,10 +541,29 @@ function desenharLicencas(d) {
   el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirZona(${esc(JSON.stringify({ especie: l.tag }))})"
       title="Abrir a espécie no Diário para comprar outra licença">📜 <b>${esc(l.especie_nome)}</b>
       <span>${l.restam === 0 ? "licença acabou, compre outra no Diário" : "resta 1 animal na licença"}</span></button>`).join("")
-    + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="irPara('armario')" title="Abrir a Mochila para recarregar a munição">🎯 <b>${esc(m.arma)}</b>
-      <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva</span></button>`).join("");
+    + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">🎯 <b>${esc(m.arma)}</b>
+      <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva · toque para recarregar</span></button>`).join("");
   munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
   el.style.display = lista.length || mun.length ? "" : "none";
+  // 04/12: ao entrar numa reserva com munição baixa, oferece recarregar uma vez (por entrada, em cada aparelho)
+  const chaveRes = d.em_reserva ? ((d.estado && d.estado.mapa) || "?") : null;
+  if (chaveRes !== munOfertaRes) {
+    munOfertaRes = chaveRes;
+    munOfertada = false;
+  }
+  if (chaveRes && mun.length && !munOfertada) {
+    munOfertada = true;
+    const nomes = mun.map(m => m.arma).slice(0, 3).join(", ");
+    setTimeout(async () => {
+      if (await perguntar(`Munição baixa: ${nomes}. Recarregar agora? (no jogo a munição não custa nada)`, "Recarregar")) recarregarJa();
+    }, 1500);
+  }
+}
+let munOfertaRes = undefined, munOfertada = false;
+async function recarregarJa() {
+  let r;
+  try { r = await post("/api/municao", {}); } catch { return moAviso("O app não respondeu.", "erro"); }
+  moAviso(r.ok ? "Recarga pedida ao jogo." : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
 }
 // ---- aviso sonoro (contrato de carcaça novo)
 let somCtx = null, carcacaVista = undefined, avisoVisto = undefined, boletimVisto = undefined, fotoVista = undefined, teclaVista = undefined;
@@ -861,6 +895,14 @@ async function acao(tipo, id) {
   if (!r.ok && r.erro) return moAviso(r.erro, "erro");
   if (tipo === "aceitar") { moAviso("Contrato aceito. Ele está em Em andamento.", "ok"); document.querySelector('.segmentos [data-seg="ativas"]').click(); }
   atualizar();
+  // 04/12: um setup salvo serve melhor para a espécie do contrato: oferece trocar a mochila com um toque
+  const s = tipo === "aceitar" && r.setup;
+  if (s) {
+    const agora = s.agora ? `A melhor arma da mochila agora (${s.arma_agora}) está ${s.agora === "fraca" ? "fraca" : "sem força"} para esse animal.`
+      : "Nenhuma arma da mochila serve para esse animal.";
+    if (await perguntar(`${agora} O setup "${s.nome}" tem ${s.arma} (${s.nivel === "boa" ? "boa" : "fraca"} a 150 m). Trocar a mochila para ele?`, "Trocar"))
+      moAcao({ acao: "setup_aplicar", idx: s.idx });
+  }
 }
 
 // ------------------------------------------------------------------ chat

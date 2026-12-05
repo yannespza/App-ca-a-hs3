@@ -163,6 +163,61 @@ try:
                     if m and m.group(2) not in ("reembolso_cameras",):    # o reembolso só acontece uma vez na vida
                         fixas.append(f"{nome}:{n}")
     confere(not fixas, "pagamentos com referência única " + (str(fixas) if fixas else ""))
+    # --- setup sugerido ao aceitar contrato (04/12): mochila com .22 para alce; setup salvo com .300 Win Mag
+    import painel  # noqa: E402
+    jd = {"itens": [
+        {"id": "DA_R22_StoreItem", "item": "Inventory.Weapon:ID_R22", "nome": "Rifle .22", "tipo": "Inventory.Weapon",
+         "compat": ["Inventory.Ammo.Bullet.22.LR"]},
+        {"id": "DA_R300_StoreItem", "item": "Inventory.Weapon:ID_R300", "nome": "Rifle .300", "tipo": "Inventory.Weapon",
+         "compat": ["Inventory.Ammo.Bullet.300.Win"]}]}
+    with open(os.path.join(mod, "jogo_dados.json"), "w", encoding="utf-8") as f:
+        json.dump(jd, f)
+    with open(os.path.join(mod, "equipamento.json"), "w", encoding="utf-8") as f:
+        json.dump({"mochila": [{"tipo": "Inventory.Weapon", "idx": 0, "item": "Inventory.Weapon:ID_R22"}]}, f)
+    ELK = "Animals.Types.Elk"
+    k.tabela_calibres = lambda: [{"animal": ELK, "compativeis": ["Inventory.Ammo.Bullet"], "incompativeis": ["Inventory.Ammo.Bullet.22"]}]
+    k.dados["setups"] = [{"nome": "Coelhos", "foto": {"itens": [{"tipo": "Inventory.Weapon", "idx": 0, "item": "Inventory.Weapon:ID_R22"}], "armas": {}}},
+                         {"nome": "Alce", "foto": {"itens": [{"tipo": "Inventory.Weapon", "idx": 0, "item": "Inventory.Weapon:ID_R300"}], "armas": {}}}]
+    sug = painel.sugerir_setup(k, ELK)
+    confere(bool(sug) and sug["idx"] == 1 and sug["nivel"] == "boa", "contrato de alce com .22 na mochila: sugere o setup Alce (%s)" % sug)
+    with open(os.path.join(mod, "equipamento.json"), "w", encoding="utf-8") as f:
+        json.dump({"mochila": [{"tipo": "Inventory.Weapon", "idx": 0, "item": "Inventory.Weapon:ID_R300"}]}, f)
+    k.cache = companion.extras.Cache()
+    confere(painel.sugerir_setup(k, ELK) is None, "mochila já com arma boa: não sugere nada")
+
+    # --- patrulha interrompida pelo jogo fechando: guarda e oferece continuar (04/12)
+    k.aviso_tecla = None
+    k._aviso_auto = lambda *a, **kw: None
+    k.guardar_aviso = lambda *a, **kw: None
+    k.patrulha = {"estado": "andando", "inicio": time.time() - 300, "faltam": 7, "aprendeu": 2, "nivel": "Colorado_BlockOut"}
+    lido = k.estado_lido_em
+    k.estado_lido_em = 0                     # jogo fechou
+    k.cuidar_patrulha()
+    pp = k.dados.get("patrulha_pausada") or {}
+    confere(k.patrulha is None and pp.get("aprendeu") == 2, "patrulha: jogo fechou, fica guardada para continuar")
+    k.estado_lido_em = time.time()           # voltou à reserva
+    ip = k.info_patrulha()
+    confere(ip.get("pode_retomar") is True, "patrulha: de volta à mesma reserva, oferece continuar (%s)" % ip)
+    k.esquecer_patrulha()
+    confere(not k.info_patrulha().get("pode_retomar"), "patrulha: 'não' esquece a patrulha guardada")
+    k.patrulha = {"estado": "andando", "inicio": time.time(), "faltam": 3, "aprendeu": 1, "nivel": "Colorado_BlockOut"}
+    k.parar_patrulha()
+    confere(not k.dados.get("patrulha_pausada"), "patrulha: parada por você não fica guardada")
+    k.estado_lido_em = lido
+
+    # --- sessão de caça aberta sobrevive ao app reiniciar (04/12)
+    k.sessao = None
+    k.dados.pop("sessao_aberta", None)
+    k.cuidar_sessao()
+    confere(isinstance(k.sessao, dict) and isinstance(k.dados.get("sessao_aberta"), dict), "sessão: aberta e guardada nos dados")
+    k.sessao["visto"] = time.time() - 700
+    k.sessao["inicio"] = time.time() - 1700
+    k.estado_lido_em = 0
+    k.cuidar_sessao()
+    confere(k.sessao is None and not k.dados.get("sessao_aberta") and (k.dados.get("sessoes") or [{}])[-1].get("minutos", 0) >= 5,
+            "sessão: 10 min sem jogo, o resumo vai para a lista")
+    k.estado_lido_em = lido
+
     # --- vigia do jogo: erros do mod e quedas do jogo viram relato automático (sem internet aqui: envio falso)
     import relatos  # noqa: E402
     enviados = []

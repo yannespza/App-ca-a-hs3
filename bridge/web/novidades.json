@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-04p",
+  "titulo": "O app faz mais coisas sozinho",
+  "itens": [
+   "Ao aceitar um contrato, se um dos seus setups salvos tem arma melhor para aquele animal do que a mochila de agora, o app pergunta se quer trocar. Um toque troca; nada muda sem você aceitar.",
+   "Ao entrar numa reserva com munição baixa, o app oferece recarregar na hora (no jogo a munição não custa nada). O aviso de munição no mapa também recarrega direto com um toque.",
+   "Patrulha de bandos: se o jogo fechar no meio, ela fica guardada. Ao voltar à mesma reserva (em até 6 h), o app pergunta se quer continuar de onde parou.",
+   "Sessão de caça: o resumo (tempo, abates, dinheiro, contratos) não se perde mais se o app fechar ou reiniciar no meio da caçada.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04o",
   "titulo": "Erros do jogo e do mod vão sozinhos para conserto",
   "itens": [

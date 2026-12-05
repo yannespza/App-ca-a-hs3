@@ -200,6 +200,8 @@ class AutoAndar:
             return self.iniciar_patrulha()
         if acao == "parar_patrulha":
             return self.parar_patrulha()
+        if acao == "esquecer_patrulha":
+            return self.esquecer_patrulha()
         if acao == "parar":
             if getattr(self, "patrulha", None):
                 return self.parar_patrulha()

@@ -98,9 +98,23 @@ class Patrulha:
     def _visitas(self):
         return self.dados.setdefault("patrulha_visitas", {}).setdefault(self.nivel() or "", {})
 
+    # 04/12: patrulha interrompida porque o jogo fechou (ou o app reiniciou) fica guardada; ao voltar à mesma
+    # reserva em até 6 h, a página oferece continuar (um toque; nada anda sozinho sem você pedir)
+    RETOMAR_S = 6 * 3600
+
+    def _patrulha_pausada(self):
+        pp = self.dados.get("patrulha_pausada")
+        if not isinstance(pp, dict) or time.time() - (pp.get("ts") or 0) > self.RETOMAR_S:
+            return None
+        return pp
+
     def info_patrulha(self):
         p = getattr(self, "patrulha", None)
         if not p:
+            pp = self._patrulha_pausada()
+            if pp and self.em_reserva() and pp.get("nivel") == self.nivel():
+                return {"ativa": False, "pode_retomar": True, "aprendeu": pp.get("aprendeu", 0), "faltam": pp.get("faltam"),
+                        "pausada_em": pp.get("ts")}
             return {"ativa": False}
         return {"ativa": True, "estado": p.get("estado"), "faltam": p.get("faltam"), "aprendeu": p.get("aprendeu", 0),
                 "alvo": p.get("alvo_nome"), "alvo_m": p.get("alvo_m"), "inicio": p.get("inicio"), "ponto": p.get("ponto")}
@@ -112,16 +126,31 @@ class Patrulha:
         if not falta:
             return {"ok": False, "erro": "O app já aprendeu todos os bandos médios e grandes desta reserva."}
         self.patrulha = {"estado": "planejar", "inicio": time.time(), "faltam": len(falta), "faltam_ini": len(falta),
-                         "aprendeu": 0, "viajou": False}
+                         "aprendeu": 0, "viajou": False, "nivel": self.nivel()}
+        self.dados["patrulha_pausada"] = {"nivel": self.nivel(), "ts": time.time(), "aprendeu": 0, "faltam": len(falta)}
+        self.salvar_pendente = True
         self.aviso_tecla = {"ts": time.time(), "texto": f"Patrulha de bandos começou: faltam {len(falta)} nesta reserva. "
                                                         "S, F6 ou o botão param."}
         return {"ok": True, "faltam": len(falta)}
 
-    def parar_patrulha(self, motivo="você parou"):
+    def esquecer_patrulha(self):
+        if self.dados.pop("patrulha_pausada", None) is not None:
+            self.salvar_pendente = True
+        return {"ok": True}
+
+    def parar_patrulha(self, motivo="você parou", pausar=False):
         p = getattr(self, "patrulha", None)
         if not p:
+            if not pausar:
+                self.esquecer_patrulha()
             return {"ok": True}
         self.patrulha = None
+        if pausar:        # o jogo fechou: guarda para continuar depois
+            self.dados["patrulha_pausada"] = {"nivel": p.get("nivel") or self.nivel(), "ts": time.time(),
+                                              "aprendeu": p.get("aprendeu", 0), "faltam": p.get("faltam")}
+        else:
+            self.dados.pop("patrulha_pausada", None)
+        self.salvar_pendente = True
         aa = getattr(self, "autoandar", None)
         if aa and aa.get("patrulha"):
             self.enviar_comando(["autoandar parar app"])
@@ -189,7 +218,7 @@ class Patrulha:
         if not p:
             return
         if not self.em_reserva() or not self.conectado():
-            self.parar_patrulha("saiu da reserva ou fechou o jogo")
+            self.parar_patrulha("saiu da reserva ou fechou o jogo", pausar=True)
             return
         pos = (self.estado or {}).get("pos") or {}
         if pos.get("x") is None:

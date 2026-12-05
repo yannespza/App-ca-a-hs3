@@ -48,17 +48,23 @@ def _nome_arma(itens_por_item, arma_id):
 # ------------------------------------------------------------------ armas na mochila e energia no card (66, 68)
 def armas_mochila(c):
     """Armas que estão na mochila, com a munição montada (armas.json) ou a primeira que a arma aceita."""
+    eq = c.equipamento() or {}
+    montadas = (c.cache.json(c.caminho("armas.json"), None) or {}).get("municao") or {}
+    return _armas_de(c, eq.get("mochila") or [], montadas)
+
+
+def _armas_de(c, mochila, montadas):
+    """Armas de uma lista de itens da mochila (a de agora ou a de um setup salvo), com a munição montada."""
     dados = _dados_jogo(c)
     itens = dados.get("itens") or []
     por_item = {i.get("item"): i for i in itens}
+    por_item.update({str(i.get("item") or "").split(":")[-1]: i for i in itens if i.get("item")})
     por_id = {i.get("id"): i for i in itens}
-    eq = c.equipamento() or {}
-    montadas = (c.cache.json(c.caminho("armas.json"), None) or {}).get("municao") or {}
     out = []
-    for m in eq.get("mochila") or []:
+    for m in mochila or []:
         if not str(m.get("tipo") or "").startswith("Inventory.Weapon"):
             continue
-        it = por_item.get(m.get("item"))
+        it = por_item.get(m.get("item")) or por_item.get(str(m.get("item") or "").split(":")[-1])
         if not it:
             continue
         cals = [t for t in it.get("compat") or [] if t.startswith("Inventory.Ammo")]
@@ -135,6 +141,48 @@ def energia_ficha(c, a):
     if ordem[melhor[1]["nivel"]] < ordem[r["nivel"]]:
         out["outra"] = melhor[0]["nome"]
     return out
+
+
+def _melhor_para(c, armas, tag, dist):
+    """(posição no ranking, nome da arma, nível) da melhor arma da lista para a espécie à distância; None = nenhuma serve."""
+    linha = next((l for l in c.tabela_calibres() if l.get("animal") == tag), None) \
+        or next((l for l in c.tabela_calibres() if _mesma(l.get("animal"), tag)), None)
+    ordem = {"boa": 0, "fraca": 1, "ineficaz": 2}
+    melhor = None
+    for x in armas:
+        if not x.get("calibre"):
+            continue
+        r = balistica.avaliar(x["calibre"], dist, tag, extras.carga_serve(linha, x["calibre"]) if linha else None)
+        if r and r.get("nivel") in ordem:
+            n = (ordem[r["nivel"]], -(r.get("energia") or 0), x.get("nome"), r["nivel"])
+            if melhor is None or n < melhor:
+                melhor = n
+    return (melhor[0], melhor[2], melhor[3]) if melhor else None
+
+
+def sugerir_setup(c, tag, dist=150):
+    """04/12: ao aceitar um contrato, um setup salvo serve melhor para a espécie do que a mochila de agora?
+    Devolve {idx, nome, arma, nivel, agora} ou None. Só sugere; trocar a mochila continua sendo um toque seu."""
+    if not tag or not (c.dados.get("setups") or []):
+        return None
+    eq = (c.equipamento() or {}).get("mochila")
+    if not eq:
+        return None                                   # mochila ainda não lida: não dá para comparar
+    agora = _melhor_para(c, armas_mochila(c), tag, dist)
+    if agora and agora[0] == 0:
+        return None                                   # a mochila já tem arma boa para ela
+    melhor = None
+    for i, s in enumerate(c.dados.get("setups") or []):
+        foto = s.get("foto") or {}
+        armas = _armas_de(c, [x for x in foto.get("itens") or [] if x.get("tipo") == "Inventory.Weapon"], foto.get("armas") or {})
+        n = _melhor_para(c, armas, tag, dist)
+        if n and (melhor is None or n[0] < melhor[0][0]):
+            melhor = (n, i, s.get("nome"))
+    if not melhor or (agora and melhor[0][0] >= agora[0]):
+        return None
+    (_, arma, nivel), i, nome = melhor
+    return {"idx": i, "nome": nome, "arma": arma, "nivel": nivel, "agora": agora[2] if agora else None,
+            "arma_agora": agora[1] if agora else None}
 
 
 def licenca_ficha(c, tag):
