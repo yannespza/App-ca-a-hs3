@@ -8,7 +8,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 
 // classe de idade do jogo (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano), calculada pelo app.
 // Caça pequena (coelho, aves...) não entra no censo do jogo: sem régua para comparar, mostra os dias.
-const idadeTexto = (a) => a.idade_classe || (a.idade_dias != null ? `${fmt(a.idade_dias)} dias` : "idade ?");
+// 05/12: com a classe, os dias vão junto entre parênteses ("Adulto maduro (1.707 dias)").
+const idadeTexto = (a) => a.idade_classe ? a.idade_classe + (a.idade_dias != null ? ` (${fmt(a.idade_dias)} dias)` : "")
+  : (a.idade_dias != null ? `${fmt(a.idade_dias)} dias` : "idade ?");
 function direcaoTexto(g) {
   if (g === null || g === undefined) return "–";
   const a = Math.abs(g), lr = g > 0 ? "direita" : "esquerda";

@@ -29,6 +29,7 @@
     <button data-aba="enciclopedia"><svg viewBox="0 0 24 24"><path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h9M9 8h5"/></svg><span>Diário</span></button>
     <button data-aba="contratos" class="so-earl"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h2"/></svg><span>Earl</span></button>
     <button data-aba="manejo"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c0-5 3-9 8-9 0 5-3 9-8 9ZM5 21h14"/></svg><span>Manejo</span></button>
+    <button data-aba="trofeus" title="Avistamentos de possíveis troféus: no mapa e com viagem rápida até a zona"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5v1a3 3 0 0 0 3 3m8-4h3v1a3 3 0 0 1-3 3m-4 3v4m-4 3h8l-1-3H9z"/></svg><span>Troféus</span></button>
     <button data-aba="cacadas"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Caçadas</span></button>
     <button class="trilho-config" onclick="abrirInstalacao()" title="Pasta do jogo, instalação do mod e jogo novo">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
@@ -82,6 +83,7 @@
         <label><input type="checkbox" id="f-estr"><span>Estruturas a descobrir</span></label>
         <span class="ajuda-cam" data-ajuda="camadas"></span>
         <label><input type="checkbox" id="f-animais" checked><span>Animais</span></label>
+        <label title="Possíveis troféus que você marcou no binóculo, no último lugar onde foram vistos (aba Troféus)"><input type="checkbox" id="f-trofeus" checked><span>Troféus vistos</span></label>
         <label title="Mostra no mapa onde caiu o animal que você abateu. Desligue para achar pelos rastros, como no jogo."><input type="checkbox" id="f-abatidos" checked><span>Abatidos</span></label>
       </div>
       <div class="mapa-botoes">
@@ -109,6 +111,7 @@
       <div class="painel-papel" id="painel-loja"></div>
       <div class="painel-papel" id="painel-enciclopedia"></div>
       <div class="painel-papel" id="painel-manejo"></div>
+      <div class="painel-papel" id="painel-trofeus"></div>
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
           <header class="pag-topo"><h2 data-ajuda="cacadas">Suas caçadas</h2><p>Tudo o que o app registrou desde que você começou a usar.</p>
@@ -188,6 +191,7 @@
 <script src="/ajuda.js"></script>
 <script src="/app.js"></script>
 <script src="/lote.js"></script>
+<script src="/trofeus.js"></script>
 <script src="/kit.js"></script>
 <script src="/instalacao.js"></script>
 <script src="/celular.js"></script>

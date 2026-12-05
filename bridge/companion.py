@@ -52,6 +52,7 @@ import rotas
 import censo
 import relatos
 import compat
+import trofeus_vistos
 from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
@@ -4338,6 +4339,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 item["distancia_m"] = distancia_m(pos, item.get("pos"))
                 item["direcao"] = direcao(pos, item.get("pos"), yaw)
                 item["minutos"] = round((agora - m.get("visto_em", agora)) / 60, 1)
+                try:      # 05/12 (usuário: "os cards no celular não mostram a idade, só os dias de vida"): classe de idade na ficha do mapa
+                    item["idade_classe"] = self.classe_idade(item)
+                except Exception as e:
+                    print("classe de idade (ficha do mapa):", e)
                 try:      # 02/12: energia (68), licença (86) e zonas do bando (92) também na ficha do mapa
                     item["energia"] = painel.energia_ficha(self, item)
                     item["licenca"] = painel.licenca_ficha(self, item.get("especie"))
@@ -4813,6 +4818,13 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     print("opções de tocaia:", e)
                     return self.responder(200, {"ok": False, "lista": []})
+        if caminho == "/api/trofeus_vistos":        # 05/12: aba dos avistamentos de possíveis troféus
+            with APP.lock:
+                try:
+                    return self.responder(200, trofeus_vistos.lista(APP))
+                except Exception as e:
+                    print("troféus vistos:", e)
+                    return self.responder(200, {"ok": False, "itens": [], "erro": str(e)})
         if caminho == "/api/card_semana":
             return self.responder(200, APP.card_semana())
         if caminho == "/api/instalacao":
