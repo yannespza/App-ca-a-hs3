@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-05b",
+  "titulo": "Aba Troféus e pelagem nas fichas",
+  "itens": [
+   "Nova aba Troféus: os possíveis troféus que você marcou no binóculo (pode dar ouro, um dos melhores machos da reserva, pelagem rara ou potencial alto), com o último lugar onde foram vistos, a zona e um botão para viajar ao ponto de viagem rápida mais perto. No mapa, a camada \"Troféus vistos\" mostra onde estão.",
+   "As fichas dos animais (no app e no jogo) mostram a pelagem: comum, albino, melânico ou malhado, e a idade vem com os dias entre parênteses.",
+   "Corrigido: a raposa-vermelha fêmea ficava fora da aba Troféus.",
+   "O app do celular agora é assinado com uma chave nova: para atualizar, desinstale o app antigo do celular uma vez e instale o novo pelo QR code (☰ → Abrir no celular). Depois é só digitar o PIN de novo. Não precisa fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-05a",
   "titulo": "Setup sugerido mais certo para aves",
   "itens": [

@@ -21,7 +21,7 @@ from especies import nome_especie, nome_pelagem, grupo_de, NOME_ZONA_TIPO, SEXO
 
 POTENCIAL_PROMESSA = 0.75
 ZONA_RAIO_M = 400            # zona da espécie a até 400 m do avistamento = "a zona onde foi visto"
-SO_MACHO = re.compile(r"Bison|Deer|Elk|Moose|Caribou|Sheep|Goat|Antelope|Pronghorn|Nilgai|Ibex|Chamois|Roe|Fallow|Red\b")
+SO_MACHO = re.compile(r"Bison|Deer|Elk|Moose|Caribou|Sheep|Goat|Antelope|Pronghorn|Nilgai|Ibex|Chamois|Roe|Fallow")   # 05/12: sem "Red" (pegava a raposa-vermelha; o cervo-vermelho já é Deer)
 MEDALHAS = (("Platinum", "diamante"), ("Diamond", "diamante"), ("Gold", "ouro"), ("Silver", "prata"), ("Bronze", "bronze"))
 
 
