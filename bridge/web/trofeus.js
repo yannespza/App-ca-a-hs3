@@ -29,7 +29,7 @@ function trofeuFichaHtml(a, aqui) {
   return `<div class="tv-ficha">
     <div class="tv-cab">${silhueta(a.grupo, a.especie)}<div><small>${esc(nivelTrofeu[a.nivel] || "")}</small>
       <b>${esc(a.especie_nome || a.grupo_nome)}${a.lendario ? " 👑" : ""}</b><span>${esc(a.sexo_nome)} · ${esc(trofeuIdade(a))}</span></div></div>
-    ${lin("Genética", pct(a.genetica))}${lin("Potencial genético", pct(a.potencial))}
+    ${lin("Genética", pct(a.genetica))}${lin("Potencial genético", pct(a.potencial))}${lin("Pelagem", esc(pelagemTexto(a.lendario)))}
     ${lin("Troféu estimado", esc(trofeuMedalha(a)))}
     ${a.posicao ? lin("Na reserva", `${a.posicao}º de ${a.de} machos`) : ""}
     ${lin("Visto por último", esc(trofeuVisto(a)))}

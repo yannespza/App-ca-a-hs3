@@ -17,7 +17,7 @@ import math
 import re
 
 import censo
-from especies import nome_especie, grupo_de, NOME_ZONA_TIPO, SEXO
+from especies import nome_especie, nome_pelagem, grupo_de, NOME_ZONA_TIPO, SEXO
 
 POTENCIAL_PROMESSA = 0.75
 ZONA_RAIO_M = 400            # zona da espécie a até 400 m do avistamento = "a zona onde foi visto"
@@ -66,7 +66,7 @@ def avaliar(c, a, pop):
     motivos, forte = [], False
     extra = {}
     if a.get("lendario"):
-        motivos.append("pelagem rara (lendário)")
+        motivos.append(f"pelagem rara: {nome_pelagem(a.get('lendario')).lower()}")
         forte = True
     est, med, ouro = medalha_estimada(c, a)
     extra.update({"pontos_est": est, "medalha_est": med, "pontos_ouro": round(ouro) if isinstance(ouro, (int, float)) else None})

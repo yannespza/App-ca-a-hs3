@@ -9,6 +9,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 // classe de idade do jogo (Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro, Veterano), calculada pelo app.
 // Caça pequena (coelho, aves...) não entra no censo do jogo: sem régua para comparar, mostra os dias.
 // 05/12: com a classe, os dias vão junto entre parênteses ("Adulto maduro (1.707 dias)").
+// 05/12: pelagem (LegendaryStatus do jogo): 0 comum, 1 albino, 2 melânico, 3 malhado
+const PELAGEM = { 0: "Comum", 1: "Albino", 2: "Melânico", 3: "Malhado" };
+const pelagemTexto = (v) => (v == null || v === false || v === 0) ? "Comum" : v === true ? "Rara" : (PELAGEM[v] || "Rara");
 const idadeTexto = (a) => a.idade_classe ? a.idade_classe + (a.idade_dias != null ? ` (${fmt(a.idade_dias)} dias)` : "")
   : (a.idade_dias != null ? `${fmt(a.idade_dias)} dias` : "idade ?");
 function direcaoTexto(g) {
@@ -73,12 +76,13 @@ function fichaAnimal(a) {
   const pot = a.potencial ?? a.genetica;
   return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
     <div class="ficha-cab"><div class="ficha-sil">${silhueta(a.grupo, a.especie)}</div>
-      <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? " · 👑 Lendário" : ""}</div>
+      <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? ` · 👑 ${esc(pelagemTexto(a.lendario))}` : ""}</div>
       <div class="ficha-nome">${esc(a.especie_nome || a.grupo_nome)}</div>
       <div>${esc(a.sexo_nome)} · ${esc(idadeTexto(a))}</div></div></div>
     <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
     <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
     <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>
+    <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${a.lendario ? "👑 " : ""}${esc(pelagemTexto(a.lendario))}</b></div>
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
       return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}

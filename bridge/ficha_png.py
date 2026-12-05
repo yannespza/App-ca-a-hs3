@@ -8,6 +8,8 @@ import re
 
 from PIL import Image, ImageDraw, ImageFont
 
+from especies import nome_pelagem
+
 ESCALA = 1.75           # maior que no app: no jogo a ficha ocupa uma parte boa da tela
 RECUO = 110             # px transparentes à direita da ficha: afasta da borda da tela (o mod não move a imagem)
 LARG = 300              # largura da ficha no app (px CSS)
@@ -161,7 +163,8 @@ def desenhar(a, pasta_web):
         tx = x0 + sil_l + _s(12)
         tl = x1 - tx
         nome = a.get("especie_nome") or a.get("grupo_nome") or "Animal"
-        grupo = (a.get("grupo_nome") or "") + (" · Lendário" if a.get("lendario") else "")
+        pel = nome_pelagem(a.get("lendario"))
+        grupo = (a.get("grupo_nome") or "") + (f" · {pel}" if pel != "Comum" else "")
         linhas_nome = _quebrar(d, nome, rye, tl)
         sub = f"{a.get('sexo_nome') or '?'} · {_idade(a)}"
         linhas_sub = _quebrar(d, sub, corpo(14), tl)
@@ -218,6 +221,8 @@ def desenhar(a, pasta_web):
                 d.rectangle([xp, yy - _s(2), xp + max(2, _s(2)), yy + _s(8)], fill=BLAZE)
         elementos.append((lambda yy=y: barra(yy), 0, 0)); y += _s(14)
         elementos.append((lambda yy=y: linha("Potencial genético", _pct(pot), yy), 0, 0)); y += _s(27)
+        # 05/12 (usuário: "nas fichas dos animais, coloque também o tipo de pelagem")
+        elementos.append((lambda yy=y, p=pel: linha("Pelagem", p, yy, BLAZE if p != "Comum" else TINTA), 0, 0)); y += _s(27)
         if a.get("peso_faixa"):
             elementos.append((lambda yy=y: linha("Peso estimado", _kg(a["peso_faixa"]), yy), 0, 0)); y += _s(27)
             hist = a.get("peso_hist") or []

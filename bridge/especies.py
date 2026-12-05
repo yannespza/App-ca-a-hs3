@@ -93,6 +93,20 @@ def nome_especie(tag):
 
 
 SEXO = {0: "Macho", 1: "Fêmea", 2: "Indefinido"}
+# 05/12: pelagem = LegendaryStatus do jogo (ELegendaryType). O binóculo manda o número; no save vem o nome
+# (conferido em 05/12 com abates: 1 = Albino, 3 = Piebald; 2 = Melanistic pela ordem do enum).
+PELAGEM = {0: "Comum", 1: "Albino", 2: "Melânico", 3: "Malhado"}
+
+
+def nome_pelagem(v):
+    """Nome da pelagem a partir do LegendaryStatus (número do binóculo, True/False do censo antigo ou nome do save)."""
+    if v is None or v is False or v == 0 or v == "None":
+        return "Comum"
+    if isinstance(v, bool):
+        return "Rara"
+    if isinstance(v, str):
+        return {"Albino": "Albino", "Melanistic": "Melânico", "Piebald": "Malhado"}.get(v, v)
+    return PELAGEM.get(int(v), "Rara")
 NOME_ZONA_TIPO = {"Drinking": "bebida", "Eating": "alimentação", "Sleeping": "descanso", "Roaming": "circulação"}
 
 
