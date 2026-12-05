@@ -619,7 +619,7 @@ function vigiarAvisos(d) {
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
   avisoVisto = a ? a.ts : null;
-  loteAvisos(d);
+  if (typeof loteAvisos === "function") loteAvisos(d);     // lote.js carrega depois do app.js
 }
 async function barraca(acao, id) {
   if (acao === "desmontar" && !await perguntar("Desmontar esta barraca? O dinheiro não volta.", "Desmontar")) return;
@@ -900,7 +900,7 @@ async function acao(tipo, id) {
   if (s) {
     const agora = s.agora ? `A melhor arma da mochila agora (${s.arma_agora}) está ${s.agora === "fraca" ? "fraca" : "sem força"} para esse animal.`
       : "Nenhuma arma da mochila serve para esse animal.";
-    if (await perguntar(`${agora} O setup "${s.nome}" tem ${s.arma} (${s.nivel === "boa" ? "boa" : "fraca"} a 150 m). Trocar a mochila para ele?`, "Trocar"))
+    if (await perguntar(`${agora} O setup "${s.nome}" tem ${s.arma} (${s.nivel === "boa" ? "boa" : "fraca"} a ${s.dist || 150} m). Trocar a mochila para ele?`, "Trocar"))
       moAcao({ acao: "setup_aplicar", idx: s.idx });
   }
 }

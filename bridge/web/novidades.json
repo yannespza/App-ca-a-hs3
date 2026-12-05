@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-05a",
+  "titulo": "Setup sugerido mais certo para aves",
+  "itens": [
+   "Ao aceitar um contrato de ave, o app compara as armas a uns 30 m (distância de tiro de chumbo); bicho pequeno a 80 m e o resto a 150 m. Antes comparava tudo a 150 m e podia sugerir um rifle .22 para faisão.",
+   "Corrigido um erro que podia aparecer uma vez ao abrir a página.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-04p",
   "titulo": "O app faz mais coisas sozinho",
   "itens": [

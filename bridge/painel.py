@@ -160,11 +160,24 @@ def _melhor_para(c, armas, tag, dist):
     return (melhor[0], melhor[2], melhor[3]) if melhor else None
 
 
-def sugerir_setup(c, tag, dist=150):
+AVES_TIRO = ("Bird", "Duck", "Goose", "Teal", "Turkey", "Pheasant", "Quail", "Dove", "Grouse", "Partridge", "Woodcock",
+             "Mallard", "Pintail", "Bufflehead", "Chukar")
+
+
+def dist_tipica(tag):
+    """Distância de tiro de referência para comparar armas: aves ~30 m (chumbo), bicho pequeno ~80 m, o resto 150 m."""
+    t = tag or ""
+    if any(k in t for k in AVES_TIRO):
+        return 30
+    return 80 if balistica.porte(t) == "pequeno" else 150
+
+
+def sugerir_setup(c, tag, dist=None):
     """04/12: ao aceitar um contrato, um setup salvo serve melhor para a espécie do que a mochila de agora?
-    Devolve {idx, nome, arma, nivel, agora} ou None. Só sugere; trocar a mochila continua sendo um toque seu."""
+    Devolve {idx, nome, arma, nivel, agora, dist} ou None. Só sugere; trocar a mochila continua sendo um toque seu."""
     if not tag or not (c.dados.get("setups") or []):
         return None
+    dist = dist or dist_tipica(tag)
     eq = (c.equipamento() or {}).get("mochila")
     if not eq:
         return None                                   # mochila ainda não lida: não dá para comparar
@@ -182,7 +195,7 @@ def sugerir_setup(c, tag, dist=150):
         return None
     (_, arma, nivel), i, nome = melhor
     return {"idx": i, "nome": nome, "arma": arma, "nivel": nivel, "agora": agora[2] if agora else None,
-            "arma_agora": agora[1] if agora else None}
+            "arma_agora": agora[1] if agora else None, "dist": dist}
 
 
 def licenca_ficha(c, tag):
