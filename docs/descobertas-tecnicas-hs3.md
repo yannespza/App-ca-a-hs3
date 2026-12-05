@@ -54,6 +54,20 @@
 - Listar as propriedades simples com cls:ForEachProperty subindo por GetSuperStruct() (Int/Byte/Bool/Float/Enum/Name, nome de objetos, tamanho de listas). Nada de ler listas de structs dentro de structs.
 - O período calmo do mod (90 s depois de entrar na reserva) atrasa as leituras novas: esperar ~2 min antes de concluir que algo não foi lido.
 
+## Mover bicho (estudo "trazer o bando para a tocaia", 05/12)
+
+Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Colorado, jogo seguiu normal.
+- Raposa = BP_RedFox_AdultMale_a_C → BP_Canine_Base_C → AnimalCharacter. Controlador AnimalAIController (é AIController):
+  sem árvore de comportamento (BrainComponent e Blackboard nil). Quem decide é o ControllerBehaviourComponent (C++:
+  ForcedBehaviour objeto, nil; AnimalBehaviourPlanners mapa) e o QuadrupedBehaviourComponent (CurrMoveTarget,
+  AnimalMoveState, structs). Seguidor de caminho: HS3AnimalCrowdFollowingComponent. EcoSimAnimalComp não expõe nada.
+- AnimalBehaviourComponent tem LockMovement/UnlockMovement/BlockMovement/UnblockMovement e NotifyBehaviour(enum). Não testados.
+- AIController:MoveToLocation(alvo, 150, false, true, true|false, false, nil, true) (com caminho pela malha) → 0 (falhou)
+  a 660 m. Sem caminho (bUsePathfinding false) → 2 (aceito), MoveStatus 3, destino = nosso alvo por ~4 s, mas a raposa
+  NÃO andou (0 m) e o cérebro tirou o pedido em seguida. Passar nil no FilterClass funciona (sem erro).
+- A conferir: o mesmo pedido com o bicho a < 300 m (longe a malha/movimento podem estar reduzidos), e se
+  LockMovement/UnlockMovement ou NotifyBehaviour ajudam o pedido a valer. Nada de escrever CurrMoveTarget/ForcedBehaviour.
+
 ## Roupas (como o jogo calcula)
 
 - HS3AttributeSet_Detection: fator = clamp((soma dos atributos das 6 peças vestidas + 150) / 600). Ex.: visual 410 → 0,9333; som 420 → 0,95; cheiro 460 → 1,0.
