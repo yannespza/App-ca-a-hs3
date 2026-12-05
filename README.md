@@ -24,4 +24,4 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `cmd.txt` | app | comandos (`add_credits`, `add_rep`, `pin`, `teleport`, `comprar`, `mochila …`, `exportar_dados`, `nitido`) |
 | `hud.txt` | app | contratos do app para a caixa de objetivos do jogo |
 
-Descobertas técnicas e o que já fechou o jogo: documento do projeto `descobertas-tecnicas-hs3.md`.
+Descobertas técnicas e o que já fechou o jogo: [`docs/descobertas-tecnicas-hs3.md`](docs/descobertas-tecnicas-hs3.md).

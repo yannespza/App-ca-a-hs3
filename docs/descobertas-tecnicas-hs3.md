@@ -1,0 +1,140 @@
+# Descobertas técnicas – Hunting Simulator 3 (atualizado 02/12/2026)
+
+## Ambiente
+
+- Steam, Windows, offline. Jogo: D:\SteamLibrary\steamapps\common\HS3 | Save: %USERPROFILE%\AppData\Local\HS3
+- Versão do jogo 1.0.0-481; Unreal Engine 5.7 (base Lyra).
+- UE4SS v4.0.0 (12/11/2026) em HS3\Binaries\Win64\ue4ss. Tem o sistema novo de ações atrasadas (LoopInGameThreadWithDelay, ExecuteInGameThreadWithDelay, CancelDelayedAction).
+- Raio-X em ue4ss\CXXHeaderDump (HS3CoreRuntime, HS3AnimalsRuntime, HS3WeaponsRuntime, HS3CompanionsRuntime, HS3VehiclesRuntime, NSGUINavigation, EnvironmentManagerRuntime).
+
+## Validado na prática ✅
+
+| Função | Como | Resultado |
+|---|---|---|
+| Ler dinheiro | HS3StoreSaveGame.CurrencyTypeList | OK (a cada 1 s) |
+| Ler reputação ("XP") e pontos de campo | HS3ReputationSaveSlotChunk.ReputationSaveDataPerMap[mapa].ReputationPerVendor · HS3StoreSaveGame.LevelSpecificCurrencies[mapa].Currencies | OK, mas são mapas dentro de mapas: lidos só a cada 10 s (v0.1.26) |
+| Posição do jogador | HS3PlayerController.Pawn:K2_GetActorLocation() (cm) | OK |
+| Nome do jogador | HS3PlayerController.PlayerState:GetPlayerName() → "Fulano_Silva" (o mesmo "Atirador" da tela de abate) | OK 02/12; vai em state.json como jogador |
+| Animal marcado no binóculo | hook /HS3Animals/UI/HUD/B_AnimalSpottedNotification.B_AnimalSpottedNotification_C:ApplyPayload | OK: id, espécie, sexo, lendário, genética, potencial, idade, posição |
+| Classe de idade | só no abate: AnimalCosmeticInfo.AgeGroup (EAgeGroupDetailed: 0 Filhote, 1 Jovem, 2 Adulto jovem, 3 Adulto, 4 Adulto maduro, 5 Veterano). Vivos: idade ÷ referência da espécie no censo (p95) com limites 0,10 / 0,35 / 0,72 / 0,78 / 1,15, medidos em 29 abates; abates da espécie refinam | OK 30/11. Caça pequena (coelho, aves) não está no censo → mostra dias |
+| Ano do jogo (02/12) | pelo censo: a idade dos animais sobe 365 de uma vez a cada 4 dias do jogo (viradas nos dias 9, 13, 17…: (dia − 1) % 4 == 0) | usado no calendário de maturação e na temporada do Earl (estimativa) |
+| Tempo do "segure E" (02/12) | GetCurrentHoldInteractionTime() e o gancho W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated não servem na pegada (0 / nunca dispara). Funciona: HS3PlayerController:GetInputKeyTimeDown({ KeyName = FName("E") }) (só leitura); total 0,5 s (GA_HS3Interact_C.HoldTimeForHoldInteract). O "segure E para rastrear" mora no aviso B_AnimalTrackNotification_C (campos TrackType, TrackAmount_Value, Organ_Value, Heading…; funções HandleNewInteractionTarget, ApplyInspectPayload): recolher esse aviso (SetVisibility) desliga o rastreio; esconder só pela cor (SetColorAndOpacity alfa 0) | OK 02/12 11:06: anel anima e rastrear funciona |
+| Dar dinheiro | Default__HS3StoreFunctionLibrary:TryAddCurrency(pc, Currency.Credits, n) | salvo após reiniciar; o mod ignora a mesma referência paga duas vezes na sessão |
+| Dar reputação | Client_AddReputationForVendor parou de funcionar; fallback escreve direto em HS3ReputationSaveSlotChunk.ReputationSaveDataPerMap[mapa].ReputationPerVendor[tag].Reputation | OK |
+| Mapa, névoa e pontos de interesse | render target + ExportRenderTarget; NavigationSaveData.FogOfWarLists (2048×2048, 1 bpp) | OK. Só em reserva (nunca no Hub). Desde 30/11 as posições de pontos e zonas são lidas uma vez por reserva; depois só o estado de descoberta é atualizado; névoa só pelo botão |
+| Zonas e bandos | zonas_<nivel>.json: cada zona traz grupo = o bando do jogo (hash). Todas as zonas do mesmo grupo (comer, beber, dormir, circular) são do mesmo bando, descobertas ou não | usado em "zonas de cada animal" (zona mais perto do animal → bando) e na emboscada |
+| Pino no mapa / teleporte | Server_AddQuickWaypoint / Server_SafeFastTravel | OK. Sem pino o jogo deixa QuickWaypoint.Hash = -1 e posição 0,0 |
+| Tirar pino | Server_ClearQuickWaypoint não tira pino posto no jogo (nem OnRep). Funciona: RemoveInWorldMarker(q) + NavigationActorRemoved(q) + escrever QuickWaypoint.Hash = -1 e Transform.Translation = 0 + OnRep_QuickWaypoint() | OK 22/11 (v0.1.34) |
+| Passar o tempo (dormir) | FindFirstOf("EnvironmentManagerComponent"):SkipSolarTime(horas) (função da interface IEnvironmentInterface); hora atual em CurrentSolarTime (horas 0–24), InGameClockSpeed 4 | OK 22/11: 9,88 h → 10,92 h com a tela do tempo passando (comando dormir <horas>; state.json traz hora) |
+| Descoberta de lugares/estruturas | estado em NavigationSaveData.DiscoverStatusLists (Map.UI.POI.Discovered; sem estado = não descoberto). Gancho /Script/NSGUINavigation.NavigationPlayerStateComponent:OnNavigationActorDiscoveryStateUpdated → reexporta os pontos 3 s depois | Gancho fecha o jogo (crash 10). O app marca sozinho a estrutura a menos de 35 m do jogador (vistos_app); o mod conta as descobertas e atualiza o estado 5 s depois de mudar |
+| Itens próprios no mapa do jogo (barracas, emboscada) | Scripts\barracas.lua: item NOVO montado de tabela Lua em NavigationActorDataMap[DA_Campsite_MapIconData].ActorDataArray; removidos são estacionados longe e reaproveitados; ícone pintado por W_HS3MapPanel_C:GetWigetForActorData. Barracas com etiqueta Map.Icon.FastTravelLocation (viagem rápida); emboscada (emboscada_jogo.txt, tipos alvo/zona/rota, ícones emb_*.png) sem essa etiqueta e com vagas separadas | barracas OK; emboscada no mapa entregue 02/12 (v0.1.192) |
+| Catálogo da loja (973 itens) | GetPrimaryAssetIdList + LoadAsset_Blocking | OK, 0,28 s |
+| Dados do diário de campo | Scripts\exportar.lua → jogo_dados.json + img\ | OK: 57 animais, 70 espécies, 14 cães, 339 itens, 69 páginas extras. O jogo está em português do Brasil: o app usa os títulos do diário como nome das espécies |
+| Ler mochila | HS3InventoryManagerComponent: GetNumSlotsForType(tag, false) (arma 2, objetos 6, GPS 1) + CachedInventoryList.Items[].SaveInfo.SlotTypeIndex | OK (a cada 12 s com a aba Mochila ou uma espécie do Diário aberta) |
+| Arma na mão (02/12 18h38, sonda dev\sonda_arma.lua) | HS3InventoryManagerComponent do jogador (BP_InventoryManager_C no HS3PlayerController): EquippedInstance = objeto da arma equipada (B_GunInstance_Merkel_Helix_Speedster_C → ID_Merkel_Helix_Speedster), troca na hora. CurrentSlotIndex = espaço absoluto (0 = arma 1, 4 = arma 2); MostRecentEquippedWeaponSlotIndex, HolsteredSlotIndex (-1). O LyraQuickBarComponent existe mas fica vazio (ActiveSlotIndex -1, Slots vazios) | OK: Winchester (slot 2) → Merkel (slot 1) conferido. Mod lê a cada 2 s, grava arma_mao.json só quando muda |
+| Pôr item na mochila | GetSlotIndexFromTypeIndex(tag, idx, false) → AddItemAsset(id, tag, slot, true, false); no fim de uma série: SaveInventoryData(true) | OK dentro da reserva (substitui o item do espaço) |
+| Ler munição/acessórios | HS3WeaponSaveSlotChunk.AppliedWeaponStoreItems[] → .WeaponStoreId e .AttachmentStoreIds[] | Só das 2 armas da mochila, raramente (comando mochila armas → armas.json) |
+| Trocar munição / montar acessório | UpdateAttachmentForWeapon(armaLoja, itemLoja) + SaveWeaponCosmetics() | OK no jogo (munição, luneta, silenciador, bipé) |
+| Tirar acessório | RemoveAttachmentForWeaponId(armaLoja, acessórioLoja) | OK no jogo em 22/11 |
+| Espécies de cada chamador | classe B_CallerInstance_<X> na pasta do item (/HS3Weapons/Gear/Callers/Caller_<X>/Data/), CDO: AnimalTags, DetectionRadiusMeter (500), AnimalGender (2 = os dois) | Lido em 22/11 (tools/dev-mod/chamadores.lua). Chamarizes só têm MaxAmount; iscas de urina → espécie pelo nome |
+| Licenças (ler) | HuntingLicenseControllerComp.LocalLicenseCache[] (AnimalTag, ClaimedAmount = já usados), IsUnlimitedLicense(tag), AllowedLicenceForCurrentMap; limite em UHuntingLicenceDataAsset.MaxClaims | OK → Scripts\licencas.lua grava licencas.json (app pede a cada 30 s) |
+| Comprar licença | PurchaseLicenseForCurrentWorld(tag, false, false) renova mas não cobra; TryAddCurrency negativo não cobra → o mod desconta escrevendo em HS3StoreSaveGame.CurrencyTypeList[Credits].CurrencyAmount | OK (comando licenca <tag> <preço> <ref>) |
+| Itens de DLC | HS3StoreItemAsset.ContentIdentifier (ApexPredator, ClassicAmerican, MyNaconGift); compra de item de DLC que você não tem falha | app marca "DLC" |
+| Contratos do jogo (ler) | FindAllOf("B_HS3PlayerStateComp_ContractManager_C") → ActiveContracts[], objetivos em CurrentStepObjectives[] | OK → Scripts\contratos.lua grava contratos_jogo.json a cada 10 s |
+| Contratos do app na caixa de objetivos do jogo | W_HS3ContractObjectiveStatusList_C + W_HS3HUDObjectiveStatus_C criados com WidgetBlueprintLibrary:Create | OK (Scripts\hud.lua, lê hud.txt; só os da reserva atual) |
+| Ícones nítidos | Scripts\nitido.lua: lote de 6, SetForceMipLevelsToBeResident(45, 0), espera 3,5 s guardando só os nomes | OK: 337 ícones em ~4 min |
+| Comandos do cão (02/12) | habilidades GA_Command_*_C: habilidade:GiveCommandToCompanions(tag) vale dentro das estruturas (a roda é desligada pelas zonas DA_Open/EnclosedHuntingStructureZoneActionSet). Ir até ponto: HS3PlayerStateComponent_Companion:Server_RequestCompanionsGoTo(FVector). Trazer para o lado: Server_TeleportCompanionToActor(pawn) | OK. O jogo ignora comando com o cão a mais de ~70 m; em "fica" ele ignora também "ir até". Lista atual (02/12, antes do Advanced Dogs): Callback, Follow, GotoLocation, Heel, Retrieve, Stay, Trail, Treat |
+
+- v0.1.34: Mochila de várias espécies (cada arma cobre um grupo; munição serve se cobrir qualquer espécie escolhida; espécies fora do setup ficam apagadas). v0.1.35: tira o gancho de descoberta (crash 10), concluídos somem da lista 2 min depois de pagos.
+
+## Sondas: como inspecionar um componente sem risco (02/12)
+
+- FindAllOf(classe) e pular os nomes com Default__ (o FindFirstOf pode devolver o objeto modelo da classe, com valores padrão — foi o que enganou a 1ª leitura da arma na mão).
+- Listar as propriedades simples com cls:ForEachProperty subindo por GetSuperStruct() (Int/Byte/Bool/Float/Enum/Name, nome de objetos, tamanho de listas). Nada de ler listas de structs dentro de structs.
+- O período calmo do mod (90 s depois de entrar na reserva) atrasa as leituras novas: esperar ~2 min antes de concluir que algo não foi lido.
+
+## Roupas (como o jogo calcula)
+
+- HS3AttributeSet_Detection: fator = clamp((soma dos atributos das 6 peças vestidas + 150) / 600). Ex.: visual 410 → 0,9333; som 420 → 0,95; cheiro 460 → 1,0.
+- FAttributeConfig: Min 0, Max 1, MaxRawAttributeValue 600, CosmeticInfluencers por peça. Número maior = melhor (mais camuflado, mais silencioso).
+
+## Imagens do jogo (diário de campo)
+
+- Retrato do animal: AnimalFieldJournalEntryDataAsset.InfoFrameData1.InfoBrush.ResourceObject → soft; LoadAsset_Blocking → Texture2D (420×500).
+- Licença por reserva: SpeciesDefinitionDataAsset.PerLevelLicenseData[mapa].Image → Texture2D 512×512.
+- Ícone de arma/item: HS3StoreItemAsset.ItemIcon é PaperSprite → desenhar a BakedSourceTexture com BakedSourceUV/BakedSourceDimension.
+- Fotos dos cães (cao_DA_*Definition.png, 512×512 transparente, cão inteiro de lado): o app recorta no rosto (imagens.rosto_cao).
+
+## Rota a pé da emboscada (app, 02/12)
+
+- Sem altura do terreno: custo tirado da imagem do mapa (tools/relevo_build.py, tools/trilhas_build.py → bridge/estradas/). Rocha e neve (cinza) pesam muito; morro marrom (mata de pinheiro na encosta) pesa pouco — com peso alto a rota dava voltas de 1,5 km (ajustado na v0.1.192: relevo marrom (marrom − 0,3) × 0,9, custo r×2 + r⁴×16).
+- Desde 02/12 a tarde: relevo e visão medidos no jogo (Scripts\relevo.lua, KismetSystemLibrary.LineTraceSingle) mandam mais que a imagem.
+- Trilhas finas claras no meio do marrom (ex.: Colorado, entre lagos) não são detectadas pela cor; só estradas do grafo e trilhas cor de laranja.
+- Contra o vento: passo com o vento nas costas custa até 2,5×. Desvia de animais vivos a menos de 150 m, de outros bandos e da zona alvo.
+
+## ⚠️ O que fecha o jogo (não repetir)
+
+- Passar um PaperSprite direto para Canvas:K2_DrawTexture.
+- Desenhar em render target na tela inicial / carregamento. Só em reserva.
+- Guardar uma textura (UObject) no Lua para usar em outro tick.
+- Hook Client_OnBagRequestFinished → crash ao vender o animal.
+- 8 trocas de mochila no mesmo quadro → fila, 1 troca por segundo.
+- Comandos velhos no cmd.txt executados na tela inicial → o mod descarta o cmd.txt ao iniciar.
+- Falta de memória com a IA local (Ollama) junto com o jogo → IA tirada do app.
+- Lista dentro de lista lida repetidamente (ACCESS_VIOLATION 0x34). Regra: não ler TArray/TMap dentro de struct dentro de TArray/TMap em laço frequente.
+- Carregar os ícones do mapa (NavigationIconData, /HS3Core/UI/Map/MapIcons/StaticMapIcons/DA_*_MapIconData, campo Icon soft) com LoadAsset_Blocking: ACCESS_VIOLATION 0x10 duas vezes, mesmo com os nomes coletados antes e um por vez. Abandonado: o app desenha ícones SVG próprios.
+- Gancho em NavigationPlayerStateComponent:OnNavigationActorDiscoveryStateUpdated (v0.1.32–34): o jogo fechou minutos depois de descobrir um estande (ACCESS_VIOLATION dentro de StaticConstructObject). Gancho tirado na v0.1.35.
+- Copiar ou aumentar TArray de structs do jogo pelo Lua (arr[n+1] = arr[1] é cópia rasa): corrompeu memória (mapa grande, 30/11). Nunca fazer.
+- Reler NavigationContentComponent.NavigationActorDataMap/ChildsMap logo após uma descoberta (ACCESS_VIOLATION 0xffffffffffffffff em lua_rawget, 30/11, ao ver uma uapiti). Agora as posições são lidas uma vez por reserva e guardadas.
+- LoopAsync mexendo no Lua em paralelo com os ganchos do jogo (ACCESS_VIOLATION 0x0 em Lua::get_string, 01/12, marcando vários coelhos de uma vez). O LoopAsync roda numa linha separada que usa o mesmo Lua. Regra: todo laço usa LoopInGameThreadWithDelay (helper loopJogo / _G.HS3_LOOP no main.lua); as teclas (RegisterKeyBind) só ligam uma flag, e o laço do jogo grava o evento.
+- Escrever propriedade soft pelo Lua (PreviewMesh, 01/12) fechou o jogo. Nunca.
+- Carregar classe por caminho suave (02/12, 08:11): KSL:LoadClassAsset_Blocking(KSL:MakeSoftClassPath(...)) numa sonda de balística → ACCESS_VIOLATION 0x70 em push_softobjectproperty (call_ufunction_from_lua). A sonda listava as balas pelo registro de assets (AssetRegistry:GetAssetsByPath) e carregava cada classe. Nunca usar LoadClassAsset_Blocking / MakeSoftClassPath / TSoftClassPtr pelo Lua; não usar o registro de assets para carregar classes. A balística das munições ficou com valores de referência (bridge/balistica.py). Os carregamentos de item por GetSoftObjectReferenceFromPrimaryAssetId + LoadAsset_Blocking (loja, compra, nítido, exportar) seguem seguros.
+
+## ⚠️ Erros do app (não repetir)
+
+- Nome de atributo repetido no companion.py (02/12): a grade de alturas da emboscada foi guardada em self._alturas, nome que cuidar_posicao já usava para a lista das últimas alturas do caçador → unsupported operand type(s) for +: 'dict' and 'list' a cada volta do ciclo (milhares de vezes desde 09:26), travando a gravação das barracas (sem barraca 3D nem ícone novo). Corrigido na v0.1.192 (_grade_alturas). Desde então cada passo do ciclo roda isolado (_passo): um passo com erro não trava os outros e o erro sai com o detalhe no registro.
+- Testes no Windows do CI (02/12): o cache de arquivos do app compara a data de modificação e o relógio do Windows anda de ~15 ms em ~15 ms; dois testes seguidos davam a mesma data e o app lia o arquivo velho. O escrever dos testes garante data sempre crescente.
+
+## ⚠️ O que deixa o jogo lento (02/12)
+
+- FindFirstOf varre todos os objetos do jogo a cada chamada; quando o objeto não existe (menu ESC, tela inicial) vai até o fim. O mod chegou a fazer dezenas por segundo (controle do jogador em 30 lugares) e o card de situação procurava a área de avisos 20×/s no menu. Agora o main.lua troca o FindFirstOf global por uma versão com cache: achado vale 10 s (conferido com IsValid), não achado espera 2 s, troca de mapa limpa.
+- FindAllOf sempre varre tudo: no hud.lua só quando o pedido muda ou a cada 10 s.
+- Leitura completa dos alvejados (CreatureShotMap + acertos de cada animal + FindAllOf("AnimalCharacter")) a cada 4 s engasgava a tela de abate: agora só nos 3 min depois de um tiro novo (contagem barata a cada 4 s) ou com ferido por perto; fora disso a cada 30 s; nunca com a tela de abate aberta.
+- Regra: laço de 50 ms (card.lua) não chama FindFirstOf; guarda o objeto e confere com IsValid.
+
+## Armas, munição e acessórios
+
+- Calibre da arma nas CompatibilityTags (Inventory.Ammo.*, comparar por prefixo). Munição: Cosmetics.Weapons.Attachments.Ammo.
+- Acessórios: Scope.Type.Normal, FrontBarrel.Suppressor, FrontBarrel.MuzzleBrake, UnderBarrel.Bipod.
+- Id na mochila ID_X ↔ loja DA_X_StoreItem ↔ arma equipada B_GunInstance_X_C. Tabela espécie × calibre: DataTable CaliberCompatibility.
+- Balística: as classes de bala (AHS3ProjectileBase: MassGram, LaunchVelocityCmS, EnergyLossPerCm…) só carregam pelo caminho do crash 15. O app usa energia de referência por calibre (cargas de fábrica) e perda por 100 m aproximada.
+
+## Arquivos do mod (pasta HS3Discovery)
+
+- Scripts\main.lua (carregado ao abrir o jogo) · exportar.lua, mochila.lua, contratos.lua, hud.lua, nitido.lua, licencas.lua, card.lua (recarregados a cada uso) · barracas.lua (mapa do jogo: barracas e emboscada) · barraca3d.lua · relevo.lua · autoteste.lua.
+- Mod escreve: state.json, events.jsonl, animais.json, equipamento.json, calibres.json, catalogo_v2.json, jogo_dados.json, mochila.json, armas.json, arma_mao.json, cao_comandos.txt, licencas.json, contratos_jogo.json, pois_*.json, zonas_*.json, relevo.txt, visada.txt, autoteste.json, output.txt, img\. App escreve: cmd.txt, hud.txt, barracas_jogo.txt, emboscada_jogo.txt, visada_pedido.txt, cards\ (fichas, sit_pronto.txt, seta.png, anel_00..12.png). Ícones do mod: icones\barraca.png, emb_alvo.png, emb_zona.png, emb_rota.png.
+- Scripts de teste: tools/dev-mod/ no repositório; rodam pelo comando script x.lua a partir de HS3Discovery\dev\. Mandar cada sonda com nome novo (nome repetido pode entregar o conteúdo velho). Só rodar sonda no jogo com o usuário pedindo/autorizando.
+
+## App (histórico)
+
+- v0.1.22: visual "painel de campo". v0.1.24: gerador de contratos combinados (bridge/missoes.py). v0.1.26: sem IA.
+- v0.1.27: Diário → "Montar a caçada" por espécie. v0.1.28: licenças e balística de todas as reservas.
+- v0.1.29: instalável em outro PC (bridge/instalador.py, UE4SS embutido), "Começar do zero", névoa só sob pedido.
+- v0.1.30: celular (servidor 0.0.0.0, PIN, QR, layout de celular, botões "?").
+- v0.1.31: auditoria, Mochila "o que vai caçar", Diário por reserva, contratos só com armas/munição que você tem, mapa em JPEG leve (bridge/imagens.py).
+- v0.1.32/33: passar o tempo; pino corrigido (tirar no jogo tira no app); contratos do Earl por reserva (campo reserva = Texas/Colorado/Polônia; contratos antigos vão para a reserva onde vive o animal, entre as já visitadas); estruturas de caça descobertas na camada Pontos; ícones SVG no estilo do jogo; app Android (android/, WebView em Java; procura o PC na rede por /api/ping, que não pede PIN; chave hs3.keystore; job android do build anexa HS3Companion.apk à release). O app do celular só abre as telas do app do PC: mudança nas telas não pede reinstalar.
+- 30/11–01/12: carreiras por save; classes de idade; dilema contrato × PROTEGER na ficha; laços do mod na linha do jogo.
+- 02/12: lote grande em bridge/painel.py (+ balistica.py, web/lote.js): emboscada, energia/licença/zonas na ficha, estande, coleção, lucro, dossiês, maturação, gráfico da população, comparar armas, temporada do Earl e preço pelo censo, troféu para compartilhar, avisos falados, cópia automática do save (copias_do_save\saveslot_N\, 12 últimas).
+- v0.1.190–192 (02/12): emboscada com rota por trilhas e terreno, ponto com visão, equipamento, plano que acompanha o jogador, zonas abertas e alternativas, rota contra o vento e longe de animais vivos, emboscada no mapa do jogo, aviso falado de chegada à zona.
+- 02/12 tarde/noite: tocaia (regras em docs/regras-tocaia-hs3.md), missões de tocaia e urgentes do Earl, campanha do Earl e confiança, relevo/visão medidos no jogo, arma na mão, fotos dos cães pelo rosto, testes automáticos no CI.
+
+## Não funcionou
+
+- Comandos de console de desenvolvedor (AddCurrency etc.).
+- Atalhos de teclado do UE4SS: instáveis → canal de arquivo cmd.txt.
+- Carregar HS3InventoryItemDefinition:ID_* pelo AssetManager (volta vazio).
+- Exportar ícones do mapa do jogo (ver crash 9).
+- Balística lida do jogo (ver crash 15).
+- EcoSim IsLocationInsideAnimalZone(pos, CreatureId, tag): respondeu "sim" para todas as zonas testadas (186/186); não serve para saber a zona de um animal. Zonas de cada animal saem pelo grupo das zonas.
+- android-actions/setup-android@v3 falhou no GitHub (sdkmanager); o Ubuntu do GitHub já tem o SDK.
+- Arma na mão pela barra do Lyra (LyraQuickBarComponent.ActiveSlotIndex/Slots): fica vazia no HS3 (02/12). Usar HS3InventoryManagerComponent.EquippedInstance.

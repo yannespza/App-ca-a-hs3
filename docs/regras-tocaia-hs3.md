@@ -1,0 +1,117 @@
+# Regras da Tocaia (antes "emboscada") — não perder
+
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (32 regras, rodam no CI antes de cada versão).
+
+## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
+
+Voz e som só em quatro momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
+
+1. Oferta da missão urgente do veterano (troféu de 85%+).
+2. Ao aceitar a missão do veterano: resumo da zona (painel.resumo_zona_veterano): que zona, a que distância e direção fica o ponto, se o veterano está indo para lá (ou já está), de que lado esperar com o vento, viagem rápida. Aceitou sem zona ainda → "quando o jogo mostrar, eu marco a tocaia e faço o resumo"; o resumo vem por voz quando a tocaia é marcada.
+3. Ao chegar no círculo da tocaia (briefing_tocaia, uma vez por plano): só a sua posição em relação ao vento (a favor / de lado / "cuidado: o vento leva o seu cheiro para a zona, fique do lado X") e se o bicho ainda está indo para a zona, já está nela, não está mais indo ou se algo o assustou (alerta ou correndo). Sem distância, lado, tempo, predador nem conselho.
+4. Fim da tocaia (como já era): "Alvo abatido" (urgente: "leve para empalhar"), "X abatido. Tocaia encerrada." (tocaia comum), "o veterano morreu de velhice. A tocaia acabou."
+
+- Saíram de vez (código apagado em 03/12): chamariz (funcionou / ninguém respondeu), bicho chegando ou se afastando da zona, leitura do alvo durante a caçada, "o bando não veio", "o vento virou", card do alvo da missão no jogo (distância, lado e vento) e a troca sozinha da tocaia comum para onde o bando está.
+- Sem aviso, o app ainda anota se o bando veio (painel.anotar_resultado_tocaia): bicho da espécie (ou o alvo) a < 60 m da zona → veio; você no ponto 10 min reais depois da hora prevista e ninguém a < 250 m → não veio. Serve para aprender as horas da zona.
+- Só texto, sem som: hora de sair, licença acabou, tocaia que mudou de zona porque o alvo mudou de rumo, ponto que mudou, ofertas de tocaia comum (e "a oferta de tocaia mudou"); no app web, animal bom no binóculo, carcaça nova, foto enviada e munição baixa. Avisos de ajuda na caçada não mostram card no jogo.
+- Celular em segundo plano: saiu (03/12). O app Android voltou a ser como antes de 02/12 20h42 (sem AvisosService nem /api/avisos).
+- Ajustes › "Resumo falado ao chegar no círculo da tocaia" liga/desliga o item 3.
+
+## Para onde o bicho vai (02/12 20h, pedido do usuário: "o jogo tem que ter um código dizendo para onde ele vai")
+
+- O mod lê de cada bicho médio/grande a até 800 m (em animais.json, a cada 2 s): comp (nome do comportamento: Eating, Walking, EatWalking, Sniffing, Ruminating, Sitting, Cleaning, Idling, InBurrow…), alerta e o destino do trecho que ele anda (dx, dy = AIController:GetPathFollowingComponent():GetPathDestination(), só com PathFollowingStatus == 3).
+- O bando anda em trechos de 25–150 m que apontam para a zona; o último termina dentro dela (sonda 19h50: veados da cama para a comida, 221 → 143 m, último trecho a 7 m do centro). Passos curtos (~15 m, farejando) não dizem destino; o rumo do bando ajuda.
+- Zona certa pelo bando (03/12, usuário: "o app não consegue direcionar para uma zona certa e no tempo certo"): cada bando tem 7 zonas fixas no mapa (comida, bebida, descanso; bando_jogo das zonas = chave do ícone do bando) e o bicho só anda entre as do bando dele. O jogo não diz o bando de um bicho ao vivo (sondas 03/12: o alvo do EcoSim é C++ sem reflexão; WalkToEcoSimTargetBehaviour não expõe o destino). O censo do save diz o bando de cada animal (o índice é contado dentro da espécie: chave = espécie|índice; Colorado tem 164 bandos = 164 grupos de 7 zonas); painel.aprender_bando_zonas liga bando do censo → bando do mapa quando o bicho está parado e calmo a ≤ 100 m de zonas de um único bando (1 voto por bicho a cada 60 s, guardado em dados["bando_zonas"][reserva]; vale com ≥ 2 votos e ≥ 70%). Conferido com o jogo aberto: bandos de veado, censo ↔ mapa 1 para 1.
+- Aviso de bandos aprendidos (03/12, pedido do usuário): painel.avisar_bandos_da_area. Cada bando novo aprendido entre os que estão à sua volta (até 800 m) = aviso só de texto no app ("3 de 5 à sua volta", quais faltam, quantos da reserva); quando todos os bandos à sua volta estão aprendidos = card no jogo também. Nunca som. Uma vez por bando (dados["bando_zonas_avisados"]). Ajustes › "Avisar quando aprender os bandos da área" (aviso_bandos_aprendidos).
+- Com o bando conhecido, _zona_do_trecho só olha as zonas dele (até 2,5 km); sem ele, as da espécie a até 1 km.
+- indo_para aceita com 1 trecho quando só uma zona do bando está na frente (ou o trecho termina nela, ou a melhor está a ≤ 14° e a segunda a > 25°), ou quando outro bicho do mesmo bando anda para a mesma zona; senão, 2 trechos seguidos.
+- painel._zona_do_trecho: zona para onde o trecho aponta (rumo ≤ ~35° e aproximando ≥ 60% do trecho) ou onde o trecho termina (≤ 60 m). indo_para: último trecho termina na zona, ou 2 leituras seguidas (≥ 20 s) apontando para ela (mais as regras do bando acima). Bicho em alerta não conta. Com leitura do jogo, o rumo da trilha NÃO é usado (parado = não está indo).
+- Isso manda em a_caminho (fonte "jogo"); sem leitura (mod antigo) cai no rumo da trilha. Velocidade do bicho: a medida na trilha, senão ~0,6 m/s.
+- O mod lista também o bicho morto (a carcaça continua sendo animal do jogo). O app ignora quem você já abateu (painel._sem_abatidos).
+
+## Zona e aba Tocaia
+
+- Quem decide a tocaia é o que o JOGO mostra o bicho fazendo (02/12 22h, usuário: "Peguei uma missão de tocaia na aba tocaia, lá dizia que não esperaria quase nada. Cheguei e ele avisa que não tem nenhum carneiro na zona, que está a mais de 400 m dela. As missões geradas ali nos cards tbm tem que ser nas regras.").
+- "Dá para fazer agora" só aparece com bicho da espécie na zona ou indo para ela (leitura do jogo), com o caçador chegando e esperando até ~10 min reais.
+- "Mais tarde": também com o jogo mostrando o bicho, com a hora de sair.
+- Zona que só bate pelo horário (nenhum bicho à vista na zona ou indo para ela) vai para a lista separada "Só pelo horário (sem confirmação do jogo)". O plano dela diz "sem previsão do jogo" e nunca promete "quase nenhuma" espera.
+- Bicho de passagem não conta: chegar mais perto da zona a caminho de OUTRA zona não entra nos cartões, no plano nem no resumo (previsao_viva só conta quem o jogo diz que vai para ESTA zona).
+- O horário da zona vale na hora em que o caçador CHEGA (02/12 19h28: 223 min de espera). "Sair agora" só quando a hora de sair já chegou.
+- Ordem de preferência (02/12 16h33): 1º bando a ≥ 200 m da zona e indo até ela, com o caçador chegando antes; 2º bando a caminho mas chegando antes do caçador; 3º bando já na zona; 4º só pelo horário (plano B, lista separada).
+- Preferir zonas a até 750 m do caçador (o jogo só mostra animais nessa distância).
+- A tocaia comum não muda mais de zona sozinha (saiu em 03/12: era ajuda na caçada).
+- Zonas cansadas (abates recentes) ficam fora.
+
+## Abate durante a tocaia
+
+- Missão com alvo (02/12 21h11): "Alvo abatido" por voz (na urgente: "leve para empalhar"), a tocaia acaba e o app para de acompanhar ele.
+- Tocaia comum, sem missão (02/12 22h26, usuário: "Eu abati e ele continuou me atualizando sobre a posição da raposa"): abateu um bicho da espécie da tocaia → "X abatido. Tocaia encerrada." por voz e a tocaia acaba.
+
+## Tocaia de missão com alvo (02/12 20h32, usuário: "o app devia ter previsto isso antes de marcar a tocaia aqui")
+
+- A zona da tocaia de um alvo = a zona para onde o jogo mostra ele indo; parado dentro de uma zona dele, essa (painel.zona_do_alvo). Vale para a missão urgente e a tocaia comum do Earl. Sem isso não marca tocaia em zona qualquer.
+- Alvo de missão ativa muda de rumo para outra zona (vigiar_rumo_alvo, a cada 10 s): caçador a > 300 m do ponto → a tocaia vai sozinha (no máximo a cada 3 min); caçador a ≤ 300 m → não mexe e deixa o botão "Mudar a tocaia para onde ele vai" (/api/tocaia_mudar). Os dois avisos são só texto.
+- Alvo que saiu da zona depois de sair e entrar no jogo: a missão não é cancelada sozinha (decisão do usuário, 02/12).
+
+## Ponto de espera
+
+- O ponto é SUGESTÃO, não obrigação (02/12 16h10).
+- Círculo da tocaia: 100 m (02/12 20h27; missoes.RAIO_TOCAIA_M).
+- O ponto não muda sozinho com o caçador a menos de 300 m dele.
+- Ótima visibilidade é obrigatória (visão medida no jogo manda; < 40% descartado). Candidatos em passos de 5° do vento; com ponto fixo, só a visão dele é pedida.
+- Vento a favor; o cheiro não pode chegar à zona. Longe de zonas de outros animais (< 120 m pesa muito). Fora do caminho de qualquer bicho até a zona (< 100 m pesa muito). Estrutura de caça perto, com vento a favor → esperar nela. De lado para o caminho do bando. Chão firme.
+- Do seu lado do caminho do bando (02/12 22h23): ponto do outro lado obriga a rota a cortar o caminho dele (+20 na escolha).
+
+## Rota
+
+- Nunca cruzar nem passar perto de um bicho ou do caminho dele (02/12 22h23, usuário na tocaia da raposa: "O caminho que ele deu passa diretamente pelo animal"; a rota passou a 52 m dela). Com o mesmo peso forte (custo até 150 m; < 80 m → cruza, o cartão avisa e o Earl não oferece a missão):
+  - o caminho de quem o jogo mostra indo para uma zona;
+  - o caminho por onde o próprio plano espera o bando chegar (vem → zona);
+  - cada bicho médio/grande vivo perto, mesmo andando à toa, com o trecho que ele anda agora.
+- Bicho pequeno (coelho, ave) só com desvio leve.
+- Pelas trilhas e contra o vento, desviando de água, rocha, encosta e outros bandos. Os últimos metros seguem o terreno.
+- A trajetória do bando não aparece para o caçador.
+- Marcas da rota no mapa do jogo: contadas do ponto de espera para trás, paradas enquanto ele anda; longe (> 400 m) regravadas a cada 45 s.
+
+## Tempo
+
+- CORRENDO até ~200 m do ponto, agachado só no fim (corrida medida nos passos dele; padrão 4,5 m/s; medida 5,2 m/s).
+- Chegar ao ponto e não esperar mais que ~10 min reais.
+- "Hora de sair": uma vez por plano, no app do PC, só texto; não aparece com você já no círculo.
+- Viagem rápida até o ponto mais perto (agente, acampamento, torre, barraca; fora de zonas e sem levar o cheiro). Marcas da tocaia não são pontos de viagem rápida.
+- De carro perto da zona espanta os bichos. Ideia pendente: sugerir onde largar o carro.
+
+## Janela
+
+- Cartão de missão (opção A) com a arma na mão, linha "🐾 a N m da zona de X e indo para ela agora · ele chega em ~A min, você em ~B min" e o prazo ("vale 45 min depois de aceitar · desistir não tem multa"; aceita: "faltam N min"), aviso de rota que cruza. O botão da missão de tocaia aceita é "Desistir" (sem multa).
+- Ver a tocaia antes de aceitar ("Ver tocaia" nas ofertas), com Tirar do mapa, Recusar missão e Aceitar missão (02/12 21h55). Fechar a janela tira a prévia.
+- No topo: missões do Earl com Aceitar / Ver tocaia / "Mudar a tocaia para onde ele vai". Replanejar sozinho não pisca.
+
+## Missões de tocaia do Earl
+
+- Ofertas só em texto. Só com o bicho INDO para uma zona (lido do jogo), a 150–900 m dela.
+- A oferta segue o bicho (03/12, usuário: "os contratos de tocaia deveriam ser gerados após o animal ser detectado indo pra uma zona… se ele sair da zona e o contrato não foi pego, ele sai da lista e entra outro, ou a próxima zona que ele vai"): TocaiaEarl._toc_seguir_oferta confere cada oferta a cada 15 s. Mudou de zona → a oferta vai para a zona nova (texto "A oferta de tocaia mudou"); parou de ir por > 1 min, se assustou, sumiu da leitura por > 90 s ou foi abatido → status retirada (não aparece, não conta como abandono) e entra outra. Até 3 ofertas ao mesmo tempo (bichos diferentes); nova no mínimo 60 s depois da anterior; bicho retirado/recusado não volta por 5 min.
+- Tempo certo: só oferece se você chega ≥ 2 min antes dele (ele: distância até a zona ÷ velocidade medida na trilha, senão 0,6 m/s; você: minutos a pé do plano, ou viagem rápida + a pé).
+- Prazo: 45 min reais depois de aceitar (prazo_min); desistir não tem multa nem perde reputação (03/12). A missão urgente do veterano mantém o prazo em dias e também não tem multa ao desistir.
+- Tipos: troféu (macho veterano, potencial ≥ 70%), descarte, predador. Nunca o melhor macho do bando, fêmea de espécie com poucas fêmeas, defeso, sem licença comprável, nem animal de missão urgente em aberto.
+- Só oferece com visão ≥ 0,55 e rota que não cruza o caminho de um bicho. Vale só aquele animal, abatido de qualquer lugar.
+- Campanha do Earl e Confiança do Earl: saíram em 03/12 (limpeza aprovada pelo usuário; a campanha nunca chegou a acontecer). Sem bônus de confiança no pagamento.
+
+## Missão URGENTE do veterano ("importantíssimo")
+
+- Só potencial de 85% para cima (02/12 21h48, usuário; 03/12 ele chamou de "genética": é o potencial do censo, o mesmo número). missoes.VETERANO_MIN. Missões antigas abaixo disso são retiradas sem multa.
+- Já Veterano no censo → abater + taxidermia, em qualquer lugar do mapa. A oferta é a única com voz.
+- Tocaia só na zona para onde ele vai (ou onde está parado).
+- Uma por vez por reserva; prazo 3 dias do jogo; some do censo = morreu de velhice. Paga a taxidermia. Sai mesmo em defeso, sem multa. Primeira cumprida e paga em 02/12 (veado de 81%, com chamariz).
+
+## Código (03/12)
+
+- Missões de tocaia do Earl e do veterano: bridge/tocaia_earl.py (classe TocaiaEarl, herdada pela Companion). Censo/manejo em censo_app.py, cards do jogo em cards_jogo.py, nomes e geometria em especies.py, pastas em caminhos.py.
+
+## Voz com o Earl
+
+- A conversa por voz com o Earl saiu em 02/12. Fica a caixa de dicas por texto.
+
+## Decisões da lista de melhorias (02/12)
+
+- Não fazer: previsão de vento (10), zona assustada (9). O app já mostra para onde o animal foi (12).
