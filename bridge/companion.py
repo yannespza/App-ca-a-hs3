@@ -2424,7 +2424,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -4518,11 +4518,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 except Exception as e:
                     print("ficha do mapa (lote 02/12):", e)
                 try:      # 06/12 (sugestão 4): agenda do dia da espécie na ficha do mapa
-                    if horarios_aqui is None:
-                        horarios_aqui = self.horarios_especies(self.nivel()) or {}
-                    ag = painel.agenda_especie(horarios_aqui, item.get("especie"), (self.estado or {}).get("hora"))
-                    if ag:
-                        item["agenda"] = ag
+                    if self.cfg.get("agenda_na_ficha", True) is not False:
+                        if horarios_aqui is None:
+                            horarios_aqui = self.horarios_especies(self.nivel()) or {}
+                        ag = painel.agenda_especie(horarios_aqui, item.get("especie"), (self.estado or {}).get("hora"))
+                        if ag:
+                            item["agenda"] = ag
                 except Exception as e:
                     print("agenda na ficha do mapa:", e)
                 rastreados.append(item)
@@ -4642,6 +4643,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
+                           "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),

@@ -651,8 +651,8 @@ class CardsJogo:
             a["licenca"] = painel.licenca_ficha(self, esp)
             if self.cfg.get("zonas_por_animal", True) and a.get("pos"):
                 a["zonas_bando"] = painel.zonas_do_animal(self, a["pos"], esp)
-            try:      # 06/12 (sugestão 4): agenda do dia da espécie (horário do jogo)
-                ag = painel.agenda_especie(self.horarios_especies(self.nivel()), esp, (self.estado or {}).get("hora"))
+            try:      # 06/12 (sugestão 4): agenda do dia da espécie (horário do jogo); Ajustes desliga
+                ag = self.cfg.get("agenda_na_ficha", True) is not False and painel.agenda_especie(self.horarios_especies(self.nivel()), esp, (self.estado or {}).get("hora"))
                 if ag:
                     a["agenda"] = ag
             except Exception as e:
