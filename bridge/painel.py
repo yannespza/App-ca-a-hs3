@@ -955,6 +955,31 @@ def _vento_para(c):
     return (ang if c.VENTO_SOPRA_PARA else ang + 180) % 360
 
 
+def _na_agua(terr, p):
+    """O ponto cai em água (lago, rio) pela máscara do terreno?"""
+    try:
+        return bool(terr) and terr.agua[terr.cel(p["x"], p["y"])] > 127
+    except Exception:
+        return False
+
+
+def _seco_mais_perto(terr, p, evitar=None, raio_max=400):
+    """06/12: o ponto seco mais perto de `p` (anéis de 10 em 10 m). evitar(q) -> True descarta (ex.: o cheiro chega
+    à zona) enquanto houver outro seco. None se não achar."""
+    if not _na_agua(terr, p):
+        return p
+    reserva = None
+    for r in range(10, raio_max + 1, 10):
+        for a in range(0, 360, 15):
+            q = _ponto(p["x"], p["y"], a, r)
+            if _na_agua(terr, q):
+                continue
+            if evitar is None or not evitar(q):
+                return q
+            reserva = reserva or q
+    return reserva
+
+
 def _ponto(x, y, ang, m):
     r = math.radians(ang)
     return {"x": x + math.cos(r) * m * 100, "y": y + math.sin(r) * m * 100}
@@ -1228,8 +1253,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             dt = perto_trajeto(p, z)
             if dt < 100:                      # 02/12: esperar em cima do caminho de um bicho espanta ele
                 penal += 40 * (1 - dt / 100) + 10
-            if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
-                penal += 50
+            if _na_agua(terr, p):
+                penal += 500                  # 06/12 (usuário: teleportou para o meio do lago e desmaiou): nunca na água
             if _cheiro_chega(p, z, vp):
                 penal += 20
             if vem:
@@ -1278,6 +1303,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         if final is None or total > final[0]:
             final = (total, z_, falta_, r_)
     _, z, falta, (penal, espera, est, vis, vem, vizinhas) = final
+    if fixo and _na_agua(terr, fixo["espera"]):
+        fixo = None                           # 06/12: ponto antigo na água (lago): escolhe outro
     if fixo:
         espera = {"x": fixo["espera"]["x"], "y": fixo["espera"]["y"]}
         est = next((e for e in estruturas if _dist(e, espera) < 5), None)
@@ -1566,12 +1593,17 @@ def _rastrear_simulacao(c, tr, agora, vistos):
     if not bs:
         return
     animais = (c.pop_aqui() or {}).get("animais") or {}
+    # 06/12 20h33 (abate de teste): o bicho abatido continua na simulação, parado onde caiu
+    mortos = {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])[-400:]}
     for id_, b in bs.items():
         k = str(id_)
         info = animais.get(id_)
-        if k in vistos or not info:
+        if k in vistos or not info or k in mortos:
             continue
         lst = tr.setdefault(k, {"especie": info.get("especie"), "pts": [], "desde": agora})
+        if b.get("salto") and lst.get("_salto") != b["salto"]:
+            lst.update(pts=[], _salto=b["salto"])      # a simulação refez o rastro: nada do antes vale
+            lst.pop("pernas", None)
         lst["visto"], lst["fonte"] = agora, "simulacao"
         if not lst["pts"] or (lst["pts"][-1][1], lst["pts"][-1][2]) != (b["x"], b["y"]) or agora - lst["pts"][-1][0] > 15:
             lst["pts"].append((agora, b["x"], b["y"]))
@@ -1621,6 +1653,7 @@ def _vivos_tocaia(c):
     try:
         animais = ((c.pop_aqui() or {}).get("animais") or {}) if bs else {}
         ids = {str(a.get("id")) for a in vivos}
+        ids |= {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])[-400:]}   # abatido fica na simulação
         for id_, b in bs.items():
             info = animais.get(id_)
             if info and str(id_) not in ids:
@@ -2093,6 +2126,16 @@ def indo_para(c, id_, especie=None):
         return None
     alvo = None
     ult = pernas[-1]
+    if v.get("fonte") == "simulacao":
+        # 06/12 20h33 (usuário: a tocaia do lince falhou, "ele não estava mais vindo"): pela simulação só se vê o
+        # rastro (1 ponto a cada ~70 m), sem o destino que o jogo dá para os bichos perto. Vale só com pontos novos
+        # seguidos apontando para a MESMA zona e chegando mais perto dela (2; predador, que vagueia: 3).
+        precisa = 3 if grupo_de(v.get("especie") or "")[0] in _PREDADORES_SIM else 2
+        ult_n = [q for q in (v.get("pernas") or [])[-precisa:] if time.time() - q[0] <= 240]
+        if (len(ult_n) < precisa or any(q[1] != ult[1] for q in ult_n)
+                or any(ult_n[k + 1][2] > ult_n[k][2] - 20 for k in range(len(ult_n) - 1))):
+            return None
+        return _zona_por_ponto_copia(c, ult[1], especie)
     if ult[2] <= 60:
         alvo = ult[1]                                  # o trecho termina dentro da zona
     elif len(pernas) >= 2 and ult[1] == pernas[-2][1]:
@@ -2110,7 +2153,14 @@ def indo_para(c, id_, especie=None):
                 break
     if alvo is None:
         return None
-    z = _zona_por_ponto(c, alvo, especie)
+    return _zona_por_ponto_copia(c, alvo, especie)
+
+
+_PREDADORES_SIM = ("lobo", "coiote", "raposa", "urso", "felino", "puma", "lince")
+
+
+def _zona_por_ponto_copia(c, chave, especie):
+    z = _zona_por_ponto(c, chave, especie)
     return dict(z) if z is not None else None
 
 
@@ -2929,9 +2979,20 @@ def ponto_teleporte_tocaia(c, espera, z):
     fora = math.degrees(math.atan2(espera["y"] - z["y"], espera["x"] - z["x"]))
     pt = _ponto(espera["x"], espera["y"], fora, 10)
     vp = _vento_para(c)
-    if vp is None or not _cheiro_chega(pt, z, vp, alcance=max(350, d + 60)):
-        return pt, False
-    return _ponto(z["x"], z["y"], vp, d + 10), True
+    virou = not (vp is None or not _cheiro_chega(pt, z, vp, alcance=max(350, d + 60)))
+    if virou:
+        pt = _ponto(z["x"], z["y"], vp, d + 10)
+    # 06/12 (usuário: "o app me mandou pro meio do lago. Desmaiei"): nunca na água; o seco mais perto, de
+    # preferência sem levar o cheiro para a zona
+    try:
+        terr = rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    except Exception:
+        terr = None
+    if _na_agua(terr, pt):
+        seco = _seco_mais_perto(terr, pt, evitar=(lambda q: vp is not None and _cheiro_chega(q, z, vp, alcance=max(350, d + 60))))
+        if seco is not None:
+            pt = seco
+    return pt, virou
 
 
 def aviso_camera_tocaia(c, raio=110):

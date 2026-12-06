@@ -24,6 +24,7 @@ PRESA_DE = {"Wolf": ("Deer", "Elk", "Sheep", "Bison", "Moose", "Pronghorn", "Ant
             "Coyote": ("Deer", "Pronghorn", "Antelope", "Sheep"),
             "Bobcat": ("Deer",), "Lynx": ("Deer",)}
 PREDADOR_PERTO_M = 250
+SALTO_M = 250            # andando a ~1,1 m/s, em 5 s ninguém anda isso: mais que isso é a simulação refazendo o rastro
 
 
 def _d(a, b):
@@ -70,7 +71,12 @@ def atualizar(c, agora=None, trilhas=None):
         if b is None:
             bs[id_] = b = {"x": x, "y": y, "desde": agora, "mudou": None}
         elif abs(x - b["x"]) > 1 or abs(y - b["y"]) > 1:
-            b["x"], b["y"], b["mudou"] = x, y, agora
+            if _d((x, y), (b["x"], b["y"])) > SALTO_M:
+                # 06/12 20h30: depois de o jogo salvar, a simulação refez rastros e bichos "pularam" centenas de
+                # metros num instante. Pulo não é andar: recomeça o bicho do zero.
+                b.update(x=x, y=y, mudou=None, desde=agora, salto=agora)
+            else:
+                b["x"], b["y"], b["mudou"] = x, y, agora
         b["visto"] = agora
         b["rastro"] = pts[:8]
     sumidos = [i for i, b in bs.items() if agora - b["visto"] > SUMIU_S]

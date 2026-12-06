@@ -960,12 +960,24 @@ def t_simulacao(c, mod, painel, **_):
         b["mudou"] = time.time() - 5            # andou agora há pouco
         simulacao._estado(c)["ts"] = time.time()
         painel.rastrear_animais(c)
-        painel.rastrear_animais(c)
         z_comer = zs[0]
+        assert painel.indo_para(c, 11, ESP) is None, "um ponto só do rastro já virou 'indo' (lince de 06/12 20h33)"
+        # mais um ponto novo, mais perto da mesma zona: agora sim
+        tr11 = c._trilhas_animais["11"]
+        tr11["pernas"] = [(q[0] - 40, *q[1:]) for q in tr11["pernas"]]
+        simulacao.atualizar(c, agora=time.time() - 1, trilhas={11: rastro(760), **parados})
+        simulacao._estado(c)["ts"] = time.time()
+        painel.rastrear_animais(c)
         zi = painel.indo_para(c, 11, ESP)
         assert zi is not None and dist(zi, z_comer) < 5, f"bicho longe (simulação) indo para a zona não foi visto: {zi}"
         pv = painel.previsao_viva(c, z_comer, ESP, raio=3000)
-        assert pv and pv["id"] == 11 and abs(pv["eta_s"] - 830 / painel.VEL_SIM_M_S) < 60, pv
+        assert pv and pv["id"] == 11 and abs(pv["eta_s"] - 760 / painel.VEL_SIM_M_S) < 60, pv
+        # pulo de centenas de metros (a simulação refaz rastros depois de salvar) não é andar
+        simulacao.atualizar(c, agora=time.time(), trilhas={11: [(zc["x"] + 90000, zc["y"])], **parados})
+        assert not simulacao.andando(simulacao._estado(c)["bichos"][11]), "pulo virou 'andando'"
+        simulacao.atualizar(c, agora=time.time(), trilhas={11: rastro(760), **parados})
+        simulacao._estado(c)["bichos"][11]["mudou"] = time.time() - 5
+        simulacao._estado(c)["bichos"][11].pop("salto", None)
         hb = painel.chegada_bando(c, z_comer, ESP, 15.0, 0)
         assert hb and "indo para a zona" in hb["texto"] and 10 <= hb["min_reais"] <= 15, hb
         # parados (há > 150 s) dentro de zonas de um bando só: vota bando do censo → bando do mapa
@@ -990,6 +1002,13 @@ def t_simulacao(c, mod, painel, **_):
         # a rota da tocaia desvia só do bando: um bicho de outra espécie no caminho não muda nada
         membros, meio = painel._bando_da_tocaia(c, z_comer, ESP)
         assert {m["id"] for m in membros} == {11, 13}, membros
+        # 06/12 20h34 (usuário teleportou para o meio do lago e desmaiou): o teleporte nunca cai na água
+        lago_espera, lago_zona = {"x": -383466.0, "y": 338232.0}, {"x": -396796.0, "y": 327047.0}
+        import rotas
+        terr = rotas.terreno(NIVEL, c.mundo_cm())
+        assert painel._na_agua(terr, lago_espera), "o ponto do teste devia estar no lago"
+        pt, _ = painel.ponto_teleporte_tocaia(c, lago_espera, lago_zona)
+        assert not painel._na_agua(terr, pt), f"teleporte na água: {pt}"
     finally:
         c.__dict__.pop("_sim", None)
         c.__dict__.pop("pop_aqui", None)

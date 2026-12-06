@@ -162,7 +162,15 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     dele (aprendido) ou para o bando do mapa da espécie com o centro mais perto (até 2,5 km, um para um); posição =
     mediana. Ajustes › bandos_memoria. Em 06/12 com o jogo aberto: 144 bandos ao vivo; do zero, 95 bandos
     aprendidos em 2 rodadas de 1 min.
-  - A conferir com o jogo: bicho abatido/morto some da lista? (o app trata 4 min fora como provável morte).
+  - Abate de teste (06/12 20h27, veado 468609): o bicho ABATIDO continua na lista, parado onde caiu (5,7 min depois
+    ainda lá; some quando a reserva recarrega). Já as mortes naturais SOMEM: 5 bichos saíram da lista entre 20h24 e
+    20h29 e os 5 estavam entre as 12 mortes que o censo do save registrou às 20h28. Então "sumiu = provável morte"
+    vale, e o app tira os seus abates da simulação pela lista de abates.
+  - Quando o jogo salva (20h28: dormir/passar o dia), a lista cresce (usados 19.439 → 35.228) e rastros são refeitos:
+    bichos "pulam" centenas de metros de uma leitura para outra. O app trata pulo > 250 m como recomeço (não é andar).
+  - Destino pela simulação é fraco: só o rastro (1 ponto a cada ~70 m). Lince 190083 (20h28): 1 ponto apontando para a
+    zona virou oferta de tocaia; ele vagueou e não foi. Desde então "indo" pela simulação pede 2 pontos novos seguidos
+    para a mesma zona e chegando mais perto (predador: 3).
   - Se o jogo atualizar e parar: refazer pedidos "rastro" (acha e lê) e "ler" no contêiner; conferir capacidade e o
     desenho de 24 bytes.
 

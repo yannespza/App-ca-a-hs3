@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-06c",
+  "titulo": "Tocaia mais segura com a simulação",
+  "itens": [
+   "Corrigido: o teleporte da tocaia podia cair no meio de um lago. Agora o ponto de espera nunca fica na água e o teleporte vai para o seco mais perto.",
+   "Corrigido: bicho longe (pela simulação) virava \"indo para a zona\" com um único ponto do rastro, como o lince que não veio. Agora precisa de 2 pontos seguidos chegando mais perto da mesma zona (predador: 3).",
+   "Depois de o jogo salvar, a simulação refaz os rastros e alguns bichos \"pulavam\" centenas de metros: o app não conta mais isso como andar.",
+   "O bicho que você abateu continua na simulação do jogo, parado onde caiu: o app deixa ele de fora da tocaia e dos bandos.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06b",
   "titulo": "A reserva toda pela simulação do jogo",
   "itens": [
