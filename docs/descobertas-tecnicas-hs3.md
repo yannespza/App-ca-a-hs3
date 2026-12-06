@@ -125,6 +125,20 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   necessidades do bando), sem posição. No fim do bloco há pares (x, y, DateTime) em metros (rastros?).
 - App: camada "Bandos" do mapa (painel.bandos_mapa, /api/bandos, web/bandos.js) usa as zonas que o mod já exporta;
   nada novo roda no jogo.
+- Posição ao vivo do bando longe (sondas sonda_bandos4–9, 06/12 18h38–18h48, com o ok do usuário e save feito):
+  - EcoSimSettings (Default__EcoSimSettings): MaxInEngineCreatures 400, por jogador A 50 / B 25 / C 25,
+    InEngineLarge/MediumIngressDistance 750 m, Small 300 m, LocalIngressDistance 1000 m, TrackHintsDistance 200 m.
+    Só os bichos dentro desses raios viram ator (39 atores, o mais longe a 676 m).
+  - O jogo tem CheatManager mesmo na versão publicada. A extensão EcoSimCheats (/Script/EcoSimDebugger) não vem
+    criada, mas StaticConstructObject(classe, CheatManager) cria (o coletor de lixo apaga logo se não houver
+    referência). LogHerdAnimalInfo("74"/hash do bando) e EnableSnapshotSaving(true) rodam sem erro e NÃO fazem nada:
+    nenhuma linha no HS3.log, versão do snapshot parada em 206, pasta Projects\HS3\Saved\EcoSim\Snapshots não
+    aparece. As funções de depuração do EcoSim estão vazias na versão publicada. Jogo seguiu normal.
+  - Zonas (AnimalZoneBase): GroupID é um número pequeno (74, 83…) e LinkedGroupKeys lista os bandos que dividem a
+    zona ([55, 71, 74]). O grupo dos arquivos zonas_<mapa>.json é o hash do ícone, não esse número.
+  - Conclusão: a posição ao vivo de todos os bandos existe só dentro do EcoSim (C++ sem reflexão). Ler isso exigiria
+    um mod em C++ lendo a memória do jogo (frágil a cada atualização). O que dá pelo Lua: aumentar os raios de
+    ingresso do EcoSimSettings (mais bichos-ator, mais longe; pesa no jogo e esbarra nos limites por jogador).
 
 ## Roupas (como o jogo calcula)
 
