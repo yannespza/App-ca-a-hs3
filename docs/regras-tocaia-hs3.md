@@ -47,6 +47,16 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 - Isso manda em a_caminho (fonte "jogo"); sem leitura (mod antigo) cai no rumo da trilha. Velocidade do bicho: a medida na trilha, senão ~0,6 m/s.
 - O mod lista também o bicho morto (a carcaça continua sendo animal do jogo). O app ignora quem você já abateu (painel._sem_abatidos).
 
+## Simulação dos bichos (06/12, usuário: "quero tudo")
+
+- O app lê na memória do jogo o rastro de cada bicho médio/grande da reserva (memoria.Rastro → simulacao.py; detalhes em descobertas-tecnicas). A cada ~5 s guarda onde cada um está e se está andando (o ponto mais novo mudou há < 2 min).
+- Bicho da simulação que o jogo não está mostrando entra nas mesmas trilhas dos bichos à vista (painel._rastrear_simulacao): comportamento Walking/Idling, nunca em alerta, e a cada ponto novo o trecho para onde o rastro aponta (80 m à frente) vira uma "perna" para _zona_do_trecho. Assim indo_para, a_caminho, previsao_viva, zona_do_alvo e as ofertas valem na reserva toda. Velocidade dele: 1,1 m/s reais (medida).
+- Usado só na tocaia, nas zonas e no manejo (_vivos_tocaia). Voz, cards e avisos de "bicho perto" continuam só com o que o jogo mostra (animais.json).
+- Aprende bandos: bicho parado há ≥ 150 s dentro de zonas de um bando só = 1 voto (mesma regra de aprender_bando_zonas, sem o aviso "à sua volta"). Aviso só de texto, no máximo a cada 10 min: "Aprendi N bandos pela simulação do jogo". A patrulha de bandos saiu (06/12, usuário: "se perder sentido, pode tirar").
+- Troféus: o mapa continua com a última posição do binóculo. O app sabe se está vivo/sumiu e oferece "Tocaia para ele" na zona para onde vai (zona_do_alvo), sem mostrar a posição.
+- Manejo ao vivo: bicho do censo fora da simulação por 4 min (não abatido por você) = "sumiu (provável morte)", com o predador mais perto anotado (dados["sim_mortes"]); predadores a até 250 m de um bando que eles caçam.
+- Ajustes › "Ler a simulação dos bichos" (bandos_memoria) desliga tudo isso.
+
 ## Zona e aba Tocaia
 
 - Quem decide a tocaia é o que o JOGO mostra o bicho fazendo (02/12 22h, usuário: "Peguei uma missão de tocaia na aba tocaia, lá dizia que não esperaria quase nada. Cheguei e ele avisa que não tem nenhum carneiro na zona, que está a mais de 400 m dela. As missões geradas ali nos cards tbm tem que ser nas regras.").
@@ -83,12 +93,12 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 
 ## Rota
 
-- Nunca cruzar nem passar perto de um bicho ou do caminho dele (02/12 22h23, usuário na tocaia da raposa: "O caminho que ele deu passa diretamente pelo animal"; a rota passou a 52 m dela). Com o mesmo peso forte (custo até 150 m; < 80 m → cruza, o cartão avisa e o Earl não oferece a missão):
-  - o caminho de quem o jogo mostra indo para uma zona;
-  - o caminho por onde o próprio plano espera o bando chegar (vem → zona);
-  - cada bicho médio/grande vivo perto, mesmo andando à toa, com o trecho que ele anda agora.
-- Bicho pequeno (coelho, ave) só com desvio leve.
-- Pelas trilhas e contra o vento, desviando de água, rocha, encosta e outros bandos. Os últimos metros seguem o terreno.
+- 06/12 (usuário: "só desviar do bando da tocaia, outros animais, paciência"): a rota desvia SÓ do bando da tocaia, com o peso forte de sempre (custo até 150 m; < 80 m → cruza, o cartão avisa e o Earl não oferece a missão):
+  - cada bicho do bando (à vista ou pela simulação do jogo), com o caminho dele até a zona (painel._bando_da_tocaia: bando aprendido; sem ele, os da espécie a até 1 km da zona);
+  - o caminho por onde o próprio plano espera o bando chegar (vem → zona; com o bando acompanhado, vem = onde o bando está agora);
+  - trajetos de outros bichos indo para zonas e zonas de outros bandos não entram mais no desvio da rota.
+- (02/12 22h23, regra antiga, substituída em 06/12: desviava de qualquer bicho vivo e do caminho dele.)
+- Pelas trilhas e contra o vento, desviando de água, rocha e encosta. Os últimos metros seguem o terreno.
 - A trajetória do bando não aparece para o caçador.
 - Marcas da rota no mapa do jogo: contadas do ponto de espera para trás, paradas enquanto ele anda; longe (> 400 m) regravadas a cada 45 s.
 
@@ -97,6 +107,7 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 - CORRENDO até ~200 m do ponto, agachado só no fim (corrida medida nos passos dele; padrão 4,5 m/s; medida 5,2 m/s).
 - Chegar ao ponto e não esperar mais que ~10 min reais.
 - 05/12 (usuário: "fica mais real e menos artificial"): o horário das zonas vem do jogo. O mod lê do EcoSim os horários de comer e dormir de cada espécie (Scripts\horarios.lua → horarios_<mapa>.json; cópia na pasta da carreira). Zona de comer = horário de comer; de dormir = horário de dormir; de beber/andar = horas da tabela padrão em que a espécie está acordada (noturno: todas as horas acordadas). O que o app aprendeu olhando a zona e o binóculo continua mandando; a tabela padrão só vale sem o horário do jogo. Ex.: veado-de-cauda-branca no Colorado come 4h23–9h41 e 14h17–19h35 (a tabela padrão só tinha 17h–19h à tarde).
+- 06/12 (usuário: "trace o plano com tempo exato de chegada minha e do bando"): o plano traz `horarios`: a hora (relógio do jogo) e os minutos reais em que VOCÊ chega ao ponto (a pé ou com a viagem rápida, o que for mais rápido) e em que o BANDO chega à zona (painel.chegada_bando: indo para ela = distância ÷ velocidade, 1,1 m/s na simulação; já na zona = agora; parado longe = sai quando a zona abre e anda até lá), e a folga em minutos. O botão de viagem rápida continua.
 - "Hora de sair": uma vez por plano, no app do PC, só texto; não aparece com você já no círculo.
 - Viagem rápida até o ponto mais perto (agente, acampamento, torre, barraca; fora de zonas e sem levar o cheiro). Marcas da tocaia não são pontos de viagem rápida.
 - De carro perto da zona espanta os bichos. Ideia pendente: sugerir onde largar o carro.
@@ -110,6 +121,7 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 ## Missões de tocaia do Earl
 
 - Ofertas só em texto. Só com o bicho INDO para uma zona (lido do jogo), a 150–900 m dela.
+- 06/12: com a simulação do jogo (memória), o candidato pode estar a até 2,5 km de você (à vista: 750 m). Dos candidatos, valem os 4 melhores ENTRE os que estão indo para uma zona. O plano continua exigindo você chegar antes dele.
 - A oferta segue o bicho (03/12, usuário: "os contratos de tocaia deveriam ser gerados após o animal ser detectado indo pra uma zona… se ele sair da zona e o contrato não foi pego, ele sai da lista e entra outro, ou a próxima zona que ele vai"): TocaiaEarl._toc_seguir_oferta confere cada oferta a cada 15 s. Mudou de zona → a oferta vai para a zona nova (texto "A oferta de tocaia mudou"); parou de ir por > 1 min, se assustou, sumiu da leitura por > 90 s ou foi abatido → status retirada (não aparece, não conta como abandono) e entra outra. Até 3 ofertas ao mesmo tempo (bichos diferentes); nova no mínimo 60 s depois da anterior; bicho retirado/recusado não volta por 5 min.
 - Tempo certo: só oferece se você chega ≥ 2 min antes dele (ele: distância até a zona ÷ velocidade medida na trilha, senão 0,6 m/s; você: minutos a pé do plano, ou viagem rápida + a pé).
 - Prazo: 45 min reais depois de aceitar (prazo_min); desistir não tem multa nem perde reputação (03/12). A missão urgente do veterano mantém o prazo em dias e também não tem multa ao desistir.

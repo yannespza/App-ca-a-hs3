@@ -945,6 +945,7 @@ def medir_meu_passo(c):
         a = 0.2 if vc["n"] > 5 else 0.5
         vc["v"] = round(vc["v"] * (1 - a) + v * a, 2)
 HORA_JOGO_S = 900         # 1 hora do jogo = 15 min reais
+VEL_SIM_M_S = 1.1         # 06/12: bicho andando na simulação do jogo (medido em 221 bichos)
 
 
 def _vento_para(c):
@@ -1175,9 +1176,18 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     rel = c.relevo_obj() if hasattr(c, "relevo_obj") else None
     pedir_vis = []
     trajetos = trajetos_bichos(c, pos)          # 02/12: caminhos dos bichos até as zonas (não cruzar)
+    bandos_z = {}
 
-    def perto_trajeto(pt):
-        return min((_dist_segmento(pt, b, zz) for b, zz, _ in trajetos), default=1e9)
+    def bando_de(zz):
+        k_ = (round(zz["x"]), round(zz["y"]))
+        if k_ not in bandos_z:
+            bandos_z[k_] = _bando_da_tocaia(c, zz, tag)
+        return bandos_z[k_]
+
+    def perto_trajeto(pt, zz):
+        # 06/12 (usuário: "só desviar do bando da tocaia"): só os caminhos dos bichos do bando desta zona
+        ids = {str(a.get("id")) for a in bando_de(zz)[0]}
+        return min((_dist_segmento(pt, b, z2) for b, z2, i in trajetos if str(i) in ids), default=1e9)
 
     def ponto_de_espera(z, falta):
         vem = _de_onde_vem(c, z, tag, todas, (h + falta) % 24)
@@ -1215,7 +1225,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                 elif do < 200:
                     penal += 6 * (1 - (do - 120) / 80)
             penal += sum(2 for a in aguas if _dist(a, p) < 40 and a is not z)
-            dt = perto_trajeto(p)
+            dt = perto_trajeto(p, z)
             if dt < 100:                      # 02/12: esperar em cima do caminho de um bicho espanta ele
                 penal += 40 * (1 - dt / 100) + 10
             if terr and terr.agua[terr.cel(p["x"], p["y"])] > 127:
@@ -1285,8 +1295,6 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         dz = _dist(pt, z)
         if dz < 200:                      # passar pela zona espanta o bando: contorna
             v += 25 * (1 - dz / 200) + 4
-        if any(_dist(o, pt) < 110 for o in outras_perto):
-            v += 6
         if vem and _dist_segmento(pt, vem, z) < 90:     # não cruzar o caminho do bando até a zona
             v += 8
         for b in bichos:                    # animais vivos perto do caminho (o lince da manhã): passa longe
@@ -1315,31 +1323,17 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
         if rel is not None:
             v += rotas.custo_declive(rel.declive(x, y))
         return v
-    meio = {"x": (pos["x"] + espera["x"]) / 2, "y": (pos["y"] + espera["y"]) / 2}
-    raio_busca = _dist(pos, espera) / 2 + 300
-    outras_perto = [o for o in todas if _dist(o, z) > 5 and _dist(o, meio) <= raio_busca]   # toda zona que não é a do alvo
-    try:      # animais vivos que o jogo mostra agora (até ~750 m de você)
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-        vivos = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _dist(a, meio) <= raio_busca]
-    except Exception:
-        vivos = []
-    # 02/12 22h23 (usuário, tocaia da raposa: "o caminho que ele deu passa diretamente pelo animal"): a rota só
-    # desviava com força do caminho de quem o jogo mostra INDO para uma zona. A raposa andava à toa a 155 m da zona,
-    # entre você e o ponto: o desvio era fraco (até +12) e o relevo ganhou; a rota passou a 52 m dela e cortou o
-    # caminho dela até a zona, sem aviso. Agora contam com o mesmo peso: o caminho de onde o próprio plano espera o
-    # bando chegar (vem → zona) e cada bicho médio/grande vivo (com o trecho que ele anda agora). Bicho pequeno
-    # (coelho, ave: o mod não manda "comp") fica com o desvio leve.
-    bichos = [{"x": a["x"], "y": a["y"]} for a in vivos if "comp" not in a]
-    caminhos = list(trajetos)
+    # 06/12 (usuário: "só desviar do bando da tocaia; outros animais, paciência"): a rota desvia só do bando da
+    # tocaia (cada bicho dele, onde está agora, com o caminho até a zona) e do caminho de onde o plano espera o
+    # bando chegar (vem → zona). Outros bichos e zonas de outros bandos não entram mais no desvio. Com a simulação,
+    # o bando é acompanhado mesmo longe de você.
+    membros, bando_c = bando_de(z)
+    bichos = []
+    caminhos = []
     if vem:
         caminhos.append(({"x": vem["x"], "y": vem["y"]}, z, None))
-    for a in vivos:
-        if "comp" not in a:
-            continue
-        dest = {"x": a["dx"], "y": a["dy"]} if isinstance(a.get("dx"), (int, float)) and isinstance(a.get("dy"), (int, float)) else None
-        if dest is None or _dist(dest, a) > 200:
-            dest = {"x": a["x"], "y": a["y"]}
-        caminhos.append(({"x": a["x"], "y": a["y"]}, dest, a.get("id")))
+    for a in membros[:16]:
+        caminhos.append(({"x": a["x"], "y": a["y"]}, z, a.get("id")))
 
     def perto_caminho(pt):
         return min((_dist_segmento(pt, b, zz) for b, zz, _ in caminhos), default=1e9)
@@ -1415,6 +1409,20 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
                   "ja": ja_v, "poupa_min": max(0, round((viagem_h - vr["viagem_h"]) * HORA_JOGO_S / 60))}
     except Exception as e_:
         print("viagem rápida da tocaia:", e_)
+    # 06/12 (usuário): o plano diz a hora exata em que você chega ao ponto e em que o bando chega à zona
+    horarios = None
+    try:
+        voce_s = segundos_a_pe(c, metros)
+        via = "a pé"
+        if rv and rv.get("min_reais") is not None and rv["min_reais"] * 60 < voce_s:
+            voce_s, via = rv["min_reais"] * 60, f"com a viagem rápida até {rv['nome']}"
+        hb = chegada_bando(c, z, tag, h, falta)
+        horarios = {"voce": {"min_reais": round(voce_s / 60), "hora": _hora_txt((h + voce_s / HORA_JOGO_S) % 24), "via": via},
+                    "bando": ({**hb, "hora": _hora_txt(hb["hora_h"])} if hb else None)}
+        if hb:
+            horarios["folga_min"] = hb["min_reais"] - round(voce_s / 60)
+    except Exception as e_:
+        print("horários da tocaia:", e_)
     rumo_espera = _rumo_bussola(espera, z)
     ate_aprox = round(metros - _dist(aprox, espera))
     passos = [
@@ -1480,7 +1488,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
             "vel_correr": vel_correr(c),
             "metros": round(metros), "viagem_min_reais": round(segundos_a_pe(c, metros) / 60),
             "hora": h, "chegada": _hora_txt(chegada), "sair": "agora" if ja else _hora_txt(sair), "ja": ja,
-            "sair_h": round(sair, 2), "viagem_rapida": rv, "medindo": medindo,
+            "sair_h": round(sair, 2), "viagem_rapida": rv, "medindo": medindo, "horarios": horarios,
             "sair_usar": rv["sair"] if rv else ("agora" if ja else _hora_txt(sair)),
             "vento_para": vp, "vento_rumo": _rumo_nome((vp + 90) % 360), "alcance": alcance,
             "previsao": _texto_previsao(c, z, tag, ja, falta, viagem_h),
@@ -1536,8 +1544,144 @@ def rastrear_animais(c):
                     uv[str(a["id"])] = [round(a["x"]), round(a["y"]), dia]
     except Exception:
         pass
+    # 06/12: os bichos longe (fora dos ~800 m), pela simulação lida na memória do jogo
+    try:
+        _rastrear_simulacao(c, tr, agora, {str(a.get("id")) for a in vivos})
+    except Exception as e_:
+        print("trilhas da simulação:", e_)
     for k in [k for k, v in tr.items() if agora - v.get("visto", 0) > 120]:
         tr.pop(k, None)
+
+
+TRILHA_SIM_S = 300       # a simulação deixa um ponto a cada ~60 s: a velocidade sai de uma janela maior
+
+
+def _rastrear_simulacao(c, tr, agora, vistos):
+    """06/12 (usuário: "quero tudo"): cada bicho da simulação que o jogo não está mostrando entra nas mesmas trilhas
+    dos bichos à vista, com o comportamento "Walking"/"Idling" (andando = o ponto mais novo mudou há < 2 min) e, a
+    cada ponto novo, o trecho para onde o rastro aponta (80 m à frente) → a zona do bando para onde ele vai
+    (_zona_do_trecho). Assim indo_para, a_caminho, previsao_viva e as ofertas de tocaia valem na reserva toda."""
+    import simulacao
+    bs = simulacao.bichos(c)
+    if not bs:
+        return
+    animais = (c.pop_aqui() or {}).get("animais") or {}
+    for id_, b in bs.items():
+        k = str(id_)
+        info = animais.get(id_)
+        if k in vistos or not info:
+            continue
+        lst = tr.setdefault(k, {"especie": info.get("especie"), "pts": [], "desde": agora})
+        lst["visto"], lst["fonte"] = agora, "simulacao"
+        if not lst["pts"] or (lst["pts"][-1][1], lst["pts"][-1][2]) != (b["x"], b["y"]) or agora - lst["pts"][-1][0] > 15:
+            lst["pts"].append((agora, b["x"], b["y"]))
+        lst["pts"] = [q for q in lst["pts"] if agora - q[0] <= TRILHA_SIM_S]
+        anda = simulacao.andando(b, agora)
+        lst["comp"], lst["alerta"] = ("Walking" if anda else "Idling"), False
+        lst["bando"] = _chave_bando(info) if info.get("bando") is not None else None
+        if not anda:
+            lst.pop("pernas", None)
+            continue
+        if b.get("mudou") == lst.get("_mudou"):
+            continue
+        lst["_mudou"] = b.get("mudou")
+        r = simulacao.rumo(b)
+        if not r:
+            continue
+        n = math.hypot(r[0], r[1])
+        a = {"id": id_, "especie": info.get("especie"), "x": b["x"], "y": b["y"],
+             "dx": b["x"] + r[0] / n * 8000, "dy": b["y"] + r[1] / n * 8000}
+        z, unica, do_bando = _zona_do_trecho(c, a, detalhe=True)
+        if z is None:
+            continue
+        pernas = lst.setdefault("pernas", [])
+        chave = (round(z["x"]), round(z["y"]))
+        if not pernas or pernas[-1][1] != chave or agora - pernas[-1][0] > 20:
+            pernas.append((agora, chave, _dist({"x": a["dx"], "y": a["dy"]}, z), bool(unica and do_bando)))
+        lst["pernas"] = [q for q in pernas if agora - q[0] <= 240][-6:]
+
+
+def _vivos_tocaia(c):
+    """animais.json (o que o jogo mostra perto) + os bichos da simulação longe, com a espécie do censo. Só para a
+    tocaia e as zonas (nunca para voz, cards ou avisos de bicho perto)."""
+    try:
+        base = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        base = []
+    try:
+        import simulacao
+        bs = simulacao.bichos(c)
+    except Exception:
+        bs = {}
+    chave = (id(base), len(base), simulacao._estado(c)["ts"] if bs else None)
+    cache = c.__dict__.get("_vivos_tocaia")
+    if cache and cache[0] == chave:
+        return cache[1]
+    vivos = list(base)
+    try:
+        animais = ((c.pop_aqui() or {}).get("animais") or {}) if bs else {}
+        ids = {str(a.get("id")) for a in vivos}
+        for id_, b in bs.items():
+            info = animais.get(id_)
+            if info and str(id_) not in ids:
+                vivos.append({"id": id_, "especie": info.get("especie"), "sexo": info.get("sexo"), "x": b["x"], "y": b["y"],
+                              "fonte": "simulacao"})
+    except Exception as e_:
+        print("bichos da simulação:", e_)
+    c.__dict__["_vivos_tocaia"] = (chave, vivos, base)     # guarda base: o id dela não pode ser reaproveitado
+    return vivos
+
+
+def _bando_da_tocaia(c, z, tag):
+    """06/12: os bichos do bando da zona da tocaia, onde estão agora ([{"id","x","y","fonte"}]) e o meio deles
+    ({"x","y","n","fonte"} ou None). Bando aprendido: os bichos dele (à vista e pela simulação). Sem o bando
+    aprendido: os da espécie a até 1 km da zona."""
+    g = z.get("bando_jogo")
+    g = str(g) if g is not None else None
+    vivos = _vivos_tocaia(c)
+    membros = []
+    ids_sim = set()
+    if g is not None:
+        try:
+            import simulacao
+            v = simulacao.bandos_vivos(c).get(g)
+            if v and not v.get("estimado"):
+                ids_sim = {str(i) for i in v["ids"]}
+        except Exception:
+            pass
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), tag):
+            continue
+        k = str(a.get("id"))
+        if k in ids_sim or (g is not None and bando_do_mapa(c, a.get("id")) == g):
+            membros.append({"id": a.get("id"), "x": a["x"], "y": a["y"], "fonte": a.get("fonte") or "jogo"})
+    if not membros:
+        membros = [{"id": a.get("id"), "x": a["x"], "y": a["y"], "fonte": a.get("fonte") or "jogo"} for a in vivos
+                   if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag) and _dist(a, z) <= 1000]
+    if not membros:
+        return [], None
+    return membros, {"x": _mediana([a["x"] for a in membros]), "y": _mediana([a["y"] for a in membros]), "n": len(membros),
+                     "fonte": "simulacao" if all(a["fonte"] == "simulacao" for a in membros) else "jogo"}
+
+
+def chegada_bando(c, z, tag, h, falta):
+    """06/12 (usuário: "tempo exato de chegada minha e do bando"): quando o bando chega à zona.
+    {"min_reais","hora_h","texto","dist"} ou None. Indo para a zona (jogo/simulação): distância ÷ velocidade.
+    Já na zona: agora. Parado longe: sai quando a zona abre (horário) e anda até lá a ~1,1 m/s."""
+    membros, meio = _bando_da_tocaia(c, z, tag)
+    vivo = previsao_viva(c, z, tag, raio=3000)
+    if vivo:
+        s_ = vivo["eta_s"]
+        return {"min_reais": round(s_ / 60), "hora_h": round((h + s_ / HORA_JOGO_S) % 24, 2), "dist": vivo["dist"],
+                "texto": "já está na zona" if s_ < 30 else f"indo para a zona agora, a {vivo['dist']} m"}
+    if meio is None:
+        return None
+    d = _dist(meio, z)
+    if d < 120:
+        return {"min_reais": 0, "hora_h": round(h % 24, 2), "dist": round(d), "texto": "já está na zona"}
+    s_ = (falta or 0) * HORA_JOGO_S + d / VEL_SIM_M_S
+    return {"min_reais": round(s_ / 60), "hora_h": round((h + s_ / HORA_JOGO_S) % 24, 2), "dist": round(d),
+            "texto": f"parado a {round(d)} m; pelo horário sai para a zona perto das {_hora_txt((h + (falta or 0)) % 24)}"}
 
 
 # ------------------------------------------------------------------ 03/12: o bando de cada animal (zonas dele)
@@ -1560,7 +1704,7 @@ def _bando_censo(c, id_):
         return None
 
 
-def aprender_bando_zonas(c, vivos):
+def aprender_bando_zonas(c, vivos, avisar=True):
     """03/12 (sondas no jogo): cada bando tem 7 zonas fixas no mapa (comida, bebida, descanso), e o bicho só anda
     entre as zonas DO BANDO DELE. O jogo não diz o bando de um bicho ao vivo, mas o censo do save diz o bando (índice)
     e as zonas trazem o bando do mapa (`bando_jogo`). Quando o bicho está parado e calmo dentro de uma zona da
@@ -1602,6 +1746,8 @@ def aprender_bando_zonas(c, vivos):
         votos = tabela.setdefault(str(b), {})
         votos[g] = votos.get(g, 0) + 1
         c.salvar_pendente = True
+    if not avisar:
+        return
     try:
         avisar_bandos_da_area(c, [a for a in vivos if a.get("id") is not None])
     except Exception as e_:
@@ -1712,18 +1858,6 @@ def _g_aprendido(votos):
     return str(g) if n >= BANDO_VOTOS_MIN and n >= 0.7 * sum(votos.values()) else None
 
 
-def _posicoes_reserva(c):
-    """06/12: {id: (x_cm, y_cm)} de TODOS os bichos da simulação, lidos da memória do jogo (memoria.Rastro; só
-    leitura, só Windows). None sem jogo, enquanto procura (até ~1 min na 1ª vez) ou com Ajustes › desligado."""
-    if c.cfg.get("bandos_memoria", True) is False:
-        return None
-    try:
-        import memoria
-        return memoria.posicoes_reserva()
-    except Exception:
-        return None
-
-
 def _estado_memoria(c):
     if c.cfg.get("bandos_memoria", True) is False:
         return "desligado"
@@ -1738,6 +1872,48 @@ def _mediana(v):
     v = sorted(v)
     n = len(v)
     return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _zonas_ro(c):
+    """Zonas só para ler (sem cópia) quando o app oferece; senão c.zonas()."""
+    f = getattr(c, "zonas_ro", None)
+    return f() if callable(f) else c.zonas()
+
+
+def _zona_por_ponto(c, chave, especie=None):
+    """A zona com o centro em `chave` (x, y arredondados), com índice guardado (06/12: indo_para é chamada
+    milhares de vezes com a simulação)."""
+    zs = _zonas_ro(c)
+    idx = c.__dict__.get("_zonas_idx")
+    if not idx or idx[0] is not zs:
+        m = {}
+        for z in zs:
+            if isinstance(z.get("x"), (int, float)):
+                m.setdefault((round(z["x"]), round(z["y"])), []).append(z)
+        idx = (zs, m)
+        c.__dict__["_zonas_idx"] = idx
+    return next((z for z in idx[1].get(chave, ()) if especie is None or _mesma(z.get("especie"), especie)), None)
+
+
+def centros_bandos(c):
+    """{bando do mapa (str): {"x","y","especie","nome","grupo","zonas": [zonas]}}: centro das zonas de cada bando."""
+    zs = c.zonas() or []
+    chave = (c.nivel(), len(zs), zs[0].get("hash") if zs else None, zs[-1].get("hash") if zs else None)
+    cache = c.__dict__.get("_centros_bandos")
+    if cache and cache[0] == chave:
+        return cache[1]
+    out = {}
+    for z in zs:
+        g = z.get("bando_jogo")
+        if g is None or not isinstance(z.get("x"), (int, float)):
+            continue
+        b = out.setdefault(str(g), {"especie": z.get("especie"), "nome": z.get("especie_nome"), "grupo": z.get("grupo"), "zonas": []})
+        b["zonas"].append(z)
+    for b in out.values():
+        b["x"] = sum(z["x"] for z in b["zonas"]) / len(b["zonas"])
+        b["y"] = sum(z["y"] for z in b["zonas"]) / len(b["zonas"])
+    c.__dict__["_centros_bandos"] = (chave, out)
+    return out
 
 
 def bandos_mapa(c):
@@ -1803,46 +1979,16 @@ def bandos_mapa(c):
         ao_vivo.setdefault(str(g), []).append(a)
     for b in bandos.values():
         b["_cx"], b["_cy"] = sum(b.pop("_xs")) / b["zonas"], sum(b.pop("_ys")) / b["zonas"]
-    # 06/12 (pedidos t1–t3): a reserva toda ao vivo pela memória do jogo. Cada bicho do censo vai para o bando dele
-    # (aprendido); bando do censo ainda não aprendido vai para o bando do mapa da mesma espécie com o centro mais
-    # perto (até 2,5 km), um para um. Posição do bando = mediana dos bichos (um desgarrado não puxa o ícone).
+    # 06/12 (pedidos t1–t3): a reserva toda ao vivo pela simulação lida na memória do jogo (simulacao.bandos_vivos)
     longe = {}
-    eco = _posicoes_reserva(c) if pop else None
-    if eco:
-        mortos = {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])}
-        grupos = {}
-        for id_, (x, y) in eco.items():
-            info = (pop.get("animais") or {}).get(id_)
-            if not info or info.get("bando") is None or str(id_) in mortos:
-                continue
-            gr = grupos.setdefault(_chave_bando(info), {"esp": info.get("especie"), "xs": [], "ys": []})
-            gr["xs"].append(x)
-            gr["ys"].append(y)
-        usados, pend = set(), []
-        por_str = {str(k): b for k, b in bandos.items()}
-        for chave, gr in grupos.items():
-            mx, my = _mediana(gr["xs"]), _mediana(gr["ys"])
-            g = _g_aprendido(tabela.get(chave))
-            if g is not None and g in por_str and g not in usados:
-                longe[g] = (mx, my, len(gr["xs"]), False)
-                usados.add(g)
-            else:
-                pend.append((chave, gr["esp"], mx, my, len(gr["xs"])))
-        pares = []
-        for chave, esp_, mx, my, n in pend:
-            for k, b in por_str.items():
-                if k in usados or not _mesma(b["especie"], esp_):
-                    continue
-                d = math.hypot(mx - b["_cx"], my - b["_cy"]) / 100
-                if d <= ECO_BANDO_M:
-                    pares.append((d, chave, k, mx, my, n))
-        feitos = set()
-        for d, chave, k, mx, my, n in sorted(pares, key=lambda t: t[0]):
-            if chave in feitos or k in usados:
-                continue
-            feitos.add(chave)
-            usados.add(k)
-            longe[k] = (mx, my, n, True)
+    if pop:
+        try:
+            import simulacao
+            centros = {str(k): {"x": b["_cx"], "y": b["_cy"], "especie": b["especie"]} for k, b in bandos.items()}
+            for g, v in simulacao.bandos_vivos(c, pop, centros).items():
+                longe[g] = (v["x"], v["y"], v["n"], v["estimado"])
+        except Exception as e_:
+            print("bandos ao vivo:", e_)
     eu = (c.estado or {}).get("pos")
     saida = []
     for g, b in bandos.items():
@@ -1895,7 +2041,7 @@ def bando_do_mapa(c, id_):
 def zonas_candidatas(c, a):
     """As zonas para onde o bicho pode ir: as do bando dele (quando o app já sabe), senão as da espécie a até 1 km."""
     g = bando_do_mapa(c, a.get("id"))
-    zs = [z for z in c.zonas() if _mesma(z.get("especie"), a.get("especie"))]
+    zs = [z for z in _zonas_ro(c) if _mesma(z.get("especie"), a.get("especie"))]
     if g is not None:
         dele = [z for z in zs if str(z.get("bando_jogo")) == g and _dist(a, z) <= 2500]
         if dele:
@@ -1964,8 +2110,8 @@ def indo_para(c, id_, especie=None):
                 break
     if alvo is None:
         return None
-    return next((z for z in c.zonas() if (round(z["x"]), round(z["y"])) == alvo
-                 and (especie is None or _mesma(z.get("especie"), especie))), None)
+    z = _zona_por_ponto(c, alvo, especie)
+    return dict(z) if z is not None else None
 
 
 def trajetos_bichos(c, perto, raio_m=1500):
@@ -2004,10 +2150,7 @@ def zona_do_alvo(c, alvo_id, tag):
     """02/12 (usuário: "o app devia ter previsto isso antes de marcar a tocaia aqui"): a zona certa para a tocaia de
     UM animal = para onde o jogo mostra ele indo; se está parado dentro de uma zona dele, essa. Senão None: ainda
     não dá para prever (não marca tocaia em zona qualquer). Devolve (zona, "indo"|"na zona") ou (None, motivo)."""
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        vivos = []
+    vivos = _vivos_tocaia(c)          # 06/12: com a simulação, o alvo é acompanhado na reserva toda
     a = next((x for x in vivos if str(x.get("id")) == str(alvo_id) and isinstance(x.get("x"), (int, float))), None)
     if a is None:
         return None, "fora da leitura do jogo"
@@ -2043,14 +2186,8 @@ def _movimento(c, id_, alvo):
 def previsao_viva(c, z, tag, raio=900):
     """Animal da espécie que o jogo mostra indo para a zona: o mais perto que se aproxima. Devolve
     {"id","dist","vel","eta_s","eta_h"} (eta em segundos reais e em horas do jogo) ou None."""
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        return None
     melhor = None
-    for a in vivos:
-        if not isinstance(a.get("x"), (int, float)) or not _mesma(a.get("especie"), tag):
-            continue
+    for a in _vivos_da(c, tag):          # 06/12: com a simulação, a reserva toda
         d = _dist(a, z)
         if d > raio:
             continue
@@ -2063,6 +2200,8 @@ def previsao_viva(c, z, tag, raio=900):
                 continue
         if d < 40:
             eta = 0.0
+        elif a.get("fonte") == "simulacao" and d >= 40 and tem_leitura_destino(c, a.get("id")):
+            eta = d / VEL_SIM_M_S                  # 06/12: indo para ESTA zona pela simulação (conferido acima)
         elif mv and mv[1] > 0.15:
             eta = d / max(mv[1], 0.3)
         else:
@@ -2088,6 +2227,8 @@ def a_caminho(c, z, tag, min_m=200, max_m=900):
                 continue
             mv = _movimento(c, a.get("id"), z)
             vel = mv[1] if mv and mv[1] >= 0.3 else 0.6      # o bando come andando e para: ~0,6 m/s de média
+            if a.get("fonte") == "simulacao":
+                vel = VEL_SIM_M_S                            # 06/12: medido na simulação (bicho longe andando)
             eta = d / vel
             if melhor is None or eta < melhor["eta_s"]:
                 melhor = {"id": a.get("id"), "dist": round(d), "vel": round(vel, 2), "eta_s": eta, "eta_h": eta / HORA_JOGO_S,
@@ -2112,7 +2253,7 @@ def a_caminho(c, z, tag, min_m=200, max_m=900):
             minha = mira(z)
             if any(_dist(q, z) > 50 and min_m <= _dist(a, q) <= max_m and
                    (mira(q) > minha + 0.02 or (abs(mira(q) - minha) <= 0.02 and _dist(a, q) < d))
-                   for q in c.zonas() if _mesma(q.get("especie"), tag)):
+                   for q in _zonas_ro(c) if _mesma(q.get("especie"), tag)):
                 continue
         eta = d / max(mv[1], 0.3)
         if melhor is None or eta < melhor["eta_s"]:
@@ -2256,11 +2397,15 @@ LEITURA_M = 750          # o jogo só mostra animais até ~750 m de você
 
 
 def _vivos_da(c, tag):
-    try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
-    except Exception:
-        return []
-    return [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
+    vivos = _vivos_tocaia(c)          # 06/12: com a simulação, a reserva toda (lista por espécie guardada)
+    cache = c.__dict__.get("_vivos_da")
+    if not cache or cache[0] is not vivos:
+        cache = (vivos, {})
+        c.__dict__["_vivos_da"] = cache
+    r = cache[1].get(tag)
+    if r is None:
+        r = cache[1][tag] = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
+    return r
 
 
 def na_zona(c, tag, z, raio=120, vivos=None):
@@ -2535,6 +2680,15 @@ def _de_onde_vem(c, z, tag, todas, hora_chegada):
     """02/12: de onde o bando chega à zona alvo. 1º) animais da espécie que o jogo mostra perto (até 900 m da zona):
     o meio deles; 2º) a zona do mesmo bando (mesmo grupo do jogo) onde ele costuma estar logo antes da hora de
     chegada (horários vistos por você ou o padrão do tipo de zona); empate: a mais perto. None se não der."""
+    # 06/12: com o bando acompanhado (à vista ou pela simulação), de onde ele vem = onde ele está agora
+    try:
+        membros, meio = _bando_da_tocaia(c, z, tag)
+    except Exception:
+        meio = None
+    if meio and 60 < _dist(meio, z) < 3000 and z.get("bando_jogo") is not None:
+        fonte_t = "pela simulação do jogo" if meio["fonte"] == "simulacao" else "à vista"
+        return {"x": meio["x"], "y": meio["y"], "fonte": "animais",
+                "texto": f"o bando ({meio['n']} {'animal' if meio['n'] == 1 else 'animais'}) está a {round(_dist(meio, z))} m da zona agora, {fonte_t}"}
     try:
         vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
     except Exception:

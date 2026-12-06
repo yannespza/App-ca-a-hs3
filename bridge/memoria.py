@@ -164,9 +164,10 @@ class Leitor:
 # Achado com o jogo aberto (pedidos t1–t3 de 06/12, Colorado): a simulação dos bichos (EcoSim) guarda o caminho que
 # cada bicho da reserva vai andar, MESMO os longe de você (o jogo só cria o bicho de verdade a até ~800 m), numa
 # lista de pontos de 24 bytes:  x (f32, m), y (f32, m), ordem (i32), id do bicho (i32 = CreatureId do censo; -1 =
-# ponto livre), ligação (i32), 0.  Pontos já passados ficam livres (-1); pontos novos entram à frente. O ponto de
-# MENOR ordem de cada bicho é o próximo do caminho = onde ele está agora (conferido: 0 m do lince à vista; 20–80 m
-# nos veados; em 66 s, 187 de 630 bichos andaram, em 7 min a metade andou ~100 m).
+# ponto livre), célula (i32), 0.  É o RASTRO de cada bicho (por onde ele passou), numa roda de 50 posições: o ponto
+# novo entra com a ordem logo ABAIXO do mais novo (mod 50) e os mais velhos saem. O mais novo é o começo da sequência
+# circular (a ordem anterior a ele não existe) = onde o bicho está agora (conferido: 0 m do lince à vista; 18–81 m nos
+# veados; andando, a simulação anda ~1,1 m/s reais e deixa um ponto a cada ~70 m).
 # A lista fica num contêiner do EcoSim com este desenho (endereço X muda a cada vez que o jogo abre):
 #   X-0x30: ponteiro da lista   X-0x10: capacidade (500000)   X: capacidade (500000), usados (u32)   X+8: ponteiro
 # O app procura esse desenho UMA vez por sessão do jogo (varredura só de leitura, em segundo plano) e depois só lê a
@@ -226,8 +227,17 @@ def achar_rastro(lt, parar=None):
     return melhor[0] if melhor else None
 
 
+def ordenar_rastro(pts):
+    """[(ordem, x, y)] de um bicho -> [(x, y)] do mais novo para o mais velho (roda de 50: o mais novo é o começo
+    da sequência circular)."""
+    ords = {o for o, _x, _y in pts}
+    ini = next((o for o in sorted(ords) if (o - 1) % 50 not in ords), min(ords))
+    return [(x, y) for o, x, y in sorted(pts, key=lambda p: (p[0] - ini) % 50)]
+
+
 def ler_rastro(lt, x):
-    """Lê o contêiner em X e devolve {id: (x_cm, y_cm)} (próximo ponto de cada bicho) ou None se X não vale mais."""
+    """Lê o contêiner em X e devolve {id: [(x_cm, y_cm), ...]} (rastro de cada bicho, do mais novo para o mais velho)
+    ou None se X não vale mais."""
     cab = lt.ler(x - 0x30, 0x40)
     if not cab or len(cab) < 0x40:
         return None
@@ -244,18 +254,17 @@ def ler_rastro(lt, x):
     d = b"".join(partes)
     if _registros_ok(d) < 0.95:
         return None
-    melhor = {}
+    por = {}
     for px, py, ordem, i, _l, _z in REG.iter_unpack(d[:len(d) // 24 * 24]):
         if i > 0:
-            m = melhor.get(i)
-            if m is None or ordem < m[2]:
-                melhor[i] = (px * 100.0, py * 100.0, ordem)
-    return {i: (v[0], v[1]) for i, v in melhor.items()}
+            por.setdefault(i, []).append((ordem % 50, px * 100.0, py * 100.0))
+    return {i: ordenar_rastro(v) for i, v in por.items()}
 
 
 class Rastro:
-    """Posição de todos os bichos da reserva. posicoes() devolve {id: (x_cm, y_cm)} ou None (jogo fechado, ainda
-    procurando, ou não achou). Só lê; a busca roda numa linha à parte e no máximo 1 vez por minuto."""
+    """Rastro de todos os bichos da reserva. trilhas() devolve {id: [(x_cm, y_cm), ...]} (mais novo primeiro) ou None
+    (jogo fechado, ainda procurando, ou não achou). Só lê; a busca roda numa linha à parte e no máximo 1 vez por
+    minuto."""
 
     def __init__(self):
         self.trava = threading.Lock()
@@ -287,7 +296,7 @@ class Rastro:
         finally:
             self.buscando = False
 
-    def posicoes(self, validade=4.0):
+    def trilhas(self, validade=4.0):
         if sys.platform != "win32":
             return None
         with self.trava:
@@ -314,13 +323,19 @@ class Rastro:
 RASTRO = Rastro()
 
 
-def posicoes_reserva():
-    """{id do bicho: (x_cm, y_cm)} de todos os bichos da simulação, ou None."""
+def trilhas_reserva():
+    """{id do bicho: [(x_cm, y_cm), ...]} (mais novo primeiro) de todos os bichos da simulação, ou None."""
     try:
-        return RASTRO.posicoes()
+        return RASTRO.trilhas()
     except Exception as e:
         RASTRO.estado = f"erro: {e}"
         return None
+
+
+def posicoes_reserva():
+    """{id do bicho: (x_cm, y_cm)} (onde cada bicho está agora), ou None."""
+    t = trilhas_reserva()
+    return {i: v[0] for i, v in t.items() if v} if t else None
 
 
 def _valor(tipo, v):
@@ -401,9 +416,9 @@ def atender(pedido):
             r.update(linhas=linhas)
         elif acao == "rastro":                      # testa a busca do contêiner e a leitura da lista
             x = achar_rastro(lt)
-            pos = ler_rastro(lt, x) if x else None
-            r.update(endereco=hex(x) if x else None, bichos=len(pos) if pos else 0,
-                     amostra={str(k): [round(v[0]), round(v[1])] for k, v in list((pos or {}).items())[:20]})
+            tr = ler_rastro(lt, x) if x else None
+            r.update(endereco=hex(x) if x else None, bichos=len(tr) if tr else 0,
+                     amostra={str(k): [[round(p[0]), round(p[1])] for p in v[:3]] for k, v in list((tr or {}).items())[:20]})
         else:
             r["erro"] = f"ação desconhecida: {acao}"
     finally:

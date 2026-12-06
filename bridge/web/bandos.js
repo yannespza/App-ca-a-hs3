@@ -27,7 +27,7 @@ function bandoFichaHtml(b) {
     ${lin("Agora", vivo)}
     ${b.dist_m != null ? lin("De você", metros(b.dist_m)) : ""}
     <div class="tv-acoes"><button class="btn-papel verde" onclick='levarAZona(${JSON.stringify(b.vivo ? { x: b.vivo.x, y: b.vivo.y } : { x: b.x, y: b.y })}, ${JSON.stringify("Bando de " + (b.nome || ""))})'>Levar até lá (rota)</button></div>
-    ${b.aprendido ? "" : `<p class="item-sub">O tamanho aparece quando o app vê um bicho do bando parado numa zona dele (ou pela Patrulha).</p>`}</div>`;
+    ${b.aprendido ? "" : `<p class="item-sub">O tamanho aparece quando o app vê um bicho do bando parado numa zona dele (com o jogo aberto, pela simulação, em poucos minutos).</p>`}</div>`;
 }
 
 function bandoPassaFiltro(b) {

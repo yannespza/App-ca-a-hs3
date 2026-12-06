@@ -1053,3 +1053,12 @@ body.apk .so-apk { display: inline-flex !important; }
 .bd-lin { margin: 3px 0; line-height: 1.35; }
 .bd-lin span { font-weight: 700; margin-right: 4px; }
 .bd-lin small { color: var(--liquen, #6b4a32); }
+
+/* 06/12: tocaia — hora em que você e o bando chegam */
+.toc-horarios { margin: 6px 0 8px; padding: 7px 10px; border: 1px dashed var(--linha); border-radius: 8px; }
+.toc-horarios p { margin: 2px 0; font-size: 13px; line-height: 1.35; }
+.tv-sim { margin: 6px 0 4px; font-size: 12.5px; color: #3f6b2a; }
+.tv-sim.ruim { color: #a33a2a; }
+.mj-aovivo { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; }
+.mj-aovivo h4 { margin: 0 0 6px; }
+.mj-aovivo h5 { margin: 8px 0 4px; font-size: 13px; }

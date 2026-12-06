@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-12-06b",
+  "titulo": "A reserva toda pela simulação do jogo",
+  "itens": [
+   "O app aprende os bandos da reserva sem você sair do lugar: bicho parado numa zona, lido na simulação do jogo, ensina de que bando ele é. A Patrulha de bandos saiu do mapa.",
+   "Tocaia e missões do Earl valem também para bandos longe de você (não só os ~800 m que o jogo desenha).",
+   "O plano da tocaia mostra a hora em que você chega ao ponto e a hora em que o bando chega à zona, com a folga. A rota desvia só do bando da tocaia; o botão de viagem rápida continua.",
+   "Troféus: o mapa continua mostrando só onde você o viu, mas o app sabe se ele está vivo e oferece \"Tocaia para ele\" na zona para onde ele vai.",
+   "Manejo ganhou \"Ao vivo\": predadores encostando nos bandos agora e quem sumiu da simulação (provável morte) antes de o save mostrar.",
+   "As camadas e os botões do mapa ficaram numa faixa em cima do mapa, sem tampar a imagem.",
+   "Corrigido: alguns bandos apareciam no lugar por onde tinham passado, não onde estavam.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06a",
   "titulo": "Bandos ao vivo na reserva toda",
   "itens": [

@@ -143,17 +143,26 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   Documents\HS3Companion\backup\save_antes_memoria_2026-12-06). bridge/memoria.py, só leitura (OpenProcess com
   QUERY_INFORMATION|VM_READ + ReadProcessMemory), pedidos em dev\memoria_pedido.json. O jogo seguiu normal. ✅
   - Tabela de bichos LOCAIS (~34, só os perto): registros de 100 bytes: +0 id, +8 id do líder, +12/+16 x,y (f32, m).
-  - **Lista de caminhos do EcoSim (a reserva toda)**: registros de 24 bytes <ffiiii>: x (m), y (m), ordem, id do bicho
-    (CreatureId do censo; -1 = ponto livre), ligação, 0. Capacidade 500000, ~19.400 usados, ~630 bichos (Colorado;
-    aves e bichos pequenos não estão: o jogo cria na hora). Cada bicho tem uma fila de pontos (10–80 m entre eles);
-    ponto passado vira livre, ponto novo entra à frente. **Menor ordem = próximo ponto = onde ele está agora**:
-    lince à vista a 0 m, veados à vista a 20–80 m. Em 66 s 187 de 630 bichos mudaram; em 7 min 474 andaram ~100 m
-    (mediana). Atualiza para bichos a 9 km do jogador.
+  - **Rastro do EcoSim (a reserva toda)**: registros de 24 bytes <ffiiii>: x (m), y (m), ordem, id do bicho
+    (CreatureId do censo; -1 = ponto livre), célula (pontos vizinhos têm o mesmo número), 0. Capacidade 500000,
+    ~19.400 usados, ~630 bichos (Colorado; aves e bichos pequenos não estão: o jogo cria na hora).
+    **É o rastro (por onde o bicho passou), não o caminho planejado** (conferido 06/12 19h55 comparando duas
+    leituras): cada bicho tem uma roda de até 50 ordens; o ponto novo entra com a ordem logo ABAIXO do mais novo
+    (mod 50: …, 2, 1, 0, 49, 48…) e os mais velhos saem pela outra ponta. O mais novo = começo da sequência circular
+    (a ordem anterior a ele não existe; nunca vi a roda cheia) = onde ele está agora: lince à vista 0 m, veados à
+    vista 18–81 m. O ponto mais velho costuma cair numa zona do bando (de onde ele saiu; mediana 21 m).
+    Andando, a simulação anda ~1,1 m/s reais (mediana de 221 bichos) e deixa um ponto a cada ~70 m (~1 por min).
+    Em 66 s, 187 de 630 bichos mudaram. Atualiza para bichos a 9 km do jogador. (A 1ª leitura, "menor ordem =
+    agora", errava nos rastros que passaram do 0 para o 49; corrigido em memoria.ordenar_rastro.)
   - Contêiner (endereço muda a cada sessão): X-0x30 ponteiro da lista, X-0x10 capacidade, X = (capacidade 500000,
     usados), X+8 o mesmo ponteiro. O app acha por varredura (padrão + conferência dos registros) uma vez por sessão.
-  - App: memoria.Rastro / posicoes_reserva → painel.bandos_mapa: cada bicho do censo vai para o bando dele (aprendido)
-    ou para o bando do mapa da espécie com o centro mais perto (até 2,5 km, um para um); posição = mediana. Camada
-    Bandos com a reserva toda ao vivo (borda verde clara). Ajustes › bandos_memoria.
+  - App: memoria.Rastro (acha o contêiner por varredura uma vez por sessão: ~130 s no PC do usuário) → simulacao.py
+    (lê a cada 5 s, ~0,1 s) → bandos ao vivo, aprender bandos parados, tocaia/Earl na reserva toda, troféus
+    acompanhados, mortes e predadores ao vivo (regras em regras-tocaia-hs3.md). Cada bicho do censo vai para o bando
+    dele (aprendido) ou para o bando do mapa da espécie com o centro mais perto (até 2,5 km, um para um); posição =
+    mediana. Ajustes › bandos_memoria. Em 06/12 com o jogo aberto: 144 bandos ao vivo; do zero, 95 bandos
+    aprendidos em 2 rodadas de 1 min.
+  - A conferir com o jogo: bicho abatido/morto some da lista? (o app trata 4 min fora como provável morte).
   - Se o jogo atualizar e parar: refazer pedidos "rastro" (acha e lê) e "ler" no contêiner; conferir capacidade e o
     desenho de 24 bytes.
 

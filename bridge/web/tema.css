@@ -630,3 +630,14 @@ body.noite .topo-menu button { color: #ecdcb8; }
 
 /* 04/12: zona de bando aprendido pelo app, ainda não descoberta no jogo */
 .mk-zona.so-app { border-style: dashed !important; opacity: .8; }
+
+/* 06/12 (usuário: "as abas do mapa poluem a parte de cima do mapa; coloque fora da tela do mapa"): camadas e botões
+   numa faixa própria no alto da moldura; a imagem do mapa começa embaixo dela (--barra-h vem do app.js).
+   O visual "Mapa em tela cheia" continua com tudo flutuando por cima, de propósito. */
+body:not(.v-mapa) .mapa-papel { --barra-h: 0px; }
+body:not(.v-mapa) .barra-mapa { top: 0 !important; left: 0 !important; right: 0 !important; padding: 10px 14px 7px; gap: 6px !important;
+  background: var(--papel-2); border-bottom: 2px solid var(--linha); z-index: 760; }
+body:not(.v-mapa) #mapa { top: var(--barra-h) !important; }
+body:not(.v-mapa) .aviso-teleporte { top: calc(var(--barra-h) + 12px); }
+@media (min-width: 901px) { body:not(.v-mapa) .lic-alerta { top: calc(var(--barra-h) + 10px); } }
+@media (max-width: 820px) { body:not(.v-mapa) .barra-mapa { padding: 6px 8px 4px; } }

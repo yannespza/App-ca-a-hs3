@@ -382,6 +382,20 @@ async function planejarEmboscada(tag, zx, zy, ativa, silencioso) {
 }
 // 02/12 (opção A escolhida pelo usuário): cartão de missão. Selo "Em uso"/"Prévia", os quatro números que importam,
 // três passos e o resto recolhido.
+// 06/12 (usuário: "trace o plano com tempo exato de chegada minha e do bando"): as duas chegadas lado a lado
+function horariosTocaiaHtml(h) {
+  if (!h || !h.voce) return "";
+  const v = h.voce, b = h.bando;
+  const min = m => m < 1 ? "agora" : `em ${m} min reais`;
+  const folga = h.folga_min == null ? "" : h.folga_min >= 3 ? `<b class="toc-folga">você chega ${h.folga_min} min antes do bando</b>`
+    : h.folga_min >= 0 ? `<b class="toc-folga justa">chegada justa: ${h.folga_min} min antes do bando</b>`
+    : `<b class="toc-folga ruim">o bando chega ${-h.folga_min} min antes de você</b>`;
+  return `<div class="toc-horarios">
+    <p>🧍 <b>Você</b> chega ao ponto às <b>${esc(v.hora)}</b> (${min(v.min_reais)}, ${esc(v.via)})</p>
+    <p>🦌 <b>Bando</b> ${b ? `chega à zona às <b>${esc(b.hora)}</b> (${min(b.min_reais)}): ${esc(b.texto)}` : "sem leitura do bando agora (nem à vista nem na simulação do jogo)"}</p>
+    ${folga ? `<p>${folga}</p>` : ""}</div>`;
+}
+
 function cartaoEmboscada(p, tag) {
   const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
   const aberta = p.zona_aberta == null ? "" : p.zona_aberta >= 0.65 ? "campo aberto" : p.zona_aberta >= 0.4 ? "meio fechada" : "dentro da mata";
@@ -410,7 +424,8 @@ function cartaoEmboscada(p, tag) {
     <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar tocaia</button>` : ""}</div>
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>
     ${p.indo ? `<p class="toc-indo">🐾 ${esc(p.indo.texto)}</p>` : ""}
-    ${p.cruza ? `<p class="toc-cruza">⚠ A rota passa a ${p.cruza_caminho_m} m do caminho de um bicho até a zona: pode espantar.</p>` : ""}
+    ${horariosTocaiaHtml(p.horarios)}
+    ${p.cruza ? `<p class="toc-cruza">⚠ A rota passa a ${p.cruza_caminho_m} m do caminho do bando até a zona: pode espantar.</p>` : ""}
     ${p.medindo ? `<p class="toc-medindo">Medindo no jogo o relevo e a visão do ponto… o plano se ajusta sozinho em alguns segundos.</p>` : ""}
     <div class="emb-quadros">
       ${vr ? quadro("Sair", vr.ja ? "agora" : esc(vr.sair), `com viagem rápida · a pé: ${p.ja ? "agora" : esc(p.sair)}`)

@@ -262,11 +262,7 @@ try:
     k._volta["enviado"] -= 30
     k.cuidar_posicao()
     confere(k._volta is None, "chegou: para de pedir")
-    # --- patrulha: ponto de observação numa estrada
-    cand = k._ponto_estrada((470000.0, -110000.0), (479708.0, -109387.0))
-    confere(cand is not None and 250 <= math.hypot(cand[0] - 470000, cand[1] + 110000) / 100 <= 650,
-            "patrulha: ponto de observação numa estrada a 250–650 m do bando (%s)" % (cand,))
-    # --- patrulha de bandos
+    # --- zonas dos bandos aprendidos (a patrulha saiu em 06/12)
     k.acao_rota({"acao": "modo", "ligar": False})
     E = "Animals.Types.Deer.MountainMule"
     zonas = []
@@ -289,7 +285,7 @@ try:
     k.cfg["descobrir_zonas_jogo"] = True
     k.autoandar = {"ativo": True, "pedido_em": time.time()}
     k.descobrir_zonas_jogo()
-    confere(not [l for l in enviados if l.startswith("descobrir ")], "05/12: ligado, mas não marca com a patrulha andando")
+    confere(not [l for l in enviados if l.startswith("descobrir ")], "05/12: ligado, mas não marca com o andar automático andando")
     k.autoandar = None
     k.descobrir_zonas_jogo()
     cmd = [l for l in enviados if l.startswith("descobrir ")]
@@ -303,50 +299,8 @@ try:
     confere(sum(1 for z in zm if z.get("aprendida")) == 3 and
             not any(z.get("aprendida") for z in zm if str(z.get("bando_jogo")) == "222"),
             "zonas do bando aprendido vão marcadas para o mapa do app")
-    enviados.clear()
     r = k.acao_rota({"acao": "patrulha"})
-    confere(r.get("ok") and r.get("faltam") == 2, "patrulha: faltam 2 (aprendido e coelho fora) (%s)" % r)
-    k.cuidar_patrulha()
-    confere(k.patrulha["estado"] == "andando" and "autoandar iniciar" in enviados and k.autoandar.get("patrulha"),
-            "patrulha anda até o bando mais perto")
-    with open(os.path.join(mod, "rota_auto.txt"), encoding="utf-8") as f:
-        ult = f.read().splitlines()[-1].split("\t")
-    dist_ult = math.hypot(float(ult[0]) - 568129, float(ult[1]) + 29151) / 100
-    confere(300 < dist_ult < 420, "para a ~350 m do bando (%.0f m)" % dist_ult)
-    # aprendido no caminho: troca de destino na hora
-    votos_222 = k.dados["bando_zonas"]["Colorado_BlockOut"].get(E + "|2")
-    k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = {"222": 2}
-    enviados.clear()
-    k.cuidar_patrulha()
-    confere(k.patrulha["estado"] == "planejar", "bando do destino aprendido no caminho: replaneja na hora")
-    k.cuidar_patrulha()
-    confere(k.patrulha["estado"] in ("andando", "viajando") and "autoandar iniciar" in enviados, "e já vai para o próximo bando")
-    if votos_222 is None:
-        k.dados["bando_zonas"]["Colorado_BlockOut"].pop(E + "|2", None)
-    else:
-        k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = votos_222
-    k.patrulha.update(estado="planejar", recentes={})
-    k.cuidar_patrulha()
-    k.evento_autoandar({"estado": "fim", "motivo": "chegou", "rota": k.autoandar["rota"]})
-    confere(k.patrulha["estado"] == "esperando", "chegou: espera olhando")
-    k.dados["bando_zonas"]["Colorado_BlockOut"][E + "|2"] = {"222": 2}
-    k.estado["pos"] = {"x": 532000.0, "y": -29151.0, "z": 0}
-    k.cuidar_patrulha()
-    confere(k.patrulha["aprendeu"] >= 1 and k.patrulha["faltam"] == 1, "aprendeu o bando enquanto esperava")
-    k.cuidar_patrulha()
-    confere(k.patrulha["estado"] in ("andando", "viajando") and k.patrulha["alvo_nome"], "segue para o próximo bando")
-    k.patrulha["estado"], k.patrulha["espera_ini"], k.patrulha["alvos"] = "esperando", time.time() - 999, ["333"]
-    k.cuidar_patrulha()
-    confere(k._visitas().get("333") == 1, "bando que não apareceu em 3 min conta uma visita")
-    k.patrulha["estado"] = "planejar"
-    k.cuidar_patrulha()
-    confere(k.patrulha is None or k.patrulha.get("alvos") != ["333"],
-            "bando olhado agora há pouco não vira alvo de novo em seguida (%s)" % (k.patrulha or {}).get("alvos"))
-    if k.patrulha is None:
-        k.acao_rota({"acao": "patrulha"})
-    k.autoandar = {"rota": "x", "patrulha": True, "ativo": True, "pedido_em": time.time()}
-    k.evento_autoandar({"estado": "fim", "motivo": "voce", "rota": "x"})
-    confere(k.patrulha is None, "S no jogo para a patrulha")
+    confere(not (r or {}).get("ok") and not hasattr(k, "cuidar_patrulha"), "06/12: a patrulha de bandos saiu do app")
 except Exception:
     import traceback
     traceback.print_exc()

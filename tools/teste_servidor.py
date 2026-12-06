@@ -185,27 +185,8 @@ try:
     k.cache = companion.extras.Cache()
     confere(painel.sugerir_setup(k, ELK) is None, "mochila já com arma boa: não sugere nada")
 
-    # --- patrulha interrompida pelo jogo fechando: guarda e oferece continuar (04/12)
-    k.aviso_tecla = None
-    k._aviso_auto = lambda *a, **kw: None
-    k.guardar_aviso = lambda *a, **kw: None
-    k.patrulha = {"estado": "andando", "inicio": time.time() - 300, "faltam": 7, "aprendeu": 2, "nivel": "Colorado_BlockOut"}
-    lido = k.estado_lido_em
-    k.estado_lido_em = 0                     # jogo fechou
-    k.cuidar_patrulha()
-    pp = k.dados.get("patrulha_pausada") or {}
-    confere(k.patrulha is None and pp.get("aprendeu") == 2, "patrulha: jogo fechou, fica guardada para continuar")
-    k.estado_lido_em = time.time()           # voltou à reserva
-    ip = k.info_patrulha()
-    confere(ip.get("pode_retomar") is True, "patrulha: de volta à mesma reserva, oferece continuar (%s)" % ip)
-    k.esquecer_patrulha()
-    confere(not k.info_patrulha().get("pode_retomar"), "patrulha: 'não' esquece a patrulha guardada")
-    k.patrulha = {"estado": "andando", "inicio": time.time(), "faltam": 3, "aprendeu": 1, "nivel": "Colorado_BlockOut"}
-    k.parar_patrulha()
-    confere(not k.dados.get("patrulha_pausada"), "patrulha: parada por você não fica guardada")
-    k.estado_lido_em = lido
-
     # --- sessão de caça aberta sobrevive ao app reiniciar (04/12)
+    lido = k.estado_lido_em
     k.sessao = None
     k.dados.pop("sessao_aberta", None)
     k.cuidar_sessao()
@@ -249,6 +230,8 @@ try:
     confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
     st_, corpo_ = get("/api/bandos")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "bandos" in json.loads(corpo_), "bandos do mapa: /api/bandos responde")
+    st_, corpo_ = get("/api/manejo")
+    confere(st_ == 200 and "ao_vivo" in json.loads(corpo_), "manejo: traz a parte ao vivo da simulação (06/12)")
     st_, corpo_ = get("/api/agenda")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "reservas" in json.loads(corpo_), "agenda dos bichos: /api/agenda responde")
     st_, corpo_ = get("/api/relatorios_tocaia")

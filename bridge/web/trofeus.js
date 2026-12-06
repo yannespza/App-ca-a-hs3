@@ -24,6 +24,15 @@ function trofeuViagemHtml(a, aqui) {
   return `<button class="btn-papel verde" onclick="viajarTrofeu('${esc(String(a.id))}')" title="Viagem rápida até o ponto mais perto da zona onde o animal foi visto">🚶 Viajar para ${esc(v.nome)}</button>
     <small class="tv-viagem">${metros(v.metros)} da ${a.zona ? "zona" : "posição"}${v.ate_avistamento_m != null && a.zona ? ` · ${metros(v.ate_avistamento_m)} de onde foi visto` : ""}</small>`;
 }
+// 06/12 (usuário): o mapa mostra só onde você o viu; por trás, o app acompanha o troféu pela simulação do jogo
+function trofeuSimHtml(a) {
+  const s = a.sim;
+  if (!s) return "";
+  if (s.estado === "sumiu") return `<p class="tv-sim ruim">Sumiu da simulação do jogo: provavelmente morreu (predador ou natural).</p>`;
+  const t = s.tocaia;
+  return `<p class="tv-sim">Vivo · acompanhado pela simulação do jogo${t ? (t.indo ? ` · indo para uma zona de ${esc((t.tipo_nome || "").toLowerCase())}` : ` · numa zona de ${esc((t.tipo_nome || "").toLowerCase())}`) : ""}</p>
+    ${t ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(a.especie)}', ${t.x}, ${t.y})" title="Planeja a tocaia na zona para onde ele vai (ou onde está), sem mostrar onde ele está">🎯 Tocaia para ele</button>` : ""}`;
+}
 function trofeuFichaHtml(a, aqui) {
   const lin = (r, v) => v ? `<div class="ficha-lin"><span>${r}</span><b>${v}</b></div>` : "";
   return `<div class="tv-ficha">
@@ -36,6 +45,7 @@ function trofeuFichaHtml(a, aqui) {
     ${a.vezes > 1 ? lin("Marcado", `${a.vezes}× desde o dia ${a.primeiro_dia}`) : ""}
     ${a.zona ? lin("Zona", `${esc(a.zona.tipo_nome || "zona")}${a.zona.descoberta ? "" : " (não descoberta)"} · ${metros(a.zona.dist_m)}`) : lin("Zona", "nenhuma da espécie por perto")}
     ${a.distancia_m != null ? lin("De você", metros(a.distancia_m)) : ""}
+    ${trofeuSimHtml(a)}
     <ul class="tv-motivos">${(a.motivos || []).map(m => `<li>${esc(m)}</li>`).join("")}</ul>
     <div class="tv-acoes">${trofeuViagemHtml(a, aqui)}</div></div>`;
 }

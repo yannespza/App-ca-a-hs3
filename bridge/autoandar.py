@@ -196,15 +196,7 @@ class AutoAndar:
                 return self.marcar_passagem(float(corpo["x"]), float(corpo["y"]))
             except (KeyError, TypeError, ValueError):
                 return {"ok": False, "erro": "Ponto inválido."}
-        if acao == "patrulha":
-            return self.iniciar_patrulha()
-        if acao == "parar_patrulha":
-            return self.parar_patrulha()
-        if acao == "esquecer_patrulha":
-            return self.esquecer_patrulha()
         if acao == "parar":
-            if getattr(self, "patrulha", None):
-                return self.parar_patrulha()
             if self.enviar_comando(["autoandar parar app"]):
                 return {"ok": True}
             return {"ok": False, "erro": "O jogo não está aberto."}
@@ -283,7 +275,7 @@ class AutoAndar:
         return res
 
     def rota_andando(self):
-        """04/12 (usuário): a rota que o andar automático está fazendo (inclusive na patrulha) aparece no GPS do app."""
+        """04/12 (usuário): a rota que o andar automático está fazendo aparece no GPS do app."""
         aa = getattr(self, "autoandar", None)
         if aa and aa.get("trechos"):
             return {"ok": True, "trechos": aa["trechos"], "m_total": aa.get("m_total") or 0, "andando": True}
@@ -382,11 +374,9 @@ class AutoAndar:
         return round((_d(eu, pts[i]) + sum(_d(pts[k], pts[k + 1]) for k in range(i, len(pts) - 1))) / 100)
 
     # --- andar automático
-    def iniciar_autoandar(self, destinos=None, patrulha=False):
+    def iniciar_autoandar(self, destinos=None):
         if not self.em_reserva() or not self.conectado():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
-        if not patrulha and getattr(self, "patrulha", None):
-            self.parar_patrulha("você mandou andar pela rota")
         pos = (self.estado or {}).get("pos") or {}
         destinos = destinos or self.destinos_rota()
         if not destinos or pos.get("x") is None:
@@ -409,11 +399,9 @@ class AutoAndar:
         if not self.enviar_comando(["autoandar iniciar"]):
             return {"ok": False, "erro": "O jogo não está aberto."}
         m_total = sum(t.get("m") or 0 for t in trechos)
-        self.autoandar = {"rota": rid, "pedido_em": time.time(), "ativo": False, "m_total": m_total, "patrulha": patrulha,
+        self.autoandar = {"rota": rid, "pedido_em": time.time(), "ativo": False, "m_total": m_total,
                           "trechos": trechos, "pts": pts,
                           "paradas": len(destinos), "ignorar": self._animais_perto(ANIMAL_PARAR_M * 1.5)}
-        if patrulha:
-            return {"ok": True, "m_total": m_total}
         km = f"{m_total / 1000:.1f} km".replace(".", ",") if m_total >= 1000 else f"{m_total} m"
         self.aviso_tecla = {"ts": time.time(), "texto": f"Andando sozinho: {km}" + (f", {len(destinos)} paradas" if len(destinos) > 1 else "")
                             + ". Shift corre; S ou F6 param."}
@@ -443,8 +431,6 @@ class AutoAndar:
         if not aa.get("ativo"):
             return
         pos = (self.estado or {}).get("pos") or {}
-        if aa.get("patrulha"):
-            return                    # patrulha de bandos: não para por bicho perto nem mexe nas paradas
         # parada alcançada sai da lista (modo rota)
         if self.modo_rota() and pos.get("x") is not None:
             ps = self.paradas()
@@ -473,11 +459,6 @@ class AutoAndar:
         if motivo == "travou":            # 04/12: lugar onde travou (morro impossível, pedra) fica caro nas próximas rotas
             pos = (self.estado or {}).get("pos") or {}
             self.anotar_bloqueio(ev.get("x", pos.get("x")), ev.get("y", pos.get("y")))
-        if aa.get("patrulha"):
-            if ev.get("rota") in (None, aa.get("rota")):
-                self.autoandar = None
-            self.patrulha_evento(motivo)
-            return
         texto = f"Andar sozinho parou: {MOTIVOS.get(motivo, motivo)}" + (f" (andou {andou} m)" if andou else "") + "."
         if motivo == "chegou":
             if self.modo_rota():
@@ -515,4 +496,4 @@ class AutoAndar:
         aa = getattr(self, "autoandar", None)
         return {"modo_rota": self.modo_rota(), "paradas": self.paradas(), "max_paradas": MAX_PARADAS,
                 "andando": bool(aa and aa.get("ativo")), "pedido": bool(aa and not aa.get("ativo")),
-                "m_total": aa.get("m_total") if aa else None, "tempo": self.tempo_rota(), "patrulha": self.info_patrulha()}
+                "m_total": aa.get("m_total") if aa else None, "tempo": self.tempo_rota()}

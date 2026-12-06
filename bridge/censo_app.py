@@ -327,6 +327,28 @@ class CensoManejo:
         anos[nv] = prox
         self.salvar_pendente = True
 
+    def manejo_ao_vivo(self, nv):
+        """06/12 (usuário): pela simulação lida na memória do jogo, quem sumiu (provável morte, antes de o save
+        mostrar) e que predadores estão encostando nos bandos agora."""
+        import simulacao
+        aqui = nv == self.nivel() and self.em_reserva()
+        pos = (self.estado or {}).get("pos") if aqui else None
+
+        def distancia_m(a, b):            # no plano (a simulação não tem altura)
+            return ((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5 / 100
+        mortes = []
+        for m in simulacao.mortes_recentes(self, nv, 15):
+            mortes.append({**m, "especie_nome": nome_especie(m.get("especie")),
+                           "predador_nome": nome_especie(m.get("predador")) if m.get("predador") else None,
+                           "dist": round(distancia_m(pos, m)) if isinstance(pos, dict) and pos.get("x") is not None else None})
+        preds = []
+        if aqui:
+            for o in simulacao.predadores_nos_bandos(self)[:10]:
+                preds.append({**o, "predador_nome": nome_especie(o["predador"]), "presa_nome": nome_especie(o["presa"]),
+                              "de_voce": round(distancia_m(pos, o)) if isinstance(pos, dict) and pos.get("x") is not None else None})
+        return {"ligado": simulacao.ligado(self), "lendo": bool(simulacao.bichos(self)) if aqui else False,
+                "mortes": mortes, "predadores": preds}
+
     def dados_manejo(self):
         with self.lock:
             nv = self.nivel() if self.em_reserva() else None
@@ -358,6 +380,11 @@ class CensoManejo:
             except Exception as e:
                 print("manejo censo:", e)
                 p["censo_extra"] = None
+            try:
+                p["ao_vivo"] = self.manejo_ao_vivo(nv)
+            except Exception as e:
+                print("manejo ao vivo:", e)
+                p["ao_vivo"] = None
             p["fiscal"] = self.cfg.get("fiscal_manejo", True)
             p["multas"] = [{"especie_nome": nome_especie(a.get("especie")), "ts": a.get("ts"), **a["multa_fiscal"]}
                            for a in reversed(abs_[-60:]) if a.get("multa_fiscal")][:6]

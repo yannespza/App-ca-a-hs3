@@ -92,6 +92,12 @@ O que tem em cada aba:
     volta e quantos bandos da reserva já sabe. Todos os avisos do app ficam guardados em
     ☰ > Histórico de avisos (filtros Bandos, Tocaia e Outros; bandos aprendidos por reserva
     e por espécie).
+    Simulação dos bichos (06/12): com o jogo aberto, o app lê na memória do jogo (só lê) onde
+    cada bicho médio/grande da reserva está, mesmo longe. Com isso a camada Bandos do mapa
+    mostra a reserva toda ao vivo, o app aprende os bandos sem sair do lugar (a patrulha
+    saiu), a tocaia e o Earl valem para bandos longe, o plano da tocaia mostra a hora em que
+    você e o bando chegam, os troféus são acompanhados (sem aparecer no mapa) e o Manejo
+    mostra mortes e predadores ao vivo. Desliga em Ajustes > "Ler a simulação dos bichos".
     A oferta acompanha o bicho a cada 15 s: se ele muda de zona, ela muda junto; se ele
     para de ir, se assusta ou some da leitura, ela sai da lista e entra outra (até 3 ao
     mesmo tempo). O app lê o alvo no censo do save antes (sexo, idade, potencial, manejo,
@@ -128,7 +134,6 @@ O que tem em cada aba:
 
 
 TECLAS NO JOGO (o app e o jogo abertos)
-- Patrulha de bandos (botão 🔭 no mapa do app): o personagem visita sozinho os bandos que o app ainda não aprendeu, até você parar (S ou F6 no jogo param).
 - F6: anda sozinho pela rota do GPS do app até o pino (ou pelas paradas do modo rota). Shift corre; S ou F6 de novo param.
 - F7: marca o lugar onde você está no mapa do app.
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).

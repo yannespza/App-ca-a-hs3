@@ -189,10 +189,7 @@ class TocaiaEarl:
             return
         self._toc_earl_olhou = agora
         r = self.reserva()
-        try:
-            vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-        except Exception:
-            vivos = []
+        vivos = painel._vivos_tocaia(self)        # 06/12: à vista + a simulação da reserva toda (memória do jogo)
         por_id = {str(a.get("id")): a for a in vivos if isinstance(a.get("x"), (int, float)) and a.get("id") is not None}
         abatidos = {str(a.get("id")) for a in (d.get("abates") or [])[-400:]}
         ofertas, alvos = [], set()
@@ -234,7 +231,8 @@ class TocaiaEarl:
             id_ = str(a.get("id"))
             if id_ in abatidos or id_ in reservados or id_ in alvos or id_ in retirados or a.get("alerta"):
                 continue
-            if (distancia_m(pos, {"x": a["x"], "y": a["y"], "z": pos.get("z", 0)}) or 1e9) > 750:
+            # à vista: até 750 m; pela simulação (06/12): até 2,5 km (o plano ainda exige você chegar antes dele)
+            if (distancia_m(pos, {"x": a["x"], "y": a["y"], "z": pos.get("z", 0)}) or 1e9) > (2500 if a.get("fonte") == "simulacao" else 750):
                 continue
             esp = a.get("especie") or ""
             info = pop["animais"].get(int(a["id"])) if id_.lstrip("-").isdigit() else None
@@ -271,12 +269,17 @@ class TocaiaEarl:
         if not cands:
             return
         cands.sort(key=lambda t: -t[0])
-        for nota, a, info, tipo, chave, fx in cands[:4]:
+        # o jogo diz para onde o bicho anda (trechos até a zona, só as zonas do bando dele): sem destino, sem missão.
+        # 06/12: com a simulação há centenas de candidatos; os 4 melhores ENTRE os que estão indo para uma zona
+        com_destino = []
+        for cand in cands:
+            z, dzz = self._toc_destino(cand[1], cand[1]["especie"])
+            if z is not None:
+                com_destino.append((cand, z, dzz))
+            if len(com_destino) >= 4:
+                break
+        for (nota, a, info, tipo, chave, fx), z, dzz in com_destino:
             esp = a["especie"]
-            # o jogo diz para onde o bicho anda (trechos até a zona, só as zonas do bando dele): sem destino, sem missão
-            z, dzz = self._toc_destino(a, esp)
-            if z is None:
-                continue
             pl, _motivo = self._toc_plano(esp, a, z, dzz)
             if pl == "medindo":
                 self._toc_earl_olhou = agora - 10          # o mod está medindo relevo/visão: tenta de novo em ~5 s
@@ -493,7 +496,7 @@ class TocaiaEarl:
             # alvo dentro ou na beira da zona da tocaia (≤ 130 m do centro) não "mudou de rumo": um trecho apontando
             # para fora é o bicho andando dentro da zona. E a virada tem de se repetir por 30 s antes de avisar/mudar.
             try:
-                vivos_ = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                vivos_ = painel._vivos_tocaia(self)
                 a_ = next((x for x in vivos_ if str(x.get("id")) == str(alvo)), None)
             except Exception:
                 a_ = None
@@ -512,7 +515,7 @@ class TocaiaEarl:
             zn = NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
             d_alvo = None
             try:
-                vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                vivos = painel._vivos_tocaia(self)
                 a = next((x for x in vivos if str(x.get("id")) == str(alvo)), None)
                 d_alvo = round(math.hypot(a["x"] - z["x"], a["y"] - z["y"]) / 100) if a else None
             except Exception:

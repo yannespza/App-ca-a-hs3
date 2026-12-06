@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import extras
 import imagens
 import painel
+import simulacao
 import instalador
 import missoes
 import manejo
@@ -57,7 +58,7 @@ from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
-from patrulha import Patrulha
+from zonas_bandos import ZonasBandos
 
 
 # ------------------------------------------------------------------ caminhos
@@ -542,7 +543,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = Cadeado()   # 04/12: reentrante (pegar de novo dentro do ciclo travou o app em 01/12)
@@ -1075,6 +1076,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
 
     def zonas(self):
         """Zonas de necessidade da reserva atual (com cache curto: várias partes do app pedem a mesma lista)."""
+        return [dict(z) for z in self.zonas_ro()]
+
+    def zonas_ro(self):
+        """A mesma lista de zonas() sem copiar: SÓ para ler (06/12: com a simulação, a tocaia olha centenas de bichos
+        e pedia a lista copiada milhares de vezes)."""
         nivel = self.nivel()
         if not nivel:
             return []
@@ -1089,10 +1095,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         chave = (nivel, mt, mt_h, len(self.dados.get("avistamentos") or []))
         c = getattr(self, "_zonas_cache", None)
         if c and c[0] == chave and time.time() - c[1] < 10:
-            return [dict(z) for z in c[2]]
+            return c[2]
         lista = self._zonas_calc(nivel)
         self._zonas_cache = (chave, time.time(), lista)
-        return [dict(z) for z in lista]
+        return lista
 
     def horarios_especies(self, nivel):
         """05/12: horários de comer/dormir de cada espécie lidos do jogo pelo mod (horarios_<mapa>.json). Guarda uma
@@ -4231,7 +4237,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("aprender_passagens", self.aprender_passagens)
             self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
             self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
-            self._passo("cuidar_patrulha", self.cuidar_patrulha)      # 04/12: patrulha de bandos
+            self._passo("simulacao", simulacao.atualizar, self)      # 06/12: bichos da reserva toda (memória do jogo); a patrulha saiu
             self._passo("descobrir_zonas_jogo", self.descobrir_zonas_jogo)   # 04/12: zonas de bando aprendido no mapa do jogo
             self._passo("separar_por_reserva", self.separar_por_reserva)
             self._passo("ler_animais", self.ler_animais)

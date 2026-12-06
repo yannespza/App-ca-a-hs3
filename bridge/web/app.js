@@ -421,8 +421,6 @@ async function marcarPassagem(ev) {
   const r = await rotaAcao("passagem", { x: w.x, y: w.y });
   if (r.ok) moAviso("Passagem marcada: as rotas passam a atravessar o rio por aqui. (O app também aprende sozinho por onde você atravessa.)", "ok");
 }
-let marcPatrulha = null, circPatrulha = null;
-const RAIO_LEITURA_M = 750;
 async function addParada(ev, ligar) {
   if (ev) { ev.preventDefault(); ev.stopPropagation(); }
   if (!pinoPendente) return;
@@ -435,27 +433,6 @@ async function andarSozinho() {
   const r = await rotaAcao("andar");
   if (r.ok) moAviso("Andando sozinho. No jogo: Shift corre, S ou F6 param.", "ok");
 }
-async function patrulha() {
-  if (rotaInfo.patrulha?.ativa) return rotaAcao("parar_patrulha");
-  if (!await perguntar("Patrulha de bandos: o personagem vai sozinho até cada bando médio ou grande que o app ainda não aprendeu nesta reserva, para a uns 350 m, espera até 3 min olhando e segue para o mais perto. Longe, usa a viagem rápida.\n\nVai até você parar (botão, S ou F6 no jogo). Deixe o jogo e o app abertos.", "Começar")) return;
-  const r = await rotaAcao("patrulha");
-  if (r.ok) moAviso(`Patrulha começou: faltam ${r.faltam} bandos nesta reserva.`, "ok");
-}
-// 04/12: a patrulha parou porque o jogo fechou: ao voltar à mesma reserva, oferece continuar (uma vez por entrada)
-let patrulhaOfertada = null;
-function oferecerRetomarPatrulha(pat, chave) {
-  if (!pat.pode_retomar) { if (!chave) patrulhaOfertada = null; return; }
-  if (patrulhaOfertada === chave) return;
-  patrulhaOfertada = chave;
-  setTimeout(async () => {
-    const sim = await perguntar(`A patrulha de bandos parou quando o jogo fechou${pat.aprendeu ? ` (já tinha aprendido ${pat.aprendeu})` : ""}. Continuar de onde parou? Os bandos já aprendidos ficam de fora.`, "Continuar");
-    if (sim) {
-      const r = await rotaAcao("patrulha");
-      if (r.ok) moAviso(`Patrulha continuou: faltam ${r.faltam} bandos nesta reserva.`, "ok");
-    } else rotaAcao("esquecer_patrulha");
-  }, 4000);
-}
-const PATRULHA_EST = { planejar: "escolhendo o próximo", viajando: "viagem rápida", andando: "indo", esperando: "olhando" };
 function desenharParadas(d) {
   rotaInfo = d.rota_auto || { modo_rota: false, paradas: [] };
   const emReserva = d.em_reserva && d.reserva;
@@ -465,28 +442,9 @@ function desenharParadas(d) {
   $("rota-n").textContent = rotaInfo.modo_rota ? `${n}/${rotaInfo.max_paradas || 9}` : "";
   $("btn-rota-limpar").style.display = emReserva && rotaInfo.modo_rota && n ? "" : "none";
   const temDestino = (rotaInfo.modo_rota && n) || d.estado?.pino_jogo || d.pino_app;
-  const pat = rotaInfo.patrulha || {};
-  oferecerRetomarPatrulha(pat, emReserva ? d.reserva : null);
-  $("btn-patrulha").style.display = emReserva ? "" : "none";
-  $("btn-patrulha").classList.toggle("ativo", !!pat.ativa);
-  $("btn-patrulha").textContent = pat.ativa ? `■ Parar patrulha (${pat.faltam})` : "🔭 Patrulha";
-  $("btn-andar").style.display = emReserva && !pat.ativa && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
+  $("btn-andar").style.display = emReserva && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
   $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
-  // 04/12 (usuário): na patrulha, círculo da área que está sendo mapeada em volta do caçador (o jogo mostra os bichos
-  // até ~750 m; é dessa área que o app aprende os bandos)
-  const eu = d.estado?.pos;
-  if (pat.ativa && eu) {
-    const c = toLL(eu), borda = toLL({ x: eu.x + RAIO_LEITURA_M * 100, y: eu.y });
-    if (!circPatrulha) circPatrulha = L.circle(c, { radius: Math.abs(borda[1] - c[1]), color: "#38e05a", weight: 2, dashArray: "8 6", fillColor: "#38e05a", fillOpacity: 0.07, interactive: false }).addTo(mapa);
-    else circPatrulha.setLatLng(c).setRadius(Math.abs(borda[1] - c[1]));
-  } else if (circPatrulha) { mapa.removeLayer(circPatrulha); circPatrulha = null; }
-  // alvo da patrulha (ponto de observação)
-  const pp = pat.ativa && pat.ponto;
-  if (pp) {
-    if (!marcPatrulha) marcPatrulha = L.marker(toLL({ x: pp[0], y: pp[1] }), { icon: L.divIcon({ className: "", html: '<div class="mk-parada" style="font-size:15px">🔭</div>', iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 960 }).addTo(mapa);
-    marcPatrulha.setLatLng(toLL({ x: pp[0], y: pp[1] })).bindTooltip(`Patrulha: olhar o bando de ${esc(pat.alvo || "?")} daqui`);
-  } else if (marcPatrulha) { mapa.removeLayer(marcPatrulha); marcPatrulha = null; }
   const lista = rotaInfo.modo_rota ? rotaInfo.paradas : [];
   const t = JSON.stringify(lista.map((p) => [p.id, p.n, Math.round(p.x), Math.round(p.y)]));
   if (t === paradasTexto) return;
@@ -762,9 +720,9 @@ function atualizarMarcadores(d) {
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
     marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (!d.rota_auto?.modo_rota && tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
-  // 04/12: andando sozinho (inclusive na patrulha) o GPS mostra a rota que ele está fazendo
+  // 04/12: andando sozinho o GPS mostra a rota que ele está fazendo
   const ra = d.rota_auto || {};
-  desenharRota((ra.andando || ra.pedido) ? (ra.patrulha?.ponto ? { x: ra.patrulha.ponto[0], y: ra.patrulha.ponto[1] } : st.pos)
+  desenharRota((ra.andando || ra.pedido) ? st.pos
     : (ra.modo_rota && ra.paradas.length) ? ra.paradas[0] : pino, st);
   desenharParadas(d);
   window._rastreados = d.rastreados || [];
@@ -793,9 +751,6 @@ function atualizarMarcadores(d) {
 function minTxt(s) { if (s == null) return "–"; const m = Math.round(s / 60); return m < 1 ? "<1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; }
 function tempoRotaTxt(d) { const t = d.rota_auto?.tempo; return t ? `🚶 ${minTxt(t.andando_s)} · 🏃 ${minTxt(t.correndo_s)}` : ""; }
 function tempoRotaHud(d, pino, st) {
-  const pat = d.rota_auto?.patrulha;
-  if (pat?.ativa) return ["Patrulha de bandos", `faltam ${pat.faltam}`,
-    `${PATRULHA_EST[pat.estado] || pat.estado}${pat.alvo ? ` · ${esc(pat.alvo)}` : ""}${pat.alvo_m != null && pat.estado !== "esperando" ? ` (${metros(pat.alvo_m)})` : ""} · aprendeu ${pat.aprendeu}`];
   const t = d.rota_auto?.tempo;
   const paradas = d.rota_auto?.modo_rota && d.rota_auto.paradas.length;
   if (t) return [paradas ? `Rota · ${paradas} parada${paradas === 1 ? "" : "s"}` : "Pino · pela rota", metros(t.m), tempoRotaTxt(d)];
@@ -2202,6 +2157,19 @@ function verNoMapa(pos) {
   document.querySelector('#abas button[data-aba="mapa"]').click();
   setTimeout(() => { marcarSeguindo(false); mapa.setView(toLL(pos), Math.max(mapa.getZoom(), 2)); L.popup().setLatLng(toLL(pos)).setContent(pos.txt || "Último lugar onde você viu o animal").openOn(mapa); }, 120);
 }
+// 06/12 (usuário: "quero tudo"): manejo ao vivo pela simulação dos bichos lida na memória do jogo
+function manejoAoVivoHtml(v) {
+  if (!v || !v.ligado) return "";
+  const mortes = (v.mortes || []).map(m => `<div class="mj-mon-i"><b>${esc(m.especie_nome || "Animal")}</b> ${m.sexo === 0 ? "macho" : m.sexo === 1 ? "fêmea" : ""}
+      <span>sumiu ${m.dia != null ? `no dia ${m.dia}` : ""}${m.hora != null ? ` às ${horaTexto(m.hora)}` : ""}${m.predador_nome ? ` · ${esc(m.predador_nome.toLowerCase())} por perto` : ""}${m.dist != null ? ` · ${metros(m.dist)} de você` : ""}</span>
+      <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: m.x, y: m.y, txt: "Onde " + (m.especie_nome || "o animal") + " sumiu da simulação" })})'>Ver</button></div>`).join("");
+  const preds = (v.predadores || []).map(o => `<div class="mj-mon-i"><b>${esc(o.predador_nome || "Predador")}</b> perto de um bando de ${esc((o.presa_nome || "").toLowerCase())}
+      <span>a ${metros(o.dist)} do bando (${o.n} ${o.n === 1 ? "animal" : "animais"})${o.de_voce != null ? ` · ${metros(o.de_voce)} de você` : ""}</span></div>`).join("");
+  return `<div class="mj-aovivo"><h4>Ao vivo na simulação do jogo</h4>
+    ${!v.lendo ? `<p class="item-sub">Com o jogo aberto numa reserva, o app lê a simulação dos bichos (até 1 min para começar).</p>` : ""}
+    ${v.lendo ? `<h5>Predadores encostando nos bandos agora</h5>${preds || `<p class="item-sub">Nenhum predador a menos de 250 m de um bando que ele caça.</p>`}` : ""}
+    <h5>Sumiram da simulação (provável morte)</h5>${mortes || `<p class="item-sub">Nenhum ainda. Quem some sem ser abate seu aparece aqui antes de o save do jogo mostrar.</p>`}</div>`;
+}
 async function renderManejo() {
   let d;
   try { d = await (await fetch("/api/manejo")).json(); } catch { return; }
@@ -2245,6 +2213,7 @@ async function renderManejo() {
   p.innerHTML = `<header class="pag-topo"><h2>Manejo · ${esc(NOME_RESERVA(d.reserva))}</h2>
       <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${d.dia} do jogo pelo contador do app. Nada aqui mexe no jogo.</p></header>
     ${agora}
+    ${manejoAoVivoHtml(d.ao_vivo)}
     ${agendaHtml()}
     <details class="mj-trilhas"><summary>Como ler a camada Manejo do mapa</summary>
       <ul>
@@ -2366,6 +2335,19 @@ for (const sel of ["#mapa", ".mapa-papel", ".palco", ".barra-mapa"]) {
   const el = document.querySelector(sel);
   if (el) el.addEventListener("scroll", () => { if (el.scrollLeft || el.scrollTop) { el.scrollLeft = 0; el.scrollTop = 0; } }, { passive: true });
 }
+// 06/12: a faixa de camadas e botões fica em cima do mapa (fora da imagem): o mapa começa embaixo dela
+(function () {
+  const barra = document.querySelector(".barra-mapa"), caixa = document.querySelector(".mapa-papel");
+  if (!barra || !caixa || !window.ResizeObserver) return;
+  let ult = -1;
+  new ResizeObserver(() => {
+    const h = document.body.classList.contains("v-mapa") ? 0 : barra.offsetHeight;
+    if (h === ult) return;
+    ult = h;
+    caixa.style.setProperty("--barra-h", h + "px");
+    try { mapa.invalidateSize(); } catch { /* mapa ainda não existe */ }
+  }).observe(barra);
+})();
 // telas que deixam de ser estreitas: a aba do Earl some, volta para o mapa
 window.addEventListener("resize", () => { if (abaAtual === "contratos" && !earlEmAba()) irPara("mapa"); });
 

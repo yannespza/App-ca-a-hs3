@@ -866,8 +866,6 @@ def t_relatorio_tocaia(c, mod, painel, **_):
 
 @regra("Camada Bandos (06/12): ícone no centro das zonas do bando, tamanho pelo censo aprendido e posição ao vivo perto de você")
 def t_bandos_mapa(c, mod, painel, **_):
-    global _POS_RESERVA
-    _POS_RESERVA = painel._posicoes_reserva
     z7 = [{"x": Z_COMER["x"] + dx, "y": Z_COMER["y"] + dy} for dx, dy in ((0, 0), (20000, 0), (0, 20000), (20000, 20000),
                                                                          (10000, 10000), (-10000, 0), (0, -10000))]
     zs = [zona(p_, tipo=t, grupo=77, descoberta=(i == 0)) for i, (p_, t) in enumerate(zip(z7, ["Eating", "Drinking", "Sleeping",
@@ -901,10 +899,12 @@ def t_bandos_mapa(c, mod, painel, **_):
         cenario(c, mod, zonas=zs, animais=[])
         c.dados["bando_zonas"][NIVEL] = {f"{ESP}|3": {"77": 3}}
         base = {"x": z7[2]["x"] + 5000, "y": z7[2]["y"]}
-        eco = {i: (base["x"] + i * 100, base["y"]) for i in range(1, 8)}
-        eco[8] = (base["x"] + 900000, base["y"])            # um desgarrado longe não puxa o ícone
-        eco[999] = (0.0, 0.0)                               # fora do censo: ignorado
-        painel._posicoes_reserva = lambda c_: eco
+        eco = {i: [(base["x"] + i * 100, base["y"])] for i in range(1, 8)}
+        eco[8] = [(base["x"] + 900000, base["y"])]          # um desgarrado longe não puxa o ícone
+        eco[999] = [(0.0, 0.0)]                             # fora do censo: ignorado
+        import simulacao
+        c.__dict__.pop("_sim", None)
+        simulacao.atualizar(c, trilhas=eco)
         d3 = painel.bandos_mapa(c)
         b3 = next(x for x in d3["bandos"] if x["id"] == "77")
         assert b3["vivo"]["fonte"] == "memoria" and not b3["vivo"]["estimado"] and b3["vivo"]["n"] == 8, b3
@@ -914,11 +914,10 @@ def t_bandos_mapa(c, mod, painel, **_):
         b4 = next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
         assert b4["vivo"]["fonte"] == "memoria" and b4["vivo"]["estimado"], b4
         # longe demais de qualquer bando da espécie: fica no território
-        painel._posicoes_reserva = lambda c_: {i: (9e7, 9e7) for i in range(1, 9)}
+        simulacao.atualizar(c, trilhas={i: [(9e7, 9e7)] for i in range(1, 9)})
         assert "vivo" not in next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
     finally:
-        painel.__dict__.pop("_posicoes_reserva", None)
-        painel._posicoes_reserva = _POS_RESERVA
+        c.__dict__.pop("_sim", None)
         c.__dict__.pop("pop_aqui", None)          # volta ao método da classe
         if tab_antes is None:
             c.dados.get("bando_zonas", {}).pop(NIVEL, None)
@@ -926,7 +925,80 @@ def t_bandos_mapa(c, mod, painel, **_):
             c.dados["bando_zonas"][NIVEL] = tab_antes
 
 
-_POS_RESERVA = None
+@regra("Simulação (06/12): rastro do mais novo para o mais velho, bichos longe na tocaia com hora de chegada, aprende bandos parados, sumiço vira provável morte, rota desvia só do bando")
+def t_simulacao(c, mod, painel, **_):
+    import memoria
+    import simulacao
+    # roda de 50: o mais novo é o começo da sequência circular (43 depois de 2, 1, 0, 49…)
+    r = memoria.ordenar_rastro([(0, 1, 1), (1, 2, 2), (2, 3, 3), (43, 9, 9), (44, 8, 8), (49, 7, 7)])
+    assert r[0] == (9, 9) and r[-1] == (3, 3), r
+    assert memoria.ordenar_rastro([(6, 2, 2), (5, 1, 1), (7, 3, 3)])[0] == (1, 1)
+    # bando 77 (7 zonas) longe de você; bicho 11 andando pela simulação direto para a zona de comida
+    z7 = [{"x": Z_COMER["x"] + dx, "y": Z_COMER["y"] + dy} for dx, dy in ((0, 0), (60000, 0), (-60000, 0))]
+    zs = [zona(p_, tipo=t, grupo=77) for p_, t in zip(z7, ["Eating", "Drinking", "Sleeping"])]
+    for z_ in zs:
+        z_["bando_jogo"] = 77
+    cenario(c, mod, zonas=zs, animais=[])
+    animais = {i: {"id": i, "especie": ESP, "sexo": i % 2, "potencial": 0.5, "bando": 3} for i in (11, 12, 13)}
+    animais[90] = {"id": 90, "especie": "Animals.Types.Wolf.Gray", "sexo": 0, "potencial": 0.5, "bando": 1}
+    c.pop_aqui = lambda nivel=None: {"animais": animais}
+    tab_antes = (c.dados.get("bando_zonas") or {}).get(NIVEL)
+    c.dados.setdefault("bando_zonas", {})[NIVEL] = {f"{ESP}|3": {"77": 3}}
+    c.__dict__.pop("_sim", None)
+    c.cfg["bandos_memoria"] = True
+    t0 = time.time() - 400
+    zc = Z_COMER
+
+    def rastro(dist_m):        # 3 pontos andando para a zona de comida (vindo do sul), o mais novo a dist_m
+        return [(zc["x"], zc["y"] - (dist_m + k * 70) * 100) for k in range(3)]
+    parados = {12: [(z7[2]["x"] + 2000, z7[2]["y"])], 13: [(z7[2]["x"] - 1500, z7[2]["y"] + 1000)],
+               90: [(z7[2]["x"] + 9000, z7[2]["y"])]}
+    try:
+        simulacao.atualizar(c, agora=t0, trilhas={11: rastro(900), **parados})
+        simulacao.atualizar(c, agora=t0 + 60, trilhas={11: rastro(830), **parados})
+        b = simulacao._estado(c)["bichos"][11]
+        b["mudou"] = time.time() - 5            # andou agora há pouco
+        simulacao._estado(c)["ts"] = time.time()
+        painel.rastrear_animais(c)
+        painel.rastrear_animais(c)
+        z_comer = zs[0]
+        zi = painel.indo_para(c, 11, ESP)
+        assert zi is not None and dist(zi, z_comer) < 5, f"bicho longe (simulação) indo para a zona não foi visto: {zi}"
+        pv = painel.previsao_viva(c, z_comer, ESP, raio=3000)
+        assert pv and pv["id"] == 11 and abs(pv["eta_s"] - 830 / painel.VEL_SIM_M_S) < 60, pv
+        hb = painel.chegada_bando(c, z_comer, ESP, 15.0, 0)
+        assert hb and "indo para a zona" in hb["texto"] and 10 <= hb["min_reais"] <= 15, hb
+        # parados (há > 150 s) dentro de zonas de um bando só: vota bando do censo → bando do mapa
+        c.dados["bando_zonas"][NIVEL] = {}
+        for k in (12, 13):
+            simulacao._estado(c)["bichos"][k]["desde"] = time.time() - 600
+        c.__dict__.pop("_bando_voto_em", None)
+        simulacao.aprender_bandos(c)
+        votos = c.dados["bando_zonas"][NIVEL].get(f"{ESP}|3") or {}
+        assert votos.get("77") == 2, f"não aprendeu o bando pelos bichos parados da simulação: {votos}"
+        # sumiu da simulação por 4 min (sem ser abate seu) = provável morte, com o lobo perto anotado
+        st = simulacao._estado(c)
+        st["bichos"][12]["visto"] = time.time() - 400
+        for k in (13, 90, 11):
+            st["bichos"][k]["visto"] = time.time()
+        st["ler_em"] = 0
+        simulacao.atualizar(c, trilhas={13: parados[13], 90: parados[90], 11: [(z7[2]["x"] + 1000, z7[2]["y"])]})
+        mortes = simulacao.mortes_recentes(c)
+        assert mortes and mortes[0]["id"] == 12 and mortes[0]["predador"] == "Animals.Types.Wolf.Gray", mortes
+        preds = simulacao.predadores_nos_bandos(c)
+        assert preds and preds[0]["bando"] == "77", preds
+        # a rota da tocaia desvia só do bando: um bicho de outra espécie no caminho não muda nada
+        membros, meio = painel._bando_da_tocaia(c, z_comer, ESP)
+        assert {m["id"] for m in membros} == {11, 13}, membros
+    finally:
+        c.__dict__.pop("_sim", None)
+        c.__dict__.pop("pop_aqui", None)
+        c.__dict__.pop("_vivos_tocaia", None)
+        c.dados.pop("sim_mortes", None)
+        if tab_antes is None:
+            c.dados.get("bando_zonas", {}).pop(NIVEL, None)
+        else:
+            c.dados["bando_zonas"][NIVEL] = tab_antes
 
 
 @regra("Agenda dos bichos (06/12): horários do jogo agrupados por rotina; quem está comendo agora e quando volta")

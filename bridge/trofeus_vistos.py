@@ -117,6 +117,26 @@ def viagem_mais_perto(pontos, ref):
     return {"nome": p.get("nome"), "x": p["x"], "y": p["y"], "z": p.get("z") or 0, "metros": round(_dist(p, ref))}
 
 
+def _acompanhar(c, painel, a, k, sim_bichos, sim_mortos):
+    """Situação do troféu pela simulação (sem posição): {"estado": "vivo"|"sumiu", "tocaia": {zona}|None,
+    "motivo"}. tocaia = a zona para onde ele está indo (ou onde está parado), para o botão "Tocaia para ele"."""
+    if k in sim_mortos:
+        return {"estado": "sumiu"}
+    if not sim_bichos or not str(k).isdigit() or int(k) not in sim_bichos:
+        return None
+    out = {"estado": "vivo", "tocaia": None}
+    try:
+        z, motivo = painel.zona_do_alvo(c, int(k), a.get("especie"))
+        if z is not None:
+            out["tocaia"] = {"x": z["x"], "y": z["y"], "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                             "indo": motivo == "indo"}
+        else:
+            out["motivo"] = motivo
+    except Exception as e:
+        print("tocaia do troféu:", e)
+    return out
+
+
 def lista(c):
     """Os possíveis troféus avistados na reserva atual (ou na última com avistamentos, fora de reserva)."""
     import painel          # painel importa muita coisa; aqui só quando a aba pede
@@ -140,6 +160,16 @@ def lista(c):
         primeiro.setdefault(k, x.get("dia"))
     zonas = c.zonas() if aqui else []
     pontos = painel.pontos_viagem(c) if aqui else []
+    # 06/12 (usuário): o mapa continua com a última posição vista no binóculo, mas o app acompanha o troféu pela
+    # simulação do jogo (vivo? sumiu? para que zona vai?) sem mostrar onde ele está.
+    sim_bichos, sim_mortos = {}, set()
+    if aqui:
+        try:
+            import simulacao
+            sim_bichos = simulacao.bichos(c)
+            sim_mortos = {str(m.get("id")) for m in simulacao.mortes_recentes(c, nivel, 200)}
+        except Exception as e:
+            print("troféus na simulação:", e)
     st = c.estado or {}
     itens = []
     for k, x in ultimo.items():
@@ -170,6 +200,7 @@ def lista(c):
         if a["viagem"] and isinstance(a.get("pos"), dict):
             a["viagem"]["ate_avistamento_m"] = round(_dist(a["viagem"], a["pos"]))
         a["distancia_m"] = round(_dist(st["pos"], a["pos"])) if aqui and isinstance(st.get("pos"), dict) and isinstance(a.get("pos"), dict) else None
+        a["sim"] = _acompanhar(c, painel, a, k, sim_bichos, sim_mortos) if aqui else None
         itens.append(a)
     itens.sort(key=lambda a: (a["nivel"] != "forte", -(a.get("ts") or 0)))
     return {"ok": True, "reserva": nivel, "aqui": aqui, "itens": itens, "dia_jogo": d.get("dia_jogo"),
