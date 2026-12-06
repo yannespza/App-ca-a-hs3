@@ -4996,6 +4996,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.dados_loja())
         if caminho == "/api/licencas_loja":
             return self.responder(200, APP.dados_licencas_loja())
+        if caminho == "/api/bandos":
+            with APP.lock:
+                return self.responder(200, painel.bandos_mapa(APP))
         if caminho == "/api/agenda":
             with APP.lock:
                 return self.responder(200, APP.agenda_bichos())

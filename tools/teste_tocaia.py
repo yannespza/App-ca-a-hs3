@@ -864,6 +864,45 @@ def t_relatorio_tocaia(c, mod, painel, **_):
         c.dados["tocaias_relatorios"] = []
 
 
+@regra("Camada Bandos (06/12): ícone no centro das zonas do bando, tamanho pelo censo aprendido e posição ao vivo perto de você")
+def t_bandos_mapa(c, mod, painel, **_):
+    z7 = [{"x": Z_COMER["x"] + dx, "y": Z_COMER["y"] + dy} for dx, dy in ((0, 0), (20000, 0), (0, 20000), (20000, 20000),
+                                                                         (10000, 10000), (-10000, 0), (0, -10000))]
+    zs = [zona(p_, tipo=t, grupo=77, descoberta=(i == 0)) for i, (p_, t) in enumerate(zip(z7, ["Eating", "Drinking", "Sleeping",
+                                                                                              "Roaming", "Eating", "Drinking", "Sleeping"]))]
+    zs.append(zona({"x": Z_BEBER["x"] - 90000, "y": Z_BEBER["y"]}, esp="Animals.Types.Rabbit.CottonTail.Colorado", tipo="Eating", grupo=5, descoberta=False))
+    perto = {"x": z7[1]["x"] + 2000, "y": z7[1]["y"]}
+    cenario(c, mod, zonas=zs, animais=[{"id": 501, "especie": ESP, "x": perto["x"], "y": perto["y"], "comp": "Eating"},
+                                       {"id": 502, "especie": ESP, "x": perto["x"] + 500, "y": perto["y"], "comp": "Eating"}])
+    tab_antes = (c.dados.get("bando_zonas") or {}).get(NIVEL)
+    animais = {i: {"id": i, "especie": ESP, "sexo": i % 2, "potencial": 0.5 + i / 100, "bando": 3} for i in range(1, 9)}
+    c.pop_aqui = lambda nivel=None: {"animais": animais}
+    c.dados.setdefault("bando_zonas", {})[NIVEL] = {f"{ESP}|3": {"77": 3}}
+    try:
+        d = painel.bandos_mapa(c)
+        assert d["ok"] and len(d["bandos"]) == 2, d
+        b = next(x for x in d["bandos"] if x["id"] == "77")
+        cx = sum(p_["x"] for p_ in z7) / 7
+        cy = sum(p_["y"] for p_ in z7) / 7
+        assert abs(b["x"] - cx) < 1 and abs(b["y"] - cy) < 1, "o ícone não ficou no centro das zonas do bando"
+        assert b["zonas"] == 7 and b["descobertas"] == 1 and b["grande"], b
+        assert b["tamanho"] == 8 and b["machos"] == 4 and b["femeas"] == 4 and b["aprendido"], b
+        assert b["vivo"]["n"] == 2 and abs(b["vivo"]["x"] - (perto["x"] + 250)) < 1, b.get("vivo")
+        coelho = next(x for x in d["bandos"] if x["id"] == "5")
+        assert not coelho["grande"] and "tamanho" not in coelho and not coelho["aprendido"], coelho
+        assert d["especies"][0]["especie"] == ESP and d["especies"][0]["animais"] == 8, d["especies"]
+        # sem o bando aprendido, o bicho conta pelo território (só um bando da espécie a até 300 m)
+        c.dados["bando_zonas"][NIVEL] = {}
+        b2 = next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
+        assert "tamanho" not in b2 and b2["vivo"]["n"] == 2, b2
+    finally:
+        c.__dict__.pop("pop_aqui", None)          # volta ao método da classe
+        if tab_antes is None:
+            c.dados.get("bando_zonas", {}).pop(NIVEL, None)
+        else:
+            c.dados["bando_zonas"][NIVEL] = tab_antes
+
+
 @regra("Agenda dos bichos (06/12): horários do jogo agrupados por rotina; quem está comendo agora e quando volta")
 def t_agenda_bichos(c, mod, painel, **_):
     crep = {"comer": [[4.383, 9.683], [14.283, 19.583]], "dormir": [[19.583, 4.383], [9.683, 14.283]], "periodo": "Crepuscular"}

@@ -1,0 +1,123 @@
+// 06/12 (usuário: "um mod mostra onde os bandos estão no mapa; seria mais um botão no mapa"): camada Bandos.
+// Um ícone por bando no centro do território dele (as zonas do bando), como o ícone de bando do mapa do jogo.
+// Número = tamanho do bando pelo censo do save (quando o app já aprendeu qual é o bando). Perto de você (~800 m),
+// o ícone vai para onde o bando está agora, com um tracejado até o centro do território.
+const grupoBandos = L.layerGroup();
+const marcBandos = {};
+let bandosDados = null, bandosTimer = null, bandosFiltro = "grandes";
+
+function bandoFichaHtml(b) {
+  const lin = (r, v) => `<p class="bd-lin"><span>${r}</span> ${v}</p>`;
+  const tam = b.tamanho
+    ? `${b.tamanho} animais <small>(${b.machos} machos, ${b.femeas} fêmeas${b.pot_max ? ` · melhor potencial ${Math.round(b.pot_max * 100)}%` : ""})</small>`
+    : `<small>ainda não aprendido</small>`;
+  const vivo = b.vivo
+    ? `${b.vivo.n} à vista${b.vivo.alerta ? `, ${b.vivo.alerta} em alerta` : ""} · ${metros(b.vivo.longe_centro_m)} do centro`
+    : "longe de você (o jogo só mostra os bichos a até ~800 m)";
+  return `<div class="bd-ficha"><h4>${silhueta(b.grupo, b.especie)} ${esc(b.nome || "Bando")}</h4>
+    ${lin("Tamanho", tam)}
+    ${lin("Território", `${b.zonas} zona${b.zonas > 1 ? "s" : ""}${b.descobertas ? ` · ${b.descobertas} descoberta${b.descobertas > 1 ? "s" : ""}` : " · nenhuma descoberta"}`)}
+    ${lin("Agora", vivo)}
+    ${b.dist_m != null ? lin("De você", metros(b.dist_m)) : ""}
+    <div class="tv-acoes"><button class="btn-papel verde" onclick='levarAZona(${JSON.stringify(b.vivo ? { x: b.vivo.x, y: b.vivo.y } : { x: b.x, y: b.y })}, ${JSON.stringify("Bando de " + (b.nome || ""))})'>Levar até lá (rota)</button></div>
+    ${b.aprendido ? "" : `<p class="item-sub">O tamanho aparece quando o app vê um bicho do bando parado numa zona dele (ou pela Patrulha).</p>`}</div>`;
+}
+
+function bandoPassaFiltro(b) {
+  if (bandosFiltro === "todos") return true;
+  if (bandosFiltro === "grandes") return b.grande;
+  return b.especie === bandosFiltro;
+}
+
+function desenharBandos() {
+  const d = bandosDados;
+  const vistos = new Set();
+  for (const b of (d && d.bandos) || []) {
+    if (!bandoPassaFiltro(b)) continue;
+    vistos.add(b.id);
+    const pos = b.vivo || b;
+    const cls = `mk-bando ${b.descobertas ? "" : "nd"} ${b.vivo ? "vivo" : ""}`;
+    const icone = L.divIcon({ className: "", html: `<div class="${cls}">${silhueta(b.grupo, b.especie)}${b.tamanho ? `<b>${b.tamanho}</b>` : ""}</div>`,
+      iconSize: [28, 28], iconAnchor: [14, 14] });
+    let m = marcBandos[b.id];
+    if (!m) {
+      m = { mk: L.marker(toLL(pos), { icon: icone, zIndexOffset: b.vivo ? 650 : 300, riseOnHover: true }), linha: null };
+      m.mk.bindPopup("", { maxWidth: 300, minWidth: 230, autoPanPaddingTopLeft: [20, 130], autoPanPaddingBottomRight: [20, 110] });
+      m.mk.on("popupopen", () => { const c = m.mk.getPopup().getElement(); if (c) { L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); } });
+      grupoBandos.addLayer(m.mk);
+      marcBandos[b.id] = m;
+    } else {
+      m.mk.setLatLng(toLL(pos));
+      m.mk.setIcon(icone);
+      m.mk.setZIndexOffset(b.vivo ? 650 : 300);
+    }
+    m.mk.setPopupContent(bandoFichaHtml(b));
+    if (b.vivo && b.vivo.longe_centro_m > 40) {
+      const pts = [toLL(b.vivo), toLL(b)];
+      if (m.linha) m.linha.setLatLngs(pts);
+      else { m.linha = L.polyline(pts, { color: "#f3e6c4", weight: 1.5, opacity: .7, dashArray: "4 5", interactive: false }); grupoBandos.addLayer(m.linha); }
+    } else if (m.linha) { grupoBandos.removeLayer(m.linha); m.linha = null; }
+  }
+  for (const id of Object.keys(marcBandos)) {
+    if (!vistos.has(id)) {
+      grupoBandos.removeLayer(marcBandos[id].mk);
+      if (marcBandos[id].linha) grupoBandos.removeLayer(marcBandos[id].linha);
+      delete marcBandos[id];
+    }
+  }
+}
+
+function preencherFiltroBandos() {
+  const sel = $("bd-filtro");
+  if (!sel || !bandosDados) return;
+  const esp = bandosDados.especies || [];
+  const grandes = esp.filter(e => e.grande).reduce((t, e) => t + e.bandos, 0);
+  const total = esp.reduce((t, e) => t + e.bandos, 0);
+  const opc = [`<option value="grandes">Caça grande e predadores (${grandes})</option>`, `<option value="todos">Todas as espécies (${total})</option>`]
+    .concat(esp.map(e => `<option value="${esc(e.especie)}">${esc(e.nome || e.especie)} (${e.bandos}${e.aprendidos ? ` · ${e.animais} animais` : ""})</option>`));
+  const atual = bandosFiltro;
+  sel.innerHTML = opc.join("");
+  sel.value = [...sel.options].some(o => o.value === atual) ? atual : "grandes";
+  bandosFiltro = sel.value;
+}
+
+async function carregarBandos() {
+  let d;
+  try { d = await (await fetch("/api/bandos")).json(); } catch { return; }
+  if (!d || !d.ok) return;
+  const nova = !bandosDados || bandosDados.nivel !== d.nivel;
+  bandosDados = d;
+  if (nova) {
+    for (const id of Object.keys(marcBandos)) delete marcBandos[id];
+    grupoBandos.clearLayers();
+  }
+  preencherFiltroBandos();
+  desenharBandos();
+}
+
+function ligarBandos(ligado) {
+  const sel = $("bd-filtro");
+  if (sel) sel.style.display = ligado ? "" : "none";
+  if (ligado) {
+    grupoBandos.addTo(mapa);
+    carregarBandos();
+    clearInterval(bandosTimer);
+    bandosTimer = setInterval(carregarBandos, 10000);     // perto de você o bando anda: relê a cada 10 s
+  } else {
+    mapa.removeLayer(grupoBandos);
+    clearInterval(bandosTimer);
+    bandosTimer = null;
+  }
+  try { localStorage.setItem("hs3_bandos", ligado ? "1" : "0"); } catch { /* sem armazenamento */ }
+}
+
+(function () {
+  const f = $("f-bandos"), sel = $("bd-filtro");
+  if (!f) return;
+  if (sel) sel.onchange = () => { bandosFiltro = sel.value; desenharBandos(); };
+  f.onchange = (e) => ligarBandos(e.target.checked);
+  let ligado = false;
+  try { ligado = localStorage.getItem("hs3_bandos") === "1"; } catch { /* sem armazenamento */ }
+  f.checked = ligado;
+  if (ligado) ligarBandos(true);
+})();

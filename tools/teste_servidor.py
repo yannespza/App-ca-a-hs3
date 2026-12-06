@@ -247,6 +247,8 @@ try:
     confere(rs["Colorado"]["especies"][0]["situacao"] in ("sem", "esgotada"), "licenças: as que precisam comprar vêm primeiro")
     st_, corpo_ = get("/api/licencas_loja")
     confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
+    st_, corpo_ = get("/api/bandos")
+    confere(st_ == 200 and json.loads(corpo_).get("ok") and "bandos" in json.loads(corpo_), "bandos do mapa: /api/bandos responde")
     st_, corpo_ = get("/api/agenda")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "reservas" in json.loads(corpo_), "agenda dos bichos: /api/agenda responde")
     st_, corpo_ = get("/api/relatorios_tocaia")

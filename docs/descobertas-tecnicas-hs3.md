@@ -108,6 +108,24 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - A conferir: aumentar DetectionRadiusMeter no chamador na mão antes de tocar (trazer bando de mais longe, inclusive
   fora dos ~800 m de atores); repetir o chamado a cada 30 s; se o bando chega até o ponto.
 
+## Bandos no mapa do jogo (sondas tools/dev-mod/sonda_bandos1–3, 06/12) ✅
+
+- O mapa do jogo (W_HS3MapPanel) tem um widget por bando: HerdNavigationIconWidget (BP W_AnimalHerd_Widget_C), 782 no
+  Colorado = 782 grupos das zonas (164 de caça grande com 7 zonas + 618 de caça pequena/aves com 1 zona). Contagem por
+  espécie igual à de outros mods (lebre 50, lince 10, lobo 13, uapiti 16…).
+- Campos (NavigationIconWidget): NavigationActorData {Hash, MapIconDataId (DA_Herd_MapIconData), Transform,
+  ExtraTags (Map.Icon.IsDiscoverable, Map.Filter.AnimalZones, a etiqueta da espécie), ParentHash}, IconImage com a
+  textura do jogo (T_UI_Animal_Icon_Bobcat etc.). Visibilidade 3 = bando descoberto (263), 1 = escondido (519).
+- Hash do widget = grupo das zonas (zonas_<mapa>.json). A posição do ícone é o CENTRO das zonas do bando (média das 7;
+  a própria zona na caça pequena), conferido a 1 cm em todos, e não muda (60 s sem mexer nenhum). Ou seja: o jogo NÃO
+  dá a posição ao vivo do bando longe do jogador; ao vivo só os bichos a até ~800 m (animais.json).
+- NavigationContentComponent.NavigationActorDataMap (54 tipos de ícone) e NavigationActorDataChildsMap (782).
+  EcoSimManagerGenuine: RemoteViewerIsEnabled false (visualizador remoto do EcoSim desligado no jogo).
+- Save: EcoSimData tem registro 0x42 por bando (índice, espécie) e 0x45 (44 bytes, floats 0–1: parecem as
+  necessidades do bando), sem posição. No fim do bloco há pares (x, y, DateTime) em metros (rastros?).
+- App: camada "Bandos" do mapa (painel.bandos_mapa, /api/bandos, web/bandos.js) usa as zonas que o mod já exporta;
+  nada novo roda no jogo.
+
 ## Roupas (como o jogo calcula)
 
 - HS3AttributeSet_Detection: fator = clamp((soma dos atributos das 6 peças vestidas + 150) / 600). Ex.: visual 410 → 0,9333; som 420 → 0,95; cheiro 460 → 1,0.

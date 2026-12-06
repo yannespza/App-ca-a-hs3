@@ -1039,3 +1039,15 @@ body.apk .so-apk { display: inline-flex !important; }
 .ficha-agenda .ag-horas { font-size: 10px; margin-bottom: 2px; }
 .ficha-peso-ant.ag-ok { color: #4f7d2a; font-weight: 600; }
 .ficha-agenda .ficha-peso-ant { text-align: left; }
+
+/* 06/12: camada Bandos do mapa (ícone por bando no centro do território; número = tamanho pelo censo) */
+.mk-bando { position: relative; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #2b2a22; border: 2px solid #e8dcc0; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.mk-bando svg, .mk-bando .sil-img { width: 19px !important; height: 16px !important; min-width: 0; min-height: 0; fill: #f3e6c4; color: #f3e6c4; stroke: none; }
+.mk-bando.nd { opacity: .62; border-style: dashed; }
+.mk-bando.vivo { border-color: #8fd14f; box-shadow: 0 0 0 3px rgba(143,209,79,.35), 0 1px 4px rgba(0,0,0,.5); opacity: 1; }
+.mk-bando b { position: absolute; right: -9px; top: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #111; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+.bd-ficha h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.bd-ficha h4 svg, .bd-ficha h4 .sil-img { width: 26px !important; height: 20px !important; }
+.bd-lin { margin: 3px 0; line-height: 1.35; }
+.bd-lin span { font-weight: 700; margin-right: 4px; }
+.bd-lin small { color: var(--liquen, #6b4a32); }

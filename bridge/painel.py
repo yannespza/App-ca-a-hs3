@@ -1697,6 +1697,105 @@ def avisar_bandos_da_area(c, vivos):
                  tipo="bandos")
 
 
+# ---------------------------------------------------------------- 06/12: camada "Bandos" do mapa
+GRANDES_BANDO = ("Deer", "Elk", "Sheep", "Bison", "Bear", "Wolf", "Feline", "Fox", "Canine", "Pig", "Peccary",
+                 "Antelope", "Pronghorn", "Goat", "Moose")
+VIVO_BANDO_M = 300          # bicho a até 300 m de uma zona do próprio bando (sem o bando aprendido) conta como dele
+
+
+def bandos_mapa(c):
+    """06/12 (usuário: "um mod mostra onde os bandos estão no mapa"; sondas sonda_bandos1–3): o mapa do jogo tem
+    um ícone por bando (HerdNavigationIconWidget, 782 no Colorado) e o ícone fica no CENTRO das zonas do bando
+    (média das 7 zonas na caça grande; a própria zona na caça pequena), conferido a 1 cm em todos. O jogo não
+    move esse ícone: a posição ao vivo do bando só existe para os bichos a até ~800 m (animais.json). Então:
+    centro do território de cada bando (das zonas que o mod já exporta), tamanho pelo censo do save quando o
+    bando já foi aprendido, e, perto de você, onde ele está agora."""
+    zs = c.zonas() or []
+    bandos = {}
+    for z in zs:
+        g = z.get("bando_jogo")
+        if g is None or not isinstance(z.get("x"), (int, float)):
+            continue
+        b = bandos.setdefault(g, {"id": str(g), "especie": z.get("especie"), "grupo": z.get("grupo"), "nome": z.get("especie_nome"),
+                                  "_xs": [], "_ys": [], "zonas": 0, "descobertas": 0, "tipos": set()})
+        b["_xs"].append(z["x"])
+        b["_ys"].append(z["y"])
+        b["zonas"] += 1
+        b["descobertas"] += 1 if z.get("descoberta") else 0
+        if z.get("tipo"):
+            b["tipos"].add(z["tipo"])
+    # tamanho pelo censo: bando do censo (espécie|índice) → bando do mapa pelos votos aprendidos
+    tam = {}
+    pop = c.pop_aqui() if hasattr(c, "pop_aqui") else None
+    tabela = ((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}
+    if pop:
+        por_chave = {}
+        for a in (pop.get("animais") or {}).values():
+            if a.get("bando") is not None:
+                por_chave.setdefault(_chave_bando(a), []).append(a)
+        for chave, votos in tabela.items():
+            if not votos or chave not in por_chave:
+                continue
+            g, n = max(votos.items(), key=lambda t: t[1])
+            if n < BANDO_VOTOS_MIN or n < 0.7 * sum(votos.values()):
+                continue
+            membros = por_chave[chave]
+            tam[str(g)] = {"tamanho": len(membros), "machos": sum(1 for a in membros if a.get("sexo") == 0),
+                           "femeas": sum(1 for a in membros if a.get("sexo") == 1),
+                           "pot_max": round(max((a.get("potencial") or 0) for a in membros), 2)}
+    # ao vivo: bichos que o jogo mostra agora (até ~800 m), cada um no bando dele
+    vivos = []
+    try:
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
+    except Exception:
+        pass
+    por_esp = {}
+    for z in zs:
+        if z.get("bando_jogo") is not None:
+            por_esp.setdefault(z.get("especie"), []).append(z)
+    ao_vivo = {}
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)) or not a.get("especie"):
+            continue
+        g = bando_do_mapa(c, a.get("id")) if a.get("id") is not None else None
+        if g is None:
+            perto = [z for e_, l in por_esp.items() if _mesma(e_, a["especie"]) for z in l if _dist(a, z) <= VIVO_BANDO_M * 100]
+            gs = {str(z["bando_jogo"]) for z in perto}
+            if len(gs) == 1:
+                g = gs.pop()
+        if g is None:
+            continue
+        ao_vivo.setdefault(str(g), []).append(a)
+    eu = (c.estado or {}).get("pos")
+    saida = []
+    for g, b in bandos.items():
+        k = str(g)
+        cx, cy = sum(b.pop("_xs")) / b["zonas"], sum(b.pop("_ys")) / b["zonas"]
+        b.update({"x": round(cx, 1), "y": round(cy, 1), "tipos": sorted(b["tipos"]),
+                  "grande": any(f".{t}" in f".{b['especie'] or ''}" for t in GRANDES_BANDO)})
+        b.update(tam.get(k, {}))
+        b["aprendido"] = k in tam
+        vv = ao_vivo.get(k)
+        if vv:
+            vx, vy = sum(a["x"] for a in vv) / len(vv), sum(a["y"] for a in vv) / len(vv)
+            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": len(vv),
+                         "alerta": sum(1 for a in vv if a.get("alerta")),
+                         "longe_centro_m": round(((vx - cx) ** 2 + (vy - cy) ** 2) ** 0.5 / 100)}
+        if isinstance(eu, dict) and isinstance(eu.get("x"), (int, float)):
+            ref = b.get("vivo") or b
+            b["dist_m"] = round(_dist(eu, ref) / 100)
+        saida.append(b)
+    esp = {}
+    for b in saida:
+        e = esp.setdefault(b["especie"], {"especie": b["especie"], "nome": b["nome"], "grupo": b["grupo"], "bandos": 0,
+                                          "grande": b["grande"], "aprendidos": 0, "animais": 0})
+        e["bandos"] += 1
+        e["aprendidos"] += 1 if b["aprendido"] else 0
+        e["animais"] += b.get("tamanho") or 0
+    return {"ok": True, "nivel": c.nivel(), "bandos": saida,
+            "especies": sorted(esp.values(), key=lambda e: (not e["grande"], e["nome"] or ""))}
+
+
 def bando_do_mapa(c, id_):
     """O bando do mapa (chave `bando_jogo` das zonas) do animal, pelos votos aprendidos, ou None."""
     b = _bando_censo(c, id_)
