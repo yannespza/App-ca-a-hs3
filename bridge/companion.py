@@ -4417,6 +4417,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 if pop:
                     self.enriquecer_censo(item, item.get("id"), item.get("especie"))
                 self.crescimento(item, item.get("id"))
+                am = self.alvo_de_missao(item.get("id"), item.get("pos"))       # 05/12: alvo da tocaia/contrato
+                if am:
+                    item["alvo_missao"] = am
                 a = alv.get(str(item.get("id")))
                 if a:
                     item["alvejado"] = self.situacao_alvejado(a, abatidos_ids)

@@ -581,6 +581,22 @@ class CardsJogo:
         if self.card_no_jogo_ligado() and p and p[0] == str(id_) and time.time() - p[1] < 8:
             threading.Thread(target=self.desenhar_ficha, args=(str(id_), None), daemon=True).start()
 
+    def alvo_de_missao(self, id_, pos=None):
+        """05/12 (usuário: "quando eu avistar o alvo com a luneta, a ficha dizer que é o alvo daquela tocaia"):
+        missão ativa cujo alvo é este animal -> faixa no topo da ficha (jogo e app)."""
+        if id_ is None:
+            return None
+        m = next((m for m in self.dados.get("missoes") or [] if m.get("status") == "ativa"
+                  and str((m.get("cond") or {}).get("alvo_id")) == str(id_)), None)
+        if not m:
+            return None
+        r = {"id": m.get("id"), "titulo": m.get("titulo") or "Missão", "tocaia": bool(m.get("tocaia")),
+             "agente": missoes.AGENTE_NOME.get(missoes.agente_de(m)) or "", "creditos": m.get("creditos") or 0}
+        z = (m.get("tocaia") or {}).get("zona") or {}
+        if pos and isinstance(z.get("x"), (int, float)) and isinstance(pos.get("x"), (int, float)):
+            r["dist_zona"] = round(math.hypot(pos["x"] - z["x"], pos["y"] - z["y"]) / 100)
+        return r
+
     def animal_para_ficha(self, id_, ped=None):
         # a ficha tem pressa (o jogo espera ~2 s): se o laço principal estiver ocupado com o lock, lê sem ele
         # (só leitura; o pior caso é uma informação de um segundo atrás)
@@ -635,6 +651,9 @@ class CardsJogo:
             if self.cfg.get("zonas_por_animal", True) and a.get("pos"):
                 a["zonas_bando"] = painel.zonas_do_animal(self, a["pos"], esp)
             self.dilema_contrato(a, id_)
+            am = self.alvo_de_missao(id_, a.get("pos"))
+            if am:
+                a["alvo_missao"] = am
             self.crescimento(a, id_)
             alv = self.alvejados().get(id_)
             if alv:

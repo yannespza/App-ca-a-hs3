@@ -72,6 +72,15 @@ function zonasBandoHtml(z) {
     `${N[x.tipo] || "?"} ${metros(x.dist)}${x.horas && x.horas.length ? ` (${esc(x.horas[0])})` : ""}`).join(" · ")}</div>`;
 }
 
+// 05/12 (usuário): o alvo da tocaia/contrato em destaque, logo abaixo do nome (igual à ficha do jogo)
+function alvoMissaoHtml(m) {
+  if (!m) return "";
+  const det = [m.creditos ? `paga $${fmt(m.creditos)}` : "",
+    m.dist_zona != null ? (m.dist_zona <= 130 ? "já na zona da tocaia" : `a ${metros(m.dist_zona)} da zona da tocaia`) : ""].filter(Boolean).join(" · ");
+  return `<div class="ficha-alvo"><b>${m.tocaia ? "Alvo da sua tocaia" : "Alvo do seu contrato"}</b>
+    <small>“${esc(m.titulo)}”${m.agente ? ` · ${esc(m.agente)}` : ""}</small>${det ? `<small>${det}</small>` : ""}</div>`;
+}
+
 function fichaAnimal(a) {
   const pot = a.potencial ?? a.genetica;
   return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
@@ -79,6 +88,7 @@ function fichaAnimal(a) {
       <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? ` · 👑 ${esc(pelagemTexto(a.lendario))}` : ""}</div>
       <div class="ficha-nome">${esc(a.especie_nome || a.grupo_nome)}</div>
       <div>${esc(a.sexo_nome)} · ${esc(idadeTexto(a))}</div></div></div>
+    ${alvoMissaoHtml(a.alvo_missao)}
     <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
     <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
     <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>

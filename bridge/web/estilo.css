@@ -1002,3 +1002,8 @@ body.apk .so-apk { display: inline-flex !important; }
 .tv-ficha .ficha-lin b { text-align: right; }
 .mk-trofeu b { position: absolute; right: -8px; top: -9px; font-size: 13px; }
 .tv-como { margin: -8px 0 14px; } .tv-como summary { cursor: pointer; font-size: 13px; color: var(--liquen); }
+
+/* 05/12: ficha do animal que é alvo de uma tocaia/contrato ativo */
+.ficha-alvo { margin: 6px 0 8px; padding: 7px 10px; border-radius: 7px; background: #a3441c; border: 2px solid #6e280c; color: #fff4de; }
+.ficha-alvo b { display: block; font: 700 14px var(--cond); letter-spacing: .06em; text-transform: uppercase; }
+.ficha-alvo small { display: block; color: #ffecd6; font-size: 12px; }

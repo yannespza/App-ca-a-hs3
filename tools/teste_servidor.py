@@ -248,6 +248,24 @@ try:
     st_, corpo_ = get("/api/licencas_loja")
     confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
 
+    # --- 05/12: ficha do animal que é alvo de uma tocaia ativa
+    try:
+        APP_ = companion.APP
+        guard = APP_.dados.get("missoes")
+        APP_.dados["missoes"] = [{"id": "mt", "status": "ativa", "titulo": "O rei da encosta", "creditos": 2400, "cond": {"alvo_id": 2074205},
+                                  "tocaia": {"especie": "Animals.Types.Deer.WhiteTail.Colorado", "zona": {"x": 0, "y": 0}}, "vendedor": "NPC.Vendor.Guide"}]
+        am = APP_.alvo_de_missao("2074205", {"x": 9000, "y": 0})
+        confere(am and am["tocaia"] and am["titulo"] == "O rei da encosta" and am["dist_zona"] == 90, "ficha: alvo da tocaia reconhecido (%s)" % am)
+        confere(APP_.alvo_de_missao("999", None) is None, "ficha: outro animal não é alvo")
+        APP_.dados["missoes"][0]["status"] = "concluida"
+        confere(APP_.alvo_de_missao("2074205", None) is None, "ficha: missão encerrada não marca mais o alvo")
+        APP_.dados["missoes"] = guard or []
+        import ficha_png as _fp
+        img_ = _fp.desenhar({"especie_nome": "Veado", "grupo_nome": "Cervídeo", "alvo_missao": am}, companion.WEB_DIR)
+        confere(img_.size[1] > 100, "ficha: desenha a faixa do alvo")
+    except Exception as e_:
+        confere(False, "ficha do alvo: %r" % e_)
+
     est = {}
     v = relatos.VigiaJogo(lambda: True, lambda: ("i", "t"), "teste", lambda: pasta_mod, lambda: est, lambda: None)
     v.passo()
