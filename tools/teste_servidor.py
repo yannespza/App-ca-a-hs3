@@ -262,6 +262,23 @@ try:
     confere(esc_["classe"] == "predador" and esc_["armas"][0]["arma"] == "esp" and esc_["armas"][0]["espaco"] == 1
             and esc_["armas"][1]["espaco"] == 2 and esc_["armas"][1]["arma"].startswith("r"),
             "mochila: predador = espingarda no 1 e rifle no 2 (%s)" % esc_["armas"])
+    # 06/12 20h38 (usuário: "montou sem mira no slot 2; só espingarda é sem mira"): a mira sai da espingarda e vai
+    # para o rifle
+    ESC = "Cosmetics.Weapons.Attachments.Scope"
+    mira_ = {"id": "bushnell", "nome": "Bushnell Prime 6-18x50", "comprar": False}
+    armas_[0]["acessorios"] = [{"encaixe": ESC, "nome": "Mira", "atual": "bushnell", "atual_nome": "Bushnell", "opcoes": [dict(mira_, atual=True)]}]
+    for a_ in armas_[1:]:
+        a_["acessorios"] = [{"encaixe": ESC, "nome": "Mira", "atual": None, "atual_nome": None,
+                             "opcoes": [dict(mira_), {"id": "barata", "nome": "Mira 2-7x32", "comprar": False}, {"id": "loja", "nome": "Loja 8-32x56", "comprar": True}]}]
+    esc_ = _ex.sugestao_regras(kit_, "lobo")
+    lin_, _ = _ex.plano_kit(kit_, esc_)
+    rifle_ = esc_["armas"][1]["arma"]
+    i_tira = next((k for k, l in enumerate(lin_) if l == "mochila tirar_acessorio esp bushnell"), None)
+    i_poe = next((k for k, l in enumerate(lin_) if l == f"mochila acessorio {rifle_} bushnell"), None)
+    confere(i_tira is not None and i_poe is not None and i_tira < i_poe,
+            "mochila: espingarda sem mira e rifle com a melhor mira que você tem (%s)" % lin_)
+    for a_ in armas_:
+        a_.pop("acessorios", None)
     kit_["tag"] = "Animals.Types.Pig.Feral"
     esc_ = _ex.sugestao_regras(kit_, "javali")
     confere(esc_["classe"] == "pequeno" and esc_["armas"][0]["espaco"] == 1, "mochila: médio no espaço 1 (%s)" % esc_["armas"])

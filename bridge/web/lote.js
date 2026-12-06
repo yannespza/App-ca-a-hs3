@@ -337,6 +337,14 @@ async function carregarOpcoesTocaia(silencioso) {
 // ou barraca do app). Depois de chegar, refaz a lista e o plano aberto a partir de lá.
 let embUltimo = null;
 let embMedirTimer = null, embMedirN = 0, embMedirChave = "";
+// 06/12 20h37: teleporte direto ao ponto da tocaia em uso (com ou sem missão)
+async function teleporteTocaiaPlano(missao) {
+  let r;
+  try { r = await post("/api/tocaia_teleporte", { missao, tocaia_em_uso: true }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  if (!r.ok) return moAviso(r.erro || "Não deu para teleportar.", "erro");
+  moAviso(r.virou ? "Teleportando: o vento virou, você chega do outro lado da zona, com o vento a favor." : "Teleportando para o ponto da tocaia…", "ok");
+  if (typeof marcarSeguindo === "function") marcarSeguindo(true);
+}
 async function viajarTocaia(x, y, z, nome) {
   let r;
   try { r = await post("/api/ir", { x, y, z }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
@@ -434,8 +442,10 @@ function cartaoEmboscada(p, tag) {
       ${quadro("Visão do ponto", `<span class="${vcl}">${esc((p.espera.visao || {}).texto || "–")}</span>`, p.espera.estrutura ? esc(p.espera.estrutura) : "")}
       ${quadro("Arma", armaTxt, naMao ? `na mão: ${esc(naMao.nome)}${naMao.nivel !== "boa" ? ` (<span class="en-${naMao.nivel}">${{ fraca: "fraca", ineficaz: "não mata" }[naMao.nivel]}</span>)` : ""}` : "")}
     </div>
-    ${vr ? `<div class="toc-vr"><div><b>Viagem rápida: ${esc(vr.nome)}</b><small>de lá, ~${vr.min_reais} min a pé até o ponto${vr.poupa_min ? ` · poupa ~${vr.poupa_min} min` : ""}</small></div>
-      <button class="btn-papel verde" onclick="viajarTocaia(${vr.x}, ${vr.y}, ${vr.z || 0}, '${esc(vr.nome)}')">Viajar</button></div>` : ""}
+    ${p.em_uso ? `<div class="toc-vr"><div><b>Teleportar para o ponto da tocaia</b><small>chega ${p.espera.dist_zona ? "10 m atrás do ponto de espera" : "no ponto"}, do lado em que o vento não leva o seu cheiro (nunca na água)</small></div>
+      <button class="btn-papel verde" onclick="teleporteTocaiaPlano('${esc(p.missao || "")}')">Teleportar</button></div>` : ""}
+    ${vr ? `<div class="toc-vr"><div><b>Viagem rápida até ${esc(vr.nome)}</b><small>NÃO é o ponto: de lá, ~${vr.min_reais} min a pé até o ponto${vr.poupa_min ? ` · poupa ~${vr.poupa_min} min` : ""}</small></div>
+      <button class="btn-papel" onclick="viajarTocaia(${vr.x}, ${vr.y}, ${vr.z || 0}, '${esc(vr.nome)}')">Viagem rápida</button></div>` : ""}
     ${!sairJa && sairH != null ? `<div class="toc-dica">O bando só vem mais tarde: saia às <b>${esc(sairTx)}</b>${vr ? " (depois da viagem rápida)" : ""}. Se já estiver perto, dá para <button class="btn-papel" onclick="passarAteSair(${sairH})">passar o tempo até ${esc(sairTx)}</button></div>` : ""}
     <ol class="emb-passos">${(p.passos || []).map(t => `<li>${esc(t)}</li>`).join("")}</ol>
     <details class="emb-det"><summary>Equipamento e mochila</summary>${equipEmboscadaHtml(p.equipamento, tag)}</details>

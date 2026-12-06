@@ -1342,6 +1342,7 @@ def _plano_armas(kit, lista, linhas, resumo):
         destino = next((s for s in slots if s["n"] == n and s["tipo"] == "Inventory.Weapon"), None)
         if destino:
             quer.append((a, n, destino, w.get("municao")))
+    acs_por = {w.get("arma"): (w.get("acessorios") or {}) for w in lista}
     mudam = [(a, n, d) for a, n, d, _ in quer if a["slot"] != n]
     for a, n, d in mudam:
         if a["slot"]:
@@ -1354,6 +1355,20 @@ def _plano_armas(kit, lista, linhas, resumo):
         if mun and mun != a.get("municao_atual") and any(m["id"] == mun and m["tem"] for m in a["municoes"]):
             linhas.append(f"mochila municao {a['id']} {mun}")
             resumo.append({"onde": f"Munição · {a['nome']}", "entra": next(m["nome"] for m in a["municoes"] if m["id"] == mun)})
+    # 06/12 20h38 (usuário: "montou sem mira no slot 2; só espingarda é sem mira"): primeiro tira (a mira sai da
+    # espingarda), depois monta (a mira vai para o rifle)
+    for tirar in (True, False):
+        for a, n, d, _mun in quer:
+            for enc in a.get("acessorios") or []:
+                q = acs_por.get(a["id"], {}).get(enc["encaixe"])
+                if q is None:
+                    continue
+                if q == "" and tirar and enc.get("atual"):
+                    linhas.append(f"mochila tirar_acessorio {a['id']} {enc['atual']}")
+                    resumo.append({"onde": f"{enc['nome']} · {a['nome']}", "sai": enc.get("atual_nome"), "entra": "nada"})
+                elif q and not tirar and q != enc.get("atual") and any(o["id"] == q and not o.get("comprar") for o in enc["opcoes"]):
+                    linhas.append(f"mochila acessorio {a['id']} {q}")
+                    resumo.append({"onde": f"{enc['nome']} · {a['nome']}", "entra": next(o["nome"] for o in enc["opcoes"] if o["id"] == q)})
 
 
 # 06/12 (usuário): regras da mochila por espécie
@@ -1403,7 +1418,7 @@ def _melhor_arma(kit, tag, dist, filtro=lambda a: True):
 
 def sugestao_regras(kit, grupo):
     """06/12 (usuário): "Sempre priorize a arma e o calibre mais forte pra cada animal. Troque apenas o necessário:
-    arma, calibre e chamadores (cheiro não precisa). Grandes sempre no slot 2; pequenos e médios, slot 1; predadores:
+    arma, calibre, mira (rifle com mira, espingarda sem) e chamadores (cheiro não precisa). Grandes sempre no slot 2; pequenos e médios, slot 1; predadores:
     no slot 1 uma espingarda própria para a espécie além do rifle no slot 2 (podem vir pra cima)."""
     tag = kit["tag"]
     classe = classe_mochila(tag, grupo)
@@ -1427,6 +1442,20 @@ def sugestao_regras(kit, grupo):
         m = _melhor_arma(kit, tag, dist)
         if m:
             armas.append({"arma": m[0]["id"], "espaco": 2 if classe == "grande" else 1, "municao": m[1]["id"]})
+    # 06/12 20h38 (usuário): "só espingarda é sem mira". Rifle (e o que não for espingarda) leva a melhor mira que
+    # você tem (maior aumento); espingarda fica sem.
+    for w in armas:
+        a = next((x for x in kit["armas"] if x["id"] == w["arma"]), None)
+        enc = next((e for e in (a or {}).get("acessorios") or [] if e["encaixe"].endswith("Scope")), None)
+        if not a or not enc:
+            continue
+        if a.get("tipo") == "Espingarda":
+            if enc.get("atual"):
+                w["acessorios"] = {enc["encaixe"]: ""}
+        elif not enc.get("atual"):
+            minhas = [o for o in enc["opcoes"] if not o.get("comprar")]
+            if minhas:
+                w["acessorios"] = {enc["encaixe"]: max(minhas, key=lambda o: _zoom_max(o.get("nome")))["id"]}
     escolha = {"armas": armas, "objetos": [], "classe": classe}
     # chamador da espécie (só chamador: cheiro, chamariz e isca ficam como estão)
     chamadores = [o for o in kit["objetos"] if o["papel"] == "chamador" and o["tem"]]

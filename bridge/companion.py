@@ -3677,7 +3677,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
         m, e = self._missao_tocaia(str(corpo.get("missao") or ""))
         if not m:
-            return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+            # 06/12 20h37 (usuário: "a tocaia do urso não me teleportou pro ponto"; ele usou a viagem rápida do plano):
+            # o plano em uso, com ou sem missão, também tem "Teleportar para o ponto"
+            e = getattr(self, "emboscada_ativa", None)
+            if not e or not corpo.get("tocaia_em_uso"):
+                return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+            m = {"indo": {}, "tocaia": {"especie": e.get("especie"), "zona": e.get("zona")}}
         if not e:
             t_ = m["tocaia"]
             pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
@@ -4941,7 +4946,7 @@ class Handler(BaseHTTPRequestHandler):
                                 pl["equipamento"] = painel.equipamento_emboscada(APP, tag, pl["espera"]["dist_zona"])
                             except Exception as e_:
                                 print("equipamento (plano em uso):", e_)
-                            pl.update(em_uso=True, criada=e.get("criada"))
+                            pl.update(em_uso=True, criada=e.get("criada"), missao=e.get("missao"))
                         return self.responder(200, pl)
                     return self.responder(200, painel.emboscada(APP, tag, zona_escolhida=ze))
             except Exception as e:

@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-06d",
+  "titulo": "Teleporte no plano da tocaia e mira no rifle",
+  "itens": [
+   "O plano da tocaia em uso ganhou \"Teleportar para o ponto\" (com ou sem missão). O botão de viagem rápida agora se chama \"Viagem rápida até…\" e avisa que leva a um ponto de viagem, não ao ponto da tocaia.",
+   "Montar mochila: rifle sempre com a melhor mira que você tem; espingarda sem mira. Se a mira estava na espingarda, ela passa para o rifle.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06c",
   "titulo": "Tocaia mais segura com a simulação",
   "itens": [
