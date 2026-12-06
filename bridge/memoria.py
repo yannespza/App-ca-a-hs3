@@ -13,6 +13,9 @@ Pedidos ({"id": "...", "acao": ...}):
   registros  animais=[{id, x, y}]    para cada id (int32): endereços e, numa janela em volta, floats perto da posição
                                      (cm ou m, f32/f64) -> deslocamentos dos campos (acha o formato do registro)
   tabela     base, passo, n, campos  lê n registros seguidos (campos: [[nome, deslocamento, tipo]])
+  rastro                             acha a lista de caminhos do EcoSim e lê a posição de todos os bichos
+
+06/12: a lista de caminhos virou a posição ao vivo dos bandos no mapa (Rastro, mais abaixo).
 """
 import json
 import os
@@ -157,6 +160,169 @@ class Leitor:
         return achados, lidos
 
 
+# ---------------------------------------------------------------- 06/12: bichos de toda a reserva, ao vivo
+# Achado com o jogo aberto (pedidos t1–t3 de 06/12, Colorado): a simulação dos bichos (EcoSim) guarda o caminho que
+# cada bicho da reserva vai andar, MESMO os longe de você (o jogo só cria o bicho de verdade a até ~800 m), numa
+# lista de pontos de 24 bytes:  x (f32, m), y (f32, m), ordem (i32), id do bicho (i32 = CreatureId do censo; -1 =
+# ponto livre), ligação (i32), 0.  Pontos já passados ficam livres (-1); pontos novos entram à frente. O ponto de
+# MENOR ordem de cada bicho é o próximo do caminho = onde ele está agora (conferido: 0 m do lince à vista; 20–80 m
+# nos veados; em 66 s, 187 de 630 bichos andaram, em 7 min a metade andou ~100 m).
+# A lista fica num contêiner do EcoSim com este desenho (endereço X muda a cada vez que o jogo abre):
+#   X-0x30: ponteiro da lista   X-0x10: capacidade (500000)   X: capacidade (500000), usados (u32)   X+8: ponteiro
+# O app procura esse desenho UMA vez por sessão do jogo (varredura só de leitura, em segundo plano) e depois só lê a
+# lista (~0,5 MB) quando a camada Bandos do mapa pede.
+CAPACIDADE_RASTRO = 500000
+_CAP = struct.pack("<I", CAPACIDADE_RASTRO)
+REG = struct.Struct("<ffiiii")
+
+
+def _registros_ok(d, n_max=4000):
+    """Fração de registros com cara de ponto do EcoSim (coordenada da reserva em metros, último campo 0)."""
+    n = min(len(d) // 24, n_max)
+    if n == 0:
+        return 0.0
+    bons = 0
+    for x, y, _o, i, _l, z in REG.iter_unpack(d[:n * 24]):
+        if z == 0 and -20000 < x < 20000 and -20000 < y < 20000 and (i == -1 or i > 0):
+            bons += 1
+    return bons / n
+
+
+def _contem_desenho(d, i):
+    """O par (capacidade, usados) em d[i] tem o desenho do contêiner? Devolve (ponteiro, usados) ou None."""
+    if i < 0x30 or i + 16 > len(d) or i % 8:
+        return None
+    usados = struct.unpack_from("<I", d, i + 4)[0]
+    p1 = struct.unpack_from("<Q", d, i + 8)[0]
+    p0 = struct.unpack_from("<Q", d, i - 0x30)[0]
+    cap2 = struct.unpack_from("<I", d, i - 0x10)[0]
+    if 0 < usados <= CAPACIDADE_RASTRO and p1 == p0 and p1 > 0x10000 and p1 % 8 == 0 and cap2 == CAPACIDADE_RASTRO:
+        return p1, usados
+    return None
+
+
+def achar_rastro(lt, parar=None):
+    """Varre a memória viva do jogo atrás do contêiner. Devolve o endereço X (ou None)."""
+    melhor = None
+    for base, tam in lt.regioes():
+        off = 0
+        while off < tam:
+            if parar and parar():
+                return None
+            n = min(BLOCO, tam - off)
+            ini = max(0, off - 0x40)                    # 0x40 antes: o desenho começa 0x30 antes do par
+            d = lt.ler(base + ini, n + (off - ini) + 16) or lt.ler(base + ini, n + (off - ini))
+            if d:
+                i = d.find(_CAP)
+                while i != -1:
+                    achado = _contem_desenho(d, i)
+                    if achado:
+                        ptr, usados = achado
+                        amostra = lt.ler(ptr, min(usados, 4000) * 24)
+                        if amostra and _registros_ok(amostra) >= 0.95 and (melhor is None or usados > melhor[1]):
+                            melhor = (base + ini + i, usados)
+                    i = d.find(_CAP, i + 4)
+            off += n
+    return melhor[0] if melhor else None
+
+
+def ler_rastro(lt, x):
+    """Lê o contêiner em X e devolve {id: (x_cm, y_cm)} (próximo ponto de cada bicho) ou None se X não vale mais."""
+    cab = lt.ler(x - 0x30, 0x40)
+    if not cab or len(cab) < 0x40:
+        return None
+    achado = _contem_desenho(cab, 0x30)
+    if not achado:
+        return None
+    ptr, usados = achado
+    partes = []
+    for off in range(0, usados * 24, BLOCO):
+        d = lt.ler(ptr + off, min(BLOCO, usados * 24 - off))
+        if not d:
+            return None
+        partes.append(d)
+    d = b"".join(partes)
+    if _registros_ok(d) < 0.95:
+        return None
+    melhor = {}
+    for px, py, ordem, i, _l, _z in REG.iter_unpack(d[:len(d) // 24 * 24]):
+        if i > 0:
+            m = melhor.get(i)
+            if m is None or ordem < m[2]:
+                melhor[i] = (px * 100.0, py * 100.0, ordem)
+    return {i: (v[0], v[1]) for i, v in melhor.items()}
+
+
+class Rastro:
+    """Posição de todos os bichos da reserva. posicoes() devolve {id: (x_cm, y_cm)} ou None (jogo fechado, ainda
+    procurando, ou não achou). Só lê; a busca roda numa linha à parte e no máximo 1 vez por minuto."""
+
+    def __init__(self):
+        self.trava = threading.Lock()
+        self.lt = None
+        self.x = None
+        self.cache, self.cache_ts = None, 0.0
+        self.buscando = False
+        self.ultima_busca = 0.0
+        self.estado = "parado"
+
+    def _leitor(self):
+        if self.lt is not None and self.lt.pid == Leitor._pid():
+            return self.lt
+        if self.lt is not None:
+            self.lt.fechar()
+            self.lt, self.x = None, None
+        self.lt = Leitor()
+        return self.lt
+
+    def _buscar(self, lt):
+        try:
+            self.estado = "procurando"
+            x = achar_rastro(lt)
+            with self.trava:
+                self.x = x
+                self.estado = "achou" if x else "não achou"
+        except Exception as e:
+            self.estado = f"erro: {e}"
+        finally:
+            self.buscando = False
+
+    def posicoes(self, validade=4.0):
+        if sys.platform != "win32":
+            return None
+        with self.trava:
+            if self.cache is not None and time.time() - self.cache_ts < validade:
+                return self.cache
+            try:
+                lt = self._leitor()
+            except Exception as e:
+                self.estado, self.cache = f"sem jogo ({e})", None
+                return None
+            if self.x is not None:
+                r = ler_rastro(lt, self.x)
+                if r is not None:
+                    self.cache, self.cache_ts, self.estado = r, time.time(), "ao vivo"
+                    return r
+                self.x = None                       # mudou de reserva ou o jogo refez a lista: procura de novo
+            if not self.buscando and time.time() - self.ultima_busca > 60:
+                self.buscando, self.ultima_busca = True, time.time()
+                threading.Thread(target=self._buscar, args=(lt,), daemon=True, name="rastro").start()
+            self.cache = None
+            return None
+
+
+RASTRO = Rastro()
+
+
+def posicoes_reserva():
+    """{id do bicho: (x_cm, y_cm)} de todos os bichos da simulação, ou None."""
+    try:
+        return RASTRO.posicoes()
+    except Exception as e:
+        RASTRO.estado = f"erro: {e}"
+        return None
+
+
 def _valor(tipo, v):
     return struct.pack(FORMATO[tipo], v)
 
@@ -233,6 +399,11 @@ def atender(pedido):
                         lin[nome] = None
                 linhas.append(lin)
             r.update(linhas=linhas)
+        elif acao == "rastro":                      # testa a busca do contêiner e a leitura da lista
+            x = achar_rastro(lt)
+            pos = ler_rastro(lt, x) if x else None
+            r.update(endereco=hex(x) if x else None, bichos=len(pos) if pos else 0,
+                     amostra={str(k): [round(v[0]), round(v[1])] for k, v in list((pos or {}).items())[:20]})
         else:
             r["erro"] = f"ação desconhecida: {acao}"
     finally:

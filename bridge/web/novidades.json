@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-06a",
+  "titulo": "Bandos ao vivo na reserva toda",
+  "itens": [
+   "Na camada Bandos do mapa, com o jogo aberto, cada bando fica onde ele está agora, mesmo a quilômetros de você. O app lê a simulação dos bichos na memória do jogo (só leitura, não muda nada no jogo). A borda verde clara marca esses bandos, e o número ao lado de \"Bandos\" diz quantos estão ao vivo.",
+   "Na primeira vez em cada sessão do jogo, o app leva até 1 minuto para achar a simulação; depois o mapa atualiza a cada 10 s.",
+   "Bando que o app ainda não aprendeu é ligado pelo território (fica escrito na ficha do bando).",
+   "Para jogar sem isso: Ajustes › \"Bandos ao vivo na reserva toda\". A camada Bandos continua desligada de fábrica.",
+   "Corrigido: o bando perto de você sem o bando aprendido quase nunca aparecia ao vivo, e a distância até o bando na ficha saía errada.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-05b",
   "titulo": "Aba Troféus e pelagem nas fichas",
   "itens": [

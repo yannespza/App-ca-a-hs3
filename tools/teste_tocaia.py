@@ -866,6 +866,8 @@ def t_relatorio_tocaia(c, mod, painel, **_):
 
 @regra("Camada Bandos (06/12): ícone no centro das zonas do bando, tamanho pelo censo aprendido e posição ao vivo perto de você")
 def t_bandos_mapa(c, mod, painel, **_):
+    global _POS_RESERVA
+    _POS_RESERVA = painel._posicoes_reserva
     z7 = [{"x": Z_COMER["x"] + dx, "y": Z_COMER["y"] + dy} for dx, dy in ((0, 0), (20000, 0), (0, 20000), (20000, 20000),
                                                                          (10000, 10000), (-10000, 0), (0, -10000))]
     zs = [zona(p_, tipo=t, grupo=77, descoberta=(i == 0)) for i, (p_, t) in enumerate(zip(z7, ["Eating", "Drinking", "Sleeping",
@@ -894,13 +896,37 @@ def t_bandos_mapa(c, mod, painel, **_):
         # sem o bando aprendido, o bicho conta pelo território (só um bando da espécie a até 300 m)
         c.dados["bando_zonas"][NIVEL] = {}
         b2 = next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
-        assert "tamanho" not in b2 and b2["vivo"]["n"] == 2, b2
+        assert "tamanho" not in b2 and b2["vivo"]["n"] == 2 and b2["vivo"]["fonte"] == "perto", b2
+        # 06/12: longe de você, a posição vem da simulação lida na memória do jogo (mediana dos bichos do bando)
+        cenario(c, mod, zonas=zs, animais=[])
+        c.dados["bando_zonas"][NIVEL] = {f"{ESP}|3": {"77": 3}}
+        base = {"x": z7[2]["x"] + 5000, "y": z7[2]["y"]}
+        eco = {i: (base["x"] + i * 100, base["y"]) for i in range(1, 8)}
+        eco[8] = (base["x"] + 900000, base["y"])            # um desgarrado longe não puxa o ícone
+        eco[999] = (0.0, 0.0)                               # fora do censo: ignorado
+        painel._posicoes_reserva = lambda c_: eco
+        d3 = painel.bandos_mapa(c)
+        b3 = next(x for x in d3["bandos"] if x["id"] == "77")
+        assert b3["vivo"]["fonte"] == "memoria" and not b3["vivo"]["estimado"] and b3["vivo"]["n"] == 8, b3
+        assert abs(b3["vivo"]["x"] - (base["x"] + 450)) < 1 and d3["ao_vivo_memoria"] == 1, b3["vivo"]
+        # bando ainda não aprendido: vai para o bando da espécie com o centro mais perto (até 2,5 km)
+        c.dados["bando_zonas"][NIVEL] = {}
+        b4 = next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
+        assert b4["vivo"]["fonte"] == "memoria" and b4["vivo"]["estimado"], b4
+        # longe demais de qualquer bando da espécie: fica no território
+        painel._posicoes_reserva = lambda c_: {i: (9e7, 9e7) for i in range(1, 9)}
+        assert "vivo" not in next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")
     finally:
+        painel.__dict__.pop("_posicoes_reserva", None)
+        painel._posicoes_reserva = _POS_RESERVA
         c.__dict__.pop("pop_aqui", None)          # volta ao método da classe
         if tab_antes is None:
             c.dados.get("bando_zonas", {}).pop(NIVEL, None)
         else:
             c.dados["bando_zonas"][NIVEL] = tab_antes
+
+
+_POS_RESERVA = None
 
 
 @regra("Agenda dos bichos (06/12): horários do jogo agrupados por rotina; quem está comendo agora e quando volta")

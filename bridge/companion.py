@@ -133,6 +133,7 @@ CONFIG_PADRAO = {
     "emboscada_no_jogo": True,  # 02/12: rota, ponto de espera e zona da tocaia no mapa do jogo (sem viagem rápida)
     "aviso_chegada_emboscada": True,  # 02/12: aviso falado quando o animal se aproxima ou chega à zona da tocaia
     "relevo_jogo": True,              # 02/12: mede no jogo o relevo e a visão do ponto da tocaia (traços no chão, só leitura)
+    "bandos_memoria": True,           # 06/12: camada Bandos do mapa com a reserva toda ao vivo (lê a memória do jogo, só leitura)
     "aviso_bandos_aprendidos": True,  # 03/12: aviso (só texto) quando o app aprende os bandos da área onde você está
     "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
@@ -2424,7 +2425,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -4644,6 +4645,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,
+                           "bandos_memoria": self.cfg.get("bandos_memoria", True) is not False,
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),

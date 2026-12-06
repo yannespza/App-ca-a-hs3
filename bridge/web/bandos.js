@@ -2,6 +2,8 @@
 // Um ícone por bando no centro do território dele (as zonas do bando), como o ícone de bando do mapa do jogo.
 // Número = tamanho do bando pelo censo do save (quando o app já aprendeu qual é o bando). Perto de você (~800 m),
 // o ícone vai para onde o bando está agora, com um tracejado até o centro do território.
+// 06/12 (usuário: "o jogo guarda esses bandos em tempo real"): com o jogo aberto, o app lê a simulação dos bichos
+// na memória do jogo (só leitura) e TODOS os bandos da reserva ficam ao vivo (borda verde clara).
 const grupoBandos = L.layerGroup();
 const marcBandos = {};
 let bandosDados = null, bandosTimer = null, bandosFiltro = "grandes";
@@ -11,9 +13,14 @@ function bandoFichaHtml(b) {
   const tam = b.tamanho
     ? `${b.tamanho} animais <small>(${b.machos} machos, ${b.femeas} fêmeas${b.pot_max ? ` · melhor potencial ${Math.round(b.pot_max * 100)}%` : ""})</small>`
     : `<small>ainda não aprendido</small>`;
-  const vivo = b.vivo
-    ? `${b.vivo.n} à vista${b.vivo.alerta ? `, ${b.vivo.alerta} em alerta` : ""} · ${metros(b.vivo.longe_centro_m)} do centro`
-    : "longe de você (o jogo só mostra os bichos a até ~800 m)";
+  const est = (bandosDados || {}).memoria || "";
+  const vivo = !b.vivo
+    ? (est === "desligado" ? "longe de você (ao vivo na reserva toda está desligado em Ajustes)"
+      : est === "procurando" ? "procurando a simulação dos bichos no jogo (até 1 min)…"
+      : "longe de você: a simulação do jogo não tem este bando agora")
+    : b.vivo.fonte === "memoria"
+      ? `${b.vivo.n} ${b.vivo.n > 1 ? "bichos" : "bicho"} na simulação do jogo · ${metros(b.vivo.longe_centro_m)} do centro${b.vivo.estimado ? " <small>(bando ainda não aprendido: ligado pelo território)</small>" : ""}`
+      : `${b.vivo.n} à vista${b.vivo.alerta ? `, ${b.vivo.alerta} em alerta` : ""} · ${metros(b.vivo.longe_centro_m)} do centro`;
   return `<div class="bd-ficha"><h4>${silhueta(b.grupo, b.especie)} ${esc(b.nome || "Bando")}</h4>
     ${lin("Tamanho", tam)}
     ${lin("Território", `${b.zonas} zona${b.zonas > 1 ? "s" : ""}${b.descobertas ? ` · ${b.descobertas} descoberta${b.descobertas > 1 ? "s" : ""}` : " · nenhuma descoberta"}`)}
@@ -36,7 +43,8 @@ function desenharBandos() {
     if (!bandoPassaFiltro(b)) continue;
     vistos.add(b.id);
     const pos = b.vivo || b;
-    const cls = `mk-bando ${b.descobertas ? "" : "nd"} ${b.vivo ? "vivo" : ""}`;
+    const mem = b.vivo && b.vivo.fonte === "memoria";
+    const cls = `mk-bando ${b.descobertas ? "" : "nd"} ${b.vivo ? "vivo" : ""} ${mem ? "mem" : ""}`;
     const icone = L.divIcon({ className: "", html: `<div class="${cls}">${silhueta(b.grupo, b.especie)}${b.tamanho ? `<b>${b.tamanho}</b>` : ""}</div>`,
       iconSize: [28, 28], iconAnchor: [14, 14] });
     let m = marcBandos[b.id];
@@ -52,7 +60,7 @@ function desenharBandos() {
       m.mk.setZIndexOffset(b.vivo ? 650 : 300);
     }
     m.mk.setPopupContent(bandoFichaHtml(b));
-    if (b.vivo && b.vivo.longe_centro_m > 40) {
+    if (b.vivo && !mem && b.vivo.longe_centro_m > 40) {      // tracejado só perto de você (a reserva toda viraria um emaranhado)
       const pts = [toLL(b.vivo), toLL(b)];
       if (m.linha) m.linha.setLatLngs(pts);
       else { m.linha = L.polyline(pts, { color: "#f3e6c4", weight: 1.5, opacity: .7, dashArray: "4 5", interactive: false }); grupoBandos.addLayer(m.linha); }
@@ -93,11 +101,17 @@ async function carregarBandos() {
   }
   preencherFiltroBandos();
   desenharBandos();
+  const e = $("bd-estado");
+  if (e) {
+    e.textContent = d.ao_vivo_memoria ? `${d.ao_vivo_memoria} ao vivo` : d.memoria === "procurando" ? "procurando no jogo…" : "";
+    e.title = d.ao_vivo_memoria ? "Bandos com a posição lida agora da simulação do jogo (a reserva toda)" : "";
+  }
 }
 
 function ligarBandos(ligado) {
-  const sel = $("bd-filtro");
+  const sel = $("bd-filtro"), est = $("bd-estado");
   if (sel) sel.style.display = ligado ? "" : "none";
+  if (est) est.style.display = ligado ? "" : "none";
   if (ligado) {
     grupoBandos.addTo(mapa);
     carregarBandos();

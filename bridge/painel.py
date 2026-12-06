@@ -1701,6 +1701,43 @@ def avisar_bandos_da_area(c, vivos):
 GRANDES_BANDO = ("Deer", "Elk", "Sheep", "Bison", "Bear", "Wolf", "Feline", "Fox", "Canine", "Pig", "Peccary",
                  "Antelope", "Pronghorn", "Goat", "Moose")
 VIVO_BANDO_M = 300          # bicho a até 300 m de uma zona do próprio bando (sem o bando aprendido) conta como dele
+ECO_BANDO_M = 2500          # bando do censo ainda não aprendido: vai para o bando da espécie com o centro mais perto
+
+
+def _g_aprendido(votos):
+    """Bando do mapa pelos votos (bando do censo → bando do mapa), ou None."""
+    if not votos:
+        return None
+    g, n = max(votos.items(), key=lambda t: t[1])
+    return str(g) if n >= BANDO_VOTOS_MIN and n >= 0.7 * sum(votos.values()) else None
+
+
+def _posicoes_reserva(c):
+    """06/12: {id: (x_cm, y_cm)} de TODOS os bichos da simulação, lidos da memória do jogo (memoria.Rastro; só
+    leitura, só Windows). None sem jogo, enquanto procura (até ~1 min na 1ª vez) ou com Ajustes › desligado."""
+    if c.cfg.get("bandos_memoria", True) is False:
+        return None
+    try:
+        import memoria
+        return memoria.posicoes_reserva()
+    except Exception:
+        return None
+
+
+def _estado_memoria(c):
+    if c.cfg.get("bandos_memoria", True) is False:
+        return "desligado"
+    try:
+        import memoria
+        return memoria.RASTRO.estado
+    except Exception:
+        return "indisponível"
+
+
+def _mediana(v):
+    v = sorted(v)
+    n = len(v)
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
 
 
 def bandos_mapa(c):
@@ -1734,10 +1771,8 @@ def bandos_mapa(c):
             if a.get("bando") is not None:
                 por_chave.setdefault(_chave_bando(a), []).append(a)
         for chave, votos in tabela.items():
-            if not votos or chave not in por_chave:
-                continue
-            g, n = max(votos.items(), key=lambda t: t[1])
-            if n < BANDO_VOTOS_MIN or n < 0.7 * sum(votos.values()):
+            g = _g_aprendido(votos)
+            if g is None or chave not in por_chave:
                 continue
             membros = por_chave[chave]
             tam[str(g)] = {"tamanho": len(membros), "machos": sum(1 for a in membros if a.get("sexo") == 0),
@@ -1759,18 +1794,60 @@ def bandos_mapa(c):
             continue
         g = bando_do_mapa(c, a.get("id")) if a.get("id") is not None else None
         if g is None:
-            perto = [z for e_, l in por_esp.items() if _mesma(e_, a["especie"]) for z in l if _dist(a, z) <= VIVO_BANDO_M * 100]
+            perto = [z for e_, l in por_esp.items() if _mesma(e_, a["especie"]) for z in l if _dist(a, z) <= VIVO_BANDO_M]
             gs = {str(z["bando_jogo"]) for z in perto}
             if len(gs) == 1:
                 g = gs.pop()
         if g is None:
             continue
         ao_vivo.setdefault(str(g), []).append(a)
+    for b in bandos.values():
+        b["_cx"], b["_cy"] = sum(b.pop("_xs")) / b["zonas"], sum(b.pop("_ys")) / b["zonas"]
+    # 06/12 (pedidos t1–t3): a reserva toda ao vivo pela memória do jogo. Cada bicho do censo vai para o bando dele
+    # (aprendido); bando do censo ainda não aprendido vai para o bando do mapa da mesma espécie com o centro mais
+    # perto (até 2,5 km), um para um. Posição do bando = mediana dos bichos (um desgarrado não puxa o ícone).
+    longe = {}
+    eco = _posicoes_reserva(c) if pop else None
+    if eco:
+        mortos = {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])}
+        grupos = {}
+        for id_, (x, y) in eco.items():
+            info = (pop.get("animais") or {}).get(id_)
+            if not info or info.get("bando") is None or str(id_) in mortos:
+                continue
+            gr = grupos.setdefault(_chave_bando(info), {"esp": info.get("especie"), "xs": [], "ys": []})
+            gr["xs"].append(x)
+            gr["ys"].append(y)
+        usados, pend = set(), []
+        por_str = {str(k): b for k, b in bandos.items()}
+        for chave, gr in grupos.items():
+            mx, my = _mediana(gr["xs"]), _mediana(gr["ys"])
+            g = _g_aprendido(tabela.get(chave))
+            if g is not None and g in por_str and g not in usados:
+                longe[g] = (mx, my, len(gr["xs"]), False)
+                usados.add(g)
+            else:
+                pend.append((chave, gr["esp"], mx, my, len(gr["xs"])))
+        pares = []
+        for chave, esp_, mx, my, n in pend:
+            for k, b in por_str.items():
+                if k in usados or not _mesma(b["especie"], esp_):
+                    continue
+                d = math.hypot(mx - b["_cx"], my - b["_cy"]) / 100
+                if d <= ECO_BANDO_M:
+                    pares.append((d, chave, k, mx, my, n))
+        feitos = set()
+        for d, chave, k, mx, my, n in sorted(pares, key=lambda t: t[0]):
+            if chave in feitos or k in usados:
+                continue
+            feitos.add(chave)
+            usados.add(k)
+            longe[k] = (mx, my, n, True)
     eu = (c.estado or {}).get("pos")
     saida = []
     for g, b in bandos.items():
         k = str(g)
-        cx, cy = sum(b.pop("_xs")) / b["zonas"], sum(b.pop("_ys")) / b["zonas"]
+        cx, cy = b.pop("_cx"), b.pop("_cy")
         b.update({"x": round(cx, 1), "y": round(cy, 1), "tipos": sorted(b["tipos"]),
                   "grande": any(f".{t}" in f".{b['especie'] or ''}" for t in GRANDES_BANDO)})
         b.update(tam.get(k, {}))
@@ -1778,12 +1855,16 @@ def bandos_mapa(c):
         vv = ao_vivo.get(k)
         if vv:
             vx, vy = sum(a["x"] for a in vv) / len(vv), sum(a["y"] for a in vv) / len(vv)
-            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": len(vv),
+            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": len(vv), "fonte": "perto",
                          "alerta": sum(1 for a in vv if a.get("alerta")),
                          "longe_centro_m": round(((vx - cx) ** 2 + (vy - cy) ** 2) ** 0.5 / 100)}
+        elif k in longe:
+            vx, vy, n, estimado = longe[k]
+            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": n, "fonte": "memoria", "estimado": estimado,
+                         "alerta": 0, "longe_centro_m": round(((vx - cx) ** 2 + (vy - cy) ** 2) ** 0.5 / 100)}
         if isinstance(eu, dict) and isinstance(eu.get("x"), (int, float)):
             ref = b.get("vivo") or b
-            b["dist_m"] = round(_dist(eu, ref) / 100)
+            b["dist_m"] = round(_dist(eu, ref))
         saida.append(b)
     esp = {}
     for b in saida:
@@ -1792,7 +1873,8 @@ def bandos_mapa(c):
         e["bandos"] += 1
         e["aprendidos"] += 1 if b["aprendido"] else 0
         e["animais"] += b.get("tamanho") or 0
-    return {"ok": True, "nivel": c.nivel(), "bandos": saida,
+    return {"ok": True, "nivel": c.nivel(), "bandos": saida, "memoria": _estado_memoria(c),
+            "ao_vivo_memoria": sum(1 for b in saida if (b.get("vivo") or {}).get("fonte") == "memoria"),
             "especies": sorted(esp.values(), key=lambda e: (not e["grande"], e["nome"] or ""))}
 
 

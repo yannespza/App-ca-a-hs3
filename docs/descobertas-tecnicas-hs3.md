@@ -136,9 +136,26 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     aparece. As funções de depuração do EcoSim estão vazias na versão publicada. Jogo seguiu normal.
   - Zonas (AnimalZoneBase): GroupID é um número pequeno (74, 83…) e LinkedGroupKeys lista os bandos que dividem a
     zona ([55, 71, 74]). O grupo dos arquivos zonas_<mapa>.json é o hash do ícone, não esse número.
-  - Conclusão: a posição ao vivo de todos os bandos existe só dentro do EcoSim (C++ sem reflexão). Ler isso exigiria
-    um mod em C++ lendo a memória do jogo (frágil a cada atualização). O que dá pelo Lua: aumentar os raios de
+  - Conclusão (pelo Lua): a posição ao vivo de todos os bandos existe só dentro do EcoSim (C++ sem reflexão); pelo
+    Lua não dá (ver a leitura de fora logo abaixo, que deu). O que dá pelo Lua: aumentar os raios de
     ingresso do EcoSimSettings (mais bichos-ator, mais longe; pesa no jogo e esbarra nos limites por jogador).
+- Lendo a memória do jogo DE FORA (06/12 19h–19h30, usuário: "faça o 1, mesmo que feche o jogo"; save copiado em
+  Documents\HS3Companion\backup\save_antes_memoria_2026-12-06). bridge/memoria.py, só leitura (OpenProcess com
+  QUERY_INFORMATION|VM_READ + ReadProcessMemory), pedidos em dev\memoria_pedido.json. O jogo seguiu normal. ✅
+  - Tabela de bichos LOCAIS (~34, só os perto): registros de 100 bytes: +0 id, +8 id do líder, +12/+16 x,y (f32, m).
+  - **Lista de caminhos do EcoSim (a reserva toda)**: registros de 24 bytes <ffiiii>: x (m), y (m), ordem, id do bicho
+    (CreatureId do censo; -1 = ponto livre), ligação, 0. Capacidade 500000, ~19.400 usados, ~630 bichos (Colorado;
+    aves e bichos pequenos não estão: o jogo cria na hora). Cada bicho tem uma fila de pontos (10–80 m entre eles);
+    ponto passado vira livre, ponto novo entra à frente. **Menor ordem = próximo ponto = onde ele está agora**:
+    lince à vista a 0 m, veados à vista a 20–80 m. Em 66 s 187 de 630 bichos mudaram; em 7 min 474 andaram ~100 m
+    (mediana). Atualiza para bichos a 9 km do jogador.
+  - Contêiner (endereço muda a cada sessão): X-0x30 ponteiro da lista, X-0x10 capacidade, X = (capacidade 500000,
+    usados), X+8 o mesmo ponteiro. O app acha por varredura (padrão + conferência dos registros) uma vez por sessão.
+  - App: memoria.Rastro / posicoes_reserva → painel.bandos_mapa: cada bicho do censo vai para o bando dele (aprendido)
+    ou para o bando do mapa da espécie com o centro mais perto (até 2,5 km, um para um); posição = mediana. Camada
+    Bandos com a reserva toda ao vivo (borda verde clara). Ajustes › bandos_memoria.
+  - Se o jogo atualizar e parar: refazer pedidos "rastro" (acha e lê) e "ler" no contêiner; conferir capacidade e o
+    desenho de 24 bytes.
 
 ## Roupas (como o jogo calcula)
 
