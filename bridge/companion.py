@@ -4491,6 +4491,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             pos, yaw = st.get("pos"), st.get("yaw")
             agora = time.time()
             rastreados = []
+            horarios_aqui = None
             for id_, m in self.dados["marcados"].items():
                 if m.get("reserva") and self.nivel() and m["reserva"] != self.nivel():
                     continue
@@ -4516,6 +4517,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                         item["zonas_bando"] = painel.zonas_do_animal(self, item["pos"], item.get("especie"))
                 except Exception as e:
                     print("ficha do mapa (lote 02/12):", e)
+                try:      # 06/12 (sugestão 4): agenda do dia da espécie na ficha do mapa
+                    if horarios_aqui is None:
+                        horarios_aqui = self.horarios_especies(self.nivel()) or {}
+                    ag = painel.agenda_especie(horarios_aqui, item.get("especie"), (self.estado or {}).get("hora"))
+                    if ag:
+                        item["agenda"] = ag
+                except Exception as e:
+                    print("agenda na ficha do mapa:", e)
                 rastreados.append(item)
             # animal baleado que já morreu e ainda não foi recolhido (o jogo marca no mapa): ícone de abatido
             try:

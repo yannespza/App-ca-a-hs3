@@ -352,6 +352,35 @@ def desenhar(a, pasta_web):
             for l in linhas_z:
                 elementos.append((lambda yy=y, t=l: d.text((x0, yy), t, font=corpo(12), fill=LIQUEN), 0, 0)); y += _s(18)
             y += _s(6)
+        ag = a.get("agenda")
+        if ag and (ag.get("comer") or ag.get("dormir")):
+            # 06/12 (usuário, sugestão 4): a agenda do dia da espécie (horário do jogo), barra de 24 h com a hora de agora
+            elementos.append((lambda yy=y: d.text((x0, yy + _s(3)), "Agenda do dia", font=corpo(14), fill=TINTA), 0, 0)); y += _s(22)
+
+            def barra_ag(yy, ag=ag):
+                h_b = _s(9)
+                d.rounded_rectangle([x0, yy, x1, yy + h_b], _s(3), fill=(150, 140, 112))
+                for ivs, cor in ((ag.get("dormir") or [], (31, 42, 34)), (ag.get("comer") or [], MUSGO)):
+                    for a_, b_ in ivs:
+                        for p0, p1 in (((a_, b_),) if b_ >= a_ else ((a_, 24), (0, b_))):
+                            d.rectangle([x0 + larg * p0 / 24, yy, x0 + larg * p1 / 24, yy + h_b], fill=cor)
+                if isinstance(ag.get("hora"), (int, float)):
+                    xh = x0 + larg * (ag["hora"] % 24) / 24
+                    d.rectangle([xh - _s(1.5), yy - _s(2), xh + _s(1.5), yy + h_b + _s(2)], fill=(255, 205, 80), outline=TINTA)
+                for hh in (0, 6, 12, 18, 24):
+                    t_ = f"{hh}h"
+                    w_ = d.textlength(t_, font=corpo(10))
+                    xx = x0 + larg * hh / 24 - (0 if hh == 0 else w_ if hh == 24 else w_ / 2)
+                    d.text((xx, yy + h_b + _s(2)), t_, font=corpo(10), fill=LIQUEN)
+            elementos.append((lambda yy=y: barra_ag(yy), 0, 0)); y += _s(9) + _s(17)
+            linhas_ag = _quebrar(d, "come " + " e ".join(ag.get("comer_txt") or []), corpo(12), larg) if ag.get("comer_txt") else []
+            if ag.get("agora_txt"):
+                linhas_ag += _quebrar(d, ag["agora_txt"], corpo(12), larg)
+            agora_l = set(_quebrar(d, ag["agora_txt"], corpo(12), larg)) if ag.get("agora") == "comendo" and ag.get("agora_txt") else set()
+            for l in linhas_ag:
+                cor_l = MUSGO if l in agora_l else LIQUEN
+                elementos.append((lambda yy=y, t=l, c_=cor_l: d.text((x0, yy), t, font=corpo(12), fill=c_), 0, 0)); y += _s(18)
+            y += _s(6)
         elementos.append((lambda yy=y: linha("Direção", _direcao(a.get("direcao")), yy), 0, 0)); y += _s(27)
         vivo = a.get("ao_vivo")
 

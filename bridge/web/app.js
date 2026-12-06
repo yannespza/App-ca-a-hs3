@@ -1908,6 +1908,29 @@ async function carregarAgenda() {
   caixa.querySelectorAll(".ag-reservas button").forEach(b => b.onclick = () => { agendaReserva = b.dataset.res; carregarAgenda(); });
 }
 
+const PERIODO_UM = { Crepuscular: "crepuscular", Diurnal: "diurno", Nocturnal: "noturno" };
+// 06/12 (sugestão 4): a agenda do dia na página da espécie (reserva escolhida no Diário primeiro)
+async function carregarAgendaAnimal(tag) {
+  let d;
+  try { d = await (await fetch("/api/agenda")).json(); } catch { return; }
+  const caixa = $("agenda-animal");
+  if (!caixa || caixa.dataset.tag !== tag) return;
+  const mesma = (t) => t === tag || t.startsWith(tag + ".") || tag.startsWith(t + ".");
+  const ordem = [...(d.reservas || [])].sort((a, b) => (b.reserva === diarioReserva) - (a.reserva === diarioReserva));
+  for (const r of ordem) {
+    const g = r.grupos.find(x => x.especies.some(e => mesma(e.tag)));
+    if (!g) continue;
+    const outras = g.especies.filter(e => !mesma(e.tag)).map(e => e.nome);
+    caixa.innerHTML = `<section class="dp-sec ag-grupo ${r.atual && g.agora ? "ag-" + g.agora : ""}"><h4>Agenda do dia <small>· ${esc(r.reserva)}${PERIODO_UM[g.periodo] ? ` · ${PERIODO_UM[g.periodo]}` : ""}</small></h4>
+      ${barraAgenda(g, r.atual ? d.hora : null)}
+      <p>Come: <b>${esc(g.comer_txt.join(" e ") || "–")}</b>${g.dormir_txt.length ? ` · dorme: ${esc(g.dormir_txt.join(" e "))}` : ""}</p>
+      ${r.atual && g.agora_txt ? `<p class="ag-agora">${esc(g.agora_txt)}</p>` : ""}
+      ${outras.length ? `<p class="item-sub">Mesma rotina: ${esc(outras.join(", "))}.</p>` : ""}</section>`;
+    return;
+  }
+  caixa.innerHTML = "";
+}
+
 const FIM_TOCAIA_TXT = { abate: "abate", abandonada: "abandonada", parada: "parada por você", expirou: "passou de 3 h", prazo: "prazo acabou", trocada: "trocada por outra" };
 async function carregarRelatoriosTocaia() {
   let d;
@@ -1976,7 +1999,7 @@ function desenharDiario() {
   const busca = p.querySelector(".dm-busca");
   busca.oninput = () => { diarioBusca = busca.value; const pos = busca.selectionStart; desenharDiario(); const n = $("painel-enciclopedia").querySelector(".dm-busca"); n.focus(); n.setSelectionRange(pos, pos); };
   const sel = p.querySelector(".dm-item.sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
-  if (cat.id === "animais" && it) carregarMelhorHora(it.tag);
+  if (cat.id === "animais" && it) { carregarMelhorHora(it.tag); carregarAgendaAnimal(it.tag); }
 }
 
 // 12 (02/12): melhor hora e a zona com mais chance de achar a espécie
@@ -2025,6 +2048,7 @@ function paginaAnimal(a) {
         ${a.descricao ? `<p class="dp-desc">${esc(a.descricao)}</p>` : ""}</div>
     </header>
     <div id="melhor-hora" class="melhor-hora" data-tag="${esc(a.tag)}"></div>
+    <div id="agenda-animal" data-tag="${esc(a.tag)}"></div>
     <div class="dp-cacar"><button class="mo-principal" onclick="cacarNaMochila('${esc(a.tag)}')"><span class="mo-principal-ico">★</span>
       <span><b>Montar a caçada na Mochila</b><small>balística, armas, munição, chamadores e licença desta espécie</small></span></button></div>
     <div class="dp-colunas">

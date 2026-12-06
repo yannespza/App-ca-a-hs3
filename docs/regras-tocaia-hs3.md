@@ -33,6 +33,7 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 - O que entra (painel.acompanhar_tocaia anota durante a tocaia, sem aviso nenhum): previsão no começo (hora de chegada e lado de onde vem), quando você chegou ao ponto (≤ 25 m), o lado por onde o bicho entrou nos ~110 m da zona, a hora em que chegou nela (< 60 m), quanto você esperou no ponto e se abateu. Bicho que já estava na zona quando a tocaia começou não conta como chegada. "No horário" = até 30 min de jogo antes ou depois da previsão.
 - Aviso do relatório: SÓ TEXTO (não é um dos momentos de voz) e sai ≥ 8 s depois do fim e de qualquer outro aviso, para não cobrir a voz do abate.
 - Diário › Tocaias: acerto por espécie (abates/tocaias, bicho veio, na hora prevista, espera média) e as últimas tocaias. Diário › Agenda: quando cada espécie come e dorme, com os horários lidos do jogo (horarios_<mapa>.json; as outras reservas pelas cópias da carreira), espécies com a mesma rotina juntas e, na reserva onde você está, quem está comendo agora e quando volta.
+- Agenda na ficha (06/12, sugestão 4): a ficha do animal (binóculo no jogo e mapa do app) e a página da espécie no Diário mostram a agenda do dia da espécie (painel.agenda_especie): barra de 24 h (comendo / dormindo / andando) com a hora de agora, as faixas de comer e "comendo agora, até X" ou "volta a comer às X". Só texto, sem aviso.
 
 ## Para onde o bicho vai (02/12 20h, pedido do usuário: "o jogo tem que ter um código dizendo para onde ele vai")
 

@@ -758,6 +758,54 @@ def _em_intervalo(h, iv):
     return a <= h < b if a <= b else (h >= a or h < b)
 
 
+def _rotina(v):
+    """(comer, dormir) arredondados de um horário do jogo, ou None se vazio."""
+    if not isinstance(v, dict):
+        return None
+    ok = lambda a, b: isinstance(a, (int, float)) and isinstance(b, (int, float))
+    comer = [[round(a, 3), round(b, 3)] for a, b in v.get("comer") or [] if ok(a, b)]
+    dormir = [[round(a, 3), round(b, 3)] for a, b in v.get("dormir") or [] if ok(a, b)]
+    return (comer, dormir) if comer or dormir else None
+
+
+def _agora_rotina(g, hora):
+    """Põe em g (com comer/dormir) o que o bicho faz na hora do jogo: comendo até X, ou dormindo/andando e quando volta."""
+    if not isinstance(hora, (int, float)):
+        return g
+    h = hora % 24
+    comendo = next((iv for iv in g["comer"] if _em_intervalo(h, iv)), None)
+    if comendo:
+        g["agora"], g["agora_txt"] = "comendo", f"Comendo agora, até {_hora_txt(comendo[1])}"
+        return g
+    prox = min(g["comer"], key=lambda iv: (iv[0] - h) % 24, default=None)
+    dorme = any(_em_intervalo(h, iv) for iv in g["dormir"])
+    g["agora"] = "dormindo" if dorme else "ativo"
+    if prox:
+        falta = (prox[0] - h) % 24
+        quando = f"{round(falta * 60)} min" if falta < 1 else f"{str(round(falta, 1)).replace('.', ',')} h"
+        g["agora_txt"] = f"{'Dormindo' if dorme else 'Andando'}; volta a comer às {_hora_txt(prox[0])} (daqui a {quando} de jogo)"
+    return g
+
+
+def _bloco_rotina(comer, dormir, periodo):
+    return {"periodo": periodo, "periodo_nome": PERIODO_PT.get(periodo, periodo or ""), "comer": comer, "dormir": dormir,
+            "comer_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in comer],
+            "dormir_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in dormir]}
+
+
+def agenda_especie(horarios, especie, hora=None):
+    """06/12 (usuário, sugestão 4): a agenda do dia de UMA espécie para a ficha do animal (app e jogo) e a página
+    dela no Diário: quando come e dorme (horário do jogo) e o que faz agora. None sem o horário do jogo."""
+    v = horario_especie(horarios, especie)
+    r = _rotina(v)
+    if not r:
+        return None
+    g = _bloco_rotina(r[0], r[1], v.get("periodo"))
+    if isinstance(hora, (int, float)):
+        g["hora"] = round(hora % 24, 3)
+    return _agora_rotina(g, hora)
+
+
 def montar_agenda(por_nivel, hora=None, nivel_atual=None):
     """06/12 (usuário, sugestão 2): agenda do dia de cada reserva com os horários que o mod lê do jogo (comer e
     dormir de cada espécie). Espécies com a mesma agenda ficam juntas. por_nivel = {nivel: {tag: {comer, dormir,
@@ -766,36 +814,17 @@ def montar_agenda(por_nivel, hora=None, nivel_atual=None):
     for nivel, esps in por_nivel.items():
         grupos = {}
         for tag, v in (esps or {}).items():
-            if not isinstance(v, dict):
+            r = _rotina(v)
+            if not r:
                 continue
-            comer = [[round(a, 3), round(b, 3)] for a, b in v.get("comer") or [] if isinstance(a, (int, float)) and isinstance(b, (int, float))]
-            dormir = [[round(a, 3), round(b, 3)] for a, b in v.get("dormir") or [] if isinstance(a, (int, float)) and isinstance(b, (int, float))]
-            if not comer and not dormir:
-                continue
-            chave = (str(comer), str(dormir), v.get("periodo"))
-            g = grupos.setdefault(chave, {"periodo": v.get("periodo"), "periodo_nome": PERIODO_PT.get(v.get("periodo"), v.get("periodo") or ""),
-                                          "comer": comer, "dormir": dormir, "especies": [],
-                                          "comer_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in comer],
-                                          "dormir_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in dormir]})
+            chave = (str(r[0]), str(r[1]), v.get("periodo"))
+            g = grupos.setdefault(chave, dict(_bloco_rotina(r[0], r[1], v.get("periodo")), especies=[]))
             g["especies"].append({"tag": tag, "nome": nome_especie(tag) or tag.split(".")[-1]})
         lista = []
         for g in grupos.values():
             g["especies"].sort(key=lambda x: x["nome"])
-            if isinstance(hora, (int, float)) and nivel == nivel_atual:
-                h = hora % 24
-                comendo = next((iv for iv in g["comer"] if _em_intervalo(h, iv)), None)
-                if comendo:
-                    g["agora"], g["agora_txt"] = "comendo", f"Comendo agora, até {_hora_txt(comendo[1])}"
-                else:
-                    prox = min(g["comer"], key=lambda iv: (iv[0] - h) % 24, default=None)
-                    dorme = any(_em_intervalo(h, iv) for iv in g["dormir"])
-                    g["agora"] = "dormindo" if dorme else "ativo"
-                    if prox:
-                        falta = (prox[0] - h) % 24
-                        g["agora_txt"] = (f"{'Dormindo' if dorme else 'Andando'}; volta a comer às {_hora_txt(prox[0])} "
-                                          f"(daqui a {round(falta * 60)} min de jogo)" if falta < 1 else
-                                          f"{'Dormindo' if dorme else 'Andando'}; volta a comer às {_hora_txt(prox[0])} "
-                                          f"(daqui a {str(round(falta, 1)).replace('.', ',')} h de jogo)")
+            if nivel == nivel_atual:
+                _agora_rotina(g, hora)
             lista.append(g)
         lista.sort(key=lambda g: (ORDEM_PERIODO.get(g["periodo"], 9), -len(g["especies"])))
         if lista:

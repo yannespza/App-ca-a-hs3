@@ -1033,3 +1033,9 @@ body.apk .so-apk { display: inline-flex !important; }
 .rt-item p { margin: 4px 0 0; line-height: 1.4; }
 .rt-topo small { color: var(--liquen); margin-left: 4px; }
 @media (max-width: 700px) { .rt-tab th:nth-child(6), .rt-tab td:nth-child(6) { display: none; } }
+/* 06/12 (sugestão 4): agenda do dia na ficha do animal */
+.ficha-agenda { margin: 2px 0 6px; }
+.ficha-agenda .ag-barra { height: 10px; margin-top: 2px; }
+.ficha-agenda .ag-horas { font-size: 10px; margin-bottom: 2px; }
+.ficha-peso-ant.ag-ok { color: #4f7d2a; font-weight: 600; }
+.ficha-agenda .ficha-peso-ant { text-align: left; }

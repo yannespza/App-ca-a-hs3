@@ -72,6 +72,15 @@ function zonasBandoHtml(z) {
     `${N[x.tipo] || "?"} ${metros(x.dist)}${x.horas && x.horas.length ? ` (${esc(x.horas[0])})` : ""}`).join(" · ")}</div>`;
 }
 
+// 06/12 (usuário, sugestão 4): agenda do dia da espécie (horário do jogo), igual à ficha do jogo
+function agendaFichaHtml(ag) {
+  if (!ag || !(ag.comer || []).length && !(ag.dormir || []).length) return "";
+  return `<div class="ficha-lin"><span>Agenda do dia</span><b></b></div>
+    <div class="ficha-agenda">${barraAgenda(ag, ag.hora)}
+      <div class="ficha-peso-ant">${ag.comer_txt.length ? `come ${esc(ag.comer_txt.join(" e "))}` : ""}</div>
+      ${ag.agora_txt ? `<div class="ficha-peso-ant ${ag.agora === "comendo" ? "ag-ok" : ""}">${esc(ag.agora_txt)}</div>` : ""}</div>`;
+}
+
 // 05/12 (usuário): o alvo da tocaia/contrato em destaque, logo abaixo do nome (igual à ficha do jogo)
 function alvoMissaoHtml(m) {
   if (!m) return "";
@@ -105,6 +114,7 @@ function fichaAnimal(a) {
     ${energiaHtml(a.energia)}
     ${licencaHtml(a.licenca)}
     ${zonasBandoHtml(a.zonas_bando)}
+    ${agendaFichaHtml(a.agenda)}
     <div class="ficha-lin"><span>Direção</span><b>${direcaoTexto(a.direcao)}</b></div>
     <div class="ficha-lin"><span>Posição</span><b>${a.ao_vivo ? "🟢 ao vivo" : "⚪ última conhecida"}</b></div>
     <div class="ficha-lin"><span>Marcado há</span><b>${a.minutos} min</b></div>

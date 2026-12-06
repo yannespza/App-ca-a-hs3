@@ -299,6 +299,13 @@ try:
         import ficha_png as _fp
         img_ = _fp.desenhar({"especie_nome": "Veado", "grupo_nome": "Cervídeo", "alvo_missao": am}, companion.WEB_DIR)
         confere(img_.size[1] > 100, "ficha: desenha a faixa do alvo")
+        import painel as _pn
+        ag_ = _pn.agenda_especie({"Animals.Types.Deer.WhiteTail.Colorado": {"comer": [[4.383, 9.683], [14.283, 19.583]],
+                                  "dormir": [[19.583, 4.383], [9.683, 14.283]], "periodo": "Crepuscular"}}, "Animals.Types.Deer.WhiteTail", 15.0)
+        confere(ag_ and ag_["agora"] == "comendo" and ag_["hora"] == 15.0, "ficha: agenda do dia da espécie (%s)" % ag_)
+        sem_ = _fp.desenhar({"especie_nome": "Veado", "grupo_nome": "Cervídeo"}, companion.WEB_DIR)
+        com_ = _fp.desenhar({"especie_nome": "Veado", "grupo_nome": "Cervídeo", "agenda": ag_}, companion.WEB_DIR)
+        confere(com_.size[1] > sem_.size[1] + 40, "ficha: desenha a agenda do dia")
     except Exception as e_:
         confere(False, "ficha do alvo: %r" % e_)
 

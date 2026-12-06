@@ -881,6 +881,11 @@ def t_agenda_bichos(c, mod, painel, **_):
     assert gs[2]["agora"] == "dormindo" and "19h35" in gs[2]["agora_txt"] and "daqui a 2,6 h" in gs[2]["agora_txt"], gs[2]
     texas = a["reservas"][1]
     assert not texas["atual"] and "agora" not in texas["grupos"][0], "pôs a hora de agora numa reserva onde você não está"
+    # a agenda de uma espécie (ficha e página do Diário): aceita etiqueta mais curta
+    ag = painel.agenda_especie(por[NIVEL], "Animals.Types.Fox", 3.0)
+    assert ag and ag["agora"] == "comendo" and "até 4h23" in ag["agora_txt"] and ag["hora"] == 3.0, ag
+    assert painel.agenda_especie(por[NIVEL], "Animals.Types.Moose", 3.0) is None
+    assert "agora" not in painel.agenda_especie(por[NIVEL], ESP, None)
     # sem jogo aberto: sem hora, mas a agenda vem das cópias
     b = painel.montar_agenda(por, None, None)
     assert b["hora"] is None and len(b["reservas"]) == 2 and all("agora" not in g for r in b["reservas"] for g in r["grupos"]), b
