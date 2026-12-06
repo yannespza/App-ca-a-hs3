@@ -1831,6 +1831,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                         m["local"] = loc
                 if m.get("local"):
                     self._pino(m["local"], m["titulo"], m["id"])
+                # 06/12 (usuário): aceitou uma tocaia -> a página mostra a missão com Teleportar e Montar mochila
+                if m.get("tocaia"):
+                    self.salvar_pendente = True
+                    t_ = m["tocaia"]
+                    return {"ok": True, "tocaia": {"id": m["id"], "titulo": m.get("titulo"), "especie": t_.get("especie"),
+                                                   "especie_nome": nome_especie(t_.get("especie")) or "",
+                                                   "alvo": m.get("alvo"), "indo": m.get("indo"), "local": m.get("local"),
+                                                   "creditos": m.get("creditos")}}
                 # 04/12: um setup salvo serve melhor para a espécie do contrato? A página oferece trocar com um toque
                 try:
                     tag = (m.get("cond") or {}).get("especie") or (m.get("alvo") or {}).get("especie") \
@@ -2405,7 +2413,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
@@ -3413,6 +3421,34 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self.salvar_pendente = True
         return True
 
+    def vigiar_mochila_missao(self):
+        """06/12 (usuário: "ao concluir ou desistir da tocaia, a mochila volta para como estava antes"): a mochila foi
+        montada para uma missão (botão "Montar mochila" da missão); a missão acabou -> volta para como estava."""
+        mm = self.dados.get("mochila_missao")
+        if not mm or not self.em_reserva() or not self.conectado():
+            return
+        m = next((x for x in self.dados.get("missoes") or [] if x.get("id") == mm.get("missao")), None)
+        if m and m.get("status") == "ativa":
+            return
+        if getattr(self, "_mochila_fila_ate", 0) > time.time():
+            return
+        self.dados.pop("mochila_missao", None)
+        self.salvar_pendente = True
+        linhas = self.plano_setup(mm.get("foto"))
+        if not linhas:
+            return
+        fase1 = [l for l in linhas if l.split()[0] == "mochila" and l.split()[1] in ("tirar", "por")]
+        fase2 = [l for l in linhas if l not in fase1]
+        if not self.enviar_comando(fase1 or fase2):
+            return
+        if fase1 and fase2:
+            threading.Timer(len(fase1) + 4, lambda: self.enviar_comando(fase2)).start()
+        self._mochila_fila_ate = time.time() + len(linhas) + 7
+        self._mochila_pedida = time.time() + len(linhas) + 4
+        titulo = (m or {}).get("titulo") or "a missão"
+        self.avisar(f"A mochila voltou para como estava antes de \u201c{titulo}\u201d.", titulo="Mochila", icone="trilha",
+                    falar=False, card=False)
+
     def vigiar_hora_sair(self):
         """02/12: "Hora de sair para a tocaia" (uma vez por plano), agora no app do PC para o celular avisar também
         em segundo plano. Não fala se você já está no círculo da tocaia."""
@@ -3607,6 +3643,60 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return painel.altura_em(self.alturas(), {"x": x, "y": y})
         except Exception:
             return None
+
+    def _missao_tocaia(self, mid):
+        """(missão ativa de tocaia, plano em uso dela ou None)."""
+        m = next((x for x in self.dados.get("missoes") or [] if x.get("id") == mid and x.get("status") == "ativa"), None)
+        if not m or not m.get("tocaia"):
+            return None, None
+        e = getattr(self, "emboscada_ativa", None)
+        return m, (e if e and e.get("missao") == mid else None)
+
+    def teleporte_tocaia(self, corpo):
+        """06/12 (usuário): "a opção de teleporte direto pro ponto da tocaia depois que eu aceitar a tarefa". Chega 10 m
+        atrás do ponto de espera; se o vento virou e leva o cheiro para a zona, chega do lado de onde o vento vem."""
+        if not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        m, e = self._missao_tocaia(str(corpo.get("missao") or ""))
+        if not m:
+            return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+        if not e:
+            t_ = m["tocaia"]
+            pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
+            e = getattr(self, "emboscada_ativa", None) if pl_.get("ok") else None
+        espera = (e or {}).get("espera") or m.get("local")
+        zona = (e or {}).get("zona") or m["tocaia"].get("zona")
+        if not isinstance(espera, dict) or not isinstance(zona, dict):
+            return {"ok": False, "erro": "A tocaia ainda não tem ponto marcado."}
+        pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
+        x, y = pt["x"], pt["y"]
+        z = self.altura_conhecida(x, y)
+        self.pausa_pos_ate = time.time() + 45
+        self.vigiar_queda(x, y, z)
+        if not self.enviar_comando([f"teleport {x:.0f} {y:.0f}" + (f" {z:.0f}" if z is not None else "")]):
+            return {"ok": False, "erro": "O jogo não está respondendo."}
+        espera_h = None
+        if e and not (m.get("indo") or {}).get("chega_min"):
+            mm = re.fullmatch(r"(\d+)h(\d+)", str(e.get("chegada") or ""))
+            h = (self.estado or {}).get("hora")
+            if mm and isinstance(h, (int, float)):
+                ch = int(mm.group(1)) + int(mm.group(2)) / 60
+                if (ch - h) % 24 > 0.5:
+                    espera_h = round((ch - 0.25) % 24, 2)
+        return {"ok": True, "virou": virou, "esperar_ate": espera_h, "chegada": (e or {}).get("chegada")}
+
+    def esperar_tocaia(self, corpo):
+        """06/12 (usuário: "Esperar até ele chegar"): passa o tempo no jogo até ~15 min antes da hora prevista. Se o
+        jogo já mostra o alvo indo para a zona, não precisa: ele chega em minutos."""
+        m, e = self._missao_tocaia(str(corpo.get("missao") or ""))
+        if not m:
+            return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+        if (m.get("indo") or {}).get("chega_min"):
+            return {"ok": False, "erro": "Ele já está indo para a zona: é só esperar no ponto."}
+        mm = re.fullmatch(r"(\d+)h(\d+)", str((e or {}).get("chegada") or ""))
+        if not mm:
+            return {"ok": False, "erro": "Ainda não sei a hora em que ele chega."}
+        return self.passar_tempo(ate=((int(mm.group(1)) + int(mm.group(2)) / 60) - 0.25) % 24)
 
     def ir_ate(self, corpo):
         """Viagem rápida até um ponto descoberto do mapa (acampamento, torre, agente, cabana...)."""
@@ -3807,16 +3897,29 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             kit = self.dados_kit(corpo["tag"])
             if not kit.get("pronto") or not kit.get("lida"):
                 return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
-            escolha = corpo.get("escolha") if acao == "kit" else extras.sugestao_kit(kit, corpo.get("espaco"))
+            # 06/12 (usuário): "montar para a espécie" segue as regras (arma e calibre mais fortes, espaço 1/2, predador
+            # com espingarda + rifle; só arma, calibre e chamador)
+            escolha = corpo.get("escolha") if acao == "kit" else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0])
             linhas, _ = extras.plano_kit(kit, escolha if isinstance(escolha, dict) else {})
             linhas = [l for l in linhas if all(ok_id(x) for x in l.split()[2:])]
             if not linhas:
                 return {"ok": True, "nada": True}
+            # 06/12 (usuário: "mochila volta sozinha"): montada para uma missão -> guarda como estava; volta ao fim dela
+            mid = str(corpo.get("missao") or "")
+            if mid and any(m.get("id") == mid and m.get("status") == "ativa" for m in self.dados.get("missoes") or []):
+                ja = self.dados.get("mochila_missao") or {}
+                if ja.get("missao") != mid:
+                    foto0 = self.foto_setup()
+                    if foto0:
+                        self.dados["mochila_missao"] = {"missao": mid, "foto": foto0, "ts": time.time()}
+                        self.salvar_pendente = True
         elif acao == "kit_previa" and ok_id(corpo.get("tag")):
             kit = self.dados_kit(corpo["tag"])
-            escolha = corpo.get("escolha") if isinstance(corpo.get("escolha"), dict) else extras.sugestao_kit(kit, corpo.get("espaco"))
+            if not kit.get("pronto") or not kit.get("lida"):
+                return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
+            escolha = corpo.get("escolha") if isinstance(corpo.get("escolha"), dict) else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0])
             _, resumo = extras.plano_kit(kit, escolha)
-            return {"ok": True, "resumo": resumo, "escolha": escolha}
+            return {"ok": True, "resumo": resumo, "escolha": escolha, "classe": escolha.get("classe")}
         elif acao == "montar":
             ids = [str(x) for x in (corpo.get("missoes") or [])] or None
             esp = [str(x) for x in (corpo.get("especies") or []) if re.fullmatch(r"[\w.]+", str(x))]
@@ -3850,7 +3953,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         foto = self.foto_setup()
         if foto:
             self.dados["setup_anterior"] = foto      # "Setup anterior" = como estava antes desta troca
-        if acao in ("setup_voltar", "setup_aplicar"):
+        if acao in ("setup_voltar", "setup_aplicar", "kit", "kit_auto"):
             fase1 = [l for l in linhas if l.split()[0] == "mochila" and l.split()[1] in ("tirar", "por")]
             fase2 = [l for l in linhas if l not in fase1]
             if fase1 and fase2:
@@ -4182,6 +4285,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.vigiar_rumo_alvo()
                 except Exception as e:
                     print("rumo do alvo:", e)
+                try:      # 06/12: a mochila montada para uma missão volta quando ela acaba
+                    self.vigiar_mochila_missao()
+                except Exception as e:
+                    print("mochila da missão:", e)
                 try:      # 02/12: hora de sair para a tocaia (no PC: o celular avisa também em segundo plano)
                     self.vigiar_hora_sair()
                 except Exception as e:
@@ -4197,6 +4304,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                         icone="trilha", falar=True)
                 except Exception as e:
                     print("chegada na tocaia:", e)
+                try:      # 06/12 (usuário): aviso de voz "das câmeras" quando o bicho chega a ~100 m da zona
+                    if self.cfg.get("aviso_camera_tocaia", True) is not False:
+                        txt = painel.aviso_camera_tocaia(self)
+                        if txt:
+                            self.avisar(txt, titulo="Câmeras da reserva", sub=(self.emboscada_ativa or {}).get("especie_nome"),
+                                        icone="trilha", falar=True)
+                except Exception as e:
+                    print("câmeras da tocaia:", e)
                 try:      # 94: o vento virou na tocaia. 03/12: sem aviso (o vento só no resumo da chegada); a função
                     painel.vigiar_vento_emboscada(self)   # segue rodando porque encerra a tocaia velha (3 h)
                 except Exception as e:
@@ -4450,6 +4565,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             lista = [m for m in self.dados["missoes"] if r_atual and m.get("reserva") == r_atual]
             for m in lista:
                 m["agente_nome"] = missoes.AGENTE_NOME.get(missoes.agente_de(m))
+                if m.get("tocaia") and m.get("status") in ("oferta", "ativa"):
+                    try:      # 06/12 (usuário: "licença antes de aceitar"): a licença da espécie do alvo, nesta reserva
+                        m["licenca"] = painel.licenca_ficha(self, m["tocaia"].get("especie"))
+                    except Exception:
+                        m["licenca"] = None
             return {
                 "versao": VERSAO,
                 "atualizacao": ATUALIZADOR.info() if ATUALIZADOR else None,
@@ -4496,6 +4616,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
+                           "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
@@ -5039,6 +5160,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.ir_ate(corpo))
         if p == "/api/municao":
             return self.responder(200, APP.recarregar_municao())
+        if p == "/api/tocaia_teleporte":
+            with APP.lock:
+                return self.responder(200, APP.teleporte_tocaia(corpo))
+        if p == "/api/tocaia_esperar":
+            with APP.lock:
+                return self.responder(200, APP.esperar_tocaia(corpo))
         if p == "/api/tocaia_mudar":
             return self.responder(200, APP.mudar_tocaia_para_alvo(str(corpo.get("missao") or "")))
         if p == "/api/emboscada_usar":

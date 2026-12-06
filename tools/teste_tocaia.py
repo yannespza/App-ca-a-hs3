@@ -756,6 +756,81 @@ def t_abate_tocaia_comum(c, mod, painel, **_):
     c.dados["abates"] = [a for a in c.dados["abates"] if str(a.get("id")) != "94"]
 
 
+@regra("Câmeras da reserva (06/12): voz quando o bicho entra nos ~100 m da zona da tocaia, com o lado de onde vem, sem distância, uma vez")
+def t_camera_tocaia(c, mod, painel, **_):
+    c.emboscada_ativa = {"criada": time.time(), "zona": dict(Z_COMER), "especie": ESP, "missao": None}
+    c.__dict__.pop("_camera_toc", None)
+    de = {"x": Z_COMER["x"] + 30000, "y": Z_COMER["y"] - 10000}
+    longe, perto, dentro = _rumo(Z_COMER, de, 200), _rumo(Z_COMER, de, 95), _rumo(Z_COMER, de, 60)
+    cenario(c, mod, animais=[_bicho(61, longe, Z_COMER)])
+    assert painel.aviso_camera_tocaia(c) is None, "avisou com ele a 200 m"
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(61, perto, Z_COMER)]})
+    txt = painel.aviso_camera_tocaia(c)
+    lado = painel._rumo_nome(painel._rumo_bussola(Z_COMER, perto))
+    assert txt and txt.startswith("De acordo com nossas câmeras na reserva") and f"vindo pelo {lado}" in txt, txt
+    assert not any(ch.isdigit() for ch in txt), f"falou a distância: {txt}"
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(61, dentro, Z_COMER)]})
+    assert painel.aviso_camera_tocaia(c) is None, "avisou de novo"
+    # outro plano, bicho em alerta: não avisa
+    c.emboscada_ativa = {"criada": time.time() + 1, "zona": dict(Z_COMER), "especie": ESP, "missao": None}
+    cenario(c, mod, animais=[_bicho(62, longe, Z_COMER)])
+    painel.aviso_camera_tocaia(c)
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(62, perto, Z_COMER, alerta=True)]})
+    assert painel.aviso_camera_tocaia(c) is None, "avisou com o bicho em alerta"
+    c.emboscada_ativa = None
+
+
+@regra("Teleporte da tocaia (06/12): chega atrás do ponto, do lado de fora; com o vento levando o cheiro à zona, chega a favor")
+def t_teleporte_tocaia(c, mod, painel, **_):
+    espera = _rumo(Z_COMER, P, 150)
+    cenario(c, mod, vento=90.0)
+    vp = painel._vento_para(c)
+    pt, virou = painel.ponto_teleporte_tocaia(c, espera, Z_COMER)
+    if not virou:
+        assert abs(dist(pt, Z_COMER) - 160) < 2, dist(pt, Z_COMER)
+    assert not painel._cheiro_chega(pt, Z_COMER, vp, alcance=500), "chegou com o cheiro indo para a zona"
+    # o ponto do lado para onde o vento sopra (cheiro na zona) tem de virar
+    ruim = painel._ponto(Z_COMER["x"], Z_COMER["y"], (vp + 180) % 360, 150)
+    pt2, virou2 = painel.ponto_teleporte_tocaia(c, ruim, Z_COMER)
+    assert virou2 and not painel._cheiro_chega(pt2, Z_COMER, vp, alcance=500), (pt2, virou2)
+
+
+@regra("Tocaia aceita (06/12): teleporte manda o caçador ao ponto; mochila montada para a missão volta sozinha quando ela acaba")
+def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
+    cenario(c, mod)
+    espera = _rumo(Z_COMER, P, 150)
+    m = {"id": "tt1", "status": "ativa", "tocaia_earl": "trofeu", "titulo": "Teste", "cond": {"alvo_id": 71},
+         "tocaia": {"especie": ESP, "zona": dict(Z_COMER)}, "local": {"x": espera["x"], "y": espera["y"], "z": 0},
+         "reserva": c.reserva(), "aceita_em": time.time()}
+    c.dados["missoes"] = [m]
+    c.emboscada_ativa = {"criada": time.time(), "zona": dict(Z_COMER), "espera": espera, "especie": ESP, "missao": "tt1",
+                         "chegada": "16h00"}
+    enviados = []
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        r = c.teleporte_tocaia({"missao": "tt1"})
+        assert r["ok"] and enviados and enviados[-1].startswith("teleport "), (r, enviados)
+        x, y = map(float, enviados[-1].split()[1:3])
+        assert dist({"x": x, "y": y}, Z_COMER) < 200, "teleportou longe da zona"
+        assert not c.teleporte_tocaia({"missao": "outra"})["ok"], "teleportou para missão que não existe"
+        # mochila montada para a missão: volta quando ela acaba
+        c.dados["mochila_missao"] = {"missao": "tt1", "foto": {"itens": []}, "ts": time.time()}
+        c.plano_setup = lambda foto: ["mochila por HS3InventoryItemDefinition:X Inventory.Weapon 1"]
+        c._mochila_fila_ate = 0
+        enviados.clear()
+        c.vigiar_mochila_missao()
+        assert not enviados and c.dados.get("mochila_missao"), "voltou a mochila com a missão ainda ativa"
+        m["status"] = "paga"
+        c.vigiar_mochila_missao()
+        assert enviados and enviados[0].startswith("mochila por") and not c.dados.get("mochila_missao"), enviados
+    finally:
+        del c.enviar_comando
+        c.__dict__.pop("plano_setup", None)
+        c.emboscada_ativa = None
+        c.dados["missoes"] = []
+        c.dados.pop("mochila_missao", None)
+
+
 @regra("Avisos sonoros (03/12): só oferta do veterano 85%+, resumo da zona ao aceitar, chegada no círculo e fim da tocaia")
 def t_avisos_sonoros(c, mod, painel, **_):
     import companion as comp_mod
@@ -772,8 +847,8 @@ def t_avisos_sonoros(c, mod, painel, **_):
     assert not c.aviso_tecla["falar"] and c.aviso_tecla["silencio"], c.aviso_tecla
     # com voz: só estes
     falados = [ln for ln in fonte.splitlines() if "falar=True" in ln and "Voz (falar=True)" not in ln]
-    assert len(falados) == 7, f"{len(falados)} avisos com voz no companion (esperados 7: oferta do veterano, aceitar, " \
-                              f"tocaia marcada depois, chegada, alvo abatido, tocaia encerrada, veterano morreu)"
+    assert len(falados) == 8, f"{len(falados)} avisos com voz no companion (esperados 8: oferta do veterano, aceitar, " \
+                              f"tocaia marcada depois, chegada, alvo abatido, tocaia encerrada, veterano morreu, câmeras da reserva)"
     # aceitar a missão do veterano: resumo da zona por voz
     alvo = {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"], "z": P["z"]}
     a = _bicho(77, alvo, _rumo(alvo, Z_COMER, 70))

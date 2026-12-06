@@ -2307,6 +2307,67 @@ def _frase_bicho_tocaia(c, e, vivos):
     return "Nenhum bicho está indo para a zona agora."
 
 
+def ponto_teleporte_tocaia(c, espera, z):
+    """06/12 (usuário: teleporte direto pro ponto da tocaia; "chegar contra o vento"): 10 m atrás do ponto de espera
+    (do lado de fora da zona). Se o vento de agora leva o cheiro daí para a zona (o vento virou depois do plano), chega
+    do lado para onde o vento sopra, à mesma distância da zona: o vento vem da zona para você. Devolve (ponto, virou)."""
+    d = max(60.0, _dist(espera, z))
+    fora = math.degrees(math.atan2(espera["y"] - z["y"], espera["x"] - z["x"]))
+    pt = _ponto(espera["x"], espera["y"], fora, 10)
+    vp = _vento_para(c)
+    if vp is None or not _cheiro_chega(pt, z, vp, alcance=max(350, d + 60)):
+        return pt, False
+    return _ponto(z["x"], z["y"], vp, d + 10), True
+
+
+def aviso_camera_tocaia(c, raio=110):
+    """06/12 (usuário): "Quando o animal estiver a uns 100 m da zona da tocaia, aviso sonoro: De acordo com nossas
+    câmeras na reserva, o animal está se aproximando da zona vindo pelo sul. Mas não fala a distância." Uma vez por
+    plano: o alvo da missão (ou, sem missão, um bicho da espécie) que passa de fora para dentro dos ~110 m do centro da
+    zona andando para ela. Lado = de onde ele vem, visto da zona. Texto ou None."""
+    e = getattr(c, "emboscada_ativa", None)
+    if not e or not isinstance(e.get("zona"), dict):
+        return None
+    st = c.__dict__.setdefault("_camera_toc", {})
+    if st.get("plano") != e.get("criada"):
+        st.clear()
+        st["plano"] = e.get("criada")
+        st["dist"] = {}
+    if st.get("feito"):
+        return None
+    z, esp = e["zona"], e.get("especie") or ""
+    alvo = None
+    if e.get("missao"):
+        m = next((x for x in c.dados.get("missoes") or [] if x.get("id") == e["missao"]), None)
+        alvo = str(((m or {}).get("cond") or {}).get("alvo_id") or "") or None
+    try:
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
+    except Exception:
+        vivos = []
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)):
+            continue
+        id_ = str(a.get("id"))
+        if alvo:
+            if id_ != alvo:
+                continue
+        elif not (a.get("especie") == esp or _mesma(a.get("especie"), esp)):
+            continue
+        d = _dist(a, z)
+        antes = st["dist"].get(id_)
+        st["dist"][id_] = d
+        if antes is None or a.get("alerta") or not (d <= raio < antes):
+            continue
+        indo = indo_para(c, a.get("id"), a.get("especie")) if tem_leitura_destino(c, a.get("id")) else None
+        if indo is not None and _dist(indo, z) > 60:
+            continue                                   # passando por perto a caminho de outra zona
+        st["feito"] = True
+        lado = _rumo_nome(_rumo_bussola(z, a))
+        quem = "o alvo" if alvo else "o animal"
+        return f"De acordo com nossas câmeras na reserva, {quem} está se aproximando da zona, vindo pelo {lado}."
+    return None
+
+
 def briefing_tocaia(c, raio=100):
     """Resumo falado ao entrar no círculo da tocaia (100 m do ponto), uma vez por plano (de novo só depois de sair a
     mais de 200 m). 03/12 (regras do usuário, "não auxilia mais nas caçadas para não perder a imersão"): SÓ a sua

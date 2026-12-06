@@ -842,6 +842,7 @@ function renderOfertas(d) {
       ${seloContrato(m)}
       ${alvoTocaia(m)}
       ${indoTocaia(m)}
+      ${licencaTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
         <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver tocaia</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
@@ -868,6 +869,8 @@ function renderAtivas(d) {
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
         ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">📍 Pino</button>` : ""}
+        ${m.tocaia ? `<button class="btn-papel" onclick="montarMochilaMissao('${esc(m.tocaia.especie)}','${esc((m.alvo && m.alvo.especie_nome) || "o alvo").replace(/'/g, "")}','${m.id}')">🎒 Mochila</button>
+          <button class="btn-papel verde" onclick="teleporteTocaia('${m.id}')">Teleportar</button>` : ""}
         <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da tocaia não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
     </div>`);
   const fim = d.finalizadas.slice(0, 3).map(m => `<div class="ativa concl"><div class="at-titulo"><span>${esc(m.titulo)}</span>
@@ -895,6 +898,8 @@ async function acao(tipo, id) {
   if (!r.ok && r.erro) return moAviso(r.erro, "erro");
   if (tipo === "aceitar") { moAviso("Contrato aceito. Ele está em Em andamento.", "ok"); document.querySelector('.segmentos [data-seg="ativas"]').click(); }
   atualizar();
+  // 06/12 (usuário): aceitou uma tocaia -> antes de fechar, mostra a missão com Teleportar e Montar mochila
+  if (tipo === "aceitar" && r.tocaia) { tocaiaAceita(r.tocaia); return r; }
   // 04/12: um setup salvo serve melhor para a espécie do contrato: oferece trocar a mochila com um toque
   const s = tipo === "aceitar" && r.setup;
   if (s) {
@@ -903,6 +908,68 @@ async function acao(tipo, id) {
     if (await perguntar(`${agora} O setup "${s.nome}" tem ${s.arma} (${s.nivel === "boa" ? "boa" : "fraca"} a ${s.dist || 150} m). Trocar a mochila para ele?`, "Trocar"))
       moAcao({ acao: "setup_aplicar", idx: s.idx });
   }
+  return r;
+}
+
+// ---- 06/12 (usuário): tocaia aceita -> missão + teleporte para o ponto + mochila pelas regras + esperar ele chegar
+let tocaiaAberta = null;
+function voltarTocaia(missao) { moFecharModal(); if (tocaiaAberta && tocaiaAberta.id === missao) tocaiaAceita(tocaiaAberta); }
+function tocaiaAceita(t) {
+  tocaiaAberta = t;
+  const a = t.alvo || {};
+  const quem = [t.especie_nome, a.sexo, a.idade, a.potencial != null ? `potencial ${a.potencial}%` : ""].filter(Boolean).join(" · ");
+  const ind = t.indo && t.indo.chega_min ? `<p class="of-meta toc-indo">🐾 Ele está indo para a zona de ${esc(t.indo.zona || "")} e chega em ~${t.indo.chega_min} min.</p>` : "";
+  moModal(`<header class="mo-jan-topo"><div><h3>Tocaia aceita</h3><small>${esc(t.titulo || "")}${t.creditos ? ` · paga $${fmt(t.creditos)}` : ""}</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo"><p class="of-meta toc-alvo">🎯 Alvo: ${esc(quem)}</p>${ind}
+      <p class="mo-dica">O teleporte deixa você no ponto da tocaia, do lado em que o vento não leva o seu cheiro até a zona.</p>
+      <div id="toc-aceita-res"></div></div>
+    <footer class="mo-jan-rodape"><button class="sec" onclick="moFecharModal()">Fechar</button>
+      <button class="sec" onclick="montarMochilaMissao('${esc(t.especie)}', '${esc(t.especie_nome || "").replace(/'/g, "")}', '${esc(t.id)}')">Montar mochila</button>
+      <button class="ok" onclick="teleporteTocaia('${esc(t.id)}')">Teleportar para o ponto</button></footer>`);
+}
+async function teleporteTocaia(id) {
+  let r;
+  try { r = await post("/api/tocaia_teleporte", { missao: id }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  if (!r.ok) return moAviso(r.erro || "Não deu para teleportar.", "erro");
+  moAviso(r.virou ? "Teleportando: o vento virou, você chega do outro lado da zona, com o vento a favor." : "Teleportando para o ponto da tocaia…", "ok");
+  if (typeof marcarSeguindo === "function") marcarSeguindo(true);
+  const box = $("toc-aceita-res");
+  if (box) box.innerHTML = r.esperar_ate != null
+    ? `<p class="of-meta">Pelo horário da zona, ele chega por volta das ${esc(r.chegada || "")}.</p>
+       <button class="btn-papel verde" onclick="esperarTocaia('${esc(id)}')">Esperar até ele chegar</button>`
+    : `<p class="of-meta">Você está indo para o ponto. Espere ali: o jogo mostra o alvo vindo para a zona.</p>`;
+}
+async function esperarTocaia(id) {
+  let r;
+  try { r = await post("/api/tocaia_esperar", { missao: id }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  moAviso(r.ok ? `Passando ${r.horas} h no jogo até perto da chegada dele…` : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
+  if (r.ok) moFecharModal();
+}
+async function montarMochilaMissao(tag, nome, missao) {
+  let r;
+  try { r = await post("/api/mochila", { acao: "kit_previa", tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  if (!r.resumo.length) return moAviso(`A mochila já está pronta para ${nome}.`, "ok");
+  if (!tocaiaAberta || tocaiaAberta.id !== missao) tocaiaAberta = null;
+  const CL = { predador: "predador: espingarda no espaço 1 e rifle no espaço 2", grande: "animal grande: arma no espaço 2",
+    pequeno: "animal pequeno/médio: arma no espaço 1" };
+  const linhas = r.resumo.map(x => `<li><span class="mo-li-onde">${esc(x.onde)}</span>${x.sai ? `<s>${esc(x.sai)}</s> → ` : ""}<b>${esc(x.entra)}</b></li>`).join("");
+  moModal(`<header class="mo-jan-topo"><div><h3>Mochila para ${esc(nome)}</h3><small>${esc(CL[r.classe] || "")}</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo"><ul class="mo-lista-plano">${linhas}</ul>
+      <p class="mo-dica">A arma e o calibre mais fortes que você tem para ele, e o chamador da espécie. Cheiro, chamariz e o resto ficam como estão.
+      ${missao ? "Quando a missão acabar (ou você desistir), a mochila volta sozinha para como está agora." : ""}</p></div>
+    <footer class="mo-jan-rodape"><button class="sec" onclick="voltarTocaia('${esc(missao || "")}')">Cancelar</button>
+      <button class="ok" onclick="voltarTocaia('${esc(missao || "")}');moAcao({acao:'kit_auto',tag:'${esc(tag)}'${missao ? `,missao:'${esc(missao)}'` : ""}})">Montar agora</button></footer>`);
+}
+// licença da espécie do alvo, antes de aceitar (06/12)
+function licencaTocaia(m) {
+  const l = m.licenca;
+  if (!l || l.ilimitada || (l.tem && l.restam > 0)) return "";
+  const nome = (m.alvo && m.alvo.especie_nome) || "esta espécie";
+  return `<div class="of-meta toc-cruza">⚠ ${l.tem ? "A licença desta espécie acabou" : "Você não tem licença desta espécie"} nesta reserva.
+    ${l.comprar_aqui ? `<button class="btn-papel verde" onclick="comprarLicencaLoja('${esc(l.tag)}','${esc(nome).replace(/'/g, "")}',${l.preco || 0},${l.max || 0})">Comprar licença · $${fmt(l.preco)}</button>` : ""}</div>`;
 }
 
 // ------------------------------------------------------------------ chat

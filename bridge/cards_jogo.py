@@ -199,7 +199,8 @@ class CardsJogo:
         """Aviso do app: toast no app e card de aviso no jogo (card=False: sem o card no jogo).
         03/12 (regras do usuário para os avisos sonoros): de fábrica é SÓ TEXTO, sem voz nem som. Voz (falar=True) só
         em: oferta da missão urgente do veterano (85%+), resumo da zona ao aceitar essa missão, resumo ao chegar no
-        círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou) e fim da tocaia."""
+        círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou), fim da tocaia e (06/12) o aviso
+        das câmeras quando o bicho chega perto da zona (lado, sem distância)."""
         self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
         self.guardar_aviso(texto, titulo, tipo)
         self._aviso_card_em = time.time()

@@ -277,13 +277,14 @@ function missoesTocaiaHtml() {
   return `<h4 class="toc-tit">Missões do Earl</h4><div class="toc-missoes">${l.map(m => {
     const t = m.tocaia;
     const ver = t ? `<button class="btn-papel" onclick="embMissaoPrevia = ${m.status === "oferta" ? `'${esc(m.id)}'` : "null"}; planejarEmboscada('${esc(t.especie)}', ${t.zona.x}, ${t.zona.y}, ${m.status === "ativa"})">Ver tocaia</button>` : "";
-    const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>` : `<span class="emb-selo uso">Ativa</span>`;
+    const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>`
+      : `<span class="emb-selo uso">Ativa</span>${t ? ` <button class="btn-papel verde" onclick="teleporteTocaia('${esc(m.id)}')">Teleportar</button>` : ""}`;
     const sz = m.sugestao_zona;
     const mudar = sz && m.status === "ativa" ? `<div class="of-meta toc-cruza">⚠ O alvo está indo para a zona de ${esc(sz.tipo_nome)}${sz.dist != null ? `, a ${sz.dist} m dela` : ""}. Esta tocaia não deve dar certo.
       <button class="btn-papel verde" onclick="mudarTocaia('${esc(m.id)}')">Mudar a tocaia para onde ele vai</button></div>` : "";
     const indo = (mudar || "") + (typeof indoTocaia === "function" ? indoTocaia(m) : "");
     return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
-      ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
+      ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}${m.status === "oferta" && typeof licencaTocaia === "function" ? licencaTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
   }).join("")}</div>`;
 }
 async function mudarTocaia(id) {
@@ -293,8 +294,9 @@ async function mudarTocaia(id) {
   if (r.ok) setTimeout(() => { if ($("toc-opcoes")) abrirEmboscada(); }, 800);
 }
 async function aceitarMissaoTocaia(id) {
-  await acao("aceitar", id);
+  const r = await acao("aceitar", id);
   if (embMissaoPrevia === id) embMissaoPrevia = null;
+  if (r && r.tocaia) return;               // 06/12: a janela "Tocaia aceita" (teleporte e mochila) fica aberta
   setTimeout(() => { if ($("toc-opcoes")) abrirEmboscada(); }, 1200);
 }
 // 03/12 (usuário: "precisa atualizar o tempo que o animal vai chegar pra eu saber se quando eu for aceitar, ainda

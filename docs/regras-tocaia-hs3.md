@@ -1,21 +1,31 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (32 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (38 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
-Voz e som só em quatro momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
+Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
 
 1. Oferta da missão urgente do veterano (troféu de 85%+).
 2. Ao aceitar a missão do veterano: resumo da zona (painel.resumo_zona_veterano): que zona, a que distância e direção fica o ponto, se o veterano está indo para lá (ou já está), de que lado esperar com o vento, viagem rápida. Aceitou sem zona ainda → "quando o jogo mostrar, eu marco a tocaia e faço o resumo"; o resumo vem por voz quando a tocaia é marcada.
 3. Ao chegar no círculo da tocaia (briefing_tocaia, uma vez por plano): só a sua posição em relação ao vento (a favor / de lado / "cuidado: o vento leva o seu cheiro para a zona, fique do lado X") e se o bicho ainda está indo para a zona, já está nela, não está mais indo ou se algo o assustou (alerta ou correndo). Sem distância, lado, tempo, predador nem conselho.
 4. Fim da tocaia (como já era): "Alvo abatido" (urgente: "leve para empalhar"), "X abatido. Tocaia encerrada." (tocaia comum), "o veterano morreu de velhice. A tocaia acabou."
+5. Câmeras da reserva (06/12, pedido do usuário): quando o alvo da missão (ou, na tocaia comum, um bicho da espécie) entra nos ~110 m do centro da zona andando para ela, uma vez por plano: "De acordo com nossas câmeras na reserva, o alvo/o animal está se aproximando da zona, vindo pelo <lado>." NUNCA diz a distância. Não avisa bicho em alerta nem de passagem para outra zona (painel.aviso_camera_tocaia). Ajustes › "Aviso falado das câmeras da reserva" (aviso_camera_tocaia, ligado de fábrica).
 
 - Saíram de vez (código apagado em 03/12): chamariz (funcionou / ninguém respondeu), bicho chegando ou se afastando da zona, leitura do alvo durante a caçada, "o bando não veio", "o vento virou", card do alvo da missão no jogo (distância, lado e vento) e a troca sozinha da tocaia comum para onde o bando está.
 - Sem aviso, o app ainda anota se o bando veio (painel.anotar_resultado_tocaia): bicho da espécie (ou o alvo) a < 60 m da zona → veio; você no ponto 10 min reais depois da hora prevista e ninguém a < 250 m → não veio. Serve para aprender as horas da zona.
 - Só texto, sem som: hora de sair, licença acabou, tocaia que mudou de zona porque o alvo mudou de rumo, ponto que mudou, ofertas de tocaia comum (e "a oferta de tocaia mudou"); no app web, animal bom no binóculo, carcaça nova, foto enviada e munição baixa. Avisos de ajuda na caçada não mostram card no jogo.
 - Celular em segundo plano: saiu (03/12). O app Android voltou a ser como antes de 02/12 20h42 (sem AvisosService nem /api/avisos).
 - Ajustes › "Resumo falado ao chegar no círculo da tocaia" liga/desliga o item 3.
+
+## Tocaia aceita: teleporte, mochila e espera (06/12, pedidos do usuário)
+
+- Ao aceitar uma tocaia, antes de fechar, a janela "Tocaia aceita" mostra a missão (alvo, se ele já está indo e quando chega) com "Teleportar para o ponto" e "Montar mochila". As missões ativas de tocaia têm os botões Teleportar e Mochila.
+- Teleporte (painel.ponto_teleporte_tocaia): 10 m atrás do ponto de espera, do lado de fora da zona. Se o vento de agora leva o cheiro daí para a zona, chega do lado para onde o vento sopra, à mesma distância (contra o vento).
+- Depois do teleporte, se o jogo não mostra o alvo indo e a hora prevista está a mais de 30 min de jogo: "Esperar até ele chegar" passa o tempo até ~15 min antes (/api/tocaia_esperar). Com o alvo já indo: só esperar no ponto.
+- Ofertas do Earl mais perto do horário: só se a hora de sair (pela zona) é agora ou em até 1 h de jogo (TOC_JANELA_H). Nada de oferta que manda dormir horas.
+- Licença antes de aceitar: a oferta avisa quando a licença da espécie acabou ou não existe nesta reserva, com o botão de comprar.
+- Mochila pelas regras (só pelo botão, extras.sugestao_regras): arma e calibre mais fortes que o caçador tem para a espécie; grande (cervídeos, carneiros, antílopes, uapiti, alce, bisão) no espaço 2; pequeno e médio no espaço 1; predador (lobo, coiote, raposa, felinos, ursos): espingarda própria no espaço 1 e rifle no espaço 2. Troca só arma, calibre e chamador da espécie (cheiro, chamariz e isca ficam). Montada pela missão: quando ela acaba (paga, concluída, desistida, vencida) a mochila volta sozinha para como estava (vigiar_mochila_missao).
 
 ## Para onde o bicho vai (02/12 20h, pedido do usuário: "o jogo tem que ter um código dizendo para onde ele vai")
 

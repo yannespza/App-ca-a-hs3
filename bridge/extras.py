@@ -1230,7 +1230,7 @@ def kit_especie(dados, calibres, equip, lida, tag, nome_especie, lic_mod=None, l
         a = {"id": c["id"], "item": c.get("item"), "nome": c.get("nome") or c["id"], "imagem": img(c.get("icone")), "tipo": tipo,
              "calibres": [nome_calibre(x) for x in boas], "tem": tem(c), "slot": onde.get(c.get("item")), "indicada": indicada,
              "preco": c.get("preco"), "moeda": "créditos" if "Credits" in (c.get("moeda") or "") else "pontos de campo", "dlc": DLC.get(c["id"]),
-             "municoes": [{"id": m["id"], "nome": m["nome"], "tem": m["tem"], "atual": m["id"] == atual_mun,
+             "municoes": [{"id": m["id"], "nome": m["nome"], "tem": m["tem"], "atual": m["id"] == atual_mun, "calibre": m["calibre"],
                            "especies": especies_da_carga(m["calibre"], calibres, nome_especie)} for m in opcoes],
              "municao_atual": atual_mun, "montados_conhecidos": montados is not None, "cargas": cargas_ok,
              "municao_atual_nome": (por_id.get(atual_mun) or {}).get("nome") if atual_mun else None,
@@ -1288,7 +1288,9 @@ def plano_kit(kit, escolha):
     escolha = {"arma": id_loja, "espaco": 1|2, "municao": id, "acessorios": {encaixe: id|""}, "objetos": [{"item":..., "espaco": n}]}"""
     linhas, resumo = [], []
     slots = kit["slots"]
-    arma = next((a for a in kit["armas"] if a["id"] == escolha.get("arma") and a["tem"]), None)
+    if escolha.get("armas"):
+        _plano_armas(kit, escolha["armas"], linhas, resumo)
+    arma = None if escolha.get("armas") else next((a for a in kit["armas"] if a["id"] == escolha.get("arma") and a["tem"]), None)
     if arma:
         n = int(escolha.get("espaco") or arma.get("slot") or 1)
         destino = next((s for s in slots if s["n"] == n and s["tipo"] == "Inventory.Weapon"), None)
@@ -1325,6 +1327,122 @@ def plano_kit(kit, escolha):
         linhas.append(f"mochila por {obj['item']} Inventory.Objects {destino['idx']}")
         resumo.append({"onde": f"Espaço {n}", "sai": destino.get("nome"), "entra": obj["nome"]})
     return linhas, resumo
+
+
+def _plano_armas(kit, lista, linhas, resumo):
+    """06/12: várias armas de uma vez (predador: espingarda no espaço 1 e rifle no 2). Primeiro tira as que mudam de
+    espaço, depois põe cada uma no seu; a munição vem por último."""
+    slots = kit["slots"]
+    quer = []
+    for w in lista:
+        a = next((x for x in kit["armas"] if x["id"] == w.get("arma") and x["tem"]), None)
+        if not a:
+            continue
+        n = int(w.get("espaco") or a.get("slot") or 1)
+        destino = next((s for s in slots if s["n"] == n and s["tipo"] == "Inventory.Weapon"), None)
+        if destino:
+            quer.append((a, n, destino, w.get("municao")))
+    mudam = [(a, n, d) for a, n, d, _ in quer if a["slot"] != n]
+    for a, n, d in mudam:
+        if a["slot"]:
+            linhas.append(f"mochila tirar {a['item']}")
+    for a, n, d in mudam:
+        linhas.append(f"mochila por {a['item']} Inventory.Weapon {d['idx']}")
+        sai = d.get("nome") if d.get("item") not in {x[0]["item"] for x in quer} else None
+        resumo.append({"onde": f"Espaço {n}", "sai": sai, "entra": a["nome"]})
+    for a, n, d, mun in quer:
+        if mun and mun != a.get("municao_atual") and any(m["id"] == mun and m["tem"] for m in a["municoes"]):
+            linhas.append(f"mochila municao {a['id']} {mun}")
+            resumo.append({"onde": f"Munição · {a['nome']}", "entra": next(m["nome"] for m in a["municoes"] if m["id"] == mun)})
+
+
+# 06/12 (usuário): regras da mochila por espécie
+GRANDE_SLOT2 = ("Elk", "Moose", "Bison", "Bear", "Deer.", "Sheep.", "Antelope.", "Pronghorn")
+
+
+def classe_mochila(tag, grupo):
+    """'predador' (lobo, coiote, raposa, felinos, ursos), 'grande' (espaço 2) ou 'pequeno' (pequeno e médio: espaço 1)."""
+    from missoes import PREDADORES
+    if grupo in PREDADORES:
+        return "predador"
+    t = (tag or "").replace("Animals.Types.", "")
+    if any(t.startswith(k) or ("." + k) in ("." + t) for k in GRANDE_SLOT2):
+        return "grande"
+    return "pequeno"
+
+
+def _forca(calibre, tag, dist):
+    """Força da carga no bicho à distância: energia no impacto (bala/flecha) ou energia na boca (chumbo, só se o alcance
+    é bom). None = não serve."""
+    import balistica
+    r = balistica.avaliar(calibre, dist, tag)
+    if not r or r.get("nivel") == "ineficaz":
+        return None
+    ref = balistica.info(calibre) or {}
+    e = r.get("energia") if r.get("energia") is not None else ref.get("e0") or 0
+    return (0 if r.get("nivel") == "boa" else 1, -e)
+
+
+def _melhor_arma(kit, tag, dist, filtro=lambda a: True):
+    """A arma sua (com munição sua que serve) mais forte para a espécie à distância: (arma, munição) ou None."""
+    melhor = None
+    for a in kit["armas"]:
+        if not a["tem"] or not filtro(a):
+            continue
+        for m in a["municoes"]:
+            if not m["tem"] or not m.get("calibre"):
+                continue
+            f = _forca(m["calibre"], tag, dist)
+            if f is None:
+                continue
+            chave = (f, a["slot"] is None, not m.get("atual"))       # empate: a que já está na mochila e a munição montada
+            if melhor is None or chave < melhor[0]:
+                melhor = (chave, a, m)
+    return (melhor[1], melhor[2]) if melhor else None
+
+
+def sugestao_regras(kit, grupo):
+    """06/12 (usuário): "Sempre priorize a arma e o calibre mais forte pra cada animal. Troque apenas o necessário:
+    arma, calibre e chamadores (cheiro não precisa). Grandes sempre no slot 2; pequenos e médios, slot 1; predadores:
+    no slot 1 uma espingarda própria para a espécie além do rifle no slot 2 (podem vir pra cima)."""
+    tag = kit["tag"]
+    classe = classe_mochila(tag, grupo)
+    ave = "Bird." in tag
+    armas = []
+    if classe == "predador":
+        rifle = _melhor_arma(kit, tag, 150, lambda a: a["tipo"] != "Espingarda")
+        esp = _melhor_arma(kit, tag, 30, lambda a: a["tipo"] == "Espingarda")
+        if esp:
+            armas.append({"arma": esp[0]["id"], "espaco": 1, "municao": esp[1]["id"]})
+        if rifle and (not esp or rifle[0]["id"] != esp[0]["id"]):
+            armas.append({"arma": rifle[0]["id"], "espaco": 2, "municao": rifle[1]["id"]})
+        elif not esp:
+            outra = _melhor_arma(kit, tag, 80)
+            if outra:
+                armas.append({"arma": outra[0]["id"], "espaco": 2, "municao": outra[1]["id"]})
+    else:
+        # distância de tiro típica: aves 30 m (chumbo), bicho pequeno 50 m, médio 100 m, grande 150 m
+        import balistica
+        dist = 30 if ave else 150 if classe == "grande" else (50 if balistica.porte(tag) == "pequeno" else 100)
+        m = _melhor_arma(kit, tag, dist)
+        if m:
+            armas.append({"arma": m[0]["id"], "espaco": 2 if classe == "grande" else 1, "municao": m[1]["id"]})
+    escolha = {"armas": armas, "objetos": [], "classe": classe}
+    # chamador da espécie (só chamador: cheiro, chamariz e isca ficam como estão)
+    chamadores = [o for o in kit["objetos"] if o["papel"] == "chamador" and o["tem"]]
+    if chamadores and not any(o["slot"] for o in chamadores):
+        objs = [s for s in kit["slots"] if s["tipo"] == "Inventory.Objects"]
+        servem = {o["item"] for o in kit["objetos"]}
+        livre = next((s["n"] for s in objs if not s["item"]), None)
+        outro_chamador = next((s["n"] for s in objs if s["item"] and "Caller" in (s["item"] or "") and s["item"] not in servem), None)
+        trocavel = next((s["n"] for s in objs if s["item"] and s["item"] not in servem
+                         and not any(k in (s.get("categoria") or "") for k in ("Opticals", "Blind"))
+                         and not any(k in (s["item"] or "") for k in ("ScentKiller", "WindPowder", "RangeFinder", "Binocular",
+                                                                     "Spray", "Scent", "Decoy", "Bait", "GPS", "Camera"))), None)
+        espaco = livre or outro_chamador or trocavel
+        if espaco:
+            escolha["objetos"].append({"item": chamadores[0]["item"], "espaco": espaco})
+    return escolha
 
 
 def sugestao_kit(kit, espaco_arma=None):

@@ -248,6 +248,38 @@ try:
     st_, corpo_ = get("/api/licencas_loja")
     confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
 
+    # --- 06/12: mochila pelas regras do usuário (arma/calibre mais fortes; grande no 2, pequeno no 1; predador 1+2)
+    def _arma(id_, tipo, slot, muns, atual=None):
+        return {"id": id_, "item": "HS3InventoryItemDefinition:" + id_, "nome": id_, "tipo": tipo, "tem": True, "slot": slot,
+                "municao_atual": atual, "municoes": [{"id": m, "nome": m, "tem": True, "atual": m == atual, "calibre": c} for m, c in muns]}
+    slots_ = [{"n": 1, "tipo": "Inventory.Weapon", "idx": 0, "item": "HS3InventoryItemDefinition:esp", "nome": "esp"},
+              {"n": 2, "tipo": "Inventory.Weapon", "idx": 1, "item": "HS3InventoryItemDefinition:r308", "nome": "r308"},
+              {"n": 5, "tipo": "Inventory.Objects", "idx": 0, "item": "Caller_Deer", "nome": "Chamador de cervo"},
+              {"n": 6, "tipo": "Inventory.Objects", "idx": 1, "item": "ScentKiller", "nome": "Spray"}]
+    armas_ = [_arma("esp", "Espingarda", 1, [("buck", "Inventory.Ammo.Shell.12G.Buck"), ("slug", "Inventory.Ammo.Shell.12G.Slug")], "buck"),
+              _arma("r308", "Rifle", 2, [("m308", "Inventory.Ammo.Bullet.308.Win")], "m308"),
+              _arma("r338", "Rifle", None, [("m338", "Inventory.Ammo.Bullet.338.WM")])]
+    kit_ = {"tag": "Animals.Types.Elk", "armas": armas_, "slots": slots_,
+            "objetos": [{"item": "Caller_Elk", "papel": "chamador", "tem": True, "slot": None, "nome": "Chamador de uapiti"}]}
+    esc_ = _ex.sugestao_regras(kit_, "cervo")
+    confere(esc_["classe"] == "grande" and esc_["armas"] == [{"arma": "r338", "espaco": 2, "municao": "m338"}],
+            "mochila: grande = a arma mais forte (.338) no espaço 2 (%s)" % esc_["armas"])
+    confere(esc_["objetos"] == [{"item": "Caller_Elk", "espaco": 5}], "mochila: chamador da espécie no lugar do de outra (%s)" % esc_["objetos"])
+    lin_, _ = _ex.plano_kit(kit_, esc_)
+    confere(not any("ScentKiller" in l for l in lin_) and lin_[0].startswith("mochila por HS3InventoryItemDefinition:r338 Inventory.Weapon 1"),
+            "mochila: troca só arma, calibre e chamador (%s)" % lin_)
+    kit_["tag"] = "Animals.Types.Wolf.Gray"
+    esc_ = _ex.sugestao_regras(kit_, "lobo")
+    confere(esc_["classe"] == "predador" and esc_["armas"][0]["arma"] == "esp" and esc_["armas"][0]["espaco"] == 1
+            and esc_["armas"][1]["espaco"] == 2 and esc_["armas"][1]["arma"].startswith("r"),
+            "mochila: predador = espingarda no 1 e rifle no 2 (%s)" % esc_["armas"])
+    kit_["tag"] = "Animals.Types.Pig.Feral"
+    esc_ = _ex.sugestao_regras(kit_, "javali")
+    confere(esc_["classe"] == "pequeno" and esc_["armas"][0]["espaco"] == 1, "mochila: médio no espaço 1 (%s)" % esc_["armas"])
+    lin_, _ = _ex.plano_kit(kit_, esc_)
+    confere(lin_[:1] == ["mochila tirar HS3InventoryItemDefinition:r338"] or any(l.startswith("mochila por") for l in lin_),
+            "mochila: monta a troca de espaço (%s)" % lin_)
+
     # --- 05/12: ficha do animal que é alvo de uma tocaia ativa
     try:
         APP_ = companion.APP

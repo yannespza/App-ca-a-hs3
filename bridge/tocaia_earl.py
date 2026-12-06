@@ -35,6 +35,7 @@ class TocaiaEarl:
     # ------------------------------------------------------------ 02/12: missões de tocaia do Earl (opção 2)
     TOC_OFERTAS_MAX = 3          # 03/12: até 3 ofertas de tocaia ao mesmo tempo (bichos diferentes)
     TOC_PRAZO_MIN = 45           # 03/12: missão aceita vale 45 min reais (ou até o alvo morrer); sem multa
+    TOC_JANELA_H = 1.0           # 06/12: só oferece se a hora de sair é agora ou em até 1 h de jogo
 
     def _toc_destino(self, a, esp):
         """(zona, distância do bicho até ela em m) para onde o JOGO mostra o bicho indo, ou (None, None).
@@ -79,6 +80,14 @@ class TocaiaEarl:
             return None, "a zona não tem ponto com boa visão"
         if pl.get("cruza"):
             return None, "a rota cruzaria o caminho de um bicho"
+        # 06/12 (usuário: "as missões de tocaia podem aparecer mais perto do horário de fato"): o Earl não oferece
+        # tocaia que manda dormir/esperar horas; só quando a hora de sair (pela zona) é agora ou em até 1 h de jogo
+        h = (self.estado or {}).get("hora")
+        rv = pl.get("viagem_rapida") or {}
+        ja = pl.get("ja") or rv.get("ja")
+        sair_h = rv.get("sair_h") if rv else pl.get("sair_h")
+        if not ja and isinstance(h, (int, float)) and isinstance(sair_h, (int, float)) and (sair_h - h) % 24 > self.TOC_JANELA_H:
+            return None, f"a hora da zona ainda está longe (sair às {rv.get('sair') if rv else pl.get('sair')})"
         bicho, voce = self._toc_tempos(a, z, dzz, pl)
         if voce + 2 > bicho:
             return None, f"ele chega em ~{max(1, round(bicho))} min e você levaria ~{max(1, round(voce))} min"
