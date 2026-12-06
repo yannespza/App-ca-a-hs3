@@ -538,9 +538,9 @@ function desenharLicencas(d) {
   const t = JSON.stringify([lista, mun]);
   if (t === licTexto) return;
   licTexto = t;
-  el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirZona(${esc(JSON.stringify({ especie: l.tag }))})"
-      title="Abrir a espécie no Diário para comprar outra licença">📜 <b>${esc(l.especie_nome)}</b>
-      <span>${l.restam === 0 ? "licença acabou, compre outra no Diário" : "resta 1 animal na licença"}</span></button>`).join("")
+  el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirLicencas()"
+      title="Abrir Loja › Licenças para comprar outra">📜 <b>${esc(l.especie_nome)}</b>
+      <span>${l.restam === 0 ? "licença acabou, compre outra na Loja › Licenças" : "resta 1 animal na licença"}</span></button>`).join("")
     + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">🎯 <b>${esc(m.arma)}</b>
       <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva · toque para recarregar</span></button>`).join("");
   munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
@@ -1118,6 +1118,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
 // ------------------------------------------------------------------ abas: armário, loja, enciclopédia
 let abaAtual = "mapa", filtroLoja = "Todas", secaoLoja = "Roupas", subLoja = "Todas";
+let licReserva = null, licFiltro = "todas";   // 05/12: aba Licenças da Loja
 document.body.dataset.aba = "mapa";
 document.querySelectorAll(".segmentos button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".segmentos button").forEach(x => x.classList.toggle("ativo", x === b));
@@ -1611,8 +1612,9 @@ function moConfirmarMontar() {
 
 async function renderLoja() {
   const d = await (await fetch("/api/loja")).json();
-  const secoes = ["Roupas", "Armas", "Munição", "Acessórios", "Equipamentos"];
+  const secoes = ["Roupas", "Armas", "Munição", "Acessórios", "Equipamentos", "Licenças"];
   const abas = `<div class="loja-secoes">${secoes.map(x => `<button class="${x === secaoLoja ? "ativo" : ""}" onclick="secaoLoja='${x}';subLoja='Todas';renderLoja()">${x}</button>`).join("")}</div>`;
+  if (secaoLoja === "Licenças") return renderLojaLicencas(abas);
   if (secaoLoja !== "Roupas") return renderLojaEquip(d, abas);
   const det = d.deteccao || {};
   const med = (nome, v, dica) => `<div class="medidor"><div class="item-sub">${nome}</div><div class="v">${v == null ? "–" : Math.round(v * 100) + "%"}</div>
@@ -1662,6 +1664,71 @@ function itemLoja(i) {
     ${barraStat("Visual", i.stats.visual)}${barraStat("Som", i.stats.som)}${barraStat("Cheiro", i.stats.cheiro)}${barraStat("Corrida", i.stats.corrida)}
     <div style="margin-top:6px">${acao}</div></div>`;
 }
+function abrirLicencas() {          // 05/12: atalho do aviso de licença no mapa
+  secaoLoja = "Licenças"; licReserva = null; licFiltro = "comprar";
+  document.querySelector('#abas button[data-aba="loja"]')?.click();
+}
+// ---- 05/12: Loja › Licenças, todas as espécies separadas por reserva (o jogo só vende na reserva onde você está)
+const LIC_SIT = { sem: ["Sem licença", "lic-sem"], esgotada: ["Esgotada", "lic-esgotada"], acabando: ["Acabando", "lic-acabando"],
+  ok: ["Em dia", ""], ilimitada: ["Ilimitada", ""] };
+async function renderLojaLicencas(abas) {
+  let d;
+  try { d = await (await fetch("/api/licencas_loja")).json(); } catch { d = { reservas: [] }; }
+  if (secaoLoja !== "Licenças" || abaAtual !== "loja") return;
+  const rs = d.reservas || [];
+  if (!rs.some(r => r.mapa === licReserva)) licReserva = (rs.find(r => r.aqui) || rs[0] || {}).mapa || null;
+  const res = rs.find(r => r.mapa === licReserva);
+  let html = `<header class="pag-topo"><h2>Loja · licenças de caça ${ajuda("licenca")}</h2>
+      <p>Todas as espécies com licença, separadas por reserva. O jogo só vende a licença <b>dentro da reserva</b> onde a espécie vive:
+      o botão de comprar fica ativo na reserva em que você está.</p></header>${abas}`;
+  if (!res) {
+    $("painel-loja").innerHTML = html + `<p class="vazio">Entre numa reserva com o jogo aberto: o app lê as licenças de lá e elas aparecem aqui.</p>`;
+    return;
+  }
+  html += `<div class="filtros">${rs.map(r => `<button class="${r.mapa === licReserva ? "ativo" : ""}" onclick="licReserva='${esc(r.mapa)}';renderLoja()">${esc(r.nome)}${r.aqui ? " · você está aqui" : ""}${r.precisa ? ` <span class="lic-conta">${r.precisa}</span>` : ""}</button>`).join("")}</div>`;
+  const filtros = [["todas", "Todas"], ["comprar", "Precisa comprar"], ...((d.grupos || []).map(g => [g.id, g.nome]))];
+  if (!filtros.some(f => f[0] === licFiltro)) licFiltro = "todas";
+  html += `<div class="filtros lic-filtros">${filtros.map(([k, n]) => `<button class="${k === licFiltro ? "ativo" : ""}" onclick="licFiltro='${k}';renderLoja()">${n}</button>`).join("")}</div>`;
+  const lista = res.especies.filter(e => licFiltro === "todas" || (licFiltro === "comprar" ? ["sem", "esgotada", "acabando"].includes(e.situacao) : e.grupo === licFiltro));
+  html += `<h3>${esc(res.nome)} · ${res.especies.length} espécies${res.precisa ? ` · ${res.precisa} precisam de licença` : ""} · saldo $${fmt(d.creditos)}</h3>`;
+  if (!res.aqui) html += `<p class="item-sub lic-aviso">Você não está em ${esc(res.nome)}: dá para ver tudo, mas para comprar entre na reserva. ${res.lida_em ? `Situação lida no jogo em ${quando(res.lida_em)}.` : ""}</p>`;
+  html += `<div class="grade-itens">${lista.map(e => itemLicenca(e, res, d.creditos)).join("") || `<p class="vazio">Nada neste filtro.</p>`}</div>
+    <p class="item-sub">A licença vale para um número de animais da espécie nesta reserva. Bisão e outras espécies com licença ilimitada não precisam comprar de novo.</p>`;
+  $("painel-loja").innerHTML = html;
+}
+function itemLicenca(e, res, creditos) {
+  const [rot, cor] = LIC_SIT[e.situacao] || ["", ""];
+  const marcas = e.ilimitada || !e.tem ? "" : `<div class="kit-lic-marcas">${Array.from({ length: e.max }, (_, i) => `<i class="${i < e.usados ? "usada" : "livre"}"></i>`).join("")}</div>`;
+  const sit = e.ilimitada ? "Ilimitada" : !e.tem ? "Você não tem licença" : e.restam === 0 ? `Usou os ${e.max} animais` : `Restam ${e.restam} de ${e.max} animais`;
+  const caro = creditos != null && e.preco > creditos;
+  const precisa = ["sem", "esgotada", "acabando"].includes(e.situacao);
+  const acao = e.ilimitada ? "" : e.comprar_aqui
+    ? `<button class="btn-papel ${precisa ? "verde" : ""}" ${caro ? "disabled title='Créditos insuficientes'" : ""} onclick="comprarLicencaLoja('${esc(e.tag)}','${esc(e.nome).replace(/'/g, "")}',${e.preco},${e.max})">${e.tem ? "Comprar outra" : "Comprar"} $${fmt(e.preco)}</button>`
+    : `<span class="item-tag cinza">Compre em ${esc(res.nome)} · $${fmt(e.preco)}</span>`;
+  return `<div class="item loja-eq lic-${e.situacao}">${e.imagem ? `<img class="loja-eq-img" src="${esc(e.imagem)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+    <div class="item-nome">${esc(e.nome)}</div>
+    <div class="item-sub">${e.max} animais por licença · $${fmt(e.preco)}${e.preco_base && e.preco !== e.preco_base ? ` (normal $${fmt(e.preco_base)}${e.motivo_preco ? ": " + esc(e.motivo_preco) : ""})` : ""}</div>
+    <div class="item-sub"><span class="item-tag ${cor}">${rot}</span> ${sit}</div>
+    ${marcas}<div style="margin-top:6px">${acao}</div></div>`;
+}
+async function comprarLicencaLoja(tag, nome, preco, max) {
+  if (!await perguntar(`Comprar a licença de ${nome} por $${fmt(preco)}? Ela vale para ${max} animais nesta reserva.`)) return;
+  let r;
+  try { r = await post("/api/licenca", { tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moAviso("Comprando a licença no jogo…");
+  for (let i = 0; i < 12; i++) {
+    await new Promise(ok => setTimeout(ok, 1000));
+    let s;
+    try { s = await (await fetch("/api/compra?ref=" + r.ref)).json(); } catch { continue; }
+    if (!s.pronto) continue;
+    moAviso(s.ok ? `Licença de ${nome} comprada. Saldo agora $${fmt(s.saldo)}.` : "O jogo não aceitou a compra da licença.", s.ok ? "ok" : "erro");
+    setTimeout(() => { if (abaAtual === "loja") renderLoja(); }, 2500);     // o app relê as licenças do jogo
+    return;
+  }
+  moAviso("O jogo não confirmou a compra. Confira as licenças no jogo.", "erro");
+}
+
 async function comprarItem(id, nome, preco) {
   if (!await perguntar(`Comprar "${nome}" por $${fmt(preco)} na loja do jogo?`)) return;
   let r;

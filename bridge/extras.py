@@ -1043,6 +1043,62 @@ def licenca_da_especie(tag, lic_mod, lic_todas):
     return r
 
 
+# 05/12 (usuário: "as licenças estão confusas pra achar e comprar"): aba Licenças na Loja, por reserva
+NOME_RESERVA = (("Colorado", "Colorado"), ("Texas", "Texas"), ("Poland", "Polônia"), ("Alaska", "Alasca"))
+GRUPOS_LICENCA = (("grande", "Caça grande"), ("predador", "Predadores"), ("pequeno", "Caça pequena"), ("ave", "Aves"))
+
+
+def _grupo_licenca(tag):
+    t = (tag or "").replace("Animals.Types.", "")
+    if t.startswith("Bird."):
+        return "ave"
+    if t.split(".")[0] in ("Feline", "Wolf", "Canine", "Fox", "Bear", "Marten", "RaccoonDog"):
+        return "predador"
+    if t.split(".")[0] in ("Rabbit", "Hare", "PrairieDog"):
+        return "pequeno"
+    return "grande"
+
+
+def licencas_loja(lic_mod, lic_todas, jogo_dados, nome_especie, em_reserva):
+    """Uma lista por reserva já lida no jogo: cada espécie com licença, a situação NESSA reserva e se dá para comprar
+    agora (o jogo só vende a licença da reserva onde você está: PurchaseLicenseForCurrentWorld)."""
+    img = lambda n: f"/api/img/{n}" if n else None
+    imagens = {}
+    for e in (jogo_dados or {}).get("especies") or []:
+        for l in e.get("licencas") or []:
+            if l.get("imagem"):
+                imagens.setdefault(e.get("tag"), []).append((l.get("mapa") or "", img(l["imagem"])))
+    atual = (lic_mod or {}).get("mapa") if em_reserva else None
+    reservas = []
+    for mapa, f in (lic_todas or {}).items():
+        if not isinstance(f, dict) or not f.get("permitidas"):
+            continue
+        nome = next((n for k, n in NOME_RESERVA if k.lower() in mapa.lower()), mapa)
+        aqui = bool(atual) and mapa == atual
+        fonte = lic_mod if aqui else f
+        especies = []
+        for tag in f.get("permitidas") or []:
+            info = licenca_da_especie(tag, fonte, None)
+            if not info:
+                continue
+            situacao = ("ilimitada" if info["ilimitada"] else "sem" if not info["tem"]
+                        else "esgotada" if info["restam"] == 0 else "acabando" if info["restam"] <= 2 else "ok")
+            ims = imagens.get(tag) or []
+            chave_mapa = next((k for k, n in NOME_RESERVA if n == nome), nome)
+            especies.append({
+                "tag": tag, "nome": nome_especie(tag) or tag.replace("Animals.Types.", ""), "grupo": _grupo_licenca(tag),
+                "max": info["max"], "preco": info["preco"], "preco_base": info["preco_base"], "motivo_preco": info["motivo_preco"],
+                "usados": info["usados"], "restam": info["restam"], "tem": info["tem"], "ilimitada": info["ilimitada"],
+                "situacao": situacao, "comprar_aqui": aqui and info["comprar_aqui"],
+                "imagem": next((u for m, u in ims if chave_mapa.lower() in m.lower()), ims[0][1] if ims else None)})
+        ordem = {"sem": 0, "esgotada": 1, "acabando": 2, "ok": 3, "ilimitada": 4}
+        especies.sort(key=lambda x: (ordem[x["situacao"]], x["nome"]))
+        reservas.append({"mapa": mapa, "nome": nome, "aqui": aqui, "lida_em": f.get("ts"), "especies": especies,
+                         "precisa": sum(1 for x in especies if x["situacao"] in ("sem", "esgotada", "acabando"))})
+    reservas.sort(key=lambda r: (not r["aqui"], r["nome"]))
+    return {"reservas": reservas, "grupos": [{"id": k, "nome": n} for k, n in GRUPOS_LICENCA]}
+
+
 # ---------------------------------------------------------------- caçada por espécie (Diário de campo)
 NOME_TIPO_ARMA = [("CrossBow", "Besta"), ("Crossbow", "Besta"), ("Bow", "Arco"), ("Shotgun", "Espingarda"),
                   ("Handgun", "Arma curta"), ("Pistol", "Arma curta"), ("Revolver", "Arma curta"), ("Rifle", "Rifle")]

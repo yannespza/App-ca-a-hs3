@@ -230,6 +230,24 @@ try:
     os.environ["LOCALAPPDATA"] = local
     with open(os.path.join(pasta_mod, "output.txt"), "w", encoding="utf-8") as f:
         f.write("2026-12-04 10:00:00 erro antigo que não conta\n")
+    # --- 05/12: Loja › Licenças (todas as espécies separadas por reserva; compra só na reserva onde você está)
+    import extras as _ex
+    lic_atual = {"mapa": "Colorado_BlockOut", "permitidas": ["Animals.Types.Elk", "Animals.Types.Wolf.Gray"],
+                 "licencas": [{"tag": "Animals.Types.Wolf.Gray", "usados": 6, "ilimitada": False}]}
+    lic_tx = {"mapa": "Texas_a", "permitidas": ["Animals.Types.Pig.Feral"], "licencas": [{"tag": "Animals.Types.Pig.Feral", "usados": 7}]}
+    r = _ex.licencas_loja(lic_atual, {"Colorado_BlockOut": lic_atual, "Texas_a": lic_tx}, {}, lambda t: t.split(".")[-1], True)
+    rs = {x["nome"]: x for x in r["reservas"]}
+    confere(list(rs) == ["Colorado", "Texas"] and rs["Colorado"]["aqui"], "licenças: uma lista por reserva, a atual primeiro")
+    lobo = next(e for e in rs["Colorado"]["especies"] if e["tag"].endswith("Wolf.Gray"))
+    uap = next(e for e in rs["Colorado"]["especies"] if e["tag"].endswith("Elk"))
+    porco = rs["Texas"]["especies"][0]
+    confere(lobo["situacao"] == "esgotada" and uap["situacao"] == "sem" and porco["situacao"] == "acabando",
+            "licenças: situação de cada espécie na sua reserva (%s %s %s)" % (lobo["situacao"], uap["situacao"], porco["situacao"]))
+    confere(lobo["comprar_aqui"] and not porco["comprar_aqui"], "licenças: só compra na reserva onde você está")
+    confere(rs["Colorado"]["especies"][0]["situacao"] in ("sem", "esgotada"), "licenças: as que precisam comprar vêm primeiro")
+    st_, corpo_ = get("/api/licencas_loja")
+    confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
+
     est = {}
     v = relatos.VigiaJogo(lambda: True, lambda: ("i", "t"), "teste", lambda: pasta_mod, lambda: est, lambda: None)
     v.passo()

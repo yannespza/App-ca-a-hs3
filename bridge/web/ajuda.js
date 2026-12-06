@@ -25,7 +25,7 @@ const AJUDA = {
   kit: ["O que serve", "Uma aba para cada espécie escolhida no passo 1 (e as dos contratos marcados): balística, as suas armas que servem, munição, licença, chamadores, chamarizes e iscas, com botões que arrumam a mochila do jogo. “Montar para esta espécie” escolhe arma, munição, chamador e isca de uma vez e mostra antes o que vai mudar."],
   balistica: ["Balística", "Os calibres que o jogo permite para esta espécie. Toque num calibre para ver as armas dele; passe o mouse (ou toque) para ver em quais outras espécies a munição também serve."],
   arma_mochila: ["Arma na mochila", "As armas da mochila que servem para esta espécie. Em “Munição e acessórios” você troca a munição carregada, a luneta, o silenciador e o bipé."],
-  licenca: ["Licença de caça", "Cada licença vale para um número de animais da espécie naquela reserva. Os quadradinhos verdes são os que ainda restam. Quando acaba, compre outra aqui (só dentro da reserva da espécie)."],
+  licenca: ["Licença de caça", "Cada licença vale para um número de animais da espécie naquela reserva. Os quadradinhos verdes são os que ainda restam. Quando acaba, compre outra aqui ou na Loja › Licenças, que mostra todas as espécies separadas por reserva (o jogo só vende dentro da reserva da espécie)."],
   atrair: ["Chamadores, chamarizes e iscas", "Chamador atrai a espécie até você (uns 500 m). Chamariz (boneco) deixa a espécie mais calma por perto. Isca de cheiro atrai pelo faro, a favor do vento."],
   cacadas: ["Caçadas", "Tudo o que o app registrou: abates por espécie e por arma, distâncias, genética e os últimos abates."],
   ajustes: ["Ajustes", "Pasta do jogo, instalação do mod e “começar do zero” para quando você inicia um jogo novo."],

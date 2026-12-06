@@ -3963,6 +3963,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             r["compras"] = self.dados["compras"][-5:]
             return r
 
+    def dados_licencas_loja(self):
+        """05/12: aba Licenças da Loja (todas as espécies, separadas por reserva)."""
+        lic_mod, todas = self.licencas()
+        jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        with self.lock:
+            r = extras.licencas_loja(lic_mod, todas, jd, nome_especie, self.em_reserva())
+        r["creditos"] = (self.estado.get("moedas") or {}).get("Currency.Credits")
+        r["em_reserva"] = self.em_reserva()
+        return r
+
     def dados_enciclopedia(self):
         dados = self.cache.json(self.caminho("jogo_dados.json"), None)
         with self.lock:
@@ -4833,6 +4843,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.dados_mochila(ids, esp))
         if caminho == "/api/loja":
             return self.responder(200, APP.dados_loja())
+        if caminho == "/api/licencas_loja":
+            return self.responder(200, APP.dados_licencas_loja())
         if caminho == "/api/manejo_mapa":
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
