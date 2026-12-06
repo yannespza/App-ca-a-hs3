@@ -795,6 +795,97 @@ def t_teleporte_tocaia(c, mod, painel, **_):
     assert virou2 and not painel._cheiro_chega(pt2, Z_COMER, vp, alcance=500), (pt2, virou2)
 
 
+@regra("Relatório da tocaia (06/12): espera, hora prevista x real, lado de onde veio e abate; aviso só texto, depois da voz")
+def t_relatorio_tocaia(c, mod, painel, **_):
+    espera = _rumo(Z_COMER, P, 150)
+    de = {"x": Z_COMER["x"] + 30000, "y": Z_COMER["y"] - 10000}
+    longe, perto, dentro = _rumo(Z_COMER, de, 200), _rumo(Z_COMER, de, 95), _rumo(Z_COMER, de, 50)
+    c.dados["tocaias_relatorios"] = []
+    c.emboscada_ativa = {"criada": time.time() - 900, "nivel": NIVEL, "zona": dict(Z_COMER), "espera": espera, "especie": ESP,
+                         "especie_nome": "Veado-mula", "missao": None, "chegada": "15h30", "vem_de": {"rumo": "sul"}}
+    c.dados["emboscada"] = c.emboscada_ativa
+    cenario(c, mod, hora=15.0, animais=[_bicho(81, longe, Z_COMER)])
+    painel.acompanhar_tocaia(c)
+    e = c.emboscada_ativa
+    assert e["previsto"] == "15h30" and e["lado_previsto"] == "sul" and not e["ja_estava"], e
+    cenario(c, mod, pos=dict(espera, z=P["z"]), hora=15.1, animais=[_bicho(81, longe, Z_COMER)])
+    painel.acompanhar_tocaia(c)
+    assert e.get("no_ponto_em"), "não viu você no ponto"
+    e["no_ponto_em"] -= 12 * 60                     # 12 min reais no ponto
+    cenario(c, mod, pos=dict(espera, z=P["z"]), hora=15.4, animais=[_bicho(81, perto, Z_COMER)])
+    painel.acompanhar_tocaia(c)
+    lado = painel._rumo_nome(painel._rumo_bussola(Z_COMER, perto))
+    assert e.get("lado") == lado and not e.get("chegou_em"), e
+    cenario(c, mod, pos=dict(espera, z=P["z"]), hora=15.6, animais=[_bicho(81, dentro, Z_COMER)])
+    painel.acompanhar_tocaia(c)
+    assert e.get("chegou_hora") and abs(e["chegou_hora"] - 15.6) < 0.01, e
+    falas = []
+    avisar_antes, tecla_antes = c.__dict__.get("avisar"), getattr(c, "aviso_tecla", None)
+    c.avisar = lambda texto, **k: falas.append((texto, k))
+    try:
+        r = painel.encerrar_tocaia(c, "abate", abatido=True)
+        assert c.emboscada_ativa is None and "emboscada" not in c.dados, "a tocaia não acabou"
+        assert r["abatido"] and r["chegou"] and r["lado"] == lado and r["espera_min"] == 12 and abs(r["dif_min"] - 6) <= 1, r
+        assert "no horário" in r["texto"] and f"vindo pelo {lado}" in r["texto"] and "esperou 12 min" in r["texto"], r["texto"]
+        if lado != "sul":
+            assert "o previsto era pelo sul" in r["texto"], r["texto"]
+        assert c.dados["tocaias_relatorios"][-1] is r
+        # aviso: espera a voz do abate passar; depois, só texto
+        c.aviso_tecla = {"ts": time.time()}
+        assert painel.mostrar_relatorio_pendente(c) is None and not falas, "cobriu a voz do abate"
+        c._relatorio_pendente["ts"] -= 20
+        c.aviso_tecla = {"ts": time.time() - 20}
+        assert painel.mostrar_relatorio_pendente(c) == r["texto"]
+        assert falas and falas[-1][1].get("falar") is False and falas[-1][1].get("titulo") == "Relatório da tocaia", falas
+        assert painel.mostrar_relatorio_pendente(c) is None, "mostrou duas vezes"
+        # o bando já estava na zona quando a tocaia começou; você parou sem chegar ao ponto
+        c.emboscada_ativa = {"criada": time.time(), "nivel": NIVEL, "zona": dict(Z_COMER), "espera": espera, "especie": ESP,
+                             "especie_nome": "Veado-mula", "missao": None, "chegada": "18h00"}
+        cenario(c, mod, hora=17.0, animais=[_bicho(82, dentro, Z_COMER)])
+        painel.acompanhar_tocaia(c)
+        r2 = painel.encerrar_tocaia(c, "parada")
+        assert r2["ja_estava"] and not r2["chegou"] and not r2["abatido"] and not r2["no_ponto"], r2
+        assert "já estava na zona" in r2["texto"] and "não chegou ao ponto" in r2["texto"] and "parou a tocaia" in r2["texto"], r2["texto"]
+        assert painel.relatorio_tocaia(c, None, "parada") is None
+        # acerto por espécie
+        s = painel.resumo_relatorios(c)
+        assert s["total"] == 2 and s["abatidos"] == 1 and s["taxa"] == 50, s
+        esp = s["especies"][0]
+        assert esp["total"] == 2 and esp["abatidos"] == 1 and esp["chegou"] == 1 and esp["no_horario"] == 1 and esp["espera_media"] == 12, esp
+        assert s["lista"][0]["fim"] == "parada", "a lista não vem da mais nova para a mais velha"
+    finally:
+        if avisar_antes is None:
+            c.__dict__.pop("avisar", None)
+        else:
+            c.avisar = avisar_antes
+        c.aviso_tecla = tecla_antes
+        c._relatorio_pendente = None
+        c.emboscada_ativa = None
+        c.dados["tocaias_relatorios"] = []
+
+
+@regra("Agenda dos bichos (06/12): horários do jogo agrupados por rotina; quem está comendo agora e quando volta")
+def t_agenda_bichos(c, mod, painel, **_):
+    crep = {"comer": [[4.383, 9.683], [14.283, 19.583]], "dormir": [[19.583, 4.383], [9.683, 14.283]], "periodo": "Crepuscular"}
+    diu = {"comer": [[7.383, 16.583]], "dormir": [[16.583, 7.383]], "periodo": "Diurnal"}
+    noc = {"comer": [[19.583, 4.383]], "dormir": [[4.383, 19.583]], "periodo": "Nocturnal"}
+    por = {NIVEL: {"Animals.Types.Elk": crep, ESP: crep, "Animals.Types.Bison.American.Plains": diu, "Animals.Types.Fox.Red": noc},
+           "Texas_a": {"Animals.Types.Fox.Red": noc}}
+    a = painel.montar_agenda(por, 17.0, NIVEL)
+    assert a["ok"] and a["reservas"][0]["atual"] and a["reservas"][0]["nivel"] == NIVEL, a
+    gs = a["reservas"][0]["grupos"]
+    assert [g["periodo"] for g in gs] == ["Crepuscular", "Diurnal", "Nocturnal"], gs
+    assert len(gs[0]["especies"]) == 2 and gs[0]["comer_txt"] == ["4h23–9h41", "14h17–19h35"], gs[0]
+    assert gs[0]["agora"] == "comendo" and "até 19h35" in gs[0]["agora_txt"], gs[0]
+    assert gs[1]["agora"] == "dormindo" and "volta a comer às 7h23" in gs[1]["agora_txt"], gs[1]
+    assert gs[2]["agora"] == "dormindo" and "19h35" in gs[2]["agora_txt"] and "daqui a 2,6 h" in gs[2]["agora_txt"], gs[2]
+    texas = a["reservas"][1]
+    assert not texas["atual"] and "agora" not in texas["grupos"][0], "pôs a hora de agora numa reserva onde você não está"
+    # sem jogo aberto: sem hora, mas a agenda vem das cópias
+    b = painel.montar_agenda(por, None, None)
+    assert b["hora"] is None and len(b["reservas"]) == 2 and all("agora" not in g for r in b["reservas"] for g in r["grupos"]), b
+
+
 @regra("Tocaia aceita (06/12): teleporte manda o caçador ao ponto; mochila montada para a missão volta sozinha quando ela acaba")
 def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
     cenario(c, mod)

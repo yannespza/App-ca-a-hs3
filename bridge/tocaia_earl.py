@@ -21,6 +21,11 @@ class TocaiaEarl:
         pl = painel.emboscada(self, tag, zona_escolhida=ze)
         if not pl.get("ok"):
             return pl
+        if getattr(self, "emboscada_ativa", None):
+            try:      # 06/12: a tocaia anterior fecha com relatório
+                painel.relatorio_tocaia(self, self.emboscada_ativa, "trocada")
+            except Exception as x:
+                print("relatório da tocaia anterior:", x)
         self.emboscada_ativa = {"criada": time.time(), "nivel": self.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
                                 "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
                                 "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
@@ -200,6 +205,8 @@ class TocaiaEarl:
                 if lim and agora - (m.get("aceita_em") or agora) > lim * 60 and alvo not in abatidos:
                     m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, f"o prazo de {lim} minutos acabou"
                     self.salvar_pendente = True
+                    if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == m.get("id"):
+                        painel.encerrar_tocaia(self, "prazo")     # 06/12: a missão acabou, a tocaia dela também
                     continue
                 alvos.add(alvo)
                 continue

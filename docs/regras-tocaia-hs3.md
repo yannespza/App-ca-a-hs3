@@ -27,6 +27,13 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 - Licença antes de aceitar: a oferta avisa quando a licença da espécie acabou ou não existe nesta reserva, com o botão de comprar.
 - Mochila pelas regras (só pelo botão, extras.sugestao_regras): arma e calibre mais fortes que o caçador tem para a espécie; grande (cervídeos, carneiros, antílopes, uapiti, alce, bisão) no espaço 2; pequeno e médio no espaço 1; predador (lobo, coiote, raposa, felinos, ursos): espingarda própria no espaço 1 e rifle no espaço 2. Troca só arma, calibre e chamador da espécie (cheiro, chamariz e isca ficam). Montada pela missão: quando ela acaba (paga, concluída, desistida, vencida) a mochila volta sozinha para como estava (vigiar_mochila_missao).
 
+## Relatório da tocaia e agenda dos bichos (06/12, sugestões 2 e 3 escolhidas pelo usuário)
+
+- Relatório: toda tocaia que acaba (abate, parada, missão abandonada, prazo da missão, 3 h reais, outra tocaia no lugar) passa por painel.encerrar_tocaia / relatorio_tocaia e gera UM relatório, guardado em dados["tocaias_relatorios"] (até 200). Nada de pular o relatório limpando emboscada_ativa à mão.
+- O que entra (painel.acompanhar_tocaia anota durante a tocaia, sem aviso nenhum): previsão no começo (hora de chegada e lado de onde vem), quando você chegou ao ponto (≤ 25 m), o lado por onde o bicho entrou nos ~110 m da zona, a hora em que chegou nela (< 60 m), quanto você esperou no ponto e se abateu. Bicho que já estava na zona quando a tocaia começou não conta como chegada. "No horário" = até 30 min de jogo antes ou depois da previsão.
+- Aviso do relatório: SÓ TEXTO (não é um dos momentos de voz) e sai ≥ 8 s depois do fim e de qualquer outro aviso, para não cobrir a voz do abate.
+- Diário › Tocaias: acerto por espécie (abates/tocaias, bicho veio, na hora prevista, espera média) e as últimas tocaias. Diário › Agenda: quando cada espécie come e dorme, com os horários lidos do jogo (horarios_<mapa>.json; as outras reservas pelas cópias da carreira), espécies com a mesma rotina juntas e, na reserva onde você está, quem está comendo agora e quando volta.
+
 ## Para onde o bicho vai (02/12 20h, pedido do usuário: "o jogo tem que ter um código dizendo para onde ele vai")
 
 - O mod lê de cada bicho médio/grande a até 800 m (em animais.json, a cada 2 s): comp (nome do comportamento: Eating, Walking, EatWalking, Sniffing, Ruminating, Sitting, Cleaning, Idling, InBurrow…), alerta e o destino do trecho que ele anda (dx, dy = AIController:GetPathFollowingComponent():GetPathDestination(), só com PathFollowingStatus == 3).

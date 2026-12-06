@@ -247,6 +247,10 @@ try:
     confere(rs["Colorado"]["especies"][0]["situacao"] in ("sem", "esgotada"), "licenças: as que precisam comprar vêm primeiro")
     st_, corpo_ = get("/api/licencas_loja")
     confere(st_ == 200 and "reservas" in json.loads(corpo_), "licenças: /api/licencas_loja responde")
+    st_, corpo_ = get("/api/agenda")
+    confere(st_ == 200 and json.loads(corpo_).get("ok") and "reservas" in json.loads(corpo_), "agenda dos bichos: /api/agenda responde")
+    st_, corpo_ = get("/api/relatorios_tocaia")
+    confere(st_ == 200 and json.loads(corpo_).get("ok") and "especies" in json.loads(corpo_), "relatório das tocaias: /api/relatorios_tocaia responde")
 
     # --- 06/12: mochila pelas regras do usuário (arma/calibre mais fortes; grande no 2, pequeno no 1; predador 1+2)
     def _arma(id_, tipo, slot, muns, atual=None):

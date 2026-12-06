@@ -1846,7 +1846,96 @@ async function renderEnciclopedia() {
   desenharDiario();
 }
 
+// 06/12: Diário › Agenda (quando cada bicho come e dorme, do jogo) e Diário › Tocaias (relatório de cada tocaia)
+const DIARIO_EXTRAS = [{ id: "agenda", nome: "Agenda" }, { id: "tocaias", nome: "Tocaias" }];
+let agendaReserva = null;
+function botoesCatDiario(atual) {
+  return `${ajuda("diario")}${diario.categorias.map(c => `<button data-cat="${c.id}" class="${c.id === atual ? "ativo" : ""}">${esc(c.nome)} <small>${c.itens.length}</small></button>`).join("")}`
+    + DIARIO_EXTRAS.map(c => `<button data-cat="${c.id}" class="dm-extra ${c.id === atual ? "ativo" : ""}">${esc(c.nome)}</button>`).join("");
+}
+function ligarCatsDiario(p) {
+  p.querySelectorAll(".dm-cats button").forEach(b => b.onclick = () => {
+    diarioCat = b.dataset.cat; diarioSel = null; diarioBusca = "";
+    diarioAberto = DIARIO_EXTRAS.some(c => c.id === diarioCat);      // no celular: Agenda e Tocaias abrem direto
+    desenharDiario();
+  });
+}
+function desenharDiarioExtra() {
+  const extra = DIARIO_EXTRAS.find(c => c.id === diarioCat);
+  $("painel-enciclopedia").innerHTML = `<div class="diario ${diarioAberto ? "aberto" : ""}">
+    <aside class="diario-menu"><div class="dm-cats">${botoesCatDiario(extra.id)}</div>
+      <div class="dm-lista"><p class="item-sub" style="padding:10px 12px">${extra.id === "agenda"
+        ? "Quando cada bicho come e dorme, com os horários que o jogo usa. Espécies com a mesma rotina ficam juntas."
+        : "O resumo de cada tocaia: quanto você esperou, se o bicho chegou na hora prevista, por qual lado veio e se abateu."}</p></div></aside>
+    <article class="diario-pagina"><button class="dp-voltar" onclick="diarioAberto=false;desenharDiario()">← Diário</button>
+      <div id="diario-extra"><p class="item-sub">Carregando…</p></div></article>
+  </div>`;
+  ligarCatsDiario($("painel-enciclopedia"));
+  (extra.id === "agenda" ? carregarAgenda : carregarRelatoriosTocaia)();
+}
+
+// barra de 24 h: verde = comendo, escura = dormindo, clara = andando; risco = hora do jogo agora
+function barraAgenda(g, hora) {
+  const pedacos = (ivs, cls) => ivs.flatMap(([a, b]) => b >= a ? [[a, b]] : [[a, 24], [0, b]])
+    .map(([a, b]) => `<i class="${cls}" style="left:${(a / 24 * 100).toFixed(2)}%;width:${((b - a) / 24 * 100).toFixed(2)}%"></i>`).join("");
+  const marcas = [0, 6, 12, 18, 24].map(h => `<b style="left:${h / 24 * 100}%">${h}h</b>`).join("");
+  return `<div class="ag-barra">${pedacos(g.dormir, "ag-dorme")}${pedacos(g.comer, "ag-come")}
+    ${typeof hora === "number" ? `<u style="left:${(hora / 24 * 100).toFixed(2)}%"></u>` : ""}</div><div class="ag-horas">${marcas}</div>`;
+}
+async function carregarAgenda() {
+  let d;
+  try { d = await (await fetch("/api/agenda")).json(); } catch { return; }
+  const caixa = $("diario-extra");
+  if (!caixa || diarioCat !== "agenda") return;
+  if (!d.reservas || !d.reservas.length) {
+    caixa.innerHTML = `<h2>Agenda dos bichos</h2><p class="item-sub">A agenda aparece depois de entrar numa reserva com o jogo aberto (o mod lê os horários de cada espécie e o app guarda uma cópia).</p>`;
+    return;
+  }
+  if (!d.reservas.some(r => r.reserva === agendaReserva)) agendaReserva = d.reservas[0].reserva;
+  const r = d.reservas.find(x => x.reserva === agendaReserva);
+  caixa.innerHTML = `<h2>Agenda dos bichos</h2>
+    ${d.reservas.length > 1 ? `<div class="ag-reservas">${d.reservas.map(x => `<button class="btn-papel ${x.reserva === agendaReserva ? "verde" : ""}" data-res="${esc(x.reserva)}">${esc(x.reserva)}</button>`).join("")}</div>` : ""}
+    <p class="item-sub">${esc(r.reserva)}${r.atual && d.hora_txt ? ` · agora ${esc(d.hora_txt)} no jogo` : ""} ·
+      <span class="ag-leg ag-come"></span> comendo <span class="ag-leg ag-dorme"></span> dormindo <span class="ag-leg ag-anda"></span> andando</p>
+    ${r.grupos.map(g => `<section class="dp-sec ag-grupo ${g.agora ? "ag-" + g.agora : ""}">
+      <h4>${esc(g.periodo_nome ? g.periodo_nome[0].toUpperCase() + g.periodo_nome.slice(1) : "Rotina")} <small>· ${g.especies.length} espécie${g.especies.length > 1 ? "s" : ""}</small></h4>
+      ${barraAgenda(g, r.atual ? d.hora : null)}
+      <p>Comem: <b>${esc(g.comer_txt.join(" e ") || "–")}</b>${g.dormir_txt.length ? ` · dormem: ${esc(g.dormir_txt.join(" e "))}` : ""}</p>
+      ${g.agora_txt ? `<p class="ag-agora">${esc(g.agora_txt)}</p>` : ""}
+      <div class="ag-esp">${g.especies.map(e => `<span class="chip cinza">${esc(e.nome)}</span>`).join("")}</div>
+    </section>`).join("")}
+    <p class="item-sub">Os horários vêm do próprio jogo. O bicho vai para a zona de comer ou de dormir perto do começo de cada faixa; a tocaia usa esses mesmos horários.</p>`;
+  caixa.querySelectorAll(".ag-reservas button").forEach(b => b.onclick = () => { agendaReserva = b.dataset.res; carregarAgenda(); });
+}
+
+const FIM_TOCAIA_TXT = { abate: "abate", abandonada: "abandonada", parada: "parada por você", expirou: "passou de 3 h", prazo: "prazo acabou", trocada: "trocada por outra" };
+async function carregarRelatoriosTocaia() {
+  let d;
+  try { d = await (await fetch("/api/relatorios_tocaia")).json(); } catch { return; }
+  const caixa = $("diario-extra");
+  if (!caixa || diarioCat !== "tocaias") return;
+  if (!d.total) {
+    caixa.innerHTML = `<h2>Relatório das tocaias</h2><p class="item-sub">Ainda não há relatórios. Cada tocaia (da janela da Tocaia ou missão do Earl) gera um quando acaba: no abate, ao parar, ao abandonar a missão ou quando o prazo acaba.</p>`;
+    return;
+  }
+  const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
+  caixa.innerHTML = `<h2>Relatório das tocaias</h2>
+    <p class="mh-melhor">${d.total} tocaia${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
+    <section class="dp-sec"><h4>Acerto por espécie</h4>
+      <table class="rt-tab"><thead><tr><th>Espécie</th><th>Tocaias</th><th>Abates</th><th>Bicho veio</th><th>Na hora prevista</th><th>Espera média</th></tr></thead>
+      <tbody>${d.especies.map(s => `<tr><td>${esc(s.nome)}</td><td>${s.total}</td><td><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
+        <td>${pct(s.chegou, s.total)}</td><td>${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
+        <td>${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table>
+      <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da tocaia.</p></section>
+    <section class="dp-sec"><h4>Últimas tocaias</h4>
+      ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">
+        <div class="rt-topo"><b>${esc(r.especie_nome || "?")}</b> <span class="chip ${r.abatido ? "" : "cinza"}">${r.abatido ? "abatido" : "sem abate"}</span>
+          ${r.alvo ? `<span class="chip latao">missão</span>` : ""}<small>${esc(r.reserva || "")} · dia ${r.dia ?? "?"}${r.inicio ? ` · começou ${esc(r.inicio)}` : ""} · ${esc(FIM_TOCAIA_TXT[r.fim] || r.fim || "")}</small></div>
+        <p>${esc(r.texto || "")}</p></div>`).join("")}</section>`;
+}
+
 function desenharDiario() {
+  if (DIARIO_EXTRAS.some(c => c.id === diarioCat)) return desenharDiarioExtra();
   const cat = diario.categorias.find(c => c.id === diarioCat) || diario.categorias[0];
   const q = diarioBusca.trim().toLowerCase();
   // animais: primeiro a reserva (começa na reserva em que você está)
@@ -1873,7 +1962,7 @@ function desenharDiario() {
   const it = cat.itens.find(i => i.id === diarioSel);
   $("painel-enciclopedia").innerHTML = `<div class="diario ${diarioAberto ? "aberto" : ""}">
     <aside class="diario-menu">
-      <div class="dm-cats">${ajuda("diario")}${diario.categorias.map(c => `<button data-cat="${c.id}" class="${c.id === cat.id ? "ativo" : ""}">${esc(c.nome)} <small>${c.itens.length}</small></button>`).join("")}</div>
+      <div class="dm-cats">${botoesCatDiario(cat.id)}</div>
       ${reservas.length ? `<div class="dm-reservas">${reservas.map(r => `<button data-res="${esc(r)}" class="${r === diarioReserva ? "ativo" : ""}">${esc(r)} <small>${cat.itens.filter(i => (i.reservas || []).includes(r)).length}</small></button>`).join("")}</div>` : ""}
       <input class="dm-busca" placeholder="Buscar…" value="${esc(diarioBusca)}">
       <div class="dm-lista">${menu}</div>
@@ -1881,7 +1970,7 @@ function desenharDiario() {
     <article class="diario-pagina"><button class="dp-voltar" onclick="diarioAberto=false;desenharDiario()">← ${esc(cat.nome)}</button>${it ? (cat.id === "animais" ? paginaAnimal(it) : paginaItem(it, cat)) : ""}</article>
   </div>`;
   const p = $("painel-enciclopedia");
-  p.querySelectorAll(".dm-cats button").forEach(b => b.onclick = () => { diarioCat = b.dataset.cat; diarioSel = null; diarioBusca = ""; diarioAberto = false; desenharDiario(); });
+  ligarCatsDiario(p);
   p.querySelectorAll(".dm-reservas button").forEach(b => b.onclick = () => { diarioReserva = b.dataset.res; diarioSel = null; diarioAberto = false; desenharDiario(); });
   p.querySelectorAll(".dm-item").forEach(b => b.onclick = () => { diarioSel = b.dataset.id; diarioAberto = true; desenharDiario(); p.querySelector(".diario-pagina").scrollTop = 0; });
   const busca = p.querySelector(".dm-busca");

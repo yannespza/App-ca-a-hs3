@@ -1107,6 +1107,23 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
         d = carregar_json(copia, None)
         return (d.get("especies") or {}) if isinstance(d, dict) else {}
 
+    def agenda_bichos(self):
+        """06/12 (sugestão 2): agenda do dia (comer/dormir) de cada reserva com horários lidos do jogo: a atual pelo
+        arquivo do mod e as outras pelas cópias guardadas na pasta da carreira."""
+        por_nivel = {}
+        pasta = os.path.dirname(DADOS_PATH)
+        for arq in glob.glob(os.path.join(pasta, "horarios_*.json")):
+            nivel = os.path.basename(arq)[len("horarios_"):-len(".json")]
+            d = carregar_json(arq, None)
+            if isinstance(d, dict) and isinstance(d.get("especies"), dict) and d["especies"]:
+                por_nivel[nivel] = d["especies"]
+        atual = self.nivel()
+        if atual:
+            esps = self.horarios_especies(atual)
+            if esps:
+                por_nivel[atual] = esps
+        return painel.montar_agenda(por_nivel, (self.estado or {}).get("hora") if atual else None, atual)
+
     def _zonas_calc(self, nivel):
         lista = carregar_json(self.caminho(f"zonas_{nivel}.json"), []) or []
         if not isinstance(lista, list):
@@ -1445,15 +1462,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 e_ = getattr(self, "emboscada_ativa", None)
                 mm = next((m for m in d["missoes"] if e_ and m.get("id") == e_.get("missao")), None)
                 if mm and str((mm.get("cond") or {}).get("alvo_id")) == id_:
-                    self.emboscada_ativa = None
-                    d.pop("emboscada", None)
-                    self._emb_jogo_em = 0
+                    painel.encerrar_tocaia(self, "abate", abatido=True)     # 06/12: com relatório
                     falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
                     self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha", falar=True)
                 elif e_ and not e_.get("missao") and painel._mesma(ab.get("especie"), e_.get("especie")):
-                    self.emboscada_ativa = None
-                    d.pop("emboscada", None)
-                    self._emb_jogo_em = 0
+                    painel.encerrar_tocaia(self, "abate", abatido=True)
                     nome_ = nome_especie(ab.get("especie")) or "Animal"
                     self.avisar(f"{nome_} abatido. Tocaia encerrada.", titulo="Abatido na tocaia", sub=nome_, icone="trilha", falar=True)
             except Exception as e:
@@ -1857,9 +1870,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, Patrulha):
                 if (self.dados.get("pino_app") or {}).get("missao") == id_:
                     self.remover_pino()
                 if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == id_:
-                    self.emboscada_ativa = None
-                    self.dados.pop("emboscada", None)
-                    self._emb_jogo_em = 0
+                    painel.encerrar_tocaia(self, "abandonada")
             elif acao == "abandonar" and m["status"] == "ativa":
                 # rescisão: perde metade da reputação do contrato no agente, multa de 10% do valor
                 # e o Earl não oferece contratos desse agente até o próximo dia do jogo
@@ -4273,6 +4284,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.anotar_resultado_tocaia(self)
                 except Exception as e:
                     print("resultado da tocaia:", e)
+                try:      # 06/12: relatório da tocaia (anota os momentos; o aviso, só texto, sai no fim)
+                    painel.acompanhar_tocaia(self)
+                    painel.mostrar_relatorio_pendente(self)
+                except Exception as e:
+                    print("relatório da tocaia:", e)
                 try:      # 02/12: missão de tocaia do Earl (oferta sozinha, lendo o alvo antes)
                     self.oferecer_tocaia_earl()
                 except Exception as e:
@@ -4969,6 +4985,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.dados_loja())
         if caminho == "/api/licencas_loja":
             return self.responder(200, APP.dados_licencas_loja())
+        if caminho == "/api/agenda":
+            with APP.lock:
+                return self.responder(200, APP.agenda_bichos())
+        if caminho == "/api/relatorios_tocaia":
+            with APP.lock:
+                return self.responder(200, painel.resumo_relatorios(APP))
         if caminho == "/api/manejo_mapa":
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
@@ -5171,10 +5193,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/emboscada_usar":
             with APP.lock:
                 if corpo.get("parar"):
-                    APP.emboscada_ativa = None
-                    APP.dados.pop("emboscada", None)
-                    APP.salvar_pendente = True
-                    APP._emb_jogo_em = 0          # o mapa do jogo limpa já na próxima volta
+                    painel.encerrar_tocaia(APP, "parada")     # o mapa do jogo limpa já na próxima volta
                     return self.responder(200, {"ok": True})
                 tag = str(corpo.get("especie") or "")
                 if not re.fullmatch(r"[\w.]+", tag):

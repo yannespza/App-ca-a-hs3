@@ -554,6 +554,257 @@ def historico_zona(c, z):
     return {"total": len(hs), "veio": sum(1 for t in hs if t["veio"])}
 
 
+# ---------------------------------------------------------------- 06/12: relatório de cada tocaia (sugestão 3)
+FIM_TOCAIA = {"abate": "Tocaia encerrada no abate.", "abandonada": "Você abandonou a missão.", "parada": "Você parou a tocaia.",
+              "expirou": "A tocaia passou de 3 horas reais e acabou sozinha.", "prazo": "O prazo da missão acabou.",
+              "trocada": "Você começou outra tocaia."}
+NO_HORARIO_MIN = 30          # chegou até 30 min de jogo antes ou depois da hora prevista = no horário
+
+
+def _hora_jogo(c):
+    h = (c.estado or {}).get("hora")
+    return float(h) % 24 if isinstance(h, (int, float)) else None
+
+
+def _bichos_da_tocaia(c, e):
+    """(id do alvo da missão ou None, bichos vivos que contam: o alvo ou, sem missão, os da espécie)."""
+    alvo = None
+    if e.get("missao"):
+        m = next((x for x in c.dados.get("missoes") or [] if x.get("id") == e["missao"]), None)
+        alvo = str(((m or {}).get("cond") or {}).get("alvo_id") or "") or None
+    try:
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
+    except Exception:
+        vivos = []
+    esp = e.get("especie") or ""
+    return alvo, [a for a in vivos if isinstance(a.get("x"), (int, float))
+                  and (str(a.get("id")) == alvo if alvo else (a.get("especie") == esp or _mesma(a.get("especie"), esp)))]
+
+
+def acompanhar_tocaia(c):
+    """06/12 (usuário: "no final, um resumo: quanto tempo esperou, se o alvo chegou no horário previsto, por qual lado
+    veio, se abateu"): anota no plano em uso, sem aviso nenhum, os momentos do relatório: a previsão no começo (hora e
+    lado), quando você chegou ao ponto de espera, o lado por onde o bicho entrou nos ~110 m da zona e a hora em que
+    chegou nela (< 60 m). Bicho que já estava na zona quando a tocaia começou não conta como chegada."""
+    e = getattr(c, "emboscada_ativa", None)
+    if not e or not isinstance(e.get("zona"), dict) or e.get("relatado"):
+        return
+    h, agora, z = _hora_jogo(c), time.time(), e["zona"]
+    mudou = False
+    if "previsto" not in e:
+        e["previsto"] = e.get("chegada")
+        e["lado_previsto"] = (e.get("vem_de") or {}).get("rumo") if isinstance(e.get("vem_de"), dict) else None
+        e["hora_ini"] = h
+        mudou = True
+    pos = (c.estado or {}).get("pos")
+    if (not e.get("no_ponto_em") and isinstance(pos, dict) and isinstance(e.get("espera"), dict)
+            and _dist(pos, e["espera"]) <= 25):
+        e["no_ponto_em"], e["no_ponto_hora"] = agora, h
+        mudou = True
+    if not e.get("chegou_em"):
+        alvo, bichos = _bichos_da_tocaia(c, e)
+        if "dentro_ini" not in e:
+            if bichos or alvo is None:
+                e["dentro_ini"] = [str(a.get("id")) for a in bichos if _dist(a, z) <= 110]
+                e["ja_estava"] = bool(e["dentro_ini"])
+                mudou = True
+        else:
+            for a in bichos:
+                if str(a.get("id")) in e["dentro_ini"]:
+                    continue
+                d = _dist(a, z)
+                if d <= 110 and not e.get("lado"):
+                    e["lado"] = _rumo_nome(_rumo_bussola(z, a))
+                    mudou = True
+                if d < 60:
+                    e["chegou_em"], e["chegou_hora"] = agora, h
+                    e.setdefault("lado", _rumo_nome(_rumo_bussola(z, a)))
+                    mudou = True
+                    break
+    if mudou:
+        c.salvar_pendente = True
+
+
+def texto_relatorio(r):
+    quem = "o alvo" if r.get("alvo") else "o bando"
+    partes = [f"Tocaia de {r.get('especie_nome') or 'animal'}: {'abatido' if r.get('abatido') else 'sem abate'}."]
+    if r.get("ja_estava") and not r.get("chegou"):
+        partes.append(f"{quem.capitalize()} já estava na zona quando a tocaia começou.")
+    elif r.get("chegou"):
+        t = f"{quem.capitalize()} chegou à zona às {r['chegou_hora']}" if r.get("chegou_hora") else f"{quem.capitalize()} chegou à zona"
+        if r.get("lado"):
+            t += f", vindo pelo {r['lado']}"
+            if r.get("lado_previsto") and r["lado_previsto"] != r["lado"]:
+                t += f" (o previsto era pelo {r['lado_previsto']})"
+        dif = r.get("dif_min")
+        if dif is not None:
+            t += (f". Previsão {r['previsto']}: no horário" if abs(dif) <= NO_HORARIO_MIN else
+                  f". Previsão {r['previsto']}: {abs(dif)} min de jogo {'antes' if dif < 0 else 'depois'}")
+        partes.append(t + ".")
+    else:
+        partes.append(f"{quem.capitalize()} não chegou à zona" + (f" (previsão era {r['previsto']})." if r.get("previsto") else "."))
+    if r.get("no_ponto"):
+        partes.append(f"Você esperou {r['espera_min']} min no ponto." if r.get("espera_min") else "Você chegou ao ponto na hora certa.")
+    else:
+        partes.append("Você não chegou ao ponto de espera.")
+    if r.get("fim") != "abate" and FIM_TOCAIA.get(r.get("fim")):
+        partes.append(FIM_TOCAIA[r["fim"]])
+    return " ".join(partes)
+
+
+def relatorio_tocaia(c, e, fim, abatido=False):
+    """06/12: no fim da tocaia (abate, abandono, parada, 3 h, prazo da missão, outra tocaia), monta o relatório com o
+    que acompanhar_tocaia anotou e guarda em dados["tocaias_relatorios"] (Diário › Tocaias, com o acerto por espécie).
+    Uma vez por plano. O aviso é SÓ TEXTO e sai uns segundos depois (para não cobrir a voz do abate)."""
+    if not e or not isinstance(e.get("zona"), dict) or e.get("relatado"):
+        return None
+    try:
+        acompanhar_tocaia(c)
+    except Exception as x:
+        print("acompanhar tocaia:", x)
+    e["relatado"] = True
+    agora = time.time()
+    m_ = re.match(r"^(\d+)h(\d+)$", str(e.get("previsto") or e.get("chegada") or ""))
+    prev_h = int(m_.group(1)) + int(m_.group(2)) / 60 if m_ else None
+    dif = None
+    if prev_h is not None and isinstance(e.get("chegou_hora"), (int, float)):
+        dif = round(((e["chegou_hora"] - prev_h + 12) % 24 - 12) * 60)
+    espera = None
+    if e.get("no_ponto_em"):
+        espera = max(0, round(((e.get("chegou_em") or agora) - e["no_ponto_em"]) / 60))
+    r = {"ts": agora, "dia": c.dados.get("dia_jogo", 0), "nivel": e.get("nivel") or c.nivel(), "especie": e.get("especie"),
+         "especie_nome": e.get("especie_nome") or nome_especie(e.get("especie") or ""), "alvo": bool(e.get("missao")),
+         "fim": fim, "abatido": bool(abatido), "chegou": bool(e.get("chegou_em")), "ja_estava": bool(e.get("ja_estava")),
+         "lado": e.get("lado"), "lado_previsto": e.get("lado_previsto"), "previsto": e.get("previsto") or e.get("chegada"),
+         "chegou_hora": _hora_txt(e["chegou_hora"]) if isinstance(e.get("chegou_hora"), (int, float)) else None,
+         "dif_min": dif, "no_ponto": bool(e.get("no_ponto_em")), "espera_min": espera,
+         "duracao_min": round((agora - (e.get("criada") or agora)) / 60),
+         "inicio": _hora_txt(e["hora_ini"]) if isinstance(e.get("hora_ini"), (int, float)) else None}
+    r["texto"] = texto_relatorio(r)
+    lst = c.dados.setdefault("tocaias_relatorios", [])
+    lst.append(r)
+    del lst[:-200]
+    c.salvar_pendente = True
+    c._relatorio_pendente = {"ts": agora, "texto": r["texto"], "especie_nome": r["especie_nome"]}
+    return r
+
+
+def encerrar_tocaia(c, fim, abatido=False):
+    """06/12: fim da tocaia em uso, com relatório. Limpa o plano e o mapa do jogo como antes."""
+    e = getattr(c, "emboscada_ativa", None)
+    r = None
+    try:
+        r = relatorio_tocaia(c, e, fim, abatido)
+    except Exception as x:
+        print("relatório da tocaia:", x)
+    c.emboscada_ativa = None
+    c.dados.pop("emboscada", None)
+    c._emb_jogo_em = 0
+    c.salvar_pendente = True
+    return r
+
+
+def mostrar_relatorio_pendente(c, espera_s=8):
+    """O aviso do relatório (só texto) sai ≥ 8 s depois do fim e de qualquer outro aviso, para não cobrir a voz."""
+    p = getattr(c, "_relatorio_pendente", None)
+    if not p:
+        return None
+    ult = (getattr(c, "aviso_tecla", None) or {}).get("ts") or 0
+    agora = time.time()
+    if agora - p["ts"] < espera_s or agora - ult < espera_s:
+        return None
+    c._relatorio_pendente = None
+    if hasattr(c, "avisar"):
+        c.avisar(p["texto"], titulo="Relatório da tocaia", sub=p.get("especie_nome"), icone="trilha", falar=False, card=False, tipo="tocaia")
+    return p["texto"]
+
+
+def resumo_relatorios(c, n=60):
+    """Diário › Tocaias: os últimos relatórios e o acerto por espécie (abates / tocaias, chegou, no horário)."""
+    lst = list(c.dados.get("tocaias_relatorios") or [])
+    por = {}
+    for r in lst:
+        k = r.get("especie") or "?"
+        s = por.setdefault(k, {"especie": k, "nome": r.get("especie_nome") or nome_especie(k) or k, "total": 0, "abatidos": 0,
+                               "chegou": 0, "no_horario": 0, "com_previsao": 0, "esperas": []})
+        s["total"] += 1
+        s["abatidos"] += 1 if r.get("abatido") else 0
+        s["chegou"] += 1 if r.get("chegou") else 0
+        if r.get("dif_min") is not None:
+            s["com_previsao"] += 1
+            s["no_horario"] += 1 if abs(r["dif_min"]) <= NO_HORARIO_MIN else 0
+        if r.get("espera_min") is not None:
+            s["esperas"].append(r["espera_min"])
+    especies = []
+    for s in por.values():
+        es = sorted(s.pop("esperas"))
+        s["espera_media"] = round(sum(es) / len(es)) if es else None
+        s["taxa"] = round(100 * s["abatidos"] / s["total"])
+        especies.append(s)
+    especies.sort(key=lambda s: (-s["total"], s["nome"]))
+    tot = len(lst)
+    return {"ok": True, "total": tot, "abatidos": sum(1 for r in lst if r.get("abatido")),
+            "taxa": round(100 * sum(1 for r in lst if r.get("abatido")) / tot) if tot else None,
+            "especies": especies, "lista": [dict(r, reserva=extras.nome_mapa(r.get("nivel") or "")) for r in reversed(lst[-n:])]}
+
+
+# ---------------------------------------------------------------- 06/12: agenda dos bichos (sugestão 2)
+PERIODO_PT = {"Diurnal": "diurnos", "Crepuscular": "crepusculares", "Nocturnal": "noturnos"}
+ORDEM_PERIODO = {"Crepuscular": 0, "Diurnal": 1, "Nocturnal": 2}
+
+
+def _em_intervalo(h, iv):
+    a, b = iv
+    return a <= h < b if a <= b else (h >= a or h < b)
+
+
+def montar_agenda(por_nivel, hora=None, nivel_atual=None):
+    """06/12 (usuário, sugestão 2): agenda do dia de cada reserva com os horários que o mod lê do jogo (comer e
+    dormir de cada espécie). Espécies com a mesma agenda ficam juntas. por_nivel = {nivel: {tag: {comer, dormir,
+    periodo}}}. A reserva atual vem primeiro; com a hora do jogo, diz quem está comendo agora e quando volta."""
+    reservas = []
+    for nivel, esps in por_nivel.items():
+        grupos = {}
+        for tag, v in (esps or {}).items():
+            if not isinstance(v, dict):
+                continue
+            comer = [[round(a, 3), round(b, 3)] for a, b in v.get("comer") or [] if isinstance(a, (int, float)) and isinstance(b, (int, float))]
+            dormir = [[round(a, 3), round(b, 3)] for a, b in v.get("dormir") or [] if isinstance(a, (int, float)) and isinstance(b, (int, float))]
+            if not comer and not dormir:
+                continue
+            chave = (str(comer), str(dormir), v.get("periodo"))
+            g = grupos.setdefault(chave, {"periodo": v.get("periodo"), "periodo_nome": PERIODO_PT.get(v.get("periodo"), v.get("periodo") or ""),
+                                          "comer": comer, "dormir": dormir, "especies": [],
+                                          "comer_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in comer],
+                                          "dormir_txt": [f"{_hora_txt(a)}–{_hora_txt(b)}" for a, b in dormir]})
+            g["especies"].append({"tag": tag, "nome": nome_especie(tag) or tag.split(".")[-1]})
+        lista = []
+        for g in grupos.values():
+            g["especies"].sort(key=lambda x: x["nome"])
+            if isinstance(hora, (int, float)) and nivel == nivel_atual:
+                h = hora % 24
+                comendo = next((iv for iv in g["comer"] if _em_intervalo(h, iv)), None)
+                if comendo:
+                    g["agora"], g["agora_txt"] = "comendo", f"Comendo agora, até {_hora_txt(comendo[1])}"
+                else:
+                    prox = min(g["comer"], key=lambda iv: (iv[0] - h) % 24, default=None)
+                    dorme = any(_em_intervalo(h, iv) for iv in g["dormir"])
+                    g["agora"] = "dormindo" if dorme else "ativo"
+                    if prox:
+                        falta = (prox[0] - h) % 24
+                        g["agora_txt"] = (f"{'Dormindo' if dorme else 'Andando'}; volta a comer às {_hora_txt(prox[0])} "
+                                          f"(daqui a {round(falta * 60)} min de jogo)" if falta < 1 else
+                                          f"{'Dormindo' if dorme else 'Andando'}; volta a comer às {_hora_txt(prox[0])} "
+                                          f"(daqui a {str(round(falta, 1)).replace('.', ',')} h de jogo)")
+            lista.append(g)
+        lista.sort(key=lambda g: (ORDEM_PERIODO.get(g["periodo"], 9), -len(g["especies"])))
+        if lista:
+            reservas.append({"nivel": nivel, "reserva": extras.nome_mapa(nivel), "atual": nivel == nivel_atual, "grupos": lista})
+    reservas.sort(key=lambda r: (not r["atual"], r["reserva"]))
+    return {"ok": True, "hora": round(hora % 24, 3) if isinstance(hora, (int, float)) else None,
+            "hora_txt": _hora_txt(hora) if isinstance(hora, (int, float)) else None, "reservas": reservas}
+
+
 def horas_de_intervalos(ivs):
     """05/12: intervalos do jogo [[início, fim], ...] em horas do dia (fim < início = passa da meia-noite) -> horas
     cheias em que o bicho está ali pelo menos meia hora."""
@@ -2221,8 +2472,7 @@ def vigiar_vento_emboscada(c):
     if not e or not isinstance(pos, dict):
         return None
     if time.time() - e.get("criada", 0) > 3 * 3600:
-        c.emboscada_ativa = None
-        c.dados.pop("emboscada", None)
+        encerrar_tocaia(c, "expirou")
         return None
     if _dist(pos, e["espera"]) > 60:
         return None

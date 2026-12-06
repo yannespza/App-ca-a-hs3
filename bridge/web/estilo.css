@@ -1007,3 +1007,29 @@ body.apk .so-apk { display: inline-flex !important; }
 .ficha-alvo { margin: 6px 0 8px; padding: 7px 10px; border-radius: 7px; background: #a3441c; border: 2px solid #6e280c; color: #fff4de; }
 .ficha-alvo b { display: block; font: 700 14px var(--cond); letter-spacing: .06em; text-transform: uppercase; }
 .ficha-alvo small { display: block; color: #ffecd6; font-size: 12px; }
+
+/* 06/12: Diário › Agenda dos bichos e relatório das tocaias */
+.dm-cats button.dm-extra { border-style: dashed; }
+.dm-cats button.dm-extra.ativo { border-style: solid; }
+.ag-reservas { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.ag-barra { position: relative; height: 16px; border-radius: 4px; background: #6b6a55; overflow: hidden; margin-top: 6px; }
+.ag-barra i { position: absolute; top: 0; bottom: 0; }
+.ag-barra .ag-come, .ag-leg.ag-come { background: #679f37; }
+.ag-barra .ag-dorme, .ag-leg.ag-dorme { background: #1f2a22; }
+.ag-leg.ag-anda { background: #6b6a55; }
+.ag-leg { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin: 0 2px 0 8px; vertical-align: middle; }
+.ag-barra u { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #ffd35c; box-shadow: 0 0 0 1px #3b2a10; text-decoration: none; }
+.ag-horas { position: relative; height: 14px; font-size: 10.5px; color: var(--liquen); margin-bottom: 6px; }
+.ag-horas b { position: absolute; transform: translateX(-50%); font-weight: 600; }
+.ag-horas b:first-child { transform: none; } .ag-horas b:last-child { transform: translateX(-100%); }
+.ag-agora { font-weight: 600; color: var(--ambar); margin: 2px 0 4px; }
+.ag-grupo.ag-comendo .ag-agora { color: #679f37; }
+.ag-esp { margin-top: 4px; }
+.rt-tab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rt-tab th, .rt-tab td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--linha); }
+.rt-tab th { font-weight: 600; color: var(--liquen); font-size: 12px; }
+.rt-item { border-left: 3px solid var(--linha-2); padding: 6px 10px; margin: 8px 0; }
+.rt-item.ok { border-left-color: #679f37; }
+.rt-item p { margin: 4px 0 0; line-height: 1.4; }
+.rt-topo small { color: var(--liquen); margin-left: 4px; }
+@media (max-width: 700px) { .rt-tab th:nth-child(6), .rt-tab td:nth-child(6) { display: none; } }
