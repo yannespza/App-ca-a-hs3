@@ -5306,6 +5306,11 @@ def main():
         print("Mod ainda não instalado: abra o app e siga a tela Instalação.")
     threading.Thread(target=APP.loop, daemon=True).start()
     threading.Thread(target=APP.vigia, daemon=True).start()
+    try:      # 06/12: pesquisa da posição ao vivo dos bandos (só leitura da memória do jogo; só com pedido em dev\)
+        import memoria
+        memoria.iniciar(APP.cfg.get("pasta_mod"))
+    except Exception as e:
+        print("pesquisa de memória:", e)
     # "0.0.0.0" = também a rede de casa (celular, com PIN). Na primeira vez o Windows pergunta se libera: clique em Permitir.
     endereco = "0.0.0.0" if APP.cfg.get("celular") else "127.0.0.1"
     try:
