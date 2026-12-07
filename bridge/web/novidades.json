@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-07h",
+  "titulo": "Teleporte no chão de verdade, espreita com estrutura no ponto e sexo pelo chamado",
+  "itens": [
+   "Teleporte não larga mais em cima de árvore, telhado ou dentro de estrutura: o jogo procura o chão do terreno, livre (testado no jogo). Pontos do mapa, torres e barracas: você chega a 20 m deles.",
+   "Espreita: a estrutura de caça agora vale no ponto da espreita (onde você atira), com qualquer vento. A chegada do teleporte é a ~300 m do ponto, do lado longe da zona.",
+   "As etapas do teleporte da espreita nunca param a menos de 400 m da zona, para não espantar o bando.",
+   "Bando que está na zona fora do horário (só de passagem) não vira oferta de espreita.",
+   "Card de chamado: mostra se quem chamou é macho ou fêmea (o jogo informa o bicho que chamou) e se você já marcou esse animal.",
+   "Ficha do animal no PC: a linha das zonas quebra dentro do card (uma zona por linha).",
+   "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07g",
   "titulo": "Espreita no lugar de tocaia, mochila com sugestões e menos quedas do jogo",
   "itens": [

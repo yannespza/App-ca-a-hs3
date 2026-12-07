@@ -337,6 +337,29 @@ local function categoria(nome)
     end
 end
 
+-- 07/12: o bicho do último chamado (main.lua guarda o nome do ator no gancho do aviso de chamado): sexo e id
+local function sexoDoChamado()
+    local ch = _G.HS3_CHAMADO
+    if not ch or not ch.ator or os.clock() - ch.t > 4 then return "" end
+    local partes = {}
+    pcall(function()
+        local a = StaticFindObject(ch.ator:match("%s(.+)$") or ch.ator)
+        if not ok(a) then return end
+        pcall(function() partes[#partes + 1] = "CreatureId=" .. string.format("%d", a.EcoSimCreatureId) end)
+        local sexo = nil
+        pcall(function() sexo = a.CosmeticsComponent.ReplicatedCosmeticInfo.Sex end)
+        if sexo == nil then
+            for _, c in ipairs(FindAllOf("AnimalCosmeticsComponent") or {}) do
+                if sexo == nil then
+                    pcall(function() if c:GetOwner():GetFullName() == ch.ator then sexo = c.ReplicatedCosmeticInfo.Sex end end)
+                end
+            end
+        end
+        if type(sexo) == "number" then partes[#partes + 1] = "Sexo=" .. string.format("%d", sexo) end
+    end)
+    return table.concat(partes, ";")
+end
+
 local function sitVarrer(agora)
     -- FindFirstOf varre todos os objetos do jogo: 20 vezes por segundo pesaria. A área de avisos vive o jogo
     -- inteiro no HUD; procuramos de novo a cada 3 s (ou se ela deixar de valer, ao trocar de reserva).
@@ -372,6 +395,7 @@ local function sitVarrer(agora)
         local tipo, esp, dist, extra = nil, nil, "", ""
         if cat == "som" then
             tipo, esp, dist = textoDe(w, "CallTypeText"), textoDe(w, "ActualAnimalType"), textoDe(w, "ActualDistance")
+            extra = sexoDoChamado()
         elseif cat == "zona" then
             tipo, esp = textoDe(w, "TraceType"), textoDe(w, "AnimalType")
         else

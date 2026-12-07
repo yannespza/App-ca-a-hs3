@@ -406,6 +406,12 @@ class CardsJogo:
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
             s["tipo"] = som[0] if som else "som"
+            # 07/12 (usuário: "identificar o sexo do animal pelo chamado"): o mod lê o bicho que chamou
+            ex = dict(p.split("=", 1) for p in (extra or "").split(";") if "=" in p)
+            sexo_c = {"0": "macho", "1": "fêmea"}.get(ex.get("Sexo"))
+            if sexo_c:
+                m = (self.dados.get("marcados") or {}).get(ex.get("CreatureId") or "")
+                s["linhas"].append(("Animal", sexo_c + (" · você já marcou" if m else "")))
             if dist_txt:
                 s["linhas"].append(("Distância", dist_txt))
             # você está fazendo barulho? (correndo nos últimos segundos)

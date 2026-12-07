@@ -1354,7 +1354,7 @@ def t_viagem_em_etapas(c, mod, painel, **_):
     c.estado["pos"] = dict(P)
     ok, etapas = c.viajar(dest["x"], dest["y"])
     assert ok and etapas, "não foi em etapas"
-    assert enviados[-1] == f"teleport {dest['x'] - 120000 + 1000:.0f} {dest['y']:.0f} -22222", enviados  # 10 m antes da torre, com a altura dela
+    assert enviados[-1] == f"teleport {dest['x'] - 120000 + 2000:.0f} {dest['y']:.0f} -22222", enviados  # 20 m antes da torre (07/12), com a altura dela
     t0 = time.time()
     for k in range(12):
         alvo = c._ponte["alvo"] if c._ponte else None
@@ -1365,7 +1365,7 @@ def t_viagem_em_etapas(c, mod, painel, **_):
         c._etapa_viagem(t0 + k * 10 + 4)
     pulos = [l for l in enviados[1:]]
     assert pulos and all(len(l.split()) == 3 for l in pulos), f"etapas sem o mod medir o chão: {pulos}"
-    pts = [(dest["x"] - 119000, dest["y"])] + [tuple(float(v) for v in l.split()[1:]) for l in pulos]
+    pts = [(dest["x"] - 118000, dest["y"])] + [tuple(float(v) for v in l.split()[1:]) for l in pulos]
     assert all(math.hypot(b[0] - a[0], b[1] - a[1]) <= 50001 for a, b in zip(pts, pts[1:])), f"salto maior que 500 m: {pts}"
     assert pulos[-1] == f"teleport {dest['x']:.0f} {dest['y']:.0f}", f"não terminou no destino: {pulos}"
     c.estado["pos"] = {"x": dest["x"], "y": dest["y"], "z": 0}
@@ -1497,7 +1497,7 @@ def t_espreita_vento(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita: estrutura de caça contra o vento e ao alcance é sempre o ponto final")
+@regra("Espreita: estrutura de caça ao alcance é sempre o ponto final (com qualquer vento; contra o vento desempata)")
 def t_espreita_estrutura(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1511,6 +1511,10 @@ def t_espreita_estrutura(c, mod, painel, **_):
     cenario(c, mod, vento=270.0, zonas=zs, animais=bichos, pois=[est_boa, est_ruim])
     b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if dist({"x": b["zx"], "y": b["zy"]}, z0) < 5)
     assert b["estrutura"] and dist(b["final"], est_boa) < 1, f"não usou a estrutura contra o vento: {b['final']}"
+    # 07/12 (usuário: "o vento fica a cargo do caçador"): só uma estrutura, do lado ruim do vento: ela ainda é o ponto
+    cenario(c, mod, vento=270.0, zonas=zs, animais=bichos, pois=[est_ruim])
+    b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if dist({"x": b["zx"], "y": b["zy"]}, z0) < 5)
+    assert b["estrutura"] and dist(b["final"], est_ruim) < 1, f"estrutura com vento ruim não virou o ponto: {b['final']}"
     c.dados["missoes"] = []
 
 
@@ -1853,7 +1857,7 @@ def t_espreita_fim_so_alvo(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Teleporte da espreita: ~300 m do ponto; escolhe chão medido > estrutura perto > visão limpa; vento não entra")
+@regra("Teleporte da espreita: ~300 m do ponto, nunca mais perto da zona que o ponto; chão medido > longe da zona; etapas longe da zona")
 def t_espreita_teleporte_300(c, mod, painel, **_):
     import espreita
     import time as _t
@@ -1863,22 +1867,21 @@ def t_espreita_teleporte_300(c, mod, painel, **_):
     cands = espreita.candidatos_teleporte(c, e)
     assert cands, "sem candidatos"
     for p_ in cands:
-        if not p_.get("z"):
-            assert abs(painel._dist(p_, esp) - 300) < 1, f"candidato fora dos 300 m: {painel._dist(p_, esp)}"
-        assert painel._dist(p_, Z_BEBER) >= 200, "candidato perto demais da zona"
+        assert abs(painel._dist(p_, esp) - 300) < 1, f"candidato fora dos 300 m: {painel._dist(p_, esp)}"
+        assert painel._dist(p_, Z_BEBER) >= painel._dist(esp, Z_BEBER) + 49, "candidato mais perto da zona que o ponto"
+        assert not p_.get("estrutura"), "estrutura não conta na chegada (07/12)"
     n = espreita.nota_chegada
-    assert n({}, True, 0.1) > n({"estrutura": True}, False, 1.0), "chão medido tem que vir antes da estrutura"
-    assert n({"estrutura": True}, True, 0.1) > n({}, True, 1.0), "estrutura tem que vir antes da visão"
-    assert n({}, True, 0.9) > n({}, True, 0.2), "visão melhor tem que ganhar"
+    assert n({"dist_zona": 300}, True) > n({"dist_zona": 600}, False), "chão medido tem que vir antes"
+    assert n({"dist_zona": 600}, True) > n({"dist_zona": 300}, True), "mais longe da zona tem que ganhar"
+    # etapas: nenhuma para a menos de 400 m da zona
+    q = espreita.ponto_seguro_viagem(Z_BEBER, (Z_BEBER["x"] - 80000, Z_BEBER["y"]), (Z_BEBER["x"] - 5000, Z_BEBER["y"] + 1000))
+    assert painel._dist({"x": q[0], "y": q[1]}, Z_BEBER) >= 399, f"etapa perto da zona: {q}"
     # escolha no jogo: só o candidato 2 tem chão; o 0 tem visão melhor mas sem chão
     nv = c.nivel()
     k = lambda a, b: (nv, round(a["x"] / 500), round(a["y"] / 500), round(b["x"] / 500), round(b["y"] / 500))
     c._visadas = {}
     for i, p_ in enumerate(cands):
-        c._visadas[k(p_, e["zona"])] = {"pe": 1.0 if i == 0 else 0.3}
         c._visadas[k(p_, p_)] = {"pe": 1.0} if i == 2 else -1
-        p_.pop("estrutura", None)
-        p_.pop("z", None)
     pos = c.estado["pos"]
     pt = {"cands": cands, "zona": e["zona"], "centro": (esp["x"], esp["y"]), "escolhido": False, "medindo": None,
           "chegou": _t.time() - 10, "alvo": (pos["x"], pos["y"]), "em": None, "enviado": 0, "ini": _t.time(), "tent": 0, "passo": 50000}

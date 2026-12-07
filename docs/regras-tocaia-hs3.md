@@ -33,6 +33,12 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
   confere se há chão), espera até 15 s e escolhe, nesta ordem: **chão medido** (nunca no céu), **estrutura perto**
   (≤ 60 m), **visão limpa até a zona**. O vento NÃO entra na escolha; ao chegar, a voz diz se ele está contra o vento
   (o cheiro não vai para a zona) ou a favor (vai). Teste: "Teleporte da espreita: ~300 m do ponto...".
+- **07/12 08h (usuário, corrige o de cima):** estrutura de caça vale no PONTO DA ESPREITA (ao alcance do tiro, com
+  qualquer vento; o vento só desempata). A chegada do teleporte é qualquer lugar a ~300 m do ponto, nunca mais perto
+  da zona do que o ponto (+50 m), sem preferir estrutura: chão medido e depois o mais longe da zona. As etapas vão para
+  ~350 m atrás do ponto e nenhuma para a menos de 400 m da zona. Bando fora do horário da espécie e da zona (de
+  passagem) não vira oferta. Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
+  procura chão livre (nada a menos de 3 m acima).
 - **Mochila:** não monta nem volta sozinha. "Montar mochila" (missão, espreita, Mochila, Diário) abre a Mochila
   automática: sugestões (as suas e as de comprar) com Confirmar, Descartar e o espaço (1–2 armas, 3–8 itens). Arma e
   calibre mais fortes; nunca troca binóculo por telêmetro nem o contrário; só o que afeta a espécie

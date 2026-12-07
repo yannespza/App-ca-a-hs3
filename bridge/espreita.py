@@ -381,18 +381,19 @@ def pontos(c, z, tag, vp, terr=None, zonas=None, estruturas=None):
     def cheiro(p, d):
         return painel._cheiro_chega(p, z, vp, alcance=max(350, d + 60))
 
-    # ponto final: estrutura de caça perto da zona, do lado de onde o vento vai (até 70° de desvio), ao alcance
+    # ponto final: estrutura de caça perto da zona, ao alcance do tiro.
+    # 07/12 (usuário: "essa área é que deve priorizar estruturas de caça para eu me posicionar nela para abater";
+    # "direção do vento fica a cargo do caçador"): qualquer estrutura ao alcance vale, com qualquer vento; o vento só
+    # desempata. Antes só valia a do lado para onde o vento ia (até 70°) e quase sempre caía no chão em lugar ruim.
     final, est = None, None
     melhor = None
     for e in estruturas:
         d = painel._dist(e, z)
-        if not (tiro * 0.35 <= d <= tiro * 1.5 + 20):
+        if not (tiro * 0.3 <= d <= tiro * 1.6 + 20) or _outras_zonas_perto(zonas, e, z, 60):
             continue
         rumo = math.degrees(math.atan2(e["y"] - z["y"], e["x"] - z["x"]))
         desvio = abs((rumo - vp + 540) % 360 - 180)
-        if desvio > 70 or cheiro(e, d) or _outras_zonas_perto(zonas, e, z, 60):
-            continue
-        nota = desvio / 15 + abs(d - tiro) / max(tiro, 1) * 3
+        nota = abs(d - tiro) / max(tiro, 1) * 3 + desvio / 90 + (0.5 if cheiro(e, d) else 0)
         if melhor is None or nota < melhor:
             melhor, est = nota, e
     if est:
@@ -563,8 +564,11 @@ def opcoes(c):
                 if hh_.get("saiu_h") is not None:
                     fecha, aprendeu = hh_["saiu_h"], True
                 resta = ((fecha - h) % 24) if fecha is not None else None
-                if resta is not None and resta < FICA_MIN_H:
-                    continue                      # o bando está para sair da zona: chegaria e não teria ninguém
+                sabe_horario = bool(_intervalos_comer(c, tag, janela)) or bool(painel.horas_da_zona(z))
+                if (resta is None and sabe_horario) or (resta is not None and resta < FICA_MIN_H):
+                    # o bando está para sair da zona: chegaria e não teria ninguém. 07/12 (dois carneiros que saíram
+                    # antes de o usuário chegar): fora do horário da espécie e da zona (resta desconhecido) = de passagem
+                    continue
                 if k not in por_bando or n > por_bando[k]["n"]:
                     por_bando[k] = {"z": z, "n": n, "ids": ids, "chegando": chegando, "aberta": True, "fecha": fecha,
                                     "aprendeu": aprendeu, "abre_em": 0.0, "resta": resta, "dist": painel._dist(pos, z)}
@@ -739,14 +743,14 @@ def ponto_teleporte(c, e):
 # ------------------------------------------------------------------ 07/12: teleporte direto para a espreita
 TELE_M = 300           # o teleporte deixa você a ~300 m do ponto da espreita
 TELE_N = 12            # pontos medidos em volta
+ZONA_LONGE_M = 400     # nenhuma etapa da viagem para a menos disto da zona
 
 
 def candidatos_teleporte(c, e):
-    """07/12 (usuário): onde o teleporte da espreita pode deixar você. 12 pontos a ~300 m do ponto da espreita (fora
-    da água e a 200 m ou mais da zona, para não espantar) mais as estruturas de caça a 200–400 m dele (10 m antes da
-    estrutura, com a altura do mapa). Pontos a até 60 m de uma estrutura contam como "perto de estrutura".
-    A escolha é feita no jogo (companion._escolher_chegada_espreita), nesta ordem: chão medido, estrutura perto,
-    visão limpa até a zona. O vento NÃO entra: ao chegar o app só diz se você está contra ou a favor dele."""
+    """07/12 (usuário: "devo chegar em qualquer lugar a 300 m da área da espreita"): 12 pontos a ~300 m do ponto da
+    espreita, fora da água e nunca mais perto da zona do que o próprio ponto (+50 m), para você andar até o ponto sem
+    passar pelos bichos. Estrutura não conta aqui (ela vale no ponto da espreita). A escolha é feita no jogo
+    (companion._escolher_chegada_espreita): chão medido primeiro, depois o mais longe da zona."""
     esp, z = e.get("espera"), e.get("zona")
     if not isinstance(esp, dict) or not isinstance(z, dict):
         return []
@@ -754,30 +758,37 @@ def candidatos_teleporte(c, e):
         terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
     except Exception:
         terr = None
-    estr = [s for s in _estruturas(c) if isinstance(s.get("x"), (int, float))]
+    minimo = painel._dist(esp, z) + 50
     out = []
     for k in range(TELE_N):
         ang = 2 * math.pi * k / TELE_N
         p = {"x": esp["x"] + math.cos(ang) * TELE_M * 100, "y": esp["y"] + math.sin(ang) * TELE_M * 100}
-        if painel._na_agua(terr, p) or painel._dist(p, z) < 200:
+        if painel._na_agua(terr, p) or painel._dist(p, z) < minimo:
             continue
-        p["estrutura"] = any(painel._dist(p, s) <= 60 for s in estr)
+        p["dist_zona"] = round(painel._dist(p, z))
         out.append(p)
-    for s in estr:
-        if not isinstance(s.get("z"), (int, float)) or not s["z"]:
-            continue
-        d = painel._dist(s, esp)
-        if not (200 <= d <= 400) or painel._dist(s, z) < 200:
-            continue
-        k = 10.0 / d                     # 10 m antes da estrutura, do lado do ponto (no centro dela o jogo prende)
-        out.append({"x": s["x"] + (esp["x"] - s["x"]) * k, "y": s["y"] + (esp["y"] - s["y"]) * k, "z": float(s["z"]),
-                    "estrutura": True, "nome": s.get("nome")})
     return out
 
 
-def nota_chegada(cand, chao, visao):
-    """Ordem de escolha do ponto de chegada: chão medido > estrutura perto > visão limpa até a zona."""
-    return (1 if chao else 0, 1 if cand.get("estrutura") else 0, round(visao or 0.0, 2))
+def nota_chegada(cand, chao, visao=None):
+    """Ordem de escolha do ponto de chegada: chão medido > mais longe da zona."""
+    return (1 if chao else 0, round((cand.get("dist_zona") or 0) / 25))
+
+
+def ponto_seguro_viagem(zona, a, b, raio_m=ZONA_LONGE_M):
+    """07/12: a próxima etapa da viagem (de a para b) não pode parar a menos de raio_m da zona (as etapas em linha
+    reta caíam em cima do bando e espantavam). Se cair, empurra o ponto para fora do círculo."""
+    if not isinstance(zona, dict):
+        return b
+    p = {"x": b[0], "y": b[1]}
+    d = painel._dist(p, zona)
+    if d >= raio_m:
+        return b
+    dx, dy = b[0] - zona["x"], b[1] - zona["y"]
+    if math.hypot(dx, dy) < 1:
+        dx, dy = a[0] - zona["x"], a[1] - zona["y"]
+    n = math.hypot(dx, dy) or 1.0
+    return (zona["x"] + dx / n * raio_m * 100, zona["y"] + dy / n * raio_m * 100)
 
 
 def aviso_vento_chegada(c, pos, zona):

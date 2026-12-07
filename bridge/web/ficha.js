@@ -69,7 +69,7 @@ function zonasBandoHtml(z) {
   if (!z || !z.length) return "";
   const N = { Eating: "comer", Drinking: "beber", Sleeping: "dormir", Roaming: "circular" };
   return `<div class="ficha-lin"><span>Zonas do bando</span><b></b></div><div class="ficha-peso-ant">${z.slice(0, 4).map(x =>
-    `${N[x.tipo] || "?"} ${metros(x.dist)}${x.horas && x.horas.length ? ` (${esc(x.horas[0])})` : ""}`).join(" · ")}</div>`;
+    `${N[x.tipo] || "?"} ${metros(x.dist)}${x.horas && x.horas.length ? ` (${esc(x.horas[0])})` : ""}`).join("<br>")}</div>`;   // 07/12: uma zona por linha
 }
 
 // 06/12 (usuário, sugestão 4): agenda do dia da espécie (horário do jogo), igual à ficha do jogo

@@ -211,6 +211,21 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Trilhas finas claras no meio do marrom (ex.: Colorado, entre lagos) não são detectadas pela cor; só estradas do grafo e trilhas cor de laranja.
 - Contra o vento: passo com o vento nas costas custa até 2,5×. Desvia de animais vivos a menos de 150 m, de outros bandos e da zona alvo.
 
+## Chão no teleporte e sexo pelo chamado (07/12, testado no jogo)
+
+- **Chão de verdade** (sonda_chao1/2): `KSL:LineTraceSingle` de cima para baixo para na 1ª coisa: copa
+  (`FoliageInstancedStaticMeshComponent` / `InstancedStaticMeshComponent`, ~18 m acima do chão), estrutura
+  (`StaticMeshComponent` do `BP_HuntingBlind_*`) ou o terreno (`LandscapeHeightfieldCollisionComponent`). O nome vem
+  de `hit.Component` (ponteiro fraco: `:get()` antes de `GetFullName`). O mod agora desce de 1 em 1 m até o terreno e
+  só aceita ponto sem nada a menos de 3 m acima (senão procura em volta a 4–16 m). Testado: ponto sob árvores achou o
+  chão (−33253 em vez da copa −31377) e o teleporte deixou o jogador no chão; ponto da estrutura da espreita foi para
+  4 m fora dela.
+- **Sexo pelo chamado** (sonda_chamado_sexo1, sonda_sexo2): o aviso `W_AnimalVocalizationNotification_C`
+  (/HS3Animals/UI/HUD/…) recebe em `ApplyPayload` o struct `HS3AnimalVocalizationMessage {MessageDisplayTime, CallType,
+  AnimalType, PlayerPawn, VocalizationActor}`. O widget só tem os textos (sem sexo). O ator do bicho tem
+  `EcoSimCreatureId` e `CosmeticsComponent.ReplicatedCosmeticInfo.Sex` (0 macho, 1 fêmea). Gancho só guarda o nome
+  do ator; o card procura depois.
+
 ## ⚠️ O que fecha o jogo (não repetir)
 
 - Passar um PaperSprite direto para Canvas:K2_DrawTexture.

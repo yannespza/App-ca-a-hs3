@@ -1105,3 +1105,7 @@ body.apk .so-apk { display: inline-flex !important; }
   border-bottom: 1px solid rgba(120, 90, 50, .25); }
 .dp-cal-arma .mo-foto { width: 52px; height: 40px; }
 .dp-cal-arma .dp-esp button.sel { outline: 2px solid #6d8a3a; }
+
+/* 07/12 (usuário: "a linha das zonas sai para fora do card"): o balão do Leaflet não quebra linha (nowrap) no PC */
+.leaflet-tooltip.cartao-animal .ficha { white-space: normal; }
+.ficha .ficha-peso-ant { overflow-wrap: anywhere; }

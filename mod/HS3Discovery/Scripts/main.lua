@@ -1149,18 +1149,51 @@ local function comprar(nomeItem, ref)
 end
 
 -- altura do chão num ponto (traço vertical; testado 27/11: bate com a altura que o jogo dá ao pino)
+-- 07/12 (usuário: "ao teleportar fico no céu e sempre desmaio"; foto embaixo de uma torre): o traço de cima para baixo
+-- parava na 1ª coisa tocada (copa de árvore, teto de torre, pedra) e o jogador nascia lá em cima. Sonda chão 1 (07/12,
+-- no jogo): o terreno é LandscapeHeightfieldCollisionComponent; árvore = Foliage/InstancedStaticMesh; estrutura =
+-- StaticMeshComponent do BP_HuntingBlind. Agora: desce de 1 em 1 m depois de cada toque que não é o terreno, até
+-- tocar o terreno. Ponto com qualquer coisa a menos de 3 m acima do chão (dentro de estrutura, tronco, pedra) não
+-- serve: procura em volta (4, 8, 12 e 16 m) um chão livre.
+local function chaoTerreno(KSL, pawn, x, y)
+    local cor = { R = 0, G = 0, B = 0, A = 0 }
+    local z0, acima = 200000, nil
+    for _ = 1, 120 do
+        local hit = {}
+        local ok = KSL:LineTraceSingle(pawn, { X = x, Y = y, Z = z0 }, { X = x, Y = y, Z = -200000 }, 0, false, {}, 0, hit, true,
+            cor, cor, 0)
+        if not ok or not hit.Location then return nil end
+        local nome = ""
+        pcall(function()
+            local comp = hit.Component
+            pcall(function() if comp.get then comp = comp:get() end end)       -- ponteiro fraco: :get()
+            nome = comp:GetFullName()
+        end)
+        if nome:find("Landscape", 1, true) then return hit.Location.Z, acima end
+        acima = hit.Location.Z
+        z0 = hit.Location.Z - 100
+    end
+    return nil
+end
+
 local function alturaChao(x, y)
-    local z
+    local rx, ry, rz
     pcall(function()
         local pc = FindFirstOf("HS3PlayerController")
         local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
-        local hit = {}
-        local ok = KSL:LineTraceSingle(pc.Pawn, { X = x, Y = y, Z = 200000 }, { X = x, Y = y, Z = -200000 }, 0, false, {}, 0, hit, true,
-            { R = 0, G = 0, B = 0, A = 0 }, { R = 0, G = 0, B = 0, A = 0 }, 0)
-        if ok and hit.Location then z = hit.Location.Z end
+        local pawn = pc.Pawn
+        for _, raio in ipairs({ 0, 400, 800, 1200, 1600 }) do
+            for k = 0, (raio == 0 and 0 or 7) do
+                local a = k * math.pi / 4
+                local px, py = x + math.cos(a) * raio, y + math.sin(a) * raio
+                local z, acima = chaoTerreno(KSL, pawn, px, py)
+                if z and (not acima or acima - z > 300) then rx, ry, rz = px, py, z; return end
+            end
+        end
     end)
-    return z
+    return rz, rx, ry
 end
+_G.HS3_ALTURA_CHAO = alturaChao
 
 -- ===== comandos do cão (02/12) ==============================================================================
 -- Nas estruturas de caça o jogo desliga a roda de comandos do cão: as zonas DA_OpenHuntingStructureZoneActionSet e
@@ -1277,10 +1310,13 @@ end
 
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
-    -- sem altura (barracas, pontos com afastamento): usa a do chão para não cair do céu
-    if not z then
-        z = alturaChao(x, y)
-        if not z then log("viagem cancelada: sem altura do chão no destino"); return end
+    -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura). Com altura dada pelo app e o
+    -- terreno ainda não carregado ali, usa a do app.
+    local zc, xc, yc = alturaChao(x, y)
+    if zc then
+        x, y, z = xc, yc, zc
+    elseif not z then
+        log("viagem cancelada: sem chão livre no destino"); return
     end
     local nav = FindFirstOf("NavigationPlayerStateComponent")
     nav:Server_SafeFastTravel({ { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = z + 60 }, Scale3D = { X = 1, Y = 1, Z = 1 } } })
@@ -1771,6 +1807,32 @@ local function lerComandos()
 end
 
 loopJogo(3000, tryHookSpotted)
+-- 07/12 (usuário: "dá para identificar o sexo do animal pelo chamado?"): sonda chamado-sexo 1 mostrou que o aviso de
+-- chamado do jogo recebe o payload HS3AnimalVocalizationMessage com VocalizationActor (o bicho que chamou). O gancho
+-- só guarda o NOME do ator e a hora; card.lua procura o ator depois, fora do gancho, e lê o sexo (sonda sexo 2:
+-- CosmeticsComponent.ReplicatedCosmeticInfo.Sex, 0 macho / 1 fêmea) e o EcoSimCreatureId.
+local chamadoHooked = false
+local function tryHookChamado()
+    if chamadoHooked then return true end
+    local caminho = "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload"
+    local fn = nil
+    pcall(function() fn = StaticFindObject(caminho) end)
+    if not valid(fn) then return false end
+    local ok, err = pcall(function()
+        RegisterHook(caminho, function(_, payload)
+            pcall(function()
+                local a = payload:get().VocalizationActor
+                local nome = nil
+                pcall(function() nome = a:GetFullName() end)
+                _G.HS3_CHAMADO = { ator = nome, t = os.clock() }
+            end)
+        end)
+    end)
+    chamadoHooked = ok
+    log(ok and "Hook do chamado ativo" or ("Falha no hook do chamado: " .. tostring(err)))
+    return ok
+end
+loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end)
 loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
 loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
 loopJogo(100, function()             -- 02/12: relevo para a tocaia, em pedaços (só quando o app pediu)

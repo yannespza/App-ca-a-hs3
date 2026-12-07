@@ -3736,7 +3736,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
         return melhor
 
-    def viajar(self, x, y, z=None):
+    def viajar(self, x, y, z=None, evitar=None):
         """Teleporte até (x, y). Devolve (ok, em_etapas).
         Com altura conhecida: direto. 07/12 (usuário: "Não tá funcionando teleporte pra essa espreita"): o ponto de
         chegada da espreita fica no meio do mato, sem altura conhecida, e longe o terreno ainda não carregou: o mod
@@ -3756,11 +3756,13 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self.vigiar_queda(x, y, None, sempre=True)
             return bool(self.enviar_comando([f"teleport {x:.0f} {y:.0f}"])), False     # perto: o mod mede o chão
         anc = self.ancora_viagem(x, y)
+        if anc and isinstance(evitar, dict) and math.hypot(anc[1]["x"] - evitar["x"], anc[1]["y"] - evitar["y"]) < espreita.ZONA_LONGE_M * 100:
+            anc = None                      # 07/12: ponto do mapa perto da zona da espreita espanta o bando
         agora = time.time()
         if anc and (base is None or anc[0] < base):
             d, a = anc
             n = d or 1.0
-            k = min(1000.0, d) / n          # 10 m antes do ponto, do lado do destino (no centro da estrutura o jogo prende)
+            k = min(2000.0, d) / n          # 20 m antes do ponto, do lado do destino (07/12: nunca no centro de estrutura)
             ax, ay = a["x"] + (x - a["x"]) * k, a["y"] + (y - a["y"]) * k
             self.vigiar_queda(ax, ay, a["z"])
             if not self.enviar_comando([f"teleport {ax:.0f} {ay:.0f} {a['z']:.0f}"]):
@@ -3780,26 +3782,32 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         no jogo os pontos candidatos (espreita.candidatos_teleporte: chão e linhas de visada até a zona) e só então dá
         o último salto para o melhor. Nunca usa a grade de alturas: sem z, quem mede o chão no destino é o mod."""
         cands = espreita.candidatos_teleporte(self, e)
-        esp = e["espera"]
+        esp, zona = e["espera"], e["zona"]
+        # 07/12: as etapas vão para um ponto ~350 m ATRÁS do ponto da espreita (do lado oposto à zona) e nenhuma para a
+        # menos de 400 m da zona (antes iam em linha reta e podiam cair em cima do bando)
+        dx, dy = esp["x"] - zona["x"], esp["y"] - zona["y"]
+        n = math.hypot(dx, dy) or 1.0
+        sx, sy = esp["x"] + dx / n * 35000, esp["y"] + dy / n * 35000
         if not cands:
-            return self.viajar(esp["x"], esp["y"])
+            return self.viajar(sx, sy, evitar=zona)
         agora = time.time()
         p = (self.estado or {}).get("pos") or {}
-        extra = {"cands": cands, "centro": (esp["x"], esp["y"]), "zona": dict(e["zona"]), "escolhido": False, "medindo": None}
+        extra = {"cands": cands, "centro": (esp["x"], esp["y"]), "zona": dict(zona), "escolhido": False, "medindo": None,
+                 "evitar": dict(zona)}
         self.pausa_pos_ate = agora + 45
         perto = p.get("x") is not None and math.hypot(p["x"] - esp["x"], p["y"] - esp["y"]) <= 52000
         if perto:
-            self._ponte = dict(x=esp["x"], y=esp["y"], alvo=(p["x"], p["y"]), z_alvo=None, em=(p["x"], p["y"]),
+            self._ponte = dict(x=sx, y=sy, alvo=(p["x"], p["y"]), z_alvo=None, em=(p["x"], p["y"]),
                                chegou=agora - 10, enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
-            self.aviso_teleporte = "Medindo no jogo os pontos de chegada (chão e visão até a zona)…"
+            self.aviso_teleporte = "Medindo no jogo os pontos de chegada…"
             return True, True
-        ok, etapas = self.viajar(esp["x"], esp["y"])
+        ok, etapas = self.viajar(sx, sy, evitar=zona)
         if not ok:
             return False, False
         if self._ponte:
             self._ponte.update(extra)
-        else:                               # foi direto (altura conhecida perto do ponto): mede ao chegar
-            self._ponte = dict(x=esp["x"], y=esp["y"], alvo=(esp["x"], esp["y"]), z_alvo=None, em=None, chegou=None,
+        else:                               # foi direto (altura conhecida perto): mede ao chegar
+            self._ponte = dict(x=sx, y=sy, alvo=(sx, sy), z_alvo=None, em=None, chegou=None,
                                enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
         self.aviso_teleporte = "Indo em etapas até perto da espreita (o terreno carrega no caminho)…"
         return True, True
@@ -3814,7 +3822,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         mesmo (essa só confere se há chão ali), espera até 15 s e escolhe: chão > estrutura > visão. Depois o laço de
         etapas leva você até o escolhido."""
         cands, zona = pt["cands"], pt["zona"]
-        pares = [(c_, zona) for c_ in cands] + [(c_, c_) for c_ in cands]
+        pares = [(c_, c_) for c_ in cands]          # visada do ponto até ele mesmo: só confere se há chão ali
         falta = [pr for pr in pares if self._visada_crua(*pr) is None]
         if pt.get("medindo") is None:
             pt["medindo"] = agora
@@ -3838,7 +3846,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self.pausa_pos_ate = agora + 45
         else:                               # o laço de etapas segue até ele (o mod mede o chão no destino)
             pt.update(alvo=(p["x"], p["y"]), em=(p["x"], p["y"]), chegou=agora - 10, enviado=agora)
-        self.aviso_teleporte = "Ponto de chegada escolhido" + (" (perto de estrutura)" if melhor.get("estrutura") else "") + "…"
+        self.aviso_teleporte = f"Ponto de chegada escolhido, a {melhor.get('dist_zona') or '?'} m da zona…"
 
     def avisar_chegada_espreita(self, agora):
         """07/12 (usuário): ao chegar pelo teleporte da espreita, diz se você está contra ou a favor do vento."""
@@ -3895,6 +3903,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             resta = math.hypot(dest[0] - em[0], dest[1] - em[1]) or 1.0
             passo = min(resta, pt["passo"])
             nx, ny = em[0] + (dest[0] - em[0]) / resta * passo, em[1] + (dest[1] - em[1]) / resta * passo
+            if pt.get("evitar") and not pt.get("escolhido"):      # o ponto escolhido já respeita a zona
+                nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
             pt.update(em=em, alvo=(nx, ny), z_alvo=None, chegou=None, enviado=agora)
             self.pausa_pos_ate = agora + 45
             if math.hypot(nx - dest[0], ny - dest[1]) < 100:
@@ -3918,6 +3928,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             resta = math.hypot(dest[0] - em[0], dest[1] - em[1]) or 1.0
             passo = min(resta, pt["passo"])
             nx, ny = em[0] + (dest[0] - em[0]) / resta * passo, em[1] + (dest[1] - em[1]) / resta * passo
+            if pt.get("evitar") and not pt.get("escolhido"):      # o ponto escolhido já respeita a zona
+                nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
             pt["alvo"] = (nx, ny)
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
         pt["enviado"] = agora
@@ -3997,11 +4009,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {"ok": False, "erro": "Ponto inválido."}
         if not z:
             z = self.altura_conhecida(x, y)
-        # chega a 10 m do ponto, do lado de onde você vem (no centro da estrutura o jogo prende o caçador)
+        # 07/12 (usuário: "nunca me teleportar pro centro das estruturas, barracas, torres"): chega a 20 m do ponto, do
+        # lado de onde você vem; o mod ainda procura em volta um chão livre (nada a menos de 3 m acima)
         p = (self.estado or {}).get("pos") or {}
         dx, dy = (p.get("x", x + 1) - x), (p.get("y", y) - y)
         n = math.hypot(dx, dy) or 1.0
-        x, y = x + dx / n * 1000, y + dy / n * 1000
+        x, y = x + dx / n * 2000, y + dy / n * 2000
         # com a altura do ponto (o traço do chão falha quando o destino está longe e o terreno ainda não carregou);
         # sem ela, em etapas (07/12)
         ok, etapas = self.viajar(x, y, z or None)
