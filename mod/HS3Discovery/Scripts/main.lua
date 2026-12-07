@@ -1353,7 +1353,7 @@ end
 -- Teste no jogo (dev\sonda_cao_traz.lua, 11h12): com o bicho na boca, a ordem "ir até" faz o cão LARGAR o bicho na
 -- hora, onde ele está, e ir ficar no ponto. Então: "Traz" dado com você numa estrutura (atributo do jogo ou uma
 -- estrutura de caça a até 4 m: o esconderijo pequeno não liga o atributo) arma um vigia de 0,25 s; quando o cão volta
--- com o bicho e chega a 6,5 m de você, manda ele ir até onde está: ele larga ali (~5 m da estrutura) e fica.
+-- com o bicho e chega a 5,5 m de você, manda ele ir até onde está: ele larga ali (~5 m da estrutura) e fica.
 local trazerVigia = nil
 local function naEstrutura(pawn)
     local dentro = false
@@ -1397,11 +1397,11 @@ local function armarTrazerEstrutura()
         if not carrega then return end
         pegou = true
         local c, p = cao:K2_GetActorLocation(), eu:K2_GetActorLocation()
-        if (c.X - p.X) ^ 2 + (c.Y - p.Y) ^ 2 > 650 * 650 then return end
+        if (c.X - p.X) ^ 2 + (c.Y - p.Y) ^ 2 > 550 * 550 then return end     -- 5,5 m (usuário 11h14: "mais perto de mim")
         local okG = pcall(function()
             FindFirstOf("HS3PlayerStateComponent_Companion"):Server_RequestCompanionsGoTo({ X = c.X, Y = c.Y, Z = c.Z })
         end)
-        log("trazer na estrutura: cão largou o bicho a ~6 m de você (" .. tostring(okG) .. ")")
+        log("trazer na estrutura: cão largou o bicho a ~5 m de você (" .. tostring(okG) .. ")")
         emit("cao_comando", { comando = "LargarFora", ok = okG and true or false })
         pararTrazerVigia()
     end)
