@@ -2208,7 +2208,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                   for a in (self.dados.get("abates") or [])
                   if nv and a.get("reserva") == nv and isinstance(a.get("pos"), dict) and a["pos"].get("x") is not None
                   and a.get("especie") and recente(a, "dia_jogo")][-500:]
-            return {"avistamentos": av, "abates": ab, "dia": dia}
+            # 07/12 17h46 (usuário): filtro "só espécies das missões ativas" na camada Manejo
+            try:
+                missoes = sorted(espreita.especies_missoes(self))
+            except Exception as e_:
+                print("manejo: espécies das missões:", e_)
+                missoes = []
+            return {"avistamentos": av, "abates": ab, "dia": dia, "missoes": missoes}
 
     # ------------------------------------------------------------ censo do save (todos os animais da reserva)
     def pop_aqui(self, nivel=None):

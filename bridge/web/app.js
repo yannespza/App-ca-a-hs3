@@ -44,20 +44,31 @@ async function zonasDoApp() {
   } catch { return null; }
   return zonasCache;
 }
+// filtro de espécie da camada Manejo: uma espécie, todas, ou (07/12 17h46, pedido do usuário) só as das missões ativas
+const MJ_MISSOES = "__missoes";
+let manejoMissoes = [];
+function filtroManejo() {
+  const v = mapa.hasLayer(grupoManejo) && $("mj-filtro") ? $("mj-filtro").value : "";
+  if (v === MJ_MISSOES) {
+    const s = new Set(manejoMissoes);
+    return { chave: v + [...s].join(","), ok: t => s.has(t), unica: s.size === 1 ? [...s][0] : "", missoes: true };
+  }
+  return { chave: v, ok: t => !v || t === v, unica: v, missoes: false };
+}
 async function carregarZonas() {
   const zc = await zonasDoApp();
   if (!zc) return;
   const texto = zc.v, lista = zc.lista;
-  const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
+  const fm = filtroManejo();
   // zona "ativa agora": os animais foram vistos nela até 1 h antes ou depois da hora atual do jogo (fica maior)
   const hJogo = (ultimoEstado || {}).hora, hh = typeof hJogo === "number" ? Math.floor(hJogo) : null;
   const ativa = z => hh !== null && (z.horas || []).some(x => Math.min(Math.abs(x - hh), 24 - Math.abs(x - hh)) <= 1);
-  if (texto + fEsp + hh === zonasTexto) return;
-  zonasTexto = texto + fEsp + hh;
+  if (texto + fm.chave + hh === zonasTexto) return;
+  zonasTexto = texto + fm.chave + hh;
   grupoZonas.clearLayers();
   for (const z of lista) {
     // 04/12: zona de bando que o app já aprendeu aparece mesmo sem ter sido descoberta no jogo (borda tracejada)
-    if (!(z.descoberta || z.aprendida) || (fEsp && z.especie !== fEsp)) continue;
+    if (!(z.descoberta || z.aprendida) || !fm.ok(z.especie)) continue;
     const [nome, cls] = TIPO_ZONA[z.tipo] || [z.tipo, "comer"];
     const at = ativa(z), tam = at ? 40 : 22, soApp = !z.descoberta;
     L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""} ${soApp ? "so-app" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
@@ -77,8 +88,8 @@ async function carregarOcupadas() {
   if (!ligado || !mapa.hasLayer(grupoZonas)) { if (ocupadasAssin) { grupoOcupadas.clearLayers(); ocupadasAssin = ""; } return; }
   let r;
   try { r = await (await fetch("/api/zonas_ocupadas")).json(); } catch { return; }
-  const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
-  const lista = (r.zonas || []).filter(z => !fEsp || z.especie === fEsp);
+  const fm = filtroManejo();
+  const lista = (r.zonas || []).filter(z => fm.ok(z.especie));
   const assin = JSON.stringify(lista);
   if (assin === ocupadasAssin) return;
   ocupadasAssin = assin;
@@ -105,9 +116,9 @@ function desenharSaude(l) {
   const ligado = mapa.hasLayer(grupoManejo);
   if (!ligado) { if (mapa.hasLayer(grupoSaude)) mapa.removeLayer(grupoSaude); saudeAssin = ""; return; }
   if (!mapa.hasLayer(grupoSaude)) grupoSaude.addTo(mapa);
-  const fEsp = $("mj-filtro") ? $("mj-filtro").value : "";
-  const lista = (l || []).filter(b => !fEsp || b.especie === fEsp);
-  const a = JSON.stringify(lista) + fEsp; if (a === saudeAssin) return; saudeAssin = a;
+  const fm = filtroManejo();
+  const lista = (l || []).filter(b => fm.ok(b.especie));
+  const a = JSON.stringify(lista) + fm.chave; if (a === saudeAssin) return; saudeAssin = a;
   grupoSaude.clearLayers();
   const COR = { verde: "#4f8a34", amarelo: "#d6a531", vermelho: "#b4442a" };
   for (const b of lista) {
@@ -141,10 +152,13 @@ async function carregarManejoMapa() {
   const esp = new Map();
   manejoZonas.forEach(z => z.especie && esp.set(z.especie, z.especie_nome || z.especie));
   (manejoPontos.avistamentos || []).forEach(a => esp.set(a.especie, a.nome));
-  const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
+  manejoMissoes = manejoPontos.missoes || [];
+  const nMis = manejoMissoes.length;
+  const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>`
+    + `<option value="${MJ_MISSOES}" ${atual === MJ_MISSOES ? "selected" : ""}>★ Só as das missões ativas${nMis ? ` (${nMis})` : " (nenhuma agora)"}</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([t, n]) => `<option value="${esc(t)}" ${t === atual ? "selected" : ""}>${esc(n)}</option>`).join("");
   if (sel.innerHTML !== ops) sel.innerHTML = ops;
-  const chave = zc.v + pt + sel.value;
+  const chave = zc.v + pt + sel.value;     // pt já traz a lista das espécies das missões
   if (chave === manejoTexto) return;
   manejoTexto = chave;
   desenharManejo();
@@ -152,8 +166,9 @@ async function carregarManejoMapa() {
 function desenharManejo() {
   grupoManejo.clearLayers();
   carregarZonas();          // com espécie escolhida, as zonas do mapa mostram só ela
-  const filtro = $("mj-filtro").value;
-  const ok = t => !filtro || t === filtro;
+  const fm = filtroManejo();
+  const filtro = fm.unica, ok = fm.ok;
+  const trilhas = !!filtro || fm.missoes;       // com as missões: poucas espécies, as trilhas não viram rabisco
   // territórios e corredores: as zonas descobertas de cada bando
   const bandos = {};
   for (const z of manejoZonas) if (z.descoberta && z.bando != null && ok(z.especie)) (bandos[z.especie + "|" + z.bando] ||= []).push(z);
@@ -163,7 +178,7 @@ function desenharManejo() {
     if (pts.length >= 3) L.polygon(hull(pts), { color: cor, weight: 1, fillColor: cor, fillOpacity: 0.08, interactive: false })
       .addTo(grupoManejo);
     // trilha só com uma espécie escolhida: com todas, as linhas de vários bandos se cruzam e viram rabisco
-    if (!filtro || lista.length < 2) continue;
+    if (!trilhas || lista.length < 2) continue;
     const horaMedia = z => (z.horas && z.horas.length) ? z.horas.reduce((t, h) => t + h, 0) / z.horas.length : null;
     const porHora = lista.filter(z => horaMedia(z) != null).length >= 2;
     const ord = porHora ? ordemPorHora(lista, horaMedia) : ordemSemCruzar(lista);
@@ -186,7 +201,7 @@ function desenharManejo() {
   }
   // zonas ainda não descobertas (alvo de reconhecimento): só com uma espécie escolhida, senão vira poluição
   for (const z of manejoZonas) {
-    if (!filtro || z.descoberta || !ok(z.especie)) continue;
+    if (!trilhas || z.descoberta || !ok(z.especie)) continue;
     L.circleMarker(toLL(z), { radius: 8, color: "#e0c070", weight: 2, dashArray: "3 4", fillColor: "#e0c070", fillOpacity: 0.12 })
       .bindTooltip(`Zona não descoberta: ${esc(z.especie_nome || "")} (${esc(NOME_TIPO[z.tipo] || "")})`, { sticky: true })
       .addTo(grupoManejo);

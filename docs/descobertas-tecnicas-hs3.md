@@ -381,6 +381,11 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   LARGAR na hora, onde está, e ir ficar no ponto (estado 6 e depois 8 = Stay). Blackboard do cão: MoveLocation,
   AnimalToRetrieve, bIsHoldingObjectInMouth, OwningPlayer, CompanionState… O esconderijo pequeno (não torre) NÃO liga
   InHuntingStructure: para saber se você está numa estrutura, olhar também HuntingStructureActor a até 4 m.
+  07/12 17h46: no jogo o "trazer" busca todos os bichos mortos, um por vez. O "ir até" que faz largar fora da
+  estrutura troca o comando do cão e acaba essa sequência (no registro: 3 "trazer" seguidos às 16h57–16h59, um por
+  bicho). Agora o mod pede "trazer" de novo 3 s depois de largar (o cão aceita "trazer" em "fica": 16h58 funcionou) e
+  para quando não tem mais bicho (cão não entra no estado 5 em 10 s), no 10º, ou se o cão pegar de novo um bicho já
+  largado (mesmo dono ou a até 4 m de onde largou): aí larga ali e para.
 
 - Teleporte no ar (07/12 12h08–12h17): o chão medido de LONGE (antes da viagem) vem da colisão grosseira do terreno
   ainda não carregado e sai metros errado; o mod trocava a altura certa do app (ponto do mapa/barraca) por essa medida.

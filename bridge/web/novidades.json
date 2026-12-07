@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07v",
+  "titulo": "Manejo só com as espécies das missões; cão traz todos os bichos na estrutura",
+  "itens": [
+   "Camada Manejo do mapa: o filtro de espécies ganhou a opção \"★ Só as das missões ativas\". Zonas, bichos nas zonas, saúde dos bandos e trilhas mostram só as espécies que suas missões pedem.",
+   "Cão: com você numa estrutura, o Trazer agora busca todos os bichos mortos, um por vez, como no jogo. Cada um fica a ~5 m de você e ele vai buscar o próximo sozinho.",
+   "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07u",
   "titulo": "Teleporte da espreita avisa quando você já está no ponto",
   "itens": [

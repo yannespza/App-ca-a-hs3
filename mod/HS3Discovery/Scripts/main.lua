@@ -1389,28 +1389,66 @@ local function armarTrazerEstrutura()
     pararTrazerVigia()
     local pawn = FindFirstOf("HS3PlayerController").Pawn
     if not (valid(pawn) and naEstrutura(pawn)) then return false end
-    local ate, pegou = os.time() + 150, false
+    -- 07/12 17h46 (usuário: "no jogo ele traz todos, um por vez, sem eu dar o comando de novo; pelo app traz um e
+    -- para"): o "ir até" que faz o cão largar o bicho fora da estrutura troca o comando dele e acaba a sequência do
+    -- jogo. Depois de largar, o mod pede "trazer" de novo (3 s depois) até não ter mais bicho. Se o cão pegar de novo
+    -- um bicho que ele já largou (mesmo dono ou a até 4 m de onde largou), larga ali e para: sem vai e volta.
+    local agora0 = os.time()
+    local fim, prazo, pediuEm = agora0 + 600, agora0 + 150, agora0
+    local pegou, pegouEm, proximo, n = false, nil, nil, 0
+    local largados, pontos = {}, {}
     trazerVigia = loopJogo(250, function()
         if not trazerVigia then return end
+        local agora = os.time()
         local cao = FindFirstOf("HS3CompanionPawn")
         local eu = FindFirstOf("HS3PlayerController").Pawn
-        if os.time() > ate or not (valid(cao) and valid(eu)) then pararTrazerVigia(); return end
-        if cao.CompanionState ~= 5 then
-            if pegou or os.time() > ate - 140 then pararTrazerVigia() end      -- terminou (ou nem começou em 10 s)
+        if agora > fim or agora > prazo or not (valid(cao) and valid(eu)) then pararTrazerVigia(); return end
+        if proximo then                                   -- largou um: pede o próximo
+            if agora < proximo then return end
+            proximo = nil
+            local okR, r1 = pcall(caoComando, "Retrieve")
+            pegou, pegouEm, pediuEm, prazo = false, nil, agora, agora + 150
+            log("trazer na estrutura: pedindo o próximo bicho (" .. tostring(okR and r1) .. ")")
             return
         end
-        local carrega = false
-        pcall(function() local g = cao.CompanionPhysicsHandle.GrabbedComponent; carrega = g ~= nil and g:IsValid() end)
+        if cao.CompanionState ~= 5 then
+            if pegou or agora > pediuEm + 10 then         -- terminou (ou não tem mais bicho: nem começou em 10 s)
+                if n > 1 then log("trazer na estrutura: " .. n .. " bichos trazidos") end
+                pararTrazerVigia()
+            end
+            return
+        end
+        local carrega, dono = false, nil
+        pcall(function()
+            local g = cao.CompanionPhysicsHandle.GrabbedComponent
+            if g ~= nil and g:IsValid() then
+                carrega = true
+                pcall(function() local o = g:GetOwner(); if o and o:IsValid() then dono = o:GetFullName() end end)
+            end
+        end)
         if not carrega then return end
-        pegou = true
         local c, p = cao:K2_GetActorLocation(), eu:K2_GetActorLocation()
-        if (c.X - p.X) ^ 2 + (c.Y - p.Y) ^ 2 > 550 * 550 then return end     -- 5,5 m (usuário 11h14: "mais perto de mim")
+        if not pegou then pegou, pegouEm = true, { X = c.X, Y = c.Y } end
+        local repetido = dono ~= nil and largados[dono]
+        for _, q in ipairs(pontos) do
+            if (pegouEm.X - q.X) ^ 2 + (pegouEm.Y - q.Y) ^ 2 < 400 * 400 then repetido = true end
+        end
+        if not repetido and (c.X - p.X) ^ 2 + (c.Y - p.Y) ^ 2 > 550 * 550 then return end     -- 5,5 m (11h14: "mais perto de mim")
         local okG = pcall(function()
             FindFirstOf("HS3PlayerStateComponent_Companion"):Server_RequestCompanionsGoTo({ X = c.X, Y = c.Y, Z = c.Z })
         end)
-        log("trazer na estrutura: cão largou o bicho a ~5 m de você (" .. tostring(okG) .. ")")
         emit("cao_comando", { comando = "LargarFora", ok = okG and true or false })
-        pararTrazerVigia()
+        if repetido then
+            log("trazer na estrutura: o cão pegou de novo um bicho já trazido; larguei ali e parei (" .. n .. " trazidos)")
+            pararTrazerVigia()
+            return
+        end
+        n = n + 1
+        if dono then largados[dono] = true end
+        pontos[#pontos + 1] = { X = c.X, Y = c.Y }
+        log("trazer na estrutura: cão largou o bicho " .. n .. " a ~5 m de você (" .. tostring(okG) .. ")")
+        if n >= 10 then pararTrazerVigia(); return end
+        proximo = agora + 3
     end)
     return true
 end

@@ -120,6 +120,11 @@ try:
             ok = False
             print("   ", caminho, e)
         confere(ok, f"GET {caminho} responde")
+    try:                                   # 07/12: filtro "só missões ativas" da camada Manejo
+        st, corpo = get("/api/manejo_mapa")
+        confere(st == 200 and isinstance(json.loads(corpo).get("missoes"), list), "GET /api/manejo_mapa traz as espécies das missões")
+    except Exception as e:
+        confere(False, f"GET /api/manejo_mapa traz as espécies das missões ({e})")
     try:
         st, corpo = post("/api/novidade_vista", {"id": "teste"})
         confere(st == 200, "POST /api/novidade_vista responde")
