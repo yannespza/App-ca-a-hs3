@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-06g",
+  "titulo": "Espreita não repete o bando",
+  "itens": [
+   "A espreita nunca sugere o mesmo bando seguido: o bando em que você já fez espreita só volta à lista depois de 1 hora real.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06f",
   "titulo": "Espreita mais esperta",
   "itens": [

@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (54 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (55 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -168,6 +168,9 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
     (≤ 25 m), a hora em que o bando saiu e se abateu. Com 2+ saídas, "costuma ficar até" vem delas ("pelas suas
     espreitas"); zonas com mais chegadas com bicho sobem (depois da estrutura e do número de bichos); o cartão mostra
     "Suas espreitas aqui: A de B com o bicho na chegada".
+- 06/12 22h55 (usuário: "nunca sugerir o mesmo bando seguidamente; dar um espaço de tempo"): bando (bando_jogo; sem
+  ele, a zona) em que você usou uma espreita fica fora da lista e da sugestão de outro bando por 1 h real
+  (PAUSA_BANDO_S, contada de quando você usou), e o da espreita em uso também. Guardado em dados["espreitas_recentes"].
 
 ## Missões de tocaia do Earl
 

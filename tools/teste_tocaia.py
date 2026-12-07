@@ -1581,6 +1581,7 @@ def t_espreita_aprende(c, mod, painel, **_):
         assert espreita.usar(c, ESP, b0["zx"], b0["zy"]).get("ok")
         c.emboscada_ativa["esp_reg"].update(chegou=chegou, saiu_h=saiu)
         painel.encerrar_tocaia(c, "parada")
+    c.dados["espreitas_recentes"] = []            # a pausa do bando é outra regra
     hh = espreita.historico_zona(c, {"x": b0["zx"], "y": b0["zy"]})
     assert hh["total"] == 2 and hh["conferidas"] == 2 and hh["com_bicho"] == 1 and hh["saiu_h"] is not None, hh
     b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if b["zx"] == b0["zx"])
@@ -1597,6 +1598,25 @@ def t_espreita_esperar(c, mod, painel, **_):
     cenario(c, mod, hora=16.5, zonas=zs)
     bs = espreita.opcoes(c)["lista"][0]["bandos"]
     assert bs and all(not b["aberta"] and b["abre_h"] is not None and abs(b["abre_h"] - 17) < 0.05 for b in bs), bs
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: nunca o mesmo bando seguido; bando que já teve espreita só volta depois de 1 h real")
+def t_espreita_pausa(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    cenario(c, mod, zonas=zs, animais=bichos)
+    b0 = espreita.opcoes(c)["lista"][0]["bandos"][0]
+    z0 = {"x": b0["zx"], "y": b0["zy"]}
+    assert espreita.usar(c, ESP, b0["zx"], b0["zy"]).get("ok")
+    painel.encerrar_tocaia(c, "parada")
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    assert not any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "sugeriu de novo o bando da última espreita"
+    for r in c.dados["espreitas_recentes"]:
+        r["ts"] -= espreita.PAUSA_BANDO_S + 1
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    assert any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "o bando não voltou depois da pausa"
     c.dados["missoes"] = []
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
@@ -1619,6 +1639,7 @@ def main():
         c.cfg["ofertas_tocaia_auto"] = True        # 06/12: desligadas no app (Espreita); as regras antigas seguem testadas
         for t in TESTES:
             c.emboscada_ativa = None
+            c.dados["espreitas_recentes"] = []
             c._relevo, c._visadas = {}, {}
             try:
                 t(c, mod, painel)

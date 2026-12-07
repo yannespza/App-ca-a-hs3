@@ -22,6 +22,7 @@ MAX_BANDOS = 5
 TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
 PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
 RAIO_NA_ZONA = 120
+PAUSA_BANDO_S = 3600      # 06/12 22h55 (usuário): bando em que você já fez espreita só volta a ser sugerido depois de 1 h real
 SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
 
 
@@ -233,6 +234,33 @@ def registrar_fim(c, e, fim):
     c.salvar_pendente = True
 
 
+# ------------------------------------------------------------------ 06/12 22h55: nunca o mesmo bando seguido
+def _chave_bando(z):
+    return str(z.get("bando_jogo") or z.get("bando") or painel.chave_zona(z))
+
+
+def bandos_em_pausa(c, agora=None):
+    """Bandos (e zonas) em que você fez espreita há menos de PAUSA_BANDO_S, mais o da espreita em uso."""
+    agora = agora or time.time()
+    nv = c.nivel()
+    rec = [r for r in c.dados.get("espreitas_recentes") or [] if agora - (r.get("ts") or 0) < PAUSA_BANDO_S]
+    if len(rec) != len(c.dados.get("espreitas_recentes") or []):
+        c.dados["espreitas_recentes"] = rec
+    fora = {r.get("bando") for r in rec if r.get("nivel") == nv} | {r.get("zona") for r in rec if r.get("nivel") == nv}
+    e = getattr(c, "emboscada_ativa", None)
+    if e and e.get("espreita") and isinstance(e.get("zona"), dict):
+        fora |= {e.get("bando"), painel.chave_zona(e["zona"])}
+    fora.discard(None)
+    return fora
+
+
+def _anotar_recente(c, z):
+    rec = [r for r in c.dados.get("espreitas_recentes") or [] if time.time() - (r.get("ts") or 0) < PAUSA_BANDO_S]
+    rec.append({"nivel": c.nivel(), "bando": _chave_bando(z), "zona": painel.chave_zona(z), "ts": time.time()})
+    c.dados["espreitas_recentes"] = rec[-50:]
+    c.salvar_pendente = True
+
+
 # ------------------------------------------------------------------ horário
 def _intervalos_comer(c, tag):
     try:
@@ -430,12 +458,14 @@ def opcoes(c):
     estruturas = _estruturas(c)
     pv = painel.pontos_viagem(c, zonas)
     agora = time.time()
+    pausa = bandos_em_pausa(c, agora)
     lista = []
     for tag, missoes_ in alvos.items():
         hor = por_horario(tag)
         zs = [z for z in zonas if z.get("especie") == tag and z.get("tipo") != "Sleeping"
               and (hor or z.get("tipo") in ("Eating", "Drinking"))
-              and not any(painel._dist(z, k) < 50 for k in cansadas)]
+              and not any(painel._dist(z, k) < 50 for k in cansadas)
+              and _chave_bando(z) not in pausa and painel.chave_zona(z) not in pausa]
         if not zs:
             continue
         cands = []
@@ -578,7 +608,9 @@ def usar(c, tag, zx, zy):
             painel.relatorio_tocaia(c, c.emboscada_ativa, "trocada")
         except Exception as x:
             print("relatório da espreita anterior:", x)
+    _anotar_recente(c, z)
     c.emboscada_ativa = {"criada": time.time(), "nivel": c.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
+                         "bando": _chave_bando(z),
                          "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"],
                          "chegada": pl["chegada"], "viagem": None, "rota": pl["rota"], "origem": pl["origem"],
                          "vento_para": pl["vento_para"], "metros": pl["metros"], "passos": pl["passos"],
