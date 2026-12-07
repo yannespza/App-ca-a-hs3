@@ -5,7 +5,7 @@
   "itens": [
    "Bando em que você já fez espreita nos últimos 3 dias agora aparece no fim da lista, marcado, em vez de sumir.",
    "Bicho pastando na zona (mexendo pouco) conta para a espreita; só quem está atravessando a zona fica de fora.",
-   "Depois de qualquer teleporte, se você estiver caindo do alto, o mod para a queda e põe você no chão.",
+   "Depois de qualquer teleporte, se você estiver caindo do alto ou tiver caído por baixo do chão, o mod para a queda e põe você no chão.",
    "Desmontar barraca: ela some do jogo em segundos, mesmo logo depois de um teleporte.",
    "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
   ]

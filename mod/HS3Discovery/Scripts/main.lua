@@ -1411,7 +1411,8 @@ end
 -- 07/12 12h08 (usuário: "me teleportei pra um local de espreita perto de uma barraca e fiquei no ar de novo"): viagem
 -- longa, o chão do destino ainda não tinha carregado e o mod usou a altura guardada (barraca a 20 m, num morro). Agora,
 -- depois de todo teleporte, um vigia de 0,4 s (até 12 s): com você já no destino e CAINDO (MovementMode 3), mede o chão
--- do terreno embaixo; se você está a mais de 4 m dele, para a queda e põe você 1,2 m acima do chão. Obstáculo baixo
+-- do terreno embaixo; se você está a mais de 4 m dele (ou embaixo dele, 12h16: "sem chão"), para a queda e põe você
+-- 1,2 m acima do chão. O chão medido de longe, antes da viagem, vem da colisão grosseira do terreno ainda não carregado. Obstáculo baixo
 -- entre você e o terreno (pedra, barraca, telhado a menos de 3 m) = não mexe (cairia dentro dele).
 local assentarH = nil
 local function pararAssentar()
@@ -1435,12 +1436,14 @@ local function assentarDepois(x, y)
         if mm ~= 3 then return end                                          -- não está caindo
         local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
         local zc, acima = chaoTerreno(KSL, pawn, p.X, p.Y)
-        if not zc or p.Z - zc < 400 then return end
-        if acima and acima < p.Z and acima - zc <= 300 then return end      -- pedra/barraca baixa embaixo: deixa
+        if not zc then return end
+        local abaixo = p.Z < zc - 50                                         -- 12h16: caiu por baixo do chão ("sem chão")
+        if not abaixo and p.Z - zc < 400 then return end
+        if not abaixo and acima and acima < p.Z and acima - zc <= 300 then return end   -- pedra/barraca baixa: deixa
         pcall(function() pawn.CharacterMovement:StopMovementImmediately() end)
         pawn:K2_SetActorLocation({ X = p.X, Y = p.Y, Z = zc + 120 }, false, {}, true)
         feitos = feitos + 1
-        log(string.format("teleporte: estava no ar (%.0f m acima do chão), posto no chão", (p.Z - zc) / 100))
+        log(string.format("teleporte: estava %s (%.0f m), posto no chão", abaixo and "embaixo do chão" or "no ar", math.abs(p.Z - zc) / 100))
     end)
 end
 
