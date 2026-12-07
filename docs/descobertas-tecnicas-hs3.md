@@ -363,6 +363,10 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   StartDateInTicks/EndDateInTicks (DateTime do jogo; o mod manda em minutos = ticks // 600000000), Year/Month/Day e
   InGameClockSpeed (4: 1 hora do jogo = 15 min reais). Não há campo de temperatura (só a função GetTemperature, não testada).
 
+- Chamado de verdade (07/12 10h42, dev\sonda_chamado_log2.lua): o payload do W_AnimalVocalizationNotification traz em
+  VocalizationActor um AVocalizationActor (o som), não o bicho; o bicho está em VocalizationActor.Animal
+  (BP_WhitetailDeer_AdultMale_a_C, sexo 0, EcoSimCreatureId 91017). O teste da manhã passou porque o aviso falso recebia o bicho.
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

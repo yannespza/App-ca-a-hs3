@@ -1856,6 +1856,9 @@ local function tryHookChamado()
         RegisterHook(caminho, function(_, payload)
             pcall(function()
                 local a = payload:get().VocalizationActor
+                -- 07/12 10h45 (chamado de verdade no jogo): o jogo manda o VocalizationActor (o som), e o bicho fica
+                -- no campo Animal dele. No teste de manhã o aviso falso recebia o bicho direto: os dois casos valem.
+                pcall(function() local an = a.Animal; if an and an:IsValid() then a = an end end)
                 local nome = nil
                 pcall(function() nome = a:GetFullName() end)
                 _G.HS3_CHAMADO = { ator = nome, t = os.clock() }
