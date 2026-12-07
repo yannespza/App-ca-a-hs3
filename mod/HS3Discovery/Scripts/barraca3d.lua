@@ -135,6 +135,7 @@ function M.sincronizar(ctx)
     for id in pairs(criadas) do
         if not l[id] then apagar(id, ctx) end
     end
+    if ctx.so_apagar then return end           -- 07/12: no período calmo só apaga (criar espera o calmo acabar)
     -- no máximo uma barraca criada a cada 2 s (07/12: antes 1 por segundo; 6 seguidas no fim do calmo antes da queda)
     for id, b in pairs(l) do
         if os.time() - (_G.HS3_B3D_CRIOU or 0) < 2 then break end

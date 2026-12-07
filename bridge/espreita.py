@@ -529,8 +529,11 @@ def opcoes(c):
         tipos_ok = ("Sleeping",) if pred else ("Eating", "Drinking")
         zs = [z for z in zonas if z.get("especie") == tag
               and ((hor and z.get("tipo") != "Sleeping") or (not hor and z.get("tipo") in tipos_ok))
-              and not any(painel._dist(z, k) < 50 for k in cansadas)
-              and _chave_bando(z) not in pausa and painel.chave_zona(z) not in pausa]
+              and not any(painel._dist(z, k) < 50 for k in cansadas)]
+        # 07/12 12h07 (usuário: "olhe quantos bandos de carneiro estão nas zonas e não aparece NENHUMA espreita"): os dois
+        # bandos na zona de comer eram de espreitas suas de hoje (pausa de 3 dias). Bando em pausa agora aparece no fim
+        # da lista, marcado, em vez de sumir.
+        em_pausa = lambda z: _chave_bando(z) in pausa or painel.chave_zona(z) in pausa
         if not zs:
             continue
         cands = []
@@ -541,7 +544,7 @@ def opcoes(c):
                     continue
                 if aberta and fecha is not None and (fecha - h) % 24 < FICA_MIN_H:
                     continue                      # aves/coelhos: a janela de comer está acabando
-                cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None,
+                cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None, "pausa": em_pausa(z),
                               "resta": ((fecha - h) % 24) if aberta and fecha is not None else None,
                               "dist": painel._dist(pos, z)})
         else:
@@ -558,6 +561,7 @@ def opcoes(c):
                 fecha, aprendeu, resta = None, False, None
                 if k not in por_bando or n > por_bando[k]["n"]:
                     por_bando[k] = {"z": z, "n": n, "ids": ids, "chegando": chegando, "aberta": True, "fecha": fecha,
+                                    "pausa": em_pausa(z),
                                     "aprendeu": aprendeu, "abre_em": 0.0, "resta": resta, "dist": painel._dist(pos, z)}
             cands = list(por_bando.values())
 
@@ -566,7 +570,7 @@ def opcoes(c):
         # sem horário conhecido, depois), 3º estrutura de caça, 4º mais bichos, 5º o que as suas espreitas ensinaram
         def ordem(v):
             hist = v.get("nota_hist", 0.5)
-            return (0 if v["aberta"] else 1, v["resta"] is None, -round(v["resta"] or 0, 2),
+            return (bool(v.get("pausa")), 0 if v["aberta"] else 1, v["resta"] is None, -round(v["resta"] or 0, 2),
                     v.get("pt") is not None and v["pt"]["estrutura"] is None, -(v.get("n") or 0), -round(hist, 1),
                     (v.get("abre_em") or 0), v["dist"])
 
@@ -631,6 +635,8 @@ def opcoes(c):
                         f"{v['n']} acabando de chegar na zona")
                 quando = (quem + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
                           + (" (pelas suas espreitas)" if aprendeu else "") + resta_txt)
+            if v.get("pausa"):
+                quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
                            "resta_min": resta_min, "chegando": bool(v.get("chegando")),

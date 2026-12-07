@@ -1712,7 +1712,7 @@ def t_espreita_esperar(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita: nunca o mesmo bando seguido; bando que já teve espreita só volta depois de 3 dias do jogo")
+@regra("Espreita: bando que já teve espreita (3 dias do jogo) vai para o FIM da lista, marcado (07/12 12h07: antes sumia)")
 def t_espreita_pausa(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1722,16 +1722,20 @@ def t_espreita_pausa(c, mod, painel, **_):
     z0 = {"x": b0["zx"], "y": b0["zy"]}
     assert espreita.usar(c, ESP, b0["zx"], b0["zy"]).get("ok")
     painel.encerrar_tocaia(c, "parada")
-    bs = espreita.opcoes(c)["lista"][0]["bandos"]
-    assert not any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "sugeriu de novo o bando da última espreita"
+    marca = "já fez espreita neste bando"
+
+    def ultimo_marcado():
+        bs = espreita.opcoes(c)["lista"][0]["bandos"]
+        i = next(i for i, b in enumerate(bs) if dist({"x": b["zx"], "y": b["zy"]}, z0) < 5)
+        return i == len(bs) - 1 and marca in bs[i]["quando"] and not any(marca in b["quando"] for b in bs[:i])
+    assert ultimo_marcado(), "o bando da última espreita não foi para o fim da lista, marcado"
     dia0 = c.dados.get("dia_jogo")
     try:
         c.dados["dia_jogo"] = (dia0 or 0) + 2           # 2 dias depois: ainda em pausa
-        assert not any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in espreita.opcoes(c)["lista"][0]["bandos"]), \
-            "o bando voltou antes de 3 dias do jogo"
+        assert ultimo_marcado(), "o bando saiu da pausa antes de 3 dias do jogo"
         c.dados["dia_jogo"] = (dia0 or 0) + 3
         bs = espreita.opcoes(c)["lista"][0]["bandos"]
-        assert any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "o bando não voltou depois de 3 dias do jogo"
+        assert not any(marca in b["quando"] for b in bs), "o bando continuou marcado depois de 3 dias do jogo"
     finally:
         c.dados["dia_jogo"] = dia0
     c.dados["missoes"] = []

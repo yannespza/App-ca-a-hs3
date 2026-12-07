@@ -1408,6 +1408,42 @@ local function armarTrazerEstrutura()
     return true
 end
 
+-- 07/12 12h08 (usuário: "me teleportei pra um local de espreita perto de uma barraca e fiquei no ar de novo"): viagem
+-- longa, o chão do destino ainda não tinha carregado e o mod usou a altura guardada (barraca a 20 m, num morro). Agora,
+-- depois de todo teleporte, um vigia de 0,4 s (até 12 s): com você já no destino e CAINDO (MovementMode 3), mede o chão
+-- do terreno embaixo; se você está a mais de 4 m dele, para a queda e põe você 1,2 m acima do chão. Obstáculo baixo
+-- entre você e o terreno (pedra, barraca, telhado a menos de 3 m) = não mexe (cairia dentro dele).
+local assentarH = nil
+local function pararAssentar()
+    local h = assentarH
+    assentarH = nil
+    if not h then return end
+    if type(h) == "table" then h.parado = true
+    elseif CancelDelayedAction then pcall(CancelDelayedAction, h) end
+end
+local function assentarDepois(x, y)
+    pararAssentar()
+    local ate, feitos = os.time() + 12, 0
+    assentarH = loopJogo(400, function()
+        if not assentarH then return end
+        if os.time() > ate or feitos >= 3 then pararAssentar(); return end
+        local pawn = FindFirstOf("HS3PlayerController").Pawn
+        if not valid(pawn) then return end
+        local p = pawn:K2_GetActorLocation()
+        if (p.X - x) ^ 2 + (p.Y - y) ^ 2 > 3000 * 3000 then return end      -- a viagem ainda não chegou
+        local mm = pawn.CharacterMovement.MovementMode
+        if mm ~= 3 then return end                                          -- não está caindo
+        local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        local zc, acima = chaoTerreno(KSL, pawn, p.X, p.Y)
+        if not zc or p.Z - zc < 400 then return end
+        if acima and acima < p.Z and acima - zc <= 300 then return end      -- pedra/barraca baixa embaixo: deixa
+        pcall(function() pawn.CharacterMovement:StopMovementImmediately() end)
+        pawn:K2_SetActorLocation({ X = p.X, Y = p.Y, Z = zc + 120 }, false, {}, true)
+        feitos = feitos + 1
+        log(string.format("teleporte: estava no ar (%.0f m acima do chão), posto no chão", (p.Z - zc) / 100))
+    end)
+end
+
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura). Com altura dada pelo app e o
@@ -1420,7 +1456,8 @@ local function teleportar(x, y, z)
     end
     local nav = FindFirstOf("NavigationPlayerStateComponent")
     nav:Server_SafeFastTravel({ { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = z + 60 }, Scale3D = { X = 1, Y = 1, Z = 1 } } })
-    log(string.format("teleporte para %.0f, %.0f", x, y))
+    log(string.format("teleporte para %.0f, %.0f%s", x, y, zc and "" or " (altura do app: chão ainda não carregado)"))
+    pcall(assentarDepois, x, y)
 end
 
 -- dados do jogo para a enciclopédia (fauna, cães, armas, roupas, itens + imagens): roda uma vez por versão
@@ -1587,8 +1624,11 @@ local function periodic()
         end
     end
     -- barraca 3D (Scripts\barraca3d.lua): cria a barraca de lona das barracas do app; só depois do calmo
-    -- (criar objeto com a reserva carregando fecha o jogo)
-    if curto and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
+    -- (criar objeto com a reserva carregando fecha o jogo). 07/12 12h10 (usuário: "pedi para desmontar a barraca e
+    -- demorou muito para sumir"): o calmo de 90 s depois de cada teleporte segurava também o APAGAR; apagar vale já
+    -- 10 s depois de entrar na reserva (só_apagar no calmo).
+    local soApagar = os.time() <= calmoAte
+    if curto and (not soApagar or os.time() - nivelDesde >= 10) and valid(FindFirstOf("HS3PlayerController")) then
         local f = io.open(DIR .. "barraca3d.txt", "rb")
         if f then
             f:close()
@@ -1597,7 +1637,7 @@ local function periodic()
                 if chunk then barraca3dMod = chunk() else log("barraca3d.lua: " .. tostring(e3)); barraca3dMod = false end
             end
             if barraca3dMod then
-                local ok3, err3 = pcall(barraca3dMod.sincronizar, { DIR = DIR, log = log, nivel = curto })
+                local ok3, err3 = pcall(barraca3dMod.sincronizar, { DIR = DIR, log = log, nivel = curto, so_apagar = soApagar })
                 if not ok3 and ticks % 30 == 0 then log("barraca3d: " .. tostring(err3)) end
             end
         end
