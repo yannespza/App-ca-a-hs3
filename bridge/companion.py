@@ -3876,8 +3876,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 pt["chegou"], pt["em"], pt["tent"] = agora, pt["alvo"], 0
                 return
             parado = pt["chegou"] is not None and agora - pt["chegou"] >= 3
-            if parado and math.hypot(p["x"] - pt["centro"][0], p["y"] - pt["centro"][1]) <= 52000:
-                return self._escolher_chegada_espreita(pt, agora, p)
+            if math.hypot(p["x"] - pt["centro"][0], p["y"] - pt["centro"][1]) <= 52000:
+                # 07/12 (teste no jogo): perto do ponto, espera parar e mede; antes caía no "chegou ao destino" e a
+                # viagem acabava no ponto de espera atrás da espreita, sem o último salto
+                if pt["chegou"] is None:
+                    pt["chegou"], pt["em"], pt["tent"] = agora, (p["x"], p["y"]), 0
+                    return
+                if parado:
+                    return self._escolher_chegada_espreita(pt, agora, p)
+                return
 
         def fim(msg=None):
             self._ponte = None

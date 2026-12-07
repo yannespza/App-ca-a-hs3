@@ -1888,6 +1888,26 @@ def t_espreita_teleporte_300(c, mod, painel, **_):
     c._ponte = pt
     c._escolher_chegada_espreita(pt, _t.time(), pos)
     assert pt["escolhido"] and (pt["x"], pt["y"]) == (cands[2]["x"], cands[2]["y"]), "não escolheu o ponto com chão medido"
+    # 07/12 (teste no jogo): a 1ª etapa caiu perto do ponto de espera atrás da espreita (destino das etapas) e a viagem
+    # acabava ali. Agora, perto do ponto, para, mede e escolhe; a viagem segue até o escolhido.
+    c._visadas = {}
+    ec = c.enviar_comando
+    enviados = []
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        dx, dy = esp["x"] - Z_BEBER["x"], esp["y"] - Z_BEBER["y"]
+        n_ = math.hypot(dx, dy)
+        sx, sy = esp["x"] + dx / n_ * 35000, esp["y"] + dy / n_ * 35000
+        c.estado["pos"] = {"x": sx + 500, "y": sy, "z": 0}
+        t0 = _t.time()
+        c._ponte = dict(x=sx, y=sy, alvo=(sx + 900, sy), z_alvo=0, em=None, chegou=None, enviado=t0, ini=t0, tent=0, passo=50000,
+                        cands=cands, centro=(esp["x"], esp["y"]), zona=dict(Z_BEBER), escolhido=False, medindo=None, evitar=dict(Z_BEBER))
+        for k_ in range(12):
+            if c._ponte:
+                c._etapa_viagem(t0 + k_ * 2)
+        assert getattr(c, "_chegada_espreita", None), f"a viagem parou antes de escolher a chegada: {c._ponte}"
+    finally:
+        c.enviar_comando = ec
     c._ponte = None
     c._chegada_espreita = None
 
