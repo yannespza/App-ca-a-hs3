@@ -20,6 +20,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `events.jsonl` | mod | `marcado`, `peso_marcado`, `abate`, `recompensa`, `compra`, `mochila`, `empalhado`, `foto_trofeu`, `tecla` |
 | `alvejados.json`, `mortos.json` | mod | animais com tiro seu (feridos/mortos) e mortos que o jogo marca no mapa |
 | `horarios_<mapa>.json` | mod | horários de comer e dormir de cada espécie lidos do EcoSim (o app usa no horário das zonas e da tocaia) |
+| `carreira.json` | mod | carreira guardada pelo jogo: abates por espécie e por tipo de arma, distância a pé, objetivos do diário (meta e cumpridos), contratos de história feitos (a cada 60 s) |
 | `animais.json`, `equipamento.json`, `mochila.json`, `armas.json`, `contratos_jogo.json` | mod | animais vivos, inventário/roupa, mochila, munição e acessórios das armas da mochila, contratos do jogo |
 | `mapa_*.png/json`, `pois_*.json`, `nevoa_*.bin`, `calibres.json`, `catalogo_v2.json`, `jogo_dados.json`, `img\` | mod | mapa, pontos, névoa, tabela de calibres, loja, diário de campo e imagens |
 | `cmd.txt` | app | comandos (`add_credits`, `add_rep`, `pin`, `teleport`, `comprar`, `mochila …`, `exportar_dados`, `nitido`) |

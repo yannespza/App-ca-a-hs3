@@ -346,6 +346,23 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
 - Não achado / vazio: HS3QuickHuntSaveChunk (sem caçada rápida), itens colocados (PlaceableItemManager.PlacedActorData
   vazio), vida do carro (0 sem carro carregado), bônus de reputação (listas vazias).
 
+- 07/12 10h: **fecha o jogo**: chamar GetFieldJournalObjectiveProgressText / GetObjectiveTitle num objetivo do diário
+  (LowLevelFatalError "Pure virtual not implemented (UBaseFieldJournalObjective::GetFieldJournalObjectiveProgressText)").
+  Ler só os campos. Campo que a subclasse não tem (ex.: Amount num WeaponTypeKills) volta como TrivialObject, não nil:
+  conferir type(v) == "number".
+- Scripts\carreira.lua (07/12, testado no jogo antes de ligar): carreira.json com abates/vendidos/empalhados por espécie,
+  abates por tipo de arma, distância a pé (em METROS: o objetivo "Caminhe" pede 1000/10000/50000 e o save tem 299886 no
+  Colorado), objetivos do diário com a meta (Amount, RequiredAmountOfKills, WalkingDistance) e os cumpridos por reserva
+  (chave gerador|assunto|tipo; bateu 40 no Colorado com o save), contratos de história feitos. 89 objetivos ativos no Colorado.
+- Contratos de história: tools/dados/contratos_jogo_export.json (181 contratos) -> bridge/contratos_catalogo.py
+  (tools/contratos_catalogo_build.py). Cada vendedor: 5 destravam nos níveis 1–5 de reputação (o guarda tem mais 6 do começo).
+  Diário paga 10/25/50 de reputação por dificuldade e +5 de sequência.
+- Camuflagem (HS3AttributeSet_Detection): o número SOBE com as peças melhores (soma dos stats da roupa vestida: visual 0,90,
+  som 0,95, cheiro 0,98) -> maior = mais escondido, como a Loja mostra. Em 4 leituras seguidas não mudou.
+- Clima: estado.clima (main.lua, a cada 30 s): CurrentWeatherCondition:GetFName(), CurrentWeatherForecast.Entries com
+  StartDateInTicks/EndDateInTicks (DateTime do jogo; o mod manda em minutos = ticks // 600000000), Year/Month/Day e
+  InGameClockSpeed (4: 1 hora do jogo = 15 min reais). Não há campo de temperatura (só a função GetTemperature, não testada).
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

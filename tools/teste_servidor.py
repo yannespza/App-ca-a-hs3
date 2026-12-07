@@ -109,7 +109,7 @@ try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.status, r.read()
 
-    for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/abates", "/api/trofeus", "/api/trofeus_vistos",
+    for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/carreira", "/api/abates", "/api/trofeus", "/api/trofeus_vistos",
                     "/api/zonas", "/album", "/"):
         try:
             st, corpo = get(caminho)
@@ -424,6 +424,31 @@ try:
     pm = {g["reserva"]: g["especies"] for g in _ex2.especies_por_mapa("Inventory.Ammo.Shell.12G.Bird", tab, lambda t: t.split(".")[-1], bichos)}
     confere(pm.get("Colorado") == ["Pheasant"] and pm.get("Texas") == ["Pheasant"],
             f"munição: faisão nas duas reservas e ganso fora do chumbo comum ({pm})")
+    # 07/12: clima (agora, o próximo e quanto falta), objetivos do diário e contratos de história (carreira.py)
+    import carreira as _car
+    ini = lambda h: (_car.minutos_jogo([2023, 11, 1], h))
+    cl = _car.clima_info({"hora": 12.5, "clima": {"atual": "WeatherCondition_Clear_Calm", "data": [2023, 11, 1], "relogio": 4, "prev": [
+        {"c": "WeatherCondition_Clear_Calm", "ini": ini(11), "fim": ini(13.5)},
+        {"c": "WeatherCondition_LightClouds", "ini": ini(13.5), "fim": ini(15)}]}})
+    confere(cl and cl["data"] == "1º nov" and cl["proximo"] and cl["proximo"]["texto"] == "Poucas nuvens"
+            and cl["proximo"]["em_jogo"] == "1h00" and cl["proximo"]["em_real"] == "15 min",
+            f"clima: próximo clima em 1 h do jogo = 15 min reais ({cl})")
+    cj = {"nivel": "Colorado_BlockOut", "mapas": {"/M/Colorado_BlockOut": {
+        "andou": 1500, "abates": {"Animals.Types.Elk": {"n": 6}}, "pegadas": {}, "tipos_arma": {"Inventory.Weapon.Type.Rifle.Bolt": 3},
+        "objetivos_feitos": ["G|Event.Movement|Small"], "historia": ["DA_Contract_Story_Ranger_COL_06_Wolves"]}},
+        "objetivos": [{"classe": "FieldJournalObjective_BaggedAnimal", "gerador": "G", "assunto": "Animals.Types.Elk", "tipo": "K1",
+                       "especie": "Animals.Types.Elk", "meta": 5},
+                      {"classe": "FieldJournalObjective_WeaponTypeKills", "gerador": "G", "assunto": "Inventory.Weapon.Type.Rifle.Bolt",
+                       "tipo": "B", "arma": "Inventory.Weapon.Type.Rifle.Bolt", "meta": 10},
+                      {"classe": "FieldJournalObjective_PlayerMovement", "gerador": "G", "assunto": "Event.Movement", "tipo": "Small", "metros": 1000}]}
+    ob = _car.objetivos(cj)
+    por = {o["texto"]: o for o in ob["lista"]}
+    confere(ob["feitos"] == 2 and por["Cace 10 animais com rifle de ferrolho"]["progresso"] == 3 and por["Caminhe 1 km"]["feito"],
+            f"diário: uapiti 6/5 feito, ferrolho 3/10, caminhada cumprida ({ob['feitos']} feitos)")
+    h = _car.historia(cj, "Colorado_BlockOut", "NPC.Vendor.Ranger")
+    confere(h and h["feitos"] == 1 and h["total"] == 11, f"história: guarda do Colorado 1 de 11 ({h and (h['feitos'], h['total'])})")
+    ci = _car.contrato_info("DA_Contract_Story_Ranger_COL_06_Wolves")
+    confere(ci and ci["historia"] and ci["creditos"] == 600, "catálogo de contratos: Lobos é de história e paga 600")
 finally:
     if servidor:
         servidor.shutdown()

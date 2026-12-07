@@ -695,7 +695,9 @@ function atualizarMarcadores(d) {
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
-  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
+  // 07/12 (usuário): a data do jogo (do próprio jogo) no lugar do "Dia N" do app, quando o mod já leu
+  if (st.hora != null) $("btn-tempo-hora").textContent = (d.clima && d.clima.data ? `${d.clima.data} · ` : d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
+  desenharCampoCard(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
@@ -813,7 +815,7 @@ function renderAtivas(d) {
       <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div></div>`);
   const jogo = (d.contratos_jogo || []).map(c => `<div class="ativa do-jogo">
       <div class="at-titulo"><span><span class="selo-jogo">JOGO</span> ${esc(c.titulo)}</span>${c.rastreado ? `<span class="selo-rastreio">Rastreando</span>` : ""}</div>
-      <div class="of-meta">${esc(c.vendedor)}${c.tempo_min != null ? ` · ⏱ ${c.tempo_min} min restantes` : ""}</div>
+      <div class="of-meta">${esc(c.vendedor)}${c.dificuldade ? ` · ${esc(c.dificuldade)}` : ""}${c.reputacao ? ` · <b>+${c.reputacao} de reputação</b>` : ""}${c.sequencia ? ` · +${c.sequencia} na sequência` : ""}${c.tempo_min != null ? ` · ⏱ ${c.tempo_min} min restantes` : ""}</div>
       ${c.objetivos.map(o => `<div class="obj-jogo ${o.feito ? "feito" : ""}"><span>${o.feito ? "✔" : "▸"} ${esc(o.texto)}</span><b>${o.progresso} / ${o.meta}</b></div>
         <div class="barra"><div style="width:${Math.min(100, 100 * o.progresso / o.meta)}%"></div></div>`).join("")}
     </div>`);
@@ -1352,11 +1354,15 @@ function renderReputacao() {
   if (!el) return;
   const ag = (a, extra) => `<div class="rep-ag"><div class="c">${esc(a.nome)}<em>Nível ${a.nivel}${a.nivel >= (a.max || 5) ? " (máximo)" : ""} · ${fmt(a.valor)} pts</em></div>
     <div class="b"><i style="width:${Math.round(a.progresso * 100)}%"></i></div>
-    <small>${extra ? extra + " · " : ""}${a.proximo ? `faltam ${fmt(a.proximo - a.valor)} para o nível ${a.nivel + 1}` : "nível máximo"}</small></div>`;
+    <small>${extra ? extra + " · " : ""}${a.proximo ? `faltam ${fmt(a.proximo - a.valor)} para o nível ${a.nivel + 1}` : "nível máximo"}</small>
+    ${a.sequencia != null ? `<div class="rep-seq" title="Sequência do jogo: cada contrato concluído soma; falhar ou abortar zera. Dá bônus de reputação, até 25."><span>Sequência</span><div class="b"><i style="width:${Math.round(100 * Math.min(25, a.sequencia) / 25)}%"></i></div><b>${a.sequencia}/25</b></div>` : ""}
+    ${a.historia ? `<details class="rep-hist"><summary>Contratos de história: <b>${a.historia.feitos} de ${a.historia.total}</b></summary>
+      ${a.historia.lista.map(h => `<div class="${h.feito ? "feito" : ""}">${h.feito ? "✔" : "○"} ${esc(h.titulo)}</div>`).join("")}
+      <small>Os novos destravam com o nível de reputação deste agente.</small></details>` : ""}</div>`;
   const e = earlDados;
   const html = (agentesDados.length ? `<div class="rep-sec">Agentes desta reserva</div>${agentesDados.map(a => ag(a)).join("")}` : `<p class="vazio">Entre numa reserva para ver os agentes.</p>`)
     + (e ? `<div class="rep-sec" style="margin-top:12px">Earl · todas as reservas</div>${ag(Object.assign({}, e, { nome: "Earl Whitaker" }), `${e.contratos} contrato${e.contratos === 1 ? "" : "s"} pago${e.contratos === 1 ? "" : "s"}`)}` : "")
-    + `<p class="sub" style="margin-top:10px">Cada nível dos agentes pede 200 pontos (até 1000). O Earl ganha pontos com os contratos dele e perde quando você aborta. A patente soma os agentes de todas as reservas e o Earl.</p>`;
+    + `<p class="sub" style="margin-top:10px">Cada nível dos agentes pede 200 pontos (até 1000). Contrato diário do jogo dá 10 (fácil), 25 (médio) ou 50 (difícil). O Earl ganha pontos com os contratos dele e perde quando você aborta. A patente soma os agentes de todas as reservas e o Earl.</p>`;
   if (el.innerHTML !== html) el.innerHTML = html;
 }
 // ---- menu ☰ do topo (03/12)
@@ -2027,7 +2033,7 @@ async function renderEnciclopedia() {
 }
 
 // 06/12: Diário › Agenda (quando cada bicho come e dorme, do jogo) e Diário › Tocaias (relatório de cada tocaia)
-const DIARIO_EXTRAS = [{ id: "agenda", nome: "Agenda" }, { id: "tocaias", nome: "Espreitas" }];
+const DIARIO_EXTRAS = [{ id: "agenda", nome: "Agenda" }, { id: "tocaias", nome: "Espreitas" }, { id: "objetivos", nome: "Objetivos" }];
 let agendaReserva = null;
 function botoesCatDiario(atual) {
   return `${ajuda("diario")}${diario.categorias.map(c => `<button data-cat="${c.id}" class="${c.id === atual ? "ativo" : ""}">${esc(c.nome)} <small>${c.itens.length}</small></button>`).join("")}`
@@ -2046,12 +2052,13 @@ function desenharDiarioExtra() {
     <aside class="diario-menu"><div class="dm-cats">${botoesCatDiario(extra.id)}</div>
       <div class="dm-lista"><p class="item-sub" style="padding:10px 12px">${extra.id === "agenda"
         ? "Quando cada bicho come e dorme, com os horários que o jogo usa. Espécies com a mesma rotina ficam juntas."
+        : extra.id === "objetivos" ? "Os objetivos do Diário de Campo do jogo nesta reserva: o que você já cumpriu e quanto falta em cada um."
         : "O resumo de cada espreita: quanto você esperou, se o bicho chegou na hora prevista, por qual lado veio e se abateu."}</p></div></aside>
     <article class="diario-pagina"><button class="dp-voltar" onclick="diarioAberto=false;desenharDiario()">← Diário</button>
       <div id="diario-extra"><p class="item-sub">Carregando…</p></div></article>
   </div>`;
   ligarCatsDiario($("painel-enciclopedia"));
-  (extra.id === "agenda" ? carregarAgenda : carregarRelatoriosTocaia)();
+  ({ agenda: carregarAgenda, objetivos: carregarObjetivosDiario }[extra.id] || carregarRelatoriosTocaia)();
 }
 
 // barra de 24 h: verde = comendo, escura = dormindo, clara = andando; risco = hora do jogo agora
@@ -2179,9 +2186,87 @@ function desenharDiario() {
   const busca = p.querySelector(".dm-busca");
   busca.oninput = () => { diarioBusca = busca.value; const pos = busca.selectionStart; desenharDiario(); const n = $("painel-enciclopedia").querySelector(".dm-busca"); n.focus(); n.setSelectionRange(pos, pos); };
   const sel = p.querySelector(".dm-item.sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
-  if (cat.id === "animais" && it) { carregarMelhorHora(it.tag); carregarAgendaAnimal(it.tag); carregarCalibresDiario(it.tag); }
+  if (cat.id === "animais" && it) { carregarMelhorHora(it.tag); carregarAgendaAnimal(it.tag); carregarCalibresDiario(it.tag); carregarObjetivosAnimal(it.tag); }
 }
 
+
+// ---- 07/12 (usuário): card pequeno no mapa com o clima de agora, o próximo e quanto falta; embaixo, como os bichos
+// te percebem agora (números do jogo: roupa e estrutura de caça; quanto maior, mais escondido, como na Loja. Conferido 07/12:
+// a soma das peças vestidas sobe junto com o número; se a postura mexer no número, o mostrador acompanha)
+function desenharCampoCard(d) {
+  const el = $("campo-card");
+  if (!el) return;
+  const c = d.clima, pe = (d.estado || {}).percepcao;
+  if (!d.em_reserva || (!c && !pe)) { el.hidden = true; return; }
+  let html = "";
+  if (c) html += `<div class="cc-clima"><span class="cc-ic">${c.icone}</span><div><b>${esc(c.agora)}</b>
+    ${c.proximo ? `<div class="cc-prox">${c.proximo.icone} ${esc(c.proximo.texto)} em ${esc(c.proximo.em_jogo)} do jogo (~${esc(c.proximo.em_real)} reais)</div>` : `<div class="cc-prox">sem mudança na previsão</div>`}</div></div>`;
+  if (pe) {
+    const lin = (nome, v) => v == null ? "" : `<div><span>${nome}</span><span class="b"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></span><b>${Math.round(v * 100)}%</b></div>`;
+    html += `<div class="cc-perc" title="Sua camuflagem agora, pelo jogo (roupa e estrutura de caça), como na Loja: maior = mais escondido. Postura, vento e mato contam por fora.">
+      ${lin("Visão", pe.visao)}${lin("Som", pe.som)}${lin("Cheiro", pe.cheiro)}${pe.estrutura > 0 ? `<div><span>Na estrutura</span><span></span><b>✔</b></div>` : ""}</div>`;
+  }
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = false;
+}
+// ---- 07/12 (usuário): objetivos do Diário de Campo do jogo (Scripts\carreira.lua lê a meta de cada um e os cumpridos)
+const OBJ_GRUPOS = { caca: "Caça por espécie", rastros: "Rastros", armas: "Por tipo de arma", caminhada: "Caminhada", outros: "Outros" };
+let carreiraDados = null, carreiraEm = 0;
+async function lerCarreira() {
+  if (carreiraDados && Date.now() - carreiraEm < 20000) return carreiraDados;
+  try { carreiraDados = await (await fetch("/api/carreira")).json(); carreiraEm = Date.now(); } catch {}
+  return carreiraDados;
+}
+function linhaObjetivo(o) {
+  const pct = o.meta ? Math.min(100, Math.round(100 * (o.progresso || 0) / o.meta)) : (o.feito ? 100 : 0);
+  return `<div class="obj-jogo ${o.feito ? "feito" : ""}"><span>${o.feito ? "✔" : "▸"} ${esc(o.texto)}</span>${o.meta ? `<b>${fmt(o.progresso || 0)} / ${fmt(o.meta)}</b>` : ""}</div>
+    <div class="barra"><div style="width:${pct}%"></div></div>`;
+}
+const metrosObj = (o) => o.grupo === "caminhada" ? Object.assign({}, o, { progresso: Math.round((o.progresso || 0) / 100) / 10, meta: o.meta / 1000 }) : o;
+async function carregarObjetivosDiario() {
+  const d = await lerCarreira();
+  const caixa = $("diario-extra");
+  if (!caixa || diarioCat !== "objetivos") return;
+  const ob = d && d.objetivos;
+  if (!ob || !ob.lista || !ob.lista.length) {
+    caixa.innerHTML = `<h2>Objetivos do diário</h2><p class="item-sub">Aparecem depois de entrar numa reserva com o jogo aberto (o mod lê uma vez por minuto).</p>`;
+    return;
+  }
+  const porGrupo = {};
+  for (const o of ob.lista) (porGrupo[o.grupo] ||= []).push(o);
+  caixa.innerHTML = `<h2>Objetivos do diário <small>· ${esc(nomeReserva(ob.reserva))}</small></h2>
+    <p class="item-sub">${ob.feitos} de ${ob.total} cumpridos. Cada um dá pontos de campo no jogo. Os que faltam vêm primeiro.</p>
+    ${ob.gerais.map(linhaObjetivo).join("")}
+    ${Object.entries(OBJ_GRUPOS).filter(([g]) => porGrupo[g]).map(([g, nome]) => {
+      const l = porGrupo[g], f = l.filter(o => o.feito).length;
+      return `<section class="dp-sec"><h4>${esc(nome)} <small>· ${f} de ${l.length}</small></h4>${l.map(o => linhaObjetivo(metrosObj(o))).join("")}</section>`;
+    }).join("")}`;
+}
+async function carregarObjetivosAnimal(tag) {
+  const d = await lerCarreira();
+  const caixa = $("dp-objetivos");
+  if (!caixa || caixa.dataset.tag !== tag) return;
+  const l = ((d && d.objetivos && d.objetivos.lista) || []).filter(o => o.especie && (o.especie === tag || o.especie.startsWith(tag + ".") || tag.startsWith(o.especie + ".")));
+  caixa.innerHTML = l.length ? `<section class="dp-sec"><h4>Objetivos do diário <small>· ${esc(nomeReserva(d.objetivos.reserva))}</small></h4>${l.map(linhaObjetivo).join("")}</section>` : "";
+}
+function nomeReserva(n) { n = n || ""; return /Colorado/i.test(n) ? "Colorado" : /Texas/i.test(n) ? "Texas" : /Poland/i.test(n) ? "Polônia" : n; }
+// ---- 07/12 (usuário): carreira guardada pelo jogo, de cada reserva (Caçadas › Resumo)
+async function carregarCarreiraJogo() {
+  const el = $("cac-carreira");
+  if (!el) return;
+  const d = await lerCarreira();
+  if (!d || !d.reservas || !d.reservas.length) { el.innerHTML = `<p class="vazio">Aparece depois de entrar numa reserva com o jogo aberto.</p>`; return; }
+  el.innerHTML = `<div class="car-reservas">${d.reservas.map(r => {
+    const max = Math.max(1, ...r.especies.map(e => e.n));
+    return `<div class="car-res"><h4>${esc(nomeReserva(r.nivel))}</h4>
+      <div class="car-num"><div><b>${fmt(r.abates)}</b><span>abatidos</span></div><div><b>${fmt(r.vendidos)}</b><span>vendidos</span></div>
+        <div><b>${fmt(r.empalhados)}</b><span>empalhados</span></div><div><b>${String(r.km).replace(".", ",")} km</b><span>a pé</span></div></div>
+      <div class="item-sub" style="margin:8px 0 4px">Por espécie (abatidos · vendidos · empalhados)</div>
+      ${r.especies.map(e => `<div class="car-lin"><span>${esc(e.nome)}</span><i style="width:${Math.round(60 * e.n / max)}%"></i><b>${e.n} · ${e.vendidos} · ${e.empalhados}</b></div>`).join("")}
+      <div class="item-sub" style="margin:8px 0 4px">Por tipo de arma</div>
+      ${r.armas.map(a => `<div class="car-lin"><span>${esc(a.nome)}</span><b>${a.n}</b></div>`).join("")}</div>`;
+  }).join("")}</div>`;
+}
 // 12 (02/12): melhor hora e a zona com mais chance de achar a espécie
 // ---- 07/12 (usuário): calibres sugeridos da espécie, separados por tipo de arma. Clicar abre as armas daquele calibre
 // (abas: as suas e as da loja) e a escolha do espaço, 1 ou 2.
@@ -2296,6 +2381,7 @@ function paginaAnimal(a) {
     <div id="melhor-hora" class="melhor-hora" data-tag="${esc(a.tag)}"></div>
     <div id="agenda-animal" data-tag="${esc(a.tag)}"></div>
     <div id="dp-calibres" class="dp-calibres" data-tag="${esc(a.tag)}"></div>
+    <div id="dp-objetivos" data-tag="${esc(a.tag)}"></div>
     <div class="dp-cacar"><button class="mo-principal" onclick="cacarNaMochila('${esc(a.tag)}')"><span class="mo-principal-ico">★</span>
       <span><b>Montar a caçada na Mochila</b><small>balística, armas, munição, chamadores e licença desta espécie</small></span></button></div>
     <div class="dp-colunas">
@@ -2654,6 +2740,7 @@ function cacAba(a) {
   $("cac-extra").style.display = ["dinheiro", "caes"].includes(a) ? "" : "none";
   // 03/12 (limpeza): 5 sub-abas. Resumo traz os últimos 7 dias; Troféus junta Sala, Coleção e Conquistas;
   // Dinheiro junta o balanço por sessão e o lucro por espécie
+  if (a === "resumo") carregarCarreiraJogo();
   if (a === "historico") carregarHistorico();
   else carregarCacExtra();
   if (a === "trofeus") carregarColecao();

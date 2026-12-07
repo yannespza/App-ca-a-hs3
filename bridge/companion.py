@@ -40,6 +40,7 @@ import zipfile
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import carreira
 import extras
 import imagens
 import painel
@@ -2662,6 +2663,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                 achadas.append(a["tag"])
         return achadas
 
+    def carreira_jogo(self):
+        """07/12: carreira.json do mod (Scripts\\carreira.lua, a cada 60 s numa reserva)."""
+        return self.cache.json(self.caminho("carreira.json"), None)
+
+    def dados_carreira(self):
+        d = self.carreira_jogo()
+        return {"pronto": isinstance(d, dict), "reservas": carreira.resumo(d), "objetivos": carreira.objetivos(d, self.nivel()),
+                "lido_em": (d or {}).get("ts") if isinstance(d, dict) else None}
+
     def contratos_jogo(self):
         d = self.cache.json(self.caminho("contratos_jogo.json"), None)
         if not d or not self.em_reserva() or time.time() - (d.get("ts") or 0) > 120:
@@ -2687,7 +2697,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
             tipo = "atrair" if re.search(r"apito|chamad|atrai|isca|chamariz", texto) else \
                 ("distancia" if dist and re.search(r"dist|longe|mais de|alcance", texto) else ("abater_grupo" if grupo else "abater_qualquer"))
             especies_txt = self.especies_citadas(texto)
+            cat = carreira.contrato_info(c.get("id")) or {}      # 07/12: quanto paga de reputação (catálogo do jogo)
             saida.append({"id": "jogo:" + str(c.get("id") or len(saida)), "titulo": limpo(c.get("titulo")) or "Contrato do jogo",
+                          "reputacao": cat.get("reputacao") or None, "sequencia": cat.get("sequencia") or None,
+                          "dificuldade": {"Easy": "Fácil", "Medium": "Médio", "Hard": "Difícil"}.get(cat.get("dificuldade")) if cat.get("diario") else None,
                           "descricao": limpo(c.get("descricao")), "vendedor": self.VENDEDORES.get(vend, vend or "Jogo"), "vendedor_tag": c.get("vendedor"),
                           "rastreado": bool(c.get("rastreado")), "objetivos": objs, "do_jogo": True, "especies": especies_txt,
                           "tempo_min": round(tempo / 60) if isinstance(tempo, (int, float)) and c.get("limitado") and tempo > 0 else None,
@@ -5108,7 +5121,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 nivel = min(5, v // 200)
                 agentes.append({"tag": tag, "nome": nome, "valor": v, "nivel": nivel,
                                 "proximo": None if nivel >= 5 else (nivel + 1) * 200,
-                                "progresso": 1.0 if nivel >= 5 else (v - nivel * 200) / 200})
+                                "progresso": 1.0 if nivel >= 5 else (v - nivel * 200) / 200,
+                                # 07/12 (usuário): sequência (bônus do jogo, até 25) e contratos de história deste agente
+                                "sequencia": int((r or {}).get("sequencia") or 0) if r else None,
+                                "historia": carreira.historia(self.carreira_jogo(), self.nivel(), tag)})
             earl = self.pontos_earl()
             r_atual = self.reserva()
             lista = [m for m in self.dados["missoes"] if r_atual and m.get("reserva") == r_atual]
@@ -5125,6 +5141,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "conectado": self.conectado(),
                 "em_reserva": self.em_reserva(),
                 "estado": st,
+                "clima": carreira.clima_info(st),     # 07/12: card do clima (agora, o próximo e quanto falta)
                 "reputacao_mapa_atual": rep, "agentes": agentes, "earl": earl, "contratos_feitos": self.contratos_feitos(),
                 "mapa": self.info_mapa(),
                 "pino_app": self.dados.get("pino_app"),
@@ -5537,6 +5554,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.dados_mochila(ids, esp))
         if caminho == "/api/loja":
             return self.responder(200, APP.dados_loja())
+        if caminho == "/api/carreira":
+            return self.responder(200, APP.dados_carreira())
         if caminho == "/api/licencas_loja":
             return self.responder(200, APP.dados_licencas_loja())
         if caminho == "/api/bandos":

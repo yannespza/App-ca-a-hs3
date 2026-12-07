@@ -89,6 +89,7 @@
         <select id="bd-filtro" class="mj-filtro" style="display:none" title="Quais bandos mostrar"></select>
         <span id="bd-estado" class="bd-estado" style="display:none"></span>
       </div>
+      <div class="campo-card" id="campo-card" hidden></div>
       <div class="mapa-botoes">
         <button class="btn-mapa ativo" id="btn-eu" onclick="centralizar()" title="Seguir o caçador no mapa (arrastar o mapa solta)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>Eu</button>
@@ -137,6 +138,7 @@
             <section class="cac-bloco"><h3>Últimos 7 dias</h3><div class="tele-linhas" id="cac-semana"></div></section>
             <section class="cac-bloco largo"><h3>Últimos abates</h3><div id="ultimos"></div></section>
             <section class="cac-bloco largo"><h3>Sessão de jogo</h3><div id="cac-sessao"></div></section>
+            <section class="cac-bloco largo"><h3>Carreira no jogo <small class="item-sub">· o que o próprio jogo guardou, desde o começo</small></h3><div id="cac-carreira"></div></section>
             <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="cac-recordes"></div></section>
           </div>
         </div>

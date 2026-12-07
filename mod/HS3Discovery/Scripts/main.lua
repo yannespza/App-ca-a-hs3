@@ -39,6 +39,7 @@ function FindFirstOf(nome)
 end
 _G.HS3_LIMPAR_CACHE = function() cacheObj = {} end
 
+local climaCache = { t = 0 }  -- 07/12: clima e previsão (só números/texto), relidos a cada 30 s
 local ventoCache = { t = 0 }   -- vento e ruído do caçador (números), relidos a cada 3 s
 local nomeJogador = nil           -- nome do caçador no jogo (PlayerState:GetPlayerName)
 local VENDOR = "NPC.Vendor.SportsShooter"
@@ -152,10 +153,36 @@ local function readState()
         end)
         pcall(function()
             local d = FindFirstOf("HS3AttributeSet_Detection")
-            if d and d:IsValid() then ventoCache.ruido = d.SoundDetectionFactor.CurrentValue end
+            if d and d:IsValid() then
+                ventoCache.ruido = d.SoundDetectionFactor.CurrentValue
+                -- 07/12 (usuário): como os bichos te percebem agora (roupa + postura), para o mostrador do mapa
+                ventoCache.percepcao = { visao = d.VisualDetectionFactor.CurrentValue, som = d.SoundDetectionFactor.CurrentValue,
+                    cheiro = d.SmellDetectionFactor.CurrentValue, estrutura = d.InHuntingStructure.CurrentValue }
+            end
         end)
     end
-    s.vento, s.ruido = ventoCache.vento, ventoCache.ruido
+    s.vento, s.ruido, s.percepcao = ventoCache.vento, ventoCache.ruido, ventoCache.percepcao
+    -- 07/12 (usuário: card do clima): clima de agora, previsão (início e fim em minutos desde o ano 1, como o
+    -- DateTime do jogo) e a data do jogo. Lista de structs: a cada 30 s e só com as listas livres.
+    if os.time() - (climaCache.t or 0) >= 30 and listasLivres() then
+        climaCache.t = os.time()
+        pcall(function()
+            local env = FindFirstOf("EnvironmentManagerComponent")
+            if not (env and env:IsValid()) then return end
+            local c = { data = { env.Year, env.Month, env.Day }, relogio = env.InGameClockSpeed, prev = {} }
+            pcall(function() c.atual = env.CurrentWeatherCondition:GetFName():ToString() end)
+            pcall(function() c.transicao = env.bIsTransitioning end)
+            env.CurrentWeatherForecast.Entries:ForEach(function(_, e)
+                local x = e:get()
+                if #c.prev < 12 then
+                    c.prev[#c.prev + 1] = { c = x.WeatherConditionAssetId.PrimaryAssetName:ToString(),
+                        ini = x.StartDateInTicks // 600000000, fim = x.EndDateInTicks // 600000000 }
+                end
+            end)
+            climaCache.v = c
+        end)
+    end
+    s.clima = climaCache.v
 
     -- moedas
     local store = FindFirstOf("HS3StoreSaveGame")
@@ -1525,6 +1552,13 @@ local function periodic()
         pcall(function()
             local Hr = modulo("horarios.lua")
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
+        end)
+    end
+    -- 07/12: carreira guardada pelo jogo (abates, armas, objetivos do diário, contratos de história) -> carreira.json
+    if curto and ticks % 60 == 37 and listasLivres() then
+        pcall(function()
+            local Cr = modulo("carreira.lua")
+            if Cr then local c = ctxScripts(); c.nivel = curto; Cr.exportar(c) end
         end)
     end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
