@@ -316,6 +316,36 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - O mod mede o chão no destino com LineTrace; com o destino a ~3 km o terreno não carregou, o traço falha e o mod cancela ("viagem cancelada: sem altura do chão no destino"). Perto (≤500 m) funciona. Solução no app: viagem em etapas (ponto do mapa com altura + saltos de 500 m).
 - 07/12 01h07: a grade de alturas (50 m, com aves voando) largou o caçador no céu e ele desmaiou. Teleporte só usa altura exata (ponto do mapa/barraca a até 30 m); caindo (chao=false e a altura desce >8 m) logo após um teleporte, o app pede o teleporte sem altura e o mod mede o chão já carregado.
 
+## Inventário do que dá para ler (07/12, sondas dev\sonda_inventario1.lua e 2, só leitura, jogo seguiu normal)
+
+Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
+- Clima e vento (EnvironmentManagerComponent): data do jogo (Year/Month/Day), Latitude/Longtitude/TimeZone,
+  CurrentWeatherCondition (ex.: WeatherCondition_Clear_Calm), previsão do clima (CurrentWeatherForecast.Entries:
+  WeatherConditionAssetId + StartDateInTicks/EndDateInTicks, 5 h) e do vento (CurrentWindForecast.Entries:
+  DesiredAngle + ticks, 4 h; viu 251→267→283→300→319°). Ticks = FDateTime (100 ns desde o ano 1).
+- Jogador: HS3CharacterAttributeSet (Heartbeat 60, MovementSpeed 195, SprintSpeed 278, HunterSense*),
+  HS3AttributeSet_Detection (Visual 0,90 · Sound 0,95 · Smell 0,98 = efeito das roupas; InHuntingStructure),
+  HS3AttributeSet_Scope (Zoom/MinZoom/MaxZoom, ZeroingDistanceValue). HS3AttributeSet_Weapon fica no PlayerState e
+  dá tudo 0 (não serve para comparar armas).
+- Nível por XP NÃO existe no HS3: PlayerLevelFunctionLibrary dá XP -1 / nível -1 e MiscPlayerProperty.XP = 0.
+  A progressão é a reputação por vendedor: ReputationPerVendor[tag] = { Reputation, ReputationStreak };
+  Default__HS3ContractDeveloperSettings: níveis 1–5 a cada 200 (teto 1000), bônus de sequência até 25,
+  contrato diário dá 10 (fácil) / 25 (médio) / 50 (difícil).
+- Save (chunks, mapa por mapa): PlayerMovement (andou, dirigiu, pulos), AnimalTracks (pegadas achadas por espécie),
+  AnimalBagged (abatidos/vendidos/empalhados por espécie; "tiros" vem 0) + WeaponData (abates por tipo de arma e por
+  arma), cães (raça, nome, XP 0), HS3ContractsSaveChunk.PerMapReputationContractSaveData[mapa].CompletedUniqueContracts
+  (contratos de história já feitos, ex.: DA_Contract_Story_Ranger_COL_06_Wolves).
+- Diário de campo: FieldJournalObjectiveSystemSaveSlotChunk.CompletedObjectives é MAPA por reserva (não lista):
+  [mapa].CompletedObjectives[] = { AssetId, SubjectKey (espécie/arma), ObjectiveType } (Colorado 40, Texas 32).
+  Os objetivos existentes são objetos carregados: FieldJournalObjective_BaggedAnimal (59), _FindAnimalTracks (11),
+  _WeaponTypeKills (54), _PlayerMovement (6), _AllGeneratedObjectives (4), com Title em português e marcadores
+  ({0}, {Species}, plural). O gerente do jogador declara 87.
+- Bichos carregados: AnimalBehaviourComponent (BehaviourStateValue, bIsAlerted, ansiedade, curioso, toca, Vocalization
+  EAnimalVocalization). Os nomes dos estados por família (E_Cervidae_BehaviourStates etc.) vêm como NewEnumeratorN:
+  número sem nome. A classe do bicho já diz idade/sexo (BP_Elk_AdultFemale_a, BP_BighornSheep_Juvenile_a, _Mature_a).
+- Não achado / vazio: HS3QuickHuntSaveChunk (sem caçada rápida), itens colocados (PlaceableItemManager.PlacedActorData
+  vazio), vida do carro (0 sem carro carregado), bônus de reputação (listas vazias).
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).
