@@ -1355,7 +1355,7 @@ def _missao(c, especie=None, grupo=None, mid="m_esp"):
 
 
 def _tres_bandos():
-    zs, bichos = [], []
+    zs = []
     for k in range(3):
         b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
         zs.append(zona(b, grupo=10 + k))
@@ -1493,7 +1493,7 @@ def t_espreita_sem_ofertas(c, mod, painel, **_):
 
 
 def _seis_bandos():
-    zs, bichos = [], []
+    zs = []
     for k in range(6):
         b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
         zs.append(zona(b, grupo=30 + k))
@@ -1735,6 +1735,26 @@ def t_espreita_acabou_chegar(c, mod, painel, **_):
         c.populacao = {}
         simulacao._estado(c).update(ok=False, bichos={})
         c.dados["missoes"] = []
+
+
+@regra("Espreita de predador: SÓ zona de descanso (no jogo eles param lá); nas de comer/beber não oferece")
+def t_espreita_predador(c, mod, painel, **_):
+    import espreita
+    LOBO = "Animals.Types.Wolf.Gray"
+    zs = []
+    for k in range(3):
+        b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
+        zs.append(zona(b, esp=LOBO, tipo="Sleeping", grupo=70 + k))
+        zs.append(zona({"x": b["x"] + 30000, "y": b["y"]}, esp=LOBO, tipo="Eating", grupo=70 + k))
+    _missao(c, especie=LOBO)
+    dormindo = [{"id": 700 + k, "especie": LOBO, "x": z["x"] + 1500, "y": z["y"]} for k, z in enumerate(zs) if z["tipo"] == "Sleeping"]
+    comendo = [{"id": 800 + k, "especie": LOBO, "x": z["x"] + 1500, "y": z["y"]} for k, z in enumerate(zs) if z["tipo"] == "Eating"]
+    cenario(c, mod, hora=12.0, zonas=zs, animais=dormindo)
+    o = espreita.opcoes(c)["lista"][0]
+    assert o["predador"] and len(o["bandos"]) == 3 and all(b["tipo"] == "Sleeping" for b in o["bandos"]), o["bandos"]
+    cenario(c, mod, hora=12.0, zonas=zs, animais=comendo)
+    assert not espreita.opcoes(c)["lista"], "ofereceu predador em zona de comer"
+    c.dados["missoes"] = []
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 

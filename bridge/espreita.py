@@ -24,6 +24,14 @@ PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
 # 07/12 00h05 (medido no jogo): predador circula; das zonas com lobo, 2 de 5 esvaziaram em ~4 min reais e as de urso,
 # todas em ~7 min. Veado, uapiti, carneiro: 0–5% no meio do horário.
 CIRCULA = ("Wolf", "Bear", "Feline", "Fox", "Coyote", "Lynx", "Bobcat", "Cougar")
+# 07/12 00h10 (usuário: "os predadores ficam mais nas zonas de descanso; se for o caso, a regra para predadores será
+# apenas zonas de descanso") — conferido no jogo (10h20–10h33, horário de descanso deles): lobo 64–66 bichos nas zonas de
+# descanso e 0 de 12 zonas esvaziaram; urso 10–11 e 0 de 10; raposa 13 e 1 de 13. Nas de comer/beber os predadores
+# esvaziam em minutos. Predador = espreita SÓ em zona de descanso, enquanto dura o horário de dormir da espécie.
+
+
+def predador(tag):
+    return any(k in (tag or "") for k in CIRCULA)
 RAIO_NA_ZONA = 120
 PAUSA_BANDO_H = 72        # 06/12 23h00 (usuário): bando em que você já fez espreita só volta depois de 3 dias do jogo
 PAUSA_BANDO_S = PAUSA_BANDO_H * painel.HORA_JOGO_S     # sem o relógio do jogo: o mesmo em tempo real (18 h)
@@ -285,13 +293,13 @@ def _anotar_recente(c, z):
 
 
 # ------------------------------------------------------------------ horário
-def _intervalos_comer(c, tag):
+def _intervalos_comer(c, tag, chave="comer"):
     try:
         hs = c.horarios_especies(c.nivel())
         h = painel.horario_especie(hs, tag)
     except Exception:
         h = None
-    iv = (h or {}).get("comer") if isinstance(h, dict) else None
+    iv = (h or {}).get(chave) if isinstance(h, dict) else None
     return [tuple(x) for x in iv or [] if isinstance(x, (list, tuple)) and len(x) == 2]
 
 
@@ -299,9 +307,10 @@ def _dentro(h, a, b):
     return (a <= h < b) if a <= b else (h >= a or h < b)
 
 
-def janela_agora(c, tag, z, h):
-    """(aberta, fecha_h, abre_em_h): a janela de comer da espécie (horário do jogo); sem ele, as horas da zona."""
-    iv = _intervalos_comer(c, tag)
+def janela_agora(c, tag, z, h, chave="comer"):
+    """(aberta, fecha_h, abre_em_h): a janela de comer (ou dormir) da espécie (horário do jogo); sem ele, as horas da
+    zona."""
+    iv = _intervalos_comer(c, tag, chave)
     if iv:
         for a, b in iv:
             if _dentro(h, a, b):
@@ -495,8 +504,11 @@ def opcoes(c):
     lista = []
     for tag, missoes_ in alvos.items():
         hor = por_horario(tag)
-        zs = [z for z in zonas if z.get("especie") == tag and z.get("tipo") != "Sleeping"
-              and (hor or z.get("tipo") in ("Eating", "Drinking"))
+        pred = predador(tag) and not hor
+        tipos_ok = ("Sleeping",) if pred else ("Eating", "Drinking")
+        janela = "dormir" if pred else "comer"
+        zs = [z for z in zonas if z.get("especie") == tag
+              and ((hor and z.get("tipo") != "Sleeping") or (not hor and z.get("tipo") in tipos_ok))
               and not any(painel._dist(z, k) < 50 for k in cansadas)
               and _chave_bando(z) not in pausa and painel.chave_zona(z) not in pausa]
         if not zs:
@@ -524,7 +536,8 @@ def opcoes(c):
                 # poucos a partir de ~20 min (de jogo) antes do FIM do horário de comer DA ESPÉCIE (veado 9h41) e segue
                 # saindo depois; no meio do horário quase nenhuma zona esvazia. Vale o fim desse horário (o do jogo),
                 # não as horas arredondadas da zona.
-                aberta_j, fim_j, _ = janela_agora(c, tag, z, h) if _intervalos_comer(c, tag) else (False, None, None)
+                aberta_j, fim_j, _ = (janela_agora(c, tag, z, h, janela) if _intervalos_comer(c, tag, janela)
+                                      else (False, None, None))
                 fecha, aprendeu = (fim_j if aberta_j and fim_j is not None else fica_ate(c, tag, z, h)), False
                 hh_ = historico_zona(c, z)
                 if hh_.get("saiu_h") is not None:
@@ -625,7 +638,7 @@ def opcoes(c):
         except Exception:
             lic = None
         lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
-                      "circula": any(k in tag for k in CIRCULA),
+                      "predador": predador(tag) and not hor,
                       "por_horario": hor, "missoes": missoes_, "bandos": bandos,
                       "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
                       "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})

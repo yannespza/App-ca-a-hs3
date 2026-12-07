@@ -370,7 +370,7 @@ async function carregarOpcoesTocaia(silencioso) {
     const exato = o.exato ? `<div class="of-meta esp-exato">🎯 Um dos bandos tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>${o.por_horario ? "pelo horário" : "bicho na zona agora"}</small>
       <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
-      <div class="of-meta">${ms}</div>${lic}${exato}${o.circula ? `<div class="of-meta">⚠ Predador circula muito: a zona pode esvaziar em poucos minutos. Vá direto.</div>` : ""}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
+      <div class="of-meta">${ms}</div>${lic}${exato}${o.predador ? `<div class="of-meta">Predador: só nas zonas de descanso, onde ele fica parado (nas de comer e beber ele não para).</div>` : ""}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
   }).join("") + semBicho;
 }
