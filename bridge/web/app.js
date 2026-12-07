@@ -695,8 +695,9 @@ function atualizarMarcadores(d) {
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
-  // 07/12 (usuário): a data do jogo (do próprio jogo) no lugar do "Dia N" do app, quando o mod já leu
-  if (st.hora != null) $("btn-tempo-hora").textContent = (d.clima && d.clima.data ? `${d.clima.data} · ` : d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
+  // 07/12 (usuário: "deixe o número do dia também, ajuda a entender"): Dia N do app + a data do próprio jogo + hora
+  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "")
+    + (d.clima && d.clima.data ? `${d.clima.data} · ` : "") + horaTexto(st.hora);
   desenharCampoCard(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
