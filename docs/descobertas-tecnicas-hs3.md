@@ -294,7 +294,7 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 ## Arquivos do mod (pasta HS3Discovery)
 
 - Scripts\main.lua (carregado ao abrir o jogo) · exportar.lua, mochila.lua, contratos.lua, hud.lua, nitido.lua, licencas.lua, card.lua (recarregados a cada uso) · barracas.lua (mapa do jogo: barracas e emboscada) · barraca3d.lua · relevo.lua · autoteste.lua.
-- Mod escreve: state.json, events.jsonl, animais.json, equipamento.json, calibres.json, catalogo_v2.json, jogo_dados.json, mochila.json, armas.json, arma_mao.json, cao_comandos.txt, licencas.json, contratos_jogo.json, pois_*.json, zonas_*.json, relevo.txt, visada.txt, autoteste.json, output.txt, img\. App escreve: cmd.txt, hud.txt, barracas_jogo.txt, emboscada_jogo.txt, visada_pedido.txt, cards\ (fichas, sit_pronto.txt, seta.png, anel_00..12.png). Ícones do mod: icones\barraca.png, emb_alvo.png, emb_zona.png, emb_rota.png.
+- Mod escreve: state.json, events.jsonl, barraca3d_chao.txt, animais.json, equipamento.json, calibres.json, catalogo_v2.json, jogo_dados.json, mochila.json, armas.json, arma_mao.json, cao_comandos.txt, licencas.json, contratos_jogo.json, pois_*.json, zonas_*.json, relevo.txt, visada.txt, autoteste.json, output.txt, img\. App escreve: cmd.txt, hud.txt, barracas_jogo.txt, emboscada_jogo.txt, visada_pedido.txt, cards\ (fichas, sit_pronto.txt, seta.png, anel_00..12.png). Ícones do mod: icones\barraca.png, emb_alvo.png, emb_zona.png, emb_rota.png.
 - Scripts de teste: tools/dev-mod/ no repositório; rodam pelo comando script x.lua a partir de HS3Discovery\dev\. Mandar cada sonda com nome novo (nome repetido pode entregar o conteúdo velho). Só rodar sonda no jogo com o usuário pedindo/autorizando.
 
 ## App (histórico)
@@ -384,6 +384,11 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   10 m a oeste do ponto guardado (a barraca 3D fica no próprio ponto).
 - Barraca 3D (07/12 12h10): o apagar (K2_DestroyActor) esperava o calmo de 90 s depois de cada teleporte; agora vale
   10 s depois de entrar na reserva. Criar continua só depois do calmo (criar com a reserva carregando fecha o jogo).
+- Barraca 3D flutuando (07/12 12h30): a cada reserva carregada a barraca é recriada e o chão era medido de novo com
+  você longe; deu a mesma falha do teleporte (411756: -19448 ao montar, -19212 depois = 2,4 m no ar; fe4eb8 +2,2 m).
+  Agora o chão medido com você a até 300 m fica em barraca3d_chao.txt (id, z) e vale nas próximas vezes; sem ele a
+  barraca nasce provisória e é assentada (K2_SetActorLocation) quando você chega a 300 m. Para medir com a barraca
+  já criada, a colisão dela é desligada durante o traço (senão o traço bate no teto da lona).
 
 ## Não funcionou
 

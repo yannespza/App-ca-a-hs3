@@ -52,6 +52,43 @@ local function alturaChao(x, y, zRef)
     return z
 end
 
+-- 07/12 12h30 (usuário: "coloco a barraca, ela fica no chão; quando teleporto pra ela depois de um tempo, tá flutuando"):
+-- a cada reserva carregada a barraca é criada de novo e o chão era medido de novo, com você longe. Longe, o terreno
+-- ainda não carregou e a medida sai errada (no registro: 411756 -19448 ao montar, -19212 depois = 2,4 m no ar).
+-- Agora o chão medido com você perto (até 300 m) fica guardado em barraca3d_chao.txt e vale para sempre; sem medida
+-- de perto a barraca é criada provisória e, quando você chega a 300 m dela, o mod mede de novo e a assenta no chão.
+local PERTO = 30000
+local chaoSalvo = nil       -- id -> altura do chão medida de perto
+local function lerChao(DIR)
+    if chaoSalvo then return chaoSalvo end
+    chaoSalvo = {}
+    local f = io.open(DIR .. "barraca3d_chao.txt", "rb")
+    if f then
+        for linha in f:lines() do
+            local id, z = linha:match("^([^\t]+)\t([%-%d%.]+)")
+            if id then chaoSalvo[id] = tonumber(z) end
+        end
+        f:close()
+    end
+    return chaoSalvo
+end
+local function gravarChao(DIR)
+    local f = io.open(DIR .. "barraca3d_chao.txt", "wb")
+    if not f then return end
+    for id, z in pairs(chaoSalvo or {}) do f:write(string.format("%s\t%.1f\n", id, z)) end
+    f:close()
+end
+local function posJogador()
+    local p = nil
+    pcall(function()
+        local l = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation()
+        p = { x = l.X, y = l.Y }
+    end)
+    return p
+end
+local function perto(b, p) return p ~= nil and (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2 <= PERTO * PERTO end
+local function medir(b) return alturaChao(b.x, b.y, b.z) or alturaChao(b.x, b.y, b.z + 2600) end   -- 2ª: morro acima
+
 -- giro fixo por barraca (o mesmo a cada vez que ela é criada), para não ficarem todas alinhadas
 local function giro(id)
     local h = 0
@@ -73,6 +110,7 @@ local function pintar(comp, DIR)
 end
 
 local criadas = {}          -- id -> caminho do ator (texto; nada de UObject guardado entre passos)
+local provisorias = {}      -- id -> altura usada sem medida de perto (acerta quando você chegar a 300 m)
 local falhas = {}           -- id -> vezes que falhou (desiste depois de 3)
 
 local function atorDe(id)
@@ -83,13 +121,12 @@ local function atorDe(id)
     return ok(a) and a or nil
 end
 
-local function criar(id, b, ctx)
+local function criar(id, b, ctx, z)
     local tenda = nil
     pcall(function() tenda = StaticFindObject(TENDA) end)
     if not ok(tenda) then pcall(function() tenda = LoadAsset(TENDA) end) end
     if not ok(tenda) then pcall(function() tenda = StaticFindObject(TENDA) end) end
     if not ok(tenda) then error("malha da barraca não carregou") end
-    local z = alturaChao(b.x, b.y, b.z) or alturaChao(b.x, b.y, b.z + 2600) or b.z   -- 2ª: morro acima
     local g = math.rad(giro(id)) / 2
     local tf = { Rotation = { X = 0, Y = 0, Z = math.sin(g), W = math.cos(g) },
                  Translation = { X = b.x, Y = b.y, Z = z }, Scale3D = { X = ESCALA, Y = ESCALA, Z = ESCALA } }
@@ -130,7 +167,7 @@ end
 local nivelVisto = nil
 function M.sincronizar(ctx)
     if not ligado(ctx.DIR) then return end
-    if ctx.nivel ~= nivelVisto then criadas, falhas, nivelVisto = {}, {}, ctx.nivel end   -- reserva nova: tudo de novo
+    if ctx.nivel ~= nivelVisto then criadas, falhas, provisorias, nivelVisto = {}, {}, {}, ctx.nivel end   -- reserva nova: tudo de novo
     local l = lista(ctx.DIR, ctx.nivel)
     for id in pairs(criadas) do
         if not l[id] then apagar(id, ctx) end
@@ -142,10 +179,41 @@ function M.sincronizar(ctx)
         if not atorDe(id) and (falhas[id] or 0) < 3 then
             _G.HS3_B3D_CRIOU = os.time()
             _G.HS3_MAPA_MEXEU = os.time()
-            local okC, eC = pcall(criar, id, b, ctx)
+            local salvo, pj = lerChao(ctx.DIR), posJogador()
+            local z, medido = salvo[id], true
+            if not z and perto(b, pj) then
+                z = medir(b)
+                if z then salvo[id] = z; gravarChao(ctx.DIR) end
+            end
+            if not z then z, medido = medir(b) or b.z, false end      -- longe: provisória
+            local okC, eC = pcall(criar, id, b, ctx, z)
+            if okC and not medido then provisorias[id] = z end
             if not okC then
                 falhas[id] = (falhas[id] or 0) + 1
                 ctx.log("barraca 3D " .. id .. ": " .. tostring(eC))
+            end
+            break
+        end
+    end
+    -- barraca provisória com você a até 300 m: mede o chão (sem a colisão dela, para o traço não bater no teto) e assenta
+    local pj = nil
+    for id, zAntes in pairs(provisorias) do
+        local b, a = l[id], atorDe(id)
+        if not b or not a then provisorias[id] = nil; break end
+        pj = pj or posJogador()
+        if perto(b, pj) then
+            provisorias[id] = nil
+            local comp = a.StaticMeshComponent
+            pcall(function() comp:SetCollisionEnabled(0) end)
+            local z = medir(b)
+            pcall(function() comp:SetCollisionEnabled(3) end)
+            if z then
+                lerChao(ctx.DIR)[id] = z
+                gravarChao(ctx.DIR)
+                if math.abs(z - zAntes) > 5 then
+                    pcall(function() a:K2_SetActorLocation({ X = b.x, Y = b.y, Z = z }, false, {}, true) end)
+                    ctx.log(string.format("barraca 3D %s assentada no chão: %.0f (estava em %.0f)", id, z, zAntes))
+                end
             end
             break
         end

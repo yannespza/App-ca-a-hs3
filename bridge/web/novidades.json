@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07s",
+  "titulo": "Barraca não flutua mais depois de voltar à reserva",
+  "itens": [
+   "A altura do chão de cada barraca é medida quando você está perto (ao montar) e fica guardada; ao voltar à reserva a barraca é recriada nessa altura, sem medir de longe.",
+   "Barraca montada antes desta versão: na primeira vez que você chegar a até 300 m dela, o mod mede o chão e a assenta (pode descer um pouco logo depois do teleporte).",
+   "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07r",
   "titulo": "Espreita mostra os bandos em pausa e os que pastam; teleporte com a altura certa; barraca some na hora",
   "itens": [
