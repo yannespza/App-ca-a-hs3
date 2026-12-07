@@ -901,22 +901,47 @@ async function esperarTocaia(id) {
   moAviso(r.ok ? `Passando ${r.horas} h no jogo até perto da chegada dele…` : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
   if (r.ok) moFecharModal();
 }
-async function montarMochilaMissao(tag, nome, missao) {
+// 06/12 22h43 (usuário): a arma mais forte e o calibre vêm do app; mira, ponta do cano e bipé do rifle o caçador escolhe
+function rifleOpcoes() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem("hs3_rifle_opcoes") || "null"); } catch { }
+  return o && typeof o === "object" ? o : { mira: true, ponta: "", bipe: false };
+}
+function rifleOpcoesHtml(o) {
+  return `<div class="mo-rifle"><b>No rifle:</b>
+    <label><input type="checkbox" id="rf-mira" ${o.mira ? "checked" : ""} onchange="trocarRifleOpcoes()"> Mira</label>
+    <label>Ponta do cano <select id="rf-ponta" onchange="trocarRifleOpcoes()">
+      <option value="" ${!o.ponta ? "selected" : ""}>nada</option>
+      <option value="silenciador" ${o.ponta === "silenciador" ? "selected" : ""}>Silenciador</option>
+      <option value="freio" ${o.ponta === "freio" ? "selected" : ""}>Freio de boca</option></select></label>
+    <label><input type="checkbox" id="rf-bipe" ${o.bipe ? "checked" : ""} onchange="trocarRifleOpcoes()"> Bipé</label>
+    <small>Só entra o que você já tem. Espingarda fica sem mira.</small></div>`;
+}
+let mochilaAberta = null;
+function trocarRifleOpcoes() {
+  const o = { mira: !!($("rf-mira") || {}).checked, ponta: ($("rf-ponta") || {}).value || "", bipe: !!($("rf-bipe") || {}).checked };
+  try { localStorage.setItem("hs3_rifle_opcoes", JSON.stringify(o)); } catch { }
+  if (mochilaAberta) montarMochilaMissao(mochilaAberta.tag, mochilaAberta.nome, mochilaAberta.missao, true);
+}
+async function montarMochilaMissao(tag, nome, missao, refazer) {
+  const rifle = rifleOpcoes();
+  mochilaAberta = { tag, nome, missao };
   let r;
-  try { r = await post("/api/mochila", { acao: "kit_previa", tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  try { r = await post("/api/mochila", { acao: "kit_previa", tag, rifle }); } catch { return moAviso("O app não respondeu.", "erro"); }
   if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
-  if (!r.resumo.length) return moAviso(`A mochila já está pronta para ${nome}.`, "ok");
   if (!tocaiaAberta || tocaiaAberta.id !== missao) tocaiaAberta = null;
   const CL = { predador: "predador: espingarda no espaço 1 e rifle no espaço 2", grande: "animal grande: arma no espaço 2",
     pequeno: "animal pequeno/médio: arma no espaço 1" };
-  const linhas = r.resumo.map(x => `<li><span class="mo-li-onde">${esc(x.onde)}</span>${x.sai ? `<s>${esc(x.sai)}</s> → ` : ""}<b>${esc(x.entra)}</b></li>`).join("");
+  const linhas = r.resumo.length ? r.resumo.map(x => `<li><span class="mo-li-onde">${esc(x.onde)}</span>${x.sai ? `<s>${esc(x.sai)}</s> → ` : ""}<b>${esc(x.entra)}</b></li>`).join("")
+    : `<li>A mochila já está pronta para ${esc(nome)}.</li>`;
+  const corpo = `<div class="mo-jan-corpo">${rifleOpcoesHtml(rifle)}<ul class="mo-lista-plano" id="mo-plano-lista">${linhas}</ul>
+      <p class="mo-dica">A arma e o calibre mais fortes que você tem para ele, o chamador e o chamariz da espécie (se ela usa e você tem). Cheiro, isca e o resto ficam como estão.
+      ${missao ? "Quando a missão acabar (ou você desistir), a mochila volta sozinha para como está agora." : ""}</p></div>`;
+  if (refazer && $("mo-plano-lista")) { $("mo-plano-lista").innerHTML = linhas; return; }
   moModal(`<header class="mo-jan-topo"><div><h3>Mochila para ${esc(nome)}</h3><small>${esc(CL[r.classe] || "")}</small></div>
-      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo"><ul class="mo-lista-plano">${linhas}</ul>
-      <p class="mo-dica">A arma e o calibre mais fortes que você tem para ele, e o chamador da espécie. Cheiro, chamariz e o resto ficam como estão.
-      ${missao ? "Quando a missão acabar (ou você desistir), a mochila volta sozinha para como está agora." : ""}</p></div>
-    <footer class="mo-jan-rodape"><button class="sec" onclick="voltarTocaia('${esc(missao || "")}')">Cancelar</button>
-      <button class="ok" onclick="voltarTocaia('${esc(missao || "")}');moAcao({acao:'kit_auto',tag:'${esc(tag)}'${missao ? `,missao:'${esc(missao)}'` : ""}})">Montar agora</button></footer>`);
+      <button class="mo-x" onclick="mochilaAberta = null; moFecharModal()">✕</button></header>${corpo}
+    <footer class="mo-jan-rodape"><button class="sec" onclick="mochilaAberta = null; voltarTocaia('${esc(missao || "")}')">Cancelar</button>
+      <button class="ok" onclick="mochilaAberta = null; voltarTocaia('${esc(missao || "")}');moAcao({acao:'kit_auto',tag:'${esc(tag)}',rifle:rifleOpcoes()${missao ? `,missao:'${esc(missao)}'` : ""}})">Montar agora</button></footer>`);
 }
 // licença da espécie do alvo, antes de aceitar (06/12)
 function licencaTocaia(m) {

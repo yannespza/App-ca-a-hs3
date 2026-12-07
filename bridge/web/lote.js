@@ -313,33 +313,50 @@ setInterval(() => {
 // grande com o bicho já na zona de comer/beber; aves e coelhos pelo horário. Chegada a ~300 m contra o vento, depois
 // avançar agachado até a estrutura de caça (primeiro) ou o ponto de tiro. Teleporte direto ou viagem rápida.
 let espreitaLista = [];
+// 06/12 22h43: o bando da espreita em uso saiu da zona: o app (por voz) sugere outro bando
+function espreitaSugestaoHtml() {
+  const e = (ultimoEstado || {}).emboscada || {};
+  const g = e.espreita && e.sugestao;
+  if (!g) return "";
+  return `<div class="toc-missao urgente"><b>O bando saiu da zona da espreita</b>
+    <div class="of-meta">Bando ${g.n} · ${esc(g.zona || "")} · ${esc(g.quando || "")} · ${g.local === "estrutura" ? "em estrutura de caça" : "no chão"}</div>
+    <div class="toc-missao-acoes"><button class="btn-papel verde" onclick="usarEspreitaZona('${esc(g.especie)}', ${g.zx}, ${g.zy}, 'teleporte', ${g.dist_chegada_zona || 300})">Ir para o bando ${g.n}</button></div></div>`;
+}
 async function carregarOpcoesTocaia(silencioso) {
   const el = $("toc-opcoes");
   let r;
   try { r = await (await fetch("/api/espreita_opcoes")).json(); } catch { if (el && !silencioso) el.innerHTML = ""; return; }
   if (!el) return;
-  if (!r || !r.ok) { el.innerHTML = `<p class="item-sub">${esc((r && r.erro) || "Não deu para ver as espreitas agora.")}</p>`; return; }
+  const sug = espreitaSugestaoHtml();
+  if (!r || !r.ok) { el.innerHTML = sug + `<p class="item-sub">${esc((r && r.erro) || "Não deu para ver as espreitas agora.")}</p>`; return; }
   const l = r.lista || [];
   espreitaLista = l;
-  if (r.sem_missao) { el.innerHTML = `<p class="item-sub">Nenhuma missão ativa (Earl ou contrato do jogo) pede uma espécie desta reserva. Aceite uma missão para ver espreitas.</p>`; return; }
+  if (r.sem_missao) { el.innerHTML = sug + `<p class="item-sub">Nenhuma missão ativa (Earl ou contrato do jogo) pede uma espécie desta reserva. Aceite uma missão para ver espreitas.</p>`; return; }
   const semBicho = (r.sem_bicho || []).length ? `<p class="item-sub">Sem bicho na zona agora: ${r.sem_bicho.map(esc).join(", ")}. A lista se atualiza a cada 15 s.</p>` : "";
-  if (!l.length) { el.innerHTML = semBicho || `<p class="item-sub">Nenhuma espreita agora.</p>`; return; }
+  if (!l.length) { el.innerHTML = sug + (semBicho || `<p class="item-sub">Nenhuma espreita agora.</p>`); return; }
   const bando = (o, b, i) => {
-    const fim = b.estrutura ? `até ${esc(b.estrutura.nome)}` : `até o ponto de tiro`;
+    const local = b.estrutura ? `🏗 Em estrutura de caça` : `No chão`;
+    const fim = b.estrutura ? `até a estrutura` : `até o ponto de tiro`;
     const vr = b.viagem ? `<button class="btn-papel" onclick="usarEspreita(${i}, ${o._i}, 'viagem')" title="Viagem rápida e a pé até o ponto de chegada">Viagem rápida<small> ${esc(b.viagem.nome)} +${b.viagem.min_reais} min a pé</small></button>` : "";
+    const esperar = b.abre_h != null ? `<button class="btn-papel" onclick="passarAteSair(${b.abre_h})">Esperar até ${esc(horaTxt(b.abre_h))}</button>` : "";
+    const hist = b.hist && b.hist.conferidas ? `<div class="of-meta">Suas espreitas aqui: ${b.hist.com_bicho} de ${b.hist.conferidas} com o bicho na chegada</div>` : "";
     return `<div class="esp-bando"><div><b>Bando ${b.n}</b> · ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
-      <div class="of-meta">Chegada a ${b.dist_chegada_zona} m da zona, contra o vento → avance ${b.avancar_m} m agachado ${fim} (${b.dist_final_zona} m da zona)</div>
+      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · chegada a ${b.dist_chegada_zona} m da zona, contra o vento → avance ${b.avancar_m} m agachado ${fim} (${b.dist_final_zona} m da zona)</div>${hist}
       <div class="toc-missao-acoes"><button class="btn-papel" onclick="verEspreita(${i}, ${o._i})">Ver</button>
-        <button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>${vr}</div></div>`;
+        <button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>${vr}${esperar}</div></div>`;
   };
-  el.innerHTML = l.map((o, k) => {
+  el.innerHTML = sug + l.map((o, k) => {
     o._i = k;
     const ms = (o.missoes || []).map(m => `${esc(m.titulo)}${m.de ? ` <small>(${esc(m.de)})</small>` : ""}`).join(" · ");
+    const lic = o.licenca && typeof licencaTocaia === "function" ? licencaTocaia({ licenca: Object.assign({ tag: o.especie }, o.licenca), alvo: { especie_nome: o.nome } }) : "";
+    const exato = o.exato ? `<div class="of-meta esp-exato">🎯 Um dos bandos tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>${o.por_horario ? "pelo horário" : "bicho na zona agora"}</small>
-      <div class="of-meta">${ms}</div>${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
+      <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
+      <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
   }).join("") + semBicho;
 }
+function horaTxt(h) { const hh = Math.floor(h) % 24, mm = Math.round((h - Math.floor(h)) * 60) % 60; return `${hh}h${String(mm).padStart(2, "0")}`; }
 function fmtDist(m) { return m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`; }
 function verEspreita(i, k) {
   const o = espreitaLista[k], b = o && o.bandos[i];
@@ -349,24 +366,35 @@ function verEspreita(i, k) {
   const ll = p => toLL(p);
   L.circleMarker(ll({ x: b.zx, y: b.zy }), { radius: 10, color: "#e0a030", weight: 3, fill: false }).bindTooltip(`${o.nome}: zona`).addTo(grupoEmboscada);
   L.circleMarker(ll(b.chegada), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip("Chegada (contra o vento)").addTo(grupoEmboscada);
-  L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita").addTo(grupoEmboscada);
+  L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita (no chão)").addTo(grupoEmboscada);
   L.polyline([ll(b.chegada), ll(b.final)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
   try { mapa.fitBounds(L.latLngBounds([ll(b.chegada), ll(b.final), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
 }
-async function usarEspreita(i, k, como) {
+function usarEspreita(i, k, como) {
   const o = espreitaLista[k], b = o && o.bandos[i];
   if (!b) return;
+  usarEspreitaZona(o.especie, b.zx, b.zy, como, b.dist_chegada_zona, b.viagem);
+}
+async function usarEspreitaZona(especie, zx, zy, como, distCh, viagem) {
   let r;
-  try { r = await post("/api/espreita_usar", { especie: o.especie, zx: b.zx, zy: b.zy, teleportar: como === "teleporte" }); }
+  try { r = await post("/api/espreita_usar", { especie, zx, zy, teleportar: como === "teleporte" }); }
   catch { r = { ok: false, erro: "Sem resposta do app." }; }
   if (!r.ok) return moAviso(r.erro || "Não deu para usar esta espreita.", "erro");
   emboscadaPrevia = false; emboscadaAssin = "";
-  if (como === "viagem" && b.viagem) return viajarTocaia(b.viagem.x, b.viagem.y, b.viagem.z || 0, b.viagem.nome);
+  if (como === "viagem" && viagem) return viajarTocaia(viagem.x, viagem.y, viagem.z || 0, viagem.nome);
   const tp = (r.plano || {}).teleporte;
   if (tp && !tp.ok) return moAviso(tp.erro || "Não deu para teleportar.", "erro");
-  moAviso(tp && tp.virou ? "Teleportando: o vento virou, o ponto de chegada mudou de lado (contra o vento)." : `Teleportando para a chegada, a ~${b.dist_chegada_zona} m da zona. Avance agachado.`, "ok");
+  moAviso(tp && tp.virou ? "Teleportando: o vento virou, o ponto de chegada mudou de lado (contra o vento)." : `Teleportando para a chegada, a ~${distCh || 300} m da zona. Avance agachado.`, "ok");
   if (typeof marcarSeguindo === "function") marcarSeguindo(true);
-  setTimeout(() => { if ($("emb-plano")) planejarEmboscada(o.especie, null, null, true, true); }, 1500);
+  setTimeout(() => { if ($("emb-plano")) planejarEmboscada(especie, null, null, true, true); }, 1500);
+}
+// 06/12 22h43: no plano em uso da espreita: em estrutura ou no chão, quanto avançar e o outro bando sugerido
+function espreitaPlanoHtml(x) {
+  if (!x) return "";
+  const local = x.estrutura ? `🏗 Em estrutura de caça (${esc(x.estrutura.nome || "")})` : "No chão";
+  const g = x.sugestao;
+  return `<p class="of-meta"><span class="esp-local${x.estrutura ? " est" : ""}">${local}</span>${x.avancar_m ? ` · da chegada${x.dist_chegada_zona ? ` (${x.dist_chegada_zona} m da zona)` : ""}, avance ${x.avancar_m} m agachado` : ""}</p>`
+    + (g ? `<p class="toc-cruza">O bando saiu da zona. <button class="btn-papel verde" onclick="usarEspreitaZona('${esc(g.especie)}', ${g.zx}, ${g.zy}, 'teleporte', ${g.dist_chegada_zona || 300})">Ir para o bando ${g.n}</button></p>` : "");
 }
 // 02/12 (pedido do usuário): viagem rápida até o ponto de viagem mais perto da tocaia (agente, acampamento, torre
 // ou barraca do app). Depois de chegar, refaz a lista e o plano aberto a partir de lá.
@@ -464,8 +492,8 @@ function cartaoEmboscada(p, tag) {
     ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–") + (p.zona.horas_fonte ? ` <small>(${esc(p.zona.horas_fonte)})</small>` : "")],
     ...(p.zona.historico ? [["Suas tocaias aqui", `${p.zona.historico.veio} de ${p.zona.historico.total} com o bando`]] : [])].map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
-    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar tocaia</button>` : ""}</div>
-    <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>
+    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">${p.espreita ? "Tirar espreita" : "Tirar tocaia"}</button>` : ""}</div>
+    <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>${espreitaPlanoHtml(p.espreita)}
     ${p.indo ? `<p class="toc-indo">🐾 ${esc(p.indo.texto)}</p>` : ""}
     ${horariosTocaiaHtml(p.horarios)}
     ${p.cruza ? `<p class="toc-cruza">⚠ A rota passa a ${p.cruza_caminho_m} m do caminho do bando até a zona: pode espantar.</p>` : ""}

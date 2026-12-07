@@ -1416,7 +1416,7 @@ def _melhor_arma(kit, tag, dist, filtro=lambda a: True):
     return (melhor[1], melhor[2]) if melhor else None
 
 
-def sugestao_regras(kit, grupo):
+def sugestao_regras(kit, grupo, pede=None):
     """06/12 (usuário): "Sempre priorize a arma e o calibre mais forte pra cada animal. Troque apenas o necessário:
     arma, calibre, mira (rifle com mira, espingarda sem) e chamadores (cheiro não precisa). Grandes sempre no slot 2; pequenos e médios, slot 1; predadores:
     no slot 1 uma espingarda própria para a espécie além do rifle no slot 2 (podem vir pra cima)."""
@@ -1444,33 +1444,77 @@ def sugestao_regras(kit, grupo):
             armas.append({"arma": m[0]["id"], "espaco": 2 if classe == "grande" else 1, "municao": m[1]["id"]})
     # 06/12 20h38 (usuário): "só espingarda é sem mira". Rifle (e o que não for espingarda) leva a melhor mira que
     # você tem (maior aumento); espingarda fica sem.
+    # 06/12 22h43 (usuário): "perguntar se quer mira, bocal ou silenciador e bipé no rifle; a arma mais forte e o
+    # calibre são indicados pelo app". pede = {"mira": bool, "ponta": "silenciador"|"freio"|"", "bipe": bool}; sem ele,
+    # só a mira (regra de antes). Só acessório que você tem; o que você não tem fica de fora (sem comprar).
     for w in armas:
         a = next((x for x in kit["armas"] if x["id"] == w["arma"]), None)
-        enc = next((e for e in (a or {}).get("acessorios") or [] if e["encaixe"].endswith("Scope")), None)
-        if not a or not enc:
+        if not a:
             continue
+        encs = {e["encaixe"].rsplit(".", 1)[-1]: e for e in a.get("acessorios") or []}
+        enc = encs.get("Scope")
         if a.get("tipo") == "Espingarda":
-            if enc.get("atual"):
+            if enc and enc.get("atual"):
                 w["acessorios"] = {enc["encaixe"]: ""}
-        elif not enc.get("atual"):
-            minhas = [o for o in enc["opcoes"] if not o.get("comprar")]
-            if minhas:
-                w["acessorios"] = {enc["encaixe"]: max(minhas, key=lambda o: _zoom_max(o.get("nome")))["id"]}
+            continue
+        quer = dict(pede) if isinstance(pede, dict) else {"mira": True}
+        acs = {}
+
+        def por(e, filtro, melhor=None):
+            minhas = [o for o in e["opcoes"] if not o.get("comprar") and filtro(o)]
+            if not minhas:
+                return
+            atual = next((o for o in minhas if o.get("atual")), None)
+            if atual and melhor is None:
+                return                                   # já tem um desse tipo montado
+            esc = max(minhas, key=melhor) if melhor else minhas[0]
+            if not esc.get("atual"):
+                acs[e["encaixe"]] = esc["id"]
+
+        if enc:
+            if quer.get("mira"):
+                if not enc.get("atual"):
+                    por(enc, lambda o: True, lambda o: _zoom_max(o.get("nome")))
+            elif enc.get("atual"):
+                acs[enc["encaixe"]] = ""
+        if isinstance(pede, dict):
+            e = encs.get("FrontBarrel")
+            if e:
+                tipo = {"silenciador": "Silenciador", "freio": "Freio de boca"}.get(str(quer.get("ponta") or ""))
+                atual_tipo = next((o["tipo"] for o in e["opcoes"] if o.get("atual")), None)
+                if tipo and atual_tipo != tipo:
+                    por(e, lambda o, t=tipo: o.get("tipo") == t)
+                elif not tipo and e.get("atual"):
+                    acs[e["encaixe"]] = ""
+            e = encs.get("UnderBarrel")
+            if e:
+                if quer.get("bipe"):
+                    if not e.get("atual"):
+                        por(e, lambda o: o.get("tipo") == "Bipé")
+                elif e.get("atual"):
+                    acs[e["encaixe"]] = ""
+        if acs:
+            w["acessorios"] = acs
     escolha = {"armas": armas, "objetos": [], "classe": classe}
-    # chamador da espécie (só chamador: cheiro, chamariz e isca ficam como estão)
-    chamadores = [o for o in kit["objetos"] if o["papel"] == "chamador" and o["tem"]]
-    if chamadores and not any(o["slot"] for o in chamadores):
-        objs = [s for s in kit["slots"] if s["tipo"] == "Inventory.Objects"]
-        servem = {o["item"] for o in kit["objetos"]}
-        livre = next((s["n"] for s in objs if not s["item"]), None)
-        outro_chamador = next((s["n"] for s in objs if s["item"] and "Caller" in (s["item"] or "") and s["item"] not in servem), None)
-        trocavel = next((s["n"] for s in objs if s["item"] and s["item"] not in servem
+    # chamador e (06/12 22h43, usuário) chamariz da espécie, quando ela usa e você tem; cheiro e isca ficam como estão
+    objs = [s for s in kit["slots"] if s["tipo"] == "Inventory.Objects"]
+    servem = {o["item"] for o in kit["objetos"]}
+    usados = set()
+    for papel, chave in (("chamador", "Caller"), ("chamariz", "Decoy")):
+        meus = [o for o in kit["objetos"] if o["papel"] == papel and o["tem"]]
+        if not meus or any(o["slot"] for o in meus):
+            continue
+        livre = next((s["n"] for s in objs if not s["item"] and s["n"] not in usados), None)
+        outro = next((s["n"] for s in objs if s["item"] and chave in (s["item"] or "") and s["item"] not in servem
+                      and s["n"] not in usados), None)
+        trocavel = next((s["n"] for s in objs if s["item"] and s["item"] not in servem and s["n"] not in usados
                          and not any(k in (s.get("categoria") or "") for k in ("Opticals", "Blind"))
                          and not any(k in (s["item"] or "") for k in ("ScentKiller", "WindPowder", "RangeFinder", "Binocular",
-                                                                     "Spray", "Scent", "Decoy", "Bait", "GPS", "Camera"))), None)
-        espaco = livre or outro_chamador or trocavel
+                                                                     "Spray", "Scent", "Decoy", "Caller", "Bait", "GPS", "Camera"))), None)
+        espaco = outro or livre or trocavel        # o de outra espécie sai primeiro (guarda o espaço livre)
         if espaco:
-            escolha["objetos"].append({"item": chamadores[0]["item"], "espaco": espaco})
+            usados.add(espaco)
+            escolha["objetos"].append({"item": meus[0]["item"], "espaco": espaco})
     return escolha
 
 

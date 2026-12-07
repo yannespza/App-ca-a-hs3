@@ -3866,6 +3866,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         r["sugestao"] = extras.sugestao_kit(r)
         return r
 
+    @staticmethod
+    def _rifle_opcoes(corpo):
+        """06/12 22h43: o que o caçador quer no rifle (mira, ponta do cano, bipé). None = só a regra da mira."""
+        r = corpo.get("rifle")
+        if not isinstance(r, dict):
+            return None
+        ponta = str(r.get("ponta") or "")
+        return {"mira": bool(r.get("mira")), "ponta": ponta if ponta in ("silenciador", "freio") else "", "bipe": bool(r.get("bipe"))}
+
     def dados_mochila(self, ids=None, especies=None):
         agora = time.time()
         dados = self.cache.json(self.caminho("jogo_dados.json"), None)
@@ -3926,7 +3935,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
             # 06/12 (usuário): "montar para a espécie" segue as regras (arma e calibre mais fortes, espaço 1/2, predador
             # com espingarda + rifle; só arma, calibre e chamador)
-            escolha = corpo.get("escolha") if acao == "kit" else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0])
+            escolha = corpo.get("escolha") if acao == "kit" else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0], self._rifle_opcoes(corpo))
             linhas, _ = extras.plano_kit(kit, escolha if isinstance(escolha, dict) else {})
             linhas = [l for l in linhas if all(ok_id(x) for x in l.split()[2:])]
             if not linhas:
@@ -3944,7 +3953,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             kit = self.dados_kit(corpo["tag"])
             if not kit.get("pronto") or not kit.get("lida"):
                 return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
-            escolha = corpo.get("escolha") if isinstance(corpo.get("escolha"), dict) else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0])
+            escolha = corpo.get("escolha") if isinstance(corpo.get("escolha"), dict) else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0], self._rifle_opcoes(corpo))
             _, resumo = extras.plano_kit(kit, escolha)
             return {"ok": True, "resumo": resumo, "escolha": escolha, "classe": escolha.get("classe")}
         elif acao == "montar":
@@ -4284,6 +4293,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     painel.atualizar_emboscada(self)
                 except Exception as e:
                     print("tocaia (atualizar):", e)
+                try:      # 06/12 22h43: espreita: o bando saiu da zona (voz, com outro bando) e o que aprender dela
+                    espreita.vigiar(self)
+                except Exception as e:
+                    print("espreita (vigiar):", e)
                 try:      # 02/12: o app aprende o horário real das zonas olhando o jogo
                     painel.observar_zonas(self)
                 except Exception as e:
@@ -4951,6 +4964,10 @@ class Handler(BaseHTTPRequestHandler):
                             except Exception as e_:
                                 print("equipamento (plano em uso):", e_)
                             pl.update(em_uso=True, criada=e.get("criada"), missao=e.get("missao"))
+                            if e.get("espreita"):
+                                pl["espreita"] = {"estrutura": e.get("estrutura"), "local": "estrutura" if e.get("estrutura") else "chao",
+                                                  "avancar_m": e.get("avancar_m"), "sugestao": e.get("sugestao"),
+                                                  "dist_chegada_zona": round(painel._dist(e["ponto_chegada"], e["zona"])) if e.get("ponto_chegada") else None}
                         return self.responder(200, pl)
                     return self.responder(200, painel.emboscada(APP, tag, zona_escolhida=ze))
             except Exception as e:

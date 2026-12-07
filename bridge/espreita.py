@@ -90,6 +90,149 @@ def especies_missoes(c):
     return out
 
 
+# ------------------------------------------------------------------ 06/12 22h43: o bicho exato da missão (censo)
+_CLASSES_TXT = (("adulto maduro", {4}), ("adulto jovem", {2}), ("veterano", {5}), ("maduro", {4, 5}), ("jovem", {0, 1}),
+                ("adulto", {3}))
+
+
+def _req_texto(t):
+    t = (t or "").lower()
+    r = {}
+    if re.search(r"\bmachos?\b", t):
+        r["sexo"] = 0
+    elif re.search(r"\bf[êe]meas?\b", t):
+        r["sexo"] = 1
+    for k, cls in _CLASSES_TXT:
+        if k in t:
+            r["classes"] = cls
+            break
+    if re.search(r"peso m[íi]nimo|\d+\s*kg", t):
+        r["peso"] = True
+    return r
+
+
+def requisitos(c, tag):
+    """O que as missões ativas pedem dessa espécie e que o censo sabe conferir (sexo, classe de idade, potencial, o
+    animal certo). Lista de dicts; vazia = qualquer um serve (nada para dizer)."""
+    out = []
+    try:
+        ativas = c.por_status("ativa")
+    except Exception:
+        ativas = []
+    tags = [tag]
+    for m in ativas:
+        cond = m.get("cond") or {}
+        ts = [m.get("especie"), cond.get("especie"), (m.get("tocaia") or {}).get("especie")] + list(m.get("especies") or [])
+        ok = any(t and _casa(tags, t) for t in ts) or (not any(ts) and m.get("grupo") and painel.grupo_de(tag)[0] == m.get("grupo"))
+        if not ok:
+            continue
+        r = {}
+        if cond.get("alvo_id") is not None:
+            r["id"] = str(cond["alvo_id"])
+        if cond.get("sexo") in ("macho", "femea"):
+            r["sexo"] = 0 if cond["sexo"] == "macho" else 1
+        if cond.get("idade") == "jovem":
+            r["classes"] = {0, 1}
+        elif cond.get("idade") == "maduro":
+            r["classes"] = {4, 5}
+        if isinstance(cond.get("genetica"), (int, float)):
+            r["pot_min"] = cond["genetica"]
+        if isinstance(cond.get("genetica_max"), (int, float)):
+            r["pot_max"] = cond["genetica_max"]
+        if r:
+            out.append(r)
+    try:
+        jogo = c.contratos_jogo()
+    except Exception:
+        jogo = []
+    for cj in jogo:
+        if not (any(_casa(tags, t) for t in cj.get("especies") or []) or
+                (not cj.get("especies") and cj.get("grupo") and painel.grupo_de(tag)[0] == cj.get("grupo"))):
+            continue
+        for o in cj.get("objetivos") or []:
+            if o.get("feito"):
+                continue
+            r = _req_texto(o.get("texto"))
+            if r.get("sexo") is not None or r.get("classes"):
+                out.append(r)
+    return out
+
+
+def _censo_bichos(c):
+    try:
+        import populacao
+        pop = c.pop_aqui() or {}
+        return pop.get("animais") or {}, populacao, pop
+    except Exception:
+        return {}, None, {}
+
+
+def _bate(a, r, populacao, pop, id_):
+    if r.get("id") is not None and str(id_) != r["id"]:
+        return False
+    if r.get("sexo") is not None and a.get("sexo") != r["sexo"]:
+        return False
+    if r.get("classes"):
+        try:
+            maior = populacao._maiores(pop).get(a.get("especie"))
+            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior)
+        except Exception:
+            k = None
+        if k is None or k not in r["classes"]:
+            return False
+    pot = a.get("potencial")
+    if r.get("pot_min") is not None and not (isinstance(pot, (int, float)) and pot >= r["pot_min"]):
+        return False
+    if r.get("pot_max") is not None and not (isinstance(pot, (int, float)) and pot <= r["pot_max"]):
+        return False
+    return True
+
+
+def tem_exato(c, ids, reqs, censo=None):
+    """Algum dos bichos (ids) atende a alguma exigência da missão?"""
+    if not reqs or not ids:
+        return False
+    animais, populacao, pop = censo or _censo_bichos(c)
+    if not animais:
+        return False
+    for id_ in ids:
+        a = animais.get(id_)
+        if a is None:
+            a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        if a and any(_bate(a, r, populacao, pop, id_) for r in reqs):
+            return True
+    return False
+
+
+# ------------------------------------------------------------------ 06/12 22h43: o app aprende com cada espreita
+def _hist(c):
+    return c.dados.setdefault("espreitas_hist", [])
+
+
+def historico_zona(c, z):
+    k = painel.chave_zona(z)
+    nv = c.nivel()
+    hs = [x for x in _hist(c) if x.get("zona") == k and x.get("nivel") == nv]
+    chegadas = [x["chegou"] for x in hs if isinstance(x.get("chegou"), bool)]
+    saidas = sorted(x["saiu_h"] for x in hs if isinstance(x.get("saiu_h"), (int, float)))
+    return {"total": len(hs), "com_bicho": sum(chegadas), "conferidas": len(chegadas),
+            "saiu_h": saidas[len(saidas) // 2] if len(saidas) >= 2 else None}
+
+
+def registrar_fim(c, e, fim):
+    """Fim da espreita (chamado pelo relatório da tocaia): guarda o que aconteceu, para a próxima."""
+    if not e or not e.get("espreita") or e.get("esp_registrada"):
+        return
+    e["esp_registrada"] = True
+    reg = e.get("esp_reg") or {}
+    _hist(c).append({"nivel": e.get("nivel"), "zona": painel.chave_zona(e["zona"]), "especie": e.get("especie"),
+                     "ts": reg.get("ini_ts") or time.time(), "ini_h": reg.get("ini_h"), "n": reg.get("n"),
+                     "chegou": reg.get("chegou"), "saiu_h": reg.get("saiu_h"), "abate": fim == "abate",
+                     "estrutura": bool(e.get("estrutura"))})
+    del _hist(c)[:-300]
+    c.salvar_pendente = True
+
+
 # ------------------------------------------------------------------ horário
 def _intervalos_comer(c, tag):
     try:
@@ -318,8 +461,9 @@ def opcoes(c):
                 v["ordem"] = (-v["n"], -(((v["fecha"] - h) % 24) if v["fecha"] is not None else 0), painel._dist(pos, v["z"]))
                 cands.append(v)
         cands.sort(key=lambda v: v["ordem"])
-        # um por bando do jogo (caça pequena: cada zona é um bando); dos 15 melhores, os que têm estrutura de caça
-        # para a espreita vêm primeiro (usuário: "sempre priorize as estruturas de caça")
+        # um por bando do jogo (caça pequena: cada zona é um bando). Dos 15 melhores, os que têm estrutura de caça para
+        # a espreita vêm SEMPRE primeiro (usuário, 06/12 22h43: "priorizar SEMPRE locais com estruturas"); depois, o
+        # que as suas espreitas ensinaram (bicho ainda lá na chegada)
         vistos_b, pre = set(), []
         for v in cands:
             k = v["z"].get("bando_jogo") or painel.chave_zona(v["z"])
@@ -327,32 +471,79 @@ def opcoes(c):
                 continue
             vistos_b.add(k)
             v["pt"] = pontos(c, v["z"], tag, vp, terr, zonas, estruturas)
+            v["hist"] = historico_zona(c, v["z"])
+            hh = v["hist"]
+            v["nota_hist"] = (hh["com_bicho"] + 1) / (hh["conferidas"] + 2) if hh["conferidas"] else 0.5
             pre.append(v)
             if len(pre) >= 15:
                 break
-        escolhidos = sorted(pre, key=lambda v: (v["ordem"][0], v["pt"]["estrutura"] is None) + tuple(v["ordem"][1:]))[:MAX_BANDOS]
+        escolhidos = sorted(pre, key=lambda v: (v["pt"]["estrutura"] is None, v["ordem"][0], -round(v["nota_hist"], 1))
+                            + tuple(v["ordem"][1:]))[:MAX_BANDOS]
+        # o bicho exato da missão (censo): se um bando fora dos 5 tem, ele entra no lugar do último. O app NÃO diz qual.
+        reqs = [] if hor else requisitos(c, tag)
+        exato = False
+        if reqs:
+            censo = _censo_bichos(c)
+            if any(tem_exato(c, v.get("ids"), reqs, censo) for v in escolhidos):
+                exato = True
+            else:
+                fora = next((v for v in pre if v not in escolhidos and tem_exato(c, v.get("ids"), reqs, censo)), None)
+                if fora is None:
+                    for v in cands:
+                        if v in pre or v["z"].get("bando_jogo") in {x["z"].get("bando_jogo") for x in escolhidos if x["z"].get("bando_jogo")}:
+                            continue
+                        if tem_exato(c, v.get("ids"), reqs, censo):
+                            v["pt"] = pontos(c, v["z"], tag, vp, terr, zonas, estruturas)
+                            v["hist"] = historico_zona(c, v["z"])
+                            fora = v
+                            break
+                if fora is not None:
+                    if len(escolhidos) >= MAX_BANDOS:
+                        escolhidos[-1] = fora
+                    else:
+                        escolhidos.append(fora)
+                    exato = True
+                    fora.setdefault("nota_hist", 0.5)
+                    # na mesma ordem dos outros: a posição não pode entregar qual bando é
+                    escolhidos.sort(key=lambda v: (v["pt"]["estrutura"] is None, v["ordem"][0], -round(v["nota_hist"], 1))
+                                    + tuple(v["ordem"][1:]))
         bandos = []
         for i, v in enumerate(escolhidos):
             z = v["z"]
             pt = v["pt"]
+            hh = v.get("hist") or {}
             vr = viagem_rapida(c, pt["chegada"], z, vp, pv)
+            fecha = v.get("fecha")
+            aprendeu = False
+            if not hor and hh.get("saiu_h") is not None:
+                fecha, aprendeu = hh["saiu_h"], True
             if hor:
-                quando = (f"comendo agora, até {_hora_txt(v['fecha'])}" if v["aberta"] and v["fecha"] is not None
+                quando = (f"comendo agora, até {_hora_txt(fecha)}" if v["aberta"] and fecha is not None
                           else "no horário de comer" if v["aberta"]
                           else f"sai para comer às {_hora_txt((h + v['abre_em']) % 24)}")
             else:
-                quando = (f"{v['n']} na zona agora" + (f", costuma ficar até {_hora_txt(v['fecha'])}" if v["fecha"] is not None else ""))
+                quando = (f"{v['n']} na zona agora" + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
+                          + (" (pelas suas espreitas)" if aprendeu else ""))
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
-                           "fecha": _hora_txt(v["fecha"]) if v.get("fecha") is not None else None,
+                           "fecha": _hora_txt(fecha) if fecha is not None else None,
+                           "abre_h": None if v["aberta"] or v.get("abre_em") is None else round((h + v["abre_em"]) % 24, 3),
+                           "local": "estrutura" if pt["estrutura"] else "chao",
+                           "hist": ({"total": hh["total"], "com_bicho": hh["com_bicho"], "conferidas": hh["conferidas"]}
+                                    if hh.get("total") else None),
                            "dist": round(painel._dist(pos, z)), **pt,
                            "viagem": ({"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr.get("z") or 0,
                                        "metros": vr["metros"], "min_reais": vr["min_reais"]} if vr else None)})
         if not bandos:
             continue
+        try:
+            lic = painel.licenca_ficha(c, tag)
+        except Exception:
+            lic = None
         lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
                       "por_horario": hor, "missoes": missoes_, "bandos": bandos,
-                      "poucos": len(bandos) < MIN_BANDOS})
+                      "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
+                      "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
     sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}]
     return {"ok": True, "lista": lista, "sem_bicho": sem_bicho, "vento_para": round(vp)}
@@ -393,7 +584,9 @@ def usar(c, tag, zx, zy):
                          "vento_para": pl["vento_para"], "metros": pl["metros"], "passos": pl["passos"],
                          "calc_em": time.time(), "vem_de": pl.get("vem_de"), "missao": None,
                          "espreita": True, "ponto_chegada": pt["chegada"], "estrutura": pt["estrutura"],
-                         "avancar_m": pt["avancar_m"], "tiro_m": pt["tiro_m"]}
+                         "avancar_m": pt["avancar_m"], "tiro_m": pt["tiro_m"],
+                         "esp_reg": {"ini_ts": time.time(), "ini_h": (c.estado or {}).get("hora"),
+                                     "n": _na_zona(c, tag, z, painel._vivos_da(c, tag), time.time())[0]}}
     c.dados["emboscada"] = c.emboscada_ativa
     c.salvar_pendente = True
     c._emb_jogo_em = 0
@@ -421,3 +614,69 @@ def ponto_teleporte(c, e):
     pt = pontos(c, z, e.get("especie"), vp, terr)
     e["ponto_chegada"] = pt["chegada"]
     return pt["chegada"], True
+
+
+# ------------------------------------------------------------------ 06/12 22h43: o bando saiu da zona (aviso falado)
+SAIU_S = 45            # zona vazia por 45 s seguidos = o bando saiu
+RAIO_SAIU = 150
+
+
+def vigiar(c, agora=None):
+    """Com a espreita em uso: anota a chegada (bicho ainda lá?) e, antes de você chegar ao ponto final, avisa POR VOZ
+    se o bando saiu da zona, sugerindo outro bando da mesma espécie (usuário: "pode ser aviso sonoro, com a sugestão de
+    ir para outro bando"). Uma vez por espreita."""
+    e = getattr(c, "emboscada_ativa", None)
+    if not e or not e.get("espreita") or not isinstance(e.get("zona"), dict):
+        return None
+    pos = (c.estado or {}).get("pos")
+    h = (c.estado or {}).get("hora")
+    if not isinstance(pos, dict) or not c.em_reserva() or e.get("nivel") != c.nivel():
+        return None
+    agora = agora or time.time()
+    tag, z = e.get("especie"), e["zona"]
+    reg = e.setdefault("esp_reg", {})
+    vivos = painel._vivos_da(c, tag)
+    n = sum(1 for a in vivos if painel._dist(a, z) < RAIO_SAIU)
+    if "chegou" not in reg and painel._dist(pos, e["espera"]) <= 25:
+        reg["chegou"] = n > 0
+        c.salvar_pendente = True
+    if por_horario(tag):
+        return None
+    if n:
+        e.pop("vazia_desde", None)
+        return None
+    if not e.get("vazia_desde"):
+        e["vazia_desde"] = agora
+        return None
+    if agora - e["vazia_desde"] < SAIU_S:
+        return None
+    if reg.get("saiu_h") is None and isinstance(h, (int, float)):
+        reg["saiu_h"] = round(h, 2)
+        c.salvar_pendente = True
+    if e.get("avisou_saiu") or painel._dist(pos, e["espera"]) <= 40:
+        return None
+    e["avisou_saiu"] = agora
+    nome = painel.nome_especie(tag) or "o bicho"
+    sug = None
+    try:
+        op = opcoes(c)
+        esp = next((o for o in op.get("lista") or [] if o["especie"] == tag), None)
+        outros = [b for b in (esp or {}).get("bandos") or [] if painel._dist({"x": b["zx"], "y": b["zy"]}, z) > 50]
+        if outros:
+            b = outros[0]
+            sug = {"especie": tag, "n": b["n"], "zx": b["zx"], "zy": b["zy"], "zona": b["zona"], "quando": b["quando"],
+                   "local": b["local"], "dist_chegada_zona": b["dist_chegada_zona"]}
+    except Exception as x:
+        print("espreita (outro bando):", x)
+    e["sugestao"] = sug
+    if sug:
+        texto = (f"O bando de {nome.lower()} saiu da zona da espreita. Sugiro ir para o bando {sug['n']}, "
+                 f"na zona de {str(sug['zona'] or '').lower()}.")
+    else:
+        texto = f"O bando de {nome.lower()} saiu da zona da espreita. Nenhum outro bando de {nome.lower()} está numa zona agora."
+    if hasattr(c, "avisar"):
+        try:
+            c.avisar(texto, titulo="Espreita", sub=nome, icone="trilha", falar=True, card=False)
+        except Exception as x:
+            print("aviso da espreita:", x)
+    return texto

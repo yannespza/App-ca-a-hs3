@@ -1491,6 +1491,114 @@ def t_espreita_sem_ofertas(c, mod, painel, **_):
         c.dados["missoes"] = []
 
 
+
+def _seis_bandos():
+    zs, bichos = [], []
+    for k in range(6):
+        b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
+        zs.append(zona(b, grupo=30 + k))
+        bichos.append({"id": 300 + k, "especie": ESP, "x": b["x"] + 2000, "y": b["y"]})
+    return zs, bichos
+
+
+@regra("Espreita: estrutura de caça SEMPRE primeiro, mesmo com menos bichos; o cartão diz 'estrutura' ou 'chão'")
+def t_espreita_estrutura_primeiro(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _seis_bandos()
+    bichos += [{"id": 390 + k, "especie": ESP, "x": zs[0]["x"] + 1000 * k, "y": zs[0]["y"]} for k in range(3)]   # bando 1 com 4
+    _missao(c, especie=ESP)
+    cenario(c, mod, vento=270.0, zonas=zs, animais=bichos)
+    vp = painel._vento_para(c)
+    z5 = zs[5]
+    est = {"tipo": "DA_HuntingStructure_MapIconData", "estado": "Map.UI.POI.Discovered", "hash": 7, "z": 0,
+           **painel._ponto(z5["x"], z5["y"], vp + 10, 120)}
+    cenario(c, mod, vento=270.0, zonas=zs, animais=bichos, pois=[est])
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    assert dist({"x": bs[0]["zx"], "y": bs[0]["zy"]}, z5) < 5 and bs[0]["local"] == "estrutura", f"estrutura não veio primeiro: {bs[0]}"
+    assert all(b["local"] == "chao" for b in bs[1:]), "local errado"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: diz só que UM dos bandos tem o animal exato da missão (censo), sem dizer qual; esse bando entra na lista")
+def t_espreita_exato(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _seis_bandos()
+    m = _missao(c, especie=ESP)
+    m["cond"] = {"alvo_id": 305}                      # o bicho do 6º bando (o mais longe: ficaria fora dos 5)
+    c.populacao = {NIVEL: {"animais": {300 + k: {"especie": ESP, "sexo": 0, "idade_dias": 900, "potencial": 0.5} for k in range(6)}}}
+    try:
+        cenario(c, mod, zonas=zs, animais=bichos)
+        o = espreita.opcoes(c)["lista"][0]
+        assert o["exato"], "não disse que um bando tem o animal exato"
+        assert any(dist({"x": b["zx"], "y": b["zy"]}, zs[5]) < 5 for b in o["bandos"]), "o bando com o alvo ficou fora da lista"
+        assert not any("exato" in json.dumps(b) or "alvo" in json.dumps(b) for b in o["bandos"]), "entregou qual bando é"
+        m["cond"] = {"sexo": "femea"}                 # ninguém atende
+        assert not espreita.opcoes(c)["lista"][0]["exato"], "disse que tem o animal exato sem ter"
+    finally:
+        c.populacao = {}
+        c.dados["missoes"] = []
+
+
+@regra("Espreita em uso: bando saiu da zona antes de você chegar → aviso FALADO com outro bando sugerido (uma vez)")
+def t_espreita_saiu(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    cenario(c, mod, zonas=zs, animais=bichos)
+    b0 = espreita.opcoes(c)["lista"][0]["bandos"][0]
+    z0 = {"x": b0["zx"], "y": b0["zy"]}
+    assert espreita.usar(c, ESP, b0["zx"], b0["zy"]).get("ok")
+    falas = []
+    av = c.avisar
+    c.avisar = lambda texto, **k: falas.append((texto, k.get("falar")))
+    try:
+        restantes = [a for a in bichos if dist(a, z0) > 200]
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": restantes})
+        c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        assert espreita.vigiar(c) is None, "avisou sem esperar o bando sair de vez"
+        c.emboscada_ativa["vazia_desde"] -= 60
+        t = espreita.vigiar(c)
+        assert t and falas and falas[-1][1] is True, f"não falou: {falas}"
+        g = c.emboscada_ativa.get("sugestao")
+        assert g and dist({"x": g["zx"], "y": g["zy"]}, z0) > 50 and f"bando {g['n']}" in t, f"sem outro bando: {t} {g}"
+        assert espreita.vigiar(c) is None and len(falas) == 1, "repetiu o aviso"
+        assert c.emboscada_ativa["esp_reg"].get("saiu_h") is not None, "não anotou a hora em que o bando saiu"
+    finally:
+        c.avisar = av
+        c.emboscada_ativa = None
+        c.dados["missoes"] = []
+
+
+@regra("Espreita aprende: cada espreita guarda se o bicho estava lá na chegada e quando saiu; a zona mostra o histórico")
+def t_espreita_aprende(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    c.dados["espreitas_hist"] = []
+    cenario(c, mod, zonas=zs, animais=bichos)
+    b0 = espreita.opcoes(c)["lista"][0]["bandos"][0]
+    for chegou, saiu in ((True, 8.5), (False, 9.0)):
+        assert espreita.usar(c, ESP, b0["zx"], b0["zy"]).get("ok")
+        c.emboscada_ativa["esp_reg"].update(chegou=chegou, saiu_h=saiu)
+        painel.encerrar_tocaia(c, "parada")
+    hh = espreita.historico_zona(c, {"x": b0["zx"], "y": b0["zy"]})
+    assert hh["total"] == 2 and hh["conferidas"] == 2 and hh["com_bicho"] == 1 and hh["saiu_h"] is not None, hh
+    b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if b["zx"] == b0["zx"])
+    assert b["hist"] and b["hist"]["conferidas"] == 2 and "pelas suas espreitas" in b["quando"], b
+    c.dados["espreitas_hist"] = []
+    c.dados["missoes"] = []
+
+
+@regra("Espreita de coelho/ave que abre daqui a pouco tem 'Esperar até' a hora de sair da toca")
+def t_espreita_esperar(c, mod, painel, **_):
+    import espreita
+    zs = [zona({"x": Z_BEBER["x"] - k * 40000, "y": Z_BEBER["y"]}, esp=ESP_COELHO, tipo="Eating", grupo=60 + k) for k in range(3)]
+    _missao(c, especie=ESP_COELHO)
+    cenario(c, mod, hora=16.5, zonas=zs)
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    assert bs and all(not b["aberta"] and b["abre_h"] is not None and abs(b["abre_h"] - 17) < 0.05 for b in bs), bs
+    c.dados["missoes"] = []
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

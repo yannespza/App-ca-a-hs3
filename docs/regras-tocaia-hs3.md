@@ -1,16 +1,17 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (49 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (54 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
-Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
+Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
 
 1. Oferta da missão urgente do veterano (troféu de 85%+).
 2. Ao aceitar a missão do veterano: resumo da zona (painel.resumo_zona_veterano): que zona, a que distância e direção fica o ponto, se o veterano está indo para lá (ou já está), de que lado esperar com o vento, viagem rápida. Aceitou sem zona ainda → "quando o jogo mostrar, eu marco a tocaia e faço o resumo"; o resumo vem por voz quando a tocaia é marcada.
 3. Ao chegar no círculo da tocaia (briefing_tocaia, uma vez por plano): só a sua posição em relação ao vento (a favor / de lado / "cuidado: o vento leva o seu cheiro para a zona, fique do lado X") e se o bicho ainda está indo para a zona, já está nela, não está mais indo ou se algo o assustou (alerta ou correndo). Sem distância, lado, tempo, predador nem conselho.
 4. Fim da tocaia (como já era): "Alvo abatido" (urgente: "leve para empalhar"), "X abatido. Tocaia encerrada." (tocaia comum), "o veterano morreu de velhice. A tocaia acabou."
 5. Câmeras da reserva (06/12, pedido do usuário): quando o alvo da missão (ou, na tocaia comum, um bicho da espécie) entra nos ~110 m do centro da zona andando para ela, uma vez por plano: "De acordo com nossas câmeras na reserva, o alvo/o animal está se aproximando da zona, vindo pelo <lado>." NUNCA diz a distância. Não avisa bicho em alerta nem de passagem para outra zona (painel.aviso_camera_tocaia). Ajustes › "Aviso falado das câmeras da reserva" (aviso_camera_tocaia, ligado de fábrica).
+6. Espreita: o bando saiu da zona (06/12 22h43, usuário: "pode ser aviso sonoro sim, com a sugestão de ir para outro bando"). Com a espreita em uso, antes de você chegar ao ponto final (> 40 m), zona sem nenhum bicho da espécie a 150 m por 45 s seguidos → uma vez: "O bando de X saiu da zona da espreita. Sugiro ir para o bando N, na zona de Y." (ou que nenhum outro bando está numa zona). Só caça grande/média (espreita.vigiar).
 
 - Saíram de vez (código apagado em 03/12): chamariz (funcionou / ninguém respondeu), bicho chegando ou se afastando da zona, leitura do alvo durante a caçada, "o bando não veio", "o vento virou", card do alvo da missão no jogo (distância, lado e vento) e a troca sozinha da tocaia comum para onde o bando está.
 - Sem aviso, o app ainda anota se o bando veio (painel.anotar_resultado_tocaia): bicho da espécie (ou o alvo) a < 60 m da zona → veio; você no ponto 10 min reais depois da hora prevista e ninguém a < 250 m → não veio. Serve para aprender as horas da zona.
@@ -148,6 +149,25 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
 - Em uso, vira o plano da tocaia de sempre (rota, mapa do jogo, relatório), com o ponto final fixo (não se move sozinho).
 - Ofertas automáticas de tocaia do Earl: desligadas (config ofertas_tocaia_auto, padrão falso; as da mesa saem). A
   missão urgente do veterano continua (chave missao_tocaia_earl).
+- 06/12 22h43 (usuário: "Faça todas"):
+  - Animal exato: o censo (sexo, classe de idade, potencial, o animal certo) confere os bichos parados nas zonas contra o
+    que as missões pedem (Earl: cond.alvo_id/sexo/idade/genetica; contratos do jogo: macho/fêmea, jovem, adulto jovem,
+    adulto, adulto maduro, veterano no texto). Se algum bando tem, o cartão diz SÓ "Um dos bandos tem o animal exato que
+    a missão precisa." — NUNCA qual (nenhum campo por bando; se o bando estava fora dos 5, entra e a lista é reordenada
+    pela mesma regra). Peso não está no censo: com peso na missão, "(o peso, o censo não diz)". Aves e coelhos: sem censo.
+  - Bando saiu: aviso falado com outro bando (item 6 dos avisos sonoros) e o botão "Ir para o bando N" na janela e no
+    plano em uso (teleporte para a chegada dele).
+  - Aves e coelhos fechados: "Esperar até HhMM" (passa o tempo até a janela de comer abrir).
+  - Mochila: botão por espécie. Chamador E chamariz da espécie quando ela usa e você tem (o de outra espécie sai antes de
+    usar espaço livre). Na montagem, o caçador escolhe no rifle: mira, ponta do cano (nada / silenciador / freio de boca)
+    e bipé (guardado no aparelho). Arma mais forte e calibre continuam do app; espingarda sem mira; só acessório que você
+    tem. Licença acabada ou inexistente: aviso com o botão de comprar.
+  - Estrutura SEMPRE primeiro na ordem dos bandos (antes do número de bichos). O cartão e o plano em uso dizem
+    "Em estrutura de caça" ou "No chão".
+  - Aprende: cada espreita guarda (dados["espreitas_hist"], até 300) se o bicho estava lá quando você chegou ao ponto
+    (≤ 25 m), a hora em que o bando saiu e se abateu. Com 2+ saídas, "costuma ficar até" vem delas ("pelas suas
+    espreitas"); zonas com mais chegadas com bicho sobem (depois da estrutura e do número de bichos); o cartão mostra
+    "Suas espreitas aqui: A de B com o bicho na chegada".
 
 ## Missões de tocaia do Earl
 

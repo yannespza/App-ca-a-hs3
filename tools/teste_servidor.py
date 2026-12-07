@@ -277,6 +277,29 @@ try:
     i_poe = next((k for k, l in enumerate(lin_) if l == f"mochila acessorio {rifle_} bushnell"), None)
     confere(i_tira is not None and i_poe is not None and i_tira < i_poe,
             "mochila: espingarda sem mira e rifle com a melhor mira que você tem (%s)" % lin_)
+    # 06/12 22h43 (usuário): o caçador escolhe mira, ponta do cano e bipé no rifle; só o que ele tem
+    FB, UB = "Cosmetics.Weapons.Attachments.FrontBarrel", "Cosmetics.Weapons.Attachments.UnderBarrel"
+    for a_ in armas_[1:]:
+        a_["acessorios"] = [{"encaixe": ESC, "nome": "Mira", "atual": None, "opcoes": [dict(mira_)]},
+                            {"encaixe": FB, "nome": "Ponta do cano", "atual": None,
+                             "opcoes": [{"id": "sil", "nome": "Silenciador", "tipo": "Silenciador", "comprar": False},
+                                        {"id": "freio", "nome": "Freio", "tipo": "Freio de boca", "comprar": True}]},
+                            {"encaixe": UB, "nome": "Bipé", "atual": None, "opcoes": [{"id": "bip", "nome": "Bipé", "tipo": "Bipé", "comprar": False}]}]
+    esc_ = _ex.sugestao_regras(kit_, "lobo", {"mira": False, "ponta": "silenciador", "bipe": True})
+    acs_ = esc_["armas"][1].get("acessorios") or {}
+    confere(acs_.get(FB) == "sil" and acs_.get(UB) == "bip" and ESC not in acs_,
+            "mochila: rifle com silenciador e bipé e sem mira quando o caçador pede (%s)" % acs_)
+    esc_ = _ex.sugestao_regras(kit_, "lobo", {"mira": True, "ponta": "freio", "bipe": False})
+    acs_ = esc_["armas"][1].get("acessorios") or {}
+    confere(acs_.get(ESC) == "bushnell" and FB not in acs_ and UB not in acs_,
+            "mochila: freio que você não tem não entra; mira entra (%s)" % acs_)
+    kit_["objetos"] = [{"item": "Caller_Elk", "papel": "chamador", "tem": True, "slot": None, "nome": "Chamador"},
+                       {"item": "Decoy_Elk", "papel": "chamariz", "tem": True, "slot": None, "nome": "Chamariz"}]
+    slots_.append({"n": 7, "tipo": "Inventory.Objects", "idx": 2, "item": None, "nome": None})
+    kit_["tag"] = "Animals.Types.Elk"
+    esc_ = _ex.sugestao_regras(kit_, "cervo")
+    confere({o["item"] for o in esc_["objetos"]} == {"Caller_Elk", "Decoy_Elk"} and len({o["espaco"] for o in esc_["objetos"]}) == 2,
+            "mochila: chamador e chamariz da espécie, cada um no seu espaço (%s)" % esc_["objetos"])
     for a_ in armas_:
         a_.pop("acessorios", None)
     kit_["tag"] = "Animals.Types.Pig.Feral"

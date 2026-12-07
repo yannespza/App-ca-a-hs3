@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-06f",
+  "titulo": "Espreita mais esperta",
+  "itens": [
+   "Quando um dos bandos tem o animal exato que a missão pede (pelo censo), a espreita avisa. Ela não diz qual.",
+   "Se o bando sair da zona antes de você chegar, o app avisa por voz e sugere outro bando, com o botão para ir até ele.",
+   "Aves e coelhos que saem para comer daqui a pouco: botão \"Esperar até\" a hora certa.",
+   "Mochila: chamador e chamariz da espécie. No rifle você escolhe mira, silenciador ou freio de boca e bipé; a arma e o calibre continuam do app.",
+   "Bandos com estrutura de caça vêm sempre primeiro, e o cartão diz se a espreita é em estrutura ou no chão.",
+   "O app aprende com cada espreita: se o bicho ainda estava lá e até quando o bando fica.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06e",
   "titulo": "Espreita no lugar das ofertas de tocaia",
   "itens": [

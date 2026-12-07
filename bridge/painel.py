@@ -663,6 +663,11 @@ def relatorio_tocaia(c, e, fim, abatido=False):
     except Exception as x:
         print("acompanhar tocaia:", x)
     e["relatado"] = True
+    try:                                  # 06/12 22h43: a espreita aprende com o que aconteceu
+        import espreita
+        espreita.registrar_fim(c, e, fim)
+    except Exception as x:
+        print("espreita (registro):", x)
     agora = time.time()
     m_ = re.match(r"^(\d+)h(\d+)$", str(e.get("previsto") or e.get("chegada") or ""))
     prev_h = int(m_.group(1)) + int(m_.group(2)) / 60 if m_ else None
