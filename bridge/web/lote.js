@@ -255,7 +255,7 @@ async function abrirEmboscada() {
   zs.forEach(z => { if (z.especie && !/Bird|Rabbit|Hare/.test(z.especie)) esp[z.especie] = z.especie_nome || z.especie; });
   const lista = Object.entries(esp).sort((a, b) => a[1].localeCompare(b[1]));
   if (!lista.length) return moAviso("Entre numa reserva para planejar a espreita.", "erro");
-  moModal(`<header class="mo-jan-topo"><div><h3>Espreita</h3><small>Só as espécies das suas missões ativas, com o bicho já na zona (aves e coelhos pelo horário). Chegada a ~300 m e espreita sempre contra o vento.</small></div>
+  moModal(`<header class="mo-jan-topo"><div><h3>Espreita</h3><small>Só as espécies das suas missões ativas, com o bicho já na zona (aves e coelhos pelo horário). O teleporte deixa você a ~300 m do ponto de espera, do lado longe da zona, e avisa se o vento está a favor ou contra.</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
     <div class="mo-jan-corpo"><div id="toc-missoes-box">${missoesTocaiaHtml()}</div><div id="toc-opcoes"><p class="item-sub">Procurando bichos nas zonas…</p></div>
       <details class="emb-det"><summary>Plano livre (qualquer espécie)</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="embMissaoPrevia = null; planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
@@ -328,7 +328,7 @@ setInterval(() => {
   carregarOpcoesTocaia(true);
 }, 15000);
 // 06/12 (usuário): Espreita no lugar das ofertas de tocaia. Por espécie das missões ativas, até 5 bandos: caça
-// grande com o bicho já na zona de comer/beber; aves e coelhos pelo horário. Chegada a ~300 m contra o vento, depois
+// grande com o bicho já na zona de comer/beber; aves e coelhos pelo horário. (07/12: o teleporte chega a ~300 m do ponto de espera.) Depois
 // avançar agachado até a estrutura de caça (primeiro) ou o ponto de tiro. Teleporte direto ou viagem rápida.
 let espreitaLista = [];
 // 06/12 22h43: o bando da espreita em uso saiu da zona: o app (por voz) sugere outro bando
@@ -359,7 +359,7 @@ async function carregarOpcoesTocaia(silencioso) {
     const esperar = b.abre_h != null ? `<button class="btn-papel" onclick="passarAteSair(${b.abre_h})">Esperar até ${esc(horaTxt(b.abre_h))}</button>` : "";
     const hist = b.hist && b.hist.conferidas ? `<div class="of-meta">Suas espreitas aqui: ${b.hist.com_bicho} de ${b.hist.conferidas} com o bicho na chegada</div>` : "";
     return `<div class="esp-bando"><div><b>Bando ${b.n}</b> · ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
-      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · chegada a ${b.dist_chegada_zona} m da zona, contra o vento → avance ${b.avancar_m} m agachado ${fim} (${b.dist_final_zona} m da zona)</div>${hist}
+      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · o teleporte deixa você a ~300 m dele; vá agachado ${fim}</div>${hist}
       <div class="toc-missao-acoes"><button class="btn-papel" onclick="verEspreita(${i}, ${o._i})">Ver</button>
         <button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>${vr}${esperar}</div></div>`;
   };
@@ -383,7 +383,7 @@ function verEspreita(i, k) {
   emboscadaPrevia = true; emboscadaAssin = "";
   const ll = p => toLL(p);
   L.circleMarker(ll({ x: b.zx, y: b.zy }), { radius: 10, color: "#e0a030", weight: 3, fill: false }).bindTooltip(`${o.nome}: zona`).addTo(grupoEmboscada);
-  L.circleMarker(ll(b.chegada), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip("Chegada (contra o vento)").addTo(grupoEmboscada);
+  L.circleMarker(ll(b.chegada), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip("Chegada a pé (viagem rápida)").addTo(grupoEmboscada);
   L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita (no chão)").addTo(grupoEmboscada);
   L.polyline([ll(b.chegada), ll(b.final)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
   try { mapa.fitBounds(L.latLngBounds([ll(b.chegada), ll(b.final), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
