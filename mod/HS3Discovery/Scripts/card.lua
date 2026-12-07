@@ -346,13 +346,12 @@ local function sexoDoChamado()
         local a = StaticFindObject(ch.ator:match("%s(.+)$") or ch.ator)
         if not ok(a) then return end
         pcall(function() partes[#partes + 1] = "CreatureId=" .. string.format("%d", a.EcoSimCreatureId) end)
+        -- teste no jogo (07/12): a.CosmeticsComponent... devolve um objeto vazio (TrivialObject), não o número; o sexo
+        -- vem do AnimalCosmeticsComponent cujo dono é o ator (como na sonda sexo 2)
         local sexo = nil
-        pcall(function() sexo = a.CosmeticsComponent.ReplicatedCosmeticInfo.Sex end)
-        if sexo == nil then
-            for _, c in ipairs(FindAllOf("AnimalCosmeticsComponent") or {}) do
-                if sexo == nil then
-                    pcall(function() if c:GetOwner():GetFullName() == ch.ator then sexo = c.ReplicatedCosmeticInfo.Sex end end)
-                end
+        for _, c in ipairs(FindAllOf("AnimalCosmeticsComponent") or {}) do
+            if type(sexo) ~= "number" then
+                pcall(function() if c:GetOwner():GetFullName() == ch.ator then sexo = c.ReplicatedCosmeticInfo.Sex end end)
             end
         end
         if type(sexo) == "number" then partes[#partes + 1] = "Sexo=" .. string.format("%d", sexo) end

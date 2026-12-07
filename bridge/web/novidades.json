@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-07i",
+  "titulo": "Card de chamado com o sexo, conferido no jogo",
+  "itens": [
+   "O card de chamado mostra se quem chamou é macho ou fêmea (testado no jogo: o mod achou o bicho e o sexo dele).",
+   "Quando é fêmea, o texto do card não fala mais em macho.",
+   "Teleporte da espreita conferido no jogo: mede os pontos, escolhe a ~300 m do ponto, longe da zona, e chega no chão.",
+   "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07h",
   "titulo": "Teleporte no chão de verdade, espreita com estrutura no ponto e sexo pelo chamado",
   "itens": [

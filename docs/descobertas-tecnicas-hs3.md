@@ -224,7 +224,12 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   (/HS3Animals/UI/HUD/…) recebe em `ApplyPayload` o struct `HS3AnimalVocalizationMessage {MessageDisplayTime, CallType,
   AnimalType, PlayerPawn, VocalizationActor}`. O widget só tem os textos (sem sexo). O ator do bicho tem
   `EcoSimCreatureId` e `CosmeticsComponent.ReplicatedCosmeticInfo.Sex` (0 macho, 1 fêmea). Gancho só guarda o nome
-  do ator; o card procura depois.
+  do ator; o card procura depois. Teste no jogo (sonda_chamado_fake/fake2, 07/12): chamar
+  `HandleIncomingPayload` do aviso vivo com um payload montado (VocalizationActor = bicho carregado) faz o jogo criar
+  o aviso e o gancho dispara. `ator.CosmeticsComponent.ReplicatedCosmeticInfo.Sex` devolve TrivialObject (não serve):
+  o sexo vem do `AnimalCosmeticsComponent` cujo `GetOwner()` é o ator. Resultado: `CreatureId=893930;Sexo=1`.
+- **Teleporte da espreita no jogo (07/12, v0.1.318):** de (66486, −50815) mediu 12 candidatos, escolheu o ponto a
+  300 m do ponto da espreita e 340 m da zona e teleportou; altura estável (−18005 → −18003), sem queda.
 
 ## ⚠️ O que fecha o jogo (não repetir)
 

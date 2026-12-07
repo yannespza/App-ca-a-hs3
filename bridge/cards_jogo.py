@@ -423,7 +423,10 @@ class CardsJogo:
                 s["linhas"].append(("Vento", v) + ((self.seta_vento(),) if self.seta_vento() else ()))
             if som:
                 s["linhas"].append(("Faça", som[3]))
-                s["linhas"].append(("O que é", som[2]))
+                oq = som[2]
+                if sexo_c == "fêmea":        # 07/12: o texto genérico fala de macho; o jogo disse que é fêmea
+                    oq = oq.replace("macho", "fêmea")
+                s["linhas"].append(("O que é", oq))
         return s
 
     LENTOS = ("liver", "stomach", "guts", "intestin", "bowel", "kidney")
