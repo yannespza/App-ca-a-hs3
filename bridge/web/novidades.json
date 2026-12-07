@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07u",
+  "titulo": "Teleporte da espreita avisa quando você já está no ponto",
+  "itens": [
+   "Clicar em Teleportar com você já no ponto de chegada da espreita não fica mais em silêncio: o app avisa que você já está lá.",
+   "Cada teleporte pedido e o motivo do fim de cada viagem em etapas ficam no registro do app, para achar o que falhou.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07t",
   "titulo": "Jogo não fecha mais parado no menu",
   "itens": [

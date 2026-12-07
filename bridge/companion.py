@@ -1367,6 +1367,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         with open(self.caminho("cmd.txt"), "a", encoding="utf-8") as f:
             for l in linhas:
                 f.write(l + "\n")
+        for l in linhas:                    # 07/12 17h28 (teleporte da espreita que falhou): cada viagem fica no registro
+            if l.startswith("teleport "):
+                print(time.strftime("%H:%M:%S"), "teleporte pedido ao jogo:", l)
         return True
 
     # --- processamento de eventos
@@ -3781,7 +3784,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if not self.enviar_comando([f"teleport {ax:.0f} {ay:.0f} {a['z']:.0f}"]):
                 return False, False
             self._ponte = {"x": x, "y": y, "alvo": (ax, ay), "z_alvo": a["z"], "em": None, "chegou": None,
-                           "enviado": agora, "ini": agora, "tent": 0, "passo": self.PASSO_ETAPA}
+                           "enviado": agora, "ini": agora, "tent": 0, "passo": self.PASSO_ETAPA, "saltos": 1}
         elif base is not None:
             self._ponte = {"x": x, "y": y, "alvo": (p["x"], p["y"]), "z_alvo": None, "em": None, "chegou": agora - 10,
                            "enviado": agora, "ini": agora, "tent": 0, "passo": self.PASSO_ETAPA}
@@ -3809,6 +3812,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                  "evitar": dict(zona)}
         self.pausa_pos_ate = agora + 45
         perto = p.get("x") is not None and math.hypot(p["x"] - esp["x"], p["y"] - esp["y"]) <= 52000
+        print(time.strftime("%H:%M:%S"), "espreita: teleporte", "perto (mede e escolhe a chegada)" if perto else "longe (em etapas)",
+              f"{len(cands)} candidatos")
         if perto:
             self._ponte = dict(x=sx, y=sy, alvo=(p["x"], p["y"]), z_alvo=None, em=(p["x"], p["y"]),
                                chegou=agora - 10, enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
@@ -3821,7 +3826,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._ponte.update(extra)
         else:                               # foi direto (altura conhecida perto): mede ao chegar
             self._ponte = dict(x=sx, y=sy, alvo=(sx, sy), z_alvo=None, em=None, chegou=None,
-                               enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
+                               enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, saltos=1, **extra)
         self.aviso_teleporte = "Indo em etapas até perto da espreita (o terreno carrega no caminho)…"
         return True, True
 
@@ -3855,7 +3860,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if melhor.get("z") is not None:     # estrutura: altura do mapa, salto direto
             self.vigiar_queda(melhor["x"], melhor["y"], melhor["z"])
             self.enviar_comando([f"teleport {melhor['x']:.0f} {melhor['y']:.0f} {melhor['z']:.0f}"])
-            pt.update(alvo=(melhor["x"], melhor["y"]), em=(p["x"], p["y"]), chegou=None, enviado=agora)
+            pt.update(alvo=(melhor["x"], melhor["y"]), em=(p["x"], p["y"]), chegou=None, enviado=agora, saltos=pt.get("saltos", 0) + 1)
             self.pausa_pos_ate = agora + 45
         else:                               # o laço de etapas segue até ele (o mod mede o chão no destino)
             pt.update(alvo=(p["x"], p["y"]), em=(p["x"], p["y"]), chegou=agora - 10, enviado=agora)
@@ -3899,20 +3904,23 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     return self._escolher_chegada_espreita(pt, agora, p)
                 return
 
-        def fim(msg=None):
+        def fim(msg=None, motivo=""):
             self._ponte = None
             self.aviso_teleporte = msg
             self._aviso_tele_ate = agora + 25 if msg else 0
-            if msg:
-                print("viagem em etapas:", msg)
+            print(time.strftime("%H:%M:%S"), "viagem em etapas: fim", motivo, msg or "")
 
         def dist(q):
             return math.hypot(p["x"] - q[0], p["y"] - q[1])
         dest = (pt["x"], pt["y"])
         if dist(dest) <= 6000:
-            return fim()
+            # 07/12 17h28 (usuário: "um teleporte clicado na espreita falhou"): com você já no ponto escolhido nada se
+            # mexia e a viagem acabava calada; agora diz que você já está lá
+            if not pt.get("saltos"):
+                return fim("Você já está no ponto de chegada.", "já no destino, sem salto")
+            return fim(motivo="chegou")
         if agora - pt["ini"] > 300:
-            return fim("A viagem em etapas demorou demais e parou. Tente de novo ou use a viagem rápida do plano.")
+            return fim(motivo="tempo", msg="A viagem em etapas demorou demais e parou. Tente de novo ou use a viagem rápida do plano.")
         if dist(pt["alvo"]) <= 6000:
             if pt["chegou"] is None:
                 pt["chegou"], pt["em"], pt["tent"] = agora, pt["alvo"], 0
@@ -3930,15 +3938,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if math.hypot(nx - dest[0], ny - dest[1]) < 100:
                 self.vigiar_queda(nx, ny, None, sempre=True)        # última etapa: vigia a queda no destino
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
+            pt["saltos"] = pt.get("saltos", 0) + 1
             return
         # ainda não chegou à etapa pedida
         if pt["em"] is not None and dist(pt["em"]) > 15000:
-            return fim()                    # você saiu andando (ou viajou para outro lugar): para aqui
+            return fim(motivo="você saiu de perto da etapa")   # saiu andando (ou viajou para outro lugar): para aqui
         if agora - pt["enviado"] < 15:
             return
         pt["tent"] += 1
         if pt["tent"] > 4:
-            return fim("Não deu para chegar ao ponto: o jogo não mediu o chão no caminho. Use a viagem rápida do plano.")
+            return fim(motivo="4 tentativas", msg="Não deu para chegar ao ponto: o jogo não mediu o chão no caminho. Use a viagem rápida do plano.")
         if pt["z_alvo"] is not None:        # primeira etapa (ponto do mapa): pede de novo
             ax, ay = pt["alvo"]
             self.enviar_comando([f"teleport {ax:.0f} {ay:.0f} {pt['z_alvo']:.0f}"])
@@ -3952,6 +3961,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
             pt["alvo"] = (nx, ny)
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
+            pt["saltos"] = pt.get("saltos", 0) + 1
         pt["enviado"] = agora
         self.pausa_pos_ate = agora + 45
 

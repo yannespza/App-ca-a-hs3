@@ -49,6 +49,9 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
   fica de fora quem atravessa (passo > 40 m para fora). Antes, qualquer movimento no último minuto sem ir para o
   centro tirava o bicho (carneiros pastando sumiam das ofertas). Teste: "bicho PASTANDO na zona". Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
   procura chão livre (nada a menos de 3 m acima).
+  **07/12 17h28** (usuário: "um teleporte clicado na espreita falhou"): Teleportar com você já no ponto de chegada
+  escolhido não pode acabar calado: o app diz "Você já está no ponto de chegada". Cada teleporte pedido e o motivo do
+  fim de cada viagem em etapas vão para o registro do app. Teste: "Teleporte da espreita com você já no ponto".
 - **Mochila:** não monta nem volta sozinha. "Montar mochila" (missão, espreita, Mochila, Diário) abre a Mochila
   automática: sugestões (as suas e as de comprar) com Confirmar, Descartar e o espaço (1–2 armas, 3–8 itens). Arma e
   calibre mais fortes; nunca troca binóculo por telêmetro nem o contrário; só o que afeta a espécie

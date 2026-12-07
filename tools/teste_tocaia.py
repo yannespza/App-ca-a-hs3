@@ -1969,6 +1969,36 @@ def t_espreita_teleporte_300(c, mod, painel, **_):
     c._chegada_espreita = None
 
 
+
+@regra("Teleporte da espreita com você já no ponto de chegada: avisa que já está lá (07/12 17h28: acabava calado)")
+def t_espreita_ja_no_ponto(c, mod, painel, **_):
+    import time as _t
+    cenario(c, mod)
+    esp = {"x": Z_BEBER["x"] + 15000, "y": Z_BEBER["y"]}
+    pos = {"x": esp["x"] + 30000, "y": esp["y"], "z": 0}
+    c.estado["pos"] = dict(pos)
+    cands = [{"x": pos["x"] + 100, "y": pos["y"], "z": None, "dist_zona": 450}]
+    ec, enviados = c.enviar_comando, []
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        nv = c.nivel()
+        c._visadas = {(nv, round(cands[0]["x"] / 500), round(cands[0]["y"] / 500),
+                       round(cands[0]["x"] / 500), round(cands[0]["y"] / 500)): {"pe": 1.0}}
+        t0 = _t.time()
+        c._ponte = dict(x=pos["x"] + 5000, y=pos["y"], alvo=(pos["x"], pos["y"]), z_alvo=None, em=(pos["x"], pos["y"]),
+                        chegou=t0 - 10, enviado=t0, ini=t0, tent=0, passo=30000, cands=cands, centro=(esp["x"], esp["y"]),
+                        zona=dict(Z_BEBER), escolhido=False, medindo=None, evitar=dict(Z_BEBER))
+        for k_ in range(4):
+            if c._ponte:
+                c._etapa_viagem(t0 + k_ * 2)
+        assert not c._ponte, f"a viagem não terminou: {c._ponte}"
+        assert not [l for l in enviados if l.startswith("teleport")], f"pediu teleporte sem precisar: {enviados}"
+        assert "já está" in (c.aviso_teleporte or ""), f"não avisou que você já está no ponto: {c.aviso_teleporte!r}"
+    finally:
+        c.enviar_comando = ec
+        c._ponte = c._chegada_espreita = None
+        c.aviso_teleporte = None
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
