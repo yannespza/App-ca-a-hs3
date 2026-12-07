@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-07j",
+  "titulo": "Som de confirmação da foto do F9 de volta",
+  "itens": [
+   "Ao tirar foto com o F9, o app volta a tocar o som de confirmação junto com o aviso \"Foto enviada para a Sala de troféus\".",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07i",
   "titulo": "Card de chamado com o sexo, conferido no jogo",
   "itens": [

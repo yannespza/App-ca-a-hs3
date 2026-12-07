@@ -545,7 +545,9 @@ function vigiarAvisos(d) {
   const ts = c ? c.ts : null;
   carcacaVista = ts;         // 03/12: sem som (avisos sonoros só na tocaia do veterano)
   const fn = d.foto_nova;
-  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) moAviso("📷 Foto enviada para a Sala de troféus.", "ok");
+  // 07/12 (usuário: "não tem mais aviso sonoro de confirmação da foto do F9"): o som saiu junto com os avisos da caçada
+  // (03/12); a foto não é ajuda na caçada, então o som de confirmação voltou
+  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto enviada para a Sala de troféus.", "ok"); }
   fotoVista = fn ? fn.ts : null;
   const at = d.aviso_tecla;
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
