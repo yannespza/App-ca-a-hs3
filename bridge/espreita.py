@@ -496,6 +496,29 @@ def _hora_txt(h):
         return f"{hh}h{int(round((h - int(h)) * 60)) % 60:02d}"
 
 
+PARADO_FORA_S = 180      # 07/12 11h52: fora do horário, só conta o bicho parado na zona há pelo menos 3 min
+
+
+def _parados(c, ids, agora, min_s=PARADO_FORA_S):
+    """Quantos desses bichos estão parados há min_s ou mais (na simulação: o ponto não muda). Bicho que o jogo mostra
+    perto de você (sem simulação) conta como parado: o _na_zona já tirou quem anda para fora."""
+    try:
+        import simulacao
+        bs = simulacao.bichos(c)
+    except Exception:
+        bs = {}
+    n = 0
+    for i in ids or []:
+        b = bs.get(i) or bs.get(str(i))
+        if not b:
+            n += 1
+            continue
+        ref = b.get("mudou") or b.get("desde") or agora
+        if agora - ref >= min_s:
+            n += 1
+    return n
+
+
 # ------------------------------------------------------------------ opções
 def opcoes(c):
     """As espreitas de agora, por espécie das missões ativas: ≥3 bandos diferentes quando houver."""
@@ -565,12 +588,20 @@ def opcoes(c):
                     fecha, aprendeu = hh_["saiu_h"], True
                 resta = ((fecha - h) % 24) if fecha is not None else None
                 sabe_horario = bool(_intervalos_comer(c, tag, janela)) or bool(painel.horas_da_zona(z))
-                if (resta is None and sabe_horario) or (resta is not None and resta < FICA_MIN_H):
-                    # o bando está para sair da zona: chegaria e não teria ninguém. 07/12 (dois carneiros que saíram
-                    # antes de o usuário chegar): fora do horário da espécie e da zona (resta desconhecido) = de passagem
-                    continue
+                fora_horario = False
+                if resta is not None and resta < FICA_MIN_H:
+                    continue                      # o horário da zona acaba em menos de ~20 min: chegaria sem ninguém
+                if resta is None and sabe_horario:
+                    # 07/12 08h (dois carneiros que saíram antes de o usuário chegar): fora do horário = de passagem.
+                    # 07/12 11h52 (usuário: "havia marcações nas zonas de comer de veado, com animais, e não havia
+                    # espreita"): bicho PARADO na zona há uns minutos não está de passagem; vira oferta, com o aviso de
+                    # que está fora do horário e pode sair. Andando (chegando ou saindo) continua de fora.
+                    if _parados(c, ids, agora) < 1:
+                        continue
+                    fora_horario = True
                 if k not in por_bando or n > por_bando[k]["n"]:
                     por_bando[k] = {"z": z, "n": n, "ids": ids, "chegando": chegando, "aberta": True, "fecha": fecha,
+                                    "fora_horario": fora_horario,
                                     "aprendeu": aprendeu, "abre_em": 0.0, "resta": resta, "dist": painel._dist(pos, z)}
             cands = list(por_bando.values())
 
@@ -643,7 +674,8 @@ def opcoes(c):
                         f"{v['n']} na zona ({chegou} acabando de chegar)" if chegou < v["n"] else
                         f"{v['n']} acabando de chegar na zona")
                 quando = (quem + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
-                          + (" (pelas suas espreitas)" if aprendeu else "") + resta_txt)
+                          + (" (pelas suas espreitas)" if aprendeu else "") + resta_txt
+                          + (" · fora do horário de comer: parado agora, mas pode sair a qualquer hora" if v.get("fora_horario") else ""))
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
                            "resta_min": resta_min, "chegando": bool(v.get("chegando")),

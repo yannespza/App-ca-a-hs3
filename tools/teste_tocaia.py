@@ -1442,6 +1442,34 @@ def _tres_bandos():
     return zs, bichos
 
 
+@regra("Espreita fora do horário (07/12 11h52): bicho parado na zona de comer vira oferta com aviso; sem bicho, nada")
+def t_espreita_fora_do_horario(c, mod, painel, **_):
+    import espreita
+    import os as _os
+    import sys as _sys
+    escrever(mod, f"horarios_{NIVEL}.json", {"ts": time.time(), "nivel": NIVEL, "especies": {
+        ESP: {"comer": [[4.38, 9.68], [14.28, 19.58]], "dormir": [[19.58, 4.38], [9.68, 14.28]], "periodo": "Crepuscular"}}})
+    try:
+        zs, bichos = _tres_bandos()
+        zs = [dict(z, tipo="Eating") if z["tipo"] == "Drinking" else z for z in zs]
+        _missao(c, especie=ESP)
+        cenario(c, mod, hora=11.0, zonas=zs, animais=bichos)          # 11h: o veado já saiu do horário de comer
+        c._zonas_cache = None
+        lst = espreita.opcoes(c)["lista"]
+        assert lst and lst[0]["bandos"], "bicho parado na zona de comer fora do horário não virou oferta"
+        assert all("fora do horário" in b["quando"] for b in lst[0]["bandos"]), [b["quando"] for b in lst[0]["bandos"]]
+        cenario(c, mod, hora=11.0, zonas=zs, animais=[])
+        c._zonas_cache = None
+        assert not espreita.opcoes(c)["lista"], "ofereceu zona vazia fora do horário"
+    finally:
+        _os.remove(_os.path.join(mod, f"horarios_{NIVEL}.json"))
+        copia = _os.path.join(_os.path.dirname(_sys.modules[type(c).__module__].DADOS_PATH), f"horarios_{NIVEL}.json")
+        if _os.path.exists(copia):
+            _os.remove(copia)
+        c._zonas_cache = None
+        c.dados["missoes"] = []
+
+
 @regra("Espreita: só espécies de missões ativas (Earl ou contrato do jogo); sem missão, nenhuma")
 def t_espreita_so_missao(c, mod, painel, **_):
     import espreita
