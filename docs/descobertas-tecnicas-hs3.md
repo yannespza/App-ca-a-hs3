@@ -371,6 +371,12 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   vira; só CurrentSolarTime anda. A previsão (CurrentWeatherForecast) também não é renovada depois que a hora dá a volta
   (dormindo): ficou presa na noite do "1º nov". O app não mostra a data e ignora "próximo clima" a mais de 6 h.
 
+- Cão no "trazer" (07/12 11h12, dev\sonda_cao_traz.lua): CompanionState 5 = Retrieve; o bicho na boca aparece em
+  HS3CompanionPawn.CompanionPhysicsHandle.GrabbedComponent. Com o bicho na boca, Server_RequestCompanionsGoTo faz o cão
+  LARGAR na hora, onde está, e ir ficar no ponto (estado 6 e depois 8 = Stay). Blackboard do cão: MoveLocation,
+  AnimalToRetrieve, bIsHoldingObjectInMouth, OwningPlayer, CompanionState… O esconderijo pequeno (não torre) NÃO liga
+  InHuntingStructure: para saber se você está numa estrutura, olhar também HuntingStructureActor a até 4 m.
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

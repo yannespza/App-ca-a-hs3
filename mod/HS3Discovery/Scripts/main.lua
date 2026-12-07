@@ -1335,6 +1335,79 @@ local function caoIr(x, y, z)
     return ok, e
 end
 
+local function loopJogo(ms, fn)
+    if LoopInGameThreadWithDelay then
+        return LoopInGameThreadWithDelay(ms, function() pcall(fn) end)
+    end
+    -- UE4SS antigo: o laço para quando a função devolve true (04/12: antes devolvia nada e não dava para parar)
+    local h = { parado = false }
+    LoopAsync(ms, function()
+        if h.parado then return true end
+        ExecuteInGameThread(function() if not h.parado then pcall(fn) end end)
+        return false
+    end)
+    return h
+end
+
+-- 07/12 11h (usuário: "no TRAZER com você numa estrutura, o cão deve largar o bicho a uns 5 m dela, pra não brigar").
+-- Teste no jogo (dev\sonda_cao_traz.lua, 11h12): com o bicho na boca, a ordem "ir até" faz o cão LARGAR o bicho na
+-- hora, onde ele está, e ir ficar no ponto. Então: "Traz" dado com você numa estrutura (atributo do jogo ou uma
+-- estrutura de caça a até 4 m: o esconderijo pequeno não liga o atributo) arma um vigia de 0,25 s; quando o cão volta
+-- com o bicho e chega a 6,5 m de você, manda ele ir até onde está: ele larga ali (~5 m da estrutura) e fica.
+local trazerVigia = nil
+local function naEstrutura(pawn)
+    local dentro = false
+    pcall(function() dentro = (FindFirstOf("HS3AttributeSet_Detection").InHuntingStructure.CurrentValue or 0) > 0 end)
+    if dentro then return true end
+    pcall(function()
+        local p = pawn:K2_GetActorLocation()
+        for i, a in ipairs(FindAllOf("HuntingStructureActor") or {}) do
+            if i > 300 or dentro then break end
+            pcall(function()
+                local t = a:K2_GetActorLocation()
+                if (t.X - p.X) ^ 2 + (t.Y - p.Y) ^ 2 < 400 * 400 then dentro = true end
+            end)
+        end
+    end)
+    return dentro
+end
+local function pararTrazerVigia()
+    local h = trazerVigia
+    trazerVigia = nil
+    if not h then return end
+    if type(h) == "table" then h.parado = true
+    elseif CancelDelayedAction then pcall(CancelDelayedAction, h) end
+end
+local function armarTrazerEstrutura()
+    pararTrazerVigia()
+    local pawn = FindFirstOf("HS3PlayerController").Pawn
+    if not (valid(pawn) and naEstrutura(pawn)) then return false end
+    local ate, pegou = os.time() + 150, false
+    trazerVigia = loopJogo(250, function()
+        if not trazerVigia then return end
+        local cao = FindFirstOf("HS3CompanionPawn")
+        local eu = FindFirstOf("HS3PlayerController").Pawn
+        if os.time() > ate or not (valid(cao) and valid(eu)) then pararTrazerVigia(); return end
+        if cao.CompanionState ~= 5 then
+            if pegou or os.time() > ate - 140 then pararTrazerVigia() end      -- terminou (ou nem começou em 10 s)
+            return
+        end
+        local carrega = false
+        pcall(function() local g = cao.CompanionPhysicsHandle.GrabbedComponent; carrega = g ~= nil and g:IsValid() end)
+        if not carrega then return end
+        pegou = true
+        local c, p = cao:K2_GetActorLocation(), eu:K2_GetActorLocation()
+        if (c.X - p.X) ^ 2 + (c.Y - p.Y) ^ 2 > 650 * 650 then return end
+        local okG = pcall(function()
+            FindFirstOf("HS3PlayerStateComponent_Companion"):Server_RequestCompanionsGoTo({ X = c.X, Y = c.Y, Z = c.Z })
+        end)
+        log("trazer na estrutura: cão largou o bicho a ~6 m de você (" .. tostring(okG) .. ")")
+        emit("cao_comando", { comando = "LargarFora", ok = okG and true or false })
+        pararTrazerVigia()
+    end)
+    return true
+end
+
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura). Com altura dada pelo app e o
@@ -1637,19 +1710,6 @@ HS3 = { log = log, emit = emit, json = jsonEncode, tagName = tagName, valid = va
 -- Tudo roda na linha do jogo (LoopInGameThreadWithDelay, UE4SS 4). O LoopAsync antigo rodava numa linha
 -- paralela que mexia no Lua ao mesmo tempo que os ganchos do jogo: com vários animais marcados de uma vez
 -- isso corrompia o Lua e fechava o jogo (30/11 uapiti, 01/12 coelhos).
-local function loopJogo(ms, fn)
-    if LoopInGameThreadWithDelay then
-        return LoopInGameThreadWithDelay(ms, function() pcall(fn) end)
-    end
-    -- UE4SS antigo: o laço para quando a função devolve true (04/12: antes devolvia nada e não dava para parar)
-    local h = { parado = false }
-    LoopAsync(ms, function()
-        if h.parado then return true end
-        ExecuteInGameThread(function() if not h.parado then pcall(fn) end end)
-        return false
-    end)
-    return h
-end
 _G.HS3_LOOP = loopJogo
 -- para um laço criado pelo HS3_LOOP (serve para os dois jeitos acima)
 _G.HS3_PARAR = function(h)
@@ -1750,6 +1810,12 @@ local function lerComandos()
                     -- cao <Comando>: Callback (vem), Heel (junto), Stay (fica), Retrieve (traz), Trail (rastrear), Treat
                     local okC, e = caoComando(arg)
                     log("cão " .. arg .. ": " .. (okC and "OK" or tostring(e)))
+                    if okC and arg == "Retrieve" then
+                        local okV, armado = pcall(armarTrazerEstrutura)
+                        if okV and armado then log("trazer: você está numa estrutura, o cão vai largar o bicho a ~5 m dela") end
+                    elseif okC then
+                        pararTrazerVigia()
+                    end
                     emit("cao_comando", { comando = arg, ok = okC and true or false, erro = (not okC) and tostring(e) or nil })
                 elseif cmd == "cao_teleporte" then
                     -- traz o cão para o seu lado (a mesma função que o jogo usa depois de uma viagem rápida): para quando
