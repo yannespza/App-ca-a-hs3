@@ -361,7 +361,7 @@ button, input, select { font: inherit; color: inherit; }
 .mo-sec h4 { margin: 0; font: 700 17px var(--cond); color: var(--ambar); }
 .mo-sec header span { font-size: 13px; color: var(--liquen); }
 .mo-grade { display: grid; gap: 10px; }
-.mo-sec.armas .mo-grade { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+.mo-sec.armas .mo-grade { grid-template-columns: 1fr; }   /* 07/12 (usuário): o espaço 1 em cima, o 2 embaixo */
 .mo-sec.objetos .mo-grade { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .mo-sec.gps .mo-grade { grid-template-columns: repeat(auto-fill, minmax(280px, 340px)); }
 .mo-slot { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 10px; align-items: center; min-height: 108px;
@@ -1063,3 +1063,21 @@ body.apk .so-apk { display: inline-flex !important; }
 .mj-aovivo { margin: 10px 0 14px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; }
 .mj-aovivo h4 { margin: 0 0 6px; }
 .mj-aovivo h5 { margin: 8px 0 4px; font-size: 13px; }
+
+/* 07/12: Mochila mais simples — escolha do espaço na montagem, versões da mesma arma, licença que falta */
+.mo-espacos { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--linha-2); border-radius: 10px; background: var(--casca-2); }
+.mo-espacos > b { font-size: 13px; }
+.mo-esp-arma { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mo-esp-nome { font-weight: 600; }
+.mo-esp-bts { display: flex; gap: 6px; }
+.mo-esp-bts button { cursor: pointer; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--linha-2); background: transparent; color: inherit; font-weight: 600; display: grid; text-align: center; }
+.mo-esp-bts button small { font-weight: 400; font-size: 11px; opacity: .8; }
+.mo-esp-bts button.sel { background: var(--blaze); border-color: var(--blaze); color: #fff; }
+.mo-familia { cursor: default; padding: 0; }
+.mo-familia-topo { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 10px 10px 12px; width: 100%; box-sizing: border-box; }
+.mo-versoes { display: none; flex-direction: column; gap: 4px; padding: 0 10px 10px; width: 100%; box-sizing: border-box; }
+.mo-familia.aberta .mo-versoes { display: flex; }
+.mo-versoes button { cursor: pointer; text-align: left; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--linha-2); background: transparent; color: inherit; font-size: 13px; }
+.mo-versoes button[disabled] { opacity: .5; cursor: default; }
+.mo-lic-falta { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13.5px; color: #b8521e; }
+

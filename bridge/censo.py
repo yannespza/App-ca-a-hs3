@@ -263,7 +263,24 @@ def plano(pop, nome):
 
 
 # ------------------------------------------------------------------ troféus, lendários e promessas
-def trofeus(pop, nome):
+def trofeu_estimado(a, med):
+    """07/12: pontos de troféu estimados = potencial × pontos máximos da espécie (nos abates, genética × máximo bate com
+    o troféu do jogo; o potencial é a genética que o bicho alcança adulto). med = (ouro, acima_de_ouro, maximo)."""
+    if not med or not isinstance(med[2], (int, float)) or a.get("potencial") is None:
+        return None
+    return a["potencial"] * med[2]
+
+
+def e_lendario(a, med, faixa=None):
+    """07/12 (usuário): "animal lendário somente se o troféu for ACIMA DE OURO. Genética ouro = potencial troféu apenas".
+    Adulto (não jovem) com troféu estimado na faixa acima do ouro (Platinum/Diamond do jogo)."""
+    est = trofeu_estimado(a, med)
+    return est is not None and isinstance(med[1], (int, float)) and est >= med[1] and faixa != "jovem"
+
+
+def trofeus(pop, nome, medalhas=None):
+    """medalhas(tag) -> (pontos do ouro, pontos acima do ouro, máximo) ou None. Lendário = troféu acima de ouro
+    (07/12); a pelagem rara do jogo (LegendaryStatus) é outra coisa: fica em "raros"."""
     if not pop:
         return None
     maior = populacao._maiores(pop)
@@ -274,10 +291,14 @@ def trofeus(pop, nome):
                       "faixa": populacao.faixa(a["idade_dias"], maior.get(a["especie"])),
                       "classe": populacao.classe(a["idade_dias"], a["especie"], maior.get(a["especie"]))}
     top = sorted(adultos, key=chave, reverse=True)[:10]
-    lend = [a for a in pop["animais"].values() if a.get("lendario")]
+    lend = [a for a in pop["animais"].values() if medalhas
+            and e_lendario(a, medalhas(a["especie"]), populacao.faixa(a["idade_dias"], maior.get(a["especie"])))]
+    raros = [a for a in pop["animais"].values() if a.get("lendario")]
     prom = sorted((a for a in pop["animais"].values() if a["sexo"] == 0 and a["potencial"] >= 0.7
                    and populacao.faixa(a["idade_dias"], maior.get(a["especie"])) == "jovem"), key=chave, reverse=True)[:10]
-    return {"top": [item(a) for a in top], "lendarios": [item(a) for a in lend], "promessas": [item(a) for a in prom]}
+    return {"top": [item(a) for a in top], "lendarios": [dict(item(a), pontos_est=round(trofeu_estimado(a, medalhas(a["especie"]))))
+                                                         for a in sorted(lend, key=chave, reverse=True)],
+            "raros": [item(a) for a in raros], "promessas": [item(a) for a in prom]}
 
 
 def destaque(pop, id_, especie=None):

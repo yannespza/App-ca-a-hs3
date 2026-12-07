@@ -1224,6 +1224,41 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
 
     TITULOS_PERTO_ANTIGOS = {"Tiro de perto", "Cara a cara", "Nariz com nariz", "Coragem no capim", "Encostado no bicho"}
 
+    def revisar_lendarios(self):
+        """07/12 01h27 (usuário: "lendário somente se o troféu for ACIMA DE OURO; genética ouro = potencial troféu
+        apenas"): os contratos "Caça ao lendário" antigos pediam a pelagem rara (a fêmea de 36% do Colorado valia).
+        Com o censo da reserva: se há um lendário de verdade (adulto com troféu estimado acima de ouro), o contrato
+        passa a pedir troféu acima de ouro; se não há, sai sem multa e sem perda de reputação."""
+        nv = self.nivel()
+        pop = self.pop_aqui(nv) if nv else None
+        if not pop:
+            return
+        res = extras.nome_mapa(nv)
+        mudou = False
+        for m in self.dados.get("missoes") or []:
+            c = m.get("cond") or {}
+            if m.get("status") != "ativa" or not c.get("lendario") or c.get("medalha_min") or m.get("reserva") not in (res, None):
+                continue
+            esp = c.get("especie")
+            med = self.medalhas_especie(esp)
+            maior = populacao._maiores(pop)
+            vivos = [x for x in pop["animais"].values() if x["especie"] == esp
+                     and censo.e_lendario(x, med, populacao.faixa(x["idade_dias"], maior.get(esp)))]
+            nome = (nome_especie(esp) or "animal").lower()
+            if vivos:
+                c["medalha_min"] = 4
+                m["descricao"] = f"Abata um {nome} com troféu acima de ouro."
+            else:
+                m["status"] = "abandonada"
+                m["penalidade"] = {"reputacao": 0, "multa": 0, "agente": missoes.agente_de(m)}
+                m["motivo_fim"] = "regra nova: lendário é só troféu acima de ouro, e não há nenhum vivo na reserva (sem multa)"
+                if (self.dados.get("pino_app") or {}).get("missao") == m.get("id"):
+                    self.remover_pino()
+                print("contrato de lendário retirado (regra nova):", m.get("titulo"))
+            mudou = True
+        if mudou:
+            self.salvar_pendente = True
+
     def revisar_contratos(self):
         """Uma vez por versão: distância só mínima, plurais certos e recontagem dos abates que a regra antiga
         de "sem ser percebido" (e o limite máximo de distância) deixaram de contar."""
@@ -4057,6 +4092,27 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             r["tem_anterior"] = bool(self.dados.get("setup_anterior"))
             r["especies_salvas"] = self.dados.get("mo_especies")
             r["setups"] = [x.get("nome") for x in self.dados.get("setups") or []]
+            # 07/12 (Mochila mais simples): um alvo só (uma espécie) -> "Montar" usa as regras da espécie (arma e calibre
+            # mais fortes, espaço 1/2, chamador e chamariz); e a licença só aparece quando falta
+            reserva_nome = extras.nome_mapa(self.nivel() or "")
+            alvos_v = [a for a in r.get("alvos") or [] if not a.get("sem_dados")]
+            unico = None
+            if len(alvos_v) == 1 and not str(alvos_v[0]["chave"]).startswith("g:"):
+                tags = alvos_v[0].get("tags") or [alvos_v[0]["chave"]]
+                unico = next((t for t in tags if reserva_nome and reserva_nome.lower() in t.lower()), tags[0])
+            r["alvo_unico"] = {"tag": unico, "nome": nome_especie(unico)} if unico else None
+            lic_mod, lic_todas = self.licencas()
+            faltam = []
+            for a in alvos_v:
+                if str(a["chave"]).startswith("g:"):
+                    continue
+                tags = a.get("tags") or [a["chave"]]
+                t = next((x for x in tags if reserva_nome and reserva_nome.lower() in x.lower()), tags[0])
+                l = extras.licenca_da_especie(t, lic_mod, lic_todas)
+                if l and not l.get("ilimitada") and (not l.get("tem") or (l.get("restam") or 0) <= 0):
+                    faltam.append({"tag": t, "nome": a["nome"], "tem": l.get("tem"), "preco": l.get("preco"), "max": l.get("max"),
+                                   "comprar_aqui": l.get("comprar_aqui")})
+            r["licencas_faltam"] = faltam
             return r
 
     def acao_mochila(self, corpo):
@@ -4102,11 +4158,28 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
             escolha = corpo.get("escolha") if isinstance(corpo.get("escolha"), dict) else extras.sugestao_regras(kit, grupo_de(corpo["tag"])[0], self._rifle_opcoes(corpo))
             _, resumo = extras.plano_kit(kit, escolha)
-            return {"ok": True, "resumo": resumo, "escolha": escolha, "classe": escolha.get("classe")}
+            # 07/12 (usuário: "mostrar as armas que escolheu e para qual espaço vai cada uma"): as armas da escolha e
+            # o que está hoje em cada espaço de arma
+            por_id = {a["id"]: a for a in kit.get("armas") or []}
+            lista = escolha.get("armas") or ([{"arma": escolha.get("arma"), "espaco": escolha.get("espaco")}] if escolha.get("arma") else [])
+            armas = [{"arma": w["arma"], "nome": por_id[w["arma"]]["nome"], "tipo": por_id[w["arma"]].get("tipo"),
+                      "espaco": int(w.get("espaco") or por_id[w["arma"]].get("slot") or 1)}
+                     for w in lista if isinstance(w, dict) and w.get("arma") in por_id]
+            espacos = [{"n": x["n"], "nome": x.get("nome")} for x in kit.get("slots") or [] if x.get("tipo") == "Inventory.Weapon"]
+            return {"ok": True, "resumo": resumo, "escolha": escolha, "classe": escolha.get("classe"), "armas": armas, "espacos": espacos}
         elif acao == "montar":
             ids = [str(x) for x in (corpo.get("missoes") or [])] or None
             esp = [str(x) for x in (corpo.get("especies") or []) if re.fullmatch(r"[\w.]+", str(x))]
             plano = self.dados_mochila(ids, esp).get("plano") or []
+            # 07/12 (usuário): você escolhe o espaço de cada arma na hora de montar ({item: idx})
+            quer = corpo.get("slots") if isinstance(corpo.get("slots"), dict) else {}
+            n_armas = int((self._lida_mochila() or {}).get("slots", {}).get("Inventory.Weapon") or 2)
+            quer = {k: int(v) for k, v in quer.items() if ok_id(k) and str(v).isdigit() and 0 <= int(v) < n_armas}
+            if len(set(quer.values())) < len(quer):
+                return {"ok": False, "erro": "Duas armas no mesmo espaço: escolha um espaço para cada."}
+            for t in plano:
+                if t["acao"] == "por" and t.get("tipo") == "Inventory.Weapon" and t.get("item") in quer:
+                    t["idx"] = quer[t["item"]]
             for t in plano:
                 if t["acao"] == "por" and ok_id(t["item"]):
                     linhas.append(f"mochila por {t['item']} {t['tipo']} {int(t['idx'])}")
@@ -4581,6 +4654,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self._vigia_sit = threading.Thread(target=self.vigiar_pedidos_situacao, daemon=True)
                     self._vigia_sit.start()
             self._passo("revisar_contratos", self.revisar_contratos)
+            self._passo("revisar_lendarios", self.revisar_lendarios)
             self._passo("escrever_emboscada_jogo", self.escrever_emboscada_jogo)
             self._passo("voz_remover", self.voz_remover)
             try:

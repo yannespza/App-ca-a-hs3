@@ -368,6 +368,17 @@ try:
     confere(len(enviados) == 2 and "ACCESS_VIOLATION" in enviados[1][0], "vigia: queda do jogo vira relato com o motivo")
     v.passo()
     confere(len(enviados) == 2, "vigia: a mesma queda não é mandada de novo")
+    # 07/12 (usuário): lendário = troféu ACIMA de ouro; genética ouro = só potencial troféu; pelagem rara não é lendário
+    import censo as _ce, missoes as _mi
+    med = (211.0, 251.0, 276.0)               # veado-de-cauda-branca: ouro 211, acima de ouro 251, máximo 276
+    confere(_ce.e_lendario({"potencial": 0.93}, med, "adulto") and not _ce.e_lendario({"potencial": 0.87}, med, "adulto")
+            and not _ce.e_lendario({"potencial": 0.95}, med, "jovem") and not _ce.e_lendario({"potencial": 0.36, "lendario": True}, med, "adulto"),
+            "lendário: só troféu estimado acima de ouro, adulto (ouro e pelagem rara não)")
+    ml = {"id": "x", "status": "ativa", "tipo": "combo", "cond": {"especie": "E", "lendario": True, "medalha_min": 4}}
+    ev = lambda n, rara=False: {"tipo": "abate_confirmado", "especie": "E", "medalha_nivel": n, "lendario": rara}
+    cta = lambda e: _mi.conta(dict(ml), e, lambda *a, **k: True, lambda a: "rifle")
+    confere(cta(ev(4)) and not cta(ev(3)) and not cta(ev(2, True)),
+            "lendário: o contrato conta troféu acima de ouro; ouro ou pelagem rara não contam")
     # 07/12: munição por reserva: espécie que existe em duas reservas (faisão) aparece nas duas
     import extras as _ex2
     tab = [{"animal": "Animals.Types.Bird.Pheasant", "compativeis": ["Inventory.Ammo.Shell.12G.Bird"], "incompativeis": []},

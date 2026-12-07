@@ -126,8 +126,9 @@ class CensoManejo:
         if pop and c.get("alvo_id") is not None:
             ids = {b["id"] for b in (populacao.bando_de(pop, c["alvo_id"], esp) or [])}
         elif pop and c.get("lendario"):
+            maior = populacao._maiores(pop)
             for a in pop["animais"].values():
-                if a["especie"] == esp and a.get("lendario"):
+                if a["especie"] == esp and censo.e_lendario(a, self.medalhas_especie(esp), populacao.faixa(a["idade_dias"], maior.get(esp))):
                     ids |= {b["id"] for b in (populacao.bando_de(pop, a["id"], esp) or [])}
         vistos = [x for x in self.dados.get("avistamentos") or []
                   if x.get("reserva") == nv and x.get("pos") and x.get("id") in ids]
@@ -221,7 +222,7 @@ class CensoManejo:
             ef = {e["especie"]: e["delta"] for e in censo.efeito(reg, nome_especie)}
             for e in r["especies"]:
                 e["delta_pot"] = ef.get(e["especie"])
-            r["lendarios_vivos"] = [a for a in (censo.trofeus(pop, nome_especie) or {}).get("lendarios", [])]
+            r["lendarios_vivos"] = [a for a in (censo.trofeus(pop, nome_especie, self.medalhas_especie) or {}).get("lendarios", [])]
             pl = censo.plano(pop, nome_especie)
             r["procurados"] = sorted(({"id": t["id"], "pot": t["pot"], "bando": t["bando"], "especie": e["especie"],
                                        "especie_nome": e["especie_nome"]} for e in pl for t in e["abater"]), key=lambda x: x["pot"])[:6]
@@ -392,6 +393,16 @@ class CensoManejo:
             p["notas"] = [{"especie_nome": a.get("especie_nome"), "ts": a.get("ts"), **a["nota_manejo"]}
                           for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
             return p
+
+    def medalhas_especie(self, esp):
+        """(pontos do ouro, pontos acima do ouro, pontos máximos) da espécie, do jogo_dados.json; None se não houver."""
+        cache = self.__dict__.setdefault("_med_esp", {})
+        if esp not in cache:
+            e = self.dados_especie_jogo(esp) or {}
+            med = {k.split(".")[-1]: v for k, v in (e.get("medalhas") or {}).items()}
+            acima = med.get("Diamond") or med.get("Platinum")
+            cache[esp] = (med.get("Gold"), acima, e.get("medalha_max")) if med.get("Gold") and acima and e.get("medalha_max") else None
+        return cache[esp]
 
     def vigiar_queda(self, x, y, z, sempre=False):
         """Depois de um teleporte: vigia a queda por 40 s (abaixo do chão, ou caindo do céu: ver cuidar_posicao).

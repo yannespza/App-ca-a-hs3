@@ -777,7 +777,7 @@ function recompensa(m) { return `$${fmt(m.creditos_pagos ?? m.creditos)} <small>
 function alvoTocaia(m) {
   const a = m.alvo;
   if (!a) return "";
-  const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "lendário" : ""].filter(Boolean);
+  const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "pelagem rara" : ""].filter(Boolean);
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
   return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da tocaia é sugestão: atire de onde for melhor</div>`;
 }
@@ -937,23 +937,57 @@ function trocarRifleOpcoes() {
 }
 async function montarMochilaMissao(tag, nome, missao, refazer) {
   const rifle = rifleOpcoes();
-  mochilaAberta = { tag, nome, missao };
+  const espacosEscolhidos = refazer && mochilaAberta ? mochilaAberta.espacos : null;    // escolha do espaço feita aqui
+  mochilaAberta = { tag, nome, missao, espacos: espacosEscolhidos };
   let r;
   try { r = await post("/api/mochila", { acao: "kit_previa", tag, rifle }); } catch { return moAviso("O app não respondeu.", "erro"); }
   if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  // 07/12: você escolhe o espaço de cada arma; refaz a prévia com a escolha
+  if (espacosEscolhidos && (r.armas || []).length) {
+    moAplicarEspacos(r.escolha, espacosEscolhidos);
+    try { r = await post("/api/mochila", { acao: "kit_previa", tag, escolha: r.escolha }); } catch { return moAviso("O app não respondeu.", "erro"); }
+    if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  }
+  mochilaAberta.escolha = r.escolha;
+  mochilaAberta.armas = (r.armas || []).map(a => ({ arma: a.arma, nome: a.nome, espaco: a.espaco }));
+  mochilaAberta.lista_espacos = r.espacos || [];
   if (!tocaiaAberta || tocaiaAberta.id !== missao) tocaiaAberta = null;
   const CL = { predador: "predador: espingarda no espaço 1 e rifle no espaço 2", grande: "animal grande: arma no espaço 2",
     pequeno: "animal pequeno/médio: arma no espaço 1" };
   const linhas = r.resumo.length ? r.resumo.map(x => `<li><span class="mo-li-onde">${esc(x.onde)}</span>${x.sai ? `<s>${esc(x.sai)}</s> → ` : ""}<b>${esc(x.entra)}</b></li>`).join("")
     : `<li>A mochila já está pronta para ${esc(nome)}.</li>`;
-  const corpo = `<div class="mo-jan-corpo">${rifleOpcoesHtml(rifle)}<ul class="mo-lista-plano" id="mo-plano-lista">${linhas}</ul>
+  const corpo = `<div class="mo-jan-corpo">${rifleOpcoesHtml(rifle)}${moEspacosHtml(mochilaAberta.armas, mochilaAberta.lista_espacos, "moKitEspaco")}<ul class="mo-lista-plano" id="mo-plano-lista">${linhas}</ul>
       <p class="mo-dica">A arma e o calibre mais fortes que você tem para ele, o chamador e o chamariz da espécie (se ela usa e você tem). Cheiro, isca e o resto ficam como estão.
       ${missao ? "Quando a missão acabar (ou você desistir), a mochila volta sozinha para como está agora." : ""}</p></div>`;
-  if (refazer && $("mo-plano-lista")) { $("mo-plano-lista").innerHTML = linhas; return; }
+  if (refazer && $("mo-plano-lista")) {
+    $("mo-plano-lista").innerHTML = linhas;
+    if ($("mo-espacos")) $("mo-espacos").outerHTML = moEspacosHtml(mochilaAberta.armas, mochilaAberta.lista_espacos, "moKitEspaco");
+    return;
+  }
   moModal(`<header class="mo-jan-topo"><div><h3>Mochila para ${esc(nome)}</h3><small>${esc(CL[r.classe] || "")}</small></div>
       <button class="mo-x" onclick="mochilaAberta = null; moFecharModal()">✕</button></header>${corpo}
     <footer class="mo-jan-rodape"><button class="sec" onclick="mochilaAberta = null; voltarTocaia('${esc(missao || "")}')">Cancelar</button>
-      <button class="ok" onclick="mochilaAberta = null; voltarTocaia('${esc(missao || "")}');moAcao({acao:'kit_auto',tag:'${esc(tag)}',rifle:rifleOpcoes()${missao ? `,missao:'${esc(missao)}'` : ""}})">Montar agora</button></footer>`);
+      <button class="ok" onclick="moKitMontar()">Montar agora</button></footer>`);
+}
+function moAplicarEspacos(escolha, espacos) {
+  if (!escolha || !espacos) return;
+  if (escolha.armas) escolha.armas.forEach(w => { if (espacos[w.arma]) w.espaco = espacos[w.arma]; });
+  else if (escolha.arma && espacos[escolha.arma]) escolha.espaco = espacos[escolha.arma];
+}
+function moKitEspaco(i, n) {
+  const m = mochilaAberta;
+  if (!m || !m.armas) return;
+  moTrocaEspaco(m.armas, i, n);
+  m.espacos = Object.fromEntries(m.armas.map(a => [a.arma, a.espaco]));
+  montarMochilaMissao(m.tag, m.nome, m.missao, true);
+}
+function moKitMontar() {
+  const m = mochilaAberta;
+  if (!m) return;
+  mochilaAberta = null;
+  voltarTocaia(m.missao || "");
+  if (m.espacos) moAplicarEspacos(m.escolha, m.espacos);
+  moAcao(Object.assign({ acao: "kit", tag: m.tag, escolha: m.escolha }, m.missao ? { missao: m.missao } : {}));
 }
 // licença da espécie do alvo, antes de aceitar (06/12)
 function licencaTocaia(m) {
@@ -1150,7 +1184,7 @@ async function atualizar() {
     : se.ultima ? linhaSessao(se.ultima, "Última sessão") : `<p class="vazio">O resumo aparece quando você entra numa reserva.</p>`);
   if (!pesadoNovo) return;              // abates e estatísticas não mudaram: o resto da página fica como está
   poeHtml("cac-recordes", (s.recordes || []).length ? `<div class="recordes">${s.recordes.map(r => `<div class="rec">
-      <b>${esc(r.especie)}</b>${r.lendario ? ` <span title="Pelagem rara / lendário">★</span>` : ""}
+      <b>${esc(r.especie)}</b>${r.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}
       <em>${r.pontos ? fmt(Math.round(r.pontos * 10) / 10) + " pts" : pct(r.genetica) + " genética"}</em>
       <small>${[r.sexo, r.peso_kg ? Math.round(r.peso_kg) + " kg" : "", r.distancia_m ? metros(r.distancia_m) : "", quando(r.ts), r.reserva ? nomeMapa(r.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("")}</div>`
     : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`);
@@ -1159,7 +1193,7 @@ async function atualizar() {
   poeHtml("ultimos", d.abates.length ? `<table class="tabela"><thead><tr><th>Animal</th><th>Peso</th><th>Troféu</th><th>Genética</th><th>Distância</th><th>Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
     d.abates.slice(0, 15).map(a => `<tr><td><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? ` <small>${esc(a.sexo_nome)}</small>` : ""}</td>
       <td>${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
-      <td>${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara / lendário">★</span>` : ""}` : "–"}</td>
+      <td>${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
       <td>${pct(a.genetica)}</td><td>${metros(a.distancia_m)}</td>
       <td title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
       <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table>`
@@ -1337,10 +1371,13 @@ async function renderArmario(forcar) {
     : `<span class="mo-status ocupado">● Lendo a mochila do jogo…</span>`;
   const plano = d.plano || [];
   const pode = d.em_reserva && lida && !ocupado;
-  const botaoMontar = !lida ? "" : plano.length
-    ? `<button class="mo-principal" ${pode ? "" : "disabled"} onclick="moConfirmarMontar()"><span class="mo-principal-ico">★</span>
-         <span><b>Montar mochila sugerida</b><small>${plano.length} troca${plano.length > 1 ? "s" : ""} para os contratos escolhidos</small></span></button>`
-    : `<div class="mo-pronta">✔ A mochila já está pronta para os contratos escolhidos</div>`;
+  // 07/12 (usuário: "aba muito bagunçada"): um botão só. Um alvo só (uma espécie): regras da espécie (arma e calibre
+  // mais fortes, chamador, chamariz, opções do rifle); vários alvos: a sugestão que cobre todos
+  const unico = d.alvo_unico;
+  const botaoMontar = !lida ? "" : (plano.length || unico)
+    ? `<button class="mo-principal" ${pode ? "" : "disabled"} onclick="moMontarAuto()"><span class="mo-principal-ico">★</span>
+         <span><b>Montar mochila automática</b><small>${unico ? `para ${esc(unico.nome)}: arma, munição, chamador e chamariz` : `${plano.length} troca${plano.length > 1 ? "s" : ""} para o que você escolheu`}</small></span></button>`
+    : `<div class="mo-pronta">✔ A mochila já está pronta para o que você escolheu</div>`;
 
   const contratos = d.ativas.length ? d.ativas.map(m => `<button class="mo-contrato ${m.escolhida ? "on" : ""}" onclick="moMissao('${esc(m.id)}')">
       <span class="mo-check">${m.escolhida ? "✔" : ""}</span><span class="mo-origem ${m.do_jogo ? "jogo" : "earl"}">${m.do_jogo ? "JOGO" : "EARL"}</span>${esc(m.titulo)}</button>`).join("")
@@ -1353,6 +1390,12 @@ async function renderArmario(forcar) {
   const nCobertos = alvosValidos.filter(a => a.coberta).length;
   const coberturaHtml = alvosValidos.length && lidaJa(d) ? `<div class="mo-cobertura"><span>Seu setup cobre ${nCobertos} de ${alvosValidos.length}:</span>
       ${alvosValidos.map(a => `<b class="${a.coberta ? "ok" : "fora"}" title="${a.coberta ? "Coberto por " + esc(a.por.join(" e ")) : "Nenhuma arma da mochila, com a munição carregada, serve para este animal"}">${a.coberta ? "✔" : "○"} ${esc(a.nome)}</b>`).join("")}</div>` : "";
+  // "O que precisa" repetia os alvos: fica só o que não é alvo (tiro longo, tipo de arma, sem ser percebido…)
+  const nomesAlvo = new Set((d.alvos || []).map(a => a.nome));
+  const extrasReq = (d.requisitos || []).filter(r => !nomesAlvo.has(r));
+  // licença: só quando falta
+  const licHtml = (d.licencas_faltam || []).map(l => `<div class="mo-lic-falta">⚠ ${l.tem ? "Acabou a licença" : "Você não tem licença"} de <b>${esc(l.nome)}</b>
+      ${l.comprar_aqui ? `<button class="btn-papel verde" onclick="comprarLicencaLoja('${esc(l.tag)}','${esc(l.nome).replace(/'/g, "")}',${l.preco || 0},${l.max || 0})">Comprar · $${fmt(l.preco)}</button>` : `<small>compre na reserva dela</small>`}</div>`).join("");
   const especiesHtml = `<div class="mo-esp">
       <div class="mo-esp-linha"><input class="mo-esp-busca" placeholder="Procurar espécie (ex.: veado, pato, javali)…" oninput="moEspFiltrar(this.value)" autocomplete="off">
         <button class="kit-btn sec" onclick="moEspVarias()">Escolher várias</button></div>
@@ -1423,7 +1466,9 @@ async function renderArmario(forcar) {
 
   // 03/12 (opção A do usuário): três passos. O passo 2 (o que serve) fica num quadro próprio, que não é refeito
   // a cada leitura da mochila (o kit da espécie tem os próprios botões e se atualiza sozinho)
-  if (!p.querySelector("#mo-p1")) p.innerHTML = `<div class="mochila"><div id="mo-p1"></div><div class="mo-bloco" id="mo-p2"></div><div id="mo-p3"></div></div>`;
+  // 07/12: o antigo passo 2 ("O que serve" por espécie) saiu: repetia a arma, a munição e os chamadores do passo da
+  // mochila (a balística continua no Diário). Ficam dois blocos.
+  if (!p.querySelector("#mo-p1") || p.querySelector("#mo-p2")) p.innerHTML = `<div class="mochila"><div id="mo-p1"></div><div id="mo-p3"></div></div>`;
   $("mo-p1").innerHTML = `
 <div class="mo-topo">
       <div><h2>Mochila ${ajuda("mochila")}</h2>${status}${d.em_reserva ? ` <button class="btn-papel mo-recarregar" onclick="moRecarregar()" title="Enche a reserva de munição das armas da mochila até o máximo do jogo">↻ Recarregar munição</button>` : ""}</div>
@@ -1439,16 +1484,16 @@ async function renderArmario(forcar) {
       <div class="mo-sub-rotulo">Contratos ${ajuda("mochila_contratos")}</div>
       <div class="mo-contratos">${contratos}</div>
       ${coberturaHtml}
-      ${d.requisitos.length ? `<div class="mo-precisa"><span>O que precisa:</span>${d.requisitos.map(r => `<b>${esc(r)}</b>`).join("")}</div>` : ""}
+      ${extrasReq.length ? `<div class="mo-precisa"><span>Também pede:</span>${extrasReq.map(r => `<b>${esc(r)}</b>`).join("")}</div>` : ""}
+      ${licHtml}
     </div>`;
   $("mo-p3").innerHTML = `<div class="mo-bloco">
-      <div class="mo-rotulo">3 · Sua mochila no jogo <span class="mo-dica">verde = serve para o que você escolheu</span></div>
+      <div class="mo-rotulo">2 · Sua mochila no jogo <span class="mo-dica">verde = serve para o que você escolheu</span></div>
       <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}</div>
       ${lida ? `<div class="mo-tabuleiro">${secao(MO_TIPOS[0])}${secao(MO_TIPOS[1])}${secao(MO_TIPOS[2])}</div>`
              : `<div class="mo-vazio-grande"><b>${d.em_reserva ? "Lendo a mochila…" : "Entre numa reserva no jogo"}</b><span>Os espaços aparecem aqui assim que o jogo responder.</span></div>`}
     </div>
 `;
-  moPasso2(d, escolhidas);
 }
 
 // ---- passo 2 da Mochila (03/12): o que serve para cada espécie escolhida (e as dos contratos escolhidos), com
@@ -1601,14 +1646,50 @@ function moEscolher(tipo, idx) {
     </button>`;
   };
   const porUso = (a, b) => naMochila.has(a.item) - naMochila.has(b.item);   // o que já está na mochila vai para o fim
+  const arma = tipo === "Inventory.Weapon";
+  // 07/12 (usuário: "na escolha das armas, coisas repetidas ou muito parecidas"): a mesma arma em versões (acabamento,
+  // edição especial) vira um cartão só; o "serve para…" (igual em todas) aparece uma vez, no topo
+  const grupos = [];
+  if (arma) {
+    const chave = i => { const w = (i.nome || "").split(/\s+/); return [cat(i), (i.calibres || []).map(c => c.id).sort().join(","), /^model$/i.test(w[0]) ? w.slice(0, 2).join(" ") : w[0]].join("|"); };
+    const mapa = new Map();
+    lista.forEach(i => { const k = chave(i); if (!mapa.has(k)) { mapa.set(k, []); grupos.push(mapa.get(k)); } mapa.get(k).push(i); });
+  }
+  const comum = (l) => {
+    const ws = l.map(i => (i.nome || "").split(/\s+/));
+    const out = [];
+    for (let k = 0; ws.every(w => k < w.length && w[k] === ws[0][k]); k++) out.push(ws[0][k]);
+    return out.join(" ") || ws[0][0];
+  };
+  const cartaoArma = (g) => {
+    const i = g[0];
+    const cals = (i.calibres || []).filter(c => c.serve !== false).map(c => c.nome).join(", ") || (i.calibres || []).map(c => c.nome).join(", ");
+    const semMun = g.every(x => !(x.municoes || []).length);
+    if (g.length === 1) {
+      const ja = naMochila.has(i.item);
+      return `<button class="mo-opcao ${i.serve ? "serve" : ""} ${ja ? "ja" : ""}" data-nome="${esc(i.nome.toLowerCase())}" data-cat="${esc(cat(i))}" ${ja ? "disabled" : `onclick="moPor('${esc(i.item)}','${tipo}',${idx})"`}>
+        ${moFoto(i, "larga")}<span class="mo-opcao-nome">${esc(i.nome)}</span>
+        <span class="mo-opcao-sub">${ja ? "já está na mochila" : esc(cals)}${semMun ? " · sem munição sua" : ""}</span>${i.serve && !ja ? `<span class="mo-selo sim">✔ serve</span>` : ""}</button>`;
+    }
+    const nomes = g.map(x => x.nome.toLowerCase()).join(" ");
+    return `<div class="mo-opcao mo-familia ${i.serve ? "serve" : ""}" data-nome="${esc(nomes)}" data-cat="${esc(cat(i))}">
+        <button class="mo-familia-topo" onclick="this.parentElement.classList.toggle('aberta')">${moFoto(i, "larga")}<span class="mo-opcao-nome">${esc(comum(g))}</span>
+        <span class="mo-opcao-sub">${esc(cals)}${semMun ? " · sem munição sua" : ""} · <b>${g.length} versões</b> ▾</span>${i.serve ? `<span class="mo-selo sim">✔ serve</span>` : ""}</button>
+        <div class="mo-versoes">${g.map(x => { const ja = naMochila.has(x.item);
+          return `<button ${ja ? "disabled" : `onclick="moPor('${esc(x.item)}','${tipo}',${idx})"`}>${esc(x.nome)}${ja ? " <small>na mochila</small>" : ""}</button>`; }).join("")}</div></div>`;
+  };
   const servem = lista.filter(i => i.serve).sort(porUso), outros = lista.filter(i => !i.serve).sort(porUso);
+  const gServem = grupos.filter(g => g[0].serve), gOutros = grupos.filter(g => !g[0].serve);
+  const alvosNomes = ((d.alvos || []).filter(a => !a.sem_dados)).map(a => a.nome);
   moModal(`<header class="mo-jan-topo"><div><h3>Escolher ${T.classe === "armas" ? "arma" : T.classe === "gps" ? "GPS" : "equipamento"}</h3>
       <small>${T.nome} · ${moOnde(tipo, idx)}${atual ? ` · hoje: ${esc(atual.nome)}` : ""}</small></div>
-      <input class="mo-busca" placeholder="Procurar…" oninput="moFiltrar(this.value)"><button class="mo-x" onclick="moFecharModal()">✕</button></header>
+      <input class="mo-busca" placeholder="Procurar…" oninput="moFiltrar(this.value)">${arma ? `<button class="btn-papel" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">⚖ Comparar</button>` : ""}<button class="mo-x" onclick="moFecharModal()">✕</button></header>
     ${cats.length > 1 ? `<div class="mo-cats"><button class="on" onclick="moCat(this,'')">Todos</button>${cats.map(c => `<button onclick="moCat(this,'${esc(c)}')">${esc(c)}</button>`).join("")}</div>` : ""}
     <div class="mo-jan-corpo">
-      ${servem.length ? `<h4>Servem para os contratos (${servem.length})</h4><div class="mo-opcoes">${servem.map(cartao).join("")}</div>` : ""}
-      ${outros.length ? `<h4>${servem.length ? "Outros itens seus" : "Seus itens"} (${outros.length})</h4><div class="mo-opcoes">${outros.map(cartao).join("")}</div>` : ""}
+      ${arma ? `${gServem.length ? `<h4>Servem${alvosNomes.length ? ` para ${esc(alvosNomes.join(", "))}` : ""} (${gServem.length})</h4><div class="mo-opcoes">${gServem.map(cartaoArma).join("")}</div>` : ""}
+        ${gOutros.length ? `<h4>${gServem.length ? "Outras armas suas" : "Suas armas"} (${gOutros.length})</h4><div class="mo-opcoes">${gOutros.map(cartaoArma).join("")}</div>` : ""}`
+      : `${servem.length ? `<h4>Servem para os contratos (${servem.length})</h4><div class="mo-opcoes">${servem.map(cartao).join("")}</div>` : ""}
+      ${outros.length ? `<h4>${servem.length ? "Outros itens seus" : "Seus itens"} (${outros.length})</h4><div class="mo-opcoes">${outros.map(cartao).join("")}</div>` : ""}`}
       ${lista.length ? "" : `<p class="mo-dica">Você não tem itens deste tipo.</p>`}
     </div>`);
   moFiltroCat = ""; moFiltroTxt = "";
@@ -1616,7 +1697,7 @@ function moEscolher(tipo, idx) {
 }
 let moFiltroCat = "", moFiltroTxt = "";
 function moAplicarFiltro() {
-  document.querySelectorAll(".mo-opcao").forEach(b => b.style.display =
+  document.querySelectorAll(".mo-opcoes > .mo-opcao").forEach(b => b.style.display =
     (!moFiltroTxt || b.dataset.nome.includes(moFiltroTxt)) && (!moFiltroCat || b.dataset.cat === moFiltroCat) ? "" : "none");
   document.querySelectorAll(".mo-jan-corpo h4").forEach(h => {
     const g = h.nextElementSibling;
@@ -1675,19 +1756,50 @@ async function moSetup(acao, idx) {
   moAviso(r.ok ? (acao === "salvar" ? "Setup salvo." : "Setup apagado.") : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
   renderArmario(true);
 }
-function moConfirmarMontar() {
+// 07/12 (usuário): "Montagem automática: mostra as armas que escolheu e um botão para direcionar para qual espaço vai
+// cada uma (2 armas); se for uma arma, só a escolha do espaço". Escolher o espaço de uma arma que já é o da outra troca
+// as duas de lugar.
+function moEspacosHtml(armas, espacos, fn) {
+  if (!armas.length) return "";
+  const escolhidas = new Set(armas.map(a => a.nome));
+  return `<div class="mo-espacos" id="mo-espacos"><b>${armas.length > 1 ? "Para qual espaço vai cada arma" : "Para qual espaço vai a arma"}</b>
+    ${armas.map((a, i) => `<div class="mo-esp-arma"><span class="mo-esp-nome">${esc(a.nome)}</span><span class="mo-esp-bts">${espacos.map(e => {
+      const sai = e.nome && !escolhidas.has(e.nome) ? e.nome : "";
+      return `<button class="${a.espaco === e.n ? "sel" : ""}" onclick="${fn}(${i},${e.n})">Espaço ${e.n}${sai ? `<small>sai ${esc(sai)}</small>` : ""}</button>`; }).join("")}</span></div>`).join("")}</div>`;
+}
+function moTrocaEspaco(armas, i, n) {
+  const velho = armas[i].espaco;
+  armas.forEach((a, k) => { if (k !== i && a.espaco === n) a.espaco = velho; });
+  armas[i].espaco = n;
+}
+function moMontarAuto() {
+  const d = mochilaDados;
+  if (d && d.alvo_unico) return montarMochilaMissao(d.alvo_unico.tag, d.alvo_unico.nome, null);
+  moConfirmarMontar();
+}
+let moMontArmas = null;
+function moConfirmarMontar(refazer) {
   const plano = mochilaDados.plano || [];
   const tipoNome = (t) => (MO_TIPOS.find(x => x.tipo === t) || {}).nome || t;
-  const linhas = plano.map(x => x.acao === "por"
-    ? `<li><span class="mo-li-onde">${tipoNome(x.tipo)} · ${moOnde(x.tipo, x.idx)}</span>${x.sai ? `<s>${esc(x.sai)}</s> → ` : ""}<b>${esc(x.nome)}</b></li>`
-    : `<li><span class="mo-li-onde">Munição · ${esc(x.arma_nome)}</span><b>${esc(x.nome)}</b></li>`).join("");
-  moModal(`<header class="mo-jan-topo"><div><h3>Montar mochila sugerida</h3><small>O que vai mudar no jogo</small></div>
+  const nArmas = (mochilaDados.slots || {})["Inventory.Weapon"] || 2;
+  const atualEm = (idx) => (mochilaDados.mochila.find(x => x.tipo === "Inventory.Weapon" && x.idx === idx) || {}).nome || "";
+  if (!refazer) moMontArmas = plano.filter(x => x.acao === "por" && x.tipo === "Inventory.Weapon").map(x => ({ item: x.item, nome: x.nome, espaco: x.idx + 1 }));
+  const espacos = Array.from({ length: nArmas }, (_, k) => ({ n: k + 1, nome: atualEm(k) }));
+  const linhas = plano.map(x => {
+    if (x.acao !== "por") return `<li><span class="mo-li-onde">Munição · ${esc(x.arma_nome)}</span><b>${esc(x.nome)}</b></li>`;
+    const w = moMontArmas.find(a => a.item === x.item);
+    const idx = w ? w.espaco - 1 : x.idx;
+    const sai = w ? atualEm(idx) : x.sai;
+    return `<li><span class="mo-li-onde">${tipoNome(x.tipo)} · ${moOnde(x.tipo, idx)}</span>${sai && sai !== x.nome ? `<s>${esc(sai)}</s> → ` : ""}<b>${esc(x.nome)}</b></li>`;
+  }).join("");
+  moModal(`<header class="mo-jan-topo"><div><h3>Montar mochila automática</h3><small>O que vai mudar no jogo</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo"><ul class="mo-lista-plano">${linhas}</ul>
+    <div class="mo-jan-corpo">${moEspacosHtml(moMontArmas, espacos, "moMontEspaco")}<ul class="mo-lista-plano">${linhas}</ul>
       <p class="mo-dica">As trocas são feitas uma por segundo para o jogo não travar. Leva uns ${plano.length + 2} segundos.</p></div>
     <footer class="mo-jan-rodape"><button class="sec" onclick="moFecharModal()">Cancelar</button>
-      <button class="ok" onclick="moFecharModal();moAcao({acao:'montar',missoes:mochilaMissoes||[],especies:mochilaEspecies})">Montar agora</button></footer>`);
+      <button class="ok" onclick="moFecharModal();moAcao({acao:'montar',missoes:mochilaMissoes||[],especies:mochilaEspecies,slots:Object.fromEntries(moMontArmas.map(a => [a.item, a.espaco - 1]))})">Montar agora</button></footer>`);
 }
+function moMontEspaco(i, n) { moTrocaEspaco(moMontArmas, i, n); moConfirmarMontar(true); }
 
 async function renderLoja() {
   const d = await (await fetch("/api/loja")).json();
@@ -2496,7 +2608,7 @@ function renderHistorico() {
       ${linha("Hora no jogo", a.hora_jogo != null ? `${String(Math.floor(a.hora_jogo)).padStart(2, "0")}:${String(Math.round((a.hora_jogo % 1) * 60)).padStart(2, "0")}` : "")}
       ${linha("Idade", a.idade_classe ? esc(a.idade_classe) + (a.idade_dias ? ` (${fmt(a.idade_dias)} dias)` : "") : a.idade_dias ? fmt(a.idade_dias) + " dias" : "")}
       ${linha("Peso", a.peso_kg ? num1(a.peso_kg) + " kg" : "")}
-      ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " ★ lendário" : "") : "")}
+      ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " · 👑 pelagem rara" : "") : "")}
       ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
       ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
       ${linha("Na reserva", a.rank_reserva ? `era o ${a.rank_reserva.posicao}º melhor macho da espécie (de ${a.rank_reserva.de})` : "")}
@@ -2599,7 +2711,7 @@ function censoHtml(c, x) {
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
   const hist = {};
   ((x || {}).historico || []).forEach(h => { hist[h.especie] = h.pontos; });
-  const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="lendários">${e.lendarios}★</b>` : ""}</td>
+  const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="com pelagem rara">${e.lendarios}👑</b>` : ""}</td>
       <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td>${idadesCenso(e)}
       <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small> ${e.delta_pot != null ? deltaPct(e.delta_pot) : ""}</td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
   const al = c.alertas || [];
@@ -2608,7 +2720,7 @@ function censoHtml(c, x) {
   return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
-    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. ★ = lendários. A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
+    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. 👑 = pelagem rara (albino, melânico, malhado). A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
       Aves e bichos pequenos que o jogo cria na hora não entram. Idade pelas classes do jogo (jovens = filhotes e jovens; adultos = adulto jovem, adulto e adulto maduro); passe o mouse na coluna para ver as 6 classes. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
 }
 

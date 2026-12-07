@@ -426,7 +426,7 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if c.get("especie") and evento.get("especie") != c["especie"]:
         return False
-    if c.get("lendario") and not evento.get("lendario"):
+    if c.get("lendario") and (evento.get("medalha_nivel") or 0) < 4:      # 07/12: lendário = troféu acima de ouro
         return False
     if c.get("variedade") and evento.get("grupo") in set(m.get("grupos_feitos") or []):
         return False
@@ -896,10 +896,12 @@ def contratos_censo(censo, nivel=0):
         if not e or not e.get("grupo"):
             continue
         nome = (a.get("especie_nome") or "animal").lower()
+        # 07/12 (usuário): lendário = troféu ACIMA DE OURO (não a pelagem rara)
         x = _base(f"Caça ao lendário: {nome}"[:60],
-                  f"O censo achou um {nome} lendário vivo nesta reserva. Bicho assim aparece uma vez na vida. Traga ele.",
-                  f"Abata o {nome} lendário (o binóculo mostra a coroa).", 1, 3500 + 300 * nivel)
-        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"especie": a["especie"], "lendario": True},
+                  f"O censo achou um {nome} lendário vivo nesta reserva: troféu acima de ouro (cerca de {a.get('pontos_est')} pts). "
+                  f"Bicho assim aparece uma vez na vida. Traga ele.",
+                  f"Abata um {nome} com troféu acima de ouro.", 1, 3500 + 300 * nivel)
+        x.update({"tipo": "combo", "grupo": e["grupo"], "cond": {"especie": a["especie"], "lendario": True, "medalha_min": 4},
                   "vendedor": "NPC.Vendor.Ranger", "censo": True})
         saida.append(x)
     # espécies em queda: deixe crescer (sem abater por 3 dias) e recuperação (tirar predadores)
@@ -1165,7 +1167,7 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
     abater aquele animal (id) e empalhar. `onde` diz de onde vem a posição (visto agora / última vez / bando)."""
     pot = int(round((info.get("potencial") or 0) * 100))
     sexo = "macho" if info.get("sexo") == 0 else "fêmea"
-    lend = " lendário" if info.get("lendario") else ""
+    lend = " de pelagem rara" if info.get("lendario") else ""        # 07/12: lendário = troféu acima de ouro
     base = VALOR_GRUPO.get(grupo, 350)
     cred = base * (3.0 + (info.get("potencial") or 0) * 3 + (1.0 if info.get("lendario") else 0))
     if preco_taxidermia:

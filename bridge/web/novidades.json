@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-12-07f",
+  "titulo": "Mochila mais simples e lendário de verdade",
+  "itens": [
+   "Mochila em dois blocos: o que você vai caçar e a sua mochila. Saiu o antigo passo 2, que repetia arma, munição e chamadores (a balística continua no Diário).",
+   "Espaço 1 em cima, espaço 2 embaixo, cada um com o seu botão Trocar.",
+   "Um botão só: Montar mochila automática. Ele mostra as armas escolhidas e você diz para qual espaço vai cada uma (com duas armas, trocar uma de espaço troca a outra).",
+   "Escolher arma: a mesma arma em versões diferentes vira um cartão só (ex.: A400 · 7 versões); o 'serve para' aparece uma vez no topo; Comparar fica ali dentro.",
+   "Licença: só aparece um aviso quando falta.",
+   "Lendário agora é só troféu ACIMA DE OURO. Genética ouro é potencial troféu. A pelagem rara (albino, melânico, malhado) aparece como pelagem rara, não como lendário.",
+   "O contrato 'Caça ao lendário' antigo que pedia pelagem rara sai sem multa quando não há lendário de verdade na reserva.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-07e",
   "titulo": "Teleporte não larga mais no céu",
   "itens": [

@@ -437,7 +437,8 @@ class TocaiaEarl:
             if (a.get("potencial") or 0) < missoes.VETERANO_MIN:
                 continue
             # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
-            cands.append(((a.get("lendario") and 1 or 0), a.get("potencial") or 0, a))
+            # 07/12: lendário = troféu acima de ouro (não a pelagem rara)
+            cands.append((1 if censo.e_lendario(a, self.medalhas_especie(a["especie"])) else 0, a.get("potencial") or 0, a))
         if not cands:
             return
         cands.sort(key=lambda t: (t[0], t[1]), reverse=True)
