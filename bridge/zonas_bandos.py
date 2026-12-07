@@ -29,6 +29,27 @@ class ZonasBandos:
                 z["aprendida"] = True
         return lista
 
+    def zonas_ocupadas(self):
+        """07/12 10h44 (usuário: "sempre que tiver algum bando nas zonas, deixe um círculo verde BEM EVIDENTE"): as zonas
+        do mapa do app (descobertas ou aprendidas) com bicho da mesma espécie dentro agora (a 120 m do centro), pelo que
+        o jogo mostra perto e pela simulação da reserva toda. Lista curta, pedida a cada poucos segundos pelo mapa."""
+        if not self.em_reserva():
+            return {"zonas": []}
+        out, por_esp, sabidos = [], {}, self.bandos_sabidos()
+        for z in self.zonas_ro():
+            if not (z.get("descoberta") or str(z.get("bando_jogo")) in sabidos) or not z.get("especie"):
+                continue
+            tag = z["especie"]
+            if tag not in por_esp:
+                try:
+                    por_esp[tag] = painel._vivos_da(self, tag)
+                except Exception:
+                    por_esp[tag] = []
+            n = sum(1 for a in por_esp[tag] if painel._dist(a, z) < 120)
+            if n:
+                out.append({"x": z["x"], "y": z["y"], "n": n, "especie": tag, "especie_nome": z.get("especie_nome")})
+        return {"zonas": out}
+
     # --- 04/12 (usuário): zonas dos bandos aprendidos viram descobertas no mapa do JOGO (comando "descobrir" do mod;
     # sonda 09h39: o jogo mostrou a zona). Liga/desliga: cfg "descobrir_zonas_jogo".
     # 05/12 15h12: o jogo fechou ("Loading is stuck, flush will never finish") no mesmo segundo em que o mod marcou 2 zonas

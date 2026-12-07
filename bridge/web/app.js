@@ -67,6 +67,27 @@ async function carregarZonas() {
       .addTo(grupoZonas);
   }
 }
+// 07/12 10h44 (usuário: "sempre que tiver algum bando nas zonas, deixe um círculo verde BEM EVIDENTE, assim sabemos
+// quais zonas estão ativas"): anel verde grande por baixo das zonas com bicho dentro agora (camada própria, leve)
+const grupoOcupadas = L.layerGroup().addTo(mapa);
+let ocupadasAssin = "";
+async function carregarOcupadas() {
+  if (!mapa.hasLayer(grupoZonas)) { if (ocupadasAssin) { grupoOcupadas.clearLayers(); ocupadasAssin = ""; } return; }
+  let r;
+  try { r = await (await fetch("/api/zonas_ocupadas")).json(); } catch { return; }
+  const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
+  const lista = (r.zonas || []).filter(z => !fEsp || z.especie === fEsp);
+  const assin = JSON.stringify(lista);
+  if (assin === ocupadasAssin) return;
+  ocupadasAssin = assin;
+  grupoOcupadas.clearLayers();
+  for (const z of lista) {
+    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="anel-ocupada"></div>`, iconSize: [70, 70], iconAnchor: [35, 35] }),
+      interactive: false, keyboard: false, zIndexOffset: -200 })
+      .bindTooltip(`${esc(z.especie_nome || "")}: ${z.n} na zona agora`).addTo(grupoOcupadas);
+  }
+}
+setInterval(() => { if (nivelAtual && !document.hidden) carregarOcupadas(); }, 5000);
 // a cada hora nova do jogo, redesenha as zonas (as ativas mudam)
 let hZonasVista = null;
 setInterval(() => {
@@ -620,7 +641,7 @@ function centralizar() {
 mapa.on("dragstart", () => marcarSeguindo(false));
 
 $("f-pois").onchange = (e) => e.target.checked ? grupoPois.addTo(mapa) : mapa.removeLayer(grupoPois);
-$("f-zonas").onchange = (e) => e.target.checked ? grupoZonas.addTo(mapa) : mapa.removeLayer(grupoZonas);
+$("f-zonas").onchange = (e) => { e.target.checked ? grupoZonas.addTo(mapa) : mapa.removeLayer(grupoZonas); carregarOcupadas(); };
 $("f-manejo").onchange = (e) => {
   $("mj-filtro").style.display = e.target.checked ? "" : "none";
   if (e.target.checked) { grupoManejo.addTo(mapa); manejoTexto = ""; carregarManejoMapa(); }

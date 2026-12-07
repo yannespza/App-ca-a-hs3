@@ -5517,6 +5517,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": "espécie inválida"})
             with APP.lock:
                 return self.responder(200, APP.melhor_hora(tag))
+        if caminho == "/api/zonas_ocupadas":
+            with APP.lock:
+                return self.responder(200, APP.zonas_ocupadas())
         if caminho == "/api/zonas":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1], keep_blank_values=True) if "?" in self.path else {}
             with APP.lock:
