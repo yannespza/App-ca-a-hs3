@@ -368,6 +368,17 @@ try:
     confere(len(enviados) == 2 and "ACCESS_VIOLATION" in enviados[1][0], "vigia: queda do jogo vira relato com o motivo")
     v.passo()
     confere(len(enviados) == 2, "vigia: a mesma queda não é mandada de novo")
+    # 07/12: munição por reserva: espécie que existe em duas reservas (faisão) aparece nas duas
+    import extras as _ex2
+    tab = [{"animal": "Animals.Types.Bird.Pheasant", "compativeis": ["Inventory.Ammo.Shell.12G.Bird"], "incompativeis": []},
+           {"animal": "Animals.Types.Bird.Goose.Canada", "compativeis": ["Inventory.Ammo.Shell.12G.Bird.Medium"],
+            "incompativeis": ["Inventory.Ammo.Shell.12G.Bird"]}]
+    bichos = [{"tag": "Animals.Types.Bird.Pheasant", "mapas": ["/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut"]},
+              {"tag": "Animals.Types.Bird.Goose.Canada", "mapas": ["/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut"]},
+              {"tag": "Animals.Types.Bird.Pheasant", "mapas": ["/HS3DefaultMaps/Maps/Texas/Texas_a"]}]
+    pm = {g["reserva"]: g["especies"] for g in _ex2.especies_por_mapa("Inventory.Ammo.Shell.12G.Bird", tab, lambda t: t.split(".")[-1], bichos)}
+    confere(pm.get("Colorado") == ["Pheasant"] and pm.get("Texas") == ["Pheasant"],
+            f"munição: faisão nas duas reservas e ganso fora do chumbo comum ({pm})")
 finally:
     if servidor:
         servidor.shutdown()

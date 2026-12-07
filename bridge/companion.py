@@ -4011,12 +4011,23 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             r = extras.mochila(dados, self.tabela_calibres(), self.equipamento(), lida, escolhidas + extras_alvo,
                                nome_especie, grupo_de, nome_grupo)
             reserva = (self.nivel() or "").lower().split("_")[0]
+            # 07/12: nas munições, a aba da reserva em que você está vem primeiro (no Texas abria no Colorado)
+            aqui_nome = extras.nome_mapa(self.nivel()) if self.nivel() else None
+            for it in r.get("possuidos") or []:
+                for m in it.get("municoes") or []:
+                    if aqui_nome and m.get("por_mapa"):
+                        m["por_mapa"].sort(key=lambda g: g.get("reserva") != aqui_nome)
+            # 07/12: a mesma espécie em duas reservas (faisão) vem duas vezes do jogo: uma só, com as duas reservas
+            mapas_tag = {}
+            for a in dados.get("animais", []):
+                if a.get("tag") and not a["tag"].endswith(".Hub"):
+                    mapas_tag.setdefault(a["tag"], set()).update(m for m in a.get("mapas") or [] if m)
             r["especies"] = sorted(
-                [{"tag": a["tag"], "nome": nome_especie(a["tag"]) or a.get("titulo"),
-                  "reservas": sorted({extras.nome_mapa(m) for m in a.get("mapas") or []} - {"Rancho"}),
-                  "aqui": bool(reserva) and any(reserva in (m or "").lower() for m in a.get("mapas") or []),
-                  "escolhida": a["tag"] in alvos}
-                 for a in dados.get("animais", []) if a.get("tag") and not a["tag"].endswith(".Hub")],
+                [{"tag": t, "nome": nome_especie(t) or t.split(".")[-1],
+                  "reservas": sorted({extras.nome_mapa(m) for m in ms} - {"Rancho"}),
+                  "aqui": bool(reserva) and any(reserva in m.lower() for m in ms),
+                  "escolhida": t in alvos}
+                 for t, ms in mapas_tag.items()],
                 key=lambda e: (not e["aqui"], e["nome"] or ""))
             r["pronto"] = True
             r["ativas"] = [{"id": m["id"], "titulo": m["titulo"], "escolhida": m in escolhidas, "do_jogo": bool(m.get("do_jogo")),

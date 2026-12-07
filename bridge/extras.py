@@ -1143,7 +1143,11 @@ def especies_por_mapa(carga, calibres, nome_especie, animais):
     """As mesmas espécies de especies_da_carga, separadas por reserva: [{"reserva": "Colorado", "especies": [...]}]."""
     if not carga:
         return []
-    mapas_de = {a.get("tag"): a.get("mapas") or [] for a in animais or []}
+    # 07/12 (usuário: "as munições de espingarda não mostram os animais certos"): a mesma espécie aparece uma vez por
+    # reserva no jogo (faisão: Colorado e Texas); o dicionário ficava só com a última e o faisão sumia do Colorado
+    mapas_de = {}
+    for a in animais or []:
+        mapas_de.setdefault(a.get("tag"), []).extend(m for m in a.get("mapas") or [] if m not in mapas_de.get(a.get("tag"), []))
     grupos = {}
     for l in calibres:
         tag = l.get("animal") or ""

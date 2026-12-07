@@ -1394,10 +1394,13 @@ async function renderArmario(forcar) {
         const grupos = (m.por_mapa || []).filter(g => (g.especies || []).length);
         let ga = moMunRes[it.id] ?? 0;
         if (ga >= grupos.length) ga = 0;
+        // 07/12 (usuário: "as munições não mostram os animais certos"): o ✔/✖ é para o que você escolheu caçar; a lista
+        // abaixo é onde o JOGO permite esta munição (tabela do próprio jogo, conferida nos seus abates)
+        const tit = `<p class="mo-serve-tit"><b>${esc(m.nome)}</b>: ${m.serve ? "✔ serve para o que você escolheu" : m.serve === false ? "✖ não serve para o que você escolheu" : ""}${m.serve != null ? " · " : ""}o jogo permite em:</p>`;
         const lista = l => `<ul class="mo-esp-lista">${l.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`;
         const serve = grupos.length
-          ? `${grupos.length > 1 ? `<div class="mo-abas">${grupos.map((g, i) => `<button class="${i === ga ? "sel" : ""}" onclick="moMunAba('${esc(it.id)}', ${i})">${esc(g.reserva)} <b>${g.especies.length}</b></button>`).join("")}</div>` : `<div class="mo-abas"><span class="sel">${esc(grupos[0].reserva)} <b>${grupos[0].especies.length}</b></span></div>`}${lista(grupos[ga].especies)}`
-          : esp.length ? lista(esp) : `<small class="mo-serve-nada">Não serve para nenhum animal desta lista</small>`;
+          ? tit + `${grupos.length > 1 ? `<div class="mo-abas">${grupos.map((g, i) => `<button class="${i === ga ? "sel" : ""}" onclick="moMunAba('${esc(it.id)}', ${i})">${esc(g.reserva)} <b>${g.especies.length}</b></button>`).join("")}</div>` : `<div class="mo-abas"><span class="sel">${esc(grupos[0].reserva)} <b>${grupos[0].especies.length}</b></span></div>`}${lista(grupos[ga].especies)}`
+          : esp.length ? tit + lista(esp) : `<small class="mo-serve-nada">Não serve para nenhum animal desta lista</small>`;
         mun = ms.length ? `<div class="mo-pilulas" onclick="event.stopPropagation()">${ms.map((x, i) =>
               `<button class="mo-pil ${i === k ? "sel" : ""} ${x.serve ? "" : "ruim"}" onclick="moMunEscolher('${esc(it.id)}', ${i})">${x.serve ? "✔" : "✖"} ${esc(x.nome)}${x.atual ? ` <small>carregada</small>` : ""}</button>`).join("")}</div>
             <div class="mo-serve" onclick="event.stopPropagation()">${serve}</div>

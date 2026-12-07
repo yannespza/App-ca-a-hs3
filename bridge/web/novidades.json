@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-07d",
+  "titulo": "Mochila: munições com os animais certos",
+  "itens": [
+   "Conferi as listas de cada munição com a tabela do próprio jogo e com os seus 235 abates: o jogo concordou em todos.",
+   "Corrigido: espécie que existe em duas reservas (o faisão) sumia de uma delas. Agora o faisão aparece no chumbo para aves do Colorado também.",
+   "Cada munição agora diz claramente: o ✔/✖ é para o que você escolheu caçar; a lista embaixo é onde o jogo permite aquela munição. A aba da reserva em que você está vem primeiro.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-07c",
   "titulo": "Teleporte da espreita consertado",
   "itens": [
