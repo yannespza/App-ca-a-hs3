@@ -44,6 +44,7 @@ import extras
 import imagens
 import painel
 import simulacao
+import espreita
 import instalador
 import missoes
 import manejo
@@ -3691,7 +3692,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         zona = (e or {}).get("zona") or m["tocaia"].get("zona")
         if not isinstance(espera, dict) or not isinstance(zona, dict):
             return {"ok": False, "erro": "A tocaia ainda não tem ponto marcado."}
-        pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
+        if (e or {}).get("espreita") and e.get("ponto_chegada"):
+            pt, virou = espreita.ponto_teleporte(self, e)          # 06/12: espreita chega a ~300 m, contra o vento
+        else:
+            pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
         x, y = pt["x"], pt["y"]
         z = self.altura_conhecida(x, y)
         self.pausa_pos_ate = time.time() + 45
@@ -5022,6 +5026,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
             return self.responder(200, APP.dados_manejo())
+        if caminho == "/api/espreita_opcoes":
+            with APP.lock:
+                try:
+                    return self.responder(200, espreita.opcoes(APP))
+                except Exception as e:
+                    print("espreitas:", e)
+                    return self.responder(200, {"ok": False, "erro": "Não consegui montar as espreitas agora.", "lista": []})
         if caminho == "/api/tocaia_opcoes":
             with APP.lock:
                 try:
@@ -5217,6 +5228,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.esperar_tocaia(corpo))
         if p == "/api/tocaia_mudar":
             return self.responder(200, APP.mudar_tocaia_para_alvo(str(corpo.get("missao") or "")))
+        if p == "/api/espreita_usar":
+            with APP.lock:
+                tag = str(corpo.get("especie") or "")
+                try:
+                    zx, zy = float(corpo["zx"]), float(corpo["zy"])
+                except (KeyError, TypeError, ValueError):
+                    return self.responder(400, {"ok": False, "erro": "zona inválida"})
+                if not re.fullmatch(r"[\w.]+", tag):
+                    return self.responder(400, {"ok": False})
+                pl = espreita.usar(APP, tag, zx, zy)
+                if pl.get("ok") and corpo.get("teleportar"):
+                    pl["teleporte"] = APP.teleporte_tocaia({"tocaia_em_uso": True})
+                return self.responder(200, {"ok": bool(pl.get("ok")), "erro": pl.get("erro"), "plano": pl})
         if p == "/api/emboscada_usar":
             with APP.lock:
                 if corpo.get("parar"):

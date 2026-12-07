@@ -183,7 +183,15 @@ class TocaiaEarl:
         local pelo planejador da tocaia. A oferta acompanha o bicho a cada 15 s (_toc_seguir_oferta); até 3 ao mesmo
         tempo. Aceita, vale 45 min reais; abandonar não tem multa."""
         d, agora = self.dados, time.time()
-        if self.cfg.get("missao_tocaia_earl", True) is False or not self.em_reserva() or "Hub" in (self.nivel() or ""):
+        if not self.cfg.get("ofertas_tocaia_auto", False):
+            # 06/12 (usuário): as ofertas automáticas de tocaia saíram; no lugar, a Espreita (bicho já na zona, só
+            # espécies de missões ativas). Ofertas que ainda estavam na mesa saem.
+            for m in d["missoes"]:
+                if m.get("tocaia_earl") and not m.get("urgente") and m["status"] == "oferta":
+                    m["status"], m["motivo_fim"], m["retirada_em"] = "retirada", "as tocaias viraram Espreita", agora
+                    self.salvar_pendente = True
+            return
+        if not self.em_reserva() or "Hub" in (self.nivel() or ""):
             return
         if agora - getattr(self, "_toc_earl_olhou", 0) < 15:
             return

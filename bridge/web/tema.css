@@ -602,6 +602,9 @@ b.cmp-a, .cmp-sel .cmp-a { color: var(--agua); } b.cmp-b, .cmp-sel .cmp-b { colo
 .toc-missoes { display: grid; gap: 8px; margin-bottom: 12px; }
 .toc-missao { border: 2px solid var(--papel-3); border-radius: 6px; padding: 8px 10px; background: var(--papel-2); }
 .toc-missao.urgente { border-color: #9a2a1a; }
+.esp-bando { border-top: 1px dashed var(--papel-3); margin-top: 6px; padding-top: 6px; }
+.esp-bando .btn-papel small { display: block; font-size: 11px; opacity: .8; }
+.esp-quando { font-weight: 700; }
 .toc-missao b { font: 700 15px var(--cond); }
 .toc-missao-acoes { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; align-items: center; }
 

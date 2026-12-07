@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (42 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (49 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -122,8 +122,36 @@ Voz e som só em cinco momentos. Todo o resto é só texto no app (avisar é sil
 - Ver a tocaia antes de aceitar ("Ver tocaia" nas ofertas), com Tirar do mapa, Recusar missão e Aceitar missão (02/12 21h55). Fechar a janela tira a prévia.
 - No topo: missões do Earl com Aceitar / Ver tocaia / "Mudar a tocaia para onde ele vai". Replanejar sozinho não pisca.
 
+## Espreita (06/12 noite, usuário: "só oferecer tocaia quando o bicho já estiver na zona"; nome escolhido por ele)
+
+Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 ofertas, todas retiradas em ~1,3 min,
+0 abates: o destino vinha só do rumo da trilha e a folga de tempo era curta). Código: bridge/espreita.py; janela
+"🎯 Espreita" (lote.js); /api/espreita_opcoes e /api/espreita_usar.
+
+- Só espécies de missões ATIVAS: contratos do Earl (especie, especies, cond.especie, tocaia.especie ou o grupo) e
+  contratos dos agentes no jogo (espécies citadas ou o grupo). Aves e coelhos entram. Sem missão, nenhuma espreita.
+- Caça grande e média: só com o bicho JÁ na zona (à vista ou parado na simulação, a até 120 m do centro; andando
+  há menos de 60 s é passagem e não conta). Só zonas de comer e de beber; descanso nunca.
+- Aves e coelhos/lebres (o jogo cria na hora, perto de você): pelo horário de comer da espécie no jogo (aberta agora
+  ou abrindo em até 1,5 h). O chamariz traz as aves; o coelho sai da toca, que fica sempre no mesmo lugar da zona.
+- Pelo menos 3 bandos diferentes da mesma espécie por missão (até 5), para trocar se o primeiro não tiver o bicho
+  certo. Menos que 3: avisa "Só N bandos com bicho agora".
+- Ponto de chegada a ~300 m da zona (mais, se o ponto final já fica longe) e ponto final, os DOIS contra o vento
+  (do lado para onde o vento sopra, até 60° de desvio), secos e fora de outras zonas. O app mostra quantos metros
+  avançar agachado da chegada até o ponto final.
+- Ponto final: estrutura de caça SEMPRE primeiro (contra o vento até 70°, a 35–150% da distância de tiro, o cheiro não
+  chega à zona, longe de zona de outro bando); entre bandos com o mesmo número de bichos, os que têm estrutura vêm
+  antes. Sem estrutura: no chão, à distância de tiro (grande 150 m, média 100 m, pequena 40 m, ave 30 m).
+- Teleporte direto ao ponto de chegada, refeito com o vento de AGORA (virou: muda de lado). A opção de viagem rápida
+  continua: ponto do mapa (acampamento, torre, agente, barraca) a ≥ 300 m da zona, sem levar o cheiro até ela, e o
+  app diz os minutos a pé até a chegada.
+- Em uso, vira o plano da tocaia de sempre (rota, mapa do jogo, relatório), com o ponto final fixo (não se move sozinho).
+- Ofertas automáticas de tocaia do Earl: desligadas (config ofertas_tocaia_auto, padrão falso; as da mesa saem). A
+  missão urgente do veterano continua (chave missao_tocaia_earl).
+
 ## Missões de tocaia do Earl
 
+- 06/12 noite: DESLIGADAS por padrão (ver Espreita). As regras abaixo ficam para quando forem religadas.
 - Ofertas só em texto. Só com o bicho INDO para uma zona (lido do jogo), a 150–900 m dela.
 - 06/12: com a simulação do jogo (memória), o candidato pode estar a até 2,5 km de você (à vista: 750 m). Dos candidatos, valem os 4 melhores ENTRE os que estão indo para uma zona. O plano continua exigindo você chegar antes dele.
 - A oferta segue o bicho (03/12, usuário: "os contratos de tocaia deveriam ser gerados após o animal ser detectado indo pra uma zona… se ele sair da zona e o contrato não foi pego, ele sai da lista e entra outro, ou a próxima zona que ele vai"): TocaiaEarl._toc_seguir_oferta confere cada oferta a cada 15 s. Mudou de zona → a oferta vai para a zona nova (texto "A oferta de tocaia mudou"); parou de ir por > 1 min, se assustou, sumiu da leitura por > 90 s ou foi abatido → status retirada (não aparece, não conta como abandono) e entra outra. Até 3 ofertas ao mesmo tempo (bichos diferentes); nova no mínimo 60 s depois da anterior; bicho retirado/recusado não volta por 5 min.

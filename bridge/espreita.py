@@ -1,0 +1,423 @@
+"""Espreita (06/12, pedido do usuário; substitui as ofertas automáticas de tocaia).
+
+Regras do usuário:
+- só espécies de missões ATIVAS (contratos do Earl e contratos dos agentes no jogo), aves e coelhos inclusive;
+- caça grande/média: só quando o bicho JÁ está na zona, e só zonas de comer ou beber (descanso nunca);
+- aves e coelhos: pelo horário (o chamariz traz as aves; o coelho sai da toca, sempre no mesmo lugar, para comer);
+- pelo menos 3 bandos diferentes da mesma espécie por missão (se um não tiver o bicho certo, troca de bando);
+- ponto de chegada a ~300 m da zona e ponto da espreita, os dois contra o vento (do lado para onde o vento sopra:
+  o vento vem da zona para você); o app diz quantos metros avançar agachado até a distância de tiro;
+- estrutura de caça sempre em primeiro lugar como ponto final;
+- teleporte direto para o ponto de chegada, com a opção de viagem rápida para um ponto do mapa.
+"""
+import math
+import re
+import time
+
+import painel
+
+CHEGADA_M = 300           # a ~300 m o bicho não se espanta com a chegada
+MIN_BANDOS = 3
+MAX_BANDOS = 5
+TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
+PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
+RAIO_NA_ZONA = 120
+SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
+
+
+# ------------------------------------------------------------------ espécies
+def porte(tag):
+    t = tag or ""
+    if any(k in t for k in painel.AVES_TIRO):
+        return "ave"
+    if re.search(r"Rabbit|Hare", t):
+        return "pequeno"
+    if any(k in t for k in PORTE_MEDIO):
+        return "medio"
+    return "grande"
+
+
+def por_horario(tag):
+    """Aves e coelhos/lebres: o jogo cria na hora, perto de você; a espreita vai pelo horário."""
+    return porte(tag) in ("ave", "pequeno")
+
+
+def _tags_reserva(c):
+    return sorted({z.get("especie") for z in c.zonas_ro() if z.get("especie")})
+
+
+def _casa(tags, t):
+    return [x for x in tags if painel._mesma(x, t) or str(x).endswith("." + str(t)) or str(t).endswith("." + str(x))]
+
+
+def especies_missoes(c):
+    """{tag da zona: [missões]} das missões ativas (Earl + contratos do jogo) que pedem essa espécie aqui."""
+    tags = _tags_reserva(c)
+    if not tags:
+        return {}
+    out = {}
+
+    def pega(lista_tags, grupo, info):
+        achadas = []
+        for t in lista_tags or []:
+            achadas += _casa(tags, t)
+        if not achadas and grupo and grupo != "outro":
+            achadas = [t for t in tags if (painel.grupo_de(t)[0] if hasattr(painel, "grupo_de") else None) == grupo]
+        for t in dict.fromkeys(achadas):
+            lst = out.setdefault(t, [])
+            if not any(m["id"] == info["id"] for m in lst):
+                lst.append(info)
+
+    try:
+        ativas = c.por_status("ativa")
+    except Exception:
+        ativas = []
+    for m in ativas:
+        cond = m.get("cond") or {}
+        ts = [m.get("especie"), cond.get("especie"), (m.get("tocaia") or {}).get("especie")] + list(m.get("especies") or [])
+        info = {"id": m.get("id"), "titulo": m.get("titulo") or "Missão", "de": "Earl"}
+        pega([t for t in ts if t], m.get("grupo"), info)
+    try:
+        jogo = c.contratos_jogo()
+    except Exception:
+        jogo = []
+    for cj in jogo:
+        objs = cj.get("objetivos") or []
+        if objs and all(o.get("feito") for o in objs):
+            continue
+        info = {"id": cj.get("id"), "titulo": cj.get("titulo") or "Contrato", "de": cj.get("vendedor") or "Jogo"}
+        pega(cj.get("especies"), cj.get("grupo"), info)
+    return out
+
+
+# ------------------------------------------------------------------ horário
+def _intervalos_comer(c, tag):
+    try:
+        hs = c.horarios_especies(c.nivel())
+        h = painel.horario_especie(hs, tag)
+    except Exception:
+        h = None
+    iv = (h or {}).get("comer") if isinstance(h, dict) else None
+    return [tuple(x) for x in iv or [] if isinstance(x, (list, tuple)) and len(x) == 2]
+
+
+def _dentro(h, a, b):
+    return (a <= h < b) if a <= b else (h >= a or h < b)
+
+
+def janela_agora(c, tag, z, h):
+    """(aberta, fecha_h, abre_em_h): a janela de comer da espécie (horário do jogo); sem ele, as horas da zona."""
+    iv = _intervalos_comer(c, tag)
+    if iv:
+        for a, b in iv:
+            if _dentro(h, a, b):
+                return True, b % 24, 0.0
+        return False, None, min(((a - h) % 24 for a, _ in iv), default=None)
+    f = painel._falta(z, h)
+    if f == 0:
+        hs = {int(x) % 24 for x in painel.horas_da_zona(z)}
+        fim = int(h)
+        while (fim + 1) % 24 in hs and fim - int(h) < 23:
+            fim += 1
+        return True, (fim + 1) % 24, 0.0
+    return False, None, f
+
+
+def fica_ate(c, tag, z, h):
+    """Até que horas o bando costuma ficar na zona (pelas horas da zona); None se não sabe."""
+    hs = {int(x) % 24 for x in painel.horas_da_zona(z) if isinstance(x, (int, float))}
+    if int(h) % 24 not in hs:
+        return None
+    fim = int(h)
+    while (fim + 1) % 24 in hs and fim - int(h) < 23:
+        fim += 1
+    return (fim + 1) % 24
+
+
+# ------------------------------------------------------------------ pontos
+def _estruturas(c):
+    try:
+        return [p for p in c.pois() if p.get("categoria") in ("estrutura", "torre") and "x" in p]
+    except Exception:
+        return []
+
+
+def _outras_zonas_perto(zonas, p, z, raio):
+    return [o for o in zonas if abs(o["x"] - p["x"]) < raio * 100 and abs(o["y"] - p["y"]) < raio * 100
+            and painel._dist(o, z) > 5 and painel._dist(o, p) < raio]
+
+
+def pontos(c, z, tag, vp, terr=None, zonas=None, estruturas=None):
+    """Ponto de chegada (~300 m contra o vento, seco) e ponto final da espreita (estrutura de caça primeiro; senão
+    no chão, na distância de tiro, contra o vento)."""
+    zonas = c.zonas_ro() if zonas is None else zonas
+    estruturas = _estruturas(c) if estruturas is None else estruturas
+    tiro = TIRO_M[porte(tag)]
+    vp5 = round(vp / 5) * 5
+
+    def cheiro(p, d):
+        return painel._cheiro_chega(p, z, vp, alcance=max(350, d + 60))
+
+    # ponto final: estrutura de caça perto da zona, do lado de onde o vento vai (até 70° de desvio), ao alcance
+    final, est = None, None
+    melhor = None
+    for e in estruturas:
+        d = painel._dist(e, z)
+        if not (tiro * 0.35 <= d <= tiro * 1.5 + 20):
+            continue
+        rumo = math.degrees(math.atan2(e["y"] - z["y"], e["x"] - z["x"]))
+        desvio = abs((rumo - vp + 540) % 360 - 180)
+        if desvio > 70 or cheiro(e, d) or _outras_zonas_perto(zonas, e, z, 60):
+            continue
+        nota = desvio / 15 + abs(d - tiro) / max(tiro, 1) * 3
+        if melhor is None or nota < melhor:
+            melhor, est = nota, e
+    if est:
+        final = {"x": est["x"], "y": est["y"], "z": est.get("z")}
+    else:
+        cands = []
+        for desvio in (0, -15, 15, -30, 30, -45, 45):
+            p = painel._ponto(z["x"], z["y"], vp5 + desvio, tiro)
+            if painel._na_agua(terr, p):
+                continue
+            pen = abs(desvio) / 15 + 6 * len(_outras_zonas_perto(zonas, p, z, 60))
+            cands.append((pen, p))
+        if cands:
+            final = min(cands, key=lambda x: x[0])[1]
+        else:
+            final = painel._seco_mais_perto(terr, painel._ponto(z["x"], z["y"], vp5, tiro),
+                                            evitar=lambda q: cheiro(q, tiro)) or painel._ponto(z["x"], z["y"], vp5, tiro)
+    d_final = painel._dist(final, z)
+
+    # chegada: ~300 m da zona, contra o vento, seca, fora de outras zonas; na linha do ponto final, se der
+    rumo_f = math.degrees(math.atan2(final["y"] - z["y"], final["x"] - z["x"]))
+    dist_ch = max(CHEGADA_M, d_final + 120)
+    cands = []
+    for base, peso in ((rumo_f, 0), (vp5, 1)):
+        for desvio in (0, -10, 10, -20, 20, -35, 35):
+            ang = base + desvio
+            if abs((ang - vp + 540) % 360 - 180) > 60:
+                continue
+            p = painel._ponto(z["x"], z["y"], ang, dist_ch)
+            if painel._na_agua(terr, p):
+                continue
+            pen = peso + abs(desvio) / 10 + 8 * len(_outras_zonas_perto(zonas, p, z, 120))
+            cands.append((pen, p))
+    if cands:
+        chegada = min(cands, key=lambda x: x[0])[1]
+    else:
+        p0 = painel._ponto(z["x"], z["y"], vp5, dist_ch)
+        chegada = painel._seco_mais_perto(terr, p0, evitar=lambda q: cheiro(q, dist_ch)) or p0
+    return {"chegada": {"x": chegada["x"], "y": chegada["y"]},
+            "final": {"x": final["x"], "y": final["y"]},
+            "estrutura": ({"nome": est.get("nome") or "Estrutura de caça", "categoria": est.get("categoria")} if est else None),
+            "dist_final_zona": round(d_final), "dist_chegada_zona": round(painel._dist(chegada, z)),
+            "avancar_m": round(painel._dist(chegada, final)), "tiro_m": tiro}
+
+
+def viagem_rapida(c, chegada, z, vp, pv=None):
+    """O ponto de viagem rápida de onde se anda menos até o ponto de chegada (nunca a menos de 300 m da zona, nem
+    de onde o vento leva o cheiro até ela)."""
+    pv = painel.pontos_viagem(c, c.zonas_ro()) if pv is None else pv
+    melhor = None
+    for p in pv:
+        if painel._dist(p, z) < CHEGADA_M or painel._cheiro_chega(p, z, vp, alcance=400):
+            continue
+        m = painel._dist(p, chegada) * 1.15
+        if m > 3000:
+            continue
+        if melhor is None or m < melhor["metros"]:
+            melhor = {**p, "metros": round(m)}
+    if melhor:
+        melhor["min_reais"] = max(1, round(painel.segundos_a_pe(c, melhor["metros"]) / 60))
+    return melhor
+
+
+# ------------------------------------------------------------------ quem está na zona
+def _na_zona(c, tag, z, vivos, agora):
+    """Quantos bichos da espécie estão parados na zona agora (à vista do jogo ou na simulação parados)."""
+    try:
+        import simulacao
+        bs = simulacao.bichos(c)
+    except Exception:
+        bs = {}
+    n, ids = 0, []
+    for a in vivos:
+        if painel._dist(a, z) >= RAIO_NA_ZONA:
+            continue
+        if a.get("fonte") == "simulacao":
+            b = bs.get(a.get("id")) or bs.get(str(a.get("id")))
+            if b and b.get("mudou") is not None and agora - b["mudou"] < SO_PARADO_S:
+                continue                     # andando agora: está de passagem
+        n += 1
+        ids.append(a.get("id"))
+    return n, ids
+
+
+def _hora_txt(h):
+    try:
+        return painel._hora_txt(h)
+    except Exception:
+        hh = int(h) % 24
+        return f"{hh}h{int(round((h - int(h)) * 60)) % 60:02d}"
+
+
+# ------------------------------------------------------------------ opções
+def opcoes(c):
+    """As espreitas de agora, por espécie das missões ativas: ≥3 bandos diferentes quando houver."""
+    st = c.estado or {}
+    pos, h = st.get("pos"), st.get("hora")
+    if not c.em_reserva() or not isinstance(pos, dict) or not isinstance(h, (int, float)):
+        return {"ok": False, "erro": "Entre numa reserva para ver as espreitas.", "lista": []}
+    vp = painel._vento_para(c)
+    if vp is None:
+        return {"ok": False, "erro": "O jogo ainda não mandou o vento.", "lista": []}
+    alvos = especies_missoes(c)
+    if not alvos:
+        return {"ok": True, "lista": [], "sem_missao": True}
+    zonas = c.zonas_ro()
+    try:
+        cansadas = c.zonas_cansadas()
+    except Exception:
+        cansadas = []
+    try:
+        terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    except Exception:
+        terr = None
+    estruturas = _estruturas(c)
+    pv = painel.pontos_viagem(c, zonas)
+    agora = time.time()
+    lista = []
+    for tag, missoes_ in alvos.items():
+        hor = por_horario(tag)
+        zs = [z for z in zonas if z.get("especie") == tag and z.get("tipo") != "Sleeping"
+              and (hor or z.get("tipo") in ("Eating", "Drinking"))
+              and not any(painel._dist(z, k) < 50 for k in cansadas)]
+        if not zs:
+            continue
+        cands = []
+        if hor:
+            for z in zs:
+                aberta, fecha, abre_em = janela_agora(c, tag, z, h)
+                if abre_em is None or (not aberta and abre_em > 1.5):
+                    continue
+                cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None,
+                              "ordem": (0 if aberta else 1, painel._dist(pos, z))})
+        else:
+            vivos = painel._vivos_da(c, tag)
+            por_bando = {}
+            for z in zs:
+                n, ids = _na_zona(c, tag, z, vivos, agora)
+                if not n:
+                    continue
+                k = z.get("bando_jogo") or z.get("grupo") or painel.chave_zona(z)
+                if k not in por_bando or n > por_bando[k]["n"]:
+                    por_bando[k] = {"z": z, "n": n, "ids": ids, "aberta": True, "fecha": fica_ate(c, tag, z, h),
+                                    "abre_em": 0.0}
+            for v in por_bando.values():
+                v["ordem"] = (-v["n"], -(((v["fecha"] - h) % 24) if v["fecha"] is not None else 0), painel._dist(pos, v["z"]))
+                cands.append(v)
+        cands.sort(key=lambda v: v["ordem"])
+        # um por bando do jogo (caça pequena: cada zona é um bando); dos 15 melhores, os que têm estrutura de caça
+        # para a espreita vêm primeiro (usuário: "sempre priorize as estruturas de caça")
+        vistos_b, pre = set(), []
+        for v in cands:
+            k = v["z"].get("bando_jogo") or painel.chave_zona(v["z"])
+            if k in vistos_b:
+                continue
+            vistos_b.add(k)
+            v["pt"] = pontos(c, v["z"], tag, vp, terr, zonas, estruturas)
+            pre.append(v)
+            if len(pre) >= 15:
+                break
+        escolhidos = sorted(pre, key=lambda v: (v["ordem"][0], v["pt"]["estrutura"] is None) + tuple(v["ordem"][1:]))[:MAX_BANDOS]
+        bandos = []
+        for i, v in enumerate(escolhidos):
+            z = v["z"]
+            pt = v["pt"]
+            vr = viagem_rapida(c, pt["chegada"], z, vp, pv)
+            if hor:
+                quando = (f"comendo agora, até {_hora_txt(v['fecha'])}" if v["aberta"] and v["fecha"] is not None
+                          else "no horário de comer" if v["aberta"]
+                          else f"sai para comer às {_hora_txt((h + v['abre_em']) % 24)}")
+            else:
+                quando = (f"{v['n']} na zona agora" + (f", costuma ficar até {_hora_txt(v['fecha'])}" if v["fecha"] is not None else ""))
+            bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                           "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
+                           "fecha": _hora_txt(v["fecha"]) if v.get("fecha") is not None else None,
+                           "dist": round(painel._dist(pos, z)), **pt,
+                           "viagem": ({"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr.get("z") or 0,
+                                       "metros": vr["metros"], "min_reais": vr["min_reais"]} if vr else None)})
+        if not bandos:
+            continue
+        lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
+                      "por_horario": hor, "missoes": missoes_, "bandos": bandos,
+                      "poucos": len(bandos) < MIN_BANDOS})
+    lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
+    sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}]
+    return {"ok": True, "lista": lista, "sem_bicho": sem_bicho, "vento_para": round(vp)}
+
+
+def _zona_de(c, tag, zx, zy):
+    zs = [z for z in c.zonas_ro() if painel._mesma(z.get("especie"), tag)]
+    if not zs:
+        return None
+    z = min(zs, key=lambda z: (z["x"] - zx) ** 2 + (z["y"] - zy) ** 2)
+    return z if painel._dist(z, {"x": zx, "y": zy}) < 30 else None
+
+
+def usar(c, tag, zx, zy):
+    """Põe a espreita em uso: o plano da tocaia com a zona e o ponto final fixos, e o ponto de chegada guardado."""
+    z = _zona_de(c, tag, zx, zy)
+    if not z:
+        return {"ok": False, "erro": "Zona não encontrada."}
+    vp = painel._vento_para(c)
+    if vp is None:
+        return {"ok": False, "erro": "O jogo ainda não mandou o vento."}
+    try:
+        terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    except Exception:
+        terr = None
+    pt = pontos(c, z, tag, vp, terr)
+    pl = painel.emboscada(c, tag, fixo={"zona": {"x": z["x"], "y": z["y"]}, "espera": pt["final"]})
+    if not pl.get("ok"):
+        return pl
+    if getattr(c, "emboscada_ativa", None):
+        try:
+            painel.relatorio_tocaia(c, c.emboscada_ativa, "trocada")
+        except Exception as x:
+            print("relatório da espreita anterior:", x)
+    c.emboscada_ativa = {"criada": time.time(), "nivel": c.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
+                         "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"],
+                         "chegada": pl["chegada"], "viagem": None, "rota": pl["rota"], "origem": pl["origem"],
+                         "vento_para": pl["vento_para"], "metros": pl["metros"], "passos": pl["passos"],
+                         "calc_em": time.time(), "vem_de": pl.get("vem_de"), "missao": None,
+                         "espreita": True, "ponto_chegada": pt["chegada"], "estrutura": pt["estrutura"],
+                         "avancar_m": pt["avancar_m"], "tiro_m": pt["tiro_m"]}
+    c.dados["emboscada"] = c.emboscada_ativa
+    c.salvar_pendente = True
+    c._emb_jogo_em = 0
+    pl.update(espreita=True, pontos=pt)
+    return pl
+
+
+def ponto_teleporte(c, e):
+    """Onde o teleporte da espreita deixa você: o ponto de chegada refeito com o vento de AGORA (sempre contra o
+    vento, seco). Devolve (ponto, virou): virou = o vento girou e o ponto mudou de lado."""
+    z = e["zona"]
+    vp = painel._vento_para(c)
+    ant = e.get("ponto_chegada")
+    if vp is None:
+        return ant, False
+    try:
+        terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    except Exception:
+        terr = None
+    d = max(CHEGADA_M, painel._dist(ant, z) if isinstance(ant, dict) else CHEGADA_M)
+    if isinstance(ant, dict) and not painel._cheiro_chega(ant, z, vp, alcance=d + 60) and not painel._na_agua(terr, ant):
+        rumo = math.degrees(math.atan2(ant["y"] - z["y"], ant["x"] - z["x"]))
+        if abs((rumo - vp + 540) % 360 - 180) <= 60:
+            return ant, False
+    pt = pontos(c, z, e.get("especie"), vp, terr)
+    e["ponto_chegada"] = pt["chegada"]
+    return pt["chegada"], True

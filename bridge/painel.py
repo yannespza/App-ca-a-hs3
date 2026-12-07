@@ -2831,6 +2831,8 @@ def atualizar_emboscada(c):
     if not e or not isinstance(pos, dict) or not c.em_reserva():
         return False
     refazer = e.pop("refazer", False)
+    if e.get("espreita"):
+        refazer = False                   # 06/12: na espreita o ponto final (estrutura) é fixo
     if refazer and time.time() - e.get("calc_em", 0) < 4:
         e["refazer"] = True
         refazer = False

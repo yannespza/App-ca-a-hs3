@@ -1343,6 +1343,154 @@ def t_viagem_com_altura(c, mod, painel, **_):
     c.dados["barracas"][r] = []
 
 
+# ------------------------------------------------------------------ 06/12: Espreita
+ESP_COELHO = "Animals.Types.Rabbit.CottonTail.Colorado"
+
+
+def _missao(c, especie=None, grupo=None, mid="m_esp"):
+    m = {"id": mid, "titulo": "Missão de teste", "status": "ativa", "reserva": c.reserva(), "tipo": "abater_grupo",
+         "especie": especie, "grupo": grupo, "cond": {}}
+    c.dados["missoes"] = [m]
+    return m
+
+
+def _tres_bandos():
+    zs, bichos = [], []
+    for k in range(3):
+        b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
+        zs.append(zona(b, grupo=10 + k))
+        zs.append(zona({"x": b["x"] + 25000, "y": b["y"]}, tipo="Sleeping", grupo=10 + k))
+        bichos.append({"id": 100 + k, "especie": ESP, "x": b["x"] + 2000, "y": b["y"]})
+    return zs, bichos
+
+
+@regra("Espreita: só espécies de missões ativas (Earl ou contrato do jogo); sem missão, nenhuma")
+def t_espreita_so_missao(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    c.dados["missoes"] = []
+    cenario(c, mod, zonas=zs, animais=bichos)
+    r = espreita.opcoes(c)
+    assert r["ok"] and not r["lista"] and r.get("sem_missao"), f"ofereceu sem missão: {r}"
+    _missao(c, especie=ESP)
+    r = espreita.opcoes(c)
+    assert [o["especie"] for o in r["lista"]] == [ESP], f"espécie da missão não apareceu: {r}"
+    _missao(c, especie=ESP2)
+    assert not espreita.opcoes(c)["lista"], "ofereceu espécie que não é da missão"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita (caça grande): só com o bicho JÁ na zona, só comer/beber (descanso nunca); ≥3 bandos diferentes")
+def t_espreita_na_zona(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    cenario(c, mod, zonas=zs, animais=bichos)
+    o = espreita.opcoes(c)["lista"][0]
+    assert len(o["bandos"]) >= 3 and not o["poucos"], f"menos de 3 bandos: {len(o['bandos'])}"
+    assert len({(b["zx"], b["zy"]) for b in o["bandos"]}) == len(o["bandos"])
+    assert all(b["tipo"] in ("Eating", "Drinking") for b in o["bandos"]), "ofereceu zona de descanso"
+    # bicho só na zona de descanso, ou longe de toda zona: nada
+    dorme = [z for z in zs if z["tipo"] == "Sleeping"][0]
+    cenario(c, mod, zonas=zs, animais=[{"id": 200, "especie": ESP, "x": dorme["x"], "y": dorme["y"]},
+                                       {"id": 201, "especie": ESP, "x": P["x"], "y": P["y"] + 90000}])
+    r = espreita.opcoes(c)
+    assert not r["lista"] and r["sem_bicho"], f"ofereceu sem bicho em zona de comer/beber: {r['lista']}"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: chegada a ~300 m e ponto final do lado contra o vento (o cheiro não chega à zona), seco")
+def t_espreita_vento(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    for vento in (0.0, 90.0, 200.0, 315.0):
+        cenario(c, mod, vento=vento, zonas=zs, animais=bichos)
+        vp = painel._vento_para(c)
+        for b in espreita.opcoes(c)["lista"][0]["bandos"]:
+            z = {"x": b["zx"], "y": b["zy"]}
+            assert 280 <= dist(b["chegada"], z) <= 420, f"chegada a {dist(b['chegada'], z):.0f} m"
+            for nome in ("chegada", "final"):
+                pt = b[nome]
+                assert not painel._cheiro_chega(pt, z, vp, alcance=500), f"vento {vento}: cheiro do ponto {nome} chega à zona"
+                rumo = math.degrees(math.atan2(pt["y"] - z["y"], pt["x"] - z["x"]))
+                assert abs((rumo - vp + 540) % 360 - 180) <= 60, f"vento {vento}: {nome} fora do lado contra o vento"
+            assert 120 <= dist(b["final"], z) <= 180 and b["avancar_m"] >= 100, b
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: estrutura de caça contra o vento e ao alcance é sempre o ponto final")
+def t_espreita_estrutura(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    z0 = zs[0]
+    cenario(c, mod, vento=270.0, zonas=zs, animais=bichos)
+    vp = painel._vento_para(c)
+    boa, ruim = painel._ponto(z0["x"], z0["y"], vp + 12, 110), painel._ponto(z0["x"], z0["y"], vp + 180, 110)
+    est_boa = {"tipo": "DA_HuntingStructure_MapIconData", "estado": "Map.UI.POI.Discovered", "hash": 1, "z": 0, **boa}
+    est_ruim = {"tipo": "DA_HuntingStructure_MapIconData", "estado": "Map.UI.POI.Discovered", "hash": 2, "z": 0, **ruim}
+    cenario(c, mod, vento=270.0, zonas=zs, animais=bichos, pois=[est_boa, est_ruim])
+    b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if dist({"x": b["zx"], "y": b["zy"]}, z0) < 5)
+    assert b["estrutura"] and dist(b["final"], est_boa) < 1, f"não usou a estrutura contra o vento: {b['final']}"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita de coelho e ave: pelo horário de sair da toca/comer (sem precisar ver o bicho)")
+def t_espreita_horario(c, mod, painel, **_):
+    import espreita
+    zs = [zona({"x": Z_BEBER["x"] - k * 40000, "y": Z_BEBER["y"]}, esp=ESP_COELHO, tipo="Eating", grupo=50 + k) for k in range(4)]
+    _missao(c, especie=ESP_COELHO)
+    cenario(c, mod, hora=7.5, zonas=zs)
+    o = espreita.opcoes(c)["lista"][0]
+    assert o["por_horario"] and len(o["bandos"]) >= 3 and all(b["aberta"] for b in o["bandos"]), o
+    assert all(b["tiro_m"] <= 50 for b in o["bandos"]), "distância de tiro de caça pequena"
+    cenario(c, mod, hora=12.0, zonas=zs)        # fora do horário (sem horário do jogo: comer 5–8 e 17–19)
+    assert not espreita.opcoes(c)["lista"], "ofereceu coelho fora do horário"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita em uso: teleporte vai ao ponto de chegada (~300 m, contra o vento); a viagem rápida continua como opção")
+def t_espreita_teleporte(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    acamp = {"tipo": "DA_Campsite_MapIconData", "estado": "Map.UI.POI.Discovered", "hash": 3,
+             "x": Z_BEBER["x"] + 90000, "y": Z_BEBER["y"] + 5000, "z": 0}
+    cenario(c, mod, zonas=zs, animais=bichos, pois=[acamp])
+    b = espreita.opcoes(c)["lista"][0]["bandos"][0]
+    assert any(x["viagem"] for x in espreita.opcoes(c)["lista"][0]["bandos"]), "sem opção de viagem rápida"
+    pl = espreita.usar(c, ESP, b["zx"], b["zy"])
+    assert pl.get("ok") and c.emboscada_ativa.get("espreita"), pl
+    enviados = []
+    ec = c.enviar_comando
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        r = c.teleporte_tocaia({"tocaia_em_uso": True})
+    finally:
+        c.enviar_comando = ec
+    assert r.get("ok"), r
+    x, y = (float(v) for v in re.findall(r"teleport (-?[\d.]+) (-?[\d.]+)", enviados[-1])[0])
+    z = {"x": b["zx"], "y": b["zy"]}
+    assert 280 <= dist({"x": x, "y": y}, z) <= 420, f"teleportou a {dist({'x': x, 'y': y}, z):.0f} m da zona"
+    assert not painel._cheiro_chega({"x": x, "y": y}, z, painel._vento_para(c), alcance=500)
+    c.emboscada_ativa = None
+    c.dados["missoes"] = []
+
+
+@regra("Ofertas automáticas de tocaia do Earl desligadas por padrão (a Espreita substitui); as da mesa saem")
+def t_espreita_sem_ofertas(c, mod, painel, **_):
+    antes = c.cfg.get("ofertas_tocaia_auto")
+    c.cfg["ofertas_tocaia_auto"] = False
+    try:
+        c.dados["missoes"] = [{"id": "t1", "status": "oferta", "tocaia_earl": True, "reserva": c.reserva(), "titulo": "x"}]
+        c.oferecer_tocaia_earl()
+        assert c.dados["missoes"][0]["status"] == "retirada", c.dados["missoes"][0]
+    finally:
+        c.cfg["ofertas_tocaia_auto"] = antes
+        c.dados["missoes"] = []
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
@@ -1360,6 +1508,7 @@ def main():
         c = companion.Companion()
         c.avisar = lambda *a, **k: None
         c.enviar_comando = lambda linhas: True
+        c.cfg["ofertas_tocaia_auto"] = True        # 06/12: desligadas no app (Espreita); as regras antigas seguem testadas
         for t in TESTES:
             c.emboscada_ativa = None
             c._relevo, c._visadas = {}, {}
