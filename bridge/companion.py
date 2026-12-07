@@ -2683,7 +2683,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
 
     def contratos_jogo(self):
         d = self.cache.json(self.caminho("contratos_jogo.json"), None)
-        if not d or not self.em_reserva() or time.time() - (d.get("ts") or 0) > 120:
+        if not d or not self.em_reserva():
+            return []
+        # 07/12 20h03 (usuário: "o filtro do manejo pega só as missões do Earl, não as do jogo"): desde a manhã o mod
+        # grava o arquivo só quando a lista muda (ao entrar, após abate, contrato novo); a regra antiga "mais velho que
+        # 2 min = ignorar" apagava os contratos do jogo 2 min depois de cada leitura, no app inteiro. Agora vale o
+        # arquivo gravado nesta visita à reserva.
+        self.vigiar_entrada_reserva()
+        if (d.get("ts") or 0) < getattr(self, "_reserva_entrou_em", 0) - 5:
             return []
         limpo = lambda t: re.sub(r"\s+", " ", re.sub(r"<[^>]*>", "", str(t or ""))).strip()
         saida = []
@@ -2785,6 +2792,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         """Entrou numa reserva (ou trocou de reserva): lê a mochila depois de ~8 s (o jogo termina de carregar)."""
         nv = self.nivel() if self.em_reserva() else None
         if nv != getattr(self, "_reserva_vista", None):
+            # o app abriu com o jogo já na reserva: o que o mod gravou antes do app abrir ainda vale (entrou_em = 0)
+            self._reserva_entrou_em = time.time() if hasattr(self, "_reserva_vista") else 0
             self._reserva_vista = nv
             self._mochila_entrada_em = time.time() + 8 if nv and "Hub" not in nv else None
         quando = getattr(self, "_mochila_entrada_em", None)

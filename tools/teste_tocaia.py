@@ -1999,6 +1999,27 @@ def t_espreita_ja_no_ponto(c, mod, painel, **_):
         c._ponte = c._chegada_espreita = None
         c.aviso_teleporte = None
 
+
+@regra("Contratos do jogo continuam valendo depois de 2 min sem mudar (07/12 20h03: sumiam do Manejo e da espreita)")
+def t_contratos_jogo_antigos(c, mod, painel, **_):
+    cenario(c, mod)
+    c.vigiar_entrada_reserva()
+    c._reserva_entrou_em = time.time() - 3600         # entrou na reserva há 1 h
+    k = {"vendedor": "NPC.Vendor.Butcher", "titulo": "Ensopado da vovó", "descricao": "carne de Veado-de-cauda-branca",
+         "objetivos": [{"quantidade": True, "meta": 2, "progresso": 1, "titulo": "Colete 2 jovem veado-de-cauda-branca"}],
+         "id": "DA_Contract_Story_Butcher_COL_Stew"}
+    escrever(mod, "contratos_jogo.json", {"ts": time.time() - 1800, "contratos": [k]})   # lido há 30 min
+    c.cache = type(c.cache)() if hasattr(c, "cache") else c.cache
+    try:
+        l = c.contratos_jogo()
+        assert len(l) == 1, f"contrato do jogo lido há 30 min sumiu: {l}"
+        escrever(mod, "contratos_jogo.json", {"ts": time.time() - 7200, "contratos": [k]})   # de antes de entrar
+        c.cache = type(c.cache)()
+        assert c.contratos_jogo() == [], "arquivo de antes de entrar na reserva não pode valer"
+    finally:
+        escrever(mod, "contratos_jogo.json", {"ts": 0, "contratos": []})
+        c.cache = type(c.cache)()
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

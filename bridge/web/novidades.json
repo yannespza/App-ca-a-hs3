@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-07w",
+  "titulo": "Contratos do jogo não somem mais do app",
+  "itens": [
+   "Os contratos do jogo sumiam do app 2 minutos depois de cada leitura: do filtro de missões do Manejo, da espreita, da mochila e da aba do Earl. Agora ficam enquanto você estiver na reserva.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07v",
   "titulo": "Manejo só com as espécies das missões; cão traz todos os bichos na estrutura",
   "itens": [
