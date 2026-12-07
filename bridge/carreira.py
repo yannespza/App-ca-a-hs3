@@ -69,6 +69,8 @@ def data_texto(data):
 
 def tempo_texto(minutos):
     m = max(0, int(round(minutos)))
+    if m < 1:
+        return "menos de 1 min"
     if m < 60:
         return f"{m} min"
     return f"{m // 60}h{m % 60:02d}"
