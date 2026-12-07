@@ -1625,6 +1625,69 @@ def t_espreita_pausa(c, mod, painel, **_):
         c.dados["dia_jogo"] = dia0
     c.dados["missoes"] = []
 
+
+@regra("Espreita: zona cujo bando está para sair (janela acaba em < 45 min de jogo) não é oferecida")
+def t_espreita_janela_acabando(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    for z in zs:
+        z["tipo"] = "Eating" if z["tipo"] != "Sleeping" else z["tipo"]
+    _missao(c, especie=ESP)
+    cenario(c, mod, hora=8.5, zonas=zs, animais=bichos)          # comer (padrão) 5–8h: acaba às 9h, faltam 30 min
+    assert not espreita.opcoes(c)["lista"], "ofereceu zona com o bando para sair"
+    cenario(c, mod, hora=7.0, zonas=zs, animais=bichos)          # faltam 2 h
+    assert espreita.opcoes(c)["lista"], "não ofereceu com tempo de sobra"
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: plano parte da chegada (não pede ao jogo o relevo do caminho de onde você está, a km dali)")
+def t_espreita_plano_da_chegada(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    longe = {"x": P["x"] + 400000, "y": P["y"] + 300000, "z": P["z"]}
+    cenario(c, mod, pos=longe, zonas=zs, animais=bichos)
+    pedidos = []
+    pr = c.pedir_relevo
+    c.pedir_relevo = lambda *a, **k: pedidos.append(a) or "ok"
+    try:
+        b = espreita.opcoes(c)["lista"][0]["bandos"][0]
+        pl = espreita.usar(c, ESP, b["zx"], b["zy"])
+        assert pl.get("ok"), pl
+        assert pedidos and all((a[2] - a[0]) / 100 < 1200 and (a[3] - a[1]) / 100 < 1200 for a in pedidos), \
+            f"pediu relevo de uma área grande: {[(round((a[2]-a[0])/100), round((a[3]-a[1])/100)) for a in pedidos]}"
+        assert dist(pl["origem"], b["chegada"]) < 5, "o plano não partiu do ponto de chegada"
+        assert painel.atualizar_emboscada(c) is False, "replanejou de longe"
+    finally:
+        c.pedir_relevo = pr
+        c.emboscada_ativa = None
+        c.dados["missoes"] = []
+
+
+@regra("Espreita: resumo ao chegar diz se o bando AINDA está na zona (não 'indo para a zona'); relatório de espreita")
+def t_espreita_resumo(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    _missao(c, especie=ESP)
+    cenario(c, mod, zonas=zs, animais=bichos)
+    b = espreita.opcoes(c)["lista"][0]["bandos"][0]
+    assert espreita.usar(c, ESP, b["zx"], b["zy"]).get("ok")
+    e = c.emboscada_ativa
+    z = {"x": b["zx"], "y": b["zy"]}
+    cenario(c, mod, pos={"x": e["espera"]["x"], "y": e["espera"]["y"], "z": P["z"]}, zonas=zs, animais=bichos)
+    t = painel.briefing_tocaia(c)
+    assert t and "ainda está na zona" in t and "indo" not in t, t
+    c.__dict__.pop("_briefing", None)
+    fora = [a for a in bichos if dist(a, z) > 300]
+    cenario(c, mod, pos={"x": e["espera"]["x"], "y": e["espera"]["y"], "z": P["z"]}, zonas=zs, animais=fora)
+    t = painel.briefing_tocaia(c)
+    assert t and "saiu da zona" in t, t
+    e.setdefault("esp_reg", {}).update(chegou=False, saiu_h=7.6)
+    r = painel.relatorio_tocaia(c, e, "parada")
+    assert r and r["texto"].startswith("Espreita de") and "já tinha saído" in r["texto"] and "não chegou à zona" not in r["texto"], r and r["texto"]
+    c.emboscada_ativa = None
+    c.dados["missoes"] = []
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

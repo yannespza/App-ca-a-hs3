@@ -234,6 +234,9 @@ try:
     confere(st_ == 200 and "ao_vivo" in json.loads(corpo_), "manejo: traz a parte ao vivo da simulação (06/12)")
     st_, corpo_ = get("/api/agenda")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "reservas" in json.loads(corpo_), "agenda dos bichos: /api/agenda responde")
+    st_, corpo_ = get("/api/lentidao")
+    confere(st_ == 200 and json.loads(corpo_).get("ok") and isinstance(json.loads(corpo_).get("passos"), list),
+            "lentidão: /api/lentidao mostra quanto cada parte do ciclo leva (06/12)")
     st_, corpo_ = get("/api/relatorios_tocaia")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "especies" in json.loads(corpo_), "relatório das tocaias: /api/relatorios_tocaia responde")
 

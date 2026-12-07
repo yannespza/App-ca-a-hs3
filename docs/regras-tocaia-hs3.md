@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (55 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (58 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -173,6 +173,22 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
   também. 06/12 23h00 (usuário: "pode colocar 3 dias do jogo de intervalo"): 3 dias do jogo (PAUSA_BANDO_H = 72 h,
   pelo relógio do app: dia_jogo × 24 + hora, então passar o tempo e dormir contam), contados de quando você usou; sem
   o relógio do jogo, 18 h reais. Guardado em dados["espreitas_recentes"].
+- 06/12 23h32 (usuário: "cheguei numa espreita e não tinha bicho nenhum lá. O aviso diz sempre que não tem nenhum
+  animal indo até a zona"; "o aviso sugeriu ir pra outra zona, mas não apareceu botão"). A 4ª espreita da noite foi às
+  7h25 numa zona de comer "até 8h": o bando saiu às 7h36, antes de ele chegar.
+  - Caça grande: zona cuja janela (ou a saída aprendida nas suas espreitas) acaba em menos de 45 min de jogo (~11 min
+    reais) fica de fora (FICA_MIN_H). Aves e coelhos: janela acabando em menos de ~22 min de jogo também.
+  - Resumo ao chegar (item 3 dos avisos sonoros) na espreita: "O bando ainda está na zona." / "O bando saiu da zona."
+    / "Algo assustou o bando." (nunca "indo para a zona").
+  - Relatório da espreita: "Espreita de X: …", se o bando ainda estava na zona quando você chegou ao ponto e a hora em
+    que saiu (não "o bando não chegou à zona").
+  - A sugestão de outro bando fica numa faixa na tela principal (app do PC e celular) com "Ir para o bando N" e ✕,
+    até você usar, fechar ou a espreita acabar.
+  - O plano da espreita parte do ponto de chegada (painel.emboscada(origem=…)) e não é refeito enquanto você está a
+    mais de 400 m dela: partindo de onde você estava (km), a rota pedia ao jogo o relevo de uma área enorme (o mod mediu
+    9.048 pontos às 23h14) e o mod ficava lento (barraca 3D, bichos no mapa).
+  - Lentidão: cada parte do ciclo do app é medida; passo ≥ 0,5 s vai para o registro ("lento: …", 1 vez por minuto
+    por passo) e /api/lentidao mostra a média e o máximo de cada um.
 
 ## Missões de tocaia do Earl
 

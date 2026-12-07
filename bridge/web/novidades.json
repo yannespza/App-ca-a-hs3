@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-06i",
+  "titulo": "Espreita: menos chegadas sem bicho e app mais leve",
+  "itens": [
+   "A espreita não oferece mais zona em que o bando está para sair (menos de ~11 min reais de janela).",
+   "Ao chegar, o aviso diz se o bando ainda está na zona ou se saiu (não fala mais de bicho \"indo\" para a zona).",
+   "A sugestão de outro bando aparece numa faixa na tela, com o botão \"Ir para o bando\".",
+   "O plano da espreita parte do ponto de chegada: o jogo não mede mais o relevo do caminho inteiro, o que deixava o mod lento (barraca 3D, bichos no mapa).",
+   "O relatório da espreita diz se o bando ainda estava lá quando você chegou.",
+   "O app agora anota no registro qualquer parte que demore, para achar o que ainda estiver lento.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06h",
   "titulo": "Espreita: 3 dias do jogo para repetir o bando",
   "itens": [

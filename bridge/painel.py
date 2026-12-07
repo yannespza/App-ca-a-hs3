@@ -626,6 +626,18 @@ def acompanhar_tocaia(c):
 
 
 def texto_relatorio(r):
+    if r.get("espreita"):
+        partes = [f"Espreita de {r.get('especie_nome') or 'animal'}: {'abatido' if r.get('abatido') else 'sem abate'}."]
+        if r.get("conferiu"):
+            partes.append("O bando ainda estava na zona quando você chegou ao ponto." if r.get("chegou")
+                          else "O bando já tinha saído da zona quando você chegou ao ponto.")
+        elif not r.get("no_ponto"):
+            partes.append("Você não chegou ao ponto da espreita.")
+        if r.get("saiu_hora"):
+            partes.append(f"O bando saiu da zona às {r['saiu_hora']}.")
+        if r.get("fim") != "abate" and FIM_TOCAIA.get(r.get("fim")):
+            partes.append(FIM_TOCAIA[r["fim"]].replace("tocaia", "espreita"))
+        return " ".join(partes)
     quem = "o alvo" if r.get("alvo") else "o bando"
     partes = [f"Tocaia de {r.get('especie_nome') or 'animal'}: {'abatido' if r.get('abatido') else 'sem abate'}."]
     if r.get("ja_estava") and not r.get("chegou"):
@@ -685,6 +697,12 @@ def relatorio_tocaia(c, e, fim, abatido=False):
          "dif_min": dif, "no_ponto": bool(e.get("no_ponto_em")), "espera_min": espera,
          "duracao_min": round((agora - (e.get("criada") or agora)) / 60),
          "inicio": _hora_txt(e["hora_ini"]) if isinstance(e.get("hora_ini"), (int, float)) else None}
+    if e.get("espreita"):
+        # 06/12 23h32: na espreita o bicho já estava na zona; vale se ele ainda estava lá quando você chegou ao ponto
+        reg = e.get("esp_reg") or {}
+        r.update(espreita=True, ja_estava=True, chegou=bool(reg.get("chegou")), conferiu=isinstance(reg.get("chegou"), bool),
+                 saiu_hora=_hora_txt(reg["saiu_h"]) if isinstance(reg.get("saiu_h"), (int, float)) else None,
+                 local="estrutura" if e.get("estrutura") else "chao")
     r["texto"] = texto_relatorio(r)
     lst = c.dados.setdefault("tocaias_relatorios", [])
     lst.append(r)
@@ -1103,7 +1121,7 @@ def anotar_altura(alturas, x, y, z):
     return False
 
 
-def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
+def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=None):
     """93: onde esperar a espécie: a zona ativa (agora ou na próxima janela), um ponto a favor do vento a uma boa
     distância (perto de torre ou esconderijo, se houver), a rota que chega por trás do vento, longe da água e de
     outros bandos, e a hora de sair. 95: zona cansada (abates recentes) fica de fora.
@@ -1113,6 +1131,11 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None):
     pos, h = st.get("pos"), st.get("hora")
     if not c.em_reserva() or not isinstance(pos, dict) or not isinstance(h, (int, float)):
         return {"ok": False, "erro": "Entre numa reserva para planejar a tocaia."}
+    if isinstance(origem, dict):
+        # 06/12 23h33: espreita: o plano parte do ponto de chegada (você vai por teleporte ou viagem rápida). Partindo
+        # de onde você está (km de distância), a rota pedia ao jogo o relevo de uma área enorme (9 mil pontos) e
+        # deixava o mod lento (barraca 3D, bichos no mapa)
+        pos = {"x": origem["x"], "y": origem["y"], "z": origem.get("z", pos.get("z"))}
     vp = _vento_para(c)
     if vp is None:
         return {"ok": False, "erro": "O jogo ainda não mandou o vento."}
@@ -2838,6 +2861,9 @@ def atualizar_emboscada(c):
     refazer = e.pop("refazer", False)
     if e.get("espreita"):
         refazer = False                   # 06/12: na espreita o ponto final (estrutura) é fixo
+        pc = e.get("ponto_chegada")
+        if isinstance(pc, dict) and _dist(pos, pc) > 400:
+            return False                  # 06/12 23h33: ainda longe da chegada (vai por teleporte): o plano não muda
     if refazer and time.time() - e.get("calc_em", 0) < 4:
         e["refazer"] = True
         refazer = False
@@ -2969,6 +2995,14 @@ def _frase_bicho_tocaia(c, e, vivos):
             return f"{quem} não está mais indo para a zona."
         return f"{quem} ainda não está indo para a zona."
     perto = [a for a in esp if _dist(a, z) < 900]
+    if e.get("espreita"):
+        # 06/12 23h32 (usuário: "o aviso diz sempre que não tem nenhum animal indo até a zona"): na espreita o bicho
+        # já estava NA zona; o que importa é se ainda está lá
+        if any(susto(a) for a in perto if _dist(a, z) < 250):
+            return "Algo assustou o bando."
+        if any(_dist(a, z) < 150 for a in perto):
+            return "O bando ainda está na zona."
+        return "O bando saiu da zona."
     if any(susto(a) for a in perto):
         return "Algo assustou o bando."
     if any(_dist(a, z) < 120 for a in perto):

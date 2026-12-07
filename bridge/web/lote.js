@@ -36,6 +36,22 @@ function loteAvisos(d) {
   // licença que acabou e hora de sair para a tocaia: o app do PC manda como texto (aviso_tecla); 03/12 sem voz
   const e = d.emboscada;
   if (e || !emboscadaPrevia) desenharEmboscada(e);   // a prévia do plano (janela aberta) fica até usar ou fechar
+  espreitaFaixa(e);
+}
+// 06/12 23h33 (usuário: "o aviso sugeriu ir pra outra zona, mas não apareceu botão"): a sugestão de outro bando fica
+// numa faixa na tela principal, com o botão, até você usar, fechar ou a espreita acabar
+let espreitaFaixaFechada = "";
+function espreitaFaixa(e) {
+  const g = e && e.espreita && e.sugestao;
+  const chave = g ? `${e.criada}:${g.zx}:${g.zy}` : "";
+  let el = $("esp-faixa");
+  if (!g || chave === espreitaFaixaFechada) { if (el) el.remove(); return; }
+  if (el && el.dataset.chave === chave) return;
+  if (!el) { el = document.createElement("div"); el.id = "esp-faixa"; el.className = "esp-faixa"; document.body.appendChild(el); }
+  el.dataset.chave = chave;
+  el.innerHTML = `<div><b>O bando saiu da zona da espreita.</b><small>Bando ${g.n} · ${esc(g.zona || "")} · ${esc(g.quando || "")} · ${g.local === "estrutura" ? "em estrutura de caça" : "no chão"}</small></div>
+    <button class="btn-papel verde" onclick="espreitaFaixaFechada='${chave}'; espreitaFaixa(null); usarEspreitaZona('${esc(g.especie)}', ${g.zx}, ${g.zy}, 'teleporte', ${g.dist_chegada_zona || 300})">Ir para o bando ${g.n}</button>
+    <button class="mo-x" title="Fechar" onclick="espreitaFaixaFechada='${chave}'; espreitaFaixa(null)">✕</button>`;
 }
 
 // ---------------------------------------------------------------- 86: comprar licença pela ficha

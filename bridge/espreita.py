@@ -24,6 +24,8 @@ PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
 RAIO_NA_ZONA = 120
 PAUSA_BANDO_H = 72        # 06/12 23h00 (usuário): bando em que você já fez espreita só volta depois de 3 dias do jogo
 PAUSA_BANDO_S = PAUSA_BANDO_H * painel.HORA_JOGO_S     # sem o relógio do jogo: o mesmo em tempo real (18 h)
+FICA_MIN_H = 0.75        # 06/12 23h32: zona cuja janela acaba em menos de 45 min de jogo (~11 min reais) fica de fora:
+#                          o bando está para sair (a 4ª espreita de 06/12 foi às 7h25 numa zona "até 8h"; saiu às 7h36)
 SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
 
 
@@ -491,6 +493,8 @@ def opcoes(c):
                 aberta, fecha, abre_em = janela_agora(c, tag, z, h)
                 if abre_em is None or (not aberta and abre_em > 1.5):
                     continue
+                if aberta and fecha is not None and (fecha - h) % 24 < FICA_MIN_H / 2:
+                    continue                      # aves/coelhos: a janela de comer está acabando
                 cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None,
                               "ordem": (0 if aberta else 1, painel._dist(pos, z))})
         else:
@@ -501,6 +505,12 @@ def opcoes(c):
                 if not n:
                     continue
                 k = z.get("bando_jogo") or z.get("grupo") or painel.chave_zona(z)
+                fecha = fica_ate(c, tag, z, h)
+                hh_ = historico_zona(c, z)
+                if hh_.get("saiu_h") is not None:
+                    fecha = hh_["saiu_h"]
+                if fecha is not None and (fecha - h) % 24 < FICA_MIN_H:
+                    continue                      # o bando está para sair da zona: chegaria e não teria ninguém
                 if k not in por_bando or n > por_bando[k]["n"]:
                     por_bando[k] = {"z": z, "n": n, "ids": ids, "aberta": True, "fecha": fica_ate(c, tag, z, h),
                                     "abre_em": 0.0}
@@ -617,7 +627,7 @@ def usar(c, tag, zx, zy):
     except Exception:
         terr = None
     pt = pontos(c, z, tag, vp, terr)
-    pl = painel.emboscada(c, tag, fixo={"zona": {"x": z["x"], "y": z["y"]}, "espera": pt["final"]})
+    pl = painel.emboscada(c, tag, fixo={"zona": {"x": z["x"], "y": z["y"]}, "espera": pt["final"]}, origem=pt["chegada"])
     if not pl.get("ok"):
         return pl
     if getattr(c, "emboscada_ativa", None):

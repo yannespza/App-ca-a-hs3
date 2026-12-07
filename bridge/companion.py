@@ -4224,6 +4224,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     def _passo(self, nome, fn, *args):
         """Um passo do ciclo: erro num passo não para os outros (02/12: um erro repetido travava o resto do ciclo,
         e a barraca nova não chegava ao jogo). O detalhe do erro vai para o registro uma vez por mensagem."""
+        t0 = time.perf_counter()
         try:
             return fn(*args)
         except Exception as e:
@@ -4233,8 +4234,45 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 import traceback
                 print(f"erro no passo {nome}:", traceback.format_exc())
             return None
+        finally:
+            self._medir(nome, time.perf_counter() - t0)
+
+    def _medir(self, nome, seg):
+        """06/12 23h33 (usuário: "algumas coisas estão demorando pra atualizar"): quanto cada parte do ciclo leva.
+        Passo lento (≥ 0,5 s) vai para o registro, no máximo 1 vez por minuto por passo; /api/lentidao mostra tudo."""
+        m = self.__dict__.setdefault("_tempos", {})
+        t = m.setdefault(nome, {"n": 0, "soma": 0.0, "max": 0.0, "ult": 0.0, "lentos": 0})
+        t["n"] += 1
+        t["soma"] += seg
+        t["ult"] = seg
+        t["max"] = max(t["max"], seg)
+        if seg >= 0.5:
+            t["lentos"] += 1
+            av = self.__dict__.setdefault("_tempos_log", {})
+            if time.time() - av.get(nome, 0) > 60:
+                av[nome] = time.time()
+                print(f"lento: {nome} levou {seg:.2f} s")
+
+    def lentidao(self):
+        m = getattr(self, "_tempos", {}) or {}
+        lst = [{"passo": k, "vezes": v["n"], "media_ms": round(v["soma"] / v["n"] * 1000, 1), "max_ms": round(v["max"] * 1000),
+                "ultimo_ms": round(v["ult"] * 1000), "lentos": v["lentos"]} for k, v in m.items() if v["n"]]
+        lst.sort(key=lambda x: -x["media_ms"] * x["vezes"])
+        try:
+            import memoria
+            mem = memoria.RASTRO.estado
+        except Exception:
+            mem = None
+        return {"ok": True, "passos": lst, "memoria": mem}
 
     def ciclo(self):
+        t0 = time.perf_counter()
+        try:
+            self._ciclo()
+        finally:
+            self._medir("ciclo (total)", time.perf_counter() - t0)
+
+    def _ciclo(self):
         with self.lock:
             self._passo("escrever_hud", self.escrever_hud)
             if (not ARMA_TIPOS or not TITULOS_JOGO) and time.time() - getattr(self, "_armas_em", 0) > 60:
@@ -4290,13 +4328,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 try:      # a tocaia em uso acompanha você (rota e hora de sair a partir de onde está)
                     if not hasattr(self, "emboscada_ativa"):
                         self.emboscada_ativa = self.dados.get("emboscada")
-                    painel.atualizar_emboscada(self)
+                    self._passo("atualizar_emboscada", painel.atualizar_emboscada, self)
                 except Exception as e:
                     print("tocaia (atualizar):", e)
-                try:      # 06/12 22h43: espreita: o bando saiu da zona (voz, com outro bando) e o que aprender dela
-                    espreita.vigiar(self)
-                except Exception as e:
-                    print("espreita (vigiar):", e)
+                self._passo("espreita_vigiar", espreita.vigiar, self)   # 06/12 22h43: o bando saiu (voz) e o que aprender
                 try:      # 02/12: o app aprende o horário real das zonas olhando o jogo
                     painel.observar_zonas(self)
                 except Exception as e:
@@ -4957,7 +4992,12 @@ class Handler(BaseHTTPRequestHandler):
                     e = getattr(APP, "emboscada_ativa", None)
                     if (q.get("ativa") or [""])[0] == "1" and e and e.get("especie") == tag:
                         # o plano em uso, do jeito que está (zona e ponto de espera fixos), para a janela da tocaia
-                        pl = painel.emboscada(APP, tag, fixo={"zona": e["zona"], "espera": e["espera"]})
+                        org = None
+                        pc = e.get("ponto_chegada") if e.get("espreita") else None
+                        pos_ = (APP.estado or {}).get("pos")
+                        if isinstance(pc, dict) and isinstance(pos_, dict) and painel._dist(pos_, pc) > 400:
+                            org = pc                  # 06/12 23h33: espreita longe da chegada: o plano parte dela
+                        pl = painel.emboscada(APP, tag, fixo={"zona": e["zona"], "espera": e["espera"]}, origem=org)
                         if pl.get("ok"):
                             try:
                                 pl["equipamento"] = painel.equipamento_emboscada(APP, tag, pl["espera"]["dist_zona"])
@@ -5043,10 +5083,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
             return self.responder(200, APP.dados_manejo())
+        if caminho == "/api/lentidao":
+            return self.responder(200, APP.lentidao())
         if caminho == "/api/espreita_opcoes":
             with APP.lock:
                 try:
-                    return self.responder(200, espreita.opcoes(APP))
+                    t0 = time.perf_counter()
+                    r = espreita.opcoes(APP)
+                    APP._medir("api espreita_opcoes", time.perf_counter() - t0)
+                    return self.responder(200, r)
                 except Exception as e:
                     print("espreitas:", e)
                     return self.responder(200, {"ok": False, "erro": "Não consegui montar as espreitas agora.", "lista": []})
