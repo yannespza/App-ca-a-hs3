@@ -367,6 +367,10 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   VocalizationActor um AVocalizationActor (o som), não o bicho; o bicho está em VocalizationActor.Animal
   (BP_WhitetailDeer_AdultMale_a_C, sexo 0, EcoSimCreatureId 91017). O teste da manhã passou porque o aviso falso recebia o bicho.
 
+- Data do jogo (07/12 10h55): EnvironmentManagerComponent.Year/Month/Day ficam parados (1º/11/2023) mesmo quando o dia
+  vira; só CurrentSolarTime anda. A previsão (CurrentWeatherForecast) também não é renovada depois que a hora dá a volta
+  (dormindo): ficou presa na noite do "1º nov". O app não mostra a data e ignora "próximo clima" a mais de 6 h.
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

@@ -433,6 +433,9 @@ try:
     confere(cl and cl["data"] == "1º nov" and cl["proximo"] and cl["proximo"]["texto"] == "Poucas nuvens"
             and cl["proximo"]["em_jogo"] == "1h00" and cl["proximo"]["em_real"] == "15 min",
             f"clima: próximo clima em 1 h do jogo = 15 min reais ({cl})")
+    velha = _car.clima_info({"hora": 6.4, "clima": {"atual": "WeatherCondition_Clear_Calm", "data": [2023, 11, 1], "relogio": 4, "prev": [
+        {"c": "WeatherCondition_Clear_Calm", "ini": ini(16.5), "fim": ini(18.6)}, {"c": "WeatherCondition_Foggy", "ini": ini(18.6), "fim": ini(19.2)}]}})
+    confere(velha and velha["proximo"] is None, "clima: previsão velha (hora deu a volta, data do jogo parada) não vira 'próximo'")
     cj = {"nivel": "Colorado_BlockOut", "mapas": {"/M/Colorado_BlockOut": {
         "andou": 1500, "abates": {"Animals.Types.Elk": {"n": 6}}, "pegadas": {}, "tipos_arma": {"Inventory.Weapon.Type.Rifle.Bolt": 3},
         "objetivos_feitos": ["G|Event.Movement|Small"], "historia": ["DA_Contract_Story_Ranger_COL_06_Wolves"]}},

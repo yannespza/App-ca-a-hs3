@@ -92,6 +92,11 @@ def clima_info(st):
         if inicio is None or inicio <= agora or p["c"] == atual_cond:
             continue
         falta = inicio - agora
+        # 07/12 10h55: o jogo deixa a data parada em 1º nov (só a hora anda) e não renova a previsão depois que a hora
+        # dá a volta (ex.: dormir): com a hora de manhã e a previsão da noite anterior, o "próximo" saía 12 h à frente.
+        # A previsão do jogo cobre ~5 h: mais longe que 6 h é previsão velha, e o selo mostra só o clima de agora.
+        if falta > 6 * 60:
+            break
         relogio = float(c.get("relogio") or 4) or 4.0
         txt, ic = nome_clima(p["c"])
         out["proximo"] = {"texto": txt, "icone": ic, "em_jogo": tempo_texto(falta), "em_real": tempo_texto(falta / relogio)}

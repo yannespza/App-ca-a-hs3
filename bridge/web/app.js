@@ -716,9 +716,8 @@ function atualizarMarcadores(d) {
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
-  // 07/12 (usuário: "deixe o número do dia também, ajuda a entender"): Dia N do app + a data do próprio jogo + hora
-  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "")
-    + (d.clima && d.clima.data ? `${d.clima.data} · ` : "") + horaTexto(st.hora);
+  // 07/12 10h55: a data do jogo saiu (o jogo deixa o calendário parado em 1º nov, só a hora anda): Dia N do app + hora
+  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
   desenharClima(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
