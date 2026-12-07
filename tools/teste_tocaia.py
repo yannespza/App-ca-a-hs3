@@ -1851,6 +1851,33 @@ def t_espreita_acabou_chegar(c, mod, painel, **_):
         c.dados["missoes"] = []
 
 
+@regra("Espreita (07/12 12h12): bicho PASTANDO na zona (passos curtos, para qualquer lado) conta; atravessando não")
+def t_espreita_pastando(c, mod, painel, **_):
+    import espreita
+    import simulacao
+    zs, _b = _tres_bandos()
+    _missao(c, especie=ESP)
+    z0 = [z for z in zs if z["tipo"] != "Sleeping"][0]
+    cenario(c, mod, zonas=zs, animais=[])
+    c.cfg["bandos_memoria"] = True
+    c.populacao = {NIVEL: {"animais": {9101: {"especie": ESP, "sexo": 0, "idade_dias": 900},
+                                       9102: {"especie": ESP, "sexo": 1, "idade_dias": 900}}}}
+    try:
+        t0 = time.time()
+        a1, a2 = (z0["x"] + 4000, z0["y"]), (z0["x"] + 5500, z0["y"])        # 40 m -> 55 m: 15 m, para fora (pastando)
+        b1, b2 = (z0["x"] + 2000, z0["y"]), (z0["x"] + 9000, z0["y"] + 2000)  # 20 m -> ~92 m: 73 m para fora (atravessando)
+        simulacao._estado(c).update(ok=False, ler_em=0)
+        simulacao.atualizar(c, agora=t0 - 20, trilhas={9101: [a1], 9102: [b1]})
+        simulacao.atualizar(c, agora=t0, trilhas={9101: [a2, a1], 9102: [b2, b1]})
+        c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        n, ids, chegando = espreita._na_zona(c, ESP, z0, painel._vivos_da(c, ESP), t0, detalhe=True)
+        assert 9101 in ids and 9102 not in ids and chegando == 0, (n, ids, chegando)
+    finally:
+        c.populacao = {}
+        simulacao._estado(c).update(ok=False, bichos={})
+        c.dados["missoes"] = []
+
+
 @regra("Espreita de predador: SÓ zona de descanso (no jogo eles param lá); nas de comer/beber não oferece")
 def t_espreita_predador(c, mod, painel, **_):
     import espreita

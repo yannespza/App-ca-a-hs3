@@ -44,7 +44,10 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
   Coelhos e aves continuam pelo horário (o jogo não mostra esses bichos de longe). Testes: "Espreita fora do horário",
   "bando na zona é oferecido mesmo com o horário de comer acabando", "caça grande sem 'resta'".
   **07/12 12h07:** bando em pausa (espreita sua nos últimos 3 dias) não some mais: vai para o fim da lista, marcado
-  "você já fez espreita neste bando nos últimos 3 dias". Teste: "bando que já teve espreita vai para o FIM da lista". Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
+  "você já fez espreita neste bando nos últimos 3 dias". Teste: "bando que já teve espreita vai para o FIM da lista".
+  **07/12 12h12:** bicho pastando (passo < 40 m entre dois pontos da simulação, para qualquer lado) conta na zona; só
+  fica de fora quem atravessa (passo > 40 m para fora). Antes, qualquer movimento no último minuto sem ir para o
+  centro tirava o bicho (carneiros pastando sumiam das ofertas). Teste: "bicho PASTANDO na zona". Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
   procura chão livre (nada a menos de 3 m acima).
 - **Mochila:** não monta nem volta sozinha. "Montar mochila" (missão, espreita, Mochila, Diário) abre a Mochila
   automática: sugestões (as suas e as de comprar) com Confirmar, Descartar e o espaço (1–2 armas, 3–8 itens). Arma e

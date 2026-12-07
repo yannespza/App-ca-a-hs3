@@ -39,6 +39,7 @@ FICA_MIN_H = 1.35        # 06/12 23h44 (usuário: "11 min é muito curto; uns 20
 #                          ~20 min reais (1,35 h do jogo) fica de fora: o bando está para sair (a 4ª espreita de 06/12
 #                          foi às 7h25 numa zona "até 8h"; o bando saiu às 7h36)
 SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
+PASSO_PASSAGEM_M = 40     # 07/12 12h12: mexeu menos que isso entre dois pontos da simulação = pastando, não passando
 
 
 # ------------------------------------------------------------------ espécies
@@ -477,12 +478,15 @@ def _na_zona(c, tag, z, vivos, agora, detalhe=False):
             b = bs.get(a.get("id")) or bs.get(str(a.get("id")))
             if b and b.get("mudou") is not None and agora - b["mudou"] < SO_PARADO_S:
                 r = b.get("rastro") or []
-                if len(r) < 2:
-                    continue
-                ant = {"x": r[1][0], "y": r[1][1]}
-                if painel._dist(ant, z) <= dz + 5:
-                    continue                 # andando para fora (ou de lado): de passagem
-                chegando += 1
+                if len(r) >= 2:
+                    ant = {"x": r[1][0], "y": r[1][1]}
+                    passo = painel._dist(ant, a)
+                    # 07/12 12h12 (carneiros pastando na zona de comer e nenhuma espreita): passo curto = pastando, conta.
+                    # Só fica de fora quem está ATRAVESSANDO: passo longo (> 40 m) indo para fora da zona.
+                    if passo > PASSO_PASSAGEM_M and painel._dist(ant, z) <= dz + 5:
+                        continue
+                    if passo > PASSO_PASSAGEM_M and painel._dist(ant, z) > dz + 5:
+                        chegando += 1
         n += 1
         ids.append(a.get("id"))
     return (n, ids, chegando) if detalhe else (n, ids)
