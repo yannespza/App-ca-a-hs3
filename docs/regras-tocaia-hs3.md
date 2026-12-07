@@ -37,10 +37,12 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
   qualquer vento; o vento só desempata). A chegada do teleporte é qualquer lugar a ~300 m do ponto, nunca mais perto
   da zona do que o ponto (+50 m), sem preferir estrutura: chão medido e depois o mais longe da zona. As etapas vão para
   ~350 m atrás do ponto e nenhuma para a menos de 400 m da zona. Bando fora do horário da espécie e da zona (de
-  passagem) não vira oferta. **07/12 11h52 (usuário: "havia marcações verdes nas zonas de comer de veado, com animais,
-  e não havia espreita"):** fora do horário, bicho PARADO na zona há 3 min ou mais (espreita._parados) vira oferta,
-  com o aviso "fora do horário de comer: parado agora, mas pode sair a qualquer hora"; andando continua de fora.
-  Teste: "Espreita fora do horário". Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
+  passagem) não vira oferta. **07/12 11h54 (usuário: "havia marcações verdes nas zonas de comer de veado, com animais,
+  e não havia espreita… tira esse horário de sair, cálculos de tempo"):** caça grande e predador viram oferta SÓ por
+  ter bicho na zona agora (comer/beber para caça grande, descanso para predador), sem horário de sair, sem "resta",
+  sem "costuma ficar até" e sem o filtro de 20 min. Quem anda para fora da zona continua de fora (_na_zona).
+  Coelhos e aves continuam pelo horário (o jogo não mostra esses bichos de longe). Testes: "Espreita fora do horário",
+  "bando na zona é oferecido mesmo com o horário de comer acabando", "caça grande sem 'resta'". Nunca teleportar para o centro de estrutura/barraca/torre/agente: 20 m antes e o mod
   procura chão livre (nada a menos de 3 m acima).
 - **Mochila:** não monta nem volta sozinha. "Montar mochila" (missão, espreita, Mochila, Diário) abre a Mochila
   automática: sugestões (as suas e as de comprar) com Confirmar, Descartar e o espaço (1–2 armas, 3–8 itens). Arma e

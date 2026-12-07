@@ -1442,7 +1442,7 @@ def _tres_bandos():
     return zs, bichos
 
 
-@regra("Espreita fora do horário (07/12 11h52): bicho parado na zona de comer vira oferta com aviso; sem bicho, nada")
+@regra("Espreita fora do horário (07/12 11h52/11h54): bicho na zona de comer vira oferta a qualquer hora; sem bicho, nada")
 def t_espreita_fora_do_horario(c, mod, painel, **_):
     import espreita
     import os as _os
@@ -1457,7 +1457,6 @@ def t_espreita_fora_do_horario(c, mod, painel, **_):
         c._zonas_cache = None
         lst = espreita.opcoes(c)["lista"]
         assert lst and lst[0]["bandos"], "bicho parado na zona de comer fora do horário não virou oferta"
-        assert all("fora do horário" in b["quando"] for b in lst[0]["bandos"]), [b["quando"] for b in lst[0]["bandos"]]
         cenario(c, mod, hora=11.0, zonas=zs, animais=[])
         c._zonas_cache = None
         assert not espreita.opcoes(c)["lista"], "ofereceu zona vazia fora do horário"
@@ -1697,7 +1696,7 @@ def t_espreita_aprende(c, mod, painel, **_):
     hh = espreita.historico_zona(c, {"x": b0["zx"], "y": b0["zy"]})
     assert hh["total"] == 2 and hh["conferidas"] == 2 and hh["com_bicho"] == 1 and hh["saiu_h"] is not None, hh
     b = next(b for b in espreita.opcoes(c)["lista"][0]["bandos"] if b["zx"] == b0["zx"])
-    assert b["hist"] and b["hist"]["conferidas"] == 2 and "pelas suas espreitas" in b["quando"], b
+    assert b["hist"] and b["hist"]["conferidas"] == 2, b
     c.dados["espreitas_hist"] = []
     c.dados["missoes"] = []
 
@@ -1738,7 +1737,7 @@ def t_espreita_pausa(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita: zona cujo bando está para sair (janela acaba em < 45 min de jogo) não é oferecida")
+@regra("Espreita (07/12 11h54): bando na zona é oferecido mesmo com o horário de comer acabando (sem cálculo de saída)")
 def t_espreita_janela_acabando(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1746,7 +1745,7 @@ def t_espreita_janela_acabando(c, mod, painel, **_):
         z["tipo"] = "Eating" if z["tipo"] != "Sleeping" else z["tipo"]
     _missao(c, especie=ESP)
     cenario(c, mod, hora=8.5, zonas=zs, animais=bichos)          # comer (padrão) 5–8h: acaba às 9h, faltam 30 min
-    assert not espreita.opcoes(c)["lista"], "ofereceu zona com o bando para sair"
+    assert espreita.opcoes(c)["lista"], "não ofereceu o bando que está na zona (horário acabando não conta mais)"
     cenario(c, mod, hora=7.0, zonas=zs, animais=bichos)          # faltam 2 h
     assert espreita.opcoes(c)["lista"], "não ofereceu com tempo de sobra"
     c.dados["missoes"] = []
@@ -1801,7 +1800,7 @@ def t_espreita_resumo(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita: ordem pelo tempo que ainda resta na zona (maior primeiro), mostrado em minutos reais")
+@regra("Espreita (07/12 11h54, usuário: 'tira o horário de sair'): caça grande sem 'resta' nem 'costuma ficar até'")
 def t_espreita_ordem_resta(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1812,9 +1811,8 @@ def t_espreita_ordem_resta(c, mod, painel, **_):
     _missao(c, especie=ESP)
     cenario(c, mod, hora=7.5, zonas=zs, animais=bichos)
     bs = espreita.opcoes(c)["lista"][0]["bandos"]
-    restas = [b["resta_min"] for b in bs]
-    assert restas == sorted(restas, reverse=True) and len(restas) == 3, f"ordem errada: {restas}"
-    assert restas[0] == round(4.5 * 900 / 60), restas
+    assert len(bs) == 3 and all(b["resta_min"] is None for b in bs), [b["resta_min"] for b in bs]
+    assert not any("resta" in b["quando"] or "costuma ficar" in b["quando"] for b in bs), [b["quando"] for b in bs]
     c.dados["missoes"] = []
 
 

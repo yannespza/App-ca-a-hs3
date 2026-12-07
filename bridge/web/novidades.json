@@ -1,10 +1,10 @@
 [
  {
   "id": "2026-12-07q",
-  "titulo": "Espreita com os bandos parados nas zonas",
+  "titulo": "Espreita sem horário de sair",
   "itens": [
-   "Bando parado numa zona de comer ou beber vira espreita mesmo fora do horário de comer, com o aviso de que pode sair a qualquer hora.",
-   "Bicho andando (só passando pela zona) continua de fora.",
+   "Caça grande e predador: a espreita aparece sempre que há bicho na zona agora (as mesmas zonas do selo verde), sem cálculo de horário de sair.",
+   "Bicho andando para fora da zona continua de fora. Coelhos e aves continuam pelo horário.",
    "Não precisa reabrir o jogo nem reinstalar o app do celular."
   ]
  },
