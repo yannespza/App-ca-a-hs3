@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-07e",
+  "titulo": "Teleporte não larga mais no céu",
+  "itens": [
+   "O teleporte usava a altura anotada em quadrados de 50 m do mapa, que incluía aves voando: um ponto errado largava você dezenas de metros acima do chão. Isso saiu: sem altura exata (ponto do mapa ou barraca), a viagem vai em etapas e o jogo mede o chão de perto.",
+   "Rede de segurança: se depois de qualquer teleporte você estiver caindo do céu, o app pede na hora para o jogo te pôr no chão do mesmo lugar.",
+   "Aves não entram mais nas alturas do mapa.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-07d",
   "titulo": "Mochila: munições com os animais certos",
   "itens": [

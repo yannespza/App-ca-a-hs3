@@ -393,6 +393,8 @@ class CensoManejo:
                           for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
             return p
 
-    def vigiar_queda(self, x, y, z):
-        if z is not None:
-            self._vigia = {"x": x, "y": y, "z": z, "ate": time.time() + 40, "n": 0, "ultimo": time.time()}
+    def vigiar_queda(self, x, y, z, sempre=False):
+        """Depois de um teleporte: vigia a queda por 40 s (abaixo do chão, ou caindo do céu: ver cuidar_posicao).
+        07/12: também sem altura conhecida (sempre=True), para pegar a queda do céu."""
+        if z is not None or sempre:
+            self._vigia = {"x": x, "y": y, "z": z, "ate": time.time() + 40, "n": 0, "ultimo": time.time(), "z_ant": None}

@@ -1052,7 +1052,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         if vivos and agora - getattr(self, "_alt_bichos", 0) > 10:
             self._alt_bichos = agora
             for a in vivos:
-                if isinstance(a.get("z"), (int, float)):
+                # 07/12: aves podem estar voando: a altura delas não é a do chão
+                if isinstance(a.get("z"), (int, float)) and ".Bird." not in str(a.get("especie") or a.get("tag") or ""):
                     mudou |= painel.anotar_altura(alt, a["x"], a["y"], a["z"])
         if mudou:
             self._alt_mudou = True
@@ -2393,16 +2394,29 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
             p = self.estado.get("pos") or {}
             # só é queda se o caçador continua em cima do ponto (andou mais de 40 m para o lado: está andando, ex. descendo um morro)
             longe = p.get("x") is not None and ((p["x"] - v["x"]) ** 2 + (p["y"] - v["y"]) ** 2) ** 0.5 > 4000
+            z = p.get("z")
+            # 07/12 01h07 (largado no céu): caindo de verdade = o jogo diz que não está no chão e a altura desce mais de
+            # 8 m desde a leitura anterior. Já no destino o terreno carregou: pede o teleporte SEM altura e o mod mede o
+            # chão ali e põe você em cima dele (antes de bater no chão e desmaiar).
+            caindo_ar = (z is not None and v.get("z_ant") is not None and self.estado.get("chao") is False
+                         and z < v["z_ant"] - 800)
+            if z is not None:
+                v["z_ant"] = z
             if agora > v["ate"] or longe:
                 self._vigia = None
-            elif p.get("z") is not None and p["z"] < v["z"] - 1500 and agora - v["ultimo"] > 4:
+            elif (caindo_ar or (z is not None and v.get("z") is not None and z < v["z"] - 1500)) and agora - v["ultimo"] > 2:
                 if v["n"] >= 4:
                     self._vigia = None
                 else:
                     v["n"] += 1
                     v["ultimo"] = agora
-                    self.enviar_comando([f"teleport {v['x']:.0f} {v['y']:.0f} {v['z']:.0f}"])
-                    print("viagem: caindo abaixo do chão, repetindo o teleporte", v["n"])
+                    # 1ª e 2ª: o mod mede o chão de perto; depois, a altura conhecida (se houver)
+                    if v["n"] <= 2 or v.get("z") is None:
+                        self.enviar_comando([f"teleport {v['x']:.0f} {v['y']:.0f}"])
+                    else:
+                        self.enviar_comando([f"teleport {v['x']:.0f} {v['y']:.0f} {v['z']:.0f}"])
+                    self.pausa_pos_ate = agora + 45
+                    print("viagem: caindo depois do teleporte, pondo no chão de novo", v["n"], "(no ar)" if caindo_ar else "")
         if getattr(self, "_ponte", None):
             if nivel:
                 self._etapa_viagem(agora)
@@ -3666,10 +3680,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
         if perto:
             return min(perto)[1]
-        try:
-            return painel.altura_em(self.alturas(), {"x": x, "y": y})
-        except Exception:
-            return None
+        # 07/12 01h07 (usuário: "o teleporte me largou no céu e vou desmaiar"): a grade de alturas (quadrados de 50 m,
+        # com alturas de bichos, aves voando incluídas) NÃO serve para teleporte: um ponto só no quadrado, de uma ave
+        # no ar ou de um morro ao lado, largava o caçador dezenas de metros acima do chão. Sem ponto exato: em etapas,
+        # e o mod mede o chão de perto.
+        return None
 
     PASSO_ETAPA = 50000          # 500 m: perto assim o terreno já carregou e o mod mede o chão no destino
 
@@ -3704,6 +3719,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         p = (self.estado or {}).get("pos") or {}
         base = math.hypot(p["x"] - x, p["y"] - y) if p.get("x") is not None and p.get("y") is not None else None
         if base is not None and base <= self.PASSO_ETAPA:
+            self.vigiar_queda(x, y, None, sempre=True)
             return bool(self.enviar_comando([f"teleport {x:.0f} {y:.0f}"])), False     # perto: o mod mede o chão
         anc = self.ancora_viagem(x, y)
         agora = time.time()
@@ -3758,6 +3774,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             nx, ny = em[0] + (dest[0] - em[0]) / resta * passo, em[1] + (dest[1] - em[1]) / resta * passo
             pt.update(em=em, alvo=(nx, ny), z_alvo=None, chegou=None, enviado=agora)
             self.pausa_pos_ate = agora + 45
+            if math.hypot(nx - dest[0], ny - dest[1]) < 100:
+                self.vigiar_queda(nx, ny, None, sempre=True)        # última etapa: vigia a queda no destino
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
             return
         # ainda não chegou à etapa pedida

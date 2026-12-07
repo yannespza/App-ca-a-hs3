@@ -286,6 +286,7 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 ## Teleporte sem altura (07/12)
 
 - O mod mede o chão no destino com LineTrace; com o destino a ~3 km o terreno não carregou, o traço falha e o mod cancela ("viagem cancelada: sem altura do chão no destino"). Perto (≤500 m) funciona. Solução no app: viagem em etapas (ponto do mapa com altura + saltos de 500 m).
+- 07/12 01h07: a grade de alturas (50 m, com aves voando) largou o caçador no céu e ele desmaiou. Teleporte só usa altura exata (ponto do mapa/barraca a até 30 m); caindo (chao=false e a altura desce >8 m) logo após um teleporte, o app pede o teleporte sem altura e o mod mede o chão já carregado.
 
 ## Não funcionou
 

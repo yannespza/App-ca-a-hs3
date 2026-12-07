@@ -1385,6 +1385,42 @@ def t_viagem_em_etapas(c, mod, painel, **_):
     c.aviso_teleporte, c._aviso_tele_ate = None, 0
 
 
+@regra("Teleporte nunca usa a grade de alturas (ave voando largava no céu); caindo do céu depois da viagem, o app põe no chão")
+def t_teleporte_sem_ceu(c, mod, painel, **_):
+    cenario(c, mod)
+    enviados = []
+    ec, po = c.enviar_comando, c.pois
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    c.pois = lambda: []
+    dest = {"x": P["x"] + 300000, "y": P["y"]}
+    painel.anotar_altura(c.alturas(), dest["x"], dest["y"], P["z"] + 8000)      # uma ave voando a 80 m
+    assert c.altura_conhecida(dest["x"], dest["y"]) is None, "usou a grade de alturas no teleporte"
+    c.estado["pos"] = dict(P)
+    c.viajar(dest["x"], dest["y"])
+    assert not any(len(l.split()) == 4 for l in enviados), f"teleporte com altura da grade: {enviados}"
+    c._ponte = None
+    # chegou ao destino e está caindo do céu (o jogo diz que não está no chão): pede sem altura, o mod mede o chão
+    enviados.clear()
+    c.vigiar_queda(dest["x"], dest["y"], None, sempre=True)
+    c._vigia["ultimo"] = 0
+    est0 = dict(c.estado)
+    for k, z in enumerate((P["z"] + 8000, P["z"] + 6500, P["z"] + 5000)):
+        c.estado.update(pos={"x": dest["x"], "y": dest["y"], "z": z}, chao=False)
+        c.cuidar_posicao()
+    assert enviados and enviados[0] == f"teleport {dest['x']:.0f} {dest['y']:.0f}", f"não pôs no chão: {enviados}"
+    # no chão, andando morro abaixo: nada
+    enviados.clear()
+    c.vigiar_queda(dest["x"], dest["y"], None, sempre=True)
+    c._vigia["ultimo"] = 0
+    for z in (P["z"], P["z"] - 900, P["z"] - 1800):
+        c.estado.update(pos={"x": dest["x"] + 500, "y": dest["y"], "z": z}, chao=True)
+        c.cuidar_posicao()
+    assert not enviados, f"teleportou andando no chão: {enviados}"
+    c.estado.clear(); c.estado.update(est0)
+    c._vigia = None
+    c.enviar_comando, c.pois = ec, po
+
+
 # ------------------------------------------------------------------ 06/12: Espreita
 ESP_COELHO = "Animals.Types.Rabbit.CottonTail.Colorado"
 
