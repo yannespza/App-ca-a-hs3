@@ -698,7 +698,7 @@ function atualizarMarcadores(d) {
   // 07/12 (usuário: "deixe o número do dia também, ajuda a entender"): Dia N do app + a data do próprio jogo + hora
   if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "")
     + (d.clima && d.clima.data ? `${d.clima.data} · ` : "") + horaTexto(st.hora);
-  desenharCampoCard(d);
+  desenharClima(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
@@ -2191,22 +2191,14 @@ function desenharDiario() {
 }
 
 
-// ---- 07/12 (usuário): card pequeno no mapa com o clima de agora, o próximo e quanto falta; embaixo, como os bichos
-// te percebem agora (números do jogo: roupa e estrutura de caça; quanto maior, mais escondido, como na Loja. Conferido 07/12:
-// a soma das peças vestidas sobe junto com o número; se a postura mexer no número, o mostrador acompanha)
-function desenharCampoCard(d) {
-  const el = $("campo-card");
+// ---- 07/12 (usuário): clima de agora, o próximo e quanto falta, num selo junto do relógio do mapa (a tabela de
+// visão/som/cheiro que ficava num card por cima do mapa saiu a pedido do usuário: "não funcionou, pode retirar")
+function desenharClima(d) {
+  const el = $("clima-chip");
   if (!el) return;
-  const c = d.clima, pe = (d.estado || {}).percepcao;
-  if (!d.em_reserva || (!c && !pe)) { el.hidden = true; return; }
-  let html = "";
-  if (c) html += `<div class="cc-clima"><span class="cc-ic">${c.icone}</span><div><b>${esc(c.agora)}</b>
-    ${c.proximo ? `<div class="cc-prox">${c.proximo.icone} ${esc(c.proximo.texto)} em ${esc(c.proximo.em_jogo)} do jogo (~${esc(c.proximo.em_real)} reais)</div>` : `<div class="cc-prox">sem mudança na previsão</div>`}</div></div>`;
-  if (pe) {
-    const lin = (nome, v) => v == null ? "" : `<div><span>${nome}</span><span class="b"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></span><b>${Math.round(v * 100)}%</b></div>`;
-    html += `<div class="cc-perc" title="Sua camuflagem agora, pelo jogo (roupa e estrutura de caça), como na Loja: maior = mais escondido. Postura, vento e mato contam por fora.">
-      ${lin("Visão", pe.visao)}${lin("Som", pe.som)}${lin("Cheiro", pe.cheiro)}${pe.estrutura > 0 ? `<div><span>Na estrutura</span><span></span><b>✔</b></div>` : ""}</div>`;
-  }
+  const c = d.clima;
+  if (!d.em_reserva || !c) { el.hidden = true; return; }
+  const html = `${c.icone} ${esc(c.agora)}${c.proximo ? ` <small>→ ${c.proximo.icone} ${esc(c.proximo.texto)} em ${esc(c.proximo.em_jogo)} (~${esc(c.proximo.em_real)} reais)</small>` : ""}`;
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = false;
 }

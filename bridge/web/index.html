@@ -89,7 +89,6 @@
         <select id="bd-filtro" class="mj-filtro" style="display:none" title="Quais bandos mostrar"></select>
         <span id="bd-estado" class="bd-estado" style="display:none"></span>
       </div>
-      <div class="campo-card" id="campo-card" hidden></div>
       <div class="mapa-botoes">
         <button class="btn-mapa ativo" id="btn-eu" onclick="centralizar()" title="Seguir o caçador no mapa (arrastar o mapa solta)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>Eu</button>
@@ -98,6 +97,7 @@
         <button class="btn-mapa" id="btn-emb-parar" onclick="pararEmboscada()" style="display:none" title="Tira a espreita do mapa">Tirar espreita</button>
         <button class="btn-mapa" id="btn-tempo" onclick="abrirTempo()" style="display:none" title="Passar o tempo, como dormir na cama do acampamento">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="btn-tempo-hora">Passar tempo</span></button>
+        <span class="btn-mapa clima-chip" id="clima-chip" hidden title="Clima do jogo agora e o próximo da previsão"></span>
         <button class="btn-mapa" id="btn-tirar-pino" onclick="tirarPino()" style="display:none">Tirar pino</button>
         <button class="btn-mapa" id="btn-andar" onclick="andarSozinho()" style="display:none" title="O personagem segue sozinho a rota do GPS até o pino. No jogo: F6 começa e para; Shift corre; S para.">🚶 Andar sozinho</button>
         <label class="btn-mapa alterna" title="Ao entrar na reserva, volta para onde você estava quando saiu"><input type="checkbox" id="f-voltar"><span>Voltar ao último local ao entrar</span></label><span class="ajuda-mapa" data-ajuda="voltar"></span>
