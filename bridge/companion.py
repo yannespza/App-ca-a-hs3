@@ -4106,12 +4106,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 return {"ok": False, "erro": "Barraca não encontrada."}
             # 03/12 (usuário: "não está fazendo teleporte pelo celular"): sem altura, o mod media o chão no destino e,
             # longe (terreno ainda não carregado), cancelava a viagem. O ponto guardado da barraca é onde você estava de
-            # pé ao montar (a lona fica 10 m à frente; o carro, 8 m a leste): vai para ele, com a altura dele.
+            # pé ao montar (o carro, 8 m a leste): vai para perto dele, com a altura dele.
             z = b.get("z")
             tem_z = isinstance(z, (int, float)) and z != 0
-            alvo = f"teleport {b['x']:.0f} {b['y']:.0f}" + (f" {z:.0f}" if tem_z else "")
+            # 07/12 12h16 (usuário: "tá me teleportando em cima da barraca e não a 10 m dela"): a barraca 3D fica no
+            # próprio ponto guardado; a chegada é 10 m a oeste dele (o carro vem 8 m a leste) e o mod mede o chão ali
+            bx, by = b["x"] - 1000, b["y"]
+            alvo = f"teleport {bx:.0f} {by:.0f}" + (f" {z:.0f}" if tem_z else "")
             self.pausa_pos_ate = time.time() + 45
-            self.vigiar_queda(b["x"], b["y"], z if tem_z else None)
+            self.vigiar_queda(bx, by, z if tem_z else None)
             if not self.enviar_comando([alvo]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
         else:
