@@ -3733,7 +3733,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         # e o mod mede o chão de perto.
         return None
 
-    PASSO_ETAPA = 50000          # 500 m: perto assim o terreno já carregou e o mod mede o chão no destino
+    PASSO_ETAPA = 30000          # 300 m (07/12 12h17; antes 500): perto assim o terreno já carregou e o mod mede o chão
 
     def ancora_viagem(self, x, y, max_m=3000):
         """(distância, ponto com altura) mais perto de (x, y): ponto do mapa ou barraca, a até max_m metros."""

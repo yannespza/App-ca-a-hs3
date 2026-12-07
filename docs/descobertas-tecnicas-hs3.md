@@ -377,11 +377,11 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   AnimalToRetrieve, bIsHoldingObjectInMouth, OwningPlayer, CompanionState… O esconderijo pequeno (não torre) NÃO liga
   InHuntingStructure: para saber se você está numa estrutura, olhar também HuntingStructureActor a até 4 m.
 
-- Teleporte no ar (07/12 12h08): viagem longa com o chão do destino ainda não carregado → alturaChao nil → o mod usava a
-  altura do app (barraca a 20 m, num morro) e o caçador ficava no ar. Agora main.lua assentarDepois: depois de todo
-  teleporte, a cada 0,4 s por 12 s, com o caçador no destino e MovementMode 3 (caindo) a mais de 4 m do terreno,
-  CharacterMovement:StopMovementImmediately() + K2_SetActorLocation(chão + 1,2 m, teleport=true). Obstáculo baixo
-  (< 3 m) entre ele e o terreno = não mexe. A conferir no jogo.
+- Teleporte no ar (07/12 12h08–12h17): o chão medido de LONGE (antes da viagem) vem da colisão grosseira do terreno
+  ainda não carregado e sai metros errado; o mod trocava a altura certa do app (ponto do mapa/barraca) por essa medida.
+  Parar a queda depois não funciona (usuário). Agora: com altura do app e destino a mais de 300 m, vale a do app; o mod
+  só mede com você a até 300 m. Sem altura conhecida, o app vai em etapas de 300 m (PASSO_ETAPA). Ir até a barraca:
+  10 m a oeste do ponto guardado (a barraca 3D fica no próprio ponto).
 - Barraca 3D (07/12 12h10): o apagar (K2_DestroyActor) esperava o calmo de 90 s depois de cada teleporte; agora vale
   10 s depois de entrar na reserva. Criar continua só depois do calmo (criar com a reserva carregando fecha o jogo).
 

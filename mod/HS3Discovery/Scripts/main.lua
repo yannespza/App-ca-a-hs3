@@ -1408,50 +1408,21 @@ local function armarTrazerEstrutura()
     return true
 end
 
--- 07/12 12h08 (usuário: "me teleportei pra um local de espreita perto de uma barraca e fiquei no ar de novo"): viagem
--- longa, o chão do destino ainda não tinha carregado e o mod usou a altura guardada (barraca a 20 m, num morro). Agora,
--- depois de todo teleporte, um vigia de 0,4 s (até 12 s): com você já no destino e CAINDO (MovementMode 3), mede o chão
--- do terreno embaixo; se você está a mais de 4 m dele (ou embaixo dele, 12h16: "sem chão"), para a queda e põe você
--- 1,2 m acima do chão. O chão medido de longe, antes da viagem, vem da colisão grosseira do terreno ainda não carregado. Obstáculo baixo
--- entre você e o terreno (pedra, barraca, telhado a menos de 3 m) = não mexe (cairia dentro dele).
-local assentarH = nil
-local function pararAssentar()
-    local h = assentarH
-    assentarH = nil
-    if not h then return end
-    if type(h) == "table" then h.parado = true
-    elseif CancelDelayedAction then pcall(CancelDelayedAction, h) end
-end
-local function assentarDepois(x, y)
-    pararAssentar()
-    local ate, feitos = os.time() + 12, 0
-    assentarH = loopJogo(400, function()
-        if not assentarH then return end
-        if os.time() > ate or feitos >= 3 then pararAssentar(); return end
-        local pawn = FindFirstOf("HS3PlayerController").Pawn
-        if not valid(pawn) then return end
-        local p = pawn:K2_GetActorLocation()
-        if (p.X - x) ^ 2 + (p.Y - y) ^ 2 > 3000 * 3000 then return end      -- a viagem ainda não chegou
-        local mm = pawn.CharacterMovement.MovementMode
-        if mm ~= 3 then return end                                          -- não está caindo
-        local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
-        local zc, acima = chaoTerreno(KSL, pawn, p.X, p.Y)
-        if not zc then return end
-        local abaixo = p.Z < zc - 50                                         -- 12h16: caiu por baixo do chão ("sem chão")
-        if not abaixo and p.Z - zc < 400 then return end
-        if not abaixo and acima and acima < p.Z and acima - zc <= 300 then return end   -- pedra/barraca baixa: deixa
-        pcall(function() pawn.CharacterMovement:StopMovementImmediately() end)
-        pawn:K2_SetActorLocation({ X = p.X, Y = p.Y, Z = zc + 120 }, false, {}, true)
-        feitos = feitos + 1
-        log(string.format("teleporte: estava %s (%.0f m), posto no chão", abaixo and "embaixo do chão" or "no ar", math.abs(p.Z - zc) / 100))
-    end)
-end
-
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
-    -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura). Com altura dada pelo app e o
-    -- terreno ainda não carregado ali, usa a do app.
-    local zc, xc, yc = alturaChao(x, y)
+    -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura).
+    -- 07/12 12h17 (usuário: "toda hora tô teleportando no céu ou sem chão… tem que medir antes de chegar"; parar a
+    -- queda depois não funciona): medido de LONGE, o chão vem da colisão grosseira do terreno ainda não carregado e sai
+    -- metros errado. Com altura dada pelo app (ponto do mapa, barraca: medida com você lá) e o destino a mais de 300 m,
+    -- vale a altura do app. O mod só mede quando você está a até 300 m (terreno carregado) ou quando o app não sabe a
+    -- altura (aí o app vai em etapas de até 300 m).
+    local longe = true
+    pcall(function()
+        local p = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation()
+        longe = (p.X - x) ^ 2 + (p.Y - y) ^ 2 > 30000 * 30000
+    end)
+    local zc, xc, yc
+    if not (z and longe) then zc, xc, yc = alturaChao(x, y) end
     if zc then
         x, y, z = xc, yc, zc
     elseif not z then
@@ -1459,8 +1430,7 @@ local function teleportar(x, y, z)
     end
     local nav = FindFirstOf("NavigationPlayerStateComponent")
     nav:Server_SafeFastTravel({ { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = z + 60 }, Scale3D = { X = 1, Y = 1, Z = 1 } } })
-    log(string.format("teleporte para %.0f, %.0f%s", x, y, zc and "" or " (altura do app: chão ainda não carregado)"))
-    pcall(assentarDepois, x, y)
+    log(string.format("teleporte para %.0f, %.0f%s", x, y, zc and " (chão medido de perto)" or " (altura guardada do app)"))
 end
 
 -- dados do jogo para a enciclopédia (fauna, cães, armas, roupas, itens + imagens): roda uma vez por versão

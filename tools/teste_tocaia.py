@@ -1335,7 +1335,7 @@ def t_viagem_com_altura(c, mod, painel, **_):
     r = c.reserva()
     c.dados.setdefault("barracas", {})[r] = [{"id": "b1", "x": -100000.0, "y": 50000.0, "z": -31234.0, "nome": "Barraca 1"}]
     assert c.acao_barraca({"acao": "ir", "id": "b1"}).get("ok") is not False
-    assert enviados and enviados[-1] == "teleport -100000 50000 -31234", enviados
+    assert enviados and enviados[-1] == "teleport -101000 50000 -31234", enviados   # 07/12: 10 m ao lado da barraca
     enviados.clear()
     c.ir_ate({"x": -100000.0 + 1500, "y": 50000.0, "z": 0})       # ponto sem altura perto da barraca
     assert enviados and len(enviados[-1].split()) == 4 and enviados[-1].endswith("-31234"), enviados
@@ -1343,7 +1343,7 @@ def t_viagem_com_altura(c, mod, painel, **_):
     c.dados["barracas"][r] = []
 
 
-@regra("Teleporte sem altura conhecida (chegada da espreita, longe): vai em etapas, do ponto do mapa mais perto em saltos de até 500 m")
+@regra("Teleporte sem altura conhecida (chegada da espreita, longe): vai em etapas, do ponto do mapa mais perto em saltos de até 300 m")
 def t_viagem_em_etapas(c, mod, painel, **_):
     cenario(c, mod)
     enviados = []
