@@ -368,7 +368,7 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   (BP_WhitetailDeer_AdultMale_a_C, sexo 0, EcoSimCreatureId 91017). O teste da manhã passou porque o aviso falso recebia o bicho.
 
 - Data do jogo (07/12 10h55): EnvironmentManagerComponent.Year/Month/Day ficam parados (1º/11/2023) mesmo quando o dia
-  vira; só CurrentSolarTime anda. A previsão (CurrentWeatherForecast) também não é renovada depois que a hora dá a volta
+  vira; só CurrentSolarTime anda. Ao reabrir o jogo (11h23) a data veio 2/11: só é atualizada ao carregar. A previsão (CurrentWeatherForecast) também não é renovada depois que a hora dá a volta
   (dormindo): ficou presa na noite do "1º nov". O app não mostra a data e ignora "próximo clima" a mais de 6 h.
 
 - Cão no "trazer" (07/12 11h12, dev\sonda_cao_traz.lua): CompanionState 5 = Retrieve; o bicho na boca aparece em

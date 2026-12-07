@@ -1132,9 +1132,6 @@ body.apk .so-apk { display: inline-flex !important; }
 .rep-hist div { padding: 2px 0 2px 6px; }
 .rep-hist div.feito { color: var(--nevoa); }
 .rep-hist small { display: block; margin-top: 4px; }
-/* 07/12: zona com bando dentro agora: anel verde bem visível, pulsando */
-.anel-ocupada { width: 70px; height: 70px; border-radius: 50%; border: 6px solid #3dff5c; box-sizing: border-box;
-  background: rgba(61,255,92,0.16); box-shadow: 0 0 14px 4px rgba(61,255,92,0.75), inset 0 0 10px rgba(61,255,92,0.6);
-  animation: anelPulsa 1.6s ease-in-out infinite; pointer-events: none; }
-@keyframes anelPulsa { 0%, 100% { transform: scale(0.92); opacity: 1; } 50% { transform: scale(1.06); opacity: 0.75; } }
-@media (prefers-reduced-motion: reduce) { .anel-ocupada { animation: none; } }
+/* 07/12: zona com bicho dentro agora: selo verde pequeno em cima da zona, com quantos são */
+.selo-ocupada { width: 20px; height: 20px; border-radius: 50%; background: #2fd14c; color: #0b2410; border: 2px solid #eafff0;
+  box-shadow: 0 0 6px 2px rgba(47,209,76,0.8); font: 700 11px/16px Oswald, sans-serif; text-align: center; box-sizing: border-box; }

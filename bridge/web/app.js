@@ -67,12 +67,14 @@ async function carregarZonas() {
       .addTo(grupoZonas);
   }
 }
-// 07/12 10h44 (usuário: "sempre que tiver algum bando nas zonas, deixe um círculo verde BEM EVIDENTE, assim sabemos
-// quais zonas estão ativas"): anel verde grande por baixo das zonas com bicho dentro agora (camada própria, leve)
+// 07/12 10h44 (usuário: "sempre que tiver algum bando nas zonas, deixe um círculo verde BEM EVIDENTE"); 11h27: o anel ficou
+// grande demais -> selo verde pequeno em cima da zona, com quantos bichos, e botão próprio "Zonas com bicho" na barra do mapa
 const grupoOcupadas = L.layerGroup().addTo(mapa);
 let ocupadasAssin = "";
+try { if (localStorage.getItem("hs3_ocupadas") === "0") setTimeout(() => { $("f-ocupadas").checked = false; }, 0); } catch {}
 async function carregarOcupadas() {
-  if (!mapa.hasLayer(grupoZonas)) { if (ocupadasAssin) { grupoOcupadas.clearLayers(); ocupadasAssin = ""; } return; }
+  const ligado = $("f-ocupadas") ? $("f-ocupadas").checked : true;
+  if (!ligado || !mapa.hasLayer(grupoZonas)) { if (ocupadasAssin) { grupoOcupadas.clearLayers(); ocupadasAssin = ""; } return; }
   let r;
   try { r = await (await fetch("/api/zonas_ocupadas")).json(); } catch { return; }
   const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
@@ -82,8 +84,8 @@ async function carregarOcupadas() {
   ocupadasAssin = assin;
   grupoOcupadas.clearLayers();
   for (const z of lista) {
-    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="anel-ocupada"></div>`, iconSize: [70, 70], iconAnchor: [35, 35] }),
-      interactive: false, keyboard: false, zIndexOffset: -200 })
+    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="selo-ocupada">${z.n}</div>`, iconSize: [20, 20], iconAnchor: [10, 34] }),
+      zIndexOffset: 800, keyboard: false })
       .bindTooltip(`${esc(z.especie_nome || "")}: ${z.n} na zona agora`).addTo(grupoOcupadas);
   }
 }
@@ -642,6 +644,7 @@ mapa.on("dragstart", () => marcarSeguindo(false));
 
 $("f-pois").onchange = (e) => e.target.checked ? grupoPois.addTo(mapa) : mapa.removeLayer(grupoPois);
 $("f-zonas").onchange = (e) => { e.target.checked ? grupoZonas.addTo(mapa) : mapa.removeLayer(grupoZonas); carregarOcupadas(); };
+$("f-ocupadas").onchange = (e) => { try { localStorage.setItem("hs3_ocupadas", e.target.checked ? "1" : "0"); } catch {} ocupadasAssin = "x"; carregarOcupadas(); };
 $("f-manejo").onchange = (e) => {
   $("mj-filtro").style.display = e.target.checked ? "" : "none";
   if (e.target.checked) { grupoManejo.addTo(mapa); manejoTexto = ""; carregarManejoMapa(); }
