@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (61 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (62 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -143,6 +143,7 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
 - Ponto final: estrutura de caça SEMPRE primeiro (contra o vento até 70°, a 35–150% da distância de tiro, o cheiro não
   chega à zona, longe de zona de outro bando); entre bandos com o mesmo número de bichos, os que têm estrutura vêm
   antes. Sem estrutura: no chão, à distância de tiro (grande 150 m, média 100 m, pequena 40 m, ave 30 m).
+- 07/12 (usuário: "Não tá funcionando teleporte pra essa espreita"): a chegada fica no mato, sem altura conhecida, e longe o mod cancelava ("sem altura do chão no destino"). Teleporte sem altura vai em etapas (companion.viajar): primeiro ao ponto do mapa ou barraca mais perto do destino (10 m antes, com a altura dele) e de lá em saltos de até 500 m sem altura (o terreno já carregou e o mod mede o chão); se um salto não acontece em 15 s, tenta com metade do salto (até 4 vezes) e desiste com aviso. Regra testada.
 - Teleporte direto ao ponto de chegada, refeito com o vento de AGORA (virou: muda de lado). A opção de viagem rápida
   continua: ponto do mapa (acampamento, torre, agente, barraca) a ≥ 300 m da zona, sem levar o cheiro até ela, e o
   app diz os minutos a pé até a chegada.

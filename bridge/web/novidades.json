@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07c",
+  "titulo": "Teleporte da espreita consertado",
+  "itens": [
+   "O ponto de chegada da espreita fica no meio do mato e, longe, o jogo não sabia a altura do chão: cancelava a viagem. Agora o app vai em etapas: primeiro ao ponto do mapa mais perto, depois em saltos curtos até a chegada (leva alguns segundos).",
+   "Cartão da espreita em uso sem textos de tocaia: 'Sair: agora (o bando já está na zona)', sem 'o bando só vem mais tarde' e com 'Teleportar para o ponto de chegada'.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-07b",
   "titulo": "Espreita de predador só na zona de descanso",
   "itens": [

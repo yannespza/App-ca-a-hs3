@@ -283,6 +283,10 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - 02/12 tarde/noite: tocaia (regras em docs/regras-tocaia-hs3.md), missões de tocaia e urgentes do Earl, campanha do Earl e confiança, relevo/visão medidos no jogo, arma na mão, fotos dos cães pelo rosto, testes automáticos no CI.
 - 05/12: aba Troféus (bridge/trofeus_vistos.py, web/trofeus.js, /api/trofeus_vistos): só avistamentos de possíveis troféus (lendário, genética × pontos máx. ≥ ouro, top 3 machos do censo ou potencial ≥ 75%; cervos/carneiros/antílopes/bisões só machos; some quem foi abatido ou sumiu do censo), camada "Troféus vistos" no mapa e Viajar ao ponto de viagem mais perto da zona da espécie (até 400 m do avistamento). Ficha do mapa passou a mostrar a classe de idade.
 
+## Teleporte sem altura (07/12)
+
+- O mod mede o chão no destino com LineTrace; com o destino a ~3 km o terreno não carregou, o traço falha e o mod cancela ("viagem cancelada: sem altura do chão no destino"). Perto (≤500 m) funciona. Solução no app: viagem em etapas (ponto do mapa com altura + saltos de 500 m).
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

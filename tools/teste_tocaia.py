@@ -1343,6 +1343,48 @@ def t_viagem_com_altura(c, mod, painel, **_):
     c.dados["barracas"][r] = []
 
 
+@regra("Teleporte sem altura conhecida (chegada da espreita, longe): vai em etapas, do ponto do mapa mais perto em saltos de até 500 m")
+def t_viagem_em_etapas(c, mod, painel, **_):
+    cenario(c, mod)
+    enviados = []
+    ec, po = c.enviar_comando, c.pois
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    dest = {"x": P["x"] + 300000, "y": P["y"]}                       # 3 km de você, no meio do mato
+    c.pois = lambda: [{"x": dest["x"] - 120000, "y": dest["y"], "z": -22222.0, "nome": "Torre"}]   # torre a 1,2 km
+    c.estado["pos"] = dict(P)
+    ok, etapas = c.viajar(dest["x"], dest["y"])
+    assert ok and etapas, "não foi em etapas"
+    assert enviados[-1] == f"teleport {dest['x'] - 120000 + 1000:.0f} {dest['y']:.0f} -22222", enviados  # 10 m antes da torre, com a altura dela
+    t0 = time.time()
+    for k in range(12):
+        alvo = c._ponte["alvo"] if c._ponte else None
+        if not alvo:
+            break
+        c.estado["pos"] = {"x": alvo[0], "y": alvo[1], "z": -22222.0}   # chegou à etapa
+        c._etapa_viagem(t0 + k * 10)
+        c._etapa_viagem(t0 + k * 10 + 4)
+    pulos = [l for l in enviados[1:]]
+    assert pulos and all(len(l.split()) == 3 for l in pulos), f"etapas sem o mod medir o chão: {pulos}"
+    pts = [(dest["x"] - 119000, dest["y"])] + [tuple(float(v) for v in l.split()[1:]) for l in pulos]
+    assert all(math.hypot(b[0] - a[0], b[1] - a[1]) <= 50001 for a, b in zip(pts, pts[1:])), f"salto maior que 500 m: {pts}"
+    assert pulos[-1] == f"teleport {dest['x']:.0f} {dest['y']:.0f}", f"não terminou no destino: {pulos}"
+    c.estado["pos"] = {"x": dest["x"], "y": dest["y"], "z": 0}
+    c._etapa_viagem(t0 + 200)
+    assert c._ponte is None, "não encerrou ao chegar"
+    # o mod não mediu (salto longo demais): tenta salto menor, no máximo 4 vezes, e desiste com aviso
+    enviados.clear()
+    c.estado["pos"] = dict(P)
+    c.pois = lambda: []
+    c.viajar(dest["x"], dest["y"])
+    c._etapa_viagem(t0)                                               # parte de onde você está
+    for k in range(6):
+        c._etapa_viagem(t0 + 20 * (k + 1))
+    assert c._ponte is None and c.aviso_teleporte and "viagem rápida" in c.aviso_teleporte, c.aviso_teleporte
+    assert len(enviados) <= 6, enviados
+    c.enviar_comando, c.pois = ec, po
+    c.aviso_teleporte, c._aviso_tele_ate = None, 0
+
+
 # ------------------------------------------------------------------ 06/12: Espreita
 ESP_COELHO = "Animals.Types.Rabbit.CottonTail.Colorado"
 
