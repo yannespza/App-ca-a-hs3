@@ -164,13 +164,20 @@ local function readState()
     s.vento, s.ruido, s.percepcao = ventoCache.vento, ventoCache.ruido, ventoCache.percepcao
     -- 07/12 (usuário: card do clima): clima de agora, previsão (início e fim em minutos desde o ano 1, como o
     -- DateTime do jogo) e a data do jogo. Lista de structs: a cada 30 s e só com as listas livres.
-    if os.time() - (climaCache.t or 0) >= 30 and listasLivres() then
+    -- 07/12 12h39 (queda no MENU, ACCESS_VIOLATION lendo 0x18): no menu o clima atual é um objeto vazio e GetFName() em
+    -- objeto vazio lê o nome no endereço 0x18 e derruba o jogo (pcall não segura). Só na reserva e só com objeto válido.
+    local naReserva = s.mapa and not s.mapa:find("Hub") and not s.mapa:find("Menu")
+    if not naReserva then climaCache.v = nil end
+    if naReserva and os.time() - (climaCache.t or 0) >= 30 and listasLivres() then
         climaCache.t = os.time()
         pcall(function()
             local env = FindFirstOf("EnvironmentManagerComponent")
             if not (env and env:IsValid()) then return end
             local c = { data = { env.Year, env.Month, env.Day }, relogio = env.InGameClockSpeed, prev = {} }
-            pcall(function() c.atual = env.CurrentWeatherCondition:GetFName():ToString() end)
+            local w = env.CurrentWeatherCondition
+            if w and type(w) == "userdata" and w:IsValid() then
+                pcall(function() c.atual = w:GetFName():ToString() end)
+            end
             pcall(function() c.transicao = env.bIsTransitioning end)
             env.CurrentWeatherForecast.Entries:ForEach(function(_, e)
                 local x = e:get()
@@ -1194,7 +1201,7 @@ local function chaoTerreno(KSL, pawn, x, y)
         pcall(function()
             local comp = hit.Component
             pcall(function() if comp.get then comp = comp:get() end end)       -- ponteiro fraco: :get()
-            nome = comp:GetFullName()
+            if comp and type(comp) == "userdata" and comp:IsValid() then nome = comp:GetFullName() end   -- vazio: 0x18
         end)
         if nome:find("Landscape", 1, true) then return hit.Location.Z, acima end
         acima = hit.Location.Z

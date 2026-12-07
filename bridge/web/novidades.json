@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07t",
+  "titulo": "Jogo não fecha mais parado no menu",
+  "itens": [
+   "O card do clima lia o clima do jogo também no menu, onde ele não existe, e isso fechava o jogo. Agora o clima só é lido dentro da reserva.",
+   "Mesma proteção na medida do chão do teleporte.",
+   "Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07s",
   "titulo": "Barraca não flutua mais depois de voltar à reserva",
   "itens": [

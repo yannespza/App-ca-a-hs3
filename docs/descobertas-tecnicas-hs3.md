@@ -246,6 +246,11 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Copiar ou aumentar TArray de structs do jogo pelo Lua (arr[n+1] = arr[1] é cópia rasa): corrompeu memória (mapa grande, 30/11). Nunca fazer.
 - Reler NavigationContentComponent.NavigationActorDataMap/ChildsMap logo após uma descoberta (ACCESS_VIOLATION 0xffffffffffffffff em lua_rawget, 30/11, ao ver uma uapiti). Agora as posições são lidas uma vez por reserva e guardadas.
 - LoopAsync mexendo no Lua em paralelo com os ganchos do jogo (ACCESS_VIOLATION 0x0 em Lua::get_string, 01/12, marcando vários coelhos de uma vez). O LoopAsync roda numa linha separada que usa o mesmo Lua. Regra: todo laço usa LoopInGameThreadWithDelay (helper loopJogo / _G.HS3_LOOP no main.lua); as teclas (RegisterKeyBind) só ligam uma flag, e o laço do jogo grava o evento.
+- 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
+  vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
+  (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),
+  que no menu é vazio. Regra: antes de GetFName/GetFullName/GetClass, conferir o objeto com :IsValid(); o clima só
+  é lido dentro da reserva.
 - 07/12 06:38 (v0.1.315): ACCESS_VIOLATION 0x34 dentro de TArray:ForEach chamado de dentro de outro TArray:ForEach
   (pilha: laço do jogo → 3 pcall → ForEach → ForEach). 90 s depois de um teleporte (fim do calmo) o mod fez tudo no
   mesmo segundo: 12 ícones no mapa do jogo (barracas + paradas da rota), 6 barracas 3D (1 por segundo) e as leituras de
