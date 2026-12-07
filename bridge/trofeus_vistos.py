@@ -133,7 +133,7 @@ def _acompanhar(c, painel, a, k, sim_bichos, sim_mortos):
         else:
             out["motivo"] = motivo
     except Exception as e:
-        print("tocaia do troféu:", e)
+        print("espreita do troféu:", e)
     return out
 
 

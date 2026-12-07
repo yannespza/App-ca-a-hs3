@@ -1522,6 +1522,94 @@ def sugestao_regras(kit, grupo, pede=None):
     return escolha
 
 
+def _melhor_arma_todas(kit, tag, dist, filtro=lambda a: True):
+    """07/12: como _melhor_arma, mas olhando também o que você não tem (para a aba Comprar): (força, arma, munição)."""
+    melhor = None
+    for a in kit["armas"]:
+        if not filtro(a):
+            continue
+        for m in a["municoes"]:
+            if not m.get("calibre"):
+                continue
+            f = _forca(m["calibre"], tag, dist)
+            if f is None:
+                continue
+            chave = (f, not a["tem"], not m["tem"])
+            if melhor is None or chave < melhor[0]:
+                melhor = (chave, a, m)
+    return (melhor[0][0], melhor[1], melhor[2]) if melhor else None
+
+
+def _papeis_armas(classe, tag):
+    """(papel, distância de tiro típica, filtro, espaço) de cada arma que a espécie pede (igual a sugestao_regras)."""
+    if classe == "predador":
+        return [("espingarda", 30, lambda a: a["tipo"] == "Espingarda", 1), ("rifle", 150, lambda a: a["tipo"] != "Espingarda", 2)]
+    import balistica
+    ave = "Bird." in tag
+    dist = 30 if ave else 150 if classe == "grande" else (50 if balistica.porte(tag) == "pequeno" else 100)
+    return [("arma", dist, lambda a: True, 2 if classe == "grande" else 1)]
+
+
+def sugestoes_mochila(kit, grupo, pede=None):
+    """07/12 (usuário): "Mochila automática: ao clicar, aparecem as sugestões com botões para confirmar ou descartar e o
+    seletor de espaço (1 e 2 armas, 3 a 8 os outros itens). Sempre a arma e o calibre mais potentes para a espécie.
+    Nunca trocar telêmetro por binóculo e vice-versa. Só trocas que afetem a espécie." Abas: as suas (sugestao_regras,
+    só o que muda alguma coisa) e as de comprar (arma/munição mais forte que a sua melhor; chamador e chamariz que você
+    não tem)."""
+    tag = kit["tag"]
+    esc = sugestao_regras(kit, grupo, pede)
+    por_id = {a["id"]: a for a in kit["armas"]}
+    minhas = []
+    for w in esc["armas"]:
+        a = por_id.get(w["arma"])
+        if not a:
+            continue
+        linhas, _ = plano_kit(kit, {"armas": [w], "objetos": []})
+        if not linhas:
+            continue                                     # já está assim na mochila
+        mun = next((m for m in a["municoes"] if m["id"] == w.get("municao")), None) or {}
+        minhas.append({"chave": "a:" + a["id"], "tipo": "arma", "arma": a["id"], "nome": a["nome"], "tipo_arma": a["tipo"],
+                       "imagem": a.get("imagem"), "municao": w.get("municao"), "municao_nome": mun.get("nome"),
+                       "calibre": nome_calibre(mun["calibre"]) if mun.get("calibre") else None, "espaco": int(w["espaco"]),
+                       "slot_atual": a.get("slot"), "acessorios": w.get("acessorios") or {}})
+    for o in esc["objetos"]:
+        obj = next((x for x in kit["objetos"] if x["item"] == o["item"]), None)
+        if obj:
+            minhas.append({"chave": "o:" + obj["item"], "tipo": "objeto", "item": obj["item"], "nome": obj["nome"],
+                           "papel": obj["papel"], "imagem": obj.get("imagem"), "espaco": int(o["espaco"])})
+    comprar = []
+    for papel, dist, filtro, espaco in _papeis_armas(esc["classe"], tag):
+        geral = _melhor_arma_todas(kit, tag, dist, filtro)
+        if not geral:
+            continue
+        f, a, m = geral
+        sua = _melhor_arma(kit, tag, dist, filtro)
+        f_sua = _forca(sua[1]["calibre"], tag, dist) if sua else None
+        if a["tem"] and m["tem"]:
+            continue                                     # a melhor que existe já é sua
+        if f_sua is not None and f >= f_sua:
+            continue                                     # comprar não deixa mais forte
+        comprar.append({"chave": "c:" + a["id"] + ":" + m["id"], "tipo": "arma", "arma": a["id"], "nome": a["nome"],
+                        "tipo_arma": a["tipo"], "imagem": a.get("imagem"), "municao": m["id"], "municao_nome": m["nome"],
+                        "calibre": nome_calibre(m["calibre"]), "espaco": espaco, "comprar_arma": not a["tem"],
+                        "comprar_municao": not m["tem"], "preco": a.get("preco") if not a["tem"] else 0,
+                        "moeda": a.get("moeda"), "dlc": a.get("dlc")})
+    for papel in ("chamador", "chamariz"):
+        if any(o["papel"] == papel and o["tem"] for o in kit["objetos"]):
+            continue
+        loja = [o for o in kit["objetos"] if o["papel"] == papel and not o["tem"] and not o.get("dlc")]
+        if loja:
+            o = loja[0]
+            ja = next((x["espaco"] for x in minhas if x["tipo"] == "objeto"), None)
+            livres = [s["n"] for s in kit["slots"] if s["tipo"] == "Inventory.Objects" and not s["item"] and s["n"] != ja]
+            comprar.append({"chave": "c:" + o["id"], "tipo": "objeto", "id": o["id"], "item": o["item"], "nome": o["nome"],
+                            "papel": papel, "imagem": o.get("imagem"), "espaco": livres[0] if livres else None,
+                            "comprar_item": True, "preco": o.get("preco")})
+    return {"tag": tag, "nome": kit.get("nome"), "classe": esc["classe"], "minhas": minhas, "comprar": comprar,
+            "espacos_arma": [{"n": s["n"], "nome": s.get("nome"), "item": s.get("item")} for s in kit["slots"] if s["tipo"] == "Inventory.Weapon"],
+            "espacos_obj": [{"n": s["n"], "nome": s.get("nome"), "item": s.get("item")} for s in kit["slots"] if s["tipo"] == "Inventory.Objects"]}
+
+
 def sugestao_kit(kit, espaco_arma=None):
     """'Montar para esta espécie': melhor arma sua, munição, acessórios como estão, e chamadores/chamarizes/iscas nos espaços livres
     (ou no lugar de itens que não servem para a espécie). Binóculo e telêmetro não saem."""

@@ -70,7 +70,7 @@ class CardsJogo:
                 zm = self._emb_z_mapa = ((nivel, e.get("criada")), round((pos.get("z") or 0) / 1000) * 1000)
             z = zm[1]
             esp, zona = e["espera"], e["zona"]
-            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Tocaia: espere aqui", "alvo"))
+            linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Espreita: espere aqui", "alvo"))
             linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
             rota = [p for p in e.get("rota") or [] if isinstance(p, dict) and "x" in p]
             d = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
@@ -108,7 +108,7 @@ class CardsJogo:
                         if d(q, esp) > 50:
                             falta_m = int(round((total - marcas[mi]) / 110.0)) * 110
                             linhas.append((f"emb_r{falta_m}", round(q["x"] / 500) * 500, round(q["y"] / 500) * 500,
-                                           round(z / 1000) * 1000, "Rota da tocaia", "rota"))
+                                           round(z / 1000) * 1000, "Rota da espreita", "rota"))
                         mi += 1
                     acum += L
         # 04/12: paradas do modo rota (andar automático), numeradas (ícones emb_parada1..9.png)

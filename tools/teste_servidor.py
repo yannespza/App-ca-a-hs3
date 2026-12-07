@@ -322,6 +322,40 @@ try:
     confere(lin_[:1] == ["mochila tirar HS3InventoryItemDefinition:r338"] or any(l.startswith("mochila por") for l in lin_),
             "mochila: monta a troca de espaço (%s)" % lin_)
 
+    # --- 07/12 (usuário): Mochila automática = sugestões (as suas e as de comprar) com espaço; nunca mexe em binóculo
+    # nem telêmetro; a de comprar só aparece quando deixa mais forte
+    def _arma2(id_, tipo, slot, muns, tem=True, atual=None):
+        return {"id": id_, "item": "HS3InventoryItemDefinition:" + id_, "nome": id_, "tipo": tipo, "tem": tem, "slot": slot,
+                "municao_atual": atual, "preco": 900, "moeda": "créditos",
+                "municoes": [{"id": m, "nome": m, "tem": t, "atual": m == atual, "calibre": c} for m, c, t in muns]}
+    sl2 = [{"n": 1, "tipo": "Inventory.Weapon", "idx": 0, "item": "HS3InventoryItemDefinition:esp", "nome": "esp"},
+           {"n": 2, "tipo": "Inventory.Weapon", "idx": 1, "item": "HS3InventoryItemDefinition:r308", "nome": "r308"},
+           {"n": 3, "tipo": "Inventory.Objects", "idx": 0, "item": "Binocular_8x", "nome": "Binóculo"},
+           {"n": 4, "tipo": "Inventory.Objects", "idx": 1, "item": "RangeFinder_1", "nome": "Telêmetro"},
+           {"n": 5, "tipo": "Inventory.Objects", "idx": 2, "item": "Caller_Deer", "nome": "Chamador de cervo"},
+           {"n": 6, "tipo": "Inventory.Objects", "idx": 3, "item": None, "nome": None}]
+    kit2 = {"tag": "Animals.Types.Elk", "nome": "Uapiti", "slots": sl2,
+            "armas": [_arma2("esp", "Espingarda", 1, [("slug", "Inventory.Ammo.Shell.12G.Slug", True)], atual="slug"),
+                      _arma2("r308", "Rifle", 2, [("m308", "Inventory.Ammo.Bullet.308.Win", True)], atual="m308"),
+                      _arma2("r338", "Rifle", None, [("m338", "Inventory.Ammo.Bullet.338.WM", False)], tem=False)],
+            "objetos": [{"id": "c_elk", "item": "Caller_Elk", "papel": "chamador", "tem": True, "slot": None, "nome": "Chamador de uapiti"},
+                        {"id": "d_elk", "item": "Decoy_Elk", "papel": "chamariz", "tem": False, "slot": None, "nome": "Chamariz de uapiti", "preco": 300}]}
+    sg = _ex.sugestoes_mochila(kit2, "cervo")
+    confere(not any(x["tipo"] == "arma" for x in sg["minhas"]), "mochila automática: a sua melhor arma já está no espaço: nada a sugerir (%s)" % sg["minhas"])
+    obj_ = [x for x in sg["minhas"] if x["tipo"] == "objeto"]
+    confere(obj_ and obj_[0]["item"] == "Caller_Elk" and obj_[0]["espaco"] == 5,
+            "mochila automática: chamador da espécie no lugar do de outra, nunca no binóculo/telêmetro (%s)" % obj_)
+    comp_ = {x["chave"]: x for x in sg["comprar"]}
+    confere("c:r338:m338" in comp_ and comp_["c:r338:m338"]["espaco"] == 2 and comp_["c:r338:m338"]["comprar_arma"],
+            "mochila automática: aba Comprar sugere a arma mais forte que a sua (.338) no espaço 2 (%s)" % list(comp_))
+    confere("c:d_elk" in comp_ and comp_["c:d_elk"]["espaco"] == 6, "mochila automática: chamariz da loja num espaço livre (%s)" % comp_.get("c:d_elk"))
+    confere(len(sg["espacos_arma"]) == 2 and len(sg["espacos_obj"]) == 4, "mochila automática: espaços 1-2 armas e 3-8 itens")
+    kit2["armas"][2]["tem"] = True
+    kit2["armas"][2]["municoes"][0]["tem"] = True
+    sg = _ex.sugestoes_mochila(kit2, "cervo")
+    confere(any(x["tipo"] == "arma" and x["arma"] == "r338" and x["espaco"] == 2 for x in sg["minhas"]) and not any(x["tipo"] == "arma" for x in sg["comprar"]),
+            "mochila automática: com a .338 sua, ela vai para as suas e sai da aba Comprar")
+
     # --- 05/12: ficha do animal que é alvo de uma tocaia ativa
     try:
         APP_ = companion.APP

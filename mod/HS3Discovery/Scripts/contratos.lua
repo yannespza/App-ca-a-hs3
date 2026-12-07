@@ -23,6 +23,16 @@ local function gerente()
     end
 end
 
+-- 07/12: leitura barata (só o tamanho da lista e o contrato rastreado; nada de lista dentro de lista). O mod compara
+-- a cada 5 s e só faz a leitura completa (M.ler) quando ela muda, ao entrar na reserva ou depois de um abate.
+function M.assinatura()
+    local cm = gerente()
+    if not cm then return nil end
+    local n = cm.ActiveContracts:GetArrayNum()
+    local trk = cm.CurrentTrackingContract
+    return tostring(n) .. "|" .. (valido(trk) and trk:GetFullName() or "-")
+end
+
 function M.ler(ctx)
     local pc = FindFirstOf("HS3PlayerController")
     if not valido(pc) then return end

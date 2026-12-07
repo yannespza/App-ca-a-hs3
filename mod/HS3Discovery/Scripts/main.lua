@@ -84,6 +84,14 @@ end
 local function valid(o) return o ~= nil and o:IsValid() end
 local zonasFeitas = nil
 local calmoAte = os.time() + 60   -- os.time(): até quando evitar leituras extras (jogo abrindo, mapa carregando, viagem)
+-- 07/12 (queda 0x34 às 06:38, 7 s depois do fim do calmo de um teleporte, com 12 ícones e 6 barracas 3D postos no
+-- mesmo instante): leituras de lista dentro de lista (descobertas do save, reputação, pontos, contratos, horários,
+-- troféus, calibres) só 30 s depois do fim do calmo e 15 s depois que o mod mexeu no mapa do jogo (barracas.lua e
+-- barraca3d.lua anotam _G.HS3_MAPA_MEXEU). Ícones e barracas vêm primeiro; as leituras pesadas, depois.
+local function listasLivres()
+    local agora = os.time()
+    return agora > calmoAte + 30 and agora - (_G.HS3_MAPA_MEXEU or 0) >= 15
+end
 
 local seq = 0
 local function emit(kind, data)
@@ -161,7 +169,7 @@ local function readState()
             end)
         end)
     end
-    local lerLentos = os.time() - lentos.quando >= 10 and os.time() > calmoAte   -- listas dentro de listas: nunca durante carregamento
+    local lerLentos = os.time() - lentos.quando >= 10 and listasLivres()   -- listas dentro de listas: nunca durante carregamento
     if lerLentos and valid(store) then
         local pontos = {}
         pcall(function()
@@ -656,6 +664,7 @@ pcall(function()
         _G.HS3_TELA_ABATE = true          -- card.lua segura os cards enquanto a tela de abate estiver aberta
         local ok, t = pcall(readKill, info:get())
         if ok then emit("abate", t) else log("erro abate: " .. tostring(t)) end
+        _G.HS3_CONTRATOS_LER = os.time() + 6      -- contratos do jogo: confere uns segundos depois do abate
     end)
     log("Hook de abate ativo")
 end)
@@ -1340,13 +1349,26 @@ local function passoMochila()
     end)
 end
 local contratosMod = nil    -- Scripts\\contratos.lua, carregado uma vez (antes era recompilado a cada 10 s)
+-- 07/12 (usuário): contratos do jogo lidos ao entrar na reserva, logo depois de cada abate e quando um contrato novo
+-- aparece (ou some, ou troca o rastreado). A cada 5 s só a assinatura barata (tamanho da lista + rastreado); a leitura
+-- completa (contrato -> objetivos) só quando ela muda. Antes: leitura completa a cada 10 s.
+local contratosAssin = nil
 local function lerContratosJogo()
     if contratosMod == nil then
         local chunk, e = loadfile(DIR .. "Scripts\\contratos.lua")
         contratosMod = chunk and chunk() or false
         if not chunk then log("contratos.lua: " .. tostring(e)) end
     end
-    if contratosMod then pcall(contratosMod.ler, ctxScripts()) end
+    if not contratosMod then return end
+    local okA, assin = pcall(contratosMod.assinatura)
+    if not okA or not assin then return end
+    local depoisAbate = _G.HS3_CONTRATOS_LER and os.time() >= _G.HS3_CONTRATOS_LER
+    if assin == contratosAssin and not depoisAbate then return end
+    if not listasLivres() then return end
+    if pcall(contratosMod.ler, ctxScripts()) then
+        contratosAssin = assin
+        if depoisAbate then _G.HS3_CONTRATOS_LER = nil end
+    end
 end
 
 local ultimoNivel = nil
@@ -1380,6 +1402,7 @@ local function periodic()
     if curto ~= nivelBruto then
         nivelBruto = curto
         nivelDesde = os.time()
+        contratosAssin = nil                  -- reserva nova: contratos lidos de novo depois do carregamento
         cacheObj = {}                         -- mapa novo: objetos novos
         if os.time() + 60 > calmoAte then calmoAte = os.time() + 60 end
         caoCache.ultimo = nil
@@ -1445,24 +1468,24 @@ local function periodic()
     end
     pcall(passoMochila)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
-    if not calmo and ticks % 10 == 3 and #filaMochila == 0 then lerContratosJogo() end
+    if not calmo and ticks % 5 == 3 and #filaMochila == 0 then lerContratosJogo() end
     if not calmo and ticks % 15 == 0 then pcall(writeEquipamento) end
     if not calmo and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
     -- pontos descobertos a cada 5 min (o app marca na hora as estruturas por onde você passa)
     -- v0.1.34 tinha um gancho na descoberta: fechou o jogo ao descobrir uma estrutura. Não usar.
-    if curto and ticks % 120 == 0 and os.time() > calmoAte then pcall(exportPois) end
+    if curto and ticks % 120 == 0 and listasLivres() then pcall(exportPois) end
     -- zona descoberta agora: a lista de descobertas cresce; exporta em seguida (antes só a cada 5 min)
-    if curto and ticks % 5 == 2 and os.time() > calmoAte then
+    if curto and ticks % 5 == 2 and listasLivres() then
         pcall(function()
             local n = contarDescobertas()
             if n and descobertasAntes and n ~= descobertasAntes then exportarEm = os.time() + 5 end
             descobertasAntes = n
         end)
     end
-    if exportarEm and os.time() >= exportarEm then exportarEm = nil; pcall(exportPois) end
+    if exportarEm and os.time() >= exportarEm and listasLivres() then exportarEm = nil; pcall(exportPois) end
     -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
     -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
-    if curto and ticks % 30 == 17 and os.time() > calmoAte then
+    if curto and ticks % 30 == 17 and listasLivres() then
         pcall(function()
             local Hr = modulo("horarios.lua")
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
@@ -1470,7 +1493,7 @@ local function periodic()
     end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
-    if curto and os.time() > calmoAte and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
+    if curto and listasLivres() and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
         zonasFeitas = curto
         pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
     end
@@ -1485,7 +1508,7 @@ local function periodic()
         pcall(listarComandosCao)
     end
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
-    if nivelBruto and ticks % 45 == 20 and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
+    if nivelBruto and ticks % 45 == 20 and listasLivres() and valid(FindFirstOf("HS3PlayerController")) then
         pcall(function()
             local T = modulo("trofeus.lua")
             if not T then return end
@@ -1638,7 +1661,8 @@ local function lerComandos()
                     -- descobrir <hash> <hash> ...: zonas de bandos aprendidos pelo app viram descobertas no mapa do jogo
                     local hs = {}
                     for h in line:sub(10):gmatch("%-?%d+") do hs[#hs + 1] = tonumber(h) end
-                    local n = descobrirZonas(hs)
+                    -- 07/12: com listas ocupadas (logo depois de carregar ou de mexer no mapa) não faz nada; o app repete
+                    local n = listasLivres() and descobrirZonas(hs) or 0
                     log("descobrir: " .. n .. " de " .. #hs .. " zonas")
                     emit("zonas_descobertas", { n = n, pedidas = #hs })
                 elseif cmd == "autoandar" then

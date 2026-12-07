@@ -19,6 +19,26 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
 - Celular em segundo plano: saiu (03/12). O app Android voltou a ser como antes de 02/12 20h42 (sem AvisosService nem /api/avisos).
 - Ajustes › "Resumo falado ao chegar no círculo da tocaia" liga/desliga o item 3.
 
+## Mudanças de 07/12 (usuário, valem acima das regras antigas abaixo)
+
+- **Nome:** tudo que o caçador lê ou ouve diz "espreita", nunca "tocaia" (app, celular, voz, mapa do jogo, LEIA-ME).
+  Os nomes internos do código (tocaia_earl, emboscada_ativa, /api/tocaia_*) ficaram como estavam.
+- **Fim da espreita no abate (espreita.abate_encerra):** só termina quando o caçador abate o animal da missão: a
+  espécie e, se a missão pede, o sexo, a idade, o potencial ou o animal exato (espreita.requisitos). Bicho de outra
+  espécie, ou da mesma sem o que a missão pede, não encerra e o relatório de fim não sai. Sem missão pedindo nada além
+  da espécie, vale qualquer um dela. Teste: "Espreita: só termina no abate do animal da missão".
+- **Teleporte da espreita (companion.viajar_espreita):** deixa o caçador a ~300 m do PONTO DA ESPREITA (onde ele
+  espera). 12 pontos em volta (fora da água, a 200 m ou mais da zona) + estruturas a 200–400 m do ponto. A viagem vai
+  em etapas até ~500 m do ponto; aí o mod mede a visada de cada candidato até a zona e dele até ele mesmo (essa só
+  confere se há chão), espera até 15 s e escolhe, nesta ordem: **chão medido** (nunca no céu), **estrutura perto**
+  (≤ 60 m), **visão limpa até a zona**. O vento NÃO entra na escolha; ao chegar, a voz diz se ele está contra o vento
+  (o cheiro não vai para a zona) ou a favor (vai). Teste: "Teleporte da espreita: ~300 m do ponto...".
+- **Mochila:** não monta nem volta sozinha. "Montar mochila" (missão, espreita, Mochila, Diário) abre a Mochila
+  automática: sugestões (as suas e as de comprar) com Confirmar, Descartar e o espaço (1–2 armas, 3–8 itens). Arma e
+  calibre mais fortes; nunca troca binóculo por telêmetro nem o contrário; só o que afeta a espécie
+  (extras.sugestoes_mochila, companion.aplicar_sugestao).
+- **Rota com várias paradas:** saiu do app (sem patrulha não fazia sentido). Fica a rota até o pino.
+
 ## Tocaia aceita: teleporte, mochila e espera (06/12, pedidos do usuário)
 
 - Ao aceitar uma tocaia, antes de fechar, a janela "Tocaia aceita" mostra a missão (alvo, se ele já está indo e quando chega) com "Teleportar para o ponto" e "Montar mochila". As missões ativas de tocaia têm os botões Teleportar e Mochila.

@@ -385,9 +385,7 @@ function perguntarPino(ll, rotulo, destino) {
   pinoPendente = { ll, rotulo };
   destinoIr = destino || null;
   const html = `<div class="pp-caixa" style="text-align:center"><b>${esc(rotulo || "Novo pino")}</b><br>
-    ${rotaInfo.modo_rota ? `<button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="addParada(event)">➕ Parada ${rotaInfo.paradas.length + 1} aqui</button>`
-      : `<button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
-         ${temPino() ? `<br><button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="addParada(event, true)" title="Liga o modo rota: o pino atual vira a parada 1 e este ponto a parada 2">➕ Somar como parada 2 (rota)</button>` : ""}`}
+    <button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
     ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
     <br><button class="btn-papel" style="margin-top:6px" onclick="marcarPassagem(event)" title="Ponte ou vau que o mapa pinta como água: as rotas do app passam a usar este lugar para atravessar o rio">🌉 Ponte ou passagem aqui</button>
     ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
@@ -408,22 +406,16 @@ async function confirmarPino(ev) {
   await post("/api/pino", { x: w.x, y: w.y, rotulo });
   atualizar();
 }
-mapa.on("click", (e) => perguntarPino(e.latlng, rotaInfo.modo_rota ? "Nova parada da rota" : "Meu pino"));
+mapa.on("click", (e) => perguntarPino(e.latlng, "Meu pino"));
 
-// ---- 04/12: modo rota (várias paradas) e andar automático (F6 no jogo)
-let rotaInfo = { modo_rota: false, paradas: [] }, paradasTexto = "";
-const grupoParadas = L.layerGroup().addTo(mapa);
+// ---- andar automático (F6 no jogo). 07/12 (usuário): sem patrulha, a rota com várias paradas saiu; fica só o pino.
+let rotaInfo = { modo_rota: false, paradas: [] };
 async function rotaAcao(acao, extra) {
   const r = await post("/api/rota_auto", Object.assign({ acao }, extra || {})).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
   mapa.closePopup();
   if (!r.ok) await perguntar(r.erro || "Não deu.", "Ok");
   atualizar();
   return r;
-}
-async function alternarModoRota() {
-  const ligar = !rotaInfo.modo_rota;
-  const r = await rotaAcao("modo", { ligar });
-  if (r.ok && ligar) moAviso("Modo rota ligado: cada pino que você marcar no jogo e cada clique \"Parada\" aqui no mapa entram na rota. F6 no jogo anda sozinho.", "ok");
 }
 function temPino() { const d = ultimoEstado || {}; return !!((d.estado?.pino_jogo && d.estado.pino_jogo.x) || d.pino_app); }
 async function marcarPassagem(ev) {
@@ -433,13 +425,6 @@ async function marcarPassagem(ev) {
   const r = await rotaAcao("passagem", { x: w.x, y: w.y });
   if (r.ok) moAviso("Passagem marcada: as rotas passam a atravessar o rio por aqui. (O app também aprende sozinho por onde você atravessa.)", "ok");
 }
-async function addParada(ev, ligar) {
-  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  if (!pinoPendente) return;
-  const w = fromLL(pinoPendente.ll); pinoPendente = null;
-  const r = await rotaAcao("add", { x: w.x, y: w.y, ligar: !!ligar });
-  if (r.ok && ligar) moAviso("Modo rota ligado: o pino virou a parada 1. Agora cada clique no mapa (e cada pino que marcar no jogo) soma uma parada. F6 no jogo anda sozinho.", "ok");
-}
 async function andarSozinho() {
   if (rotaInfo.andando || rotaInfo.pedido) return rotaAcao("parar");
   const r = await rotaAcao("andar");
@@ -448,28 +433,10 @@ async function andarSozinho() {
 function desenharParadas(d) {
   rotaInfo = d.rota_auto || { modo_rota: false, paradas: [] };
   const emReserva = d.em_reserva && d.reserva;
-  const n = rotaInfo.paradas.length;
-  $("btn-rota").style.display = emReserva ? "" : "none";
-  $("btn-rota").classList.toggle("ativo", !!rotaInfo.modo_rota);
-  $("rota-n").textContent = rotaInfo.modo_rota ? `${n}/${rotaInfo.max_paradas || 9}` : "";
-  $("btn-rota-limpar").style.display = emReserva && rotaInfo.modo_rota && n ? "" : "none";
-  const temDestino = (rotaInfo.modo_rota && n) || d.estado?.pino_jogo || d.pino_app;
+  const temDestino = d.estado?.pino_jogo || d.pino_app;
   $("btn-andar").style.display = emReserva && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
   $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
-  const lista = rotaInfo.modo_rota ? rotaInfo.paradas : [];
-  const t = JSON.stringify(lista.map((p) => [p.id, p.n, Math.round(p.x), Math.round(p.y)]));
-  if (t === paradasTexto) return;
-  paradasTexto = t;
-  grupoParadas.clearLayers();
-  for (const p of lista) {
-    L.marker(toLL(p), { icon: L.divIcon({ className: "", html: `<div class="mk-parada">${p.n}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }), zIndexOffset: 950 })
-      .bindTooltip(`Parada ${p.n}` + (p.origem === "jogo" ? " (pino do jogo)" : ""))
-      .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>Parada ${p.n}</b><br>
-        ${p.n > 1 ? `<button class="btn-papel" style="margin-top:6px" onclick="rotaAcao('subir',{id:'${esc(p.id)}'})" title="Passa por esta parada antes da anterior">⬆ Antes da ${p.n - 1}</button><br>` : ""}
-        <button class="btn-papel" style="margin-top:6px" onclick="rotaAcao('tirar',{id:'${esc(p.id)}'})">Tirar parada</button></div>`)
-      .addTo(grupoParadas);
-  }
 }
 
 // ---- barracas (Loja do Earl): até 15 por reserva, pagas com o dinheiro do jogo, viram ponto de viagem
@@ -730,7 +697,7 @@ function atualizarMarcadores(d) {
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
     if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
-    marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (!d.rota_auto?.modo_rota && tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
+    marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
   // 04/12: andando sozinho o GPS mostra a rota que ele está fazendo
   const ra = d.rota_auto || {};
@@ -779,7 +746,7 @@ function alvoTocaia(m) {
   if (!a) return "";
   const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "pelagem rara" : ""].filter(Boolean);
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
-  return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da tocaia é sugestão: atire de onde for melhor</div>`;
+  return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da espreita é sugestão: atire de onde for melhor</div>`;
 }
 // 03/12: a oferta de tocaia acompanha o bicho (o app confere a cada 15 s): distância e tempos de agora
 function indoTocaia(m) {
@@ -811,7 +778,7 @@ function renderOfertas(d) {
       ${indoTocaia(m)}
       ${licencaTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
-        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver tocaia</button>` : ""}
+        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver espreita</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
@@ -838,7 +805,7 @@ function renderAtivas(d) {
         ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">📍 Pino</button>` : ""}
         ${m.tocaia ? `<button class="btn-papel" onclick="montarMochilaMissao('${esc(m.tocaia.especie)}','${esc((m.alvo && m.alvo.especie_nome) || "o alvo").replace(/'/g, "")}','${m.id}')">🎒 Mochila</button>
           <button class="btn-papel verde" onclick="teleporteTocaia('${m.id}')">Teleportar</button>` : ""}
-        <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da tocaia não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
+        <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da espreita não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
     </div>`);
   const fim = d.finalizadas.slice(0, 3).map(m => `<div class="ativa concl"><div class="at-titulo"><span>${esc(m.titulo)}</span>
       <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div></div>`);
@@ -886,10 +853,10 @@ function tocaiaAceita(t) {
   const a = t.alvo || {};
   const quem = [t.especie_nome, a.sexo, a.idade, a.potencial != null ? `potencial ${a.potencial}%` : ""].filter(Boolean).join(" · ");
   const ind = t.indo && t.indo.chega_min ? `<p class="of-meta toc-indo">🐾 Ele está indo para a zona de ${esc(t.indo.zona || "")} e chega em ~${t.indo.chega_min} min.</p>` : "";
-  moModal(`<header class="mo-jan-topo"><div><h3>Tocaia aceita</h3><small>${esc(t.titulo || "")}${t.creditos ? ` · paga $${fmt(t.creditos)}` : ""}</small></div>
+  moModal(`<header class="mo-jan-topo"><div><h3>Espreita aceita</h3><small>${esc(t.titulo || "")}${t.creditos ? ` · paga $${fmt(t.creditos)}` : ""}</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
     <div class="mo-jan-corpo"><p class="of-meta toc-alvo">🎯 Alvo: ${esc(quem)}</p>${ind}
-      <p class="mo-dica">O teleporte deixa você no ponto da tocaia, do lado em que o vento não leva o seu cheiro até a zona.</p>
+      <p class="mo-dica">O teleporte deixa você no ponto da espreita, do lado em que o vento não leva o seu cheiro até a zona.</p>
       <div id="toc-aceita-res"></div></div>
     <footer class="mo-jan-rodape"><button class="sec" onclick="moFecharModal()">Fechar</button>
       <button class="sec" onclick="montarMochilaMissao('${esc(t.especie)}', '${esc(t.especie_nome || "").replace(/'/g, "")}', '${esc(t.id)}')">Montar mochila</button>
@@ -899,7 +866,7 @@ async function teleporteTocaia(id) {
   let r;
   try { r = await post("/api/tocaia_teleporte", { missao: id }); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
   if (!r.ok) return moAviso(r.erro || "Não deu para teleportar.", "erro");
-  moAviso(r.virou ? "Teleportando: o vento virou, você chega do outro lado da zona, com o vento a favor." : "Teleportando para o ponto da tocaia…", "ok");
+  moAviso(r.virou ? "Teleportando: o vento virou, você chega do outro lado da zona, com o vento a favor." : "Teleportando para o ponto da espreita…", "ok");
   if (typeof marcarSeguindo === "function") marcarSeguindo(true);
   const box = $("toc-aceita-res");
   if (box) box.innerHTML = r.esperar_ate != null
@@ -933,9 +900,94 @@ let mochilaAberta = null;
 function trocarRifleOpcoes() {
   const o = { mira: !!($("rf-mira") || {}).checked, ponta: ($("rf-ponta") || {}).value || "", bipe: !!($("rf-bipe") || {}).checked };
   try { localStorage.setItem("hs3_rifle_opcoes", JSON.stringify(o)); } catch { }
-  if (mochilaAberta) montarMochilaMissao(mochilaAberta.tag, mochilaAberta.nome, mochilaAberta.missao, true);
+  if (sugAberta) abrirSugestoes(sugAberta.alvos, sugAberta.missao, true);
+  else if (mochilaAberta) montarMochilaMissao(mochilaAberta.tag, mochilaAberta.nome, mochilaAberta.missao, true);
+}
+// ---- 07/12 (usuário): Mochila automática = sugestões. Cada uma com Confirmar (vai para o jogo na hora), Descartar e
+// o espaço (1 e 2 armas, 3 a 8 os outros itens). Abas: as suas e as de comprar. Arma e calibre mais fortes; nunca
+// troca binóculo por telêmetro; só o que afeta a espécie. Nada é montado sozinho.
+let sugAberta = null;
+async function abrirSugestoes(alvos, missao, refazer) {
+  alvos = (alvos || []).filter(a => a && a.tag);
+  if (!alvos.length) return moAviso("Escolha uma espécie ou um contrato primeiro.", "erro");
+  const ant = refazer && sugAberta ? sugAberta : null;
+  sugAberta = { alvos, missao: missao || null, aba: ant ? ant.aba : "minhas", dados: {}, feitos: ant ? ant.feitos : {},
+                espacos: ant ? ant.espacos : {}, erro: null };
+  const rifle = rifleOpcoes();
+  for (const a of alvos) {
+    let r;
+    try { r = await post("/api/mochila", { acao: "sugestoes", tag: a.tag, rifle }); } catch { r = { ok: false, erro: "O app não respondeu." }; }
+    if (!r.ok) { sugAberta.erro = r.erro || "Não deu certo."; continue; }
+    r.nome = a.nome || r.nome;
+    sugAberta.dados[a.tag] = r;
+  }
+  if (!Object.keys(sugAberta.dados).length) { const e = sugAberta.erro; sugAberta = null; return moAviso(e || "Não deu certo.", "erro"); }
+  desenharSugestoes(!refazer || !$("sug-corpo"));
+}
+function sugChave(tag, s) { return tag + "|" + s.chave; }
+function sugLinha(tag, d, s, comprar) {
+  const k = sugChave(tag, s), feito = sugAberta.feitos[k];
+  if (feito === "descartada") return "";
+  const arma = s.tipo === "arma";
+  const lista = arma ? d.espacos_arma : d.espacos_obj;
+  const esp = sugAberta.espacos[k] || s.espaco || (lista[0] || {}).n;
+  const ops = lista.map(e => `<option value="${e.n}" ${e.n === esp ? "selected" : ""}>Espaço ${e.n}${e.nome ? " · sai " + esc(e.nome) : " · livre"}</option>`).join("");
+  const titulo = arma ? `${esc(s.tipo_arma || "Arma")} · <b>${esc(s.nome)}</b>` : `${esc({ chamador: "Chamador", chamariz: "Chamariz" }[s.papel] || "Item")} · <b>${esc(s.nome)}</b>`;
+  const sub = arma ? `munição ${esc(s.municao_nome || "?")}${s.calibre ? ` (${esc(s.calibre)})` : ""}${s.slot_atual && s.slot_atual !== esp ? ` · hoje no espaço ${s.slot_atual}` : ""}` : "";
+  const preco = comprar ? (s.comprar_arma || s.comprar_item ? ` · $${fmt(s.preco || 0)}` : "") + (s.comprar_municao ? " + munição" : "") : "";
+  return `<li class="sug-item ${feito ? "feito" : ""}">${moFoto(s)}<div class="sug-info"><span>${titulo}${preco}</span><small>${sub}</small></div>
+    <select class="sug-esp" ${feito ? "disabled" : ""} onchange="sugAberta.espacos['${esc(k)}']=+this.value">${ops}</select>
+    ${feito ? `<span class="mo-selo sim">enviado</span>`
+      : `<button class="btn-papel verde" onclick="sugConfirmar('${esc(tag)}','${esc(s.chave)}',${comprar ? "true" : "false"})">✓ ${comprar ? "Comprar e pôr" : "Confirmar"}</button>
+         <button class="btn-papel" onclick="sugAberta.feitos['${esc(k)}']='descartada';desenharSugestoes()">✕ Descartar</button>`}</li>`;
+}
+function desenharSugestoes(abrir) {
+  const S = sugAberta;
+  if (!S) return;
+  const aba = S.aba;
+  let nMinhas = 0, nComprar = 0, corpo = "";
+  for (const a of S.alvos) {
+    const d = S.dados[a.tag];
+    if (!d) continue;
+    const vivo = (l) => l.filter(s => S.feitos[sugChave(a.tag, s)] !== "descartada");
+    nMinhas += vivo(d.minhas).length; nComprar += vivo(d.comprar).length;
+    const lista = aba === "comprar" ? d.comprar : d.minhas;
+    const linhas = lista.map(s => sugLinha(a.tag, d, s, aba === "comprar")).join("");
+    corpo += `<section class="sug-esp-sec">${S.alvos.length > 1 ? `<h4>${esc(d.nome || a.nome)}</h4>` : ""}
+      ${linhas ? `<ul class="sug-lista">${linhas}</ul>` : `<p class="mo-dica">${aba === "comprar" ? "Nada na loja deixa a sua mochila mais forte para esta espécie."
+        : "Nada para trocar: a sua mochila já tem a arma e o calibre mais fortes que você tem para esta espécie."}</p>`}</section>`;
+  }
+  const abas = `<div class="loja-secoes sug-abas"><button class="${aba === "minhas" ? "ativo" : ""}" onclick="sugAberta.aba='minhas';desenharSugestoes()">As suas (${nMinhas})</button>
+    <button class="${aba === "comprar" ? "ativo" : ""}" onclick="sugAberta.aba='comprar';desenharSugestoes()">Comprar (${nComprar})</button></div>`;
+  const html = `<div id="sug-corpo">${abas}${aba === "minhas" ? rifleOpcoesHtml(rifleOpcoes()) : ""}${corpo}
+    <p class="mo-dica">Arma e calibre mais fortes para a espécie, e o chamador e o chamariz dela. Binóculo e telêmetro não saem.
+    Cada troca vai para o jogo quando você confirma; nada é montado sozinho.</p></div>`;
+  if (!abrir && $("sug-corpo")) { $("sug-corpo").outerHTML = html; return; }
+  const nomes = S.alvos.map(a => (S.dados[a.tag] || {}).nome || a.nome).filter(Boolean).join(", ");
+  moModal(`<header class="mo-jan-topo"><div><h3>Mochila automática</h3><small>Sugestões para ${esc(nomes)}</small></div>
+      <button class="mo-x" onclick="sugAberta = null; moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo">${html}</div>
+    <footer class="mo-jan-rodape"><button class="sec" onclick="sugAberta = null; moFecharModal()">Fechar</button></footer>`);
+}
+async function sugConfirmar(tag, chave, comprar) {
+  const S = sugAberta;
+  const d = S && S.dados[tag];
+  const s = d && [...d.minhas, ...d.comprar].find(x => x.chave === chave);
+  if (!s) return;
+  const k = sugChave(tag, s);
+  const espaco = S.espacos[k] || s.espaco;
+  if (!espaco) return moAviso("Escolha o espaço.", "erro");
+  if (comprar && !await perguntar(`Comprar ${s.nome}${s.comprar_municao ? " e a munição" : ""} na loja do jogo${s.preco ? ` ($${fmt(s.preco)}${s.comprar_municao ? " + munição" : ""})` : ""} e pôr no espaço ${espaco}?`, "Comprar e pôr")) return;
+  let r;
+  try { r = await post("/api/mochila", { acao: "sugestao", tag, s: Object.assign({}, s, { espaco }) }); } catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  if (sugAberta === S) { S.feitos[k] = "ok"; desenharSugestoes(); }
+  moAviso(r.nada ? "Nada para mudar: já está assim no jogo." : `Enviado para o jogo${r.trocas > 1 ? ` (${r.trocas} trocas)` : ""}…`, "ok");
+  const seg = r.segundos || 3;
+  if (typeof abaAtual !== "undefined" && abaAtual === "armario") setTimeout(() => renderArmario(true), (seg + 2) * 1000);
 }
 async function montarMochilaMissao(tag, nome, missao, refazer) {
+  if (!refazer) return abrirSugestoes([{ tag, nome }], missao);
   const rifle = rifleOpcoes();
   const espacosEscolhidos = refazer && mochilaAberta ? mochilaAberta.espacos : null;    // escolha do espaço feita aqui
   mochilaAberta = { tag, nome, missao, espacos: espacosEscolhidos };
@@ -1049,7 +1101,7 @@ async function clicarAtualizar() {
 async function abandonar(id) {
   const m = (ultimoEstado?.ativas || []).find(x => x.id === id) || {};
   if (m.tocaia_earl) {           // 03/12: tocaia depende do bicho; desistir não tem multa
-    if (await perguntar(`Desistir de "${m.titulo || "esta tocaia"}"?\n\nSem multa e sem perder reputação.`, "Desistir da tocaia")) acao("abandonar", id);
+    if (await perguntar(`Desistir de "${m.titulo || "esta espreita"}"?\n\nSem multa e sem perder reputação.`, "Desistir da espreita")) acao("abandonar", id);
     return;
   }
   const perda = Math.max(3, Math.floor((m.reputacao || 0) / 2)), multa = Math.max(20, Math.round((m.creditos || 0) * 0.1));
@@ -1774,7 +1826,9 @@ function moTrocaEspaco(armas, i, n) {
 }
 function moMontarAuto() {
   const d = mochilaDados;
-  if (d && d.alvo_unico) return montarMochilaMissao(d.alvo_unico.tag, d.alvo_unico.nome, null);
+  // 07/12: sugestões por espécie (uma seção para cada alvo); só grupos (sem espécie): o plano de antes
+  if (d && d.alvos_tags && d.alvos_tags.length) return abrirSugestoes(d.alvos_tags, null);
+  if (d && d.alvo_unico) return abrirSugestoes([d.alvo_unico], null);
   moConfirmarMontar();
 }
 let moMontArmas = null;
@@ -1971,7 +2025,7 @@ async function renderEnciclopedia() {
 }
 
 // 06/12: Diário › Agenda (quando cada bicho come e dorme, do jogo) e Diário › Tocaias (relatório de cada tocaia)
-const DIARIO_EXTRAS = [{ id: "agenda", nome: "Agenda" }, { id: "tocaias", nome: "Tocaias" }];
+const DIARIO_EXTRAS = [{ id: "agenda", nome: "Agenda" }, { id: "tocaias", nome: "Espreitas" }];
 let agendaReserva = null;
 function botoesCatDiario(atual) {
   return `${ajuda("diario")}${diario.categorias.map(c => `<button data-cat="${c.id}" class="${c.id === atual ? "ativo" : ""}">${esc(c.nome)} <small>${c.itens.length}</small></button>`).join("")}`
@@ -1990,7 +2044,7 @@ function desenharDiarioExtra() {
     <aside class="diario-menu"><div class="dm-cats">${botoesCatDiario(extra.id)}</div>
       <div class="dm-lista"><p class="item-sub" style="padding:10px 12px">${extra.id === "agenda"
         ? "Quando cada bicho come e dorme, com os horários que o jogo usa. Espécies com a mesma rotina ficam juntas."
-        : "O resumo de cada tocaia: quanto você esperou, se o bicho chegou na hora prevista, por qual lado veio e se abateu."}</p></div></aside>
+        : "O resumo de cada espreita: quanto você esperou, se o bicho chegou na hora prevista, por qual lado veio e se abateu."}</p></div></aside>
     <article class="diario-pagina"><button class="dp-voltar" onclick="diarioAberto=false;desenharDiario()">← Diário</button>
       <div id="diario-extra"><p class="item-sub">Carregando…</p></div></article>
   </div>`;
@@ -2028,7 +2082,7 @@ async function carregarAgenda() {
       ${g.agora_txt ? `<p class="ag-agora">${esc(g.agora_txt)}</p>` : ""}
       <div class="ag-esp">${g.especies.map(e => `<span class="chip cinza">${esc(e.nome)}</span>`).join("")}</div>
     </section>`).join("")}
-    <p class="item-sub">Os horários vêm do próprio jogo. O bicho vai para a zona de comer ou de dormir perto do começo de cada faixa; a tocaia usa esses mesmos horários.</p>`;
+    <p class="item-sub">Os horários vêm do próprio jogo. O bicho vai para a zona de comer ou de dormir perto do começo de cada faixa; a espreita usa esses mesmos horários.</p>`;
   caixa.querySelectorAll(".ag-reservas button").forEach(b => b.onclick = () => { agendaReserva = b.dataset.res; carregarAgenda(); });
 }
 
@@ -2062,19 +2116,19 @@ async function carregarRelatoriosTocaia() {
   const caixa = $("diario-extra");
   if (!caixa || diarioCat !== "tocaias") return;
   if (!d.total) {
-    caixa.innerHTML = `<h2>Relatório das tocaias</h2><p class="item-sub">Ainda não há relatórios. Cada tocaia (da janela da Tocaia ou missão do Earl) gera um quando acaba: no abate, ao parar, ao abandonar a missão ou quando o prazo acaba.</p>`;
+    caixa.innerHTML = `<h2>Relatório das espreitas</h2><p class="item-sub">Ainda não há relatórios. Cada espreita (da janela da Espreita ou missão do Earl) gera um quando acaba: no abate, ao parar, ao abandonar a missão ou quando o prazo acaba.</p>`;
     return;
   }
   const pct = (a, b) => b ? Math.round(100 * a / b) + "%" : "–";
-  caixa.innerHTML = `<h2>Relatório das tocaias</h2>
-    <p class="mh-melhor">${d.total} tocaia${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
+  caixa.innerHTML = `<h2>Relatório das espreitas</h2>
+    <p class="mh-melhor">${d.total} espreita${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
     <section class="dp-sec"><h4>Acerto por espécie</h4>
-      <table class="rt-tab"><thead><tr><th>Espécie</th><th>Tocaias</th><th>Abates</th><th>Bicho veio</th><th>Na hora prevista</th><th>Espera média</th></tr></thead>
+      <table class="rt-tab"><thead><tr><th>Espécie</th><th>Espreitas</th><th>Abates</th><th>Bicho veio</th><th>Na hora prevista</th><th>Espera média</th></tr></thead>
       <tbody>${d.especies.map(s => `<tr><td>${esc(s.nome)}</td><td>${s.total}</td><td><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
         <td>${pct(s.chegou, s.total)}</td><td>${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
         <td>${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table>
-      <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da tocaia.</p></section>
-    <section class="dp-sec"><h4>Últimas tocaias</h4>
+      <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da espreita.</p></section>
+    <section class="dp-sec"><h4>Últimas espreitas</h4>
       ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">
         <div class="rt-topo"><b>${esc(r.especie_nome || "?")}</b> <span class="chip ${r.abatido ? "" : "cinza"}">${r.abatido ? "abatido" : "sem abate"}</span>
           ${r.alvo ? `<span class="chip latao">missão</span>` : ""}<small>${esc(r.reserva || "")} · dia ${r.dia ?? "?"}${r.inicio ? ` · começou ${esc(r.inicio)}` : ""} · ${esc(FIM_TOCAIA_TXT[r.fim] || r.fim || "")}</small></div>
@@ -2123,10 +2177,76 @@ function desenharDiario() {
   const busca = p.querySelector(".dm-busca");
   busca.oninput = () => { diarioBusca = busca.value; const pos = busca.selectionStart; desenharDiario(); const n = $("painel-enciclopedia").querySelector(".dm-busca"); n.focus(); n.setSelectionRange(pos, pos); };
   const sel = p.querySelector(".dm-item.sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
-  if (cat.id === "animais" && it) { carregarMelhorHora(it.tag); carregarAgendaAnimal(it.tag); }
+  if (cat.id === "animais" && it) { carregarMelhorHora(it.tag); carregarAgendaAnimal(it.tag); carregarCalibresDiario(it.tag); }
 }
 
 // 12 (02/12): melhor hora e a zona com mais chance de achar a espécie
+// ---- 07/12 (usuário): calibres sugeridos da espécie, separados por tipo de arma. Clicar abre as armas daquele calibre
+// (abas: as suas e as da loja) e a escolha do espaço, 1 ou 2.
+let dpKit = null, dpCal = null;
+async function carregarCalibresDiario(tag) {
+  const caixa = $("dp-calibres");
+  if (!caixa) return;
+  let k;
+  try { k = await (await fetch("/api/kit?tag=" + encodeURIComponent(tag))).json(); } catch { return; }
+  if (!$("dp-calibres") || $("dp-calibres").dataset.tag !== tag || !k || !k.pronto) return;
+  dpKit = k;
+  const nomeCal = Object.fromEntries((k.balistica || []).map(b => [b.id, b.nome]));
+  const ordem = (k.balistica || []).map(b => b.id);
+  const porTipo = {};
+  for (const a of k.armas || []) for (const c of a.cargas || []) {
+    const t = (porTipo[a.tipo] ||= {});
+    (t[c] ||= { suas: 0, total: 0 }).total++;
+    if (a.tem) t[c].suas++;
+  }
+  const tipos = Object.keys(porTipo).sort();
+  if (!tipos.length) { caixa.innerHTML = ""; return; }
+  caixa.innerHTML = `<section class="dp-sec"><h4>Calibres para ${esc(k.nome || "esta espécie")} <small>clique para escolher a arma e o espaço</small></h4>
+    ${tipos.map(t => `<div class="dp-cal-tipo"><span>${esc(t)}</span>${Object.keys(porTipo[t]).sort((x, y) => ordem.indexOf(x) - ordem.indexOf(y)).map(c =>
+      `<button class="kit-cal ${porTipo[t][c].suas ? "" : "sem"}" onclick="dpCalibreArmas('${esc(t)}','${esc(c)}')">${esc(nomeCal[c] || c.split(".").slice(-2).join(" "))}
+        <small>${porTipo[t][c].suas ? porTipo[t][c].suas + " sua" + (porTipo[t][c].suas > 1 ? "s" : "") : "só na loja"}</small></button>`).join("")}</div>`).join("")}
+    ${(k.proibidos || []).length ? `<p class="mo-dica">Proibido para esta espécie: ${esc(k.proibidos.join(", "))}</p>` : ""}</section>`;
+}
+function dpCalibreArmas(tipo, carga, aba) {
+  const k = dpKit;
+  if (!k) return;
+  const lista = (k.armas || []).filter(a => a.tipo === tipo && (a.cargas || []).includes(carga));
+  const suas = lista.filter(a => a.tem), loja = lista.filter(a => !a.tem);
+  aba = aba || (suas.length ? "minhas" : "comprar");
+  dpCal = dpCal && dpCal.carga === carga && dpCal.tipo === tipo ? Object.assign(dpCal, { aba }) : { tipo, carga, aba, espaco: {} };
+  const espacos = (k.slots || []).filter(s => s.tipo === "Inventory.Weapon");
+  const nomeCal = ((k.balistica || []).find(b => b.id === carga) || {}).nome || carga;
+  const linha = (a) => {
+    const casa = (m) => m.calibre === carga ? 2 : (m.calibre && (m.calibre.startsWith(carga) || carga.startsWith(m.calibre))) ? 1 : 0;
+    const mun = (a.municoes || []).filter(casa).sort((x, y) => (casa(y) - casa(x)) || ((y.tem ? 1 : 0) - (x.tem ? 1 : 0)))[0];
+    const esp = dpCal.espaco[a.id] || a.slot || (tipo === "Espingarda" ? 1 : 2);
+    const bts = espacos.map(s => `<button class="${esp === s.n ? "sel" : ""}" onclick="dpCal.espaco['${esc(a.id)}']=${s.n};dpCalibreArmas('${esc(tipo)}','${esc(carga)}','${aba}')">Espaço ${s.n}${s.item && s.item !== a.item ? `<small>sai ${esc(s.nome || "")}</small>` : ""}</button>`).join("");
+    const pode = k.em_reserva && k.lida && mun;
+    return `<div class="dp-cal-arma">${moFoto(a)}<div><b>${esc(a.nome)}</b><small>${mun ? `munição ${esc(mun.nome)}${mun.tem ? "" : " (da loja)"}` : "sem munição deste calibre"}${a.slot ? ` · hoje no espaço ${a.slot}` : ""}</small></div>
+      <span class="mo-esp-bts dp-esp">${bts}</span>
+      ${pode ? `<button class="btn-papel verde" onclick="dpCalPor('${esc(a.id)}','${esc(mun.id)}',${esp},${a.tem ? "false" : "true"},'${esc(a.nome).replace(/'/g, "")}',${a.preco || 0})">${a.tem ? "Pôr no espaço " + esp : "Comprar e pôr · $" + fmt(a.preco || 0)}</button>`
+        : `<span class="mo-dica">${!k.em_reserva ? "entre numa reserva" : !k.lida ? "lendo a mochila…" : ""}</span>`}</div>`;
+  };
+  const corpo = (aba === "minhas" ? suas : loja).map(linha).join("")
+    || `<p class="mo-dica">${aba === "minhas" ? "Você não tem arma deste tipo para este calibre." : "Nenhuma na loja."}</p>`;
+  const html = `<div id="dp-cal-corpo"><div class="loja-secoes sug-abas">
+      <button class="${aba === "minhas" ? "ativo" : ""}" onclick="dpCalibreArmas('${esc(tipo)}','${esc(carga)}','minhas')">As suas (${suas.length})</button>
+      <button class="${aba === "comprar" ? "ativo" : ""}" onclick="dpCalibreArmas('${esc(tipo)}','${esc(carga)}','comprar')">Comprar (${loja.length})</button></div>${corpo}</div>`;
+  if ($("dp-cal-corpo")) { $("dp-cal-corpo").outerHTML = html; return; }
+  moModal(`<header class="mo-jan-topo"><div><h3>${esc(tipo)} · ${esc(nomeCal)}</h3><small>${esc(k.nome || "")} · escolha a arma e o espaço (1 ou 2)</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo">${html}</div>`);
+}
+async function dpCalPor(arma, municao, espaco, comprar, nome, preco) {
+  if (comprar && !await perguntar(`Comprar ${nome} na loja do jogo ($${fmt(preco)}) e pôr no espaço ${espaco}?`, "Comprar e pôr")) return;
+  let r;
+  try { r = await post("/api/mochila", { acao: "sugestao", tag: dpKit.tag, s: { tipo: "arma", arma, municao, espaco, chave: "diario" } }); }
+  catch { return moAviso("O app não respondeu.", "erro"); }
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moFecharModal();
+  moAviso(r.nada ? "Nada para mudar: já está assim no jogo." : `Enviado para o jogo${r.trocas > 1 ? ` (${r.trocas} trocas)` : ""}…`, "ok");
+  setTimeout(() => { if (dpKit) carregarCalibresDiario(dpKit.tag); }, ((r.segundos || 3) + 3) * 1000);
+}
 async function carregarMelhorHora(tag) {
   const caixa = $("melhor-hora");
   if (!caixa || caixa.dataset.tag !== tag) return;
@@ -2173,6 +2293,7 @@ function paginaAnimal(a) {
     </header>
     <div id="melhor-hora" class="melhor-hora" data-tag="${esc(a.tag)}"></div>
     <div id="agenda-animal" data-tag="${esc(a.tag)}"></div>
+    <div id="dp-calibres" class="dp-calibres" data-tag="${esc(a.tag)}"></div>
     <div class="dp-cacar"><button class="mo-principal" onclick="cacarNaMochila('${esc(a.tag)}')"><span class="mo-principal-ico">★</span>
       <span><b>Montar a caçada na Mochila</b><small>balística, armas, munição, chamadores e licença desta espécie</small></span></button></div>
     <div class="dp-colunas">
@@ -2784,7 +2905,7 @@ function desenharHistoricoAvisos() {
   const rolagem = corpo0 ? corpo0.scrollTop : 0;
   setTimeout(() => { const c = document.querySelector(".hav-filtros")?.closest(".mo-jan-corpo"); if (c) c.scrollTop = rolagem; }, 0);
   const d = havDados || { avisos: [], bandos: [] };
-  const nomes = { todos: "Todos", bandos: "Bandos", tocaia: "Tocaia", geral: "Outros" };
+  const nomes = { todos: "Todos", bandos: "Bandos", tocaia: "Espreita", geral: "Outros" };
   const lista = d.avisos.filter(a => havFiltro === "todos" || a.tipo === havFiltro);
   const quando = (a) => {
     const real = new Date(a.ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });

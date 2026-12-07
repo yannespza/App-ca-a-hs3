@@ -191,13 +191,13 @@ def desenhar(a, pasta_web):
         y += alt_cab + _s(10)
         am = a.get("alvo_missao")
         if am:      # 05/12 (usuário): o alvo da tocaia/contrato em destaque, logo abaixo do nome
-            titulo_am = "ALVO DA SUA TOCAIA" if am.get("tocaia") else "ALVO DO SEU CONTRATO"
+            titulo_am = "ALVO DA SUA ESPREITA" if am.get("tocaia") else "ALVO DO SEU CONTRATO"
             sub_am = f"“{am.get('titulo')}”" + (f" · {am['agente']}" if am.get("agente") else "")
             det_am = []
             if am.get("creditos"):
                 det_am.append(f"paga ${am['creditos']:,.0f}".replace(",", "."))
             if am.get("dist_zona") is not None:
-                det_am.append("já na zona da tocaia" if am["dist_zona"] <= 130 else f"a {_metros(am['dist_zona'])} da zona da tocaia")
+                det_am.append("já na zona da espreita" if am["dist_zona"] <= 130 else f"a {_metros(am['dist_zona'])} da zona da espreita")
             linhas_am = _quebrar(d, sub_am, corpo(12.5), larg - _s(22)) + (_quebrar(d, " · ".join(det_am), corpo(12), larg - _s(22)) if det_am else [])
             h_am = _s(10) + _s(22) + _s(17.6) * len(linhas_am) + _s(6)
 

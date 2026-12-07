@@ -31,7 +31,7 @@ function trofeuSimHtml(a) {
   if (s.estado === "sumiu") return `<p class="tv-sim ruim">Sumiu da simulação do jogo: provavelmente morreu (predador ou natural).</p>`;
   const t = s.tocaia;
   return `<p class="tv-sim">Vivo · acompanhado pela simulação do jogo${t ? (t.indo ? ` · indo para uma zona de ${esc((t.tipo_nome || "").toLowerCase())}` : ` · numa zona de ${esc((t.tipo_nome || "").toLowerCase())}`) : ""}</p>
-    ${t ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(a.especie)}', ${t.x}, ${t.y})" title="Planeja a tocaia na zona para onde ele vai (ou onde está), sem mostrar onde ele está">🎯 Tocaia para ele</button>` : ""}`;
+    ${t ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(a.especie)}', ${t.x}, ${t.y})" title="Planeja a espreita na zona para onde ele vai (ou onde está), sem mostrar onde ele está">🎯 Espreita para ele</button>` : ""}`;
 }
 function trofeuFichaHtml(a, aqui) {
   const lin = (r, v) => v ? `<div class="ficha-lin"><span>${r}</span><b>${v}</b></div>` : "";

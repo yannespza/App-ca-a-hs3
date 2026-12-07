@@ -52,7 +52,7 @@ COMO USAR
 2. Abra o HS3Companion.exe (antes ou depois do jogo, tanto faz).
    O app abre numa janela própria. Arraste para o segundo monitor se tiver.
 3. Entre numa reserva (Texas ou Colorado). O app mostra "Conectado ao jogo".
-   (A rota a pé da tocaia usa os mapas de terreno do Texas e do Colorado.)
+   (A rota a pé da espreita usa os mapas de terreno do Texas e do Colorado.)
 4. Na primeira vez: abra a aba "Diário" e clique em "Ler dados do jogo".
    Leva de 10 a 15 minutos, aos poucos, sem travar o jogo. Só precisa uma vez.
 5. Para fechar o programa use o botão "Fechar" no alto do app.
@@ -74,9 +74,9 @@ O que tem em cada aba:
     ajuda, longe das zonas de outros animais), a hora de sair (para esperar pouco), a
     rota a pé pelas trilhas e contra o vento, e a arma/munição certa. A rota acompanha
     você em tempo real e aparece também no mapa do jogo (sem viagem rápida). Para não
-    tirar a imersão, o app não ajuda durante a caçada: ao chegar no círculo da tocaia ele
+    tirar a imersão, o app não ajuda durante a caçada: ao chegar no círculo da espreita ele
     fala só o vento em relação a você e se o bicho ainda vai para a zona ou se algo o
-    assustou; no fim, avisa que a tocaia acabou.
+    assustou; no fim, avisa que a espreita acabou.
     A janela abre com "Dá para fazer agora" (sair já e esperar até ~10 min), dando
     preferência às zonas a até 750 m de você, onde o jogo mostra os animais. Cada espécie
     tem o botão Viajar (viagem rápida até o agente, acampamento, torre ou barraca mais
@@ -85,33 +85,33 @@ O que tem em cada aba:
     olho até a zona): a rota desvia de encosta forte e paredão, e ponto com árvore ou
     morro tapando a zona não é escolhido. Só lê o jogo, não muda nada (Ajustes › "Medir
     no jogo o relevo e a visão…").
-  · Missões de tocaia do Earl: só saem quando o jogo mostra (até 750 m) um animal que vale
+  · Missões de espreita do Earl: só saem quando o jogo mostra (até 750 m) um animal que vale
     o serviço INDO para uma zona (veterano de genética alta, o pior macho do bando, ou
-    predador). A missão é para a zona para onde ele vai, com o ponto da tocaia marcado, e
+    predador). A missão é para a zona para onde ele vai, com o ponto da espreita marcado, e
     só sai se der tempo de você chegar antes dele (a oferta mostra quanto falta para ele e
     para você). Cada bando tem 7 zonas fixas e o bicho só anda entre as zonas do bando
     dele: o app aprende de que bando é cada animal (censo do save + bicho parado dentro da
     zona) e assim não confunde com a zona de outro bando no meio do caminho. Ele avisa (só
     texto; card no jogo quando a área toda está aprendida) cada bando que aprende à sua
     volta e quantos bandos da reserva já sabe. Todos os avisos do app ficam guardados em
-    ☰ > Histórico de avisos (filtros Bandos, Tocaia e Outros; bandos aprendidos por reserva
+    ☰ > Histórico de avisos (filtros Bandos, Espreita e Outros; bandos aprendidos por reserva
     e por espécie).
     Simulação dos bichos (06/12): com o jogo aberto, o app lê na memória do jogo (só lê) onde
     cada bicho médio/grande da reserva está, mesmo longe. Com isso a camada Bandos do mapa
     mostra a reserva toda ao vivo, o app aprende os bandos sem sair do lugar (a patrulha
-    saiu), a tocaia e o Earl valem para bandos longe, o plano da tocaia mostra a hora em que
+    saiu), a espreita e o Earl valem para bandos longe, o plano da espreita mostra a hora em que
     você e o bando chegam, os troféus são acompanhados (sem aparecer no mapa) e o Manejo
     mostra mortes e predadores ao vivo. Desliga em Ajustes > "Ler a simulação dos bichos".
     A oferta acompanha o bicho a cada 15 s: se ele muda de zona, ela muda junto; se ele
     para de ir, se assusta ou some da leitura, ela sai da lista e entra outra (até 3 ao
     mesmo tempo). O app lê o alvo no censo do save antes (sexo, idade, potencial, manejo,
-    defeso, licença). Só vale aquele animal; o ponto da tocaia é sugestão (atire de onde
+    defeso, licença). Só vale aquele animal; o ponto da espreita é sugestão (atire de onde
     for melhor). Aceita, vale 45 minutos; desistir não tem multa. Dá para desligar em
     Ajustes.
   · Missão URGENTE do veterano: quando um animal de potencial troféu (85%+) já é
     veterano no censo do save, ele pode morrer de velhice. O Earl manda uma missão
     urgente (é a única oferta falada): abater aquele animal e empalhar (taxidermia).
-    Vale em qualquer lugar do mapa; a tocaia vai para a zona para onde o jogo mostra ele
+    Vale em qualquer lugar do mapa; a espreita vai para a zona para onde o jogo mostra ele
     indo, e ao aceitar o app faz um resumo falado da zona. Se ele morrer de
     velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia. Sai
     mesmo em defeso (exceção de troféu) e esse abate não leva multa do fiscal.
@@ -133,12 +133,12 @@ O que tem em cada aba:
   Mochila; um novo só quando você conclui ou recusa um) e o chat
   do Earl: pergunte em português normal ("que horas o puma vai na zona de bebida?",
   "qual o melhor calibre pra cervo?", "de onde vem o vento?") e ele responde com zona,
-  horário de costume, vento, arma e tocaia. Onde os bichos estão agora ele não conta:
+  horário de costume, vento, arma e espreita. Onde os bichos estão agora ele não conta:
   isso é com o binóculo.
 
 
 TECLAS NO JOGO (o app e o jogo abertos)
-- F6: anda sozinho pela rota do GPS do app até o pino (ou pelas paradas do modo rota). Shift corre; S ou F6 de novo param.
+- F6: anda sozinho pela rota do GPS do app até o pino. Shift corre; S ou F6 de novo param.
 - F7: marca o lugar onde você está no mapa do app.
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
 - F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).

@@ -1117,9 +1117,9 @@ RAIO_TOCAIA_M = 100
 VETERANO_MIN = 0.85
 
 TITULOS_TOCAIA = {
-    "trofeu": ["Tocaia do veterano", "O velho da zona", "Troféu de tocaia", "Paciência paga", "O rei da encosta"],
-    "descarte": ["Tocaia de manejo", "Limpando o bando", "Seleção do bando", "Serviço de guarda-caça"],
-    "predador": ["Tocaia no predador", "Caçador caçado", "Protegendo o rebanho", "Vigia da zona"],
+    "trofeu": ["Espreita do veterano", "O velho da zona", "Troféu de espreita", "Paciência paga", "O rei da encosta"],
+    "descarte": ["Espreita de manejo", "Limpando o bando", "Seleção do bando", "Serviço de guarda-caça"],
+    "predador": ["Espreita no predador", "Caçador caçado", "Protegendo o rebanho", "Vigia da zona"],
 }
 
 
@@ -1137,17 +1137,17 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
         cred = base * (2.2 + (info.get("potencial") or 0) * 2 + (0.8 if info.get("lendario") else 0))
         fala = (f"Tem um {nome_esp.lower()} {sexo} {idade}, potencial {pot}%, rondando a {zona_txt} aqui perto. "
                 "Já passou da idade de cruzar: é troféu honesto. Fique no ponto que eu marquei, vento no rosto, e espere ele.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} {idade} (potencial {pot}%). O ponto da tocaia é a sugestão do Earl."
+        desc = f"Abata o {nome_esp.lower()} {sexo} {idade} (potencial {pot}%). O ponto da espreita é a sugestão do Earl."
     elif tipo == "descarte":
         cred = base * 1.6
         fala = (f"No bando da {zona_txt} tem um {nome_esp.lower()} {sexo} {idade} de genética fraca (potencial {pot}%). "
-                "O pior macho do bando sai, os bons ficam. Tocaia marcada, é só esperar.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} de potencial {pot}% (o pior do bando). O ponto da tocaia é a sugestão do Earl."
+                "O pior macho do bando sai, os bons ficam. Espreita marcada, é só esperar.")
+        desc = f"Abata o {nome_esp.lower()} {sexo} de potencial {pot}% (o pior do bando). O ponto da espreita é a sugestão do Earl."
     else:
         cred = base * 1.8
         fala = (f"Um {nome_esp.lower()} {sexo} anda pela {zona_txt} e está comendo o lucro da cooperativa. "
-                "Fique de tocaia no ponto marcado e resolva isso.")
-        desc = f"Abata o {nome_esp.lower()} {sexo} {idade}. O ponto da tocaia é a sugestão do Earl."
+                "Fique de espreita no ponto marcado e resolva isso.")
+        desc = f"Abata o {nome_esp.lower()} {sexo} {idade}. O ponto da espreita é a sugestão do Earl."
     m = _base(random.choice(TITULOS_TOCAIA[tipo]), fala, desc, 1, round(cred / 10) * 10)
     # 02/12 (usuário): o ponto da tocaia é SUGESTÃO, não obrigação. Vale abater o animal de qualquer lugar.
     m.update({"tipo": "combo", "cond": {"alvo_id": animal["id"]}, "tocaia_earl": tipo, "prazo_min": 45,
@@ -1155,8 +1155,8 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
               "tocaia": {"especie": animal["especie"], "zona": {"x": z["x"], "y": z["y"]}},
               "alvo": {"id": animal["id"], "especie": animal["especie"], "sexo": sexo, "idade": idade, "potencial": pot,
                        "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))},
-              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": RAIO_TOCAIA_M}})
-    m["aviso"] = (f"O Earl tem um serviço de tocaia: {nome_esp.lower()} {sexo} {idade}"
+              "local": {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita", "raio_m": RAIO_TOCAIA_M}})
+    m["aviso"] = (f"O Earl tem um serviço de espreita: {nome_esp.lower()} {sexo} {idade}"
                   + (f", potencial {pot}%" if tipo != "predador" else "") + f", na {zona_txt}. Ponto com visão {vis}. "
                   "Veja nos contratos.")
     return m
@@ -1179,11 +1179,11 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
         lugar = None
     fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "
             "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e leve para empalhar. "
-            + (f"Marquei uma tocaia na {lugar}." if lugar else
-               (f"Ele foi visto {onde}, mas ainda não dá para saber para qual zona vai: quando o jogo mostrar ele andando para uma, eu marco a tocaia lá."
-                if onde else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você e andar para uma zona, eu marco a tocaia.")))
+            + (f"Marquei uma espreita na {lugar}." if lugar else
+               (f"Ele foi visto {onde}, mas ainda não dá para saber para qual zona vai: quando o jogo mostrar ele andando para uma, eu marco a espreita lá."
+                if onde else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você e andar para uma zona, eu marco a espreita.")))
     m = _base(f"URGENTE: o veterano de {pot}%", fala,
-              f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e empalhe (taxidermia). O ponto da tocaia é sugestão.",
+              f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e empalhe (taxidermia). O ponto da espreita é sugestão.",
               2, round(cred / 10) * 10)
     m.update({"tipo": "combo", "cond": {"alvo_id": info["id"], "taxidermia": True}, "tocaia_earl": "veterano", "urgente": True,
               "prazo_dia": dia + 3, "vendedor": "NPC.Vendor.SportsShooter",
@@ -1191,7 +1191,7 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
                        "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))}})
     if pl:
         m["tocaia"] = {"especie": info["especie"], "zona": {"x": pl["zona"]["x"], "y": pl["zona"]["y"]}}
-        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia", "raio_m": RAIO_TOCAIA_M}
+        m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita", "raio_m": RAIO_TOCAIA_M}
     m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
                   "Abata e empalhe. Veja nos contratos.")
     return m

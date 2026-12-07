@@ -25,7 +25,7 @@ class TocaiaEarl:
             try:      # 06/12: a tocaia anterior fecha com relatório
                 painel.relatorio_tocaia(self, self.emboscada_ativa, "trocada")
             except Exception as x:
-                print("relatório da tocaia anterior:", x)
+                print("relatório da espreita anterior:", x)
         self.emboscada_ativa = {"criada": time.time(), "nivel": self.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
                                 "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"], "chegada": pl["chegada"],
                                 "viagem": (pl.get("viagem_rapida") or {}).get("nome"),
@@ -168,11 +168,11 @@ class TocaiaEarl:
         zn = self._toc_indo(m, a, z, dzz, pl)
         if not mesma:
             m["tocaia"] = {"especie": esp, "zona": {"x": z["x"], "y": z["y"]}}
-            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                           "raio_m": missoes.RAIO_TOCAIA_M}
             m["mudou_zona"] = m.get("mudou_zona", 0) + 1
-            self.avisar(f"A oferta de tocaia mudou: o alvo agora vai para a zona de {zn.lower()}.",
-                        titulo="Oferta de tocaia", sub=nome_especie(esp), icone="trilha", falar=False, card=False)
+            self.avisar(f"A oferta de espreita mudou: o alvo agora vai para a zona de {zn.lower()}.",
+                        titulo="Oferta de espreita", sub=nome_especie(esp), icone="trilha", falar=False, card=False)
         self.salvar_pendente = True
         return None
 
@@ -188,7 +188,7 @@ class TocaiaEarl:
             # espécies de missões ativas). Ofertas que ainda estavam na mesa saem.
             for m in d["missoes"]:
                 if m.get("tocaia_earl") and not m.get("urgente") and m["status"] == "oferta":
-                    m["status"], m["motivo_fim"], m["retirada_em"] = "retirada", "as tocaias viraram Espreita", agora
+                    m["status"], m["motivo_fim"], m["retirada_em"] = "retirada", "as ofertas antigas viraram Espreita", agora
                     self.salvar_pendente = True
             return
         if not self.em_reserva() or "Hub" in (self.nivel() or ""):
@@ -302,13 +302,13 @@ class TocaiaEarl:
             zn = self._toc_indo(m, a, z, dzz, pl)
             al_ = m.get("alvo") or {}
             quem = " ".join(x for x in ((nome_especie(esp) or esp).lower(), al_.get("sexo"), al_.get("idade")) if x)
-            m["aviso"] = (f"O Earl tem uma tocaia: {quem} a {round(dzz)} m da zona de "
+            m["aviso"] = (f"O Earl tem uma espreita: {quem} a {round(dzz)} m da zona de "
                           f"{zn.lower()} e indo para ela. Veja o plano antes de aceitar.")
             d["missoes"].append(m)
             d["tocaia_earl_ultima"] = agora
             self.salvar_pendente = True
             # 02/12 (usuário): oferta de tocaia comum sem voz nem som; ele lê o plano e decide
-            self.avisar(m["aviso"], titulo="Missão de tocaia do Earl", sub=pl["especie_nome"], icone="trilha", falar=False)
+            self.avisar(m["aviso"], titulo="Missão de espreita do Earl", sub=pl["especie_nome"], icone="trilha", falar=False)
             return
 
     def corrigir_missoes_tocaia(self):
@@ -319,7 +319,7 @@ class TocaiaEarl:
         self._toc_corrigidas = True
         for m in self.dados.get("missoes") or []:      # 02/12: círculo da tocaia maior (40 → 100 m)
             loc = m.get("local") or {}
-            if m.get("status") in ("oferta", "ativa") and loc.get("nome") == "Ponto sugerido da tocaia" and loc.get("raio_m", 0) < missoes.RAIO_TOCAIA_M:
+            if m.get("status") in ("oferta", "ativa") and loc.get("nome") in ("Ponto sugerido da espreita", "Ponto sugerido da tocaia") and loc.get("raio_m", 0) < missoes.RAIO_TOCAIA_M:
                 loc["raio_m"] = missoes.RAIO_TOCAIA_M
                 self.salvar_pendente = True
         abates = {str(a.get("id")): a for a in self.dados.get("abates") or []}
@@ -331,10 +331,10 @@ class TocaiaEarl:
                 m["status"], m["progresso"], m["concluida_em"] = "concluida", m.get("meta", 1), time.time()
                 m["contados"] = [f"abate_confirmado:{ab.get('id')}"]
                 m.pop("expirou", None)
-                m["corrigida"] = "o ponto da tocaia mudou na hora do tiro"
+                m["corrigida"] = "o ponto da espreita mudou na hora do tiro"
                 (m.get("cond") or {}).pop("de_onde", None)
                 self.salvar_pendente = True
-                print("missão de tocaia corrigida:", m.get("titulo"))
+                print("missão de espreita corrigida:", m.get("titulo"))
 
     # ------------------------------------------------------------ 02/12: missão URGENTE do veterano (taxidermia)
     def _onde_esta(self, pop, info, abatidos):
@@ -394,7 +394,7 @@ class TocaiaEarl:
                 m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, "o veterano morreu de velhice antes"
                 self.salvar_pendente = True
                 self.avisar(f"Tarde demais: o {nome_especie((m.get('alvo') or {}).get('especie')) or 'animal'} veterano "
-                            "da missão urgente morreu de velhice. A tocaia acabou.", titulo="Missão urgente perdida", icone="trilha", falar=True)
+                            "da missão urgente morreu de velhice. A espreita acabou.", titulo="Missão urgente perdida", icone="trilha", falar=True)
                 continue
             if self.dia_jogo_passou(m):
                 m["status"], m["expirou"] = "abandonada", True
@@ -412,14 +412,14 @@ class TocaiaEarl:
                     if pl.get("ok"):
                         aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
                         aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
-                                           "nome": "Ponto sugerido da tocaia", "raio_m": missoes.RAIO_TOCAIA_M}
+                                           "nome": "Ponto sugerido da espreita", "raio_m": missoes.RAIO_TOCAIA_M}
                         self.salvar_pendente = True
                         if aberta["status"] == "ativa":
                             # 03/12 (usuário): missão do veterano aceita sem zona ainda: marcou a tocaia → resumo da zona por voz
                             self.usar_tocaia(info["especie"], aberta["tocaia"]["zona"], missao=aberta["id"])
                             txt = painel.resumo_zona_veterano(self, aberta)
                             if txt:
-                                self.avisar("Tocaia do veterano marcada. " + txt, titulo="Tocaia do veterano", icone="trilha", falar=True)
+                                self.avisar("Espreita do veterano marcada. " + txt, titulo="Espreita do veterano", icone="trilha", falar=True)
             return
         maiores = populacao._maiores(pop)
         feitos = set(str(x) for x in d.get("veteranos_missao") or []) 
@@ -537,7 +537,7 @@ class TocaiaEarl:
                     m["sugestao_zona"] = {"chave": list(chave), "x": z["x"], "y": z["y"], "tipo_nome": zn, "dist": d_alvo}
                     self.salvar_pendente = True
                     self.avisar(f"Atenção: {quem} está indo para outra zona, a de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                                + ". Esta tocaia não deve dar certo. Na janela da Tocaia tem o botão para mudar para lá.",
+                                + ". Esta espreita não deve dar certo. Na janela da Espreita tem o botão para mudar para lá.",
                                 titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha", card=False)
                 continue
             if agora - m.get("tocaia_mudou_em", 0) < 180:
@@ -546,7 +546,7 @@ class TocaiaEarl:
             if not pl.get("ok") or pl.get("medindo"):
                 continue
             m["tocaia"] = {"especie": esp, "zona": {"x": z["x"], "y": z["y"]}}
-            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                           "raio_m": missoes.RAIO_TOCAIA_M}
             m["tocaia_mudou_em"] = agora
             m.pop("sugestao_zona", None)
@@ -554,7 +554,7 @@ class TocaiaEarl:
                 self.usar_tocaia(esp, m["tocaia"]["zona"], missao=m["id"])
             self.salvar_pendente = True
             self.avisar(f"{quem[0].upper() + quem[1:]} está indo para a zona de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                        + ". Mudei a tocaia para lá.", titulo="Tocaia mudou", sub=nome_especie(esp), icone="trilha", card=False)
+                        + ". Mudei a espreita para lá.", titulo="Espreita mudou", sub=nome_especie(esp), icone="trilha", card=False)
 
     def mudar_tocaia_para_alvo(self, id_):
         """Botão "Mudar a tocaia para onde ele vai" (com você no ponto, o app não muda sozinho)."""
@@ -567,7 +567,7 @@ class TocaiaEarl:
             if not pl.get("ok"):
                 return pl
             m["tocaia"] = {"especie": esp, "zona": {"x": sz["x"], "y": sz["y"]}}
-            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+            m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                           "raio_m": missoes.RAIO_TOCAIA_M}
             m["tocaia_mudou_em"] = time.time()
             m.pop("sugestao_zona", None)

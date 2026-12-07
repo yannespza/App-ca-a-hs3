@@ -85,8 +85,8 @@ function agendaFichaHtml(ag) {
 function alvoMissaoHtml(m) {
   if (!m) return "";
   const det = [m.creditos ? `paga $${fmt(m.creditos)}` : "",
-    m.dist_zona != null ? (m.dist_zona <= 130 ? "já na zona da tocaia" : `a ${metros(m.dist_zona)} da zona da tocaia`) : ""].filter(Boolean).join(" · ");
-  return `<div class="ficha-alvo"><b>${m.tocaia ? "Alvo da sua tocaia" : "Alvo do seu contrato"}</b>
+    m.dist_zona != null ? (m.dist_zona <= 130 ? "já na zona da espreita" : `a ${metros(m.dist_zona)} da zona da espreita`) : ""].filter(Boolean).join(" · ");
+  return `<div class="ficha-alvo"><b>${m.tocaia ? "Alvo da sua espreita" : "Alvo do seu contrato"}</b>
     <small>“${esc(m.titulo)}”${m.agente ? ` · ${esc(m.agente)}` : ""}</small>${det ? `<small>${det}</small>` : ""}</div>`;
 }
 

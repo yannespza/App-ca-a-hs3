@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-12-07g",
+  "titulo": "Espreita no lugar de tocaia, mochila com sugestões e menos quedas do jogo",
+  "itens": [
+   "Tudo que dizia tocaia agora diz espreita (telas, celular, avisos falados e mapa do jogo).",
+   "A espreita só termina quando você abate o animal da missão. Abater outro bicho não encerra.",
+   "Teleporte da espreita: você chega a uns 300 m do ponto. O jogo mede o chão (nunca no céu), dá preferência a estrutura por perto e à visão limpa até a zona. Ao chegar, o app diz se você está contra ou a favor do vento.",
+   "Mochila automática: mostra as sugestões (as suas e as de comprar), cada uma com Confirmar, Descartar e o espaço (1 e 2 armas, 3 a 8 itens). Nunca troca binóculo por telêmetro. Nada é montado nem volta sozinho.",
+   "Diário: cada espécie mostra os calibres por tipo de arma. Clique num calibre para escolher a arma (suas ou da loja) e o espaço, 1 ou 2.",
+   "Saiu a rota com várias paradas. Fica a rota até o pino.",
+   "Contratos do jogo lidos ao entrar na reserva, depois de cada abate e na hora em que você aceita um novo.",
+   "Para o jogo fechar menos: o mod espera mais antes das leituras pesadas e nunca as faz logo depois de mexer no mapa do jogo. Feche e abra o jogo depois de atualizar. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07f",
   "titulo": "Mochila mais simples e lendário de verdade",
   "itens": [

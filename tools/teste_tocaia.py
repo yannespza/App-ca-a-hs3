@@ -556,7 +556,7 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.vigiar_rumo_alvo()
     assert dist(m["tocaia"]["zona"], Z_BEBER) < 5 and not falas, "mudou na 1ª leitura (a virada tem de durar 30 s)"
     _confirmar_rumo(c, "mx")
-    assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and falas and "Mudei a tocaia" in falas[-1], (m["tocaia"], falas)
+    assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and falas and "Mudei a espreita" in falas[-1], (m["tocaia"], falas)
     # agora com a tocaia na comida e você no ponto dela, ele vira para a bebida: não muda, avisa e sugere
     lado = _rumo(Z_BEBER, {"x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] + 20000}, 380)   # do outro lado da bebida
     b = _bicho(81, lado, _rumo(lado, Z_BEBER, 90))
@@ -752,7 +752,7 @@ def t_abate_tocaia_comum(c, mod, painel, **_):
     finally:
         c.avisar = lambda *a, **k: None
     assert c.emboscada_ativa is None, "a tocaia continuou depois do abate"
-    assert any("Tocaia encerrada" in f for f in falas), falas
+    assert any("Espreita encerrada" in f for f in falas), falas
     c.dados["abates"] = [a for a in c.dados["abates"] if str(a.get("id")) != "94"]
 
 
@@ -836,7 +836,7 @@ def t_relatorio_tocaia(c, mod, painel, **_):
         c._relatorio_pendente["ts"] -= 20
         c.aviso_tecla = {"ts": time.time() - 20}
         assert painel.mostrar_relatorio_pendente(c) == r["texto"]
-        assert falas and falas[-1][1].get("falar") is False and falas[-1][1].get("titulo") == "Relatório da tocaia", falas
+        assert falas and falas[-1][1].get("falar") is False and falas[-1][1].get("titulo") == "Relatório da espreita", falas
         assert painel.mostrar_relatorio_pendente(c) is None, "mostrou duas vezes"
         # o bando já estava na zona quando a tocaia começou; você parou sem chegar ao ponto
         c.emboscada_ativa = {"criada": time.time(), "nivel": NIVEL, "zona": dict(Z_COMER), "espera": espera, "especie": ESP,
@@ -845,7 +845,7 @@ def t_relatorio_tocaia(c, mod, painel, **_):
         painel.acompanhar_tocaia(c)
         r2 = painel.encerrar_tocaia(c, "parada")
         assert r2["ja_estava"] and not r2["chegou"] and not r2["abatido"] and not r2["no_ponto"], r2
-        assert "já estava na zona" in r2["texto"] and "não chegou ao ponto" in r2["texto"] and "parou a tocaia" in r2["texto"], r2["texto"]
+        assert "já estava na zona" in r2["texto"] and "não chegou ao ponto" in r2["texto"] and "parou a espreita" in r2["texto"], r2["texto"]
         assert painel.relatorio_tocaia(c, None, "parada") is None
         # acerto por espécie
         s = painel.resumo_relatorios(c)
@@ -1047,7 +1047,7 @@ def t_agenda_bichos(c, mod, painel, **_):
     assert b["hora"] is None and len(b["reservas"]) == 2 and all("agora" not in g for r in b["reservas"] for g in r["grupos"]), b
 
 
-@regra("Tocaia aceita (06/12): teleporte manda o caçador ao ponto; mochila montada para a missão volta sozinha quando ela acaba")
+@regra("Tocaia aceita (06/12): teleporte manda o caçador ao ponto; a mochila não volta sozinha (07/12)")
 def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
     cenario(c, mod)
     espera = _rumo(Z_COMER, P, 150)
@@ -1065,16 +1065,14 @@ def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
         x, y = map(float, enviados[-1].split()[1:3])
         assert dist({"x": x, "y": y}, Z_COMER) < 200, "teleportou longe da zona"
         assert not c.teleporte_tocaia({"missao": "outra"})["ok"], "teleportou para missão que não existe"
-        # mochila montada para a missão: volta quando ela acaba
+        # 07/12 (usuário): a mochila não volta mais sozinha: só muda pelo que você confirma
         c.dados["mochila_missao"] = {"missao": "tt1", "foto": {"itens": []}, "ts": time.time()}
         c.plano_setup = lambda foto: ["mochila por HS3InventoryItemDefinition:X Inventory.Weapon 1"]
         c._mochila_fila_ate = 0
         enviados.clear()
-        c.vigiar_mochila_missao()
-        assert not enviados and c.dados.get("mochila_missao"), "voltou a mochila com a missão ainda ativa"
         m["status"] = "paga"
         c.vigiar_mochila_missao()
-        assert enviados and enviados[0].startswith("mochila por") and not c.dados.get("mochila_missao"), enviados
+        assert not enviados and not c.dados.get("mochila_missao"), "a mochila voltou sozinha"
     finally:
         del c.enviar_comando
         c.__dict__.pop("plano_setup", None)
@@ -1099,8 +1097,10 @@ def t_avisos_sonoros(c, mod, painel, **_):
     assert not c.aviso_tecla["falar"] and c.aviso_tecla["silencio"], c.aviso_tecla
     # com voz: só estes
     falados = [ln for ln in fonte.splitlines() if "falar=True" in ln and "Voz (falar=True)" not in ln]
-    assert len(falados) == 8, f"{len(falados)} avisos com voz no companion (esperados 8: oferta do veterano, aceitar, " \
-                              f"tocaia marcada depois, chegada, alvo abatido, tocaia encerrada, veterano morreu, câmeras da reserva)"
+    # 07/12: + vento ao chegar pelo teleporte da espreita (pedido do usuário)
+    assert len(falados) == 9, f"{len(falados)} avisos com voz no companion (esperados 9: oferta do veterano, aceitar, " \
+                              f"espreita marcada depois, chegada, alvo abatido, espreita encerrada, veterano morreu, câmeras da " \
+                              f"reserva, vento ao chegar pelo teleporte da espreita)"
     # aceitar a missão do veterano: resumo da zona por voz
     alvo = {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"], "z": P["z"]}
     a = _bicho(77, alvo, _rumo(alvo, Z_COMER, 70))
@@ -1120,7 +1120,7 @@ def t_avisos_sonoros(c, mod, painel, **_):
     finally:
         c.avisar = lambda *a_, **k: None
     assert r.get("ok", True) is not False, r
-    assert falas and falas[-1][1] is True and falas[-1][0].startswith("Missão do veterano aceita. A tocaia é na zona"), falas
+    assert falas and falas[-1][1] is True and falas[-1][0].startswith("Missão do veterano aceita. A espreita é na zona"), falas
     assert "indo para lá" in falas[-1][0] and "vento a favor" in falas[-1][0], falas[-1][0]
     c.dados["missoes"] = []
     c.emboscada_ativa = None
@@ -1528,7 +1528,7 @@ def t_espreita_horario(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita em uso: teleporte vai ao ponto de chegada (~300 m, contra o vento); a viagem rápida continua como opção")
+@regra("Espreita em uso: teleporte mede os pontos a ~300 m do ponto da espreita no jogo; a viagem rápida continua como opção")
 def t_espreita_teleporte(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1548,10 +1548,12 @@ def t_espreita_teleporte(c, mod, painel, **_):
     finally:
         c.enviar_comando = ec
     assert r.get("ok"), r
-    x, y = (float(v) for v in re.findall(r"teleport (-?[\d.]+) (-?[\d.]+)", enviados[-1])[0])
-    z = {"x": b["zx"], "y": b["zy"]}
-    assert 280 <= dist({"x": x, "y": y}, z) <= 420, f"teleportou a {dist({'x': x, 'y': y}, z):.0f} m da zona"
-    assert not painel._cheiro_chega({"x": x, "y": y}, z, painel._vento_para(c), alcance=500)
+    # 07/12 (usuário): o vento não escolhe mais o ponto; o app leva você para perto e mede os candidatos no jogo
+    pt = c._ponte
+    assert pt and pt.get("cands") and not pt.get("escolhido"), pt
+    esp = c.emboscada_ativa["espera"]
+    assert all(p_.get("z") or abs(dist(p_, esp) - 300) < 1 for p_ in pt["cands"]), "candidato fora dos 300 m do ponto"
+    c._ponte = None
     c.emboscada_ativa = None
     c.dados["missoes"] = []
 
@@ -1833,6 +1835,59 @@ def t_espreita_predador(c, mod, painel, **_):
     cenario(c, mod, hora=12.0, zonas=zs, animais=comendo)
     assert not espreita.opcoes(c)["lista"], "ofereceu predador em zona de comer"
     c.dados["missoes"] = []
+
+@regra("Espreita: só termina no abate do animal da missão (outra espécie, ou sem o que a missão pede, não termina)")
+def t_espreita_fim_so_alvo(c, mod, painel, **_):
+    import espreita
+    e = {"especie": ESP, "espreita": True, "missao": None}
+    _missao(c, especie=ESP)
+    assert not espreita.abate_encerra(c, e, {"id": 901, "especie": ESP2, "sexo": 0}), "outra espécie terminou a espreita"
+    assert espreita.abate_encerra(c, e, {"id": 902, "especie": ESP, "sexo": 1}), "missão só da espécie: qualquer um dela vale"
+    m = _missao(c, especie=ESP)
+    m["cond"] = {"sexo": "macho"}
+    assert not espreita.abate_encerra(c, e, {"id": 903, "especie": ESP, "sexo": 1}), "fêmea terminou a espreita de missão de macho"
+    assert espreita.abate_encerra(c, e, {"id": 904, "especie": ESP, "sexo": 0}), "macho da missão não terminou a espreita"
+    m["cond"] = {"alvo_id": 905}
+    assert not espreita.abate_encerra(c, e, {"id": 906, "especie": ESP, "sexo": 0}), "outro animal terminou a espreita do alvo"
+    assert espreita.abate_encerra(c, e, {"id": 905, "especie": ESP, "sexo": 0}), "o alvo exato não terminou a espreita"
+    c.dados["missoes"] = []
+
+
+@regra("Teleporte da espreita: ~300 m do ponto; escolhe chão medido > estrutura perto > visão limpa; vento não entra")
+def t_espreita_teleporte_300(c, mod, painel, **_):
+    import espreita
+    import time as _t
+    cenario(c, mod)
+    esp = {"x": Z_BEBER["x"] + 15000, "y": Z_BEBER["y"]}
+    e = {"especie": ESP, "espreita": True, "espera": esp, "zona": dict(Z_BEBER)}
+    cands = espreita.candidatos_teleporte(c, e)
+    assert cands, "sem candidatos"
+    for p_ in cands:
+        if not p_.get("z"):
+            assert abs(painel._dist(p_, esp) - 300) < 1, f"candidato fora dos 300 m: {painel._dist(p_, esp)}"
+        assert painel._dist(p_, Z_BEBER) >= 200, "candidato perto demais da zona"
+    n = espreita.nota_chegada
+    assert n({}, True, 0.1) > n({"estrutura": True}, False, 1.0), "chão medido tem que vir antes da estrutura"
+    assert n({"estrutura": True}, True, 0.1) > n({}, True, 1.0), "estrutura tem que vir antes da visão"
+    assert n({}, True, 0.9) > n({}, True, 0.2), "visão melhor tem que ganhar"
+    # escolha no jogo: só o candidato 2 tem chão; o 0 tem visão melhor mas sem chão
+    nv = c.nivel()
+    k = lambda a, b: (nv, round(a["x"] / 500), round(a["y"] / 500), round(b["x"] / 500), round(b["y"] / 500))
+    c._visadas = {}
+    for i, p_ in enumerate(cands):
+        c._visadas[k(p_, e["zona"])] = {"pe": 1.0 if i == 0 else 0.3}
+        c._visadas[k(p_, p_)] = {"pe": 1.0} if i == 2 else -1
+        p_.pop("estrutura", None)
+        p_.pop("z", None)
+    pos = c.estado["pos"]
+    pt = {"cands": cands, "zona": e["zona"], "centro": (esp["x"], esp["y"]), "escolhido": False, "medindo": None,
+          "chegou": _t.time() - 10, "alvo": (pos["x"], pos["y"]), "em": None, "enviado": 0, "ini": _t.time(), "tent": 0, "passo": 50000}
+    c._ponte = pt
+    c._escolher_chegada_espreita(pt, _t.time(), pos)
+    assert pt["escolhido"] and (pt["x"], pt["y"]) == (cands[2]["x"], cands[2]["y"]), "não escolheu o ponto com chão medido"
+    c._ponte = None
+    c._chegada_espreita = None
+
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 

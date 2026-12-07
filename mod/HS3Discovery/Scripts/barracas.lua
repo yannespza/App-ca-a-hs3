@@ -246,6 +246,7 @@ function M.sincronizar(ctx)
         end
         S.versao = quer
         S.pintarAte = os.time() + 3
+        if novos + mudou + tirou > 0 then _G.HS3_MAPA_MEXEU = os.time() end    -- main.lua: 15 s sem ler listas do save
         if novos + mudou + tirou > 0 then log(string.format("mapa do jogo (barracas e emboscada): %d novos, %d mudados, %d tirados", novos, mudou, tirou)) end
     end
     if abriu then S.pintarAte = os.time() + 3 end          -- o jogo refaz os ícones ao abrir o mapa: pinta de novo

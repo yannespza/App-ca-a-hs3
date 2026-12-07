@@ -576,6 +576,24 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         else:
             d["censo"] = carregar_json(CENSO_PATH, {})
         self._completar_dados(d)
+        # 07/12 (usuário: "sem patrulha, não há por que ter a rota com várias paradas"): o modo rota saiu do app; as
+        # paradas guardadas somem (e com elas os ícones numerados no mapa do jogo)
+        d.pop("modo_rota", None)
+        d.pop("paradas", None)
+        # 07/12 (usuário: "ainda tem muita coisa escrita tocaia"): textos guardados de missões e relatórios antigos
+        troca = {"tocaia": "espreita", "Tocaia": "Espreita", "TOCAIA": "ESPREITA", "tocaias": "espreitas", "Tocaias": "Espreitas"}
+
+        def espreitar(t):
+            return re.sub(r"\b(tocaias|Tocaias|tocaia|Tocaia|TOCAIA)\b", lambda m_: troca[m_.group(1)], t) if isinstance(t, str) else t
+        for m in d.get("missoes") or []:
+            for k in ("titulo", "descricao", "aviso", "motivo_fim"):
+                if k in m:
+                    m[k] = espreitar(m[k])
+            if isinstance(m.get("local"), dict) and "nome" in m["local"]:
+                m["local"]["nome"] = espreitar(m["local"]["nome"])
+        for r in d.get("tocaias_relatorios") or []:
+            if isinstance(r, dict) and "texto" in r:
+                r["texto"] = espreitar(r["texto"])
         # missões da versão antiga continuam valendo como ativas
         for m in d["missoes"]:
             if m.get("status") == "concluida" and (m.get("pago") or {}).get("creditos"):
@@ -1511,12 +1529,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                     painel.encerrar_tocaia(self, "abate", abatido=True)     # 06/12: com relatório
                     falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
                     self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha", falar=True)
-                elif e_ and not e_.get("missao") and painel._mesma(ab.get("especie"), e_.get("especie")):
+                elif e_ and not e_.get("missao") and (espreita.abate_encerra(self, e_, ab) if e_.get("espreita")
+                                                      else painel._mesma(ab.get("especie"), e_.get("especie"))):
                     painel.encerrar_tocaia(self, "abate", abatido=True)
                     nome_ = nome_especie(ab.get("especie")) or "Animal"
-                    self.avisar(f"{nome_} abatido. Tocaia encerrada.", titulo="Abatido na tocaia", sub=nome_, icone="trilha", falar=True)
+                    self.avisar(f"{nome_} abatido. Espreita encerrada.", titulo="Abatido na espreita", sub=nome_, icone="trilha", falar=True)
             except Exception as e:
-                print("fim da tocaia no abate:", e)
+                print("fim da espreita no abate:", e)
             return avaliar_missoes(d, dict(ab, tipo="abate_confirmado"), self.reserva())
         elif tipo == "empalhado":
             # sem foto automática: as fotos da Sala de troféus vêm só do F9. Conta para a missão urgente do veterano
@@ -1878,12 +1897,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                     t_ = m["tocaia"]
                     pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
                     if pl_.get("ok"):
-                        m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto sugerido da tocaia",
+                        m["local"] = {"x": pl_["espera"]["x"], "y": pl_["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                                       "raio_m": missoes.RAIO_TOCAIA_M}
                 if m.get("urgente"):             # 03/12 (usuário): ao aceitar a missão do veterano, resumo da zona por voz
                     txt = painel.resumo_zona_veterano(self, m) if m.get("tocaia") else None
                     self.avisar("Missão do veterano aceita. " + (txt or "Ainda não sei para qual zona ele vai: quando o jogo "
-                                "mostrar, eu marco a tocaia e faço o resumo."), titulo="Missão aceita", icone="trilha", falar=True)
+                                "mostrar, eu marco a espreita e faço o resumo."), titulo="Missão aceita", icone="trilha", falar=True)
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:
@@ -2458,6 +2477,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         elif getattr(self, "_aviso_tele_ate", 0) and agora > self._aviso_tele_ate:
             self._aviso_tele_ate = 0
             self.aviso_teleporte = None
+        if getattr(self, "_chegada_espreita", None) and nivel:
+            self.avisar_chegada_espreita(agora)
         if nivel and "Hub" not in nivel and agora >= getattr(self, "pausa_pos_ate", 0):
             p = self.estado["pos"]
             # só guarda com o caçador no chão: altura quase igual nas últimas leituras (nada de queda ou pulo)
@@ -3498,32 +3519,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return True
 
     def vigiar_mochila_missao(self):
-        """06/12 (usuário: "ao concluir ou desistir da tocaia, a mochila volta para como estava antes"): a mochila foi
-        montada para uma missão (botão "Montar mochila" da missão); a missão acabou -> volta para como estava."""
-        mm = self.dados.get("mochila_missao")
-        if not mm or not self.em_reserva() or not self.conectado():
-            return
-        m = next((x for x in self.dados.get("missoes") or [] if x.get("id") == mm.get("missao")), None)
-        if m and m.get("status") == "ativa":
-            return
-        if getattr(self, "_mochila_fila_ate", 0) > time.time():
-            return
-        self.dados.pop("mochila_missao", None)
-        self.salvar_pendente = True
-        linhas = self.plano_setup(mm.get("foto"))
-        if not linhas:
-            return
-        fase1 = [l for l in linhas if l.split()[0] == "mochila" and l.split()[1] in ("tirar", "por")]
-        fase2 = [l for l in linhas if l not in fase1]
-        if not self.enviar_comando(fase1 or fase2):
-            return
-        if fase1 and fase2:
-            threading.Timer(len(fase1) + 4, lambda: self.enviar_comando(fase2)).start()
-        self._mochila_fila_ate = time.time() + len(linhas) + 7
-        self._mochila_pedida = time.time() + len(linhas) + 4
-        titulo = (m or {}).get("titulo") or "a missão"
-        self.avisar(f"A mochila voltou para como estava antes de \u201c{titulo}\u201d.", titulo="Mochila", icone="trilha",
-                    falar=False, card=False)
+        """06/12: a mochila montada para uma missão voltava sozinha ao fim dela. 07/12 (usuário): saiu; a mochila só
+        muda pelo que você confirma. Só limpa o que ficou guardado da versão anterior."""
+        if self.dados.pop("mochila_missao", None) is not None:
+            self.salvar_pendente = True
 
     def vigiar_hora_sair(self):
         """02/12: "Hora de sair para a tocaia" (uma vez por plano), agora no app do PC para o celular avisar também
@@ -3546,7 +3545,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if falta < 0.1 and not no_ponto:
             self.dados["sair_avisado"] = chave
             self.salvar_pendente = True
-            self.avisar(f"Hora de sair para a tocaia de {e.get('especie_nome') or 'animais'}"
+            self.avisar(f"Hora de sair para a espreita de {e.get('especie_nome') or 'animais'}"
                         + (f". Viagem rápida até {e['viagem']}" if e.get("viagem") else "") + ".",
                         titulo="Hora de sair", sub=e.get("especie_nome"), icone="trilha")
 
@@ -3776,12 +3775,101 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self.aviso_teleporte = "Indo em etapas até o ponto (o terreno carrega no caminho)…"
         return True, True
 
+    def viajar_espreita(self, e):
+        """07/12: teleporte da espreita. Vai em etapas até ficar a ~500 m do ponto da espreita (o terreno carrega), mede
+        no jogo os pontos candidatos (espreita.candidatos_teleporte: chão e linhas de visada até a zona) e só então dá
+        o último salto para o melhor. Nunca usa a grade de alturas: sem z, quem mede o chão no destino é o mod."""
+        cands = espreita.candidatos_teleporte(self, e)
+        esp = e["espera"]
+        if not cands:
+            return self.viajar(esp["x"], esp["y"])
+        agora = time.time()
+        p = (self.estado or {}).get("pos") or {}
+        extra = {"cands": cands, "centro": (esp["x"], esp["y"]), "zona": dict(e["zona"]), "escolhido": False, "medindo": None}
+        self.pausa_pos_ate = agora + 45
+        perto = p.get("x") is not None and math.hypot(p["x"] - esp["x"], p["y"] - esp["y"]) <= 52000
+        if perto:
+            self._ponte = dict(x=esp["x"], y=esp["y"], alvo=(p["x"], p["y"]), z_alvo=None, em=(p["x"], p["y"]),
+                               chegou=agora - 10, enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
+            self.aviso_teleporte = "Medindo no jogo os pontos de chegada (chão e visão até a zona)…"
+            return True, True
+        ok, etapas = self.viajar(esp["x"], esp["y"])
+        if not ok:
+            return False, False
+        if self._ponte:
+            self._ponte.update(extra)
+        else:                               # foi direto (altura conhecida perto do ponto): mede ao chegar
+            self._ponte = dict(x=esp["x"], y=esp["y"], alvo=(esp["x"], esp["y"]), z_alvo=None, em=None, chegou=None,
+                               enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
+        self.aviso_teleporte = "Indo em etapas até perto da espreita (o terreno carrega no caminho)…"
+        return True, True
+
+    def _visada_crua(self, a, b):
+        """Valor guardado da visada a→b: dict (medido), -1 (sem chão carregado) ou None (não medido)."""
+        return (self.__dict__.get("_visadas") or {}).get(
+            (self.nivel(), round(a["x"] / 500), round(a["y"] / 500), round(b["x"] / 500), round(b["y"] / 500)))
+
+    def _escolher_chegada_espreita(self, pt, agora, p):
+        """Com você a ~500 m do ponto da espreita: pede ao mod a visada de cada candidato até a zona e dele até ele
+        mesmo (essa só confere se há chão ali), espera até 15 s e escolhe: chão > estrutura > visão. Depois o laço de
+        etapas leva você até o escolhido."""
+        cands, zona = pt["cands"], pt["zona"]
+        pares = [(c_, zona) for c_ in cands] + [(c_, c_) for c_ in cands]
+        falta = [pr for pr in pares if self._visada_crua(*pr) is None]
+        if pt.get("medindo") is None:
+            pt["medindo"] = agora
+        if falta and agora - pt["medindo"] < 15:
+            if not getattr(self, "_relevo_pend", None):
+                self.pedir_visada(falta)
+            return
+
+        def nota(c_):
+            chao = c_.get("z") is not None or isinstance(self._visada_crua(c_, c_), dict)
+            return espreita.nota_chegada(c_, chao, self.visada(c_, zona)) + (-math.hypot(c_["x"] - p["x"], c_["y"] - p["y"]),)
+        melhor = max(cands, key=nota)
+        n = nota(melhor)
+        print("espreita: chegada escolhida", {k: melhor.get(k) for k in ("x", "y", "z", "estrutura")}, n[:3])
+        pt.update(escolhido=True, x=melhor["x"], y=melhor["y"], tent=0, passo=self.PASSO_ETAPA)
+        self._chegada_espreita = {"x": melhor["x"], "y": melhor["y"], "zona": zona, "ate": agora + 600}
+        if melhor.get("z") is not None:     # estrutura: altura do mapa, salto direto
+            self.vigiar_queda(melhor["x"], melhor["y"], melhor["z"])
+            self.enviar_comando([f"teleport {melhor['x']:.0f} {melhor['y']:.0f} {melhor['z']:.0f}"])
+            pt.update(alvo=(melhor["x"], melhor["y"]), em=(p["x"], p["y"]), chegou=None, enviado=agora)
+            self.pausa_pos_ate = agora + 45
+        else:                               # o laço de etapas segue até ele (o mod mede o chão no destino)
+            pt.update(alvo=(p["x"], p["y"]), em=(p["x"], p["y"]), chegou=agora - 10, enviado=agora)
+        self.aviso_teleporte = "Ponto de chegada escolhido" + (" (perto de estrutura)" if melhor.get("estrutura") else "") + "…"
+
+    def avisar_chegada_espreita(self, agora):
+        """07/12 (usuário): ao chegar pelo teleporte da espreita, diz se você está contra ou a favor do vento."""
+        ch = getattr(self, "_chegada_espreita", None)
+        if not ch or getattr(self, "_ponte", None):
+            return
+        if agora > ch["ate"]:
+            self._chegada_espreita = None
+            return
+        pos = (self.estado or {}).get("pos")
+        if not isinstance(pos, dict) or math.hypot(pos["x"] - ch["x"], pos["y"] - ch["y"]) > 3000 or agora < getattr(self, "pausa_pos_ate", 0) - 40:
+            return
+        self._chegada_espreita = None
+        txt = espreita.aviso_vento_chegada(self, pos, ch["zona"])
+        if txt:
+            self.avisar(txt, titulo="Chegou à espreita", sub="Vento", icone="trilha", falar=True)
+
     def _etapa_viagem(self, agora):
         """Uma vez por ciclo, com uma viagem em etapas em andamento: chegou à etapa, espera 3 s e pede a próxima."""
         pt = self._ponte
         p = (self.estado or {}).get("pos") or {}
         if not pt or p.get("x") is None or p.get("y") is None:
             return
+        # 07/12: teleporte da espreita: perto (~500 m) do ponto, mede os candidatos no jogo antes do último salto
+        if pt.get("cands") and not pt.get("escolhido"):
+            if pt["chegou"] is None and math.hypot(p["x"] - pt["alvo"][0], p["y"] - pt["alvo"][1]) <= 6000:
+                pt["chegou"], pt["em"], pt["tent"] = agora, pt["alvo"], 0
+                return
+            parado = pt["chegou"] is not None and agora - pt["chegou"] >= 3
+            if parado and math.hypot(p["x"] - pt["centro"][0], p["y"] - pt["centro"][1]) <= 52000:
+                return self._escolher_chegada_espreita(pt, agora, p)
 
         def fim(msg=None):
             self._ponte = None
@@ -3854,7 +3942,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             # o plano em uso, com ou sem missão, também tem "Teleportar para o ponto"
             e = getattr(self, "emboscada_ativa", None)
             if not e or not corpo.get("tocaia_em_uso"):
-                return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+                return {"ok": False, "erro": "Missão de espreita não encontrada (ou já acabou)."}
             m = {"indo": {}, "tocaia": {"especie": e.get("especie"), "zona": e.get("zona")}}
         if not e:
             t_ = m["tocaia"]
@@ -3863,13 +3951,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         espera = (e or {}).get("espera") or m.get("local")
         zona = (e or {}).get("zona") or m["tocaia"].get("zona")
         if not isinstance(espera, dict) or not isinstance(zona, dict):
-            return {"ok": False, "erro": "A tocaia ainda não tem ponto marcado."}
-        if (e or {}).get("espreita") and e.get("ponto_chegada"):
-            pt, virou = espreita.ponto_teleporte(self, e)          # 06/12: espreita chega a ~300 m, contra o vento
+            return {"ok": False, "erro": "A espreita ainda não tem ponto marcado."}
+        if (e or {}).get("espreita"):
+            # 07/12 (usuário): a ~300 m do ponto da espreita, escolhido no jogo: chão medido, estrutura perto e visão
+            # limpa até a zona, nessa ordem. O vento não entra; ao chegar o app diz se você está contra ou a favor dele.
+            virou = False
+            ok, etapas = self.viajar_espreita(e)
         else:
             pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
-        x, y = pt["x"], pt["y"]
-        ok, etapas = self.viajar(x, y)
+            ok, etapas = self.viajar(pt["x"], pt["y"])
         if not ok:
             return {"ok": False, "erro": "O jogo não está respondendo."}
         espera_h = None
@@ -3888,7 +3978,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         jogo já mostra o alvo indo para a zona, não precisa: ele chega em minutos."""
         m, e = self._missao_tocaia(str(corpo.get("missao") or ""))
         if not m:
-            return {"ok": False, "erro": "Missão de tocaia não encontrada (ou já acabou)."}
+            return {"ok": False, "erro": "Missão de espreita não encontrada (ou já acabou)."}
         if (m.get("indo") or {}).get("chega_min"):
             return {"ok": False, "erro": "Ele já está indo para a zona: é só esperar no ponto."}
         mm = re.fullmatch(r"(\d+)h(\d+)", str((e or {}).get("chegada") or ""))
@@ -4101,6 +4191,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 tags = alvos_v[0].get("tags") or [alvos_v[0]["chave"]]
                 unico = next((t for t in tags if reserva_nome and reserva_nome.lower() in t.lower()), tags[0])
             r["alvo_unico"] = {"tag": unico, "nome": nome_especie(unico)} if unico else None
+            # 07/12: a Mochila automática sugere por espécie (uma seção para cada alvo)
+            r["alvos_tags"] = []
+            for a in alvos_v:
+                if str(a["chave"]).startswith("g:"):
+                    continue
+                tags = a.get("tags") or [a["chave"]]
+                t = next((x for x in tags if reserva_nome and reserva_nome.lower() in x.lower()), tags[0])
+                r["alvos_tags"].append({"tag": t, "nome": nome_especie(t) or a.get("nome")})
             lic_mod, lic_todas = self.licencas()
             faltam = []
             for a in alvos_v:
@@ -4143,8 +4241,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             linhas = [l for l in linhas if all(ok_id(x) for x in l.split()[2:])]
             if not linhas:
                 return {"ok": True, "nada": True}
-            # 06/12 (usuário: "mochila volta sozinha"): montada para uma missão -> guarda como estava; volta ao fim dela
-            mid = str(corpo.get("missao") or "")
+            # 06/12 (usuário: "mochila volta sozinha"): montada para uma missão -> guarda como estava; volta ao fim dela.
+            # 07/12 (usuário): saiu. Nada volta sozinho; a mochila só muda pelo que você confirma.
+            mid = ""
             if mid and any(m.get("id") == mid and m.get("status") == "ativa" for m in self.dados.get("missoes") or []):
                 ja = self.dados.get("mochila_missao") or {}
                 if ja.get("missao") != mid:
@@ -4152,6 +4251,17 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     if foto0:
                         self.dados["mochila_missao"] = {"missao": mid, "foto": foto0, "ts": time.time()}
                         self.salvar_pendente = True
+        elif acao == "sugestoes" and ok_id(corpo.get("tag")):
+            # 07/12 (usuário): Mochila automática = lista de sugestões; cada uma você confirma (vai para o jogo) ou descarta
+            kit = self.dados_kit(corpo["tag"])
+            if not kit.get("pronto") or not kit.get("lida"):
+                return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
+            r = extras.sugestoes_mochila(kit, grupo_de(corpo["tag"])[0], self._rifle_opcoes(corpo))
+            r["ok"] = True
+            r["creditos"] = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+            return r
+        elif acao == "sugestao" and ok_id(corpo.get("tag")) and isinstance(corpo.get("s"), dict):
+            return self.aplicar_sugestao(corpo["tag"], corpo["s"])
         elif acao == "kit_previa" and ok_id(corpo.get("tag")):
             kit = self.dados_kit(corpo["tag"])
             if not kit.get("pronto") or not kit.get("lida"):
@@ -4227,6 +4337,100 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self._mochila_fila_ate = time.time() + len(linhas) + 3
         self._mochila_pedida = time.time() + len(linhas)
         return {"ok": True, "trocas": len(linhas), "segundos": len(linhas) + 2}
+
+    def _enviar_fases(self, linhas):
+        """Trocas da mochila: primeiro tira/põe; munição e acessórios uns segundos depois (a arma recém-posta demora
+        para aceitar). Devolve os segundos que leva ou None se o jogo não respondeu."""
+        fase1 = [l for l in linhas if l.split()[0] == "mochila" and l.split()[1] in ("tirar", "por")]
+        fase2 = [l for l in linhas if l not in fase1]
+        if not self.enviar_comando(fase1 or fase2):
+            return None
+        total = len(linhas) + 2
+        if fase1 and fase2:
+            threading.Timer(len(fase1) + 4, lambda: self.enviar_comando(fase2)).start()
+            total = len(fase1) + 4 + len(fase2)
+        self._mochila_fila_ate = time.time() + total + 3
+        self._mochila_pedida = time.time() + total
+        return total
+
+    def aplicar_sugestao(self, tag, sug):
+        """07/12: uma sugestão confirmada da Mochila automática (ou do calibre escolhido no Diário) vai para o jogo no
+        espaço que você escolheu. Arma/munição/item da loja: compra antes (o jogo não aceita item não comprado)."""
+        if not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva no jogo para mexer na mochila."}
+        ok_id = lambda x: bool(x) and bool(re.fullmatch(r"[\w:.\-]+", str(x)))
+        kit = self.dados_kit(tag)
+        if not kit.get("pronto") or not kit.get("lida"):
+            return {"ok": False, "erro": "A mochila ainda não foi lida do jogo. Espere alguns segundos."}
+        try:
+            n = int(sug.get("espaco"))
+        except (TypeError, ValueError):
+            return {"ok": False, "erro": "Escolha o espaço."}
+        slots = {x["n"]: x for x in kit["slots"]}
+        compras, linhas = [], []
+        cat = {c.get("id"): c for c in self.catalogo()}
+        cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+        if sug.get("tipo") == "arma":
+            a = next((x for x in kit["armas"] if x["id"] == sug.get("arma")), None)
+            dest = slots.get(n)
+            if not a or not dest or dest["tipo"] != "Inventory.Weapon" or not ok_id(a.get("item")):
+                return {"ok": False, "erro": "Arma ou espaço inválido."}
+            mun = sug.get("municao") if any(m["id"] == sug.get("municao") for m in a["municoes"]) else None
+            if a["tem"]:
+                w = {"arma": a["id"], "espaco": n, "municao": mun}
+                if isinstance(sug.get("acessorios"), dict):
+                    w["acessorios"] = {k: v for k, v in sug["acessorios"].items() if ok_id(k) and (v == "" or ok_id(v))}
+                linhas, _ = extras.plano_kit(kit, {"armas": [w], "objetos": []})
+                if mun and not any(m["id"] == mun and m["tem"] for m in a["municoes"]) and mun != a.get("municao_atual"):
+                    linhas.append(f"mochila municao {a['id']} {mun}")        # munição da loja: com_compras compra antes
+            else:
+                item = cat.get(a["id"]) or {}
+                preco = item.get("preco") or a.get("preco") or 0
+                if "Credits" in (item.get("moeda") or "Currency.Credits") and preco > cred:
+                    return {"ok": False, "erro": f"Créditos insuficientes para comprar {a['nome']} (${preco})."}
+                compras.append(f"comprar {a['id']} {uuid.uuid4().hex[:6]}")
+                linhas = [f"mochila por {a['item']} Inventory.Weapon {dest['idx']}"]
+                if mun:
+                    linhas.append(f"mochila municao {a['id']} {mun}")
+        elif sug.get("tipo") == "objeto":
+            o = next((x for x in kit["objetos"] if x["item"] == sug.get("item")), None)
+            dest = slots.get(n)
+            if not o or not dest or dest["tipo"] != "Inventory.Objects" or not ok_id(o["item"]):
+                return {"ok": False, "erro": "Item ou espaço inválido."}
+            if o.get("slot") == n:
+                return {"ok": True, "nada": True}
+            if not o["tem"]:
+                preco = (cat.get(o["id"]) or {}).get("preco") or o.get("preco") or 0
+                if preco > cred:
+                    return {"ok": False, "erro": f"Créditos insuficientes para comprar {o['nome']} (${preco})."}
+                compras.append(f"comprar {o['id']} {uuid.uuid4().hex[:6]}")
+            if o.get("slot"):
+                linhas.append(f"mochila tirar {o['item']}")
+            linhas.append(f"mochila por {o['item']} Inventory.Objects {dest['idx']}")
+        else:
+            return {"ok": False, "erro": "Sugestão inválida."}
+        linhas = [l for l in linhas if all(ok_id(x) for x in l.split()[2:])]
+        if not linhas and not compras:
+            return {"ok": True, "nada": True}
+        linhas, erro = self.com_compras(linhas)
+        if erro:
+            return {"ok": False, "erro": erro}
+        foto = self.foto_setup()
+        if foto:
+            self.dados["setup_anterior"] = foto
+        if compras:
+            # compra primeiro; as trocas 3 s depois (o item comprado entra no inventário do jogo)
+            if not self.enviar_comando(compras):
+                return {"ok": False, "erro": "O jogo não está respondendo."}
+            threading.Timer(3, lambda: self._enviar_fases(linhas)).start()
+            total = len(linhas) + 8
+            self._mochila_fila_ate = time.time() + total + 3
+            self._mochila_pedida = time.time() + total
+            return {"ok": True, "trocas": len(linhas) + len(compras), "segundos": total}
+        total = self._enviar_fases(linhas)
+        if total is None:
+            return {"ok": False, "erro": "O jogo não está respondendo."}
+        return {"ok": True, "trocas": len(linhas), "segundos": total + 2}
 
     def com_compras(self, linhas):
         """Munição/acessório que você ainda não comprou: compra antes de montar (o jogo não aceita item não comprado)."""
@@ -4550,7 +4754,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                         self.emboscada_ativa = self.dados.get("emboscada")
                     self._passo("atualizar_emboscada", painel.atualizar_emboscada, self)
                 except Exception as e:
-                    print("tocaia (atualizar):", e)
+                    print("espreita (atualizar):", e)
                 self._passo("espreita_vigiar", espreita.vigiar, self)   # 06/12 22h43: o bando saiu (voz) e o que aprender
                 try:      # 02/12: o app aprende o horário real das zonas olhando o jogo
                     painel.observar_zonas(self)
@@ -4567,16 +4771,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 try:      # 03/12: só anota se o bando veio (para aprender a zona), sem aviso
                     painel.anotar_resultado_tocaia(self)
                 except Exception as e:
-                    print("resultado da tocaia:", e)
+                    print("resultado da espreita:", e)
                 try:      # 06/12: relatório da tocaia (anota os momentos; o aviso, só texto, sai no fim)
                     painel.acompanhar_tocaia(self)
                     painel.mostrar_relatorio_pendente(self)
                 except Exception as e:
-                    print("relatório da tocaia:", e)
+                    print("relatório da espreita:", e)
                 try:      # 02/12: missão de tocaia do Earl (oferta sozinha, lendo o alvo antes)
                     self.oferecer_tocaia_earl()
                 except Exception as e:
-                    print("missão de tocaia do Earl:", e)
+                    print("missão de espreita do Earl:", e)
                 try:      # 02/12: troféu veterano (pode morrer de velhice): missão urgente de abate + taxidermia
                     self.missao_veterano_urgente()
                 except Exception as e:
@@ -4600,10 +4804,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     if self.cfg.get("aviso_chegada_emboscada", True) is not False:
                         txt = painel.briefing_tocaia(self)
                         if txt:
-                            self.avisar(txt, titulo="Chegou na tocaia", sub=(self.emboscada_ativa or {}).get("especie_nome"),
+                            self.avisar(txt, titulo="Chegou na espreita", sub=(self.emboscada_ativa or {}).get("especie_nome"),
                                         icone="trilha", falar=True)
                 except Exception as e:
-                    print("chegada na tocaia:", e)
+                    print("chegada na espreita:", e)
                 try:      # 06/12 (usuário): aviso de voz "das câmeras" quando o bicho chega a ~100 m da zona
                     if self.cfg.get("aviso_camera_tocaia", True) is not False:
                         txt = painel.aviso_camera_tocaia(self)
@@ -4611,11 +4815,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                             self.avisar(txt, titulo="Câmeras da reserva", sub=(self.emboscada_ativa or {}).get("especie_nome"),
                                         icone="trilha", falar=True)
                 except Exception as e:
-                    print("câmeras da tocaia:", e)
+                    print("câmeras da espreita:", e)
                 try:      # 94: o vento virou na tocaia. 03/12: sem aviso (o vento só no resumo da chegada); a função
                     painel.vigiar_vento_emboscada(self)   # segue rodando porque encerra a tocaia velha (3 h)
                 except Exception as e:
-                    print("vento da tocaia:", e)
+                    print("vento da espreita:", e)
             if time.time() - getattr(self, "_censo_snap", 0) > 600:
                 self._censo_snap = time.time()
                 try:
@@ -5345,7 +5549,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     return self.responder(200, {"ok": True, "lista": painel.opcoes_tocaia(APP)})
                 except Exception as e:
-                    print("opções de tocaia:", e)
+                    print("opções de espreita:", e)
                     return self.responder(200, {"ok": False, "lista": []})
         if caminho == "/api/trofeus_vistos":        # 05/12: aba dos avistamentos de possíveis troféus
             with APP.lock:

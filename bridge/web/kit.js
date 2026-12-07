@@ -205,6 +205,9 @@ function kitPorObjeto(item) {
 
 // ---- montar tudo
 async function kitAuto() {
+  return abrirSugestoes([{ tag: kit.tag, nome: kit.nome }], null);     // 07/12: sugestões para confirmar uma a uma
+}
+async function kitAutoAntigo() {
   let r;
   try { r = await post("/api/mochila", { acao: "kit_previa", tag: kit.tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
   if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");

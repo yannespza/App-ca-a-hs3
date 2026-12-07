@@ -555,9 +555,9 @@ def historico_zona(c, z):
 
 
 # ---------------------------------------------------------------- 06/12: relatório de cada tocaia (sugestão 3)
-FIM_TOCAIA = {"abate": "Tocaia encerrada no abate.", "abandonada": "Você abandonou a missão.", "parada": "Você parou a tocaia.",
-              "expirou": "A tocaia passou de 3 horas reais e acabou sozinha.", "prazo": "O prazo da missão acabou.",
-              "trocada": "Você começou outra tocaia."}
+FIM_TOCAIA = {"abate": "Espreita encerrada no abate.", "abandonada": "Você abandonou a missão.", "parada": "Você parou a espreita.",
+              "expirou": "A espreita passou de 3 horas reais e acabou sozinha.", "prazo": "O prazo da missão acabou.",
+              "trocada": "Você começou outra espreita."}
 NO_HORARIO_MIN = 30          # chegou até 30 min de jogo antes ou depois da hora prevista = no horário
 
 
@@ -639,9 +639,9 @@ def texto_relatorio(r):
             partes.append(FIM_TOCAIA[r["fim"]].replace("tocaia", "espreita"))
         return " ".join(partes)
     quem = "o alvo" if r.get("alvo") else "o bando"
-    partes = [f"Tocaia de {r.get('especie_nome') or 'animal'}: {'abatido' if r.get('abatido') else 'sem abate'}."]
+    partes = [f"Espreita de {r.get('especie_nome') or 'animal'}: {'abatido' if r.get('abatido') else 'sem abate'}."]
     if r.get("ja_estava") and not r.get("chegou"):
-        partes.append(f"{quem.capitalize()} já estava na zona quando a tocaia começou.")
+        partes.append(f"{quem.capitalize()} já estava na zona quando a espreita começou.")
     elif r.get("chegou"):
         t = f"{quem.capitalize()} chegou à zona às {r['chegou_hora']}" if r.get("chegou_hora") else f"{quem.capitalize()} chegou à zona"
         if r.get("lado"):
@@ -673,7 +673,7 @@ def relatorio_tocaia(c, e, fim, abatido=False):
     try:
         acompanhar_tocaia(c)
     except Exception as x:
-        print("acompanhar tocaia:", x)
+        print("acompanhar espreita:", x)
     e["relatado"] = True
     try:                                  # 06/12 22h43: a espreita aprende com o que aconteceu
         import espreita
@@ -719,7 +719,7 @@ def encerrar_tocaia(c, fim, abatido=False):
     try:
         r = relatorio_tocaia(c, e, fim, abatido)
     except Exception as x:
-        print("relatório da tocaia:", x)
+        print("relatório da espreita:", x)
     c.emboscada_ativa = None
     c.dados.pop("emboscada", None)
     c._emb_jogo_em = 0
@@ -738,7 +738,7 @@ def mostrar_relatorio_pendente(c, espera_s=8):
         return None
     c._relatorio_pendente = None
     if hasattr(c, "avisar"):
-        c.avisar(p["texto"], titulo="Relatório da tocaia", sub=p.get("especie_nome"), icone="trilha", falar=False, card=False, tipo="tocaia")
+        c.avisar(p["texto"], titulo="Relatório da espreita", sub=p.get("especie_nome"), icone="trilha", falar=False, card=False, tipo="tocaia")
     return p["texto"]
 
 
@@ -1130,7 +1130,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
     st = c.estado or {}
     pos, h = st.get("pos"), st.get("hora")
     if not c.em_reserva() or not isinstance(pos, dict) or not isinstance(h, (int, float)):
-        return {"ok": False, "erro": "Entre numa reserva para planejar a tocaia."}
+        return {"ok": False, "erro": "Entre numa reserva para planejar a espreita."}
     if isinstance(origem, dict):
         # 06/12 23h33: espreita: o plano parte do ponto de chegada (você vai por teleporte ou viagem rápida). Partindo
         # de onde você está (km de distância), a rota pedia ao jogo o relevo de uma área enorme (9 mil pontos) e
@@ -1410,7 +1410,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
     try:
         cam = rotas.caminhada(nivel, mundo, (pos["x"], pos["y"]), (aprox["x"], aprox["y"]), extra, vento_para=vp) if mundo else None
     except Exception as e_:
-        print("rota da tocaia:", e_)
+        print("rota da espreita:", e_)
         cam = None
     pontos = (cam or {}).get("pontos") or [[pos["x"], pos["y"]], [aprox["x"], aprox["y"]]]
     trilha_m = (cam or {}).get("trilha_m") or 0
@@ -1419,7 +1419,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
         fim = rotas.caminhada(nivel, mundo, (aprox["x"], aprox["y"]), (espera["x"], espera["y"]), extra_final,
                               vento_para=vp) if mundo else None
     except Exception as e_:
-        print("rota final da tocaia:", e_)
+        print("rota final da espreita:", e_)
         fim = None
     fim_pts = (fim or {}).get("pontos") or [[aprox["x"], aprox["y"]], [espera["x"], espera["y"]]]
     rota = [{"x": p_[0], "y": p_[1]} for p_ in pontos] + [{"x": p_[0], "y": p_[1]} for p_ in fim_pts[1:]]
@@ -1463,7 +1463,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
                   "min_reais": vr["min_reais"], "sair": "agora" if ja_v else _hora_txt(sair_v), "sair_h": round(sair_v, 2),
                   "ja": ja_v, "poupa_min": max(0, round((viagem_h - vr["viagem_h"]) * HORA_JOGO_S / 60))}
     except Exception as e_:
-        print("viagem rápida da tocaia:", e_)
+        print("viagem rápida da espreita:", e_)
     # 06/12 (usuário): o plano diz a hora exata em que você chega ao ponto e em que o bando chega à zona
     horarios = None
     try:
@@ -1477,7 +1477,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
         if hb:
             horarios["folga_min"] = hb["min_reais"] - round(voce_s / 60)
     except Exception as e_:
-        print("horários da tocaia:", e_)
+        print("horários da espreita:", e_)
     rumo_espera = _rumo_bussola(espera, z)
     ate_aprox = round(metros - _dist(aprox, espera))
     passos = [
@@ -1519,7 +1519,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
         try:
             equip = equipamento_emboscada(c, tag, _dist(espera, z))
         except Exception as e_:
-            print("equipamento da tocaia:", e_)
+            print("equipamento da espreita:", e_)
     return {"ok": True, "especie": tag, "especie_nome": nome_especie(tag), "equipamento": equip,
             "origem": {"x": pos["x"], "y": pos["y"]},
             "alternativas": [{"x": o[1]["x"], "y": o[1]["y"], "tipo_nome": NOME_ZONA_TIPO.get(o[1].get("tipo"), o[1].get("tipo")),
@@ -2600,7 +2600,7 @@ def _especie_na_pergunta(c, t):
 
 
 NAO_CONTO = ("Onde os bichos estão agora é com você e o binóculo, parceiro: assim tem graça. "
-             "Me pergunte de zona, horário, vento, arma ou tocaia.")
+             "Me pergunte de zona, horário, vento, arma ou espreita.")
 
 
 def earl_responder(c, texto):
@@ -2696,10 +2696,10 @@ def _resumo_emboscada(c, tag):
     try:
         pl = emboscada(c, tag)
     except Exception as e:
-        print("Earl tocaia:", e)
+        print("Earl espreita:", e)
         return None
     if not pl.get("ok"):
-        return (pl.get("erro") or "Não achei como montar essa tocaia agora.")
+        return (pl.get("erro") or "Não achei como montar essa espreita agora.")
     z, e = pl["zona"], pl["espera"]
     onde = f"na {e['estrutura'].lower()}" if e.get("estrutura") else f"a {e['dist_zona']} m da zona"
     vr = pl.get("viagem_rapida")
@@ -2711,7 +2711,7 @@ def _resumo_emboscada(c, tag):
         ida = f"Caminhada de {pl['metros']} m. "
     return (f"Para {pl['especie_nome'].lower()}: zona de {(z.get('tipo_nome') or '').lower()}, espere {onde}, "
             f"saia {sair} e chegue até {pl['chegada']}. " + ida +
-            "Abra a Tocaia no app para usar o plano e ver a rota.")
+            "Abra a Espreita no app para usar o plano e ver a rota.")
 
 
 def primeiro_nome(c):
@@ -2896,7 +2896,7 @@ def atualizar_emboscada(c):
                     try:
                         c.avisar(f"O jogo mostrou que o ponto de espera não dava visão ou subida boa. Novo ponto a "
                                  f"{round(_dist(pos, pl['espera']))} metros de você, visão {pl['espera']['visao']['texto']}.",
-                                 titulo="Ponto da tocaia mudou", sub=e.get("especie_nome"), icone="trilha", card=False)
+                                 titulo="Ponto da espreita mudou", sub=e.get("especie_nome"), icone="trilha", card=False)
                     except Exception as e_:
                         print("aviso do ponto:", e_)
     else:
@@ -3108,7 +3108,7 @@ def briefing_tocaia(c, raio=100):
         vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         vivos = []
-    frases = ["Chegou na tocaia.", _frase_vento(c, pos, e), _frase_bicho_tocaia(c, e, vivos)]
+    frases = ["Chegou na espreita.", _frase_vento(c, pos, e), _frase_bicho_tocaia(c, e, vivos)]
     return " ".join(f for f in frases if f)
 
 
@@ -3123,7 +3123,7 @@ def resumo_zona_veterano(c, m):
     z, esp_pt = e["zona"], e["espera"]
     nome = (nome_especie(e.get("especie")) or "").lower()
     tipo = (z.get("tipo_nome") or NOME_ZONA_TIPO.get(z.get("tipo"), "animais")).lower()
-    fr = [f"A tocaia é na zona de {tipo}" + (f" de {nome}" if nome else "")]
+    fr = [f"A espreita é na zona de {tipo}" + (f" de {nome}" if nome else "")]
     if isinstance(pos, dict):
         fr[0] += f", a {round(_dist(pos, esp_pt) / 10) * 10} metros de você, para o {_rumo_nome(_rumo_bussola(pos, esp_pt))}"
     fr[0] += "."

@@ -204,6 +204,26 @@ def _bate(a, r, populacao, pop, id_):
     return True
 
 
+def abate_encerra(c, e, ab):
+    """07/12 (usuário): a espreita só acaba quando você abate o animal da missão. Bicho de outra espécie, ou da mesma
+    espécie sem o que a missão pede (sexo, idade, potencial, o animal exato), não encerra: a espreita continua e o
+    relatório de fim não sai. Sem missão pedindo nada além da espécie, vale qualquer um dela."""
+    tag = (e or {}).get("especie")
+    if not tag or not painel._mesma((ab or {}).get("especie"), tag):
+        return False
+    reqs = requisitos(c, tag)
+    if not reqs:
+        return True
+    id_ = ab.get("id")
+    animais, populacao, pop = _censo_bichos(c)
+    a = None
+    if animais and id_ is not None:
+        a = animais.get(id_) or animais.get(str(id_)) or (animais.get(int(id_)) if str(id_).isdigit() else None)
+    if a is None:
+        a = ab
+    return any(_bate(a, r, populacao, pop, id_) for r in reqs)
+
+
 def tem_exato(c, ids, reqs, censo=None):
     """Algum dos bichos (ids) atende a alguma exigência da missão?"""
     if not reqs or not ids:
@@ -714,6 +734,61 @@ def ponto_teleporte(c, e):
     pt = pontos(c, z, e.get("especie"), vp, terr)
     e["ponto_chegada"] = pt["chegada"]
     return pt["chegada"], True
+
+
+# ------------------------------------------------------------------ 07/12: teleporte direto para a espreita
+TELE_M = 300           # o teleporte deixa você a ~300 m do ponto da espreita
+TELE_N = 12            # pontos medidos em volta
+
+
+def candidatos_teleporte(c, e):
+    """07/12 (usuário): onde o teleporte da espreita pode deixar você. 12 pontos a ~300 m do ponto da espreita (fora
+    da água e a 200 m ou mais da zona, para não espantar) mais as estruturas de caça a 200–400 m dele (10 m antes da
+    estrutura, com a altura do mapa). Pontos a até 60 m de uma estrutura contam como "perto de estrutura".
+    A escolha é feita no jogo (companion._escolher_chegada_espreita), nesta ordem: chão medido, estrutura perto,
+    visão limpa até a zona. O vento NÃO entra: ao chegar o app só diz se você está contra ou a favor dele."""
+    esp, z = e.get("espera"), e.get("zona")
+    if not isinstance(esp, dict) or not isinstance(z, dict):
+        return []
+    try:
+        terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
+    except Exception:
+        terr = None
+    estr = [s for s in _estruturas(c) if isinstance(s.get("x"), (int, float))]
+    out = []
+    for k in range(TELE_N):
+        ang = 2 * math.pi * k / TELE_N
+        p = {"x": esp["x"] + math.cos(ang) * TELE_M * 100, "y": esp["y"] + math.sin(ang) * TELE_M * 100}
+        if painel._na_agua(terr, p) or painel._dist(p, z) < 200:
+            continue
+        p["estrutura"] = any(painel._dist(p, s) <= 60 for s in estr)
+        out.append(p)
+    for s in estr:
+        if not isinstance(s.get("z"), (int, float)) or not s["z"]:
+            continue
+        d = painel._dist(s, esp)
+        if not (200 <= d <= 400) or painel._dist(s, z) < 200:
+            continue
+        k = 10.0 / d                     # 10 m antes da estrutura, do lado do ponto (no centro dela o jogo prende)
+        out.append({"x": s["x"] + (esp["x"] - s["x"]) * k, "y": s["y"] + (esp["y"] - s["y"]) * k, "z": float(s["z"]),
+                    "estrutura": True, "nome": s.get("nome")})
+    return out
+
+
+def nota_chegada(cand, chao, visao):
+    """Ordem de escolha do ponto de chegada: chão medido > estrutura perto > visão limpa até a zona."""
+    return (1 if chao else 0, 1 if cand.get("estrutura") else 0, round(visao or 0.0, 2))
+
+
+def aviso_vento_chegada(c, pos, zona):
+    """Texto do aviso ao chegar: contra o vento (o seu cheiro não chega à zona) ou a favor (chega). None sem vento."""
+    vp = painel._vento_para(c)
+    if vp is None or not isinstance(pos, dict) or not isinstance(zona, dict):
+        return None
+    d = painel._dist(pos, zona)
+    if painel._cheiro_chega(pos, zona, vp, alcance=d + 60):
+        return f"Você está a favor do vento: ele leva o seu cheiro para a zona, a {round(d)} metros. Vale dar a volta."
+    return f"Você está contra o vento: o seu cheiro não vai para a zona, a {round(d)} metros."
 
 
 # ------------------------------------------------------------------ 06/12 22h43: o bando saiu da zona (aviso falado)

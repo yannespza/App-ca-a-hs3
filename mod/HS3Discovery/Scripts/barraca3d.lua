@@ -135,9 +135,12 @@ function M.sincronizar(ctx)
     for id in pairs(criadas) do
         if not l[id] then apagar(id, ctx) end
     end
-    -- no máximo uma barraca criada por passo (1 s), para não pesar
+    -- no máximo uma barraca criada a cada 2 s (07/12: antes 1 por segundo; 6 seguidas no fim do calmo antes da queda)
     for id, b in pairs(l) do
+        if os.time() - (_G.HS3_B3D_CRIOU or 0) < 2 then break end
         if not atorDe(id) and (falhas[id] or 0) < 3 then
+            _G.HS3_B3D_CRIOU = os.time()
+            _G.HS3_MAPA_MEXEU = os.time()
             local okC, eC = pcall(criar, id, b, ctx)
             if not okC then
                 falhas[id] = (falhas[id] or 0) + 1

@@ -226,6 +226,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Copiar ou aumentar TArray de structs do jogo pelo Lua (arr[n+1] = arr[1] é cópia rasa): corrompeu memória (mapa grande, 30/11). Nunca fazer.
 - Reler NavigationContentComponent.NavigationActorDataMap/ChildsMap logo após uma descoberta (ACCESS_VIOLATION 0xffffffffffffffff em lua_rawget, 30/11, ao ver uma uapiti). Agora as posições são lidas uma vez por reserva e guardadas.
 - LoopAsync mexendo no Lua em paralelo com os ganchos do jogo (ACCESS_VIOLATION 0x0 em Lua::get_string, 01/12, marcando vários coelhos de uma vez). O LoopAsync roda numa linha separada que usa o mesmo Lua. Regra: todo laço usa LoopInGameThreadWithDelay (helper loopJogo / _G.HS3_LOOP no main.lua); as teclas (RegisterKeyBind) só ligam uma flag, e o laço do jogo grava o evento.
+- 07/12 06:38 (v0.1.315): ACCESS_VIOLATION 0x34 dentro de TArray:ForEach chamado de dentro de outro TArray:ForEach
+  (pilha: laço do jogo → 3 pcall → ForEach → ForEach). 90 s depois de um teleporte (fim do calmo) o mod fez tudo no
+  mesmo segundo: 12 ícones no mapa do jogo (barracas + paradas da rota), 6 barracas 3D (1 por segundo) e as leituras de
+  lista dentro de lista (descobertas do save em exportPois e contratos). O usuário mexia nas paradas da rota (cada
+  mudança regrava a lista de ícones do jogo). Desde a v0.1.316: `listasLivres()` no main.lua — leituras de lista dentro
+  de lista só 30 s depois do fim do calmo e 15 s depois de o mod mexer no mapa do jogo (`_G.HS3_MAPA_MEXEU`, anotado
+  por barracas.lua e barraca3d.lua); barraca 3D uma a cada 2 s; contratos lidos só ao entrar, 6 s depois de um abate e
+  quando a assinatura barata (tamanho de ActiveContracts + rastreado) muda; a rota com várias paradas saiu do app.
 - 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
   finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
   ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de
