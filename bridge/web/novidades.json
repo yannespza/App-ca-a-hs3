@@ -1,5 +1,13 @@
 [
  {
+  "id": "2026-12-06h",
+  "titulo": "Espreita: 3 dias do jogo para repetir o bando",
+  "itens": [
+   "O bando em que você já fez espreita só volta à lista depois de 3 dias do jogo (passar o tempo e dormir contam).",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06g",
   "titulo": "Espreita não repete o bando",
   "itens": [

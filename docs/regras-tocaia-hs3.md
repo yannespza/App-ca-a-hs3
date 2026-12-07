@@ -169,8 +169,10 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
     espreitas"); zonas com mais chegadas com bicho sobem (depois da estrutura e do número de bichos); o cartão mostra
     "Suas espreitas aqui: A de B com o bicho na chegada".
 - 06/12 22h55 (usuário: "nunca sugerir o mesmo bando seguidamente; dar um espaço de tempo"): bando (bando_jogo; sem
-  ele, a zona) em que você usou uma espreita fica fora da lista e da sugestão de outro bando por 1 h real
-  (PAUSA_BANDO_S, contada de quando você usou), e o da espreita em uso também. Guardado em dados["espreitas_recentes"].
+  ele, a zona) em que você usou uma espreita fica fora da lista e da sugestão de outro bando, e o da espreita em uso
+  também. 06/12 23h00 (usuário: "pode colocar 3 dias do jogo de intervalo"): 3 dias do jogo (PAUSA_BANDO_H = 72 h,
+  pelo relógio do app: dia_jogo × 24 + hora, então passar o tempo e dormir contam), contados de quando você usou; sem
+  o relógio do jogo, 18 h reais. Guardado em dados["espreitas_recentes"].
 
 ## Missões de tocaia do Earl
 

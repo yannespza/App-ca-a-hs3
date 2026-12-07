@@ -22,7 +22,8 @@ MAX_BANDOS = 5
 TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
 PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
 RAIO_NA_ZONA = 120
-PAUSA_BANDO_S = 3600      # 06/12 22h55 (usuário): bando em que você já fez espreita só volta a ser sugerido depois de 1 h real
+PAUSA_BANDO_H = 72        # 06/12 23h00 (usuário): bando em que você já fez espreita só volta depois de 3 dias do jogo
+PAUSA_BANDO_S = PAUSA_BANDO_H * painel.HORA_JOGO_S     # sem o relógio do jogo: o mesmo em tempo real (18 h)
 SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
 
 
@@ -239,11 +240,26 @@ def _chave_bando(z):
     return str(z.get("bando_jogo") or z.get("bando") or painel.chave_zona(z))
 
 
+def _tempo_jogo(c):
+    """Horas do jogo contadas pelo app (dia do jogo × 24 + hora); None sem o relógio."""
+    h = (c.estado or {}).get("hora")
+    d = c.dados.get("dia_jogo") or 0          # ainda não virou nenhum dia: dia 0 (o mesmo que contar_dias usa)
+    return d * 24 + h if isinstance(h, (int, float)) and isinstance(d, (int, float)) else None
+
+
+def _em_pausa(r, agora, tj):
+    """3 dias do jogo (passar o tempo e dormir contam); sem o relógio do jogo, 18 h reais."""
+    if tj is not None and isinstance(r.get("t_jogo"), (int, float)):
+        return -0.01 <= tj - r["t_jogo"] < PAUSA_BANDO_H - 0.01
+    return agora - (r.get("ts") or 0) < PAUSA_BANDO_S
+
+
 def bandos_em_pausa(c, agora=None):
-    """Bandos (e zonas) em que você fez espreita há menos de PAUSA_BANDO_S, mais o da espreita em uso."""
+    """Bandos (e zonas) em que você fez espreita há menos de 3 dias do jogo, mais o da espreita em uso."""
     agora = agora or time.time()
     nv = c.nivel()
-    rec = [r for r in c.dados.get("espreitas_recentes") or [] if agora - (r.get("ts") or 0) < PAUSA_BANDO_S]
+    tj = _tempo_jogo(c)
+    rec = [r for r in c.dados.get("espreitas_recentes") or [] if _em_pausa(r, agora, tj)]
     if len(rec) != len(c.dados.get("espreitas_recentes") or []):
         c.dados["espreitas_recentes"] = rec
     fora = {r.get("bando") for r in rec if r.get("nivel") == nv} | {r.get("zona") for r in rec if r.get("nivel") == nv}
@@ -255,9 +271,10 @@ def bandos_em_pausa(c, agora=None):
 
 
 def _anotar_recente(c, z):
-    rec = [r for r in c.dados.get("espreitas_recentes") or [] if time.time() - (r.get("ts") or 0) < PAUSA_BANDO_S]
-    rec.append({"nivel": c.nivel(), "bando": _chave_bando(z), "zona": painel.chave_zona(z), "ts": time.time()})
-    c.dados["espreitas_recentes"] = rec[-50:]
+    tj = _tempo_jogo(c)
+    rec = [r for r in c.dados.get("espreitas_recentes") or [] if _em_pausa(r, time.time(), tj)]
+    rec.append({"nivel": c.nivel(), "bando": _chave_bando(z), "zona": painel.chave_zona(z), "ts": time.time(), "t_jogo": tj})
+    c.dados["espreitas_recentes"] = rec[-200:]
     c.salvar_pendente = True
 
 

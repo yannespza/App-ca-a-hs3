@@ -1601,7 +1601,7 @@ def t_espreita_esperar(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
-@regra("Espreita: nunca o mesmo bando seguido; bando que já teve espreita só volta depois de 1 h real")
+@regra("Espreita: nunca o mesmo bando seguido; bando que já teve espreita só volta depois de 3 dias do jogo")
 def t_espreita_pausa(c, mod, painel, **_):
     import espreita
     zs, bichos = _tres_bandos()
@@ -1613,10 +1613,16 @@ def t_espreita_pausa(c, mod, painel, **_):
     painel.encerrar_tocaia(c, "parada")
     bs = espreita.opcoes(c)["lista"][0]["bandos"]
     assert not any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "sugeriu de novo o bando da última espreita"
-    for r in c.dados["espreitas_recentes"]:
-        r["ts"] -= espreita.PAUSA_BANDO_S + 1
-    bs = espreita.opcoes(c)["lista"][0]["bandos"]
-    assert any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "o bando não voltou depois da pausa"
+    dia0 = c.dados.get("dia_jogo")
+    try:
+        c.dados["dia_jogo"] = (dia0 or 0) + 2           # 2 dias depois: ainda em pausa
+        assert not any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in espreita.opcoes(c)["lista"][0]["bandos"]), \
+            "o bando voltou antes de 3 dias do jogo"
+        c.dados["dia_jogo"] = (dia0 or 0) + 3
+        bs = espreita.opcoes(c)["lista"][0]["bandos"]
+        assert any(dist({"x": b["zx"], "y": b["zy"]}, z0) < 5 for b in bs), "o bando não voltou depois de 3 dias do jogo"
+    finally:
+        c.dados["dia_jogo"] = dia0
     c.dados["missoes"] = []
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
