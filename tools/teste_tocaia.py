@@ -1355,7 +1355,7 @@ def _missao(c, especie=None, grupo=None, mid="m_esp"):
 
 
 def _tres_bandos():
-    zs = []
+    zs, bichos = [], []
     for k in range(3):
         b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
         zs.append(zona(b, grupo=10 + k))
@@ -1493,7 +1493,7 @@ def t_espreita_sem_ofertas(c, mod, painel, **_):
 
 
 def _seis_bandos():
-    zs = []
+    zs, bichos = [], []
     for k in range(6):
         b = {"x": Z_BEBER["x"] - k * 60000, "y": Z_BEBER["y"] + k * 50000}
         zs.append(zona(b, grupo=30 + k))

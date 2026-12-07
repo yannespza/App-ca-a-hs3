@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (60 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (61 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -198,7 +198,14 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
   - Ordem dos bandos: 1º na zona agora (aves/coelhos que ainda vão sair depois), 2º o tempo que resta (maior primeiro;
     sem horário, depois), 3º estrutura de caça, 4º mais bichos, 5º as suas espreitas, 6º distância. O cartão mostra
     "resta ~N min" (reais). (A estrutura deixou de vir antes do tempo que resta.)
-  - Predador (lobo, urso, felinos, raposa, coiote): aviso "circula muito: a zona pode esvaziar em poucos minutos".
+  - (substituído logo abaixo) Predador: aviso "circula muito".
+- 07/12 00h08 (usuário: "acho que os predadores ficam mais nas zonas de descanso; confira direto no jogo; se for o caso,
+  a regra para predadores será apenas zonas de descanso") — conferido no jogo das 10h20 às 10h35 (descanso deles):
+  lobo 64–66 bichos em zonas de descanso, 0 de 12 zonas esvaziaram; urso 10–11, 0 de 10; raposa 13, 1 de 13. Nas de
+  comer/beber, no horário de comer, lobo e urso esvaziam em minutos. Regra: predador (lobo, urso, felinos, raposa,
+  coiote) = espreita SÓ em zona de descanso; a margem de ~20 min vale até o fim do horário de DORMIR da espécie
+  (crepusculares 9h41–14h18 e 19h36–4h23; puma, diurno, 16h36–7h23; raposa, noturna, 4h23–19h36). O cartão diz
+  "Predador: só nas zonas de descanso". Gato-do-mato quase não fica em zona (6–7 de 9 fora de todas).
 
 ## Missões de tocaia do Earl
 

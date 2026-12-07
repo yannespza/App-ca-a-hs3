@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07b",
+  "titulo": "Espreita de predador só na zona de descanso",
+  "itens": [
+   "Conferido no jogo: no horário de dormir, lobos, ursos e raposas ficam parados nas zonas de descanso (nenhuma esvaziou em 15 min de jogo); nas de comer e beber eles saem em minutos.",
+   "Espreita de predador agora só em zona de descanso, com a folga de ~20 min até o fim do horário de dormir da espécie.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-07a",
   "titulo": "Espreita medida no jogo e app mais leve",
   "itens": [

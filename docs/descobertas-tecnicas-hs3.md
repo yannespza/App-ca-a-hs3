@@ -181,7 +181,11 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
       gradual: começa ~20 min do jogo antes (bebida primeiro, depois comida, rumo ao descanso) e segue depois do fim;
       das 9h20 às 9h46, 20–35% das zonas esvaziaram (veado 8/37, mula 10/35, uapiti 7/20). Às 9h46 ainda havia 74 de
       85 veados nas zonas de comer. Por bicho: 60–80% seguiam na mesma zona 0,3–0,7 h depois, mesmo cruzando o fim.
-    - Predador circula: lobo 2 de 5 zonas vazias em 0,23 h e 4 de 5 em 0,4 h; urso 3 de 3 em 0,44 h.
+    - Predador circula no horário de comer: lobo 2 de 5 zonas de comer/beber vazias em 0,23 h e 4 de 5 em 0,4 h; urso
+      3 de 3 em 0,44 h (às 9h06, 33 de 71 lobos fora de qualquer zona). No horário de DORMIR param nas zonas de
+      descanso (07/12, 10h20–10h35 do jogo, 5 leituras): lobo 64–66 bichos em 12 zonas de descanso, 0 esvaziaram; urso
+      10–11 em 10, 0; raposa (dorme de dia) 13 em 13, 1 esvaziou. Gato-do-mato: 6–7 de 9 fora de todas as zonas; puma
+      (diurno) nas de beber.
     - O ponto mais novo do rastro fica 40–100 m atrás de onde o jogo mostra o bicho andando (1 ponto a cada ~70 m);
       parado, igual.
     - A 4ª espreita de 06/12 (bando saiu às 7h36, 2 h antes do fim do horário) foi o caso raro de troca no meio do
