@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (58 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (60 regras, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -189,6 +189,16 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
     9.048 pontos às 23h14) e o mod ficava lento (barraca 3D, bichos no mapa).
   - Lentidão: cada parte do ciclo do app é medida; passo ≥ 0,5 s vai para o registro ("lento: …", 1 vez por minuto
     por passo) e /api/lentidao mostra a média e o máximo de cada um.
+- 06/12 23h44 (usuário: "11 min é muito curto, vc tinha dito uns 20"; "ofereça tbm quando o bando acabou de chegar";
+  "ordem pelo tempo que ainda resta, do maior pro menor"; "analise pelo jogo aberto") — medido no jogo (descobertas):
+  - Margem: ~20 min reais (FICA_MIN_H = 1,35 h do jogo) até o fim do horário de comer DA ESPÉCIE (horarios_<mapa>),
+    que é quando os bandos começam a sair; sem esse horário, as horas da zona; aprendido nas suas espreitas manda.
+  - Acabou de chegar: bicho da simulação andando cujo ponto mais novo está na zona e mais perto do centro que o
+    anterior conta ("N acabando de chegar na zona"). Andando para fora continua não contando.
+  - Ordem dos bandos: 1º na zona agora (aves/coelhos que ainda vão sair depois), 2º o tempo que resta (maior primeiro;
+    sem horário, depois), 3º estrutura de caça, 4º mais bichos, 5º as suas espreitas, 6º distância. O cartão mostra
+    "resta ~N min" (reais). (A estrutura deixou de vir antes do tempo que resta.)
+  - Predador (lobo, urso, felinos, raposa, coiote): aviso "circula muito: a zona pode esvaziar em poucos minutos".
 
 ## Missões de tocaia do Earl
 

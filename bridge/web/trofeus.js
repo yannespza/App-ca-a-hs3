@@ -141,4 +141,5 @@ async function viajarTrofeu(id) {
 
 $("f-trofeus").onchange = (e) => e.target.checked ? grupoTrofeus.addTo(mapa) : mapa.removeLayer(grupoTrofeus);
 carregarTrofeus();
-setInterval(() => { if (!document.hidden) carregarTrofeus(); }, 15000);
+// 06/12 23h46: só com a aba Troféus aberta ou a camada no mapa ligada
+setInterval(() => { if (!document.hidden && (abaAtual === "trofeus" || ($("f-trofeus") || {}).checked)) carregarTrofeus(); }, 15000);

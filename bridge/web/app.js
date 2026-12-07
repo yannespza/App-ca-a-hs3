@@ -35,9 +35,19 @@ const grupoZonas = L.layerGroup().addTo(mapa);
 // zonas de necessidade descobertas (como no mapa do jogo): silhueta da espécie + cor do tipo
 const TIPO_ZONA = { Eating: ["Comer", "comer"], Drinking: ["Beber", "beber"], Sleeping: ["Descansar", "dormir"], Roaming: ["Circulação", "circular"] };
 let zonasTexto = "";
+// 06/12 23h46 (usuário: "o app tá muito pesado"): as zonas (~650 KB) só vêm quando mudam; a página guarda a última
+let zonasCache = { v: "", lista: [] };
+async function zonasDoApp() {
+  try {
+    const r = await (await fetch("/api/zonas?v=" + encodeURIComponent(zonasCache.v))).json();
+    if (r && !r.igual && Array.isArray(r.zonas)) zonasCache = { v: r.v, lista: r.zonas };
+  } catch { return null; }
+  return zonasCache;
+}
 async function carregarZonas() {
-  let texto = "", lista = [];
-  try { texto = await (await fetch("/api/zonas")).text(); lista = JSON.parse(texto); } catch { return; }
+  const zc = await zonasDoApp();
+  if (!zc) return;
+  const texto = zc.v, lista = zc.lista;
   const fEsp = mapa.hasLayer(grupoManejo) ? $("mj-filtro").value : "";
   // zona "ativa agora": os animais foram vistos nela até 1 h antes ou depois da hora atual do jogo (fica maior)
   const hJogo = (ultimoEstado || {}).hora, hh = typeof hJogo === "number" ? Math.floor(hJogo) : null;
@@ -98,9 +108,11 @@ function hull(pts) {
 }
 async function carregarManejoMapa() {
   if (!mapa.hasLayer(grupoManejo)) return;
-  let zt = "", pt = "";
-  try { zt = await (await fetch("/api/zonas")).text(); pt = await (await fetch("/api/manejo_mapa")).text(); } catch { return; }
-  try { manejoZonas = JSON.parse(zt) || []; manejoPontos = JSON.parse(pt); } catch { return; }
+  let pt = "";
+  const zc = await zonasDoApp();
+  if (!zc) return;
+  try { pt = await (await fetch("/api/manejo_mapa")).text(); } catch { return; }
+  try { manejoZonas = zc.lista || []; manejoPontos = JSON.parse(pt); } catch { return; }
   // espécies para o filtro
   const sel = $("mj-filtro"), atual = sel.value;
   const esp = new Map();
@@ -109,7 +121,7 @@ async function carregarManejoMapa() {
   const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([t, n]) => `<option value="${esc(t)}" ${t === atual ? "selected" : ""}>${esc(n)}</option>`).join("");
   if (sel.innerHTML !== ops) sel.innerHTML = ops;
-  const chave = zt + pt + sel.value;
+  const chave = zc.v + pt + sel.value;
   if (chave === manejoTexto) return;
   manejoTexto = chave;
   desenharManejo();
@@ -806,7 +818,7 @@ function renderOfertas(d) {
   if (of.length) html = `<div class="of-topo"><span>${of.length} contratos ${d.reserva ? "de " + esc(d.reserva) : "na mesa"}</span><button class="btn-papel cinza" onclick="renovarOfertas()">Trocar todos</button></div>` + html;
   if (!of.length) html = `<div class="vazio">${d.gerando ? "O Velho Earl está pensando em novos contratos…" : (d.em_reserva ? "Sem contratos no momento." : "Entre numa reserva para receber contratos.")}</div>`;
   else if (d.gerando) html += `<div class="sub">Preparando mais contratos…</div>`;
-  $("ofertas").innerHTML = temporadaHtml(d.temporada) + html + outrasReservas(d);
+  poeHtml("ofertas", temporadaHtml(d.temporada) + html + outrasReservas(d));
 }
 
 // cada reserva guarda os próprios contratos; aqui só um resumo das outras
@@ -838,7 +850,7 @@ function renderAtivas(d) {
     </div>`);
   const partes = lista.concat(fim);
   if (jogo.length) partes.push(`<div class="sep-jogo">Contratos do jogo</div>`, ...jogo);
-  $("ativas").innerHTML = (partes.join("") || `<div class="vazio">${d.reserva ? "Aceite um contrato do Velho Earl." : "Entre numa reserva: cada reserva tem os próprios contratos."}</div>`) + outrasReservas(d);
+  poeHtml("ativas", (partes.join("") || `<div class="vazio">${d.reserva ? "Aceite um contrato do Velho Earl." : "Entre numa reserva: cada reserva tem os próprios contratos."}</div>`) + outrasReservas(d));
 }
 
 async function renovarOfertas() {
@@ -1041,13 +1053,18 @@ function nomeMapa(m) {
 
 async function atualizar() {
   let d;
-  try { d = await (await fetch("/api/estado")).json(); }
+  try { d = await (await fetch("/api/estado" + (pesadoV ? "?pv=" + pesadoV : ""))).json(); }
   catch {
     $("led").className = "led";
     $("conexao-txt").textContent = atualizando ? "Atualizando, aguarde…" : "HS3Companion.exe fechado";
     return;
   }
   if (atualizando && versaoAntes && d.versao !== versaoAntes) { location.reload(); return; }
+  // 06/12 23h46 (usuário: "o app tá muito pesado"): abates e estatísticas só vêm quando mudam
+  const pesadoNovo = d.abates !== undefined;
+  if (!pesadoNovo && ultimoEstado) { d.abates = ultimoEstado.abates || []; d.estatisticas = ultimoEstado.estatisticas || {}; }
+  if (!d.abates) d.abates = [];
+  pesadoV = d.pesado_v || null;
   ultimoEstado = d;
   mostrarAtualizacao(d.atualizacao, d.versao);
   const st = d.estado || {};
@@ -1107,17 +1124,19 @@ async function atualizar() {
     ["Animais rastreados", fmt((d.rastreados || []).length), prox ? `mais perto: ${esc(prox.especie_nome || prox.grupo_nome)}, ${metros(prox.distancia_m)}` : "marque com o binóculo"],
     tempoRotaHud(d, pino, st),
   ];
-  $("telemetria").innerHTML = d.em_reserva ? hud.map(([k, v, s]) => `<div class="hud-item"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join("") : "";
-  const s = d.estatisticas;
-  $("diario").innerHTML = [
+  poeHtml("telemetria", d.em_reserva ? hud.map(([k, v, s]) => `<div class="hud-item"><span>${k}</span><b>${v}</b><small>${s}</small></div>`).join("") : "");
+  const s = d.estatisticas || {};
+  if (pesadoNovo || !document.getElementById("diario")._h) {
+  poeHtml("diario", [
     ["Abates", fmt(s.total_abates)], ["Distância média", metros(s.distancia_media)], ["Tiro mais longo", metros(s.distancia_maxima)],
     ["Melhor genética", s.melhor_genetica ? `${pct(s.melhor_genetica.genetica)} · ${esc(s.melhor_genetica.especie)}` : "–"],
     ["Contratos concluídos", fmt(s.missoes_concluidas)], ["Créditos de contratos", fmt(s.creditos_ganhos)],
-  ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
+  ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(""));
+  }
   const barras = (lista, id) => {
     const max = Math.max(1, ...lista.map(x => x[1]));
-    $(id).innerHTML = lista.slice(0, 8).map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join("")
-      || `<p class="vazio">Nenhum abate ainda.</p>`;
+    poeHtml(id, lista.slice(0, 8).map(([n, v]) => `<div class="barra-lin"><span>${esc(n)}</span><i style="--p:${100 * v / max}%"></i><b>${v}</b></div>`).join("")
+      || `<p class="vazio">Nenhum abate ainda.</p>`);
   };
   const se = d.sessao || {};
   const linhaSessao = (r, titulo) => `<div class="sess"><b>${titulo}</b><span>${r.minutos} min de jogo</span><span>${r.abates} abate${r.abates === 1 ? "" : "s"}</span>
@@ -1127,32 +1146,42 @@ async function atualizar() {
         <span>${r.precisao.um_tiro} de ${r.abates} com um tiro só</span><span>${r.precisao.vitais} em órgão vital</span>
         ${r.precisao.orgao_top ? `<span>Mais atingido: ${esc(r.precisao.orgao_top)}</span>` : ""}
         ${r.precisao.feridos_vivos ? `<span class="neg">${r.precisao.feridos_vivos} ferido${r.precisao.feridos_vivos === 1 ? "" : "s"} ainda vivo${r.precisao.feridos_vivos === 1 ? "" : "s"}</span>` : ""}</div>` : ""}`;
-  if ($("cac-sessao")) $("cac-sessao").innerHTML = se.ativa ? linhaSessao(se, "Agora")
-    : se.ultima ? linhaSessao(se.ultima, "Última sessão") : `<p class="vazio">O resumo aparece quando você entra numa reserva.</p>`;
-  if ($("cac-recordes")) $("cac-recordes").innerHTML = (s.recordes || []).length ? `<div class="recordes">${s.recordes.map(r => `<div class="rec">
+  poeHtml("cac-sessao", se.ativa ? linhaSessao(se, "Agora")
+    : se.ultima ? linhaSessao(se.ultima, "Última sessão") : `<p class="vazio">O resumo aparece quando você entra numa reserva.</p>`);
+  if (!pesadoNovo) return;              // abates e estatísticas não mudaram: o resto da página fica como está
+  poeHtml("cac-recordes", (s.recordes || []).length ? `<div class="recordes">${s.recordes.map(r => `<div class="rec">
       <b>${esc(r.especie)}</b>${r.lendario ? ` <span title="Pelagem rara / lendário">★</span>` : ""}
       <em>${r.pontos ? fmt(Math.round(r.pontos * 10) / 10) + " pts" : pct(r.genetica) + " genética"}</em>
       <small>${[r.sexo, r.peso_kg ? Math.round(r.peso_kg) + " kg" : "", r.distancia_m ? metros(r.distancia_m) : "", quando(r.ts), r.reserva ? nomeMapa(r.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("")}</div>`
-    : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`;
+    : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`);
   barras(s.por_grupo || [], "cac-especies");
   barras((s.por_arma || []).map(([n, v]) => [n.replace(/^ID_/, "").replace(/_/g, " "), v]), "cac-armas");
-  $("ultimos").innerHTML = d.abates.length ? `<table class="tabela"><thead><tr><th>Animal</th><th>Peso</th><th>Troféu</th><th>Genética</th><th>Distância</th><th>Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
+  poeHtml("ultimos", d.abates.length ? `<table class="tabela"><thead><tr><th>Animal</th><th>Peso</th><th>Troféu</th><th>Genética</th><th>Distância</th><th>Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
     d.abates.slice(0, 15).map(a => `<tr><td><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? ` <small>${esc(a.sexo_nome)}</small>` : ""}</td>
       <td>${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
       <td>${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara / lendário">★</span>` : ""}` : "–"}</td>
       <td>${pct(a.genetica)}</td><td>${metros(a.distancia_m)}</td>
       <td title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
       <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table>`
-    : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`;
-  renderSalaTrofeus();
+    : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
+  renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
   const ultimoAb = (d.abates[0] || {}).ts || 0;
   if (cacAbaAtual === "historico" && ultimoAb !== (histAbates[0] || {}).ts) carregarHistorico();
 }
 
+let pesadoV = null;
+// troca o HTML só quando ele mudou (refazer a mesma tabela a cada segundo pesava no celular)
+function poeHtml(el, html) {
+  if (typeof el === "string") el = $(el);
+  if (!el || el._h === html) return;
+  el.innerHTML = html;
+  el._h = html;
+}
 atualizar();
 // 04/12: com a página escondida (minimizada, outra aba, tela do celular apagada) não pergunta nada ao app do PC;
 // ao voltar, atualiza na hora
 setInterval(() => { if (!document.hidden) atualizar(); }, 1000);
+setInterval(() => { if (!document.hidden && abaAtual === "cacadas") renderSalaTrofeus(); }, 20000);   // foto nova do F9
 setInterval(() => { if (nivelAtual && !document.hidden) carregarPois(); }, 15000);
 setInterval(() => { if (nivelAtual && !document.hidden) carregarZonas(); }, 6000);
 document.addEventListener("visibilitychange", () => {
@@ -1180,7 +1209,7 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
   if (abaAtual === "trofeus" && typeof carregarTrofeus === "function") { renderTrofeus(); carregarTrofeus(true); }   // 05/12: aba Troféus
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
   if (abaAtual === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
-  if (abaAtual === "cacadas") cacAba(cacAbaAtual);     // 03/12: Resumo traz os últimos 7 dias (vem com o resto das caçadas)
+  if (abaAtual === "cacadas") { cacAba(cacAbaAtual); renderSalaTrofeus(); }     // 03/12: Resumo traz os últimos 7 dias (vem com o resto das caçadas)
   if (abaAtual === "armario") {                         // 03/12: abrir a Mochila pede ao jogo uma leitura nova na hora
     post("/api/mochila_ler", {}).catch(() => {});
     setTimeout(() => { if (abaAtual === "armario") renderArmario(true); }, 2500);

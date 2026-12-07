@@ -248,7 +248,9 @@ const grupoEmboscada = L.layerGroup().addTo(mapa);
 let emboscadaAssin = "", emboscadaPrevia = false;
 async function abrirEmboscada() {
   let zs = [];
-  try { zs = await (await fetch("/api/zonas")).json(); } catch { return moAviso("O app não respondeu.", "erro"); }
+  const zc = typeof zonasDoApp === "function" ? await zonasDoApp() : null;
+  if (!zc) return moAviso("O app não respondeu.", "erro");
+  zs = zc.lista;
   const esp = {};
   zs.forEach(z => { if (z.especie && !/Bird|Rabbit|Hare/.test(z.especie)) esp[z.especie] = z.especie_nome || z.especie; });
   const lista = Object.entries(esp).sort((a, b) => a[1].localeCompare(b[1]));
@@ -368,7 +370,7 @@ async function carregarOpcoesTocaia(silencioso) {
     const exato = o.exato ? `<div class="of-meta esp-exato">🎯 Um dos bandos tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>${o.por_horario ? "pelo horário" : "bicho na zona agora"}</small>
       <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
-      <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
+      <div class="of-meta">${ms}</div>${lic}${exato}${o.circula ? `<div class="of-meta">⚠ Predador circula muito: a zona pode esvaziar em poucos minutos. Vá direto.</div>` : ""}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
   }).join("") + semBicho;
 }

@@ -4546,7 +4546,21 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if c and time.time() - c[0] < 0.9:
             return c[1]
         r = self._snapshot()
+        try:      # 06/12 23h46 (usuário: "o app tá muito pesado"): versão da parte pesada (abates, estatísticas)
+            r["pesado_v"] = hashlib.md5(json.dumps([r.get("abates"), r.get("estatisticas")], ensure_ascii=False,
+                                                   separators=(",", ":"), default=str).encode("utf-8")).hexdigest()[:12]
+        except Exception:
+            r["pesado_v"] = None
         self._snap = (time.time(), r)
+        return r
+
+    PESADOS = ("abates", "estatisticas")
+
+    def snapshot_leve(self, pv):
+        """O estado sem a parte pesada quando a página já tem a mesma versão dela (a página reaproveita a que tem)."""
+        r = self.snapshot()
+        if pv and r.get("pesado_v") == pv:
+            return {k: v for k, v in r.items() if k not in self.PESADOS}
         return r
 
     def _snapshot(self):
@@ -4965,7 +4979,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "endereco": f"http://{ip}:{porta}" if ip else None,
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
         if caminho == "/api/estado":
-            return self.responder(200, APP.snapshot())
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            return self.responder(200, APP.snapshot_leve((q.get("pv") or [""])[0]))
         if caminho == "/api/pois":
             with APP.lock:
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
@@ -5041,8 +5056,17 @@ class Handler(BaseHTTPRequestHandler):
             with APP.lock:
                 return self.responder(200, APP.melhor_hora(tag))
         if caminho == "/api/zonas":
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1], keep_blank_values=True) if "?" in self.path else {}
             with APP.lock:
-                return self.responder(200, APP.zonas_mapa())
+                zs = APP.zonas_mapa()
+            if "v" not in q:
+                return self.responder(200, zs)
+            # 06/12 23h46 (usuário: "o app tá muito pesado"): a página diz a versão que tem; igual = resposta mínima
+            corpo = json.dumps(zs, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            v = hashlib.md5(corpo).hexdigest()[:12]
+            if q["v"][0] == v:
+                return self.responder(200, {"v": v, "igual": True})
+            return self.responder(200, b'{"v":"' + v.encode() + b'","zonas":' + corpo + b"}")
         if caminho == "/api/historico_avisos":
             with APP.lock:
                 lista = list(reversed(APP.dados.get("avisos_hist") or []))

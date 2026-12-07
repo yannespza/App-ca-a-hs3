@@ -234,6 +234,16 @@ try:
     confere(st_ == 200 and "ao_vivo" in json.loads(corpo_), "manejo: traz a parte ao vivo da simulação (06/12)")
     st_, corpo_ = get("/api/agenda")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and "reservas" in json.loads(corpo_), "agenda dos bichos: /api/agenda responde")
+    st_, corpo_ = get("/api/zonas?v=")
+    zv_ = json.loads(corpo_)
+    st2_, corpo2_ = get("/api/zonas?v=" + str(zv_.get("v")))
+    confere(st_ == 200 and "zonas" in zv_ and json.loads(corpo2_).get("igual") is True,
+            "app leve: zonas só vêm quando mudam (a página manda a versão que tem)")
+    st_, corpo_ = get("/api/estado")
+    pv_ = json.loads(corpo_).get("pesado_v")
+    st2_, corpo2_ = get("/api/estado?pv=" + str(pv_))
+    confere(pv_ and "abates" not in json.loads(corpo2_) and "estado" in json.loads(corpo2_),
+            "app leve: abates e estatísticas só vêm no estado quando mudam")
     st_, corpo_ = get("/api/lentidao")
     confere(st_ == 200 and json.loads(corpo_).get("ok") and isinstance(json.loads(corpo_).get("passos"), list),
             "lentidão: /api/lentidao mostra quanto cada parte do ciclo leva (06/12)")

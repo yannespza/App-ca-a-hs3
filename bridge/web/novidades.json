@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-07a",
+  "titulo": "Espreita medida no jogo e app mais leve",
+  "itens": [
+   "Medi no jogo aberto quanto os bandos ficam nas zonas: no meio do horário quase nenhum sai; a saída começa ~20 min antes do fim do horário de comer da espécie.",
+   "A espreita agora deixa ~20 min reais de folga até esse fim e mostra quanto tempo ainda resta em cada bando.",
+   "Bandos em ordem pelo tempo que resta, do maior para o menor.",
+   "Bando que acabou de chegar na zona também entra na lista.",
+   "Predadores (lobo, urso, felinos, raposa) avisam que circulam muito.",
+   "App mais leve no PC e no celular: o que é pesado (abates, estatísticas, zonas) só é enviado quando muda, e as telas só são redesenhadas quando algo mudou.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-06i",
   "titulo": "Espreita: menos chegadas sem bicho e app mais leve",
   "itens": [

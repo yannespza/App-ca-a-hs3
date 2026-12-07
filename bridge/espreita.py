@@ -21,11 +21,15 @@ MIN_BANDOS = 3
 MAX_BANDOS = 5
 TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
 PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
+# 07/12 00h05 (medido no jogo): predador circula; das zonas com lobo, 2 de 5 esvaziaram em ~4 min reais e as de urso,
+# todas em ~7 min. Veado, uapiti, carneiro: 0–5% no meio do horário.
+CIRCULA = ("Wolf", "Bear", "Feline", "Fox", "Coyote", "Lynx", "Bobcat", "Cougar")
 RAIO_NA_ZONA = 120
 PAUSA_BANDO_H = 72        # 06/12 23h00 (usuário): bando em que você já fez espreita só volta depois de 3 dias do jogo
 PAUSA_BANDO_S = PAUSA_BANDO_H * painel.HORA_JOGO_S     # sem o relógio do jogo: o mesmo em tempo real (18 h)
-FICA_MIN_H = 0.75        # 06/12 23h32: zona cuja janela acaba em menos de 45 min de jogo (~11 min reais) fica de fora:
-#                          o bando está para sair (a 4ª espreita de 06/12 foi às 7h25 numa zona "até 8h"; saiu às 7h36)
+FICA_MIN_H = 1.35        # 06/12 23h44 (usuário: "11 min é muito curto; uns 20 min"): janela acabando em menos de
+#                          ~20 min reais (1,35 h do jogo) fica de fora: o bando está para sair (a 4ª espreita de 06/12
+#                          foi às 7h25 numa zona "até 8h"; o bando saiu às 7h36)
 SO_PARADO_S = 60          # bicho da simulação que se mexeu há menos disso está de passagem, não "na zona"
 
 
@@ -424,24 +428,34 @@ def viagem_rapida(c, chegada, z, vp, pv=None):
 
 
 # ------------------------------------------------------------------ quem está na zona
-def _na_zona(c, tag, z, vivos, agora):
-    """Quantos bichos da espécie estão parados na zona agora (à vista do jogo ou na simulação parados)."""
+def _na_zona(c, tag, z, vivos, agora, detalhe=False):
+    """Quantos bichos da espécie estão na zona agora: à vista do jogo, parados na simulação ou (06/12 23h44, usuário:
+    "ofereça tbm quando o bando acabou de chegar na zona") andando mas ACABANDO DE CHEGAR (o ponto mais novo do rastro
+    está dentro da zona e mais perto do centro que o anterior). Andando para fora da zona = de passagem, não conta.
+    detalhe=True devolve também quantos acabaram de chegar."""
     try:
         import simulacao
         bs = simulacao.bichos(c)
     except Exception:
         bs = {}
-    n, ids = 0, []
+    n, ids, chegando = 0, [], 0
     for a in vivos:
-        if painel._dist(a, z) >= RAIO_NA_ZONA:
+        dz = painel._dist(a, z)
+        if dz >= RAIO_NA_ZONA:
             continue
         if a.get("fonte") == "simulacao":
             b = bs.get(a.get("id")) or bs.get(str(a.get("id")))
             if b and b.get("mudou") is not None and agora - b["mudou"] < SO_PARADO_S:
-                continue                     # andando agora: está de passagem
+                r = b.get("rastro") or []
+                if len(r) < 2:
+                    continue
+                ant = {"x": r[1][0], "y": r[1][1]}
+                if painel._dist(ant, z) <= dz + 5:
+                    continue                 # andando para fora (ou de lado): de passagem
+                chegando += 1
         n += 1
         ids.append(a.get("id"))
-    return n, ids
+    return (n, ids, chegando) if detalhe else (n, ids)
 
 
 def _hora_txt(h):
@@ -493,34 +507,46 @@ def opcoes(c):
                 aberta, fecha, abre_em = janela_agora(c, tag, z, h)
                 if abre_em is None or (not aberta and abre_em > 1.5):
                     continue
-                if aberta and fecha is not None and (fecha - h) % 24 < FICA_MIN_H / 2:
+                if aberta and fecha is not None and (fecha - h) % 24 < FICA_MIN_H:
                     continue                      # aves/coelhos: a janela de comer está acabando
                 cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None,
-                              "ordem": (0 if aberta else 1, painel._dist(pos, z))})
+                              "resta": ((fecha - h) % 24) if aberta and fecha is not None else None,
+                              "dist": painel._dist(pos, z)})
         else:
             vivos = painel._vivos_da(c, tag)
             por_bando = {}
             for z in zs:
-                n, ids = _na_zona(c, tag, z, vivos, agora)
+                n, ids, chegando = _na_zona(c, tag, z, vivos, agora, detalhe=True)
                 if not n:
                     continue
                 k = z.get("bando_jogo") or z.get("grupo") or painel.chave_zona(z)
-                fecha = fica_ate(c, tag, z, h)
+                # 07/12 00h05 (medido no jogo aberto, 13 leituras da simulação das 9h06 às 9h46): o bando sai aos
+                # poucos a partir de ~20 min (de jogo) antes do FIM do horário de comer DA ESPÉCIE (veado 9h41) e segue
+                # saindo depois; no meio do horário quase nenhuma zona esvazia. Vale o fim desse horário (o do jogo),
+                # não as horas arredondadas da zona.
+                aberta_j, fim_j, _ = janela_agora(c, tag, z, h) if _intervalos_comer(c, tag) else (False, None, None)
+                fecha, aprendeu = (fim_j if aberta_j and fim_j is not None else fica_ate(c, tag, z, h)), False
                 hh_ = historico_zona(c, z)
                 if hh_.get("saiu_h") is not None:
-                    fecha = hh_["saiu_h"]
-                if fecha is not None and (fecha - h) % 24 < FICA_MIN_H:
+                    fecha, aprendeu = hh_["saiu_h"], True
+                resta = ((fecha - h) % 24) if fecha is not None else None
+                if resta is not None and resta < FICA_MIN_H:
                     continue                      # o bando está para sair da zona: chegaria e não teria ninguém
                 if k not in por_bando or n > por_bando[k]["n"]:
-                    por_bando[k] = {"z": z, "n": n, "ids": ids, "aberta": True, "fecha": fica_ate(c, tag, z, h),
-                                    "abre_em": 0.0}
-            for v in por_bando.values():
-                v["ordem"] = (-v["n"], -(((v["fecha"] - h) % 24) if v["fecha"] is not None else 0), painel._dist(pos, v["z"]))
-                cands.append(v)
-        cands.sort(key=lambda v: v["ordem"])
-        # um por bando do jogo (caça pequena: cada zona é um bando). Dos 15 melhores, os que têm estrutura de caça para
-        # a espreita vêm SEMPRE primeiro (usuário, 06/12 22h43: "priorizar SEMPRE locais com estruturas"); depois, o
-        # que as suas espreitas ensinaram (bicho ainda lá na chegada)
+                    por_bando[k] = {"z": z, "n": n, "ids": ids, "chegando": chegando, "aberta": True, "fecha": fecha,
+                                    "aprendeu": aprendeu, "abre_em": 0.0, "resta": resta, "dist": painel._dist(pos, z)}
+            cands = list(por_bando.values())
+
+        # 06/12 23h44 (usuário: "classifique a ordem das espreitas pelo tempo que ainda resta, do maior pro menor"):
+        # 1º quem está na zona agora (aves/coelhos que ainda vão sair ficam depois), 2º o tempo que resta (maior primeiro;
+        # sem horário conhecido, depois), 3º estrutura de caça, 4º mais bichos, 5º o que as suas espreitas ensinaram
+        def ordem(v):
+            hist = v.get("nota_hist", 0.5)
+            return (0 if v["aberta"] else 1, v["resta"] is None, -round(v["resta"] or 0, 2),
+                    v.get("pt") is not None and v["pt"]["estrutura"] is None, -(v.get("n") or 0), -round(hist, 1),
+                    (v.get("abre_em") or 0), v["dist"])
+
+        cands.sort(key=ordem)
         vistos_b, pre = set(), []
         for v in cands:
             k = v["z"].get("bando_jogo") or painel.chave_zona(v["z"])
@@ -534,8 +560,7 @@ def opcoes(c):
             pre.append(v)
             if len(pre) >= 15:
                 break
-        escolhidos = sorted(pre, key=lambda v: (v["pt"]["estrutura"] is None, v["ordem"][0], -round(v["nota_hist"], 1))
-                            + tuple(v["ordem"][1:]))[:MAX_BANDOS]
+        escolhidos = sorted(pre, key=ordem)[:MAX_BANDOS]
         # o bicho exato da missão (censo): se um bando fora dos 5 tem, ele entra no lugar do último. O app NÃO diz qual.
         reqs = [] if hor else requisitos(c, tag)
         exato = False
@@ -561,28 +586,30 @@ def opcoes(c):
                         escolhidos.append(fora)
                     exato = True
                     fora.setdefault("nota_hist", 0.5)
-                    # na mesma ordem dos outros: a posição não pode entregar qual bando é
-                    escolhidos.sort(key=lambda v: (v["pt"]["estrutura"] is None, v["ordem"][0], -round(v["nota_hist"], 1))
-                                    + tuple(v["ordem"][1:]))
+                    escolhidos.sort(key=ordem)    # na mesma ordem dos outros: a posição não entrega qual bando é
         bandos = []
         for i, v in enumerate(escolhidos):
             z = v["z"]
             pt = v["pt"]
             hh = v.get("hist") or {}
             vr = viagem_rapida(c, pt["chegada"], z, vp, pv)
-            fecha = v.get("fecha")
-            aprendeu = False
-            if not hor and hh.get("saiu_h") is not None:
-                fecha, aprendeu = hh["saiu_h"], True
+            fecha, aprendeu = v.get("fecha"), v.get("aprendeu")
+            resta_min = round(v["resta"] * painel.HORA_JOGO_S / 60) if v.get("resta") is not None else None
+            resta_txt = f" · resta ~{resta_min} min" if resta_min is not None else ""
             if hor:
-                quando = (f"comendo agora, até {_hora_txt(fecha)}" if v["aberta"] and fecha is not None
+                quando = (f"comendo agora, até {_hora_txt(fecha)}{resta_txt}" if v["aberta"] and fecha is not None
                           else "no horário de comer" if v["aberta"]
                           else f"sai para comer às {_hora_txt((h + v['abre_em']) % 24)}")
             else:
-                quando = (f"{v['n']} na zona agora" + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
-                          + (" (pelas suas espreitas)" if aprendeu else ""))
+                chegou = v.get("chegando") or 0
+                quem = (f"{v['n']} na zona agora" if not chegou else
+                        f"{v['n']} na zona ({chegou} acabando de chegar)" if chegou < v["n"] else
+                        f"{v['n']} acabando de chegar na zona")
+                quando = (quem + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
+                          + (" (pelas suas espreitas)" if aprendeu else "") + resta_txt)
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
+                           "resta_min": resta_min, "chegando": bool(v.get("chegando")),
                            "fecha": _hora_txt(fecha) if fecha is not None else None,
                            "abre_h": None if v["aberta"] or v.get("abre_em") is None else round((h + v["abre_em"]) % 24, 3),
                            "local": "estrutura" if pt["estrutura"] else "chao",
@@ -598,6 +625,7 @@ def opcoes(c):
         except Exception:
             lic = None
         lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
+                      "circula": any(k in tag for k in CIRCULA),
                       "por_horario": hor, "missoes": missoes_, "bandos": bandos,
                       "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
                       "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})

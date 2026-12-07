@@ -173,6 +173,20 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     para a mesma zona e chegando mais perto (predador: 3).
   - Se o jogo atualizar e parar: refazer pedidos "rastro" (acha e lê) e "ler" no contêiner; conferir capacidade e o
     desenho de 24 bytes.
+  - Quanto o bando fica na zona (07/12 23h50–00h00, jogo aberto, Colorado; 13 leituras da lista inteira com o pedido
+    "tabela" — base = ponteiro do contêiner, passo 24, campos x/y f32, ordem/id i32 — das 9h06 às 9h46 do jogo;
+    1 h do jogo = ~15 min reais; espécie pelo censo do app):
+    - Veado-de-cauda-branca, veado-mula, uapiti, carneiro, bisão comem 4h23–9h41. Das 9h06 às 9h20 só 0–5% das zonas
+      de comer/beber esvaziaram (deer 1/36, mula 0/35, uapiti 1/20, carneiro 0/10). Perto do fim do horário a saída é
+      gradual: começa ~20 min do jogo antes (bebida primeiro, depois comida, rumo ao descanso) e segue depois do fim;
+      das 9h20 às 9h46, 20–35% das zonas esvaziaram (veado 8/37, mula 10/35, uapiti 7/20). Às 9h46 ainda havia 74 de
+      85 veados nas zonas de comer. Por bicho: 60–80% seguiam na mesma zona 0,3–0,7 h depois, mesmo cruzando o fim.
+    - Predador circula: lobo 2 de 5 zonas vazias em 0,23 h e 4 de 5 em 0,4 h; urso 3 de 3 em 0,44 h.
+    - O ponto mais novo do rastro fica 40–100 m atrás de onde o jogo mostra o bicho andando (1 ponto a cada ~70 m);
+      parado, igual.
+    - A 4ª espreita de 06/12 (bando saiu às 7h36, 2 h antes do fim do horário) foi o caso raro de troca no meio do
+      horário. Regras que vieram daqui: margem de ~20 min reais até o fim do horário DA ESPÉCIE (não das horas
+      arredondadas da zona), aviso "predador circula", ordem pelo tempo que resta.
 
 ## Roupas (como o jogo calcula)
 
@@ -224,6 +238,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Testes no Windows do CI (02/12): o cache de arquivos do app compara a data de modificação e o relógio do Windows anda de ~15 ms em ~15 ms; dois testes seguidos davam a mesma data e o app lia o arquivo velho. O escrever dos testes garante data sempre crescente.
 
 ## ⚠️ O que deixa o jogo lento (02/12)
+
+- 06/12 23h14: o plano da espreita partia de onde o caçador estava (km da zona) e pedia ao mod o relevo da rota
+  inteira: 9.048 pontos de traço de linha no jogo, ~35 s; nesse tempo barraca 3D e bichos no mapa atrasaram. O plano
+  da espreita agora parte do ponto de chegada.
+- App (07/12): /api/estado mandava ~96 KB por segundo (54 KB eram os 30 últimos abates, 10 KB estatísticas) e a página
+  refazia tabelas e pedia /api/trofeus a cada segundo; zonas (~650 KB) a cada 6 s. Agora abates/estatísticas e zonas
+  só vêm quando mudam (versão md5), o HTML só troca quando muda e a sala de troféus atualiza ao abrir a aba / a cada
+  20 s. A busca do contêiner na memória (≈130 s de CPU) espera 10 min depois de não achar e cede a vez a cada bloco.
 
 - FindFirstOf varre todos os objetos do jogo a cada chamada; quando o objeto não existe (menu ESC, tela inicial) vai até o fim. O mod chegou a fazer dezenas por segundo (controle do jogador em 30 lugares) e o card de situação procurava a área de avisos 20×/s no menu. Agora o main.lua troca o FindFirstOf global por uma versão com cache: achado vale 10 s (conferido com IsValid), não achado espera 2 s, troca de mapa limpa.
 - FindAllOf sempre varre tudo: no hud.lua só quando o pedido muda ou a cada 10 s.

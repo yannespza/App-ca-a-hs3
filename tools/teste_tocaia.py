@@ -1688,6 +1688,54 @@ def t_espreita_resumo(c, mod, painel, **_):
     c.emboscada_ativa = None
     c.dados["missoes"] = []
 
+
+@regra("Espreita: ordem pelo tempo que ainda resta na zona (maior primeiro), mostrado em minutos reais")
+def t_espreita_ordem_resta(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _tres_bandos()
+    horas = {10: [7, 8, 9, 10, 11], 11: [7, 8], 12: [7, 8, 9, 10]}     # às 7h30: ficam até 12h, 9h e 11h
+    for z in zs:
+        if z["tipo"] != "Sleeping":
+            z["horas"], z["descoberta"] = horas[z["grupo"]], False     # descoberta: as horas vêm dos avistamentos
+    _missao(c, especie=ESP)
+    cenario(c, mod, hora=7.5, zonas=zs, animais=bichos)
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    restas = [b["resta_min"] for b in bs]
+    assert restas == sorted(restas, reverse=True) and len(restas) == 3, f"ordem errada: {restas}"
+    assert restas[0] == round(4.5 * 900 / 60), restas
+    c.dados["missoes"] = []
+
+
+@regra("Espreita: bando que ACABOU de chegar na zona (andando para dentro) conta; quem está saindo não")
+def t_espreita_acabou_chegar(c, mod, painel, **_):
+    import espreita
+    import simulacao
+    zs, _b = _tres_bandos()
+    _missao(c, especie=ESP)
+    z0 = [z for z in zs if z["tipo"] != "Sleeping"][0]
+    cenario(c, mod, zonas=zs, animais=[])
+    c.cfg["bandos_memoria"] = True
+    c.populacao = {NIVEL: {"animais": {9001: {"especie": ESP, "sexo": 0, "idade_dias": 900},
+                                       9002: {"especie": ESP, "sexo": 1, "idade_dias": 900}}}}
+    try:
+        fora1 = (z0["x"] + 15000, z0["y"])        # 150 m: fora da zona
+        dentro = (z0["x"] + 5000, z0["y"])        # 50 m: dentro
+        t0 = time.time()
+        simulacao._estado(c).update(ok=False, ler_em=0)
+        simulacao.atualizar(c, agora=t0 - 20, trilhas={9001: [fora1], 9002: [dentro]})
+        # 9001 entra (de 150 m para 50 m); 9002 sai (de 50 m para 150 m)
+        simulacao.atualizar(c, agora=t0, trilhas={9001: [dentro, fora1], 9002: [fora1, dentro]})
+        c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        n, ids, chegando = espreita._na_zona(c, ESP, z0, painel._vivos_da(c, ESP), t0, detalhe=True)
+        assert n == 1 and chegando == 1 and 9001 in ids, (n, ids, chegando)
+        o = espreita.opcoes(c)["lista"][0]
+        b = next(b for b in o["bandos"] if dist({"x": b["zx"], "y": b["zy"]}, z0) < 5)
+        assert b["chegando"] and "acabando de chegar" in b["quando"], b["quando"]
+    finally:
+        c.populacao = {}
+        simulacao._estado(c).update(ok=False, bichos={})
+        c.dados["missoes"] = []
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

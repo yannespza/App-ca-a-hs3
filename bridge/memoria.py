@@ -211,6 +211,7 @@ def achar_rastro(lt, parar=None):
             if parar and parar():
                 return None
             n = min(BLOCO, tam - off)
+            time.sleep(0.002)                           # 06/12 23h46: deixa o resto do app trabalhar durante a busca
             ini = max(0, off - 0x40)                    # 0x40 antes: o desenho começa 0x30 antes do par
             d = lt.ler(base + ini, n + (off - ini) + 16) or lt.ler(base + ini, n + (off - ini))
             if d:
@@ -313,7 +314,10 @@ class Rastro:
                     self.cache, self.cache_ts, self.estado = r, time.time(), "ao vivo"
                     return r
                 self.x = None                       # mudou de reserva ou o jogo refez a lista: procura de novo
-            if not self.buscando and time.time() - self.ultima_busca > 60:
+            # 06/12 23h46 (usuário: "o app tá muito pesado"): a busca varre a memória toda do jogo (~2 min de CPU);
+            # depois de uma busca que não achou, espera 10 min (no carregamento do mapa o contêiner ainda não existe)
+            espera = 600 if self.estado == "não achou" else 60
+            if not self.buscando and time.time() - self.ultima_busca > espera:
                 self.buscando, self.ultima_busca = True, time.time()
                 threading.Thread(target=self._buscar, args=(lt,), daemon=True, name="rastro").start()
             self.cache = None
