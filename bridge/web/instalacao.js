@@ -73,7 +73,8 @@ function desenharInstalacao() {
         <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
         <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
       <div id="rel-lista"><small>Carregando os seus envios…</small></div>
-      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar erros para correção (sozinho, com os dados técnicos; nada pessoal)</span></label></div></div>`;
+      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar erros para correção (sozinho, com os dados técnicos; nada pessoal)</span></label>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.versoes_teste === true ? "checked" : ""} onchange="post('/api/config', { chave: 'versoes_teste', valor: this.checked })"><span>Receber versões de teste (chegam na hora, antes de serem liberadas para todos; podem ter erros)</span></label></div></div>`;
   const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
   const mjOn = (ultimoEstado || {}).config?.manejo_no_jogo !== false;
   const mjJogo = `<div class="inst-passo"><span class="inst-marca">☰</span><div><h4>Manejo na caixa de objetivos do jogo</h4>

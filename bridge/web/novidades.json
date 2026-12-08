@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07x",
+  "titulo": "Versões de teste",
+  "itens": [
+   "Nova opção em Instalação e ajustes › Erros e sugestões: \"Receber versões de teste\". Ligada, você recebe cada versão nova na hora, antes de ela ser liberada para todos.",
+   "Desligada (o normal), o app só oferece as versões já liberadas.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07w",
   "titulo": "Contratos do jogo não somem mais do app",
   "itens": [

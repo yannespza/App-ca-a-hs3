@@ -1125,7 +1125,7 @@ function mostrarAtualizacao(a, versao) {
   b.disabled = ["baixando", "reiniciando", "verificando"].includes(a.estado);
   b.title = a.erro || "";
   b.textContent = a.estado === "baixando" ? "Baixando…" : a.estado === "reiniciando" ? "Reiniciando…"
-    : a.estado === "verificando" ? "Verificando…" : a.disponivel ? `Atualizar para v${a.nova}` : "Procurar atualização";
+    : a.estado === "verificando" ? "Verificando…" : a.disponivel ? `Atualizar para v${a.nova}${a.teste ? " (teste)" : ""}` : "Procurar atualização";
 }
 async function clicarAtualizar() {
   const a = ultimaAtualizacao;

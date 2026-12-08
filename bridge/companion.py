@@ -142,6 +142,9 @@ CONFIG_PADRAO = {
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
+    # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
+    # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
+    "versoes_teste": False,
 }
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
@@ -409,15 +412,32 @@ class Atualizador:
         url = f"https://github.com/{REPO}/releases/download/{tag}/HS3Companion.zip"
         return {"versao": tag.lstrip("v"), "asset_api": url, "asset_url": url, "notas": "", "via_curl": True}
 
+    def _mais_nova_com_teste(self):
+        """Com "versões de teste" ligado: a versão mais nova, pré-lançamento ou não."""
+        with self._req(f"https://api.github.com/repos/{REPO}/releases?per_page=20") as r:
+            lista = json.load(r)
+        boas = [x for x in lista if not x.get("draft") and any(a["name"].endswith(".zip") for a in x.get("assets") or [])]
+        if not boas:
+            raise RuntimeError("nenhuma versão com o pacote")
+        return max(boas, key=lambda x: _versao_tupla(x["tag_name"].lstrip("v")))
+
     def verificar(self):
         self.estado = "verificando"
         self.erro = None
         try:
-            with self._req(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
-                rel = json.load(r)
+            rel = None
+            if self.cfg.get("versoes_teste"):
+                try:
+                    rel = self._mais_nova_com_teste()
+                except Exception as e0:
+                    print("versões de teste:", repr(e0))
+            if rel is None:
+                with self._req(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
+                    rel = json.load(r)
             asset = next(a for a in rel["assets"] if a["name"].endswith(".zip"))
             self.ultima = {"versao": rel["tag_name"].lstrip("v"), "asset_api": asset["url"],
-                           "asset_url": asset["browser_download_url"], "notas": rel.get("body", "")}
+                           "asset_url": asset["browser_download_url"], "notas": rel.get("body", ""),
+                           "teste": bool(rel.get("prerelease"))}
         except Exception as e1:
             try:
                 self.ultima = self._ultima_pelo_site()
@@ -435,7 +455,8 @@ class Atualizador:
 
     def info(self):
         return {"atual": VERSAO, "nova": self.ultima and self.ultima["versao"], "disponivel": self.disponivel(),
-                "estado": self.estado, "erro": self.erro}
+                "estado": self.estado, "erro": self.erro, "teste": bool(self.ultima and self.ultima.get("teste")),
+                "canal_teste": bool(self.cfg.get("versoes_teste"))}
 
     def atualizar(self):
         if not self.ultima:
@@ -2520,9 +2541,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
+            if chave == "versoes_teste":         # procura de novo já no canal escolhido
+                at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
+                if at is not None:
+                    threading.Thread(target=at.verificar, daemon=True).start()
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
                 self.escrever_flag_card()
             return {"ok": True}
@@ -5213,6 +5238,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,
                            "bandos_memoria": self.cfg.get("bandos_memoria", True) is not False,
+                           "versoes_teste": self.cfg.get("versoes_teste") is True,
                            "mod_desligado": bool(self.cfg.get("mod_desligado")),
 
                            "fiscal_manejo": self.cfg.get("fiscal_manejo", True),
