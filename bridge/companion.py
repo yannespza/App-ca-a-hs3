@@ -56,6 +56,7 @@ import censo
 import relatos
 import compat
 import trofeus_vistos
+import card_trofeu
 from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
@@ -150,7 +151,7 @@ CONFIG_PADRAO = {
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
 from especies import (grupo_de, TITULOS_JOGO, nome_especie, SEXO, NOME_ZONA_TIPO,
-                      distancia_m, direcao, nome_grupo, ARMA_TIPOS, arma_tipo_de, dentro)
+                      distancia_m, direcao, nome_grupo, ARMA_TIPOS, arma_tipo_de, dentro, nome_pelagem)
 AGENTES = (("NPC.Vendor.SportsShooter", "Atirador esportivo"), ("NPC.Vendor.Ranger", "Guarda-florestal"),
            ("NPC.Vendor.Butcher", "Açougueiro"), ("NPC.Vendor.DogHandler", "Adestrador de cães"))
 ACOES = {0: "Descartado", 1: "Vendido (danificado)", 2: "Vendido", 3: "Taxidermia"}
@@ -3885,6 +3886,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if not alvo:
             return False
         lista.remove(alvo)
+        if alvo.get("arquivo"):
+            card_trofeu.apagar_arquivos(self.PASTA_TROFEUS, alvo["arquivo"])
         for k in ("arquivo", "arquivo_auto"):
             n = alvo.get(k)
             if n and re.fullmatch(r"trofeu_[\w]+\.jpg", n):
@@ -3894,6 +3897,49 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     pass
         self.salvar_pendente = True
         return True
+
+    # ------------------------------------------------------------------ 08/12: card do troféu (card_trofeu.py)
+    CARD_PAGINAS = {}
+    CARD_LOCK = threading.Lock()
+
+    def _foto_reg(self, arquivo):
+        return next((t for t in self.dados.get("trofeus") or [] if t.get("arquivo") == arquivo), None)
+
+    def card_candidatos(self, arquivo):
+        """Abates que podem ser o da foto: o sugerido (o último até 30 min antes da foto, na mesma reserva, ou o já
+        escolhido antes) e os outros, do mais novo para o mais velho."""
+        t = self._foto_reg(arquivo) or {}
+        med = {1: "bronze", 2: "prata", 3: "ouro", 4: "diamante"}
+        lista = []
+        for a in reversed(self.dados.get("abates") or []):
+            if a.get("natural") or not a.get("id"):
+                continue
+            lista.append({"id": a["id"], "especie": a.get("especie_nome") or a.get("grupo_nome") or "?",
+                          "sexo": a.get("sexo_nome"), "pontos": a.get("pontos_trofeu"), "medalha": med.get(a.get("medalha_nivel")),
+                          "pelagem": nome_pelagem(a.get("lendario")) if a.get("lendario") else None,
+                          "ts": a.get("ts"), "reserva": extras.nome_mapa(a.get("reserva")), "dia": a.get("dia_jogo")})
+        ts = t.get("ts") or 0
+        perto = [c for c in lista if 0 <= ts - (c["ts"] or 0) <= 1800
+                 and (not t.get("reserva") or extras.nome_mapa(t.get("reserva")) == c["reserva"])]
+        escolhido = (t.get("card") or {}).get("abate")
+        sug = escolhido if any(c["id"] == escolhido for c in lista) else (perto[0]["id"] if perto else None)
+        return {"lista": lista[:400], "sugerido": sug, "layout": (t.get("card") or {}).get("layout")}
+
+    def card_dados(self, id_abate):
+        a = next((x for x in reversed(self.dados.get("abates") or []) if x.get("id") == id_abate), None)
+        if not a:
+            return None
+        do_save = next((x for x in populacao.ABATES_SAVE if x.get("id") == id_abate), None)
+        dj = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        por_item = {i.get("item"): i for i in dj.get("itens") or []}
+        idade = a.get("idade_dias") or (do_save or {}).get("idade_dias")
+        faixa = a.get("faixa_idade") or (do_save or {}).get("faixa_idade")
+        try:
+            cl = populacao.classe(idade, a.get("especie"), faixa_jogo=faixa) if idade else None
+        except Exception:
+            cl = None
+        return card_trofeu.montar_dados(a, do_save, dj, lambda arma: painel._nome_arma(por_item, arma), extras.nome_calibre,
+                                        extras.nome_mapa, self.dados.get("jogador"), cl)
 
     def vigiar_mochila_missao(self):
         """06/12: a mochila montada para uma missão voltava sozinha ao fim dela. 07/12 (usuário): saiu; a mochila só
@@ -5787,6 +5833,67 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             }
 
 
+def card_recortar(corpo):
+    """POST /api/card/recortar: {arquivo, pinceladas:[{t:"manter"|"tirar", r, p:[[x,y]...]}], contorno:[[x,y]...]}
+    (coordenadas na foto de trabalho, card_trofeu.LARGURA_TRABALHO de largura)."""
+    arquivo = corpo.get("arquivo") or ""
+    foto = os.path.join(Companion.PASTA_TROFEUS, arquivo)
+    if not re.fullmatch(r"trofeu_\w+\.jpg", arquivo) or not os.path.isfile(foto):
+        return {"ok": False, "erro": "Foto não encontrada."}
+    try:
+        with Companion.CARD_LOCK:
+            r = card_trofeu.recortar(foto, Companion.PASTA_TROFEUS, corpo.get("pinceladas") or [], corpo.get("contorno") or None)
+    except Exception as e:
+        print("card: recorte:", repr(e))
+        return {"ok": False, "erro": f"Não deu para recortar: {e}"}
+    finally:
+        threading.Timer(310, card_trofeu.descarregar, (300,)).start()
+    base = arquivo[:-4]
+    r.update(ok=True, previa=f"/api/card/arq/{base}_previa.jpg?v={int(r['ts'] * 1000)}")
+    return r
+
+
+def card_gerar(corpo):
+    """POST /api/card/gerar: {arquivo, abate (id), layout} -> {ok, img}. A foto do card é tirada pelo Edge invisível."""
+    arquivo, layout = corpo.get("arquivo") or "", corpo.get("layout") or "classico"
+    if not re.fullmatch(r"trofeu_\w+\.jpg", arquivo) or layout not in card_trofeu.CAIXA:
+        return {"ok": False, "erro": "Pedido inválido."}
+    base = arquivo[:-4]
+    rec = os.path.join(Companion.PASTA_TROFEUS, "cards", base + "_recorte.png")
+    if not os.path.isfile(rec):
+        return {"ok": False, "erro": "Recorte o troféu primeiro."}
+    try:
+        id_abate = int(corpo.get("abate"))
+    except (TypeError, ValueError):
+        return {"ok": False, "erro": "Escolha qual animal está na foto."}
+    with APP.lock:
+        d = APP.card_dados(id_abate)
+        t = APP._foto_reg(arquivo)
+        if t is not None:
+            t["card"] = {"abate": id_abate, "layout": layout}
+            APP.salvar_pendente = True
+    if not d:
+        return {"ok": False, "erro": "Não achei esse abate."}
+    from PIL import Image
+    with Image.open(rec) as im:
+        tam = im.size
+    v = int(os.path.getmtime(rec))
+    pagina = card_trofeu.preencher(layout, d, f"/api/trofeu/{arquivo}", f"/api/card/arq/{base}_recorte.png?v={v}", tam)
+    token = uuid.uuid4().hex
+    Companion.CARD_PAGINAS[token] = pagina
+    destino = os.path.join(Companion.PASTA_TROFEUS, "cards", f"{base}_card_{layout}.jpg")
+    try:
+        with Companion.CARD_LOCK:
+            card_trofeu.fotografar(f"http://127.0.0.1:{APP.cfg.get('porta') or 8765}/card/p/{token}.html", destino)
+    except Exception as e:
+        print("card: foto do card:", repr(e))
+        return {"ok": False, "erro": f"Não deu para montar o card: {e}"}
+    finally:
+        Companion.CARD_PAGINAS.pop(token, None)
+    return {"ok": True, "img": f"/api/card/arq/{base}_card_{layout}.jpg?v={int(time.time() * 1000)}",
+            "nome": f"{base}_card_{layout}.jpg"}
+
+
 def abrir_janela(url):
     """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador."""
     candidatos = []
@@ -6219,6 +6326,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.dados_kit(tag) if re.fullmatch(r"[\w.]+", tag or "") else {"pronto": False})
         if caminho == "/api/enciclopedia":
             return self.responder(200, APP.dados_enciclopedia())
+        # 08/12: card do troféu
+        if caminho.startswith("/card/p/"):
+            pag = Companion.CARD_PAGINAS.get(caminho.rsplit("/", 1)[1].removesuffix(".html"))
+            if not pag:
+                return self.responder(404, {"erro": "página do card expirou"})
+            return self.responder(200, pag, "text/html; charset=utf-8")
+        if caminho.startswith("/api/card/arq/"):
+            nome = caminho.rsplit("/", 1)[1]
+            path = os.path.join(Companion.PASTA_TROFEUS, "cards", nome)
+            if not re.fullmatch(r"trofeu_\w+_(recorte\.png|previa\.jpg|card_\w+\.jpg)", nome) or not os.path.isfile(path):
+                return self.responder(404, {"erro": "sem imagem"})
+            with open(path, "rb") as f:
+                return self.responder(200, f.read(), "image/png" if nome.endswith(".png") else "image/jpeg")
+        if caminho == "/api/card/estado":
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            arquivo = (q.get("arquivo") or [""])[0]
+            r = {"deps": card_trofeu.situacao(), "navegador": bool(card_trofeu.achar_navegador()),
+                 "layouts": card_trofeu.LAYOUTS}
+            if re.fullmatch(r"trofeu_\w+\.jpg", arquivo or ""):
+                with APP.lock:
+                    r.update(APP.card_candidatos(arquivo))
+                pc = os.path.join(Companion.PASTA_TROFEUS, "cards")
+                base = arquivo[:-4]
+                prev = os.path.join(pc, base + "_previa.jpg")
+                if os.path.isfile(prev) and os.path.isfile(os.path.join(pc, base + "_recorte.png")):
+                    r["previa"] = f"/api/card/arq/{base}_previa.jpg?v={int(os.path.getmtime(prev))}"
+            return self.responder(200, r)
         if caminho.startswith("/api/trofeu/"):
             nome = caminho.rsplit("/", 1)[1]
             path = os.path.join(Companion.PASTA_TROFEUS, nome)
@@ -6336,6 +6470,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": True, "msg": "O autoteste roda quando você estiver numa reserva (leva alguns segundos)."})
         if p == "/api/compat/relatar":
             return self.responder(200, APP.relatar_compat())
+        if p == "/api/card/baixar":
+            return self.responder(200, {"ok": card_trofeu.baixar(CTX_SSL), "deps": card_trofeu.situacao()})
+        if p == "/api/card/apagar_download":
+            card_trofeu.apagar_download()
+            return self.responder(200, {"ok": True, "deps": card_trofeu.situacao()})
+        if p == "/api/card/recortar":
+            return self.responder(200, card_recortar(corpo))
+        if p == "/api/card/gerar":
+            return self.responder(200, card_gerar(corpo))
         if p == "/api/trofeus/apagar":
             with APP.lock:
                 return self.responder(200, {"ok": APP.apagar_foto(float(corpo.get("ts") or 0))})

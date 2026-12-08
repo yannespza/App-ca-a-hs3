@@ -529,6 +529,32 @@ try:
             "popup automático: só main.lua e os scripts fixos pedem reabrir o jogo")
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
+
+    # 08/12: card do troféu (dados e os três modelos; o recorte e a foto do card precisam do Windows/Edge)
+    import card_trofeu as _ct
+    dj_ = {"especies": [{"tag": "Animals.Types.Sheep.Bighorn.Colorado", "medalha_max": 243.0,
+                         "medalhas": {"Animals.Scoring.Medal.Bronze": 163.0, "Animals.Scoring.Medal.Silver": 196.0,
+                                      "Animals.Scoring.Medal.Gold": 219.0, "Animals.Scoring.Medal.Platinum": 237.0}}]}
+    ab_ = {"id": 403029, "especie": "Animals.Types.Sheep.Bighorn.Colorado", "especie_nome": "Carneiro-selvagem", "sexo_nome": "Macho",
+           "genetica": 0.832, "tiros": 1, "distancia_m": 125.4, "arma": "ID_X", "calibre": "Inventory.Ammo.Bullet.308.Win",
+           "reserva": "Colorado_BlockOut", "ts": 1795538366}
+    sv_ = {"id": 403029, "idade_dias": 3000, "faixa_idade": 4, "peso_kg": 109.2, "potencial": 0.85,
+           "pontuacao": {"animal": [["Horn.Score", 210.0], ["Weight", 13.875]], "caca": [["Age", 50, 50], ["Movement", 100, 120]]}}
+    dd_ = _ct.montar_dados(ab_, sv_, dj_, lambda a: "Linergie One", lambda c: ".308 Win", lambda m: "Colorado", "Yannes_Zola")
+    confere(abs(dd_["pontos"] - 223.875) < 1e-6 and dd_["medalha"] == 3 and dd_["nota"] == (150, 170) and dd_["anos"] == 8
+            and dd_["tipo_pontos"] == "chifres" and dd_["cientifico"] == "Ovis canadensis" and dd_["classe"] == "Adulto maduro",
+            "card: dados do abate + do save (pontos, medalha, nota da caçada, idade) (%s)" % {k: dd_[k] for k in ("pontos", "medalha", "nota", "anos")})
+    for lay_ in ("classico", "caderno", "noturno"):
+        h_ = _ct.preencher(lay_, dd_, "/api/trofeu/x.jpg", "/api/card/arq/x_recorte.png", (1400, 1200))
+        confere("{{" not in h_ and "Carneiro" in h_ and "223,9" in h_ and "Yannes_Zola" in h_, f"card: modelo {lay_} preenchido")
+    pouco_ = _ct.montar_dados({"id": 1, "especie_nome": "Lebre", "ts": 1795538366}, None, {}, str, str, str, None)
+    confere(all("{{" not in _ct.preencher(x, pouco_, "/f.jpg", "/r.png", (500, 400)) for x in ("classico", "caderno", "noturno")),
+            "card: modelos não quebram sem pontos, arma nem medalha")
+    st_, c_ = get("/api/card/estado?arquivo=trofeu_20260101_000000.jpg")
+    e_ = json.loads(c_)
+    confere(st_ == 200 and len(e_["layouts"]) == 3 and e_["deps"]["fase"] in ("nada", "pronto") and "lista" in e_, "card: GET /api/card/estado")
+    st_, c_ = post("/api/card/gerar", {"arquivo": "trofeu_20260101_000000.jpg", "abate": 1, "layout": "classico"})
+    confere(json.loads(c_).get("ok") is False, "card: gerar sem recorte devolve erro (não quebra)")
 finally:
     if servidor:
         servidor.shutdown()

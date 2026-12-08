@@ -1,0 +1,9 @@
+@font-face { font-family: Rye; src: url(/fontes/rye-latin-400-normal.woff2); }
+@font-face { font-family: Oswald; font-weight: 500; src: url(/fontes/oswald-latin-500-normal.woff2); }
+@font-face { font-family: Oswald; font-weight: 700; src: url(/fontes/oswald-latin-700-normal.woff2); }
+@font-face { font-family: Slab; font-weight: 400; src: url(/fontes/roboto-slab-latin-400-normal.woff2); }
+@font-face { font-family: Slab; font-weight: 700; src: url(/fontes/roboto-slab-latin-700-normal.woff2); }
+@font-face { font-family: Yellowtail; src: url(/fontes/yellowtail-latin-400-normal.woff2); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1350px; overflow: hidden; }
+.trofeu { display: block; }

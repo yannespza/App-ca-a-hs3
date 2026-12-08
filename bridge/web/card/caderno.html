@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/card/_fontes.css">
+<style>
+:root { --tinta: #3a2414; --tinta2: #6b4a32; --verm: #a3341f; --bronze: #9a5b2c; --linha: rgba(58,36,20,.35); }
+body { background: #efe4c8; }
+.card { position: relative; width: 1080px; height: 1350px; overflow: hidden; color: var(--tinta); font-family: Slab;
+  background: url(/card/papel.jpg) center/cover; }
+.topo { position: absolute; inset: 0; background: url(/card/topo.png) center/cover; opacity: .16; filter: sepia(1) saturate(2.5) hue-rotate(-15deg) brightness(.45); }
+.borda { position: absolute; inset: 34px; border: 2px solid var(--tinta); }
+.borda::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--linha); }
+
+.cab { position: absolute; left: 80px; right: 80px; top: 78px; display: flex; justify-content: space-between; align-items: flex-start; }
+.cab .num { font: 500 18px Oswald; letter-spacing: .32em; text-transform: uppercase; color: var(--tinta2); }
+.cab .num b { color: var(--tinta); font-weight: 700; }
+.cab .res { text-align: right; font: 500 18px Oswald; letter-spacing: .32em; text-transform: uppercase; color: var(--tinta2); }
+h1 { position: absolute; left: 76px; right: 76px; top: 116px; font: 400 96px/1.1 Rye; color: var(--tinta); letter-spacing: .005em; white-space: nowrap; overflow: hidden; }
+.cient { position: absolute; left: 82px; right: 380px; top: 232px; font: italic 400 27px Slab; color: var(--tinta2); white-space: nowrap; overflow: hidden; }
+.cient b { font-style: italic; font-weight: 700; color: var(--tinta); }
+
+.carimbo { position: absolute; right: 86px; top: 222px; transform: rotate(-9deg); border: 4px solid var(--verm); color: var(--verm);
+  padding: 10px 20px 9px; text-align: center; border-radius: 6px; opacity: .88; mix-blend-mode: multiply;
+  box-shadow: inset 0 0 0 2px rgba(163,52,31,.35); }
+.carimbo .a { font: 700 15px Oswald; letter-spacing: .34em; padding-left: .34em; }
+.carimbo .b { font: 400 40px/1.05 Rye; letter-spacing: .02em; }
+
+.palco { position: absolute; left: 0; right: 0; top: 300px; height: 640px; }
+.sombra { position: absolute; left: 30%; right: 26%; bottom: -6px; opacity: .5; height: 46px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(58,36,20,.55) 0%, rgba(58,36,20,0) 70%); filter: blur(5px); }
+.trofeu { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%);
+  filter: drop-shadow(0 16px 18px rgba(58,36,20,.35)) sepia(.08) contrast(1.03);
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent 100%); mask-image: linear-gradient(180deg, #000 82%, transparent 100%); }
+.nota-mao { position: absolute; left: 92px; top: 470px; width: 220px; font: 400 33px/1.15 Yellowtail; color: var(--tinta2); transform: rotate(-6deg); }
+.nota-mao::after { content: ""; position: absolute; left: 150px; top: 86px; width: 120px; height: 60px;
+  border-bottom: 2px solid var(--tinta2); border-right: 2px solid var(--tinta2); border-bottom-right-radius: 60px; opacity: .7; }
+
+.selo { position: absolute; right: 70px; top: 500px; width: 190px; height: 190px; border-radius: 50%; color: var(--bronze);
+  border: 5px solid var(--bronze); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transform: rotate(8deg); mix-blend-mode: multiply; opacity: .9; text-align: center; }
+.selo::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; border: 2px dashed var(--bronze); }
+.selo .t { font: 700 15px Oswald; letter-spacing: .34em; padding-left: .34em; }
+.selo .v { font: 400 36px/1 Rye; margin: 6px 0 4px; }
+.selo .u { font: 700 15px Oswald; letter-spacing: .3em; padding-left: .3em; }
+
+.etiqueta { position: absolute; left: 80px; right: 80px; top: 966px; border: 2px solid var(--tinta); background: rgba(250,244,226,.55); }
+.etiqueta .tit { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 22px 10px; border-bottom: 2px solid var(--tinta);
+  font: 700 17px Oswald; letter-spacing: .3em; text-transform: uppercase; }
+.etiqueta .tit span:last-child { color: var(--tinta2); font-weight: 500; letter-spacing: .2em; }
+.grade { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.grade > div { padding: 12px 22px 12px; border-right: 1px solid var(--linha); border-bottom: 1px solid var(--linha); min-width: 0; }
+.grade > div:nth-child(3n) { border-right: 0; }
+.grade > div:nth-last-child(-n+3) { border-bottom: 0; }
+.grade i { display: block; font: 500 13px Oswald; letter-spacing: .26em; text-transform: uppercase; color: var(--tinta2); font-style: normal; }
+.grade b { display: block; font: 700 27px/1.25 Slab; color: var(--tinta); margin-top: 3px; white-space: nowrap; overflow: hidden; }
+.grade b small { font: 400 18px Slab; color: var(--tinta2); }
+
+.rodape { position: absolute; left: 80px; right: 80px; bottom: 66px; display: flex; justify-content: space-between; align-items: flex-end; }
+.assin { font: 400 50px/1 Yellowtail; color: var(--tinta); }
+.assin small { display: block; font: 500 14px Oswald; letter-spacing: .3em; color: var(--tinta2); text-transform: uppercase; margin-top: 8px; }
+.marca { text-align: right; font: 500 14px Oswald; letter-spacing: .3em; text-transform: uppercase; color: var(--tinta2); line-height: 1.6; }
+.marca b { display: block; font: 400 25px Rye; letter-spacing: .02em; color: var(--tinta); text-transform: none; }
+</style></head>
+<body>
+<div class="card">
+  <div class="topo"></div>
+  <div class="borda"></div>
+  <div class="cab">
+    <div class="num">Caderno de campo · Espécime <b>nº {{id}}</b></div>
+    <div class="res">{{reserva}} · {{data}}</div>
+  </div>
+  <h1 data-caber="48">{{especie}}</h1>
+  <div class="cient" data-caber="16">{{!cient}}</div>
+  {{!carimbo}}
+
+  <div class="palco"><div class="sombra"></div><img class="trofeu" src="{{recorte}}" style="width:{{trofeu_w}}px;height:{{trofeu_h}}px" alt=""></div>
+  {{!nota_mao}}
+
+  {{!selo}}
+
+  <div class="etiqueta">
+    <div class="tit"><span>Ficha do espécime</span><span>{{tit_dir}}</span></div>
+    <div class="grade">{{!grade}}</div>
+  </div>
+
+  <div class="rodape">
+    <div class="assin">{{jogador}}<small>caçador · Painel do Caçador HS3</small></div>
+    <div class="marca"><b>Sala de troféus</b>Reserva {{reserva_de}}</div>
+  </div>
+</div>
+<script src="/card/_caber.js"></script>
+<script>document.querySelectorAll(".grade b").forEach(function (b) { b.setAttribute("data-caber", "16"); });</script>
+</body></html>

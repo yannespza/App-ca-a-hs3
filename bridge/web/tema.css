@@ -517,6 +517,34 @@ body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,
 .sala-partilhar { position: absolute; left: 6px; top: 6px; font: 700 12px var(--cond); padding: 3px 8px; border-radius: 4px;
   border: 2px solid var(--tinta); background: var(--papel); color: var(--tinta); cursor: pointer; opacity: .92; }
 .sala-partilhar:hover { background: var(--tinta); color: var(--papel); }
+/* 08/12: card do troféu */
+.sala-botoes { position: absolute; left: 6px; top: 6px; display: flex; gap: 6px; }
+.sala-botoes .sala-partilhar { position: static; }
+.sala-card { background: var(--ouro, #f0c45a); }
+.card-jan .card-passo { margin: 0 0 18px; }
+.card-jan h4 { font: 700 17px var(--cond); margin: 4px 0 8px; }
+.card-jan select { width: 100%; font-size: 15px; padding: 7px 8px; border-radius: 6px; }
+.card-baixa { display: grid; gap: 6px; padding: 10px 12px; margin: 0 0 10px; border: 2px dashed var(--tinta); border-radius: var(--r, 8px); }
+.card-baixa small { color: var(--liquen); }
+.card-baixa .erro { color: #b24125; font-weight: 700; }
+.card-baixa button { justify-self: start; }
+.card-barra { height: 10px; border-radius: 5px; background: rgba(0,0,0,.12); overflow: hidden; }
+.card-barra i { display: block; height: 100%; background: var(--blaze, #c2552b); }
+.card-ferr { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
+.card-ferr2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.card-ferr2 label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.card-status { font: 700 13px var(--cond); color: var(--blaze, #c2552b); }
+.card-foto { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; background: #111; max-width: calc(62vh * 1.78); margin: 0 auto; }
+.card-foto img { width: 100%; height: auto; display: block; user-select: none; -webkit-user-drag: none; }
+.card-foto canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.card-lays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.card-lay { text-align: left; padding: 10px; border-radius: 8px; border: 2px solid var(--linha-2, #999); background: transparent; color: inherit; cursor: pointer; }
+.card-lay b { display: block; font: 700 15px var(--cond); }
+.card-lay small { display: block; font-size: 12px; opacity: .8; margin-top: 2px; }
+.card-lay.ativo { border-color: var(--blaze, #c2552b); background: rgba(194,85,43,.1); }
+.card-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+.card-final { width: min(100%, 540px); display: block; margin: 12px auto 0; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+@media (max-width: 700px) { .card-lays { grid-template-columns: 1fr; } }
 /* estande, lucro */
 .lt-lucro { position: relative; display: inline-block; min-width: 110px; padding: 1px 6px; z-index: 0; }
 .lt-lucro i { position: absolute; inset: 0 auto 0 0; z-index: -1; border-radius: 3px; background: rgba(79,125,42,.22); }

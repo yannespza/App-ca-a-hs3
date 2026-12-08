@@ -6,3 +6,7 @@ config.json
 dados_hs3.json
 *.jks
 *.keystore
+
+# 08/12: recorte automático do card de troféu (baixado pelo app) e a lista gerada no CI
+bridge/recorte/
+bridge/modulos_recorte.txt
