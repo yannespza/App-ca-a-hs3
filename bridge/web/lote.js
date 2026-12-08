@@ -255,7 +255,7 @@ async function abrirEmboscada() {
   zs.forEach(z => { if (z.especie && !/Bird|Rabbit|Hare/.test(z.especie)) esp[z.especie] = z.especie_nome || z.especie; });
   const lista = Object.entries(esp).sort((a, b) => a[1].localeCompare(b[1]));
   if (!lista.length) return moAviso("Entre numa reserva para planejar a espreita.", "erro");
-  moModal(`<header class="mo-jan-topo"><div><h3>Espreita</h3><small>Só as espécies das suas missões ativas, com o bicho já na zona (aves e coelhos pelo horário). O teleporte deixa você a ~300 m do ponto de espera, do lado longe da zona, e avisa se o vento está a favor ou contra.</small></div>
+  moModal(`<header class="mo-jan-topo"><div><h3>Espreita</h3><small>Só as espécies das suas missões ativas, com o bicho já na zona (aves e coelhos pelo horário). O teleporte leva você ao ponto de viagem mais perto da zona (acampamento, torre, agente ou barraca); de lá, vá a pé e agachado até o ponto de espera marcado no mapa. O app avisa se o vento leva o seu cheiro para a zona.</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
     <div class="mo-jan-corpo"><div id="toc-missoes-box">${missoesTocaiaHtml()}</div><div id="toc-opcoes"><p class="item-sub">Procurando bichos nas zonas…</p></div>
       <details class="emb-det"><summary>Plano livre (qualquer espécie)</summary><div class="emb-esp">${lista.map(([t, n]) => `<button class="btn-papel" onclick="embMissaoPrevia = null; planejarEmboscada('${esc(t)}')">${esc(n)}</button>`).join("")}</div></details>
@@ -328,7 +328,7 @@ setInterval(() => {
   carregarOpcoesTocaia(true);
 }, 15000);
 // 06/12 (usuário): Espreita no lugar das ofertas de tocaia. Por espécie das missões ativas, até 5 bandos: caça
-// grande com o bicho já na zona de comer/beber; aves e coelhos pelo horário. (07/12: o teleporte chega a ~300 m do ponto de espera.) Depois
+// grande com o bicho já na zona de comer/beber; aves e coelhos pelo horário. (07/12 22h15: o teleporte é um salto só ao ponto de viagem mais perto da zona; de lá, a pé.) Depois
 // avançar agachado até a estrutura de caça (primeiro) ou o ponto de tiro. Teleporte direto ou viagem rápida.
 let espreitaLista = [];
 // 06/12 22h43: o bando da espreita em uso saiu da zona: o app (por voz) sugere outro bando
@@ -450,7 +450,7 @@ async function teleporteTocaiaPlano(missao) {
   // 07/12: destino sem altura conhecida (chegada da espreita no meio do mato): o app vai em etapas
   const etapas = r.etapas ? " Vai em etapas: leva alguns segundos." : "";
   moAviso((r.virou ? "Teleportando: o vento virou, você chega do outro lado da zona, com o vento a favor."
-    : r.espreita ? "Teleportando para ~300 m do ponto da espreita. Ao chegar, o app diz se você está contra ou a favor do vento." : "Teleportando para o ponto da espreita…") + etapas, "ok");
+    : r.espreita ? "Teleportando para o ponto de viagem mais perto da zona. De lá, vá a pé e agachado até o ponto de espera marcado no mapa." : "Teleportando para o ponto da espreita…") + etapas, "ok");
   if (typeof marcarSeguindo === "function") marcarSeguindo(true);
 }
 async function viajarTocaia(x, y, z, nome) {
