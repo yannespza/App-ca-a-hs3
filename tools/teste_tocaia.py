@@ -2033,6 +2033,21 @@ def t_agente_controle_populacao(c, mod, painel, **_):
     assert antigas[0]["vendedor"] == "NPC.Vendor.Butcher", f"contrato antigo mudou de agente: {antigas[0]}"
     assert antigas[1]["vendedor"] == "NPC.Vendor.Ranger"
 
+
+@regra("Temporada: metade da mesa do Earl com a espécie da vez, variando o agente (07/12 21h50)")
+def t_temporada_mais_contratos(c, mod, painel, **_):
+    import painel as pn
+    assert pn.quantos_temporada(0, 4, 4) == 2, "mesa vazia da espécie: 2 das 4"
+    assert pn.quantos_temporada(1, 4, 4) == 1, "já tem 1 na mesa: só mais 1"
+    assert pn.quantos_temporada(2, 4, 4) == 0, "já tem 2: nenhuma a mais"
+    assert pn.quantos_temporada(0, 1, 4) == 1, "só 1 vaga nova: 1"
+    ag = lambda m: m["ag"]
+    cands = [{"t": 1, "ag": "B"}, {"t": 2, "ag": "B"}, {"t": 3, "ag": "R"}, {"t": 4, "ag": "S"}]
+    e = pn.escolher_temporada(cands, {"R"}, 2, ag)
+    assert [m["t"] for m in e] == [1, 4], f"devia pegar um de cada agente que falta na mesa: {e}"
+    e = pn.escolher_temporada([{"t": 1, "ag": "B"}, {"t": 2, "ag": "B"}], set(), 2, ag)
+    assert len(e) == 2, "sem variedade, completa com o que tem"
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

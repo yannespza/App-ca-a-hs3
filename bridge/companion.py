@@ -1853,14 +1853,28 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                 try:
                     temp = painel.temporada(self, list(grupos))
                     fe = painel.fatores_earl(self)
-                    if temp and temp["grupo"] in grupos and not any(
-                            m.get("temporada") and m.get("status") in ("oferta", "ativa") for m in self.dados["missoes"]) \
-                            and not any(m.get("grupo") == temp["grupo"] for m in novas) and novas:
-                        extra_t = missoes.gerar(self.dados, self.pois(), nome_grupo, [temp["grupo"]], cap, 1)
-                        if extra_t:
-                            novas[random.randrange(len(novas))] = extra_t[0]
+                    # 07/12 21h50 (usuário: "ter mais contratos da espécie da temporada, de cada agente pela especialidade
+                    # dele"): metade da mesa do Earl fica com a espécie da temporada, um contrato de cada agente diferente
+                    if temp and temp["grupo"] in grupos and novas:
+                        g_t = temp["grupo"]
+                        mesa = [m for m in self.dados["missoes"] if m.get("status") in ("oferta", "ativa")
+                                and m.get("reserva") == reserva and m.get("grupo") == g_t]
+                        quero = painel.quantos_temporada(len(mesa), len(novas), min(self.cfg["ofertas"], 4))
+                        if quero:
+                            cands = [m for m in missoes.gerar(self.dados, self.pois(), nome_grupo, [g_t], cap, quero * 5)
+                                     if m.get("grupo") == g_t and espera.get(missoes.agente_de(m), -1) <= dia]
+                            for m in cands:
+                                painel.ajustar_oferta(self, m, temp, fe)
+                                m["_ajustada"] = True
+                            escolhidas = painel.escolher_temporada(cands, {missoes.agente_de(m) for m in mesa}, quero,
+                                                                   missoes.agente_de)
+                            trocar = [i for i, m in enumerate(novas) if m.get("grupo") != g_t]
+                            random.shuffle(trocar)
+                            for i, m in zip(trocar, escolhidas):
+                                novas[i] = m
                     for m in novas:
-                        painel.ajustar_oferta(self, m, temp, fe)
+                        if not m.pop("_ajustada", False):
+                            painel.ajustar_oferta(self, m, temp, fe)
                 except Exception as e:
                     print("temporada/censo no Earl:", e)
                 for m in novas:

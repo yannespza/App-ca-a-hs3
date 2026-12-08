@@ -403,6 +403,32 @@ def temporada(c, grupos=None):
     return dict(t, dias_restantes=t["fim"] - dia + 1)
 
 
+def quantos_temporada(na_mesa, novas, mesa_max=4):
+    """07/12 21h50: quantas das ofertas novas são da espécie da temporada. Meta: metade da mesa do Earl (2 de 4),
+    contando as que já estão lá (ofertas e em andamento); no mínimo 1 nova se ainda não tem nenhuma."""
+    alvo = max(1, math.ceil(mesa_max / 2))
+    return max(0, min(novas, alvo - na_mesa))
+
+
+def escolher_temporada(cands, agentes_na_mesa, quero, agente_de):
+    """Escolhe `quero` contratos da temporada variando o agente: primeiro os agentes que ainda não têm contrato
+    dessa espécie na mesa, cada agente uma vez; depois completa com o que sobrar."""
+    saida, vistos = [], set(agentes_na_mesa or ())
+    for m in cands:
+        if len(saida) >= quero:
+            break
+        a = agente_de(m)
+        if a not in vistos:
+            vistos.add(a)
+            saida.append(m)
+    for m in cands:
+        if len(saida) >= quero:
+            break
+        if m not in saida:
+            saida.append(m)
+    return saida
+
+
 def ajustar_oferta(c, m, temp, fe):
     """Aplica a temporada (+30%, selo) e o fator do censo (99) num contrato novo do Earl."""
     g = m.get("grupo") or (grupo_de((m.get("cond") or {}).get("especie"))[0] if (m.get("cond") or {}).get("especie") else None)
