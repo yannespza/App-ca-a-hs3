@@ -1648,9 +1648,15 @@ def t_espreita_exato(c, mod, painel, **_):
         assert o["exato"], "não disse que uma zona tem o animal exato"
         b0 = o["bandos"][0]
         assert b0["exato"] and dist({"x": b0["zx"], "y": b0["zy"]}, zs[5]) < 5 and "★" in b0["quando"], f"a zona do animal não veio marcada em primeiro: {b0}"
-        assert not any(b["exato"] for b in o["bandos"][1:]), "marcou zona errada"
+        # 07/12 23h33 (usuário): só entram as zonas com bicho que serve para a missão
+        assert len(o["bandos"]) == 1, f"listou zona sem o bicho da missão: {o['bandos']}"
         m["cond"] = {"sexo": "femea"}                 # ninguém atende
-        assert not espreita.opcoes(c)["lista"][0]["exato"], "disse que tem o animal exato sem ter"
+        r = espreita.opcoes(c)
+        assert not r["lista"] and r["nao_servem"], f"ofereceu zona sem bicho que serve: {r['lista']}"
+        # outra missão da mesma espécie que aceita qualquer um: todas as zonas voltam
+        _missao(c, especie=ESP)["cond"] = {}
+        c.dados["missoes"].append(m)
+        assert len(espreita.opcoes(c)["lista"][0]["bandos"]) >= 5, "missão que aceita qualquer um não liberou as zonas"
     finally:
         c.populacao = {}
         c.dados["missoes"] = []

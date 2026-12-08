@@ -131,7 +131,7 @@ def _req_texto(t):
 def requisitos(c, tag):
     """O que as missões ativas pedem dessa espécie e que o censo sabe conferir (sexo, classe de idade, potencial, o
     animal certo). Lista de dicts; vazia = qualquer um serve (nada para dizer)."""
-    out = []
+    out, qualquer = [], False
     try:
         ativas = c.por_status("ativa")
     except Exception:
@@ -158,6 +158,8 @@ def requisitos(c, tag):
             r["pot_max"] = cond["genetica_max"]
         if r:
             out.append(r)
+        else:
+            qualquer = True          # 07/12 23h33: uma missão que aceita qualquer um da espécie libera todos
     try:
         jogo = c.contratos_jogo()
     except Exception:
@@ -172,7 +174,9 @@ def requisitos(c, tag):
             r = _req_texto(o.get("texto"))
             if r.get("sexo") is not None or r.get("classes"):
                 out.append(r)
-    return out
+            else:
+                qualquer = True
+    return [] if qualquer else out
 
 
 def _censo_bichos(c):
@@ -605,7 +609,7 @@ def opcoes(c):
     agora = time.time()
     pausa = bandos_em_pausa(c, agora)
     lista = []
-    sem_leitura = []
+    sem_leitura, nao_servem = [], []
     for tag, missoes_ in alvos.items():
         # 07/12 22h15 (usuário, regra 2, "inegociável"): espreita SÓ onde há bicho da missão na zona agora, em qualquer
         # tipo de zona, pela mesma leitura dos selos verdes do mapa (bichos a até 120 m do centro). Sem tipo de zona,
@@ -626,6 +630,13 @@ def opcoes(c):
         for v in cands:
             v["servem"] = servem(c, v["ids"], reqs, censo) if reqs else 0
             v["exato"] = v["servem"] > 0
+        # 07/12 23h33 (usuário: "certifique que a espreita indicará bandos que sirvam de acordo com a missão"): com a
+        # missão pedindo sexo, idade, potencial ou o animal certo, só entram as zonas com pelo menos um que serve
+        if reqs:
+            cands = [v for v in cands if v["servem"] > 0]
+            if not cands:
+                nao_servem.append(painel.nome_especie(tag) or tag)
+                continue
         cands.sort(key=lambda v: (-v["servem"], v["dist"]))
         escolhidos = cands[:MAX_BANDOS]
         bandos = []
@@ -661,7 +672,7 @@ def opcoes(c):
                       "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
     sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}
-                 and (painel.nome_especie(t) or t) not in sem_leitura]
+                 and (painel.nome_especie(t) or t) not in sem_leitura and (painel.nome_especie(t) or t) not in nao_servem]
     # 07/12 22h28 (usuário): "ESPREITAS ANIMAIS GERAIS: só as 3 zonas de cada espécie que tenham mais animais (espécie com
     # 1 animal por zona: 3 opções também)". As outras espécies da reserva (as das missões ficam na lista de cima), só
     # as que o app vê (coelho e aves fora), com o ponto de viagem rápida de cada zona.
@@ -688,7 +699,7 @@ def opcoes(c):
         gerais.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
                        "geral": True, "bandos": bandos})
     gerais.sort(key=lambda o: o["nome"])
-    return {"ok": True, "lista": lista, "gerais": gerais, "sem_missao": not alvos, "sem_bicho": sem_bicho,
+    return {"ok": True, "lista": lista, "gerais": gerais, "sem_missao": not alvos, "sem_bicho": sem_bicho, "nao_servem": nao_servem,
             "sem_leitura": sem_leitura, "vento_para": round(vp)}
 
 

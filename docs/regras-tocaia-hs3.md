@@ -38,6 +38,12 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
    jovem, então a ★ não dizia nada. Agora cada zona mostra QUANTOS bichos servem para a missão ("★ 3 servem") e quem
    está nela pelo censo (sexo e classe de idade de cada um); a lista vem pelas zonas com mais bichos que servem e
    depois pela distância. O peso o censo não sabe: o app avisa para conferir no binóculo.
+   07/12 23h33 (usuário: "certifique que a espreita indicará bandos que sirvam de acordo com a missão"): com a missão
+   pedindo sexo, idade, potencial ou o animal certo, SÓ entram as zonas com pelo menos um bicho que serve. Se outra
+   missão ativa da mesma espécie aceita qualquer um, todas as zonas com bicho valem.
+- Missão urgente do veterano (07/12 23h33, usuário: "achei o lince pelo filtro de bandos; a missão não avisou"): o
+  app procura o veterano também na leitura da reserva toda (antes só o que o jogo mostra perto). Achou fora das zonas:
+  aviso em texto, uma vez; numa zona ou indo para uma: marca a espreita e faz o resumo por voz, como antes.
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
 4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as
    outras espécies da reserva que o app vê, só as 3 zonas de cada espécie com mais bichos agora (espécie com 1 bicho

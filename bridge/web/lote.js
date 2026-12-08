@@ -351,6 +351,7 @@ async function carregarOpcoesTocaia(silencioso) {
   // 07/12 22h28 (usuário): duas listas, ANIMAIS DAS MISSÕES e ANIMAIS GERAIS (3 zonas com mais bichos de cada espécie)
   espreitaLista = l.concat(gerais);
   const semBicho = ((r.sem_bicho || []).length ? `<p class="item-sub">Sem bicho na zona agora: ${r.sem_bicho.map(esc).join(", ")}. A lista se atualiza a cada 15 s.</p>` : "")
+    + ((r.nao_servem || []).length ? `<p class="item-sub">Sem zona com um bicho que sirva para a missão agora: ${r.nao_servem.map(esc).join(", ")} (há bichos na zona, mas nenhum com o sexo, a idade ou o animal que a missão pede).</p>` : "")
     + ((r.sem_leitura || []).length ? `<p class="item-sub">Sem espreita para ${r.sem_leitura.map(esc).join(", ")}: o jogo só cria esses bichos perto de você, então o app não vê se estão na zona.</p>` : "");
 
   const bando = (o, b, i) => {

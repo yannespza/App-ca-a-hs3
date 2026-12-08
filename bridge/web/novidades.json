@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07zg",
+  "titulo": "Espreita só com bicho que serve; veterano achado na reserva toda",
+  "itens": [
+   "Com a missão pedindo sexo, idade ou o animal certo, a espreita só mostra zonas com pelo menos um bicho que serve. Sem nenhum, ela diz que há bichos na zona, mas nenhum que sirva.",
+   "Missão urgente do veterano: o app procura o animal na reserva toda. Achou fora das zonas: avisa; numa zona ou indo para uma: marca a espreita e faz o resumo por voz.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zf",
   "titulo": "Espreita diz quantos bichos servem para a missão",
   "itens": [

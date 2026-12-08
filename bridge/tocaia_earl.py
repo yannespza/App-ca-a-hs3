@@ -348,6 +348,14 @@ class TocaiaEarl:
         a = next((x for x in vivos if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float))), None)
         if a:
             return {"x": a["x"], "y": a["y"]}, "onde ele está agora", True
+        # 07/12 23h33 (usuário: "o lince veterano urgente eu achei pelo filtro de bandos; a missão não avisou que tinha
+        # achado o animal"): só olhava o que o jogo mostra perto de você. Agora também a leitura da reserva toda
+        try:
+            a = next((x for x in painel._vivos_tocaia(self) if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float))), None)
+        except Exception:
+            a = None
+        if a:
+            return {"x": a["x"], "y": a["y"]}, "onde ele está agora (leitura da reserva)", True
         dia = self.dados.get("dia_jogo", 0)
         uv = (self.dados.get("ultimo_visto") or {}).get(self.nivel()) or {}
         if id_ in uv:
@@ -407,6 +415,13 @@ class TocaiaEarl:
                 info = pop["animais"].get(int(aberta["cond"]["alvo_id"]))
                 pos, onde, ao_vivo = self._onde_esta(pop, info, abatidos) if info else (None, None, False)
                 z = painel.zona_do_alvo(self, info["id"], info["especie"])[0] if (info and ao_vivo) else None
+                if info and ao_vivo and z is None and not aberta.get("achado_avisado"):
+                    # 07/12 23h33: achou o veterano na leitura da reserva, mas ele ainda não está numa zona: avisa (texto)
+                    aberta["achado_avisado"] = True
+                    self.salvar_pendente = True
+                    self.avisar(f"Achei o {nome_especie(info['especie']) or 'animal'} veterano da missão urgente, a "
+                                f"{distancia_m((self.estado or {}).get('pos'), pos) or 0:.0f} m de você, fora das zonas. Marco a espreita assim "
+                                "que ele parar numa zona ou começar a ir para uma.", titulo="Missão urgente", icone="trilha")
                 if z is not None:
                     pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
                     if pl.get("ok"):
