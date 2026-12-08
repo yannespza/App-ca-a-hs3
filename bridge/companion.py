@@ -2682,13 +2682,18 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                 ab["calibre_compativel"] = extras.carga_serve(linha, cal)
         return ab
 
+    def calibrar_regua(self):
+        """A régua de idade por espécie (dias × classe do jogo), com os abates do app e os guardados no save
+        (08/12: o save tem todos os da carreira, com classe e dias)."""
+        abates = self.dados.get("abates") or []
+        chave = (id(self.dados), len(abates), len(populacao.ABATES_SAVE))
+        if getattr(self, "_regua_chave", None) != chave:
+            populacao.calibrar(list(abates) + list(populacao.ABATES_SAVE))
+            self._regua_chave = chave
+
     def classe_idade(self, a):
         """Classe de idade do jogo para um animal: a que o jogo deu no abate ou a estimada pelos dias."""
-        abates = self.dados.get("abates") or []
-        chave = (id(self.dados), len(abates))
-        if getattr(self, "_regua_chave", None) != chave:
-            populacao.calibrar(abates)
-            self._regua_chave = chave
+        self.calibrar_regua()
         esp = a.get("especie")
         pop = self.pop_aqui(a.get("reserva"))
         maior = populacao._maiores(pop).get(esp) if pop else None

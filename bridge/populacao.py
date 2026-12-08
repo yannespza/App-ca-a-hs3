@@ -179,6 +179,9 @@ def _ler_bloco(b):
                 "id": struct.unpack_from("<I", x, 0)[0], "eco": nome, "especie": ESPECIES.get(nome, nome),
                 "sexo": x[8], "idade_dias": struct.unpack_from("<I", x, 9)[0],
                 "potencial": round(struct.unpack_from("<f", x, 17)[0], 4),
+                # 08/12: idade máxima do bicho, em dias: ao chegar nela ele morre de velho (dos 192 que sumiram entre
+                # dois saves sem serem abatidos, quase todos tinham menos vida restante que os dias que passaram)
+                "vida_max": round(struct.unpack_from("<f", x, 13)[0]),
                 "pai": pai if pai >= 0 else None, "mae": mae if mae >= 0 else None,
                 "bando": struct.unpack_from("<i", x, 29)[0]})
         elif t == 0x42 and len(x) >= 12:
@@ -247,6 +250,59 @@ def _cosmeticos(raw):
 
 SUSPEITOS = []   # reservas cujo censo veio num formato estranho (provável atualização do jogo)
 
+# 08/12 (sonda no save, por fora do jogo): AnimalBaggingSaveData.PastBagsPerLevel guarda TODOS os abates recolhidos da
+# carreira com o que o jogo sabe de cada um: espécie, sexo, classe de idade, idade em dias, peso em gramas, genética
+# e potencial. O usuário tinha 404 ali e só 117 com peso no registro do app (os de antes de o mod ler o peso).
+FAIXA_SAVE = {"Yearling": 1, "EarlyAdulthood": 2, "MiddleAdulthood": 3, "LateAdulthood": 4, "Elderly": 5}
+ABATES_SAVE = []   # o último save lido: [{"id", "especie", "sexo", "faixa_idade", "idade_dias", "peso_kg", "genetica", "potencial", "area"}]
+
+
+def _valor_int(seg, nome):
+    h = seg.find(nome + b"\x00")
+    f = seg.find(b"IntProperty\x00", h, h + 60) if h >= 0 else -1
+    return struct.unpack_from("<i", seg, f + 12 + 9)[0] if f >= 0 else None
+
+
+def _valor_float(seg, nome):
+    h = seg.find(nome + b"\x00")
+    f = seg.find(b"FloatProperty\x00", h, h + 60) if h >= 0 else -1
+    return struct.unpack_from("<f", seg, f + 14 + 9)[0] if f >= 0 else None
+
+
+def _valor_enum(seg, prefixo):
+    h = seg.find(prefixo)
+    return seg[h + len(prefixo):h + len(prefixo) + 40].split(b"\0")[0].decode("latin1") if h >= 0 else None
+
+
+def abates_do_save(raw):
+    """Os abates recolhidos guardados no save (ver ABATES_SAVE). Lista vazia se o bloco não existir."""
+    a = raw.find(b"AnimalBaggingSaveData")
+    if a < 0:
+        return []
+    b = raw.find(b"SaveSlotChunk\x00", a + 100)
+    b = len(raw) if b < 0 else b
+    ini = [a + m.start() for m in re.finditer(rb"\x00AnimalId\x00", raw[a:b])]
+    out = []
+    for k, i in enumerate(ini):
+        seg = raw[i:(ini[k + 1] if k + 1 < len(ini) else b)]
+        c0 = seg.find(b"AnimalCosmeticInfo\x00")
+        if c0 < 0:
+            continue
+        cos = seg[c0:c0 + 1500]
+        tag = re.search(rb"Animals\.Types\.[A-Za-z.]+", cos)
+        sexo = {"Masculine": 0, "Feminine": 1}.get(_valor_enum(cos, b"ETextGender::"))
+        peso, dias = _valor_int(cos, b"WeightG"), _valor_int(cos, b"AgeDays")
+        if not tag or sexo is None or not peso or peso <= 0 or not dias or not (0 < dias < 100000):
+            continue
+        area = re.search(rb"(DA_[A-Za-z0-9_]+LevelDefinition)", seg[:900])
+        gen, pot = _valor_float(seg[:c0], b"GeneticScore"), _valor_float(seg[:c0], b"MaxGeneticPotential")
+        out.append({"id": _valor_int(seg, b"AnimalId"), "especie": tag.group(0).decode("latin1"), "sexo": sexo,
+                    "faixa_idade": FAIXA_SAVE.get(_valor_enum(cos, b"EAgeGroupDetailed::")), "idade_dias": dias,
+                    "peso_kg": round(peso / 1000, 3), "genetica": round(gen, 4) if gen is not None else None,
+                    "potencial": round(pot, 4) if pot is not None else None,
+                    "area": area.group(1).decode("latin1") if area else None})
+    return out
+
 
 def ler(caminho=None):
     """{reserva: {"animais": {id: {...}}, "bandos": {idx: eco}, "mtime": t}} ou {} se não deu."""
@@ -257,6 +313,10 @@ def ler(caminho=None):
     with open(caminho, "rb") as f:
         raw = descomprimir(f.read())
     cos = _cosmeticos(raw)
+    try:
+        ABATES_SAVE[:] = abates_do_save(raw)
+    except Exception as e:
+        print("abates do save:", repr(e))
     saida = {}
     del SUSPEITOS[:]
     for reserva, bloco in _blocos_ecosim(raw):

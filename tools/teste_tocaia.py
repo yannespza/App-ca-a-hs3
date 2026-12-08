@@ -1675,7 +1675,7 @@ def t_espreita_exato(c, mod, painel, **_):
         c.dados["missoes"] = []
 
 
-@regra("Censo (08/12): idade real = idade salva + o ponto do ano do jogo (cabeçalho do save); troca de classe na virada de ano")
+@regra("Censo (08/12): idade real = idade salva + o ponto do ano do jogo (cabeçalho do save); troca de classe na virada de ano; abates lidos do save")
 def t_idade_real_do_save(c, mod, painel, **_):
     import struct
     import populacao
@@ -1691,6 +1691,26 @@ def t_idade_real_do_save(c, mod, painel, **_):
     assert populacao.ano_do_bloco(bytes(cab))["extra"] == 365
     struct.pack_into("<qq", cab, 28, 5, 3)                          # cabeçalho de outro desenho: não inventa idade
     assert populacao.ano_do_bloco(bytes(cab)) is None and populacao.ano_do_bloco(b"\x00" * 80) is None
+    # abates guardados no save (AnimalBaggingSaveData): espécie, sexo, classe, dias e peso de cada um
+    def p_int(nome, v):
+        return nome + b"\x00\x0c\x00\x00\x00IntProperty\x00" + b"\x00" * 4 + b"\x04\x00\x00\x00\x00" + struct.pack("<i", v)
+
+    def p_float(nome, v):
+        return nome + b"\x00\x0e\x00\x00\x00FloatProperty\x00" + b"\x00" * 4 + b"\x04\x00\x00\x00\x00" + struct.pack("<f", v)
+
+    def bag(id_, tag, sexo, faixa, dias, gramas):
+        return (b"\x00" + p_int(b"AnimalId", id_) + b"...DA_DEV_Colorado_LevelDefinition\x00" + p_float(b"GeneticScore", 0.17)
+                + p_float(b"MaxGeneticPotential", 0.37) + b"AnimalCosmeticInfo\x00" + tag + b"\x00Sex\x00ETextGender::" + sexo
+                + b"\x00AgeGroup\x00EAgeGroupDetailed::" + faixa + b"\x00" + p_int(b"AgeDays", dias) + p_int(b"WeightG", gramas) + b"\x00" * 40)
+    cru = (b"xxxx" + b"AnimalBaggingSaveData\x00" + b"\x00" * 120
+           + bag(566180, b"Animals.Types.Deer.WhiteTail.Colorado", b"Masculine", b"Yearling", 575, 49242)
+           + bag(77, b"Animals.Types.Wolf.Gray", b"Feminine", b"LateAdulthood", 1992, 43700)
+           + b"HubCustomizationSaveSlotChunk\x00")
+    bs = populacao.abates_do_save(cru)
+    assert len(bs) == 2 and bs[0] == {"id": 566180, "especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 575, "peso_kg": 49.242,
+                                      "genetica": 0.17, "potencial": 0.37, "area": "DA_DEV_Colorado_LevelDefinition"}, bs
+    assert bs[1]["sexo"] == 1 and bs[1]["faixa_idade"] == 4 and bs[1]["peso_kg"] == 43.7, bs[1]
+    assert populacao.abates_do_save(b"nada aqui") == []
     # classes: com abates de jovem (401–667 dias) e adulto jovem (814–1062), a troca é aos 730 dias (2 anos)
     regua = dict(populacao._REGUA)
     try:
@@ -1771,8 +1791,8 @@ def t_espreita_peso_minimo(c, mod, painel, **_):
             c.dados["emboscada"] = None
             escrever(mod, "animais.json", {"ts": time.time(), "animais": bichos})
             c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
-        # sem abate nenhum daquele tipo o app não sabe o peso: não tira ninguém
-        c.dados["abates"] = []
+        # sem peso nenhum daquele tipo (abates antigos, sem peso) o app não sabe: não tira ninguém
+        c.dados["abates"] = [dict(a, peso_kg=None) for a in c.dados["abates"]] + [{"especie": ESP, "sem": "peso"}]
         c.__dict__.pop("_pesos_vistos", None)
         o = next(x for x in espreita.opcoes(c)["lista"] if x["especie"] == ESP)
         assert len(o["bandos"]) == 2, "sem saber o peso, tirou zona com jovem"

@@ -432,12 +432,39 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
 - Classes de idade (abates do usuário, idade real em anos): veado-de-cauda-branca troca aos 1, 2, 3, 4 e 5 anos;
   bisão 9 e 12 anos nas duas últimas. A troca cai em virada de ano (populacao.classe_idx usa isso entre duas classes
   já medidas).
-- Outros campos do registro: float no byte 13 = idade máxima do bicho em dias (veado 2000–2240: morre de velho aí);
+- **Idade máxima (morte de velho):** float no byte 13 = idade em dias em que o bicho morre de velho (veado
+  2000–2240). Conferido entre os saves de 06/12 e 08/12 (527 dias de vida depois): dos 192 bichos que sumiram sem
+  abate, quase todos tinham menos de 527 dias restantes; dos 509 que ficaram, só 13 tinham menos (o menor, 507).
+  Guardado no censo como `vida_max` (ainda sem uso na tela). Coelho, lebre e aves passam da idade máxima (o jogo
+  cria e apaga esses perto do caçador).
+- Outros campos do registro:
   bytes 39 e 43 = dois floats 0–1 (necessidades, não conferido); byte 47 = inteiro que oscila ±3 entre saves.
 - Peso: não está no save. Pelos abates, o peso depende da classe e da genética atual (veado macho jovem 46–49 kg,
   fêmea jovem 32 kg; macho adulto jovem 75–85 kg; veterano 111–140 kg).
 - AnimalsCosmeticsSaveSlotChunk.AnimalAgeDays é a idade de quando o bicho foi desenhado pela última vez: não serve
   como idade atual.
+
+## O save como banco de dados (08/12, sonda por fora do jogo, risco zero)
+
+O save descomprimido tem ~41 MB de propriedades do Unreal. Blocos e o que têm (tamanho em 08/12):
+- **AnimalBaggingSaveData.PastBagsPerLevel (9,4 MB): todos os abates recolhidos da carreira** (404 do usuário), cada
+  um com AnimalId, reserva (Area), Zone/Region, ScoreInfo (GeneticScore, MaxGeneticPotential, AnimalScoreSummary e
+  HuntScoreSummary: entradas {Tag, ScoreModifier, ScoreMax}, ex. Animals.Scoring.Animal.Weight,
+  Animals.Scoring.Hunt.Age/License/Movement/Caliber; Credits, XP), AnimalCosmeticInfo (AnimalTag, Sex =
+  ETextGender::Masculine/Feminine, AgeGroup = EAgeGroupDetailed::Yearling/EarlyAdulthood/MiddleAdulthood/
+  LateAdulthood/Elderly = classes 1 a 5 do app, AgeDays, WeightG, Scale), TimeOfDeath, TimeOfClaim e a lista de tiros
+  (arma, munição, órgãos, energia, distância dentro do corpo, vento). O app lê espécie, sexo, classe, dias, peso,
+  genética e potencial (populacao.abates_do_save → ABATES_SAVE) para a régua de idade e para o peso por classe.
+- **CreatureShotSaveChunk (388 KB): tiros em bichos ainda não recolhidos** (feridos): por CreatureId, cada tiro com
+  órgãos atingidos (DamagePerOrganLocation: PermanentDamage, CavityDamage, BloodDamage, bInstantDeath), energia,
+  postura do caçador, vento. Ainda não lido pelo app (hoje os feridos vêm do mod, sem dizer a gravidade).
+- AnimalCosmeticSaveData (22,6 MB): aparência de cada bicho já desenhado (27 mil): chifre, pelagem rara, escala.
+- NavigationSaveData (8,7 MB): descobertas e ícones do mapa. TaxidermyStandsSaveChunk: troféus nos suportes.
+  HS3AnimalBaggedEventData / AnimalTracks / PlayerMovement: contadores da carreira (o mod já lê pelo jogo).
+  TimeSaveData: data, hora solar. ForecastSaveData: previsão. CompanionSaveData: cães (XP 0).
+  VehiclePerMapSaveData: só o modelo do carro e o rádio (sem posição). HS3StoreSaveGame, HS3InventorySaveGame,
+  HS3WeaponSaveSlotChunk, LicensesSaveSlotChunk, HS3ReputationSaveSlotChunk, AchievementsSaveChunk.
+- O jogo grava o save sozinho a cada 5 minutos durante a caçada: o que sai dali tem no máximo 5 min de atraso.
 
 ## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
 

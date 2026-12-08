@@ -136,15 +136,21 @@ def pesos_vistos(c):
     """{(espécie, sexo, classe de idade): [pesos em kg]} dos abates do caçador (o jogo dá peso, sexo e classe no abate).
     É o que o app sabe sobre peso: o censo do save não tem."""
     ab = (c.dados or {}).get("abates") or []
+    try:
+        import populacao
+        do_save = populacao.ABATES_SAVE          # 08/12: todos os abates da carreira, lidos do save (peso, sexo, classe)
+    except Exception:
+        do_save = []
     cache = c.__dict__.get("_pesos_vistos")
-    if cache and cache[0] == len(ab):
+    if cache and cache[0] == (len(ab), len(do_save)):
         return cache[1]
     out = {}
-    for a in ab:
+    ids_save = {a.get("id") for a in do_save}
+    for a in list(do_save) + [a for a in ab if a.get("id") not in ids_save]:
         p, k = a.get("peso_kg"), a.get("faixa_idade")
         if isinstance(p, (int, float)) and p > 0 and isinstance(k, int) and a.get("sexo") in (0, 1) and a.get("especie"):
             out.setdefault((a["especie"], a["sexo"], k), []).append(float(p))
-    c.__dict__["_pesos_vistos"] = (len(ab), out)
+    c.__dict__["_pesos_vistos"] = ((len(ab), len(do_save)), out)
     return out
 
 
@@ -211,6 +217,8 @@ def requisitos(c, tag):
 def _censo_bichos(c):
     try:
         import populacao
+        if hasattr(c, "calibrar_regua"):
+            c.calibrar_regua()
         pop = c.pop_aqui() or {}
         return pop.get("animais") or {}, populacao, pop
     except Exception:

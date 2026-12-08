@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-08e",
+  "titulo": "O app agora conhece todos os seus abates da carreira",
+  "itens": [
+   "O save do jogo guarda todos os abates que você já recolheu, com peso, sexo, classe de idade e genética. O app passou a ler isso (os seus: 404; antes ele só tinha o peso de 117).",
+   "Com mais abates, a classe de idade de cada bicho e o peso que cada espécie alcança ficam mais certos nas espreitas.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08d",
   "titulo": "Espreitas: zona certa do bando, aviso quando quem serve vai embora",
   "itens": [
