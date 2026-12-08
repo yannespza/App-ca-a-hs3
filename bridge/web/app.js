@@ -3017,7 +3017,7 @@ function censoHtml(c, x) {
       <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
   // 08/12: bons machos que morrem de velho em até 2 dias do jogo (o save guarda a idade máxima de cada bicho)
   const vel = c.velhice || [];
-  const quandoVel = t => t.resta_h_jogo <= 0 ? "já passou da idade: a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} dias do jogo`;
+  const quandoVel = t => t.resta_h_jogo <= 0 ? "já passou da idade: a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} ${t.resta_dias_jogo === 1 ? "dia" : "dias"} do jogo`;
   const velHtml = vel.length ? `<div class="mj-alerta-censo"><b>Vão morrer de velho</b><ul>${vel.map(t => `<li><b>${esc(t.especie_nome)}</b> macho ${esc((t.classe || "").toLowerCase())},
       potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · ${t.bando ? "bando " + t.bando : "sozinho"} · <b>${quandoVel(t)}</b>
       ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver</button>` : ""}</li>`).join("")}</ul>
