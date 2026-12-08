@@ -2254,7 +2254,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
             except Exception as e_:
                 print("manejo: espécies das missões:", e_)
                 missoes = []
-            return {"avistamentos": av, "abates": ab, "dia": dia, "missoes": missoes}
+            try:
+                feridos = self.feridos_vivos()
+            except Exception as e_:
+                print("manejo: feridos:", e_)
+                feridos = []
+            return {"avistamentos": av, "abates": ab, "dia": dia, "missoes": missoes, "feridos": feridos}
 
     # ------------------------------------------------------------ censo do save (todos os animais da reserva)
     def pop_aqui(self, nivel=None):
@@ -3339,6 +3344,33 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if self.nivel() and arq.get("mapa") and arq["mapa"] not in self.nivel() and self.nivel() not in arq["mapa"]:
             return {}
         return {str(a.get("id")): a for a in arq["lista"] if isinstance(a, dict)}
+
+    def feridos_vivos(self):
+        """07/12 22h41 (usuário: "não tô vendo animal ferido no mapa"): os bichos que levaram tiro seu e continuam vivos,
+        com a posição de agora. alvejados.json só traz o id e onde você estava ao atirar; a posição vem da leitura da
+        reserva (o que o jogo mostra perto + a simulação). Morto (abatido, carcaça no mapa ou sumido da simulação) fica
+        de fora."""
+        alv = self.alvejados()
+        if not alv or not self.em_reserva():
+            return []
+        abatidos = {str(a.get("id")) for a in self.dados.get("abates") or []}
+        try:
+            mortos = {str(x.get("id")) for x in (self.cache.json(self.caminho("mortos.json"), None) or {}).get("mortos") or []
+                      if isinstance(x, dict)}
+        except Exception:
+            mortos = set()
+        vivos = {str(a.get("id")): a for a in painel._vivos_tocaia(self)}
+        out = []
+        for k, a in alv.items():
+            if k in abatidos or k in mortos or a.get("morto") or a.get("vivo") is False:
+                continue
+            v = vivos.get(k)
+            if not v or not isinstance(v.get("x"), (int, float)):
+                continue
+            sit = self.situacao_alvejado(a, abatidos)
+            out.append({"id": k, "especie": v.get("especie"), "especie_nome": nome_especie(v.get("especie")) if v.get("especie") else None,
+                        "x": v["x"], "y": v["y"], "tiros": sit["tiros"], "orgaos": sit["orgaos"], "vital": sit["vital"]})
+        return out
 
     @staticmethod
     def situacao_alvejado(a, abatidos_ids):

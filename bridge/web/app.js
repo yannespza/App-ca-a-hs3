@@ -157,6 +157,9 @@ async function carregarManejoMapa() {
   manejoZonas.forEach(z => z.especie && esp.set(z.especie, z.especie_nome || z.especie));
   (manejoPontos.avistamentos || []).forEach(a => esp.set(a.especie, a.nome));
   manejoMissoes = manejoPontos.missoes || [];
+  // 07/12 22h41: feridos vivos vêm do app do PC (posição pela leitura da reserva), não só dos animais marcados
+  const fer = manejoPontos.feridos || [];
+  feridosEsp = new Set(fer.map(a => a.especie)); feridosN = fer.length;
   const nMis = manejoMissoes.length;
   const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>`
     + `<option value="${MJ_MISSOES}" ${atual === MJ_MISSOES ? "selected" : ""}>★ Só as das missões ativas${nMis ? ` (${nMis})` : " (nenhuma agora)"}</option>`
@@ -170,6 +173,14 @@ async function carregarManejoMapa() {
 }
 function desenharManejo() {
   grupoManejo.clearLayers();
+  if (filtroManejo().feridos) {
+    for (const a of manejoPontos.feridos || []) {
+      const txt = `<b>Ferido por você: ${esc(a.especie_nome || "animal")}</b><br>${a.tiros} tiro${a.tiros === 1 ? "" : "s"}`
+        + (a.orgaos && a.orgaos.length ? ` · acertou: ${esc(a.orgaos.join(", "))}` : "") + (a.vital ? " · órgão vital" : "");
+      L.marker(toLL(a), { icon: L.divIcon({ className: "mov", html: `<div class="mk-animal ferido">${silhueta(null, a.especie)}</div>`,
+        iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindTooltip(txt).addTo(grupoManejo);
+    }
+  }
   carregarZonas();          // com espécie escolhida, as zonas do mapa mostram só ela
   const fm = filtroManejo();
   const filtro = fm.unica, ok = fm.ok;
@@ -676,8 +687,6 @@ $("f-estr").onchange = (e) => e.target.checked ? grupoEstr.addTo(mapa) : mapa.re
 $("f-animais").onchange = (e) => e.target.checked ? grupoAnimais.addTo(mapa) : mapa.removeLayer(grupoAnimais);
 function atualizarAnimais(lista) {
   const vistos = new Set();
-  const fer = lista.filter(a => a.pos && !a.morto && a.alvejado?.estado === "ferido");
-  feridosEsp = new Set(fer.map(a => a.especie)); feridosN = fer.length;
   const soFeridos = filtroManejo().feridos;
   for (const a of lista) {
     if (!a.pos) continue;
