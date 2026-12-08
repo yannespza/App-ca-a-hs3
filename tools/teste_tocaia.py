@@ -1764,7 +1764,7 @@ def t_idade_real_do_save(c, mod, painel, **_):
            + bag(77, b"Animals.Types.Wolf.Gray", b"Feminine", b"LateAdulthood", 1992, 43700)
            + b"HubCustomizationSaveSlotChunk\x00")
     bs = populacao.abates_do_save(cru)
-    assert len(bs) == 2 and bs[0] == {"id": 566180, "especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 575, "peso_kg": 49.242,
+    assert len(bs) == 2 and bs[0] == {"id": 566180, "identificador": None, "especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 575, "peso_kg": 49.242,
                                       "genetica": 0.17, "potencial": 0.37, "area": "DA_DEV_Colorado_LevelDefinition",
                                       "pontuacao": None}, bs
     assert bs[1]["sexo"] == 1 and bs[1]["faixa_idade"] == 4 and bs[1]["peso_kg"] == 43.7, bs[1]
