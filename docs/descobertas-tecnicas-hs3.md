@@ -444,6 +444,22 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
 - AnimalsCosmeticsSaveSlotChunk.AnimalAgeDays é a idade de quando o bicho foi desenhado pela última vez: não serve
   como idade atual.
 
+## Peso, classe e idade de TODO bicho carregado perto, sem binóculo (08/12, sonda dev\sonda_cosmeticos1.lua, jogo normal)
+
+- Cada ator de bicho carregado tem um UAnimalCosmeticsComponent (achado no cabeçalho HS3AnimalsRuntime.hpp do
+  CXXHeaderDump): ReplicatedCosmeticInfo = FAnimalCosmeticInfo { AnimalTag, Sex (ETextGender: 0 macho, 1 fêmea),
+  LegendaryStatus, AgeGroup (EAgeGroupDetailed 0–5 = classes do app), AgeDays, WeightG, Scale } e GeneticScore.
+  Dono do componente = o ator (EcoSimCreatureId). Leitura de campos simples; a mesma que pesoDe e o card já faziam
+  só para o bicho marcado.
+- Lido no jogo junto à Barraca 19: 15 bichos (9 veados, coelhos, raposa, urso). O macho jovem da zona da espreita
+  (id 484261): 58,9 kg, classe 1, 706 dias (o censo corrigido dizia 705). Fêmeas jovens: 32–41 kg.
+- O mod passou a mandar isso em animais.json (peso_kg, faixa_idade, idade_dias, sexo, genetica) para cada bicho
+  carregado: uma busca FindAllOf("AnimalCosmeticsComponent") a cada 20 s. A espreita usa como dado exato
+  (espreita.ao_vivo); o censo do save fica como estimativa para quem está longe.
+- O CXXHeaderDump (1275 arquivos .hpp, gerado em 19/11 em Win64\ue4ss\CXXHeaderDump) é o mapa completo das classes do
+  jogo: procurar ali ANTES de escrever sonda nova (HS3AnimalsRuntime.hpp, HS3CoreRuntime.hpp, EcoSim.hpp,
+  HS3WeaponsRuntime.hpp, HS3VehiclesRuntime.hpp, EnvironmentManagerRuntime.hpp e os *_enums.hpp).
+
 ## O save como banco de dados (08/12, sonda por fora do jogo, risco zero)
 
 O save descomprimido tem ~41 MB de propriedades do Unreal. Blocos e o que têm (tamanho em 08/12):

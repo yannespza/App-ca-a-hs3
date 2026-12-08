@@ -368,7 +368,7 @@ async function carregarOpcoesTocaia(silencioso) {
     const qm = (b.quem || []);
     const cont = {};
     // 08/12: ★ na frente de quem serve para a missão (sexo, idade e, se a missão pede, peso que a espécie alcança)
-    qm.forEach(q => { const k = q.sexo == null && !q.classe ? "sem dados do censo" : `${q.serve ? "★ " : ""}${q.sexo === 0 ? "macho" : q.sexo === 1 ? "fêmea" : "?"}${q.classe ? " " + q.classe.toLowerCase() : ""}`; cont[k] = (cont[k] || 0) + 1; });
+    qm.forEach(q => { const k = q.sexo == null && !q.classe ? "sem dados do censo" : `${q.serve ? "★ " : ""}${q.sexo === 0 ? "macho" : q.sexo === 1 ? "fêmea" : "?"}${q.classe ? " " + q.classe.toLowerCase() : ""}${q.peso_kg ? " " + Math.round(q.peso_kg) + " kg" : ""}`; cont[k] = (cont[k] || 0) + 1; });
     const quem = qm.length ? `<div class="of-meta">Na zona: ${Object.entries(cont).map(([k, n]) => `${n} ${esc(k)}`).join(" · ")}</div>` : "";
     return `<div class="esp-bando${b.exato ? " esp-exato-bando" : ""}"><div><b>Bando ${b.n}</b> · zona de ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
       ${quem}<div class="of-meta">${meta}</div>${hist}

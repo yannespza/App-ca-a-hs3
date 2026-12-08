@@ -1791,6 +1791,31 @@ def t_espreita_peso_minimo(c, mod, painel, **_):
             c.dados["emboscada"] = None
             escrever(mod, "animais.json", {"ts": time.time(), "animais": bichos})
             c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        # 08/12: com você perto, o mod manda peso, classe e sexo de cada bicho carregado: aí o "serve" é exato
+        def ao_vivo(peso_macho):
+            vivos_ = [dict(a) for a in bichos]
+            for a in vivos_:
+                if a["id"] == 403:
+                    a.update(peso_kg=peso_macho, faixa_idade=1, idade_dias=600, sexo=0)
+                elif a["id"] == 404:
+                    a.update(peso_kg=31.9, faixa_idade=1, idade_dias=600, sexo=1)
+            escrever(mod, "animais.json", {"ts": time.time(), "animais": vivos_})
+            for k in ("_vivos_tocaia", "_vivos_da", "_esp_ao_vivo"):
+                c.__dict__.pop(k, None)
+            return espreita.opcoes(c)
+        r = ao_vivo(51.3)
+        o = next(x for x in r["lista"] if x["especie"] == ESP)
+        b = o["bandos"][0]
+        assert "1 serve para a missão (peso lido no jogo)" in b["quando"], b["quando"]
+        assert next(q for q in b["quem"] if q["id"] == "403")["peso_kg"] == 51.3
+        r = ao_vivo(46.0)                     # o macho jovem pesa 46 kg: ninguém serve, a zona sai
+        assert not [x for x in r["lista"] if x["especie"] == ESP] and r["nao_servem"], "ofereceu zona em que o jogo mostrou que ninguém tem o peso"
+        # o abate do bicho que está no censo vale pelo que o jogo deu no abate
+        assert not espreita.abate_encerra(c, e, {"especie": ESP, "id": 403, "sexo": 0, "faixa_idade": 1, "idade_dias": 600, "peso_kg": 46.0})
+        assert espreita.abate_encerra(c, e, {"especie": ESP, "id": 403, "sexo": 0, "faixa_idade": 1, "idade_dias": 600, "peso_kg": 49.5})
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": bichos})
+        for k in ("_vivos_tocaia", "_vivos_da", "_esp_ao_vivo"):
+            c.__dict__.pop(k, None)
         # sem peso nenhum daquele tipo (abates antigos, sem peso) o app não sabe: não tira ninguém
         c.dados["abates"] = [dict(a, peso_kg=None) for a in c.dados["abates"]] + [{"especie": ESP, "sem": "peso"}]
         c.__dict__.pop("_pesos_vistos", None)

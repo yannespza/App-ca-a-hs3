@@ -225,6 +225,34 @@ def _censo_bichos(c):
         return {}, None, {}
 
 
+def ao_vivo(c):
+    """08/12: {id: bicho} dos bichos carregados perto de você para os quais o jogo deu peso, classe de idade, dias e
+    sexo (mod: AnimalCosmeticsComponent, sem precisar do binóculo). É o dado exato; o censo do save é a estimativa."""
+    try:
+        base = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+    except Exception:
+        return {}
+    cache = c.__dict__.get("_esp_ao_vivo")
+    if cache and cache[0] is base:
+        return cache[1]
+    out = {str(a.get("id")): a for a in base if isinstance(a.get("peso_kg"), (int, float)) and a["peso_kg"] > 0}
+    c.__dict__["_esp_ao_vivo"] = (base, out)
+    return out
+
+
+def _com_vivo(c, a, id_):
+    """O registro do censo com o que o jogo deu ao vivo por cima (peso, classe, dias, sexo)."""
+    v = ao_vivo(c).get(str(id_)) if c is not None else None
+    if not v:
+        return a
+    b = dict(a or {})
+    b.setdefault("especie", v.get("especie"))
+    for k in ("peso_kg", "faixa_idade", "idade_dias", "sexo", "genetica"):
+        if v.get(k) is not None:
+            b[k] = v[k]
+    return b
+
+
 def _bate(a, r, populacao, pop, id_, c=None):
     if r.get("id") is not None and str(id_) != r["id"]:
         return False
@@ -271,8 +299,8 @@ def abate_encerra(c, e, ab):
     a = None
     if animais and id_ is not None:
         a = animais.get(id_) or animais.get(str(id_)) or (animais.get(int(id_)) if str(id_).isdigit() else None)
-    if a is None:
-        a = ab
+    # o que o jogo deu no abate (peso, classe, dias, sexo) vale mais que o censo
+    a = dict(a or {}, **{k: ab[k] for k in ("especie", "peso_kg", "faixa_idade", "idade_dias", "sexo") if ab.get(k) is not None})
     return any(_bate(a, r, populacao, pop, id_, c) for r in reqs)
 
 
@@ -285,16 +313,18 @@ def quem_na_zona(c, ids, censo=None, reqs=None):
         a = animais.get(id_) if animais else None
         if a is None and animais:
             a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        a = _com_vivo(c, a, id_)
         if not a:
             out.append({"id": str(id_), "sexo": None, "classe": None})
             continue
         try:
-            maior = populacao._maiores(pop).get(a.get("especie"))
-            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior)
+            maior = populacao._maiores(pop).get(a.get("especie")) if pop else None
+            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior, faixa_jogo=a.get("faixa_idade"))
         except Exception:
             k = None
         out.append({"id": str(id_), "sexo": a.get("sexo"), "classe": populacao.CLASSES[k] if k is not None else None,
                     "idade_dias": a.get("idade_dias"),
+                    "peso_kg": round(a["peso_kg"], 1) if isinstance(a.get("peso_kg"), (int, float)) else None,
                     "serve": bool(reqs) and any(_bate(a, r, populacao, pop, id_, c) for r in reqs)})
     return out
 
@@ -357,13 +387,14 @@ def servem(c, ids, reqs, censo=None):
     if not reqs or not ids:
         return 0
     animais, populacao, pop = censo or _censo_bichos(c)
-    if not animais:
+    if not animais and not ao_vivo(c):
         return 0
     n = 0
     for id_ in ids:
-        a = animais.get(id_)
-        if a is None:
+        a = animais.get(id_) if animais else None
+        if a is None and animais:
             a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        a = _com_vivo(c, a, id_)
         if a and any(_bate(a, r, populacao, pop, id_, c) for r in reqs):
             n += 1
     return n
@@ -374,12 +405,13 @@ def tem_exato(c, ids, reqs, censo=None):
     if not reqs or not ids:
         return False
     animais, populacao, pop = censo or _censo_bichos(c)
-    if not animais:
+    if not animais and not ao_vivo(c):
         return False
     for id_ in ids:
-        a = animais.get(id_)
-        if a is None:
+        a = animais.get(id_) if animais else None
+        if a is None and animais:
             a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        a = _com_vivo(c, a, id_)
         if a and any(_bate(a, r, populacao, pop, id_, c) for r in reqs):
             return True
     return False
@@ -765,8 +797,13 @@ def opcoes(c):
             quando = f"{v['n']} na zona agora"
             if v["exato"]:
                 com_peso = any(r.get("peso") for r in reqs)
-                quando = (f"★ {v['servem']} {('pode servir' if v['servem'] == 1 else 'podem servir') if com_peso else ('serve' if v['servem'] == 1 else 'servem')}"
-                          f" para a missão" + (" (peso: confira no binóculo)" if com_peso else "") + " · " + quando)
+                vivo = ao_vivo(c)
+                # 08/12: com você perto, o jogo dá o peso de cada bicho carregado: aí o "serve" é certo
+                pesado = com_peso and all(str(i) in vivo for i in v["ids"])
+                incerto = com_peso and not pesado
+                quando = (f"★ {v['servem']} {('pode servir' if v['servem'] == 1 else 'podem servir') if incerto else ('serve' if v['servem'] == 1 else 'servem')}"
+                          f" para a missão" + (" (peso: confira no binóculo)" if incerto else " (peso lido no jogo)" if pesado else "")
+                          + " · " + quando)
             if v["pausa"]:
                 quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),

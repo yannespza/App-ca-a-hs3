@@ -954,7 +954,34 @@ local function comportamento(a)
     return r
 end
 local PEQUENO = { "Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel" }
+-- 08/12 (missão "jovem com 48 kg ou mais": o save não guarda peso): o que o jogo sabe de cada bicho carregado perto,
+-- sem precisar marcar no binóculo: peso, classe de idade (EAgeGroupDetailed 0–5), idade em dias, sexo (0 macho,
+-- 1 fêmea) e genética. Vem do AnimalCosmeticsComponent do ator (os mesmos campos que pesoDe e o card já leem).
+-- Uma busca a cada 20 s; no meio-tempo vale o que já foi lido de cada bicho.
+local cosmeticos, cosmeticosEm = {}, 0
+local function lerCosmeticos()
+    if os.time() - cosmeticosEm < 20 then return end
+    cosmeticosEm = os.time()
+    local novo = {}
+    pcall(function()
+        for _, c in ipairs(FindAllOf("AnimalCosmeticsComponent") or {}) do
+            pcall(function()
+                if not c:IsValid() then return end
+                local dono = c:GetOwner()
+                if not valid(dono) then return end
+                local id = dono.EcoSimCreatureId
+                local i = c.ReplicatedCosmeticInfo
+                local g = i.WeightG
+                if id and g and g > 0 then
+                    novo[id] = { peso = g / 1000, faixa = i.AgeGroup, dias = i.AgeDays, sexo = i.Sex, gen = c.GeneticScore }
+                end
+            end)
+        end
+    end)
+    cosmeticos = novo
+end
 local function writeAnimals()
+    pcall(lerCosmeticos)
     local lista = {}
     local eu
     pcall(function() eu = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation() end)
@@ -966,6 +993,11 @@ local function writeAnimals()
             pcall(function() esp = a.SpeciesTag.TagName:ToString() end)
             local item = { id = a.EcoSimCreatureId, classe = a:GetClass():GetFName():ToString(), especie = esp,
                 x = loc.X, y = loc.Y, z = loc.Z, yaw = rot.Yaw }
+            local cs = cosmeticos[item.id]
+            if cs then
+                item.peso_kg, item.faixa_idade, item.idade_dias, item.genetica = cs.peso, cs.faixa, cs.dias, cs.gen
+                if cs.sexo == 0 or cs.sexo == 1 then item.sexo = cs.sexo end
+            end
             local pequeno = false
             for _, k in ipairs(PEQUENO) do if esp and esp:find(k) then pequeno = true end end
             if not pequeno and eu and ((loc.X - eu.X) ^ 2 + (loc.Y - eu.Y) ^ 2) <= 80000 ^ 2 then

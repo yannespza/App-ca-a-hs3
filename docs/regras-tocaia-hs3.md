@@ -65,6 +65,10 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
      até 24 h do jogo, o cartão avisa que a classe vai mudar (espreita.virada_ano_h, texto_virada).
    - Conferido no jogo (08/12 01h15): espreita do veado junto à Barraca 19; teleporte sem queda; os 4 bichos da zona
      no jogo (3 Juvenile + 1 Mature) batem com o censo corrigido (macho jovem ★, 2 fêmeas jovens, macho adulto maduro).
+   - Com o caçador perto do bando (bichos carregados pelo jogo), o mod manda peso, classe, dias e sexo de cada um:
+     aí "serve" é exato ("★ 1 serve para a missão (peso lido no jogo)", com o peso de cada bicho em "Na zona"), e
+     zona em que o jogo mostrou que ninguém serve sai da lista. Os abates lidos do save (todos os da carreira) entram
+     na régua de idade e no peso por classe. No abate vale o que o jogo deu (mesmo com o bicho no censo).
    - Testes: "Censo (08/12): idade real…", "Espreita (08/12): missão com peso mínimo…".
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
 4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as
