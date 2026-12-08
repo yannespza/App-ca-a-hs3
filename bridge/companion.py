@@ -4818,7 +4818,26 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             mem = memoria.RASTRO.estado
         except Exception:
             mem = None
-        return {"ok": True, "passos": lst, "memoria": mem}
+        # 07/12 23h11 (usuário: "o bando tinha 3 fêmeas e 1 macho", o app dizia outros bichos na zona): confere se a
+        # posição de cada bicho na simulação bate com a que o jogo mostra perto de você (mesmo id)
+        conf = None
+        try:
+            import simulacao
+            bs = simulacao.bichos(self)
+            base = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+            ds = []
+            for a_ in base:
+                b_ = bs.get(a_.get("id")) or bs.get(str(a_.get("id")))
+                if b_ is None and str(a_.get("id")).isdigit():
+                    b_ = bs.get(int(a_.get("id")))
+                if b_ and isinstance(a_.get("x"), (int, float)):
+                    ds.append(round(math.hypot(a_["x"] - b_["x"], a_["y"] - b_["y"]) / 100))
+            ds.sort()
+            conf = {"perto": len(base), "na_simulacao": len(ds), "dist_m": ds[:40],
+                    "ids_sim_exemplo": [str(k) for k in list(bs)[:5]], "ids_jogo_exemplo": [str(a_.get("id")) for a_ in base[:5]]}
+        except Exception as e_:
+            conf = {"erro": str(e_)}
+        return {"ok": True, "passos": lst, "memoria": mem, "conferencia": conf}
 
     def ciclo(self):
         t0 = time.perf_counter()
