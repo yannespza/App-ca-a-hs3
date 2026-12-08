@@ -87,7 +87,7 @@ function desenharInstalacao() {
   const icone = g => g.pulado ? "–" : (g.ok ? "✓" : "✗");
   const avisosCp = [
     cp.mod_mudo ? "O jogo está aberto mas o mod não responde. Se o jogo acabou de atualizar, reinstale o mod (botão acima) e reabra o jogo." : "",
-    cp.precisa_reler ? "O jogo mudou desde a última leitura dos dados (armas, munições, roupas). Os nomes e preços novos podem demorar a aparecer." : "",
+    cp.precisa_reler ? "O jogo mudou desde a última leitura dos dados (armas, munições, roupas, cães). Para trazer o que é novo, use o botão Ler os dados de novo, dentro de uma reserva." : "",
     (cp.censo_suspeito || []).length ? "O censo de " + cp.censo_suspeito.join(", ") + " veio num formato que o app não reconhece e foi ignorado (o jogo deve ter mudado o save)." : "",
     (cp.ruins || []).length ? "Desligado por segurança até a próxima versão do app: " + (cp.grupos || []).filter(g => cp.ruins.includes(g.grupo)).map(g => g.nome).join(", ") + "." : ""
   ].filter(Boolean);
@@ -99,6 +99,7 @@ function desenharInstalacao() {
       ${(cp.grupos || []).length ? `<ul class="compat-lista">${cp.grupos.map(g => `<li class="${g.pulado ? "pul" : (g.ok ? "ok" : "ruim")}"><b>${icone(g)}</b> ${esc(g.nome)}${g.pulado ? " <small>(confere dentro da reserva)</small>" : ""}${!g.ok && !g.pulado && g.falhas.length ? ` <small>${esc(g.falhas.slice(0, 2).join(", "))}</small>` : ""}</li>`).join("")}</ul>` : ""}
       <button class="kit-btn sec" onclick="compatTestar()">Conferir agora</button>
       <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button>
+      ${cp.precisa_reler ? `<button class="kit-btn" onclick="compatReler(this)">Ler os dados de novo</button>` : ""}
       <p class="item-sub" style="margin-top:10px">${(ultimoEstado || {}).config?.mod_desligado
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
@@ -107,6 +108,12 @@ function desenharInstalacao() {
       <button class="mo-x" onclick="instFechar()">✕</button></header>
     <div class="mo-jan-corpo inst">${NO_PC ? jogo + mod + usar : ""}${visual}${compatSec}${relato}${card}${fisc}${mjJogo}${NO_PC ? zero : ""}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+}
+// 08/12: depois de uma atualização do jogo, relê fotos, cães, armas, roupas e itens (o botão do Diário só aparece na 1ª vez)
+async function compatReler(botao) {
+  const r = await post("/api/exportar_dados", {});
+  if (r.ok) { botao.disabled = true; botao.textContent = "Lendo dados do jogo… (uns 10 a 15 minutos)"; }
+  else moAviso(r.erro || "O jogo não respondeu.", "erro");
 }
 async function modLigar(ligar) {
   if (!ligar && !await perguntar("Desligar o mod?\n\nO jogo vai abrir sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos do cão). Dá para ligar de novo aqui. Feche o jogo antes.", "Desligar")) return;
