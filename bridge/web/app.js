@@ -570,7 +570,7 @@ async function mostrarNovidades(vista) {
   try { lista = await (await fetch("/novidades.json", { cache: "no-store" })).json(); } catch { return; }
   if (!lista.length || lista[0].id === vista) return;
   const i = lista.findIndex(n => n.id === vista);
-  const novas = vista && i > 0 ? lista.slice(0, Math.min(i, 6)) : lista.slice(0, 1);
+  const novas = vista && i > 0 ? lista.slice(0, Math.min(i, 15)) : lista.slice(0, 1);
   moModal(`<header class="mo-jan-topo"><div><h3>O que mudou</h3><small>Novidades desta atualização do app</small></div>
       <button class="mo-x" onclick="fecharNovidades('${esc(lista[0].id)}')">✕</button></header>
     <div class="mo-jan-corpo novidades">${novas.map(n => `<h4>${esc(n.titulo)}</h4><ul>${n.itens.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`).join("")}

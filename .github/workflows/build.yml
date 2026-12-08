@@ -169,6 +169,10 @@ jobs:
         with:
           tag_name: v0.1.${{ github.run_number }}
           name: HS3 Companion v0.1.${{ github.run_number }}
+          # 07/12 21h36 (usuário): toda versão nova sai como pré-lançamento (só os apps com "Receber versões de teste"
+          # ligado veem). O dono do app decide quando liberar para todos: gh release edit vX --prerelease=false --latest
+          prerelease: true
+          make_latest: false
           body: |
             Baixe **HS3Companion.zip**, extraia e siga o LEIA-ME.txt.
             ${{ env.AVISO_APK }}

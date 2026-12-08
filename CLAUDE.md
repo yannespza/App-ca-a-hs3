@@ -69,6 +69,12 @@ Não há servidor: a publicação é um **GitHub Release** gerado pelo GitHub Ac
 Os apps já instalados acham a versão nova no release mais recente de `yannespza/App-ca-a-hs3`
 (menu ☰ › "Atualizar para…"), trocam o `.exe` e copiam o mod para o jogo.
 
+**Canais (desde 07/12):** toda versão sai como **pré-lançamento**. Só o app com "Receber versões de teste" ligado
+(`versoes_teste` no `config.json`; o PC do dono do app) recebe na hora. Os outros (amigos) só veem o lançamento normal.
+Quando o dono disser "libera", promova a versão testada:
+`gh release edit v0.1.N --repo yannespza/App-ca-a-hs3 --prerelease=false --latest`.
+O popup "O que mudou" de quem atualizar mostra tudo o que entrou desde a versão que ele tinha.
+
 ### Popup "O que mudou"
 
 `tools/novidades_auto.py` monta a entrada de `bridge/web/novidades.json` a partir da mensagem do commit,

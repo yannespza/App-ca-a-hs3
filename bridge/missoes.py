@@ -642,8 +642,11 @@ AGENTE_NOME = {"NPC.Vendor.SportsShooter": "Atirador esportivo", "NPC.Vendor.Ran
                "NPC.Vendor.Butcher": "Açougueiro", "NPC.Vendor.DogHandler": "Adestrador de cães"}
 
 
-def agente_de(m):
-    """Agente do jogo que recebe a reputação do contrato do Earl (mostrado no cartão antes de aceitar)."""
+def agente_de(m, regra_antiga=False):
+    """Agente do jogo que recebe a reputação do contrato do Earl (mostrado no cartão antes de aceitar).
+    07/12 21h34 (usuário concordou): controle de população vai para o Guarda-florestal, não para o Açougueiro:
+    predador (ninguém compra carne de lobo) e espécie que o censo diz que está sobrando ("sobrando" na oferta).
+    Contratos de antes disso guardam o agente da regra antiga (fixar_agentes), para não mudar o que já foi mostrado."""
     v = m.get("vendedor")
     if v in AGENTE_NOME:
         return v
@@ -653,7 +656,16 @@ def agente_de(m):
     tiro = ("dist_min", "um_tiro", "arma", "calibre", "nao_detectado", "genetica", "sexo")
     if any(k in c for k in tiro):
         return "NPC.Vendor.SportsShooter"          # tiro, distância, troféu, equipamento
+    if not regra_antiga and (m.get("grupo") in PREDADORES or m.get("sobrando")):
+        return "NPC.Vendor.Ranger"                 # controle de população
     return "NPC.Vendor.Butcher"                    # abate simples, várias espécies, atrair: carne
+
+
+def fixar_agentes(missoes_lista):
+    """Uma vez: contratos que já existiam ficam com o agente que mostravam (regra antiga)."""
+    for m in missoes_lista or []:
+        if isinstance(m, dict) and m.get("vendedor") not in AGENTE_NOME:
+            m["vendedor"] = agente_de(m, regra_antiga=True)
 
 
 PREDADORES = ("coiote", "lobo", "raposa", "felino", "urso")

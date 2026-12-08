@@ -616,6 +616,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         for r in d.get("tocaias_relatorios") or []:
             if isinstance(r, dict) and "texto" in r:
                 r["texto"] = espreitar(r["texto"])
+        # 07/12 21h34: agente por tipo mudou (controle de população -> Guarda-florestal); os contratos que já existiam
+        # guardam o agente que mostravam
+        if not d.get("agentes_fixos_1207"):
+            missoes.fixar_agentes(d.get("missoes"))
+            d["agentes_fixos_1207"] = True
         # missões da versão antiga continuam valendo como ativas
         for m in d["missoes"]:
             if m.get("status") == "concluida" and (m.get("pago") or {}).get("creditos"):

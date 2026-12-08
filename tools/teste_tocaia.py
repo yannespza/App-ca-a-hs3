@@ -2020,6 +2020,19 @@ def t_contratos_jogo_antigos(c, mod, painel, **_):
         escrever(mod, "contratos_jogo.json", {"ts": 0, "contratos": []})
         c.cache = type(c.cache)()
 
+
+@regra("Agente do contrato do Earl: controle de população vai pro Guarda-florestal; contratos antigos mantêm o agente (07/12 21h34)")
+def t_agente_controle_populacao(c, mod, painel, **_):
+    import missoes as ms
+    assert ms.agente_de({"grupo": "lobo", "cond": {"especie": "Animals.Types.Wolf.Gray"}}) == "NPC.Vendor.Ranger", "predador deveria ser do Guarda-florestal"
+    assert ms.agente_de({"grupo": "bisao", "sobrando": True}) == "NPC.Vendor.Ranger", "espécie sobrando deveria ser do Guarda-florestal"
+    assert ms.agente_de({"grupo": "cervo"}) == "NPC.Vendor.Butcher", "abate simples de carne continua com o Açougueiro"
+    assert ms.agente_de({"grupo": "lobo", "cond": {"dist_min": 200}}) == "NPC.Vendor.SportsShooter", "tiro de distância continua com o Atirador"
+    antigas = [{"id": "a", "grupo": "lobo", "status": "ativa"}, {"id": "b", "grupo": "lobo", "status": "oferta", "vendedor": "NPC.Vendor.Ranger"}]
+    ms.fixar_agentes(antigas)
+    assert antigas[0]["vendedor"] == "NPC.Vendor.Butcher", f"contrato antigo mudou de agente: {antigas[0]}"
+    assert antigas[1]["vendedor"] == "NPC.Vendor.Ranger"
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

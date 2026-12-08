@@ -409,6 +409,8 @@ def ajustar_oferta(c, m, temp, fe):
     if not g or not m.get("creditos"):
         return m
     f = 1.0
+    if g in fe and fe[g][0] > 1 and not m.get("vendedor"):
+        m["sobrando"] = True        # 07/12: espécie sobrando é controle de população: Guarda-florestal (missoes.agente_de)
     if temp and g == temp.get("grupo"):
         m["temporada"] = True
         m["temporada_bonus"] = temp["bonus"]
