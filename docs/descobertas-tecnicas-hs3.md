@@ -259,6 +259,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   de lista só 30 s depois do fim do calmo e 15 s depois de o mod mexer no mapa do jogo (`_G.HS3_MAPA_MEXEU`, anotado
   por barracas.lua e barraca3d.lua); barraca 3D uma a cada 2 s; contratos lidos só ao entrar, 6 s depois de um abate e
   quando a assinatura barata (tamanho de ActiveContracts + rastreado) muda; a rota com várias paradas saiu do app.
+- 08/12 19:22 (v0.1.377, ao entrar no Colorado): a MESMA queda 0x34 (laço do jogo → 4 pcall → TArray:ForEach →
+  TArray). Sequência no output.txt: fim do calmo 19:21:44 (save carregado), 12 barracas 3D uma a cada 2 s até 19:22:06,
+  e 15 s depois três leituras pesadas em 3 s: horários (19:22:23), contratos (19:22:24, contratos_jogo.json gravado) e
+  pontos e zonas (19:22:26, nunca terminou; descobertas do save = lista dentro de lista). De manhã (07:16) a mesma
+  sequência passou: é intermitente. Desde a v0.1.378: 45 s (antes 15) depois de mexer no mapa do jogo, e só UMA
+  leitura de lista dentro de lista por vez, com 4 s entre elas (`vezDaLista()` no main.lua: pontos e zonas,
+  contagem de descobertas, horários, carreira, troféus, contratos, calibres); clima e moedas (leves) esperam 2 s
+  depois de uma pesada (`listaSossegada()`), sem tomar a vez delas.
 - 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
   finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
   ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de

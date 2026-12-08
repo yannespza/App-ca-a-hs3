@@ -89,9 +89,21 @@ local calmoAte = os.time() + 60   -- os.time(): até quando evitar leituras extr
 -- mesmo instante): leituras de lista dentro de lista (descobertas do save, reputação, pontos, contratos, horários,
 -- troféus, calibres) só 30 s depois do fim do calmo e 15 s depois que o mod mexeu no mapa do jogo (barracas.lua e
 -- barraca3d.lua anotam _G.HS3_MAPA_MEXEU). Ícones e barracas vêm primeiro; as leituras pesadas, depois.
+-- 08/12 19h22 (mesma queda 0x34 ao entrar na reserva, v0.1.377): 12 barracas 3D postas uma a cada 2 s e, 15 s depois
+-- da última, três leituras pesadas em 3 s (horários, contratos, pontos e zonas). Agora: 45 s depois de mexer no mapa
+-- e uma leitura de lista dentro de lista por vez, com pelo menos 4 s entre elas (vezDaLista).
 local function listasLivres()
     local agora = os.time()
-    return agora > calmoAte + 30 and agora - (_G.HS3_MAPA_MEXEU or 0) >= 15
+    return agora > calmoAte + 30 and agora - (_G.HS3_MAPA_MEXEU or 0) >= 45
+end
+-- leituras leves de lista (clima, moedas): esperam 2 s depois de uma pesada, sem tomar a vez das pesadas
+local function listaSossegada()
+    return listasLivres() and os.time() - (_G.HS3_LISTA_LIDA or 0) >= 2
+end
+local function vezDaLista()
+    if not listasLivres() or os.time() - (_G.HS3_LISTA_LIDA or 0) < 4 then return false end
+    _G.HS3_LISTA_LIDA = os.time()
+    return true
 end
 
 local seq = 0
@@ -168,7 +180,7 @@ local function readState()
     -- objeto vazio lê o nome no endereço 0x18 e derruba o jogo (pcall não segura). Só na reserva e só com objeto válido.
     local naReserva = s.mapa and not s.mapa:find("Hub") and not s.mapa:find("Menu")
     if not naReserva then climaCache.v = nil end
-    if naReserva and os.time() - (climaCache.t or 0) >= 30 and listasLivres() then
+    if naReserva and os.time() - (climaCache.t or 0) >= 30 and listaSossegada() then
         climaCache.t = os.time()
         pcall(function()
             local env = FindFirstOf("EnvironmentManagerComponent")
@@ -203,7 +215,7 @@ local function readState()
             end)
         end)
     end
-    local lerLentos = os.time() - lentos.quando >= 10 and listasLivres()   -- listas dentro de listas: nunca durante carregamento
+    local lerLentos = os.time() - lentos.quando >= 10 and listaSossegada()   -- listas dentro de listas: nunca durante carregamento
     if lerLentos and valid(store) then
         local pontos = {}
         pcall(function()
@@ -822,6 +834,7 @@ end
 -- quantas coisas já estão descobertas neste mapa (só o tamanho da lista: barato). Mudou = exporta zonas na hora.
 local descobertasAntes = nil
 local exportarEm = nil       -- descoberta nova: exporta uns segundos depois (o jogo ainda está mexendo nas listas)
+local calibresEm = nil       -- 08/12: tabela de calibres uns segundos depois dos pontos e zonas, nunca no mesmo segundo
 local function contarDescobertas()
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
@@ -1602,7 +1615,7 @@ local function lerContratosJogo()
     if not okA or not assin then return end
     local depoisAbate = _G.HS3_CONTRATOS_LER and os.time() >= _G.HS3_CONTRATOS_LER
     if assin == contratosAssin and not depoisAbate then return end
-    if not listasLivres() then return end
+    if not vezDaLista() then return end
     if pcall(contratosMod.ler, ctxScripts()) then
         contratosAssin = assin
         if depoisAbate then _G.HS3_CONTRATOS_LER = nil end
@@ -1714,26 +1727,27 @@ local function periodic()
     if not calmo and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
     -- pontos descobertos a cada 5 min (o app marca na hora as estruturas por onde você passa)
     -- v0.1.34 tinha um gancho na descoberta: fechou o jogo ao descobrir uma estrutura. Não usar.
-    if curto and ticks % 120 == 0 and listasLivres() then pcall(exportPois) end
+    if curto and ticks % 120 == 0 and zonasOk == curto and vezDaLista() then pcall(exportPois) end
     -- zona descoberta agora: a lista de descobertas cresce; exporta em seguida (antes só a cada 5 min)
-    if curto and ticks % 5 == 2 and listasLivres() then
+    if curto and ticks % 15 == 4 and vezDaLista() then
         pcall(function()
             local n = contarDescobertas()
             if n and descobertasAntes and n ~= descobertasAntes then exportarEm = os.time() + 5 end
             descobertasAntes = n
         end)
     end
-    if exportarEm and os.time() >= exportarEm and listasLivres() then exportarEm = nil; pcall(exportPois) end
+    if exportarEm and os.time() >= exportarEm and vezDaLista() then exportarEm = nil; pcall(exportPois) end
+    if calibresEm and os.time() >= calibresEm and vezDaLista() then calibresEm = nil; pcall(exportCalibres) end
     -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
     -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
-    if curto and ticks % 30 == 17 and listasLivres() then
+    if curto and ticks % 30 == 17 and vezDaLista() then
         pcall(function()
             local Hr = modulo("horarios.lua")
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
         end)
     end
     -- 07/12: carreira guardada pelo jogo (abates, armas, objetivos do diário, contratos de história) -> carreira.json
-    if curto and ticks % 60 == 37 and listasLivres() then
+    if curto and ticks % 60 == 37 and vezDaLista() then
         pcall(function()
             local Cr = modulo("carreira.lua")
             if Cr then local c = ctxScripts(); c.nivel = curto; Cr.exportar(c) end
@@ -1741,9 +1755,9 @@ local function periodic()
     end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
-    if curto and listasLivres() and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 then
+    if curto and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 and vezDaLista() then
         zonasFeitas = curto
-        pcall(exportPois); pcall(exportCalibres)   -- névoa só quando o app pede (leitura pesada)
+        pcall(exportPois); calibresEm = os.time() + 6   -- névoa só quando o app pede (leitura pesada)
     end
     -- 02/12: arma na mão (a cada 2 s). Pedido do usuário: começa 10 s depois de entrar na reserva, sem esperar o
     -- período calmo (é só ler uma propriedade de objeto do inventário; o que fechou o jogo no carregamento foram
@@ -1756,7 +1770,7 @@ local function periodic()
         pcall(listarComandosCao)
     end
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
-    if nivelBruto and ticks % 45 == 20 and listasLivres() and valid(FindFirstOf("HS3PlayerController")) then
+    if nivelBruto and ticks % 45 == 20 and vezDaLista() and valid(FindFirstOf("HS3PlayerController")) then
         pcall(function()
             local T = modulo("trofeus.lua")
             if not T then return end
