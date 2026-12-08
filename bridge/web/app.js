@@ -621,6 +621,15 @@ async function barraca(acao, id) {
   if (!r.ok) perguntar(r.erro || "Não deu certo.", "Ok");
   else if (acao === "ir") marcarSeguindo(true);
 }
+// 07/12 23h35 (usuário): visita cada barraca e guarda a chegada exata (sem cair do céu nas próximas viagens)
+async function registrarBarracas() {
+  mapa.closePopup();
+  if (!await perguntar("Visitar as barracas desta reserva que ainda não têm a chegada registrada?\n\nO app leva você a cada uma em saltos curtos (sem cair) e guarda onde você ficou de pé. Não se mexa até terminar.", "Visitar")) return;
+  const r = await post("/api/barraca", { acao: "registrar_chegadas" }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (!r.ok) return perguntar(r.erro || "Não deu certo.", "Ok");
+  moAviso(r.fila ? `Visitando ${r.fila} barraca${r.fila > 1 ? "s" : ""}. Não se mexa até terminar.` : "Todas as barracas já têm a chegada registrada.", "ok");
+  if (r.fila) marcarSeguindo(true);
+}
 function desenharBarracas(d) {
   barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 15, n: (d.barracas || []).length };
   const cont = $("barraca-n");
@@ -635,7 +644,9 @@ function desenharBarracas(d) {
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(b.nome)}</b><br>
         <button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="barraca('ir','${esc(b.id)}')">🚶 Ir até a barraca</button><br>
         <button class="btn-papel" style="margin-top:6px" onclick="barraca('carro','${esc(b.id)}')" title="Traz o último carro que você usou, com o setup dele, para o lado da barraca">🚙 Trazer o carro para cá</button><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button></div>`)
+        <button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button><br>
+        <small>${b.chegada && b.chegada.z ? "chegada exata registrada ✔" : "chegada ainda não registrada"}</small><br>
+        <button class="btn-papel" style="margin-top:6px" onclick="registrarBarracas()" title="O app leva você a cada barraca (em saltos curtos, sem cair) e guarda onde você ficou de pé">📍 Registrar a chegada de todas</button></div>`)
       .addTo(grupoBarracas);
   }
 }

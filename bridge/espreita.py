@@ -507,7 +507,6 @@ def ponto_oficial(c, z, vp=None, pv=None):
     que está a menos de 120 m da zona (chegaria em cima do bicho). cheiro=True: o vento leva o seu cheiro dali até a
     zona (o app avisa para dar a volta)."""
     pv = painel.pontos_viagem(c, c.zonas_ro()) if pv is None else pv
-    nomes_barraca = {str(b.get("nome")) for b in (c.barracas() or []) if isinstance(b, dict)}
     melhor = None
     for p in pv:
         if not isinstance(p.get("z"), (int, float)) or not p["z"]:
@@ -518,7 +517,7 @@ def ponto_oficial(c, z, vp=None, pv=None):
         if melhor is None or d < melhor["metros"]:
             melhor = {**p, "metros": round(d)}
     if melhor:
-        melhor["barraca"] = melhor.get("nome") in nomes_barraca
+        melhor["barraca"] = bool(melhor.get("barraca"))      # barraca sem chegada exata: chega 10 m ao lado
         melhor["cheiro"] = bool(vp is not None and painel._cheiro_chega(melhor, z, vp, alcance=400))
         melhor["min_reais"] = max(1, round(painel.segundos_a_pe(c, melhor["metros"]) / 60))
     return melhor

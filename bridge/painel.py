@@ -2378,7 +2378,11 @@ def pontos_viagem(c, zonas=None):
                 out.append({"nome": p.get("nome") or p.get("categoria"), "x": p["x"], "y": p["y"], "z": p.get("z") or 0})
         for b in c.barracas():
             if not b.get("pendente") and "x" in b:
-                out.append({"nome": b.get("nome") or "Barraca", "x": b["x"], "y": b["y"], "z": b.get("z") or 0})
+                ch = b.get("chegada") if isinstance(b.get("chegada"), dict) and (b.get("chegada") or {}).get("z") else None
+                if ch:        # 07/12 23h35: chegada exata (onde você ficou de pé): o teleporte vai direto para ela
+                    out.append({"nome": b.get("nome") or "Barraca", "x": ch["x"], "y": ch["y"], "z": ch["z"], "barraca": False})
+                else:
+                    out.append({"nome": b.get("nome") or "Barraca", "x": b["x"], "y": b["y"], "z": b.get("z") or 0, "barraca": True})
     except Exception as e:
         print("pontos de viagem:", e)
     if zonas:

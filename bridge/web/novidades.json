@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-07zh",
+  "titulo": "Barracas com chegada exata: sem cair do céu",
+  "itens": [
+   "O app agora guarda o ponto exato onde você fica de pé em cada barraca (posição e altura). O teleporte para a barraca vai direto para esse ponto.",
+   "Barraca montada daqui para frente já guarda a chegada na hora.",
+   "Barracas antigas: no popup da barraca, \"📍 Registrar a chegada de todas\" visita uma por uma em saltos curtos (sem cair) e guarda cada chegada. O primeiro \"Ir\" numa barraca sem registro faz o mesmo para ela.",
+   "Barraca flutuando ou enterrada: ao chegar perto (até 300 m), o mod mede o chão de novo e assenta a barraca no terreno, uma vez por sessão do jogo.",
+   "Precisa reabrir o jogo (mudou o mod). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zg",
   "titulo": "Espreita só com bicho que serve; veterano achado na reserva toda",
   "itens": [

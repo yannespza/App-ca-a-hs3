@@ -1333,14 +1333,26 @@ def t_viagem_com_altura(c, mod, painel, **_):
     ec = c.enviar_comando
     c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
     r = c.reserva()
-    c.dados.setdefault("barracas", {})[r] = [{"id": "b1", "x": -100000.0, "y": 50000.0, "z": -31234.0, "nome": "Barraca 1"}]
-    assert c.acao_barraca({"acao": "ir", "id": "b1"}).get("ok") is not False
-    assert enviados and enviados[-1] == "teleport -101000 50000 -31234", enviados   # 07/12: 10 m ao lado da barraca
-    enviados.clear()
-    c.ir_ate({"x": -100000.0 + 1500, "y": 50000.0, "z": 0})       # ponto sem altura perto da barraca
-    assert enviados and len(enviados[-1].split()) == 4 and enviados[-1].endswith("-31234"), enviados
-    c.enviar_comando = ec
-    c.dados["barracas"][r] = []
+    try:
+        # 07/12 23h35: barraca com a chegada exata registrada: o "ir" vai direto para ela, com a altura dela
+        c.dados.setdefault("barracas", {})[r] = [{"id": "b1", "x": -100000.0, "y": 50000.0, "z": -31234.0, "nome": "Barraca 1",
+                                                  "chegada": {"x": -101000.0, "y": 50200.0, "z": -31100.0}}]
+        assert c.acao_barraca({"acao": "ir", "id": "b1"}).get("ok") is not False
+        assert enviados and enviados[-1] == "teleport -101000 50200 -31100", enviados
+        enviados.clear()
+        c.ir_ate({"x": -100000.0 + 1500, "y": 50000.0, "z": 0})       # ponto sem altura perto da barraca: altura da chegada
+        assert enviados and len(enviados[-1].split()) == 4 and enviados[-1].endswith("-31100"), enviados
+        # sem chegada exata: a altura antiga (de onde você montou) não é usada; vai em saltos e guarda a chegada
+        enviados.clear()
+        c.dados["barracas"][r] = [{"id": "b2", "x": -100000.0, "y": 50000.0, "z": -31234.0, "nome": "Barraca 2"}]
+        c.acao_barraca({"acao": "ir", "id": "b2"})
+        assert not any(l.endswith("-31234") for l in enviados), f"usou a altura antiga da barraca: {enviados}"
+        assert c._visita_barracas and c._visita_barracas["fila"] == ["b2"], "não ficou de registrar a chegada"
+    finally:
+        c.enviar_comando = ec
+        c._visita_barracas = None
+        c._ponte = None
+        c.dados["barracas"][r] = []
 
 
 @regra("Teleporte sem altura conhecida (chegada da espreita, longe): vai em etapas, do ponto do mapa mais perto em saltos de até 300 m")
@@ -2082,6 +2094,47 @@ def t_espreita_gerais(c, mod, painel, **_):
         c.emboscada_ativa = None
         c._ponte = None
         c.dados["missoes"] = []
+
+
+@regra("Barracas (07/12 23h35): chegada exata guardada ao montar e na visita; o 'ir' vai direto para ela, sem queda")
+def t_barraca_chegada(c, mod, painel, **_):
+    import time as _t
+    cenario(c, mod)
+    res = c.reserva()
+    lista = c.dados.setdefault("barracas", {}).setdefault(res, [])
+    antes = list(lista)
+    enviados = []
+    ec = c.enviar_comando
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        lista[:] = [{"id": "b1", "x": P["x"] + 500000, "y": P["y"], "z": -999, "nome": "Barraca 1"}]
+        # visita: viaja sem altura (em saltos) e guarda onde você ficou de pé
+        r = c.acao_barraca({"acao": "registrar_chegadas"})
+        assert r["ok"] and r["fila"] == 1, r
+        c.cuidar_visita_barracas()
+        if c._ponte:
+            c._etapa_viagem(_t.time())
+        tel = [l for l in enviados if l.startswith("teleport")]
+        assert tel and all(len(l.split()) == 3 for l in tel), f"a visita mandou altura (ou não saiu): {enviados}"
+        c._ponte = None
+        alvo = c._visita_barracas["alvo"]
+        c.estado["pos"] = {"x": alvo[0] + 300, "y": alvo[1], "z": -1234.0}
+        c.estado["chao"] = True
+        c.cuidar_visita_barracas()
+        c._visita_barracas["parado"] = (c._visita_barracas["parado"][0], _t.time() - 5)
+        c.cuidar_visita_barracas()
+        ch = lista[0].get("chegada")
+        assert ch and ch["z"] == -1234.0 and abs(ch["x"] - (alvo[0] + 300)) < 1, f"não guardou a chegada: {lista[0]}"
+        c.cuidar_visita_barracas()
+        assert not c._visita_barracas, "a visita não terminou"
+        enviados.clear()
+        c.acao_barraca({"acao": "ir", "id": "b1"})
+        assert enviados[-1] == f"teleport {ch['x']:.0f} {ch['y']:.0f} -1234", f"o ir não foi para a chegada exata: {enviados}"
+    finally:
+        c.enviar_comando = ec
+        c._visita_barracas = None
+        c._ponte = None
+        lista[:] = antes
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 

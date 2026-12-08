@@ -180,14 +180,17 @@ function M.sincronizar(ctx)
             _G.HS3_B3D_CRIOU = os.time()
             _G.HS3_MAPA_MEXEU = os.time()
             local salvo, pj = lerChao(ctx.DIR), posJogador()
-            local z, medido = salvo[id], true
+            local z = salvo[id]
             if not z and perto(b, pj) then
                 z = medir(b)
                 if z then salvo[id] = z; gravarChao(ctx.DIR) end
             end
-            if not z then z, medido = medir(b) or b.z, false end      -- longe: provisória
+            if not z then z = medir(b) or b.z end      -- longe: provisória
             local okC, eC = pcall(criar, id, b, ctx, z)
-            if okC and not medido then provisorias[id] = z end
+            -- 07/12 23h38 (usuário: "as que estiverem suspensas ou enterradas, ajuste ao terreno"): toda barraca é
+            -- medida de novo uma vez por sessão quando você chega a 300 m dela (até a de altura guardada: se ela foi
+            -- medida errada, fica certa e a medida nova é guardada)
+            if okC then provisorias[id] = z end
             if not okC then
                 falhas[id] = (falhas[id] or 0) + 1
                 ctx.log("barraca 3D " .. id .. ": " .. tostring(eC))

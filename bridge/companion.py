@@ -3812,7 +3812,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         das alturas anotadas naquele quadrado de 50 m). Sem ela o mod mede o chão no destino, e isso falha quando o
         destino está longe (terreno ainda não carregado): a viagem era cancelada."""
         perto = []
-        for q in list(self.pois() or []) + list(self.barracas() or []):
+        for q in list(self.pois() or []) + self._barracas_exatas():
             try:
                 if isinstance(q.get("z"), (int, float)) and q["z"] != 0:
                     d = math.hypot(q["x"] - x, q["y"] - y)
@@ -3830,10 +3830,20 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     PASSO_ETAPA = 30000          # 300 m (07/12 12h17; antes 500): perto assim o terreno já carregou e o mod mede o chão
 
+    def _barracas_exatas(self):
+        """07/12 23h35: barracas como ponto de altura conhecida SÓ pela chegada exata (onde você ficou de pé). A altura
+        antiga (de onde você montou, 10 m dela) não serve para chegar do lado da barraca: era o que fazia cair do céu."""
+        out = []
+        for b in self.barracas() or []:
+            ch = b.get("chegada")
+            if isinstance(ch, dict) and ch.get("z"):
+                out.append({"x": ch["x"], "y": ch["y"], "z": ch["z"], "nome": b.get("nome")})
+        return out
+
     def ancora_viagem(self, x, y, max_m=3000):
         """(distância, ponto com altura) mais perto de (x, y): ponto do mapa ou barraca, a até max_m metros."""
         melhor = None
-        for q in list(self.pois() or []) + list(self.barracas() or []):
+        for q in list(self.pois() or []) + self._barracas_exatas():
             try:
                 z = q.get("z")
                 if isinstance(z, (int, float)) and z != 0:
@@ -3844,7 +3854,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
         return melhor
 
-    def viajar(self, x, y, z=None, evitar=None):
+    def viajar(self, x, y, z=None, evitar=None, so_saltos=False):
         """Teleporte até (x, y). Devolve (ok, em_etapas).
         Com altura conhecida: direto. 07/12 (usuário: "Não tá funcionando teleporte pra essa espreita"): o ponto de
         chegada da espreita fica no meio do mato, sem altura conhecida, e longe o terreno ainda não carregou: o mod
@@ -3852,7 +3862,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         perto do destino (ponto do mapa ou barraca; senão parte de onde você está) e de lá em saltos de até 500 m,
         em que o terreno já carregou e o mod mede o chão. A última etapa é o próprio destino."""
         self._ponte = None
-        if z is None:
+        if z is None and not so_saltos:     # so_saltos (07/12 23h35, visita às barracas): nada de altura de outro ponto
             z = self.altura_conhecida(x, y)
         self.pausa_pos_ate = time.time() + 45
         if z is not None:
@@ -3863,7 +3873,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if base is not None and base <= self.PASSO_ETAPA:
             self.vigiar_queda(x, y, None, sempre=True)
             return bool(self.enviar_comando([f"teleport {x:.0f} {y:.0f}"])), False     # perto: o mod mede o chão
-        anc = self.ancora_viagem(x, y)
+        anc = None if so_saltos else self.ancora_viagem(x, y)
         if anc and isinstance(evitar, dict) and math.hypot(anc[1]["x"] - evitar["x"], anc[1]["y"] - evitar["y"]) < espreita.ZONA_LONGE_M * 100:
             anc = None                      # 07/12: ponto do mapa perto da zona da espreita espanta o bando
         agora = time.time()
@@ -4184,7 +4194,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             ref = uuid.uuid4().hex[:6]
             if not self.enviar_comando([f"cobrar {self.PRECO_BARRACA} {ref}"]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
-            lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": f"Barraca {len(lista) + 1}", "ts": time.time(), "pendente": ref})
+            # 07/12 23h35 (usuário: "toda barraca que eu teleporto me faz despencar do céu; guarde as posições exatas"):
+            # a chegada é onde você está de pé ao montar (x, y e altura exatos); o teleporte "ir" vai direto para ela
+            lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": f"Barraca {len(lista) + 1}", "ts": time.time(), "pendente": ref,
+                          "chegada": {"x": float(p["x"]), "y": float(p["y"]), "z": float(p.get("z") or 0)}})
         elif acao == "carro":
             b = next((b for b in lista if b["id"] == corpo.get("id")), None)
             if not b:
@@ -4195,6 +4208,17 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 return {"ok": False, "erro": "O jogo não está respondendo."}
         elif acao == "desmontar":
             lista[:] = [b for b in lista if b["id"] != corpo.get("id")]
+        elif acao == "registrar_chegadas":
+            # 07/12 23h35 (usuário: "visite elas e registre a posição de cada uma"): vai a cada barraca sem chegada
+            # registrada em saltos curtos (o jogo mede o chão de perto em cada um: sem queda) e guarda onde você ficou de pé
+            fila = [b["id"] for b in lista if not b.get("pendente") and (corpo.get("todas") or not (b.get("chegada") or {}).get("z"))]
+            if not fila:
+                return {"ok": True, "fila": 0, "barracas": self.barracas()}
+            self._visita_barracas = {"fila": fila, "atual": None, "feitas": 0, "total": len(fila), "reserva": reserva}
+            return {"ok": True, "fila": len(fila), "barracas": self.barracas()}
+        elif acao == "parar_registro":
+            self._visita_barracas = None
+            self._ponte = None
         elif acao == "ir":
             b = next((b for b in lista if b["id"] == corpo.get("id")), None)
             if not b:
@@ -4207,6 +4231,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             # 07/12 12h16 (usuário: "tá me teleportando em cima da barraca e não a 10 m dela"): a barraca 3D fica no
             # próprio ponto guardado; a chegada é 10 m a oeste dele (o carro vem 8 m a leste) e o mod mede o chão ali
             bx, by = b["x"] - 1000, b["y"]
+            ch = b.get("chegada")
+            if isinstance(ch, dict) and ch.get("z"):         # 07/12 23h35: chegada exata registrada (montagem ou visita)
+                bx, by, z, tem_z = ch["x"], ch["y"], ch["z"], True
+            else:
+                # sem chegada exata: a altura guardada era de onde você estava, não do lado da barraca (caía do céu).
+                # Vai em saltos curtos (o jogo mede o chão de perto) e, ao chegar, guarda a chegada exata
+                self._visita_barracas = {"fila": [b["id"]], "atual": None, "feitas": 0, "total": 1, "reserva": reserva}
+                self.cuidar_visita_barracas()
+                salvar_json(DADOS_PATH, self.dados)
+                return {"ok": True, "barracas": self.barracas()}
             alvo = f"teleport {bx:.0f} {by:.0f}" + (f" {z:.0f}" if tem_z else "")
             self.pausa_pos_ate = time.time() + 45
             self.vigiar_queda(bx, by, z if tem_z else None)
@@ -4216,6 +4250,64 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {"ok": False, "erro": "Ação inválida."}
         salvar_json(DADOS_PATH, self.dados)
         return {"ok": True, "barracas": self.barracas()}
+
+    def cuidar_visita_barracas(self):
+        """07/12 23h35: a visita às barracas (acao_barraca "registrar_chegadas"). Uma por vez: viaja SEM altura (em
+        saltos de 300 m e, perto, o mod mede o chão: nunca cai do céu), espera você parado no chão perto do ponto e
+        guarda essa posição como a chegada exata da barraca."""
+        v = getattr(self, "_visita_barracas", None)
+        if not v or not self.em_reserva():
+            return
+        agora = time.time()
+        if v["reserva"] != self.reserva():
+            self._visita_barracas = None
+            return
+        lista = (self.dados.get("barracas") or {}).get(v["reserva"]) or []
+        p = (self.estado or {}).get("pos") or {}
+        if v["atual"] is None:
+            while v["fila"] and not any(b["id"] == v["fila"][0] for b in lista):
+                v["fila"].pop(0)
+            if not v["fila"]:
+                self._visita_barracas = None
+                self.aviso_teleporte = f"Pronto: chegada exata de {v['feitas']} de {v['total']} barracas registrada."
+                self._aviso_tele_ate = agora + 30
+                print(time.strftime("%H:%M:%S"), "barracas: visita terminou,", v["feitas"], "de", v["total"])
+                salvar_json(DADOS_PATH, self.dados)
+                return
+            b = next(b for b in lista if b["id"] == v["fila"][0])
+            v.update(atual=b["id"], alvo=(b["x"] - 1000, b["y"]), desde=agora, tent=v.get("tent", 0) + 1, parado=None)
+            self.viajar(b["x"] - 1000, b["y"], so_saltos=True)
+            self.aviso_teleporte = (f"Registrando as barracas: indo até {b.get('nome') or 'a barraca'} "
+                                    f"({v['feitas'] + 1} de {v['total']}). Não se mexa.")
+            self._aviso_tele_ate = agora + 60
+            return
+        b = next((b for b in lista if b["id"] == v["atual"]), None)
+        if b is None:
+            v["atual"] = None
+            return
+        if p.get("x") is not None and not getattr(self, "_ponte", None) \
+                and math.hypot(p["x"] - v["alvo"][0], p["y"] - v["alvo"][1]) <= 4000 and (self.estado or {}).get("chao") is not False:
+            # parado no chão há 3 s (sem cair): é a chegada
+            chave = (round(p["x"] / 30), round(p["y"] / 30), round((p.get("z") or 0) / 30))
+            if not v.get("parado") or v["parado"][0] != chave:
+                v["parado"] = (chave, agora)
+                return
+            if agora - v["parado"][1] < 3:
+                return
+            b["chegada"] = {"x": float(p["x"]), "y": float(p["y"]), "z": float(p.get("z") or 0)}
+            v["feitas"] += 1
+            print(time.strftime("%H:%M:%S"), "barracas: chegada registrada", b.get("nome"), b["chegada"])
+            self.salvar_pendente = True
+            v["fila"].pop(0)
+            v.update(atual=None, tent=0)
+            return
+        if agora - v["desde"] > 240:          # não chegou em 4 min: tenta de novo uma vez, depois pula
+            print(time.strftime("%H:%M:%S"), "barracas: não chegou em", b.get("nome"))
+            if v.get("tent", 0) >= 2:
+                v["fila"].pop(0)
+                v.update(atual=None, tent=0)
+            else:
+                v["atual"] = None
 
     def recarregar_municao(self):
         """Enche a reserva de munição das armas da mochila (no jogo a munição não custa nada)."""
@@ -4882,6 +4974,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("vigiar_licencas", self.vigiar_licencas)
             self._passo("vigiar_zonas_novas", self.vigiar_zonas_novas)
             self._passo("vigiar_entrada_reserva", self.vigiar_entrada_reserva)
+            self._passo("visita_barracas", self.cuidar_visita_barracas)
             self._passo("cuidar_sessao", self.cuidar_sessao)
             if time.time() - getattr(self, "_desafio_visto", 0) > 30:
                 self._desafio_visto = time.time()
