@@ -367,7 +367,8 @@ async function carregarOpcoesTocaia(silencioso) {
     // 07/12 22h55: quem está na zona, pelo censo do save (sexo e classe de idade)
     const qm = (b.quem || []);
     const cont = {};
-    qm.forEach(q => { const k = q.sexo == null && !q.classe ? "sem dados do censo" : `${q.sexo === 0 ? "macho" : q.sexo === 1 ? "fêmea" : "?"}${q.classe ? " " + q.classe.toLowerCase() : ""}`; cont[k] = (cont[k] || 0) + 1; });
+    // 08/12: ★ na frente de quem serve para a missão (sexo, idade e, se a missão pede, peso que a espécie alcança)
+    qm.forEach(q => { const k = q.sexo == null && !q.classe ? "sem dados do censo" : `${q.serve ? "★ " : ""}${q.sexo === 0 ? "macho" : q.sexo === 1 ? "fêmea" : "?"}${q.classe ? " " + q.classe.toLowerCase() : ""}`; cont[k] = (cont[k] || 0) + 1; });
     const quem = qm.length ? `<div class="of-meta">Na zona: ${Object.entries(cont).map(([k, n]) => `${n} ${esc(k)}`).join(" · ")}</div>` : "";
     return `<div class="esp-bando${b.exato ? " esp-exato-bando" : ""}"><div><b>Bando ${b.n}</b> · zona de ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
       ${quem}<div class="of-meta">${meta}</div>${hist}
@@ -380,7 +381,7 @@ async function carregarOpcoesTocaia(silencioso) {
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
     const ms = (o.missoes || []).map(m => `${esc(m.titulo)}${m.de ? ` <small>(${esc(m.de)})</small>` : ""}`).join(" · ");
     const lic = o.licenca && typeof licencaTocaia === "function" ? licencaTocaia({ licenca: Object.assign({ tag: o.especie }, o.licenca), alvo: { especie_nome: o.nome } }) : "";
-    const exato = o.exato ? `<div class="of-meta esp-exato">★ = quantos bichos da zona servem para a missão (sexo e idade pelo censo do save); a lista vem das zonas com mais deles.${o.exato_peso ? " <small>O peso o censo não diz: confira no binóculo.</small>" : ""}</div>` : "";
+    const exato = o.exato ? `<div class="of-meta esp-exato">★ = quantos bichos da zona servem para a missão (sexo e idade pelo censo do save); a lista vem das zonas com mais deles.${o.peso_info ? ` <small>${esc(o.peso_info)}</small>` : o.exato_peso ? " <small>O peso o save não guarda: confira no binóculo.</small>" : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>bicho na zona agora</small>
       <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
       <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}

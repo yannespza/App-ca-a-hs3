@@ -416,6 +416,29 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   8 s sem chegar = ponto recusado; a rota é refeita de onde você está, sem passar a menos de 100 m dele
   (rota_saltos(evitar=…)); até 6 recusas seguidas ou 12 na viagem.
 
+## Idade real dos bichos no save (08/12, lido por fora do jogo nas cópias do save)
+
+- O registro do animal no EcoSimData (tipo 0x43, 55 bytes úteis) guarda a idade só em "anos inteiros × 365" (bytes
+  9–12); ela ganha +365 de uma vez para TODOS os bichos na virada de ano. Um ano dos bichos = 3 dias do jogo
+  (18 h reais de jogo): eles envelhecem ~122 dias por dia do jogo, ~5 dias por hora do jogo.
+- Cabeçalho do bloco (começa com 40 0A 44 00): byte 12 nº de animais; byte 24 contador; depois datas do jogo em
+  milissegundos (época Unix): byte 28 início do ano dos bichos, 36 fim do ano (= início + 3 dias), 44 e 52 o dia
+  atual à meia-noite, **60 o agora do jogo (data e hora cheia)**.
+- **Idade real = idade salva + 365 × (agora − início) / (fim − início).** Conferido: save de 06/12 23h59 (agora
+  31/10 10:00, início 30/10) dá +172; 0,7 h de jogo depois o binóculo mostrou +186 (172 + 14); 24 marcações em 2 h:
+  diferença de 1 a 2 dias (o "agora" do save vem em hora cheia). É a idade que o binóculo e a ficha do abate mostram.
+- Antes o app usava a idade salva: no fim do ano dos bichos todo mundo aparecia até 364 dias mais novo, e a classe
+  de idade saía errada (em 08/12: 15 de 73 lobos, 23 de 113 uapitis, 29 de 95 carneiros numa classe abaixo).
+- Classes de idade (abates do usuário, idade real em anos): veado-de-cauda-branca troca aos 1, 2, 3, 4 e 5 anos;
+  bisão 9 e 12 anos nas duas últimas. A troca cai em virada de ano (populacao.classe_idx usa isso entre duas classes
+  já medidas).
+- Outros campos do registro: float no byte 13 = idade máxima do bicho em dias (veado 2000–2240: morre de velho aí);
+  bytes 39 e 43 = dois floats 0–1 (necessidades, não conferido); byte 47 = inteiro que oscila ±3 entre saves.
+- Peso: não está no save. Pelos abates, o peso depende da classe e da genética atual (veado macho jovem 46–49 kg,
+  fêmea jovem 32 kg; macho adulto jovem 75–85 kg; veterano 111–140 kg).
+- AnimalsCosmeticsSaveSlotChunk.AnimalAgeDays é a idade de quando o bicho foi desenhado pela última vez: não serve
+  como idade atual.
+
 ## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
 
 - **Vento não tem força no HS3.** EnvironmentManagerComponent só tem direção: WindAngle (atual), DesiredWindAngle

@@ -44,6 +44,18 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
 - Missão urgente do veterano (07/12 23h33, usuário: "achei o lince pelo filtro de bandos; a missão não avisou"): o
   app procura o veterano também na leitura da reserva toda (antes só o que o jogo mostra perto). Achou fora das zonas:
   aviso em texto, uma vez; numa zona ou indo para uma: marca a espreita e faz o resumo por voz, como antes.
+   08/12 00h50 (usuário: "tô mais preocupado com as missões de espreita; quero elas funcionando corretamente"):
+   - A idade do censo era só a parte em anos inteiros guardada no save; a idade real soma o ponto do ano em que o
+     jogo está (populacao.ano_do_bloco; ver descobertas técnicas). A classe de idade de "quem está na zona" e de
+     "servem" passa a usar a idade real; entre duas classes já medidas nos abates, a troca é na virada de ano.
+   - Missão com peso mínimo em kg ("jovem com um peso mínimo de 48 kg"): o save não guarda peso. O app usa os abates
+     do caçador (peso, sexo e classe que o jogo dá no abate): bicho de espécie/sexo/classe cujo maior peso já visto,
+     com folga de 10% (20% com um abate só), não chega ao mínimo NÃO conta como "serve" (fêmea jovem de
+     veado-de-cauda-branca: 32 kg). Sem abate nenhum daquele tipo, o app não sabe e não tira ninguém. O texto vira
+     "★ N podem servir (peso: confira no binóculo)", cada bicho que serve leva ★ em "Na zona", e o cartão da espécie
+     explica o que os abates dizem (espreita.pesos_vistos, peso_alcanca, texto_peso). No abate o jogo dá o peso: a
+     espreita só encerra com o peso pedido.
+   - Testes: "Censo (08/12): idade real…", "Espreita (08/12): missão com peso mínimo…".
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
 4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as
    outras espécies da reserva que o app vê, só as 3 zonas de cada espécie com mais bichos agora (espécie com 1 bicho

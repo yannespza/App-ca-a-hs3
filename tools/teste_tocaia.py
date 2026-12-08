@@ -1675,6 +1675,87 @@ def t_espreita_exato(c, mod, painel, **_):
         c.dados["missoes"] = []
 
 
+@regra("Censo (08/12): idade real = idade salva + o ponto do ano do jogo (cabeçalho do save); troca de classe na virada de ano")
+def t_idade_real_do_save(c, mod, painel, **_):
+    import struct
+    import populacao
+    dia = 86_400_000
+    ini = 1698624000000                                # 30/10/2023 00:00 do jogo
+    cab = bytearray(80)
+    cab[0:4] = b"\x40\x0a\x44\x00"
+    struct.pack_into("<qq", cab, 28, ini, ini + 3 * dia)          # um ano dos bichos = 3 dias do jogo
+    struct.pack_into("<q", cab, 60, ini + dia + 10 * 3_600_000)   # agora: 31/10 10:00 (save do usuário de 06/12)
+    ano = populacao.ano_do_bloco(bytes(cab))
+    assert ano and ano["extra"] == 172, f"06/12: o jogo mostrou 186 com 0,7 h de jogo depois; o save dá 172: {ano}"
+    struct.pack_into("<q", cab, 60, ini + 3 * dia)
+    assert populacao.ano_do_bloco(bytes(cab))["extra"] == 365
+    struct.pack_into("<qq", cab, 28, 5, 3)                          # cabeçalho de outro desenho: não inventa idade
+    assert populacao.ano_do_bloco(bytes(cab)) is None and populacao.ano_do_bloco(b"\x00" * 80) is None
+    # classes: com abates de jovem (401–667 dias) e adulto jovem (814–1062), a troca é aos 730 dias (2 anos)
+    regua = dict(populacao._REGUA)
+    try:
+        populacao.calibrar([{"especie": ESP, "faixa_idade": k, "idade_dias": d_} for k, d_ in
+                            ((1, 401), (1, 667), (2, 814), (2, 1062), (3, 1128), (3, 1375))])
+        assert populacao.classe_idx(700, ESP, 2000) == 1, "700 dias (1 ano salvo + 335) é jovem"
+        assert populacao.classe_idx(735, ESP, 2000) == 2, "735 dias já é adulto jovem"
+        assert populacao.classe_idx(1090, ESP, 2000) == 2 and populacao.classe_idx(1100, ESP, 2000) == 3
+    finally:
+        populacao._REGUA.clear()
+        populacao._REGUA.update(regua)
+
+
+@regra("Espreita (08/12): missão com peso mínimo em kg: quem não chega ao peso (pelos seus abates) não conta como 'serve'")
+def t_espreita_peso_minimo(c, mod, painel, **_):
+    import espreita
+    import populacao
+    zs, bichos = _seis_bandos()
+    # zona 0: 2 fêmeas jovens; zona 1: 1 macho jovem e 1 fêmea jovem; zona 2: macho adulto
+    bichos = [{"id": 401, "especie": ESP, "x": zs[0]["x"] + 2000, "y": zs[0]["y"]}, {"id": 402, "especie": ESP, "x": zs[0]["x"] - 2000, "y": zs[0]["y"]},
+              {"id": 403, "especie": ESP, "x": zs[1]["x"] + 2000, "y": zs[1]["y"]}, {"id": 404, "especie": ESP, "x": zs[1]["x"] - 2000, "y": zs[1]["y"]},
+              {"id": 405, "especie": ESP, "x": zs[2]["x"] + 2000, "y": zs[2]["y"]}]
+    c.populacao = {NIVEL: {"animais": {401: {"especie": ESP, "sexo": 1, "idade_dias": 600}, 402: {"especie": ESP, "sexo": 1, "idade_dias": 650},
+                                       403: {"especie": ESP, "sexo": 0, "idade_dias": 600}, 404: {"especie": ESP, "sexo": 1, "idade_dias": 600},
+                                       405: {"especie": ESP, "sexo": 0, "idade_dias": 1200}}}}
+    abates0, regua = c.dados.get("abates"), dict(populacao._REGUA)
+    c.dados["abates"] = [{"especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 401, "peso_kg": 46.3},
+                         {"especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 575, "peso_kg": 49.2},
+                         {"especie": ESP, "sexo": 1, "faixa_idade": 1, "idade_dias": 580, "peso_kg": 31.5},
+                         {"especie": ESP, "sexo": 1, "faixa_idade": 1, "idade_dias": 667, "peso_kg": 32.1},
+                         {"especie": ESP, "sexo": 0, "faixa_idade": 3, "idade_dias": 1128, "peso_kg": 72.0}]
+    populacao.calibrar(c.dados["abates"])
+    c.__dict__.pop("_pesos_vistos", None)
+    c.dados["missoes"] = []
+    cj0 = c.contratos_jogo
+    c.contratos_jogo = lambda: [{"id": "jogo:x", "titulo": "Ensopado", "especies": [ESP], "objetivos": [
+        {"texto": "Colete 2 jovem veado-de-cauda-branca com um peso mínimo de 48 kg", "progresso": 1, "meta": 2, "feito": False}]}]
+    try:
+        cenario(c, mod, zonas=zs, animais=bichos)
+        reqs = espreita.requisitos(c, ESP)
+        assert reqs and reqs[0].get("peso_min") == 48.0 and reqs[0].get("classes") == {0, 1}, reqs
+        o = next(x for x in espreita.opcoes(c)["lista"] if x["especie"] == ESP)
+        assert len(o["bandos"]) == 1, f"só a zona do macho jovem serve (fêmea jovem pesa 32 kg; adulto não é jovem): {[(b['zx'], b['quando']) for b in o['bandos']]}"
+        b = o["bandos"][0]
+        assert dist({"x": b["zx"], "y": b["zy"]}, zs[1]) < 5 and "1 pode servir" in b["quando"], b["quando"]
+        assert sorted((q["id"], q["serve"]) for q in b["quem"]) == [("403", True), ("404", False)], b["quem"]
+        assert o["peso_info"] and "48 kg" in o["peso_info"] and "32 kg" in o["peso_info"], o["peso_info"]
+        # no abate o jogo dá o peso: 46 kg não encerra a espreita, 49 kg encerra
+        e = {"especie": ESP}
+        assert not espreita.abate_encerra(c, e, {"especie": ESP, "id": 999, "sexo": 0, "faixa_idade": 1, "idade_dias": 500, "peso_kg": 46.0})
+        assert espreita.abate_encerra(c, e, {"especie": ESP, "id": 998, "sexo": 0, "faixa_idade": 1, "idade_dias": 500, "peso_kg": 49.0})
+        # sem abate nenhum daquele tipo o app não sabe o peso: não tira ninguém
+        c.dados["abates"] = []
+        c.__dict__.pop("_pesos_vistos", None)
+        o = next(x for x in espreita.opcoes(c)["lista"] if x["especie"] == ESP)
+        assert len(o["bandos"]) == 2, "sem saber o peso, tirou zona com jovem"
+    finally:
+        c.contratos_jogo = cj0
+        c.dados["abates"] = abates0 if abates0 is not None else []
+        c.__dict__.pop("_pesos_vistos", None)
+        populacao._REGUA.clear()
+        populacao._REGUA.update(regua)
+        c.populacao = {}
+
+
 @regra("Espreita em uso: bando saiu da zona antes de você chegar → aviso FALADO com outro bando sugerido (uma vez)")
 def t_espreita_saiu(c, mod, painel, **_):
     import espreita

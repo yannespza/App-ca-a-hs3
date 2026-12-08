@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-08c",
+  "titulo": "Espreitas: idade certa dos bichos e peso mínimo da missão",
+  "itens": [
+   "A idade dos bichos estava errada no app todo: o save guarda a idade em anos inteiros e, à parte, o ponto do ano em que o jogo está. O app lia só a primeira parte e mostrava os bichos até um ano mais novos. Agora a idade é a mesma que o binóculo mostra.",
+   "Com isso a classe de idade (jovem, adulto jovem, adulto…) de quem está na zona fica certa, na espreita, no censo e no manejo.",
+   "Missão com peso mínimo (ex.: jovem com 48 kg ou mais): o app usa o peso dos seus abates. Quem não chega ao peso não conta mais como \"serve\" (fêmea jovem de veado pesa 32 kg).",
+   "Em \"Na zona\", cada bicho que serve para a missão aparece com ★, e o cartão explica o que os seus abates dizem sobre o peso.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08b",
   "titulo": "Revisão geral: app mais leve e mais seguro com os seus dados",
   "itens": [

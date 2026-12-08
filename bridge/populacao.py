@@ -139,6 +139,24 @@ def _blocos_ecosim(raw):
     return saida
 
 
+def ano_do_bloco(b):
+    """08/12 (usuário: "a espreita dizia jovem e era adulto"): a idade que o save guarda por animal é só a parte em
+    "anos inteiros"; ela ganha 365 de uma vez em cada virada de ano dos bichos (um ano deles = 3 dias do jogo). O ponto
+    do ano em que o jogo está fica no cabeçalho do EcoSim: início do ano (byte 28), fim (36) e o agora do jogo (60),
+    em milissegundos. Idade real = idade salva + 365 × (agora − início) / (fim − início). Conferido com abates e
+    marcações do usuário: diferença de menos de 1 dia (06/12: 172,4 no save + 14,2 = 186,6; o jogo mostrou 186).
+    Devolve {"extra": dias a somar, "ini", "fim", "agora"} ou None se o cabeçalho não tiver esse desenho."""
+    if len(b) < 68 or b[:2] != b"\x40\x0a":
+        return None
+    ini, fim = struct.unpack_from("<qq", b, 28)
+    agora, = struct.unpack_from("<q", b, 60)
+    dia = 86_400_000
+    if not (0 < fim - ini <= 60 * dia) or not (ini - dia <= agora <= fim + dia) or not (10**11 < ini < 10**13):
+        return None
+    fr = min(1.0, max(0.0, (agora - ini) / (fim - ini)))
+    return {"extra": round(365 * fr), "ini": ini, "fim": fim, "agora": agora}
+
+
 def _ler_bloco(b):
     ini = b.find(b"\x41\x02\x28\x00Hunter\x00")
     if ini < 0:
@@ -250,13 +268,17 @@ def ler(caminho=None):
             continue
         animais, bandos = r
         cm = cos.get(reserva) or {}
+        ano = ano_do_bloco(bloco)
         dic = {}
         for a in animais:
             extra = cm.get(a["id"])
             if extra:
                 a.update(extra)
+            if ano:                                  # idade real = a salva + o ponto do ano em que o jogo está
+                a["idade_salva"] = a["idade_dias"]
+                a["idade_dias"] += ano["extra"]
             dic[a["id"]] = a
-        saida[reserva] = {"animais": dic, "bandos": bandos, "mtime": mt, "arquivo": caminho}
+        saida[reserva] = {"animais": dic, "bandos": bandos, "mtime": mt, "arquivo": caminho, "ano": ano}
     return saida
 
 
@@ -303,6 +325,13 @@ def classe_idx(idade_dias, especie=None, maior=None, faixa_jogo=None):
             return min(dentro, key=lambda k: abs(sorted(r[k])[len(r[k]) // 2] - d))
         abaixo = [k for k, v in r.items() if max(v) < d]
         acima = [k for k, v in r.items() if min(v) > d]
+        # 08/12: entre duas classes vizinhas já medidas, a troca de classe é na virada de ano do bicho (múltiplo de
+        # 365 dias) que fica entre elas. Veado-de-cauda-branca: jovem até 730, adulto jovem até 1095, adulto até 1460…
+        if abaixo and acima and min(acima) == max(abaixo) + 1:
+            a_, b_ = max(r[max(abaixo)]), min(r[min(acima)])
+            viradas = [m for m in range(365, int(b_) + 1, 365) if a_ < m <= b_]
+            if len(viradas) == 1:
+                return max(abaixo) if d < viradas[0] else min(acima)
         est = None
         if maior:
             est = sum(1 for lim in _LIMITES if d / maior >= lim)

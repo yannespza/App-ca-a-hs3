@@ -125,7 +125,36 @@ def _req_texto(t):
             break
     if re.search(r"peso m[íi]nimo|\d+\s*kg", t):
         r["peso"] = True
+        m = re.search(r"(\d+(?:[.,]\d+)?)\s*kg", t)       # 08/12: "peso mínimo de 48 kg" → 48.0
+        if m and "mínimo" in t or m and "minimo" in t:
+            r["peso_min"] = float(m.group(1).replace(",", "."))
     return r
+
+
+# ------------------------------------------------------------------ 08/12: peso que a espécie alcança (seus abates)
+def pesos_vistos(c):
+    """{(espécie, sexo, classe de idade): [pesos em kg]} dos abates do caçador (o jogo dá peso, sexo e classe no abate).
+    É o que o app sabe sobre peso: o censo do save não tem."""
+    ab = (c.dados or {}).get("abates") or []
+    cache = c.__dict__.get("_pesos_vistos")
+    if cache and cache[0] == len(ab):
+        return cache[1]
+    out = {}
+    for a in ab:
+        p, k = a.get("peso_kg"), a.get("faixa_idade")
+        if isinstance(p, (int, float)) and p > 0 and isinstance(k, int) and a.get("sexo") in (0, 1) and a.get("especie"):
+            out.setdefault((a["especie"], a["sexo"], k), []).append(float(p))
+    c.__dict__["_pesos_vistos"] = (len(ab), out)
+    return out
+
+
+def peso_alcanca(c, especie, sexo, k, minimo):
+    """Um bicho dessa espécie, sexo e classe pode pesar `minimo` kg? True/False pelos seus abates; None sem abate
+    nenhum desse tipo (não dá para saber: vale como "pode"). Folga de 10% (20% com um abate só)."""
+    v = pesos_vistos(c).get((especie, sexo, k)) if c is not None else None
+    if not v:
+        return None
+    return max(v) * (1.10 if len(v) >= 2 else 1.20) >= minimo
 
 
 def requisitos(c, tag):
@@ -188,18 +217,28 @@ def _censo_bichos(c):
         return {}, None, {}
 
 
-def _bate(a, r, populacao, pop, id_):
+def _bate(a, r, populacao, pop, id_, c=None):
     if r.get("id") is not None and str(id_) != r["id"]:
         return False
     if r.get("sexo") is not None and a.get("sexo") != r["sexo"]:
         return False
-    if r.get("classes"):
+    k = None
+    if r.get("classes") or r.get("peso_min"):
         try:
             maior = populacao._maiores(pop).get(a.get("especie"))
-            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior)
+            # abate: a classe que o jogo deu (faixa_idade); censo: pela idade real
+            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior, faixa_jogo=a.get("faixa_idade"))
         except Exception:
             k = None
-        if k is None or k not in r["classes"]:
+    if r.get("classes") and (k is None or k not in r["classes"]):
+        return False
+    # 08/12 (missão "jovem com peso mínimo de 48 kg": o app contava as fêmeas jovens, que pesam 32 kg): no abate o
+    # jogo dá o peso; no censo não há peso, então sai quem, pelos seus abates, não chega lá (mesma espécie, sexo e classe)
+    if r.get("peso_min"):
+        if isinstance(a.get("peso_kg"), (int, float)) and a["peso_kg"] > 0:
+            if a["peso_kg"] < r["peso_min"]:
+                return False
+        elif k is not None and peso_alcanca(c, a.get("especie"), a.get("sexo"), k, r["peso_min"]) is False:
             return False
     pot = a.get("potencial")
     if r.get("pot_min") is not None and not (isinstance(pot, (int, float)) and pot >= r["pot_min"]):
@@ -226,10 +265,10 @@ def abate_encerra(c, e, ab):
         a = animais.get(id_) or animais.get(str(id_)) or (animais.get(int(id_)) if str(id_).isdigit() else None)
     if a is None:
         a = ab
-    return any(_bate(a, r, populacao, pop, id_) for r in reqs)
+    return any(_bate(a, r, populacao, pop, id_, c) for r in reqs)
 
 
-def quem_na_zona(c, ids, censo=None):
+def quem_na_zona(c, ids, censo=None, reqs=None):
     """07/12 22h55 (usuário: "a espreita que dizia ter o veado da missão tinha só 1 macho adulto"): quem são os bichos
     da zona pelo censo do save: sexo e classe de idade de cada um (sem o censo: só quantos)."""
     animais, populacao, pop = censo or _censo_bichos(c)
@@ -247,8 +286,32 @@ def quem_na_zona(c, ids, censo=None):
         except Exception:
             k = None
         out.append({"id": str(id_), "sexo": a.get("sexo"), "classe": populacao.CLASSES[k] if k is not None else None,
-                    "idade_dias": a.get("idade_dias")})
+                    "idade_dias": a.get("idade_dias"),
+                    "serve": bool(reqs) and any(_bate(a, r, populacao, pop, id_, c) for r in reqs)})
     return out
+
+
+def texto_peso(c, tag, reqs):
+    """Frase sobre o peso mínimo da missão: o que os seus abates dizem de cada sexo nas classes pedidas. None sem
+    exigência de peso em kg."""
+    r = next((r for r in reqs or [] if r.get("peso_min")), None)
+    if not r:
+        return None
+    vistos = pesos_vistos(c)
+    partes = []
+    for sexo, nome, os_, o_ in ((0, "machos", "os seus", "o seu"), (1, "fêmeas", "as suas", "a sua")):
+        if r.get("sexo") is not None and r["sexo"] != sexo:
+            continue
+        v = [p for (e, sx, k), ps in vistos.items() if painel._mesma(e, tag) and sx == sexo
+             and (not r.get("classes") or k in r["classes"]) for p in ps]
+        if not v:
+            partes.append(f"{nome}: você ainda não abateu nenhum dessa idade, o app não sabe o peso")
+        elif max(v) * (1.10 if len(v) >= 2 else 1.20) < r["peso_min"]:
+            partes.append(f"{nome} não chegam lá ({os_} pesaram até {max(v):.0f} kg) e ficam de fora")
+        else:
+            partes.append(f"{nome}: {os_} pesaram de {min(v):.0f} a {max(v):.0f} kg" if len(v) > 1 else f"{nome}: {o_} pesou {v[0]:.0f} kg")
+    return (f"A missão pede peso mínimo de {r['peso_min']:g} kg. O save não guarda o peso; pelos seus abates, "
+            + "; ".join(partes) + ". Confira no binóculo antes de atirar.")
 
 
 def servem(c, ids, reqs, censo=None):
@@ -263,7 +326,7 @@ def servem(c, ids, reqs, censo=None):
         a = animais.get(id_)
         if a is None:
             a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
-        if a and any(_bate(a, r, populacao, pop, id_) for r in reqs):
+        if a and any(_bate(a, r, populacao, pop, id_, c) for r in reqs):
             n += 1
     return n
 
@@ -279,7 +342,7 @@ def tem_exato(c, ids, reqs, censo=None):
         a = animais.get(id_)
         if a is None:
             a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
-        if a and any(_bate(a, r, populacao, pop, id_) for r in reqs):
+        if a and any(_bate(a, r, populacao, pop, id_, c) for r in reqs):
             return True
     return False
 
@@ -646,13 +709,14 @@ def opcoes(c):
             of = ponto_oficial(c, z, vp, pv)
             quando = f"{v['n']} na zona agora"
             if v["exato"]:
-                quando = (f"★ {v['servem']} {'serve' if v['servem'] == 1 else 'servem'} para a missão"
-                          + (" (o peso o censo não diz)" if any(r.get("peso") for r in reqs) else "") + " · " + quando)
+                com_peso = any(r.get("peso") for r in reqs)
+                quando = (f"★ {v['servem']} {('pode servir' if v['servem'] == 1 else 'podem servir') if com_peso else ('serve' if v['servem'] == 1 else 'servem')}"
+                          f" para a missão" + (" (peso: confira no binóculo)" if com_peso else "") + " · " + quando)
             if v["pausa"]:
                 quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v["n"], "aberta": True, "quando": quando, "exato": v["exato"],
-                           "quem": quem_na_zona(c, v["ids"], censo or _censo_bichos(c)),
+                           "quem": quem_na_zona(c, v["ids"], censo or _censo_bichos(c), reqs),
                            "resta_min": None, "chegando": False, "fecha": None, "abre_h": None,
                            "local": "estrutura" if pt["estrutura"] else "chao",
                            "hist": ({"total": hh["total"], "com_bicho": hh["com_bicho"], "conferidas": hh["conferidas"]}
@@ -668,7 +732,8 @@ def opcoes(c):
         lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
                       "predador": False, "por_horario": False, "missoes": missoes_, "bandos": bandos,
                       "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
-                      "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})
+                      "exato_peso": exato and any(r.get("peso") for r in reqs),
+                      "peso_info": texto_peso(c, tag, reqs), "licenca": lic})
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
     sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}
                  and (painel.nome_especie(t) or t) not in sem_leitura and (painel.nome_especie(t) or t) not in nao_servem]
