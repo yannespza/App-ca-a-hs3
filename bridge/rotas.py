@@ -92,6 +92,104 @@ def agua_fina(nivel, mundo=None):
     return _agua2k[nivel]
 
 
+# 07/12 23h55 (usuário: "os testes que está fazendo está teleportando pra lagoa"): a viagem em saltos ia em linha
+# reta e parava dentro do lago; o jogo devolve você para onde estava. Agora todo ponto de salto é seco.
+def seco(nivel, x, y, folga=2):
+    """O ponto (mundo, cm) e as `folga` células em volta (~6 m cada) estão fora da água? Sem máscara: True.
+    Passagem marcada (ponte, vau) NÃO conta como seco aqui: teleporte em vau cai na água."""
+    m = agua_fina(nivel)
+    if m is None:
+        return True
+    cx, cy = m.cel(x, y)
+    n = m.n
+    for dx in range(-folga, folga + 1):
+        for dy in range(-folga, folga + 1):
+            ax, ay = cx + dx, cy + dy
+            if 0 <= ax < n and 0 <= ay < n and m.m[ax, ay] > 127:
+                return False
+    return True
+
+
+def seco_mais_perto(nivel, x, y, raio_max=40000, folga=2):
+    """O ponto seco mais perto de (x, y), em anéis de 10 em 10 m. O próprio ponto, se já for seco. None se não achar."""
+    if seco(nivel, x, y, folga):
+        return (x, y)
+    for r in range(1000, raio_max + 1, 1000):
+        for ang in range(0, 360, 15):
+            q = (x + math.cos(math.radians(ang)) * r, y + math.sin(math.radians(ang)) * r)
+            if seco(nivel, q[0], q[1], folga):
+                return q
+    return None
+
+
+def rota_saltos(nivel, a, b, passo=30000, celula=6000, folga=3):
+    """Pontos de salto de a até b (mundo, cm), todos secos e cada salto com no máximo `passo`: o teleporte pode passar
+    por cima da água, só não pode PARAR nela; lago mais largo que um salto é contornado. A* numa grade de `celula`.
+    Devolve a lista de pontos depois de a, terminando em b ([b] se já está a um salto). None sem caminho ou sem
+    máscara de água."""
+    m = agua_fina(nivel)
+    if m is None:
+        return None
+    a, b = (float(a[0]), float(a[1])), (float(b[0]), float(b[1]))
+    if math.hypot(b[0] - a[0], b[1] - a[1]) <= passo:
+        return [b]
+    meio = m.mundo / 2
+    k = int(passo // celula)
+    viz = [(i, j) for i in range(-k, k + 1) for j in range(-k, k + 1) if (i or j) and math.hypot(i, j) * celula <= passo]
+    cache = {}
+
+    def ok(c):
+        if c not in cache:
+            x, y = c[0] * celula, c[1] * celula
+            cache[c] = abs(x) < meio and abs(y) < meio and seco(nivel, x, y, folga)
+        return cache[c]
+
+    def pos(no):
+        return a if no == "a" else b if no == "b" else (no[0] * celula, no[1] * celula)
+
+    def h(no):
+        q = pos(no)
+        return math.hypot(b[0] - q[0], b[1] - q[1])
+
+    CUSTO_SALTO = 3000          # prefere menos saltos (cada um leva ~5 s no jogo)
+    g = {"a": 0.0}
+    veio = {}
+    fila = [(h("a"), 0, "a")]
+    n = 0
+    fechados = set()
+    while fila:
+        _, _, no = heapq.heappop(fila)
+        if no in fechados:
+            continue
+        fechados.add(no)
+        if no == "b":
+            out = []
+            while no != "a":
+                out.append(pos(no))
+                no = veio[no]
+            return out[::-1]
+        q = pos(no)
+        if math.hypot(b[0] - q[0], b[1] - q[1]) <= passo:
+            cand = ["b"]
+        elif no == "a":
+            ci, cj = round(a[0] / celula), round(a[1] / celula)
+            cand = [(ci + i, cj + j) for i in range(-k - 1, k + 2) for j in range(-k - 1, k + 2)
+                    if math.hypot((ci + i) * celula - a[0], (cj + j) * celula - a[1]) <= passo]
+        else:
+            cand = [(no[0] + i, no[1] + j) for i, j in viz]
+        for c in cand:
+            if c in fechados or (c != "b" and not ok(c)):
+                continue
+            r = pos(c)
+            novo = g[no] + math.hypot(r[0] - q[0], r[1] - q[1]) + CUSTO_SALTO
+            if novo < g.get(c, 1e18):
+                g[c] = novo
+                veio[c] = no
+                n += 1
+                heapq.heappush(fila, (novo + h(c), n, c))
+    return None
+
+
 class Grafo:
     def __init__(self, dados, agua=None):
         pts, viz = [], []

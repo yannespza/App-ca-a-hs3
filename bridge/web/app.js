@@ -630,6 +630,11 @@ async function registrarBarracas() {
   moAviso(r.fila ? `Visitando ${r.fila} barraca${r.fila > 1 ? "s" : ""}. Não se mexa até terminar.` : "Todas as barracas já têm a chegada registrada.", "ok");
   if (r.fila) marcarSeguindo(true);
 }
+async function pararRegistroBarracas() {
+  mapa.closePopup();
+  await post("/api/barraca", { acao: "parar_registro" }).catch(() => null);
+  moAviso("Visita às barracas parada.", "ok");
+}
 function desenharBarracas(d) {
   barracasInfo = { preco: d.preco_barraca || 300, max: d.max_barracas || 15, n: (d.barracas || []).length };
   const cont = $("barraca-n");
@@ -646,7 +651,8 @@ function desenharBarracas(d) {
         <button class="btn-papel" style="margin-top:6px" onclick="barraca('carro','${esc(b.id)}')" title="Traz o último carro que você usou, com o setup dele, para o lado da barraca">🚙 Trazer o carro para cá</button><br>
         <button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button><br>
         <small>${b.chegada && b.chegada.z ? "chegada exata registrada ✔" : "chegada ainda não registrada"}</small><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="registrarBarracas()" title="O app leva você a cada barraca (em saltos curtos, sem cair) e guarda onde você ficou de pé">📍 Registrar a chegada de todas</button></div>`)
+        <button class="btn-papel" style="margin-top:6px" onclick="registrarBarracas()" title="O app leva você a cada barraca (em saltos curtos, sem cair) e guarda onde você ficou de pé">📍 Registrar a chegada de todas</button><br>
+        <button class="btn-papel" style="margin-top:6px" onclick="pararRegistroBarracas()" title="Para a visita às barracas onde ela estiver">⏹ Parar a visita</button></div>`)
       .addTo(grupoBarracas);
   }
 }

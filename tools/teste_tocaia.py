@@ -2136,6 +2136,48 @@ def t_barraca_chegada(c, mod, painel, **_):
         c._ponte = None
         lista[:] = antes
 
+@regra("Viagem em saltos (07/12 23h55): nenhum salto para dentro da água; lago largo é contornado")
+def t_saltos_fora_da_agua(c, mod, painel, **_):
+    import time as _t
+    import rotas
+    ini = {"x": -226606.0, "y": -233551.0, "z": -32734.0}      # onde o usuário estava: a linha reta até a Barraca 1 cruza o lago
+    dest = (-443859.0, 331750.0)
+    d = math.hypot(dest[0] - ini["x"], dest[1] - ini["y"])
+    reta = [(ini["x"] + (dest[0] - ini["x"]) / d * 30000 * i, ini["y"] + (dest[1] - ini["y"]) / d * 30000 * i) for i in range(1, 6)]
+    assert any(not rotas.seco(NIVEL, *q) for q in reta), "o cenário mudou: a linha reta não passa mais pela água"
+    cenario(c, mod, pos=ini)
+    enviados = []
+    ec = c.enviar_comando
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    try:
+        ok, etapas = c.viajar(dest[0], dest[1], so_saltos=True)
+        assert ok and etapas, "não saiu em etapas"
+        agora = _t.time()
+        ant = (ini["x"], ini["y"])
+        for i in range(400):
+            if not c._ponte:
+                break
+            n = len(enviados)
+            c._etapa_viagem(agora + i * 2)
+            if len(enviados) > n:
+                _, x, y = enviados[-1].split()
+                q = (float(x), float(y))
+                assert rotas.seco(NIVEL, q[0], q[1]), f"salto {len(enviados)} para dentro da água: {enviados[-1]}"
+                assert math.hypot(q[0] - ant[0], q[1] - ant[1]) <= 30200, f"salto maior que 300 m: {enviados[-1]}"
+                ant = q
+                c.estado["pos"] = {"x": q[0], "y": q[1], "z": -30000.0}      # chegou
+        assert len(enviados) <= 30, f"saltos demais: {len(enviados)}"
+        assert not c._ponte and math.hypot(ant[0] - dest[0], ant[1] - dest[1]) < 100, f"não chegou: {len(enviados)} saltos, parou em {ant}"
+        # destino dentro da água: o app troca pelo seco mais perto
+        lago = next(q for q in reta if not rotas.seco(NIVEL, *q))
+        s = c.ponto_seco(*lago)
+        assert rotas.seco(NIVEL, *s) and 0 < math.hypot(s[0] - lago[0], s[1] - lago[1]) <= 40000, s
+    finally:
+        c.enviar_comando = ec
+        c._ponte = None
+        cenario(c, mod)
+
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 

@@ -400,6 +400,16 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   barraca nasce provisória e é assentada (K2_SetActorLocation) quando você chega a 300 m. Para medir com a barraca
   já criada, a colisão dela é desligada durante o traço (senão o traço bate no teto da lona).
 
+## Teleporte para dentro da água (07/12 23h50, visto no jogo)
+
+- Server_SafeFastTravel com o destino dentro de lago/rio: o jogo aceita, e segundos depois devolve o caçador para perto
+  de onde ele estava antes da viagem (voltou a ~11 m do ponto de partida, 900 m atrás). O mod registra "teleporte
+  para …" normalmente; o app via "você saiu de perto da etapa" e a viagem em etapas parava.
+- A viagem em etapas ia em linha reta, salto de 300 m: 2 dos 21 saltos até a Barraca 1 caíam no lago (máscara
+  agua2k). Correção: rotas.rota_saltos (A* em grade de 60 m, só pontos secos com folga de ~18 m, salto ≤ 300 m; o salto
+  pode passar por cima da água, só não pode parar nela) e companion._proximo_salto. Destino na água: seco mais perto.
+- Vau/ponte marcados como passagem NÃO contam como seco para teleporte.
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

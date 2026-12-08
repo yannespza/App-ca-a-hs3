@@ -3854,6 +3854,39 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
         return melhor
 
+    def ponto_seco(self, x, y):
+        """07/12 23h55: (x, y) fora da água: o próprio ponto, ou o seco mais perto dele (até 400 m)."""
+        try:
+            q = rotas.seco_mais_perto(self.nivel(), x, y)
+        except Exception:
+            q = None
+        return q or (x, y)
+
+    def _proximo_salto(self, pt, em, dest, passo):
+        """07/12 23h55 (usuário: "os testes que está fazendo está teleportando pra lagoa"): o próximo ponto da viagem
+        em etapas. Antes era linha reta e o salto parava dentro do lago (o jogo devolve você para onde estava). Agora
+        segue uma rota de pontos secos (rotas.rota_saltos), que contorna lago largo; sem rota, linha reta com o ponto
+        puxado para o seco mais perto."""
+        if pt.get("rota_para") != dest:
+            try:
+                rota = rotas.rota_saltos(self.nivel(), em, dest, passo=self.PASSO_ETAPA)
+            except Exception:
+                rota = None
+            pt["rota"], pt["rota_para"] = rota, dest
+        rota = pt.get("rota")
+        while rota and rota[0] != dest and math.hypot(rota[0][0] - em[0], rota[0][1] - em[1]) <= 6000:
+            rota.pop(0)                     # ponto já alcançado
+        if rota:
+            q = rota[0]
+            d = math.hypot(q[0] - em[0], q[1] - em[1]) or 1.0
+            if d <= passo + 100:
+                return q
+            m = (em[0] + (q[0] - em[0]) / d * passo, em[1] + (q[1] - em[1]) / d * passo)     # salto menor (nova tentativa)
+            return m if rotas.seco(self.nivel(), m[0], m[1]) else q
+        resta = math.hypot(dest[0] - em[0], dest[1] - em[1]) or 1.0
+        k = min(resta, passo) / resta
+        return self.ponto_seco(em[0] + (dest[0] - em[0]) * k, em[1] + (dest[1] - em[1]) * k)
+
     def viajar(self, x, y, z=None, evitar=None, so_saltos=False):
         """Teleporte até (x, y). Devolve (ok, em_etapas).
         Com altura conhecida: direto. 07/12 (usuário: "Não tá funcionando teleporte pra essa espreita"): o ponto de
@@ -3868,6 +3901,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if z is not None:
             self.vigiar_queda(x, y, z)
             return bool(self.enviar_comando([f"teleport {x:.0f} {y:.0f} {z:.0f}"])), False
+        x, y = self.ponto_seco(x, y)        # 07/12 23h55: sem altura conhecida, nunca dentro da água
         p = (self.estado or {}).get("pos") or {}
         base = math.hypot(p["x"] - x, p["y"] - y) if p.get("x") is not None and p.get("y") is not None else None
         if base is not None and base <= self.PASSO_ETAPA:
@@ -4013,20 +4047,20 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if not pt.get("saltos"):
                 return fim("Você já está no ponto de chegada.", "já no destino, sem salto")
             return fim(motivo="chegou")
-        if agora - pt["ini"] > 300:
+        # 07/12 23h55: 300 s sem avançar (antes: 300 s no total, e a rota que contorna lago tem mais saltos)
+        if agora - pt.get("avancou", pt["ini"]) > 300:
             return fim(motivo="tempo", msg="A viagem em etapas demorou demais e parou. Tente de novo ou use a viagem rápida do plano.")
         if dist(pt["alvo"]) <= 6000:
             if pt["chegou"] is None:
-                pt["chegou"], pt["em"], pt["tent"] = agora, pt["alvo"], 0
+                pt["chegou"], pt["em"], pt["tent"], pt["avancou"] = agora, pt["alvo"], 0, agora
                 return
             if agora - pt["chegou"] < 3:
                 return
             em = pt["alvo"]
-            resta = math.hypot(dest[0] - em[0], dest[1] - em[1]) or 1.0
-            passo = min(resta, pt["passo"])
-            nx, ny = em[0] + (dest[0] - em[0]) / resta * passo, em[1] + (dest[1] - em[1]) / resta * passo
+            nx, ny = self._proximo_salto(pt, em, dest, pt["passo"])
             if pt.get("evitar") and not pt.get("escolhido"):      # o ponto escolhido já respeita a zona
                 nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
+                nx, ny = self.ponto_seco(nx, ny)
             pt.update(em=em, alvo=(nx, ny), z_alvo=None, chegou=None, enviado=agora)
             self.pausa_pos_ate = agora + 45
             if math.hypot(nx - dest[0], ny - dest[1]) < 100:
@@ -4048,11 +4082,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         else:                               # o mod não mediu o chão tão longe: salto menor
             em = pt["em"] or (p["x"], p["y"])
             pt["passo"] = max(10000, pt["passo"] / 2)
-            resta = math.hypot(dest[0] - em[0], dest[1] - em[1]) or 1.0
-            passo = min(resta, pt["passo"])
-            nx, ny = em[0] + (dest[0] - em[0]) / resta * passo, em[1] + (dest[1] - em[1]) / resta * passo
+            nx, ny = self._proximo_salto(pt, em, dest, pt["passo"])
             if pt.get("evitar") and not pt.get("escolhido"):      # o ponto escolhido já respeita a zona
                 nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
+                nx, ny = self.ponto_seco(nx, ny)
             pt["alvo"] = (nx, ny)
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
             pt["saltos"] = pt.get("saltos", 0) + 1
@@ -4275,8 +4308,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 salvar_json(DADOS_PATH, self.dados)
                 return
             b = next(b for b in lista if b["id"] == v["fila"][0])
-            v.update(atual=b["id"], alvo=(b["x"] - 1000, b["y"]), desde=agora, tent=v.get("tent", 0) + 1, parado=None)
-            self.viajar(b["x"] - 1000, b["y"], so_saltos=True)
+            alvo = self.ponto_seco(b["x"] - 1000, b["y"])      # 10 m ao lado da barraca, fora da água
+            v.update(atual=b["id"], alvo=alvo, desde=agora, tent=v.get("tent", 0) + 1, parado=None)
+            self.viajar(alvo[0], alvo[1], so_saltos=True)
             self.aviso_teleporte = (f"Registrando as barracas: indo até {b.get('nome') or 'a barraca'} "
                                     f"({v['feitas'] + 1} de {v['total']}). Não se mexa.")
             self._aviso_tele_ate = agora + 60

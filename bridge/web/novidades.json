@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-07zi",
+  "titulo": "Viagem em saltos não para mais dentro da água",
+  "itens": [
+   "A viagem em saltos (visita às barracas, ponto do mapa sem altura) ia em linha reta e às vezes parava dentro do lago; o jogo devolvia você para onde estava. Agora todo salto para em chão seco e lago largo é contornado.",
+   "Destino dentro da água: o app troca pelo ponto seco mais perto.",
+   "No popup da barraca: botão \"⏹ Parar a visita\".",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zh",
   "titulo": "Barracas com chegada exata: sem cair do céu",
   "itens": [
