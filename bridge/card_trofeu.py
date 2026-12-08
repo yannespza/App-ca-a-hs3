@@ -160,6 +160,11 @@ def carregar():
     if PASTA_PY not in sys.path:
         sys.path.insert(0, PASTA_PY)
     if hasattr(os, "add_dll_directory"):
+        if getattr(sys, "frozen", False):      # python3.dll do cv2 vai dentro do .exe (build.yml)
+            try:
+                os.add_dll_directory(sys._MEIPASS)  # type: ignore[attr-defined]
+            except (OSError, AttributeError):
+                pass
         for sub in ("numpy.libs", "opencv_python_headless.libs", os.path.join("onnxruntime", "capi")):
             p = os.path.join(PASTA_PY, sub)
             if os.path.isdir(p):
