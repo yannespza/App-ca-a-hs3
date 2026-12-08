@@ -523,6 +523,28 @@ def _hora_txt(h):
         return f"{hh}h{int(round((h - int(h)) * 60)) % 60:02d}"
 
 
+def zonas_com_bicho(c, tag, zonas, pos, pausa=()):
+    """As zonas da espécie com bicho dentro agora (a mesma leitura dos selos verdes do mapa: bichos a até 120 m do
+    centro). Zonas coladas com os mesmos bichos viram uma."""
+    vivos = painel._vivos_da(c, tag)
+    cands, vistos_ids = [], set()
+    if not vivos:
+        return cands
+    for z in zonas:
+        if z.get("especie") != tag:
+            continue
+        ids = [a.get("id") for a in vivos if painel._dist(a, z) < RAIO_NA_ZONA]
+        if not ids:
+            continue
+        chave_ids = frozenset(str(x) for x in ids)
+        if chave_ids in vistos_ids:
+            continue
+        vistos_ids.add(chave_ids)
+        cands.append({"z": z, "n": len(ids), "ids": ids, "pausa": _chave_bando(z) in pausa or painel.chave_zona(z) in pausa,
+                      "dist": painel._dist(pos, z)})
+    return cands
+
+
 # ------------------------------------------------------------------ opções
 def opcoes(c):
     """As espreitas de agora, por espécie das missões ativas: ≥3 bandos diferentes quando houver."""
@@ -534,8 +556,6 @@ def opcoes(c):
     if vp is None:
         return {"ok": False, "erro": "O jogo ainda não mandou o vento.", "lista": []}
     alvos = especies_missoes(c)
-    if not alvos:
-        return {"ok": True, "lista": [], "sem_missao": True}
     zonas = c.zonas_ro()
     try:
         terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
@@ -555,20 +575,7 @@ def opcoes(c):
         if por_horario(tag):
             sem_leitura.append(painel.nome_especie(tag) or tag)
             continue
-        vivos = painel._vivos_da(c, tag)
-        cands, vistos_ids = [], set()
-        for z in zonas:
-            if z.get("especie") != tag:
-                continue
-            ids = [a.get("id") for a in vivos if painel._dist(a, z) < RAIO_NA_ZONA]
-            if not ids:
-                continue
-            chave_ids = frozenset(str(x) for x in ids)
-            if chave_ids in vistos_ids:            # zonas coladas com os mesmos bichos: uma só
-                continue
-            vistos_ids.add(chave_ids)
-            cands.append({"z": z, "n": len(ids), "ids": ids, "pausa": _chave_bando(z) in pausa or painel.chave_zona(z) in pausa,
-                          "dist": painel._dist(pos, z)})
+        cands = zonas_com_bicho(c, tag, zonas, pos, pausa)
         if not cands:
             continue
         # regra 3: a zona com o animal exato da missão (censo) aparece marcada e em primeiro
@@ -611,7 +618,32 @@ def opcoes(c):
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
     sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}
                  and (painel.nome_especie(t) or t) not in sem_leitura]
-    return {"ok": True, "lista": lista, "sem_bicho": sem_bicho, "sem_leitura": sem_leitura, "vento_para": round(vp)}
+    # 07/12 22h28 (usuário): "ESPREITAS ANIMAIS GERAIS: só as 3 zonas de cada espécie que tenham mais animais (espécie com
+    # 1 animal por zona: 3 opções também)". As outras espécies da reserva (as das missões ficam na lista de cima), só
+    # as que o app vê (coelho e aves fora), com o ponto de viagem rápida de cada zona.
+    gerais = []
+    for tag in _tags_reserva(c):
+        if tag in alvos or por_horario(tag):
+            continue
+        cands = zonas_com_bicho(c, tag, zonas, pos, pausa)
+        if not cands:
+            continue
+        cands.sort(key=lambda v: (-v["n"], v["dist"]))
+        bandos = []
+        for i, v in enumerate(cands[:3]):
+            z = v["z"]
+            of = ponto_oficial(c, z, vp, pv)
+            quando = f"{v['n']} na zona agora" + (" · você já fez espreita neste bando nos últimos 3 dias" if v["pausa"] else "")
+            bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
+                           "tipo": z.get("tipo"), "na_zona": v["n"], "aberta": True, "quando": quando, "exato": False,
+                           "dist": round(v["dist"]),
+                           "viagem": ({"nome": of["nome"], "x": of["x"], "y": of["y"], "z": of["z"], "metros": of["metros"],
+                                       "min_reais": of["min_reais"], "cheiro": of["cheiro"], "barraca": of["barraca"]} if of else None)})
+        gerais.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
+                       "geral": True, "bandos": bandos})
+    gerais.sort(key=lambda o: o["nome"])
+    return {"ok": True, "lista": lista, "gerais": gerais, "sem_missao": not alvos, "sem_bicho": sem_bicho,
+            "sem_leitura": sem_leitura, "vento_para": round(vp)}
 
 
 def _zona_de(c, tag, zx, zy):

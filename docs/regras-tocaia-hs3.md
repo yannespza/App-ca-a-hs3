@@ -35,6 +35,9 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
 3. **O animal da missão:** a zona que tem o animal exato da missão (censo) aparece marcada com ★ e em primeiro, para o
    caçador escolher (antes o app escondia qual era).
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
+4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as
+   outras espécies da reserva que o app vê, só as 3 zonas de cada espécie com mais bichos agora (espécie com 1 bicho
+   por zona também tem 3 opções). Usar e teleportar funcionam igual. Teste: "Espreitas gerais (07/12 22h28)...".
 - Testes: "Espreita (07/12 22h15): qualquer zona...", "Teleporte da espreita (07/12 22h15)...", "Espreita (07/12 22h15):
   mostra QUAL zona...", "Espreita de predador (07/12 22h15)...", "Espreita de coelho e ave (07/12 22h15)...".
 

@@ -1143,3 +1143,6 @@ body.apk .so-apk { display: inline-flex !important; }
 /* 07/12: zona com bicho dentro agora: selo verde pequeno em cima da zona, com quantos são */
 .selo-ocupada { width: 20px; height: 20px; border-radius: 50%; background: #2fd14c; color: #0b2410; border: 2px solid #eafff0;
   box-shadow: 0 0 6px 2px rgba(47,209,76,0.8); font: 700 11px/16px Oswald, sans-serif; text-align: center; box-sizing: border-box; }
+
+/* 07/12 22h28: espreita em duas listas (missões e gerais) */
+.esp-secao { margin: 14px 0 6px; font: 700 13px var(--cond, "Oswald", sans-serif); letter-spacing: 1.2px; text-transform: uppercase; color: var(--ferrugem, #a3441c); border-bottom: 2px solid currentColor; padding-bottom: 3px; }

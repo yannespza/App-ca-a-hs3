@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07zc",
+  "titulo": "Espreitas em duas listas: missões e gerais",
+  "itens": [
+   "A aba Espreita agora tem duas listas: \"Animais das missões\" e \"Animais gerais\".",
+   "Animais gerais: as outras espécies da reserva, com as 3 zonas de cada espécie que têm mais bichos agora. Teleportar funciona igual: um salto para o ponto de viagem rápida mais perto da zona.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zb",
   "titulo": "Espreita nova: só zona com bicho e teleporte para o ponto oficial",
   "itens": [

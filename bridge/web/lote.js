@@ -347,12 +347,12 @@ async function carregarOpcoesTocaia(silencioso) {
   if (!el) return;
   const sug = espreitaSugestaoHtml();
   if (!r || !r.ok) { el.innerHTML = sug + `<p class="item-sub">${esc((r && r.erro) || "Não deu para ver as espreitas agora.")}</p>`; return; }
-  const l = r.lista || [];
-  espreitaLista = l;
-  if (r.sem_missao) { el.innerHTML = sug + `<p class="item-sub">Nenhuma missão ativa (Earl ou contrato do jogo) pede uma espécie desta reserva. Aceite uma missão para ver espreitas.</p>`; return; }
+  const l = r.lista || [], gerais = r.gerais || [];
+  // 07/12 22h28 (usuário): duas listas, ANIMAIS DAS MISSÕES e ANIMAIS GERAIS (3 zonas com mais bichos de cada espécie)
+  espreitaLista = l.concat(gerais);
   const semBicho = ((r.sem_bicho || []).length ? `<p class="item-sub">Sem bicho na zona agora: ${r.sem_bicho.map(esc).join(", ")}. A lista se atualiza a cada 15 s.</p>` : "")
     + ((r.sem_leitura || []).length ? `<p class="item-sub">Sem espreita para ${r.sem_leitura.map(esc).join(", ")}: o jogo só cria esses bichos perto de você, então o app não vê se estão na zona.</p>` : "");
-  if (!l.length) { el.innerHTML = sug + (semBicho || `<p class="item-sub">Nenhuma espreita agora.</p>`); return; }
+
   const bando = (o, b, i) => {
     const local = b.estrutura ? `🏗 Em estrutura de caça` : `No chão`;
     const fim = b.estrutura ? `até a estrutura` : `até o ponto de tiro`;
@@ -361,21 +361,31 @@ async function carregarOpcoesTocaia(silencioso) {
     const ida = vg ? `o teleporte deixa você em <b>${esc(vg.nome)}</b>, a ${vg.metros} m da zona (~${vg.min_reais} min a pé)${vg.cheiro ? ` · <span class="neg">dali o vento leva o seu cheiro até a zona: dê a volta</span>` : ""}`
       : `<span class="neg">nenhum ponto de viagem rápida descoberto perto: monte uma barraca ou vá a pé</span>`;
     const hist = b.hist && b.hist.conferidas ? `<div class="of-meta">Suas espreitas aqui: ${b.hist.com_bicho} de ${b.hist.conferidas} com o bicho na chegada</div>` : "";
+    const meta = b.final ? `<span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · ${ida}; de lá vá agachado ${fim}`
+      : `${ida}; de lá vá agachado até a zona`;
     return `<div class="esp-bando${b.exato ? " esp-exato-bando" : ""}"><div><b>Bando ${b.n}</b> · zona de ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
-      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · ${ida}; de lá vá agachado ${fim}</div>${hist}
+      <div class="of-meta">${meta}</div>${hist}
       <div class="toc-missao-acoes"><button class="btn-papel" onclick="verEspreita(${i}, ${o._i})">Ver</button>
         ${vg ? `<button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>` : ""}</div></div>`;
   };
-  el.innerHTML = sug + l.map((o, k) => {
+  const cartao = (o, k) => {
     o._i = k;
+    if (o.geral) return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>as ${o.bandos.length > 1 ? o.bandos.length + " zonas" : "zona"} com mais bichos agora</small>
+      ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
     const ms = (o.missoes || []).map(m => `${esc(m.titulo)}${m.de ? ` <small>(${esc(m.de)})</small>` : ""}`).join(" · ");
     const lic = o.licenca && typeof licencaTocaia === "function" ? licencaTocaia({ licenca: Object.assign({ tag: o.especie }, o.licenca), alvo: { especie_nome: o.nome } }) : "";
     const exato = o.exato ? `<div class="of-meta esp-exato">★ A zona marcada com ★ tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
-    return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>${o.por_horario ? "pelo horário" : "bicho na zona agora"}</small>
+    return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>bicho na zona agora</small>
       <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
       <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
-  }).join("") + semBicho;
+  };
+  const secMis = `<h4 class="esp-secao">Espreitas · animais das missões</h4>`
+    + (r.sem_missao ? `<p class="item-sub">Nenhuma missão ativa (Earl ou contrato do jogo) pede uma espécie desta reserva.</p>`
+      : l.length ? l.map((o, k) => cartao(o, k)).join("") : `<p class="item-sub">Nenhum bicho das missões numa zona agora.</p>`) + semBicho;
+  const secGer = `<h4 class="esp-secao">Espreitas · animais gerais</h4>`
+    + (gerais.length ? gerais.map((o, k) => cartao(o, l.length + k)).join("") : `<p class="item-sub">Nenhum outro bicho numa zona agora.</p>`);
+  el.innerHTML = sug + secMis + secGer;
 }
 function horaTxt(h) { const hh = Math.floor(h) % 24, mm = Math.round((h - Math.floor(h)) * 60) % 60; return `${hh}h${String(mm).padStart(2, "0")}`; }
 function fmtDist(m) { return m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`; }
@@ -387,10 +397,11 @@ function verEspreita(i, k) {
   const ll = p => toLL(p);
   L.circleMarker(ll({ x: b.zx, y: b.zy }), { radius: 10, color: "#e0a030", weight: 3, fill: false }).bindTooltip(`${o.nome}: zona`).addTo(grupoEmboscada);
   const ida = b.viagem || b.chegada;      // 07/12 22h15: o teleporte vai para o ponto de viagem rápida oficial
-  L.circleMarker(ll(ida), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip(b.viagem ? `Teleporte: ${b.viagem.nome}` : "Chegada a pé").addTo(grupoEmboscada);
-  L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita (no chão)").addTo(grupoEmboscada);
-  L.polyline([ll(ida), ll(b.final)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
-  try { mapa.fitBounds(L.latLngBounds([ll(ida), ll(b.final), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
+  if (ida) L.circleMarker(ll(ida), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip(b.viagem ? `Teleporte: ${b.viagem.nome}` : "Chegada a pé").addTo(grupoEmboscada);
+  const fim = b.final || { x: b.zx, y: b.zy };
+  if (b.final) L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita (no chão)").addTo(grupoEmboscada);
+  if (ida) L.polyline([ll(ida), ll(fim)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
+  try { mapa.fitBounds(L.latLngBounds([ll(ida || fim), ll(fim), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
 }
 function usarEspreita(i, k, como) {
   const o = espreitaLista[k], b = o && o.bandos[i];

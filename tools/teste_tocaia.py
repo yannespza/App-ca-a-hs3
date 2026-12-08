@@ -2042,6 +2042,41 @@ def t_temporada_mais_contratos(c, mod, painel, **_):
     e = pn.escolher_temporada([{"t": 1, "ag": "B"}, {"t": 2, "ag": "B"}], set(), 2, ag)
     assert len(e) == 2, "sem variedade, completa com o que tem"
 
+
+@regra("Espreitas gerais (07/12 22h28): espécies sem missão, as 3 zonas com mais bichos de cada; dá para usar e teleportar")
+def t_espreita_gerais(c, mod, painel, **_):
+    import espreita
+    zs, bichos = _seis_bandos()
+    bichos += [{"id": 390 + k, "especie": ESP, "x": zs[4]["x"] + 1000 * k, "y": zs[4]["y"]} for k in range(3)]   # zona 4 com 4
+    bichos += [{"id": 380 + k, "especie": ESP, "x": zs[2]["x"] + 1000 * k, "y": zs[2]["y"]} for k in range(2)]   # zona 2 com 3
+    acamp = {"tipo": "DA_Campsite_MapIconData", "estado": "Map.UI.POI.Discovered", "hash": 9,
+             "x": zs[4]["x"] + 40000, "y": zs[4]["y"], "z": -555}
+    c.dados["missoes"] = []
+    try:
+        cenario(c, mod, zonas=zs, animais=bichos, pois=[acamp])
+        r = espreita.opcoes(c)
+        assert r["ok"] and r["sem_missao"] and not r["lista"], r
+        g = next(o for o in r["gerais"] if o["especie"] == ESP)
+        assert [b["na_zona"] for b in g["bandos"]] == [4, 3, 1], f"não são as 3 zonas com mais bichos: {g['bandos']}"
+        _missao(c, especie=ESP)
+        r = espreita.opcoes(c)
+        assert not any(o["especie"] == ESP for o in r["gerais"]), "espécie da missão repetida nas gerais"
+        c.dados["missoes"] = []
+        b = g["bandos"][0]
+        assert espreita.usar(c, ESP, b["zx"], b["zy"]).get("ok"), "não deu para usar a espreita geral"
+        enviados = []
+        ec = c.enviar_comando
+        c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+        try:
+            t = c.teleporte_tocaia({"tocaia_em_uso": True})
+        finally:
+            c.enviar_comando = ec
+        assert t.get("ok") and enviados == [f"teleport {acamp['x']:.0f} {acamp['y']:.0f} -555"], (t, enviados)
+    finally:
+        c.emboscada_ativa = None
+        c._ponte = None
+        c.dados["missoes"] = []
+
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
 
 
