@@ -128,10 +128,6 @@ O que tem em cada aba:
   (Sala de troféus com as fotos do F9, coleção, conquistas e o bloco Compartilhar:
   card da semana, último troféu, álbum), Dinheiro (balanço por sessão e lucro por
   espécie) e Cães. No celular, Compartilhar abre a lista do Android (WhatsApp...).
-  · Card do troféu: botão 🏆 Card em cada foto da Sala de troféus. Escolha o animal,
-    recorte o troféu com o estande (pinceladas ✂ Tirar / ✋ Manter, ou contorne à mão) e
-    um de três modelos (Clássico, Caderno de campo, Noturno). O recorte automático é
-    opcional: baixa uma vez só ~243 MB para a pasta "recorte" ao lado do programa.
 - Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento; no máximo 4
   na mesa contando os aceitos, a maioria das espécies que você marcou no passo 1 da
   Mochila; um novo só quando você conclui ou recusa um) e o chat

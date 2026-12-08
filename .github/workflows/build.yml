@@ -135,21 +135,9 @@ jobs:
           python tools/novidades_auto.py "0.1.${{ github.run_number }}" msg_commit.txt mudados.txt novidades_anterior.json
           cp bridge/web/novidades.json novidades.json
 
-      # 08/12: o recorte automático do card de troféu (numpy, onnxruntime, opencv) é baixado à parte pelo app,
-      # mas usa módulos da biblioteca padrão que o app não usa: entram no .exe (tools/modulos_recorte.py)
-      - name: Módulos do Python que o recorte automático usa
-        run: |
-          pip install --no-deps numpy==2.2.6 onnxruntime==1.22.1 opencv-python-headless==4.12.0.88
-          python tools/modulos_recorte.py > bridge/modulos_recorte.txt
-          pip uninstall -y numpy onnxruntime opencv-python-headless
-          Get-Content bridge/modulos_recorte.txt | Measure-Object -Line
-
       - name: Gerar executável
         working-directory: bridge
-        run: |
-          $extra = Get-Content modulos_recorte.txt
-          # 08/12: o cv2 do recorte automático precisa do python3.dll (o .exe só levava o python312.dll)
-          pyinstaller $extra --add-binary "$env:pythonLocation\python3.dll;." --exclude-module numpy --exclude-module cv2 --exclude-module onnxruntime --hidden-import card_trofeu --onefile --noconsole --name HS3Companion --icon icon.ico --add-data "web;web" --add-data "estradas;estradas" --add-data "versao.txt;." --add-data "../mod/HS3Discovery;HS3Discovery" --add-data "../ue4ss_kit;ue4ss_kit" --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import ficha_png --hidden-import populacao --hidden-import censo --hidden-import relatos --hidden-import compat --hidden-import rotas --hidden-import situacao_png --hidden-import memoria --hidden-import simulacao companion.py
+        run: pyinstaller --onefile --noconsole --name HS3Companion --icon icon.ico --add-data "web;web" --add-data "estradas;estradas" --add-data "versao.txt;." --add-data "../mod/HS3Discovery;HS3Discovery" --add-data "../ue4ss_kit;ue4ss_kit" --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import ficha_png --hidden-import populacao --hidden-import censo --hidden-import relatos --hidden-import compat --hidden-import rotas --hidden-import situacao_png --hidden-import memoria --hidden-import simulacao companion.py
 
       - name: Montar pacote
         shell: pwsh

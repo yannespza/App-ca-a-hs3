@@ -2555,8 +2555,7 @@ async function renderSalaTrofeus() {
   $("sala-trofeus").innerHTML = (l.length ? `<div class="sala">${l.map(t => `<figure class="sala-i">
       ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu"></a>` : `<div class="sala-sem">sem foto</div>`}
       <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
-      ${t.arquivo ? `<div class="sala-botoes"><button class="sala-partilhar sala-card" title="Card comemorativo: troféu recortado, com os dados do abate, em um de três modelos" onclick="abrirCard('${esc(t.arquivo)}')">🏆 Card</button>
-        <button class="sala-partilhar" title="Imagem com os dados do troféu, para mandar" onclick="compartilharTrofeu('${esc(t.arquivo)}')">Compartilhar</button></div>` : ""}
+      ${t.arquivo ? `<button class="sala-partilhar" title="Imagem com os dados do troféu, para mandar" onclick="compartilharTrofeu('${esc(t.arquivo)}')">Compartilhar</button>` : ""}
       <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
     : `<p class="vazio">Nenhuma foto ainda.</p>`)
     + `<p class="item-sub">Aperte <b>F9</b> no jogo para tirar a foto: o app do PC tira o print da tela e coloca aqui. Vale no estande de troféus ou no campo, com o animal abatido. Dica: abra o modo foto do jogo (menu de pausa), arrume o enquadramento e aperte F9.</p>`;
