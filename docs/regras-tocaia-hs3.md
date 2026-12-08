@@ -1,6 +1,6 @@
 # Regras da Tocaia (antes "emboscada") — não perder
 
-Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (62 regras, rodam no CI antes de cada versão).
+Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na tocaia precisa manter tudo isto. Testes automáticos: tools/teste_tocaia.py (regras numeradas no arquivo, rodam no CI antes de cada versão).
 
 ## Avisos sonoros (03/12, regras do usuário: "não auxilia mais nas caçadas para não perder a imersão")
 
@@ -18,6 +18,25 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
 - Só texto, sem som: hora de sair, licença acabou, tocaia que mudou de zona porque o alvo mudou de rumo, ponto que mudou, ofertas de tocaia comum (e "a oferta de tocaia mudou"); no app web, animal bom no binóculo, carcaça nova, foto enviada e munição baixa. Avisos de ajuda na caçada não mostram card no jogo.
 - Celular em segundo plano: saiu (03/12). O app Android voltou a ser como antes de 02/12 20h42 (sem AvisosService nem /api/avisos).
 - Ajustes › "Resumo falado ao chegar no círculo da tocaia" liga/desliga o item 3.
+
+## Regras da espreita de 07/12 22h15 (usuário; valem acima de TUDO o que está abaixo sobre ofertas e teleporte)
+
+1. **Teleporte:** "mandar pro teleporte oficial (agentes, cabanas, barracas, torres) mais próximo". Um salto só, para o
+   ponto de viagem rápida descoberto mais perto da zona, na altura guardada desse ponto (espreita.ponto_oficial,
+   companion.viajar_espreita). Barraca: 10 m ao lado. Só fica de fora ponto a menos de 120 m da zona (chegaria em cima
+   do bicho). Se o vento leva o cheiro dali até a zona, o app avisa para dar a volta. Sem ponto oficial perto: não
+   teleporta e diz por quê. Sem etapas de 300 m, sem medir candidatos, sem o salto 20 m ao lado de um ponto (era o que
+   fazia cair e desmaiar). De lá o caçador vai a pé, agachado, até o ponto de espera marcado no mapa.
+2. **Ofertas, "inegociável":** espreita SÓ onde há bicho da missão na zona agora, em qualquer tipo de zona (comer, beber,
+   dormir) e para qualquer espécie, pela mesma leitura dos selos verdes do mapa (bichos a até 120 m do centro da zona).
+   Sem filtro de tipo de zona, de zona cansada ou de quem está andando. Zonas coladas com os mesmos bichos viram uma.
+   Lista da zona mais perto para a mais longe, até 8 (a do bicho da missão entra sempre). Coelho e aves: sem espreita
+   (o jogo só cria esses bichos perto do caçador; o app não vê a zona) e o app diz isso.
+3. **O animal da missão:** a zona que tem o animal exato da missão (censo) aparece marcada com ★ e em primeiro, para o
+   caçador escolher (antes o app escondia qual era).
+- Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
+- Testes: "Espreita (07/12 22h15): qualquer zona...", "Teleporte da espreita (07/12 22h15)...", "Espreita (07/12 22h15):
+  mostra QUAL zona...", "Espreita de predador (07/12 22h15)...", "Espreita de coelho e ave (07/12 22h15)...".
 
 ## Mudanças de 07/12 (usuário, valem acima das regras antigas abaixo)
 

@@ -18,7 +18,7 @@ import painel
 
 CHEGADA_M = 300           # a ~300 m o bicho não se espanta com a chegada
 MIN_BANDOS = 3
-MAX_BANDOS = 5
+MAX_BANDOS = 8           # 07/12 22h15: as zonas com bicho mais perto de você (a do bicho da missão entra sempre)
 TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
 PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
 # 07/12 00h05 (medido no jogo): predador circula; das zonas com lobo, 2 de 5 esvaziaram em ~4 min reais e as de urso,
@@ -458,6 +458,29 @@ def viagem_rapida(c, chegada, z, vp, pv=None):
     return melhor
 
 
+def ponto_oficial(c, z, vp=None, pv=None):
+    """07/12 22h15 (usuário, regra 1 da espreita: "mandar pro teleporte oficial (agentes, cabanas, barracas, torres)
+    mais próximo"): o ponto de viagem rápida descoberto mais perto da zona, com altura conhecida. Só fica de fora o
+    que está a menos de 120 m da zona (chegaria em cima do bicho). cheiro=True: o vento leva o seu cheiro dali até a
+    zona (o app avisa para dar a volta)."""
+    pv = painel.pontos_viagem(c, c.zonas_ro()) if pv is None else pv
+    nomes_barraca = {str(b.get("nome")) for b in (c.barracas() or []) if isinstance(b, dict)}
+    melhor = None
+    for p in pv:
+        if not isinstance(p.get("z"), (int, float)) or not p["z"]:
+            continue
+        d = painel._dist(p, z)
+        if d < 120:
+            continue
+        if melhor is None or d < melhor["metros"]:
+            melhor = {**p, "metros": round(d)}
+    if melhor:
+        melhor["barraca"] = melhor.get("nome") in nomes_barraca
+        melhor["cheiro"] = bool(vp is not None and painel._cheiro_chega(melhor, z, vp, alcance=400))
+        melhor["min_reais"] = max(1, round(painel.segundos_a_pe(c, melhor["metros"]) / 60))
+    return melhor
+
+
 # ------------------------------------------------------------------ quem está na zona
 def _na_zona(c, tag, z, vivos, agora, detalhe=False):
     """Quantos bichos da espécie estão na zona agora: à vista do jogo, parados na simulação ou (06/12 23h44, usuário:
@@ -515,10 +538,6 @@ def opcoes(c):
         return {"ok": True, "lista": [], "sem_missao": True}
     zonas = c.zonas_ro()
     try:
-        cansadas = c.zonas_cansadas()
-    except Exception:
-        cansadas = []
-    try:
         terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
     except Exception:
         terr = None
@@ -527,145 +546,72 @@ def opcoes(c):
     agora = time.time()
     pausa = bandos_em_pausa(c, agora)
     lista = []
+    sem_leitura = []
     for tag, missoes_ in alvos.items():
-        hor = por_horario(tag)
-        pred = predador(tag) and not hor
-        tipos_ok = ("Sleeping",) if pred else ("Eating", "Drinking")
-        zs = [z for z in zonas if z.get("especie") == tag
-              and ((hor and z.get("tipo") != "Sleeping") or (not hor and z.get("tipo") in tipos_ok))
-              and not any(painel._dist(z, k) < 50 for k in cansadas)]
-        # 07/12 12h07 (usuário: "olhe quantos bandos de carneiro estão nas zonas e não aparece NENHUMA espreita"): os dois
-        # bandos na zona de comer eram de espreitas suas de hoje (pausa de 3 dias). Bando em pausa agora aparece no fim
-        # da lista, marcado, em vez de sumir.
-        em_pausa = lambda z: _chave_bando(z) in pausa or painel.chave_zona(z) in pausa
-        if not zs:
+        # 07/12 22h15 (usuário, regra 2, "inegociável"): espreita SÓ onde há bicho da missão na zona agora, em qualquer
+        # tipo de zona, pela mesma leitura dos selos verdes do mapa (bichos a até 120 m do centro). Sem tipo de zona,
+        # sem zona cansada, sem filtro de quem está andando. Coelho e aves o jogo só cria perto de você: sem leitura,
+        # sem espreita.
+        if por_horario(tag):
+            sem_leitura.append(painel.nome_especie(tag) or tag)
             continue
-        cands = []
-        if hor:
-            for z in zs:
-                aberta, fecha, abre_em = janela_agora(c, tag, z, h)
-                if abre_em is None or (not aberta and abre_em > 1.5):
-                    continue
-                if aberta and fecha is not None and (fecha - h) % 24 < FICA_MIN_H:
-                    continue                      # aves/coelhos: a janela de comer está acabando
-                cands.append({"z": z, "aberta": aberta, "fecha": fecha, "abre_em": abre_em, "n": None, "pausa": em_pausa(z),
-                              "resta": ((fecha - h) % 24) if aberta and fecha is not None else None,
-                              "dist": painel._dist(pos, z)})
-        else:
-            vivos = painel._vivos_da(c, tag)
-            por_bando = {}
-            for z in zs:
-                n, ids, chegando = _na_zona(c, tag, z, vivos, agora, detalhe=True)
-                if not n:
-                    continue
-                k = z.get("bando_jogo") or z.get("grupo") or painel.chave_zona(z)
-                # 07/12 11h54 (usuário: "tira esse horário de sair; deve ser isso que tá ferrando com as espreitas;
-                # cálculos de tempo"): caça grande e predador viram oferta só por ter bicho na zona agora (parado ou
-                # chegando; quem anda para fora já ficou de fora em _na_zona). Sem horário de sair, sem "resta".
-                fecha, aprendeu, resta = None, False, None
-                if k not in por_bando or n > por_bando[k]["n"]:
-                    por_bando[k] = {"z": z, "n": n, "ids": ids, "chegando": chegando, "aberta": True, "fecha": fecha,
-                                    "pausa": em_pausa(z),
-                                    "aprendeu": aprendeu, "abre_em": 0.0, "resta": resta, "dist": painel._dist(pos, z)}
-            cands = list(por_bando.values())
-
-        # 06/12 23h44 (usuário: "classifique a ordem das espreitas pelo tempo que ainda resta, do maior pro menor"):
-        # 1º quem está na zona agora (aves/coelhos que ainda vão sair ficam depois), 2º o tempo que resta (maior primeiro;
-        # sem horário conhecido, depois), 3º estrutura de caça, 4º mais bichos, 5º o que as suas espreitas ensinaram
-        def ordem(v):
-            hist = v.get("nota_hist", 0.5)
-            return (bool(v.get("pausa")), 0 if v["aberta"] else 1, v["resta"] is None, -round(v["resta"] or 0, 2),
-                    v.get("pt") is not None and v["pt"]["estrutura"] is None, -(v.get("n") or 0), -round(hist, 1),
-                    (v.get("abre_em") or 0), v["dist"])
-
-        cands.sort(key=ordem)
-        vistos_b, pre = set(), []
-        for v in cands:
-            k = v["z"].get("bando_jogo") or painel.chave_zona(v["z"])
-            if k in vistos_b:
+        vivos = painel._vivos_da(c, tag)
+        cands, vistos_ids = [], set()
+        for z in zonas:
+            if z.get("especie") != tag:
                 continue
-            vistos_b.add(k)
-            v["pt"] = pontos(c, v["z"], tag, vp, terr, zonas, estruturas)
-            v["hist"] = historico_zona(c, v["z"])
-            hh = v["hist"]
-            v["nota_hist"] = (hh["com_bicho"] + 1) / (hh["conferidas"] + 2) if hh["conferidas"] else 0.5
-            pre.append(v)
-            if len(pre) >= 15:
-                break
-        escolhidos = sorted(pre, key=ordem)[:MAX_BANDOS]
-        # o bicho exato da missão (censo): se um bando fora dos 5 tem, ele entra no lugar do último. O app NÃO diz qual.
-        reqs = [] if hor else requisitos(c, tag)
-        exato = False
-        if reqs:
-            censo = _censo_bichos(c)
-            if any(tem_exato(c, v.get("ids"), reqs, censo) for v in escolhidos):
-                exato = True
-            else:
-                fora = next((v for v in pre if v not in escolhidos and tem_exato(c, v.get("ids"), reqs, censo)), None)
-                if fora is None:
-                    for v in cands:
-                        if v in pre or v["z"].get("bando_jogo") in {x["z"].get("bando_jogo") for x in escolhidos if x["z"].get("bando_jogo")}:
-                            continue
-                        if tem_exato(c, v.get("ids"), reqs, censo):
-                            v["pt"] = pontos(c, v["z"], tag, vp, terr, zonas, estruturas)
-                            v["hist"] = historico_zona(c, v["z"])
-                            fora = v
-                            break
-                if fora is not None:
-                    if len(escolhidos) >= MAX_BANDOS:
-                        escolhidos[-1] = fora
-                    else:
-                        escolhidos.append(fora)
-                    exato = True
-                    fora.setdefault("nota_hist", 0.5)
-                    escolhidos.sort(key=ordem)    # na mesma ordem dos outros: a posição não entrega qual bando é
+            ids = [a.get("id") for a in vivos if painel._dist(a, z) < RAIO_NA_ZONA]
+            if not ids:
+                continue
+            chave_ids = frozenset(str(x) for x in ids)
+            if chave_ids in vistos_ids:            # zonas coladas com os mesmos bichos: uma só
+                continue
+            vistos_ids.add(chave_ids)
+            cands.append({"z": z, "n": len(ids), "ids": ids, "pausa": _chave_bando(z) in pausa or painel.chave_zona(z) in pausa,
+                          "dist": painel._dist(pos, z)})
+        if not cands:
+            continue
+        # regra 3: a zona com o animal exato da missão (censo) aparece marcada e em primeiro
+        reqs = requisitos(c, tag)
+        censo = _censo_bichos(c) if reqs else None
+        for v in cands:
+            v["exato"] = bool(reqs) and tem_exato(c, v["ids"], reqs, censo)
+        cands.sort(key=lambda v: (not v["exato"], v["dist"]))
+        escolhidos = [v for v in cands if v["exato"]] + [v for v in cands if not v["exato"]]
+        escolhidos = escolhidos[:max(MAX_BANDOS, sum(1 for v in cands if v["exato"]))]
         bandos = []
         for i, v in enumerate(escolhidos):
             z = v["z"]
-            pt = v["pt"]
-            hh = v.get("hist") or {}
-            vr = viagem_rapida(c, pt["chegada"], z, vp, pv)
-            fecha, aprendeu = v.get("fecha"), v.get("aprendeu")
-            resta_min = round(v["resta"] * painel.HORA_JOGO_S / 60) if v.get("resta") is not None else None
-            resta_txt = f" · resta ~{resta_min} min" if resta_min is not None else ""
-            if hor:
-                quando = (f"comendo agora, até {_hora_txt(fecha)}{resta_txt}" if v["aberta"] and fecha is not None
-                          else "no horário de comer" if v["aberta"]
-                          else f"sai para comer às {_hora_txt((h + v['abre_em']) % 24)}")
-            else:
-                chegou = v.get("chegando") or 0
-                quem = (f"{v['n']} na zona agora" if not chegou else
-                        f"{v['n']} na zona ({chegou} acabando de chegar)" if chegou < v["n"] else
-                        f"{v['n']} acabando de chegar na zona")
-                quando = (quem + (f", costuma ficar até {_hora_txt(fecha)}" if fecha is not None else "")
-                          + (" (pelas suas espreitas)" if aprendeu else "") + resta_txt)
-            if v.get("pausa"):
+            pt = pontos(c, z, tag, vp, terr, zonas, estruturas)
+            hh = historico_zona(c, z)
+            of = ponto_oficial(c, z, vp, pv)
+            quando = f"{v['n']} na zona agora"
+            if v["exato"]:
+                quando = "★ o animal da missão está nesta zona · " + quando
+            if v["pausa"]:
                 quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
-                           "tipo": z.get("tipo"), "na_zona": v.get("n"), "aberta": v["aberta"], "quando": quando,
-                           "resta_min": resta_min, "chegando": bool(v.get("chegando")),
-                           "fecha": _hora_txt(fecha) if fecha is not None else None,
-                           "abre_h": None if v["aberta"] or v.get("abre_em") is None else round((h + v["abre_em"]) % 24, 3),
+                           "tipo": z.get("tipo"), "na_zona": v["n"], "aberta": True, "quando": quando, "exato": v["exato"],
+                           "resta_min": None, "chegando": False, "fecha": None, "abre_h": None,
                            "local": "estrutura" if pt["estrutura"] else "chao",
                            "hist": ({"total": hh["total"], "com_bicho": hh["com_bicho"], "conferidas": hh["conferidas"]}
                                     if hh.get("total") else None),
                            "dist": round(painel._dist(pos, z)), **pt,
-                           "viagem": ({"nome": vr["nome"], "x": vr["x"], "y": vr["y"], "z": vr.get("z") or 0,
-                                       "metros": vr["metros"], "min_reais": vr["min_reais"]} if vr else None)})
-        if not bandos:
-            continue
+                           "viagem": ({"nome": of["nome"], "x": of["x"], "y": of["y"], "z": of["z"], "metros": of["metros"],
+                                       "min_reais": of["min_reais"], "cheiro": of["cheiro"], "barraca": of["barraca"]} if of else None)})
         try:
             lic = painel.licenca_ficha(c, tag)
         except Exception:
             lic = None
+        exato = any(v["exato"] for v in escolhidos)
         lista.append({"especie": tag, "nome": painel.nome_especie(tag) or tag.split(".")[-1], "porte": porte(tag),
-                      "predador": predador(tag) and not hor,
-                      "por_horario": hor, "missoes": missoes_, "bandos": bandos,
+                      "predador": False, "por_horario": False, "missoes": missoes_, "bandos": bandos,
                       "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
                       "exato_peso": exato and any(r.get("peso") for r in reqs), "licenca": lic})
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
-    sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}]
-    return {"ok": True, "lista": lista, "sem_bicho": sem_bicho, "vento_para": round(vp)}
+    sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}
+                 and (painel.nome_especie(t) or t) not in sem_leitura]
+    return {"ok": True, "lista": lista, "sem_bicho": sem_bicho, "sem_leitura": sem_leitura, "vento_para": round(vp)}
 
 
 def _zona_de(c, tag, zx, zy):

@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-07zb",
+  "titulo": "Espreita nova: só zona com bicho e teleporte para o ponto oficial",
+  "itens": [
+   "Espreita só onde há bicho da missão na zona agora, em qualquer tipo de zona (comer, beber ou dormir), pela mesma leitura dos selos verdes do mapa.",
+   "A zona que tem o animal exato da missão aparece marcada com ★ e em primeiro.",
+   "Teleportar leva você num salto só para o ponto de viagem rápida descoberto mais perto da zona (agente, acampamento, torre ou barraca), na altura certa dele. Sem saltos de 300 m e sem cair do céu. De lá, vá agachado até o ponto de espera marcado no mapa.",
+   "Coelho e aves saíram da espreita: o jogo só cria esses bichos perto de você, então o app não vê se estão na zona.",
+   "Manejo do mapa: novo filtro \"✚ Feridos por você, ainda vivos\" mostra só os animais que você acertou e não morreram.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07za",
   "titulo": "Ajustes no celular e todas as abas em todos os visuais",
   "itens": [

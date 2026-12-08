@@ -3853,41 +3853,33 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return True, True
 
     def viajar_espreita(self, e):
-        """07/12: teleporte da espreita. Vai em etapas até ficar a ~500 m do ponto da espreita (o terreno carrega), mede
-        no jogo os pontos candidatos (espreita.candidatos_teleporte: chão e linhas de visada até a zona) e só então dá
-        o último salto para o melhor. Nunca usa a grade de alturas: sem z, quem mede o chão no destino é o mod."""
-        cands = espreita.candidatos_teleporte(self, e)
-        esp, zona = e["espera"], e["zona"]
-        # 07/12: as etapas vão para um ponto ~350 m ATRÁS do ponto da espreita (do lado oposto à zona) e nenhuma para a
-        # menos de 400 m da zona (antes iam em linha reta e podiam cair em cima do bando)
-        dx, dy = esp["x"] - zona["x"], esp["y"] - zona["y"]
-        n = math.hypot(dx, dy) or 1.0
-        sx, sy = esp["x"] + dx / n * 35000, esp["y"] + dy / n * 35000
-        if not cands:
-            return self.viajar(sx, sy, evitar=zona)
-        agora = time.time()
-        p = (self.estado or {}).get("pos") or {}
-        extra = {"cands": cands, "centro": (esp["x"], esp["y"]), "zona": dict(zona), "escolhido": False, "medindo": None,
-                 "evitar": dict(zona)}
-        self.pausa_pos_ate = agora + 45
-        perto = p.get("x") is not None and math.hypot(p["x"] - esp["x"], p["y"] - esp["y"]) <= 52000
-        print(time.strftime("%H:%M:%S"), "espreita: teleporte", "perto (mede e escolhe a chegada)" if perto else "longe (em etapas)",
-              f"{len(cands)} candidatos")
-        if perto:
-            self._ponte = dict(x=sx, y=sy, alvo=(p["x"], p["y"]), z_alvo=None, em=(p["x"], p["y"]),
-                               chegou=agora - 10, enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, **extra)
-            self.aviso_teleporte = "Medindo no jogo os pontos de chegada…"
-            return True, True
-        ok, etapas = self.viajar(sx, sy, evitar=zona)
-        if not ok:
+        """07/12 22h15 (usuário, regra 1 da espreita: "mandar pro teleporte oficial (agentes, cabanas, barracas, torres)
+        mais próximo"): um salto só, para o ponto de viagem rápida descoberto mais perto da zona, na altura guardada
+        desse ponto (sem etapas e sem medir de longe: era o que fazia cair do céu). Barraca: 10 m ao lado dela. De lá
+        você vai a pé, agachado, até o ponto de espera marcado no mapa."""
+        zona = e["zona"]
+        self._erro_viagem = None
+        vp = painel._vento_para(self)
+        of = espreita.ponto_oficial(self, zona, vp)
+        if not of:
+            self._erro_viagem = ("Nenhum ponto de viagem rápida descoberto perto desta zona (agente, acampamento, torre ou "
+                                 "barraca). Monte uma barraca perto ou vá a pé.")
             return False, False
-        if self._ponte:
-            self._ponte.update(extra)
-        else:                               # foi direto (altura conhecida perto): mede ao chegar
-            self._ponte = dict(x=sx, y=sy, alvo=(sx, sy), z_alvo=None, em=None, chegou=None,
-                               enviado=agora, ini=agora, tent=0, passo=self.PASSO_ETAPA, saltos=1, **extra)
-        self.aviso_teleporte = "Indo em etapas até perto da espreita (o terreno carrega no caminho)…"
-        return True, True
+        x, y, z = of["x"], of["y"], of["z"]
+        if of.get("barraca"):
+            x -= 1000                       # 10 m ao lado da barraca, nunca em cima (07/12)
+        self._ponte = None
+        agora = time.time()
+        if not self.enviar_comando([f"teleport {x:.0f} {y:.0f} {z:.0f}"]):
+            return False, False
+        print(time.strftime("%H:%M:%S"), "espreita: teleporte para o ponto oficial", of["nome"], f"a {of['metros']} m da zona")
+        self.pausa_pos_ate = agora + 45
+        self._chegada_espreita = {"x": x, "y": y, "zona": zona, "ate": agora + 600}
+        self.aviso_teleporte = (f"Indo para {of['nome']}, a {of['metros']} m da zona. De lá, vá agachado até o ponto de "
+                                "espera marcado no mapa."
+                                + (" Atenção: dali o vento leva o seu cheiro até a zona; dê a volta." if of.get("cheiro") else ""))
+        self._aviso_tele_ate = agora + 25
+        return True, False
 
     def _visada_crua(self, a, b):
         """Valor guardado da visada a→b: dict (medido), -1 (sem chão carregado) ou None (não medido)."""
@@ -4037,6 +4029,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         atrás do ponto de espera; se o vento virou e leva o cheiro para a zona, chega do lado de onde o vento vem."""
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        self._erro_viagem = None
         m, e = self._missao_tocaia(str(corpo.get("missao") or ""))
         if not m:
             # 06/12 20h37 (usuário: "a tocaia do urso não me teleportou pro ponto"; ele usou a viagem rápida do plano):
@@ -4062,7 +4055,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
             ok, etapas = self.viajar(pt["x"], pt["y"])
         if not ok:
-            return {"ok": False, "erro": "O jogo não está respondendo."}
+            return {"ok": False, "erro": getattr(self, "_erro_viagem", None) or "O jogo não está respondendo."}
         espera_h = None
         if e and not (m.get("indo") or {}).get("chega_min"):
             mm = re.fullmatch(r"(\d+)h(\d+)", str(e.get("chegada") or ""))

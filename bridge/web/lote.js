@@ -350,27 +350,30 @@ async function carregarOpcoesTocaia(silencioso) {
   const l = r.lista || [];
   espreitaLista = l;
   if (r.sem_missao) { el.innerHTML = sug + `<p class="item-sub">Nenhuma missão ativa (Earl ou contrato do jogo) pede uma espécie desta reserva. Aceite uma missão para ver espreitas.</p>`; return; }
-  const semBicho = (r.sem_bicho || []).length ? `<p class="item-sub">Sem bicho na zona agora: ${r.sem_bicho.map(esc).join(", ")}. A lista se atualiza a cada 15 s.</p>` : "";
+  const semBicho = ((r.sem_bicho || []).length ? `<p class="item-sub">Sem bicho na zona agora: ${r.sem_bicho.map(esc).join(", ")}. A lista se atualiza a cada 15 s.</p>` : "")
+    + ((r.sem_leitura || []).length ? `<p class="item-sub">Sem espreita para ${r.sem_leitura.map(esc).join(", ")}: o jogo só cria esses bichos perto de você, então o app não vê se estão na zona.</p>` : "");
   if (!l.length) { el.innerHTML = sug + (semBicho || `<p class="item-sub">Nenhuma espreita agora.</p>`); return; }
   const bando = (o, b, i) => {
     const local = b.estrutura ? `🏗 Em estrutura de caça` : `No chão`;
     const fim = b.estrutura ? `até a estrutura` : `até o ponto de tiro`;
-    const vr = b.viagem ? `<button class="btn-papel" onclick="usarEspreita(${i}, ${o._i}, 'viagem')" title="Viagem rápida e a pé até o ponto de chegada">Viagem rápida<small> ${esc(b.viagem.nome)} +${b.viagem.min_reais} min a pé</small></button>` : "";
-    const esperar = b.abre_h != null ? `<button class="btn-papel" onclick="passarAteSair(${b.abre_h})">Esperar até ${esc(horaTxt(b.abre_h))}</button>` : "";
+    // 07/12 22h15 (usuário): o teleporte vai para o ponto de viagem rápida oficial mais perto da zona
+    const vg = b.viagem;
+    const ida = vg ? `o teleporte deixa você em <b>${esc(vg.nome)}</b>, a ${vg.metros} m da zona (~${vg.min_reais} min a pé)${vg.cheiro ? ` · <span class="neg">dali o vento leva o seu cheiro até a zona: dê a volta</span>` : ""}`
+      : `<span class="neg">nenhum ponto de viagem rápida descoberto perto: monte uma barraca ou vá a pé</span>`;
     const hist = b.hist && b.hist.conferidas ? `<div class="of-meta">Suas espreitas aqui: ${b.hist.com_bicho} de ${b.hist.conferidas} com o bicho na chegada</div>` : "";
-    return `<div class="esp-bando"><div><b>Bando ${b.n}</b> · ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
-      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · o teleporte deixa você a ~300 m dele; vá agachado ${fim}</div>${hist}
+    return `<div class="esp-bando${b.exato ? " esp-exato-bando" : ""}"><div><b>Bando ${b.n}</b> · zona de ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
+      <div class="of-meta"><span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · ${ida}; de lá vá agachado ${fim}</div>${hist}
       <div class="toc-missao-acoes"><button class="btn-papel" onclick="verEspreita(${i}, ${o._i})">Ver</button>
-        <button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>${vr}${esperar}</div></div>`;
+        ${vg ? `<button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>` : ""}</div></div>`;
   };
   el.innerHTML = sug + l.map((o, k) => {
     o._i = k;
     const ms = (o.missoes || []).map(m => `${esc(m.titulo)}${m.de ? ` <small>(${esc(m.de)})</small>` : ""}`).join(" · ");
     const lic = o.licenca && typeof licencaTocaia === "function" ? licencaTocaia({ licenca: Object.assign({ tag: o.especie }, o.licenca), alvo: { especie_nome: o.nome } }) : "";
-    const exato = o.exato ? `<div class="of-meta esp-exato">🎯 Um dos bandos tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
+    const exato = o.exato ? `<div class="of-meta esp-exato">★ A zona marcada com ★ tem o animal exato que a missão precisa.${o.exato_peso ? " <small>(o peso, o censo não diz)</small>" : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>${o.por_horario ? "pelo horário" : "bicho na zona agora"}</small>
       <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
-      <div class="of-meta">${ms}</div>${lic}${exato}${o.predador ? `<div class="of-meta">Predador: só nas zonas de descanso, onde ele fica parado (nas de comer e beber ele não para).</div>` : ""}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
+      <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
   }).join("") + semBicho;
 }
@@ -383,10 +386,11 @@ function verEspreita(i, k) {
   emboscadaPrevia = true; emboscadaAssin = "";
   const ll = p => toLL(p);
   L.circleMarker(ll({ x: b.zx, y: b.zy }), { radius: 10, color: "#e0a030", weight: 3, fill: false }).bindTooltip(`${o.nome}: zona`).addTo(grupoEmboscada);
-  L.circleMarker(ll(b.chegada), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip("Chegada a pé (viagem rápida)").addTo(grupoEmboscada);
+  const ida = b.viagem || b.chegada;      // 07/12 22h15: o teleporte vai para o ponto de viagem rápida oficial
+  L.circleMarker(ll(ida), { radius: 7, color: "#4fa3ff", weight: 3, fillOpacity: .8 }).bindTooltip(b.viagem ? `Teleporte: ${b.viagem.nome}` : "Chegada a pé").addTo(grupoEmboscada);
   L.circleMarker(ll(b.final), { radius: 7, color: "#5bd16b", weight: 3, fillOpacity: .8 }).bindTooltip(b.estrutura ? b.estrutura.nome : "Ponto da espreita (no chão)").addTo(grupoEmboscada);
-  L.polyline([ll(b.chegada), ll(b.final)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
-  try { mapa.fitBounds(L.latLngBounds([ll(b.chegada), ll(b.final), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
+  L.polyline([ll(ida), ll(b.final)], { color: "#5bd16b", dashArray: "6 6", weight: 3 }).addTo(grupoEmboscada);
+  try { mapa.fitBounds(L.latLngBounds([ll(ida), ll(b.final), ll({ x: b.zx, y: b.zy })]).pad(0.6)); } catch { }
 }
 function usarEspreita(i, k, como) {
   const o = espreitaLista[k], b = o && o.bandos[i];
@@ -402,9 +406,9 @@ async function usarEspreitaZona(especie, zx, zy, como, distCh, viagem) {
   if (como === "viagem" && viagem) return viajarTocaia(viagem.x, viagem.y, viagem.z || 0, viagem.nome);
   const tp = (r.plano || {}).teleporte;
   if (tp && !tp.ok) return moAviso(tp.erro || "Não deu para teleportar.", "erro");
-  // 07/12: chega a ~300 m do ponto da espreita, escolhido no jogo (chão, estrutura, visão); o vento é com você
-  moAviso("Teleportando para ~300 m do ponto da espreita. O jogo mede o chão e a visão dos pontos de chegada antes do último salto"
-    + (tp && tp.etapas ? " (leva alguns segundos)" : "") + ". Ao chegar, o app diz se você está contra ou a favor do vento.", "ok");
+  // 07/12 22h15: um salto para o ponto de viagem rápida oficial mais perto da zona
+  moAviso((viagem ? `Teleportando para ${viagem.nome}, a ${viagem.metros} m da zona.` : "Teleportando para o ponto de viagem rápida mais perto da zona.")
+    + " De lá, vá agachado até o ponto de espera marcado no mapa. Ao chegar, o app diz se você está contra ou a favor do vento.", "ok");
   if (typeof marcarSeguindo === "function") marcarSeguindo(true);
   setTimeout(() => { if ($("emb-plano")) planejarEmboscada(especie, null, null, true, true); }, 1500);
 }
@@ -532,7 +536,7 @@ function cartaoEmboscada(p, tag) {
       ${quadro("Visão do ponto", `<span class="${vcl}">${esc((p.espera.visao || {}).texto || "–")}</span>`, p.espera.estrutura ? esc(p.espera.estrutura) : "")}
       ${quadro("Arma", armaTxt, naMao ? `na mão: ${esc(naMao.nome)}${naMao.nivel !== "boa" ? ` (<span class="en-${naMao.nivel}">${{ fraca: "fraca", ineficaz: "não mata" }[naMao.nivel]}</span>)` : ""}` : "")}
     </div>
-    ${p.em_uso ? `<div class="toc-vr"><div>${p.espreita ? `<b>Teleportar para o ponto de chegada</b><small>a ~${p.espreita.dist_chegada_zona || 300} m da zona, do lado em que o vento não leva o seu cheiro (nunca na água); de lá, avance agachado${p.espreita.avancar_m ? ` ${p.espreita.avancar_m} m` : ""} até ${p.espreita.estrutura ? "a estrutura" : "o ponto de tiro"}</small>`
+    ${p.em_uso ? `<div class="toc-vr"><div>${p.espreita ? `<b>Teleportar para o ponto de viagem rápida mais perto da zona</b><small>agente, acampamento, torre ou barraca; de lá, vá agachado até ${p.espreita.estrutura ? "a estrutura" : "o ponto de espera"} marcado no mapa</small>`
       : `<b>Teleportar para o ponto da espreita</b><small>chega ${p.espera.dist_zona ? "10 m atrás do ponto de espera" : "no ponto"}, do lado em que o vento não leva o seu cheiro (nunca na água)</small>`}</div>
       <button class="btn-papel verde" onclick="teleporteTocaiaPlano('${esc(p.missao || "")}')">Teleportar</button></div>` : ""}
     ${vr ? `<div class="toc-vr"><div><b>Viagem rápida até ${esc(vr.nome)}</b><small>NÃO é o ponto: de lá, ~${vr.min_reais} min a pé até o ponto${vr.poupa_min ? ` · poupa ~${vr.poupa_min} min` : ""}</small></div>

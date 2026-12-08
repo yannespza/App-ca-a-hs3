@@ -47,8 +47,12 @@ async function zonasDoApp() {
 // filtro de espécie da camada Manejo: uma espécie, todas, ou (07/12 17h46, pedido do usuário) só as das missões ativas
 const MJ_MISSOES = "__missoes";
 let manejoMissoes = [];
+// 07/12 22h15 (usuário): filtro dos animais que você feriu e que não morreram
+const MJ_FERIDOS = "__feridos";
+let feridosEsp = new Set(), feridosN = 0;
 function filtroManejo() {
   const v = mapa.hasLayer(grupoManejo) && $("mj-filtro") ? $("mj-filtro").value : "";
+  if (v === MJ_FERIDOS) return { chave: v + [...feridosEsp].join(","), ok: t => feridosEsp.has(t), unica: "", missoes: false, feridos: true };
   if (v === MJ_MISSOES) {
     const s = new Set(manejoMissoes);
     return { chave: v + [...s].join(","), ok: t => s.has(t), unica: s.size === 1 ? [...s][0] : "", missoes: true };
@@ -155,7 +159,8 @@ async function carregarManejoMapa() {
   manejoMissoes = manejoPontos.missoes || [];
   const nMis = manejoMissoes.length;
   const ops = `<option value="">Todas (escolha uma para ver a trilha)</option>`
-    + `<option value="${MJ_MISSOES}" ${atual === MJ_MISSOES ? "selected" : ""}>★ Só as das missões ativas${nMis ? ` (${nMis})` : " (nenhuma agora)"}</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
+    + `<option value="${MJ_MISSOES}" ${atual === MJ_MISSOES ? "selected" : ""}>★ Só as das missões ativas${nMis ? ` (${nMis})` : " (nenhuma agora)"}</option>`
+    + `<option value="${MJ_FERIDOS}" ${atual === MJ_FERIDOS ? "selected" : ""}>✚ Feridos por você, ainda vivos${feridosN ? ` (${feridosN})` : " (nenhum agora)"}</option>` + [...esp].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([t, n]) => `<option value="${esc(t)}" ${t === atual ? "selected" : ""}>${esc(n)}</option>`).join("");
   if (sel.innerHTML !== ops) sel.innerHTML = ops;
   const chave = zc.v + pt + sel.value;     // pt já traz a lista das espécies das missões
@@ -671,8 +676,12 @@ $("f-estr").onchange = (e) => e.target.checked ? grupoEstr.addTo(mapa) : mapa.re
 $("f-animais").onchange = (e) => e.target.checked ? grupoAnimais.addTo(mapa) : mapa.removeLayer(grupoAnimais);
 function atualizarAnimais(lista) {
   const vistos = new Set();
+  const fer = lista.filter(a => a.pos && !a.morto && a.alvejado?.estado === "ferido");
+  feridosEsp = new Set(fer.map(a => a.especie)); feridosN = fer.length;
+  const soFeridos = filtroManejo().feridos;
   for (const a of lista) {
     if (!a.pos) continue;
+    if (soFeridos && (a.morto || a.alvejado?.estado !== "ferido")) continue;
     vistos.add(String(a.id));
     const sexo = a.sexo === 0 ? " macho" : a.sexo === 1 ? " femea" : "";
     const cls = a.morto ? "mk-animal morto" : `mk-animal${sexo}${a.lendario ? " lendario" : ""}${(a.genetica || 0) >= 0.9 ? " dourado" : ""}${a.ao_vivo ? "" : " velho"}${a.alvejado?.estado === "ferido" ? " ferido" : ""}`;
