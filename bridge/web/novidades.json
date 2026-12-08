@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-08b",
+  "titulo": "Revisão geral: app mais leve e mais seguro com os seus dados",
+  "itens": [
+   "Os dados do jogador são gravados 4 vezes mais rápido e o arquivo ficou quase na metade do tamanho.",
+   "Com um contrato esperando pagamento e o jogo fechado, o app regravava tudo duas vezes por segundo. Não faz mais.",
+   "Se o arquivo de dados estragar (queda de energia, conflito do OneDrive), o app recupera a cópia do dia sozinho em vez de começar do zero.",
+   "Cada atualização deixava cerca de 70 MB esquecidos na pasta temporária do Windows. Agora o app limpa ao abrir.",
+   "Barracas com o mesmo nome (três \"Barraca 12\") ganharam números próprios.",
+   "Celular: 8 PINs errados seguidos travam aquele aparelho por 10 minutos. Páginas de outros sites não conseguem mandar ações para o app.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08a",
   "titulo": "Viagem em saltos desvia dos pontos que o jogo recusa",
   "itens": [

@@ -416,6 +416,26 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   8 s sem chegar = ponto recusado; a rota é refeita de onde você está, sem passar a menos de 100 m dele
   (rota_saltos(evitar=…)); até 6 recusas seguidas ou 12 na viagem.
 
+## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
+
+- **Vento não tem força no HS3.** EnvironmentManagerComponent só tem direção: WindAngle (atual), DesiredWindAngle
+  (para onde está virando), OldWindAngle, bIsWindTransitioning, WindTransitionProgression. `env.WindSpeed` (que o
+  main.lua tenta ler) não existe: `vento.forca` no state.json é sempre vazio e o app não usa. Sem temperatura.
+  InGameClockSpeed = 4 (1 h do jogo = 15 min reais), CurrentSolarTime = hora do jogo.
+- **Caçador:** LyraHealthSet.Health / MaxHealth (100/100): dá para ver dano de queda/desmaio. HS3CharacterAttributeSet:
+  Heartbeat, MovementSpeed, SprintSpeed. HS3AttributeSet_Scope: Zoom, ZeroingDistanceValue (zeragem atual, ex. 150).
+- **Carro:** FindAllOf("HS3WheeledVehiclePawn") → K2_GetActorLocation() dá a posição do carro na reserva (BP_Ford150_C).
+  HS3ChaosVehicleHealthComponent: CurrentVehicleHealth e MaxVehicleHealth vêm 0 (o carro não usa vida).
+- **Bicho carregado perto** (AnimalBehaviourComponent): além de bIsAlerted e BehaviourStateValue (já lidos),
+  bIsAnxietyIncreasing / bIsAnxietyDecreasing, bIsCurious, bInBurrow, bIsSwimming, bIsDead, DesiredMoveSpeedNorm,
+  FirstPathCorner (próxima curva do caminho).
+- **Rastro de sangue:** classe HS3AnimalBloodTrail existe (0 instâncias sem bicho ferido por perto): ler com um
+  ferido perto para ver se dá a trilha. Pistas de zona: HS3AnimalTracksActor (283 no Colorado, ex. BP_Clue_Nest_a_C) com posição.
+- **Pontuação do troféu:** 32 ScoringDefinitionAsset (AnimalTag, AnimalSexTag, MapId); as tabelas ficam em listas
+  (não lidas nesta sonda). Classes: AnimalScoringFunctionLibrary, *HeadgearScoringMethod, HuntScoreImplementation_NeededMultipleShots.
+- Chamariz/isca: HS3BaseDecoy, HS3DecoyComponent, HS3LureInstance (0 instâncias sem nada posto no mundo).
+- Não serve: HS3StatsEntry, LevelingPlayerStateComponent, HS3QuickHuntSaveChunk (0 instâncias); HS3VehicleSaveSlotChunk só tem o rádio.
+
 ## Não funcionou
 
 - Comandos de console de desenvolvedor (AddCurrency etc.).

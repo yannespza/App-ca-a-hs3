@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -131,6 +132,42 @@ try:
     except Exception as e:
         confere(False, f"POST /api/novidade_vista responde ({e})")
     confere(not k.lock.meu(), "cadeado solto depois dos pedidos")
+
+    # 08/12 (revisão): pedido de ação vindo de outro site (o navegador manda Origin) é recusado; do próprio app, não
+    def post_de(origem):
+        req = urllib.request.Request(base + "/api/novidade_vista", data=b'{"id":"teste"}', method="POST",
+                                     headers={"Content-Type": "text/plain", "Origin": origem})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+    confere(post_de("http://site-qualquer.example") == 403, "POST com Origin de outro site: 403")
+    confere(post_de(base) == 200, "POST com Origin do próprio app: 200")
+
+    # 08/12 (revisão): dados do jogador gravados compactos; arquivo estragado volta da cópia do dia, e o estragado fica guardado
+    pasta_d = os.path.join(tmp, "dados_teste")
+    os.makedirs(os.path.join(pasta_d, "backup"))
+    arq = os.path.join(pasta_d, "dados_hs3.json")
+    dados_antes, companion.DADOS_PATH = companion.DADOS_PATH, arq
+    censo_antes, companion.CENSO_PATH = companion.CENSO_PATH, os.path.join(pasta_d, "censo_hs3.json")
+    try:
+        companion.salvar_json(arq, {"abates": [{"id": 1}], "censo": {"x": 1}, "texto": "ação"})
+        cru = open(arq, encoding="utf-8").read()
+        confere("\n" not in cru and json.loads(cru) == {"abates": [{"id": 1}], "texto": "ação"}, "dados gravados compactos e sem o censo")
+        confere(companion.abrir_dados(arq)["abates"] == [{"id": 1}], "dados bons abrem normalmente")
+        with open(os.path.join(pasta_d, "backup", "dados_hs3_2026-12-01.json"), "w", encoding="utf-8") as f:
+            json.dump({"abates": [{"id": "velho"}]}, f)
+        with open(os.path.join(pasta_d, "backup", "dados_hs3_2026-12-07.json"), "w", encoding="utf-8") as f:
+            json.dump({"abates": [{"id": "copia"}]}, f)
+        with open(arq, "w", encoding="utf-8") as f:
+            f.write('{"abates": [{"id": 1}')                      # cortado no meio
+        d = companion.abrir_dados(arq)
+        confere(d.get("abates") == [{"id": "copia"}], f"dados estragados: volta a cópia do dia mais nova ({d})")
+        confere(any(".estragado_" in n for n in os.listdir(pasta_d)), "dados estragados: o arquivo ruim fica guardado ao lado")
+        confere(companion.abrir_dados(os.path.join(pasta_d, "nao_existe.json")) == {}, "sem arquivo (primeira vez): começa vazio")
+    finally:
+        companion.DADOS_PATH, companion.CENSO_PATH = dados_antes, censo_antes
 
     # pedidos ao mesmo tempo (PC + celular) com o ciclo do app rodando
     erros = []

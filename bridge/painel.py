@@ -1619,12 +1619,21 @@ def rastrear_animais(c):
     # 02/12: último lugar onde o jogo mostrou cada animal (para achar o veterano da missão urgente depois)
     try:
         nv = c.nivel()
-        uv = (c.dados or {}).setdefault("ultimo_visto", {}).setdefault(nv, {}) if nv else None
+        # 08/12 (revisão): a lista só crescia (6456 bichos guardados para ~700 vivos, 300 KB regravados a cada
+        # mudança) e guardava também o acampamento (L_Hub). Agora: só reserva, e o registro some depois de 7 dias do jogo.
+        tudo = (c.dados or {}).setdefault("ultimo_visto", {})
+        for k in [k for k in tudo if "Hub" in k]:
+            tudo.pop(k, None)
+        uv = tudo.setdefault(nv, {}) if nv and "Hub" not in nv else None
         if uv is not None:
             dia = (c.dados or {}).get("dia_jogo", 0)
             for a in vivos:
                 if isinstance(a.get("x"), (int, float)) and a.get("id") is not None:
                     uv[str(a["id"])] = [round(a["x"]), round(a["y"]), dia]
+            if getattr(c, "_uv_limpo", None) != (nv, dia):
+                c._uv_limpo = (nv, dia)
+                for k in [k for k, v in uv.items() if not (isinstance(v, list) and len(v) == 3 and 0 <= dia - v[2] <= ULTIMO_VISTO_DIAS)]:
+                    uv.pop(k, None)
     except Exception:
         pass
     # 06/12: os bichos longe (fora dos ~800 m), pela simulação lida na memória do jogo
@@ -1636,6 +1645,7 @@ def rastrear_animais(c):
         tr.pop(k, None)
 
 
+ULTIMO_VISTO_DIAS = 7    # dias do jogo que o "último lugar visto" de cada bicho fica guardado
 TRILHA_SIM_S = 300       # a simulação deixa um ponto a cada ~60 s: a velocidade sai de uma janela maior
 
 

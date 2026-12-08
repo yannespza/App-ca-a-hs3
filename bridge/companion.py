@@ -174,11 +174,54 @@ def salvar_json(path, dados):
             CENSO_SUJO[0] = False
         dados = {k: v for k, v in dados.items() if k != "censo"}
     tmp = path + ".tmp"
+    # 08/12 (revisão): os dados do jogador já passam de 2 MB e são gravados a cada mudança. json.dump com indent
+    # escreve pelo caminho lento do Python (67 ms) e quase dobra o arquivo; json.dumps compacto leva 15 ms e o
+    # arquivo cai de 2,0 para 1,1 MB (menos trabalho também para o OneDrive, onde a pasta costuma ficar).
+    # O config.json continua legível (é pequeno e às vezes aberto à mão).
+    texto = (json.dumps(dados, ensure_ascii=False, indent=1) if path == CONFIG_PATH
+             else json.dumps(dados, ensure_ascii=False, separators=(",", ":")))
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(dados, f, ensure_ascii=False, indent=1)
+        f.write(texto)
     if path == DADOS_PATH:
         copia_do_dia(path)
     os.replace(tmp, path)
+
+
+def abrir_dados(path):
+    """08/12 (revisão): lê os dados do jogador. Antes, arquivo estragado (queda de energia, conflito do OneDrive)
+    virava {} calado e a gravação seguinte apagava o histórico. Agora o estragado é guardado ao lado
+    (dados_hs3.estragado_<data>.json) e entra a cópia do dia mais nova que abrir (pasta backup)."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            return d
+        raise ValueError("o arquivo não é um objeto")
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        print(f"dados do jogador não abriram ({os.path.basename(path)}): {e!r}")
+    try:
+        if os.path.getsize(path) > 0:
+            shutil.copy2(path, path[:-5] + time.strftime(".estragado_%Y-%m-%d_%H%M.json"))
+    except OSError:
+        pass
+    pasta = os.path.join(os.path.dirname(path), "backup")
+    try:
+        copias = sorted((f for f in os.listdir(pasta) if f.startswith("dados_hs3_") and f.endswith(".json")), reverse=True)
+    except OSError:
+        copias = []
+    for nome in copias:
+        try:
+            with open(os.path.join(pasta, nome), "r", encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict):
+                print("dados do jogador: recuperados da cópia", nome)
+                return d
+        except Exception:
+            continue
+    print("dados do jogador: nenhuma cópia para recuperar; começando vazio")
+    return {}
 
 
 def copia_do_dia(path):
@@ -592,7 +635,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
 
     def _abrir_dados(self):
         """Lê a carreira em uso (DADOS_PATH/CENSO_PATH) e completa o que faltar."""
-        d = carregar_json(DADOS_PATH, {})
+        d = abrir_dados(DADOS_PATH)
         if "censo" in d:              # versão anterior guardava o censo aqui: passa para o arquivo próprio
             CENSO_SUJO[0] = True
         else:
@@ -4222,7 +4265,22 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     PRECO_BARRACA, MAX_BARRACAS = 300, 15          # 02/12: 10 -> 15 por reserva (pedido do usuário)
 
     def barracas(self):
-        return [b for b in (self.dados.get("barracas") or {}).get(self.reserva() or "", []) if not b.get("falhou")]
+        lista = [b for b in (self.dados.get("barracas") or {}).get(self.reserva() or "", []) if not b.get("falhou")]
+        # 08/12 (revisão): o nome era "Barraca <quantas há + 1>"; depois de desmontar uma, a seguinte repetia o número
+        # (o usuário tinha três "Barraca 12"). As repetidas (as mais novas) ganham o próximo número livre, uma vez.
+        vistos = set()
+        for b in sorted(lista, key=lambda b: b.get("ts") or 0):
+            if b.get("nome") in vistos:
+                b["nome"] = self._nome_barraca(lista)
+                self.salvar_pendente = True
+            vistos.add(b.get("nome"))
+        return lista
+
+    @staticmethod
+    def _nome_barraca(lista):
+        """Nome da próxima barraca: um número acima do maior que já existe na reserva."""
+        nums = [int(m.group(1)) for b in lista for m in [re.fullmatch(r"Barraca (\d+)", str(b.get("nome") or ""))] if m]
+        return f"Barraca {max(nums, default=0) + 1}"
 
     def acao_barraca(self, corpo):
         if not self.em_reserva():
@@ -4250,7 +4308,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 return {"ok": False, "erro": "O jogo não está respondendo."}
             # 07/12 23h35 (usuário: "toda barraca que eu teleporto me faz despencar do céu; guarde as posições exatas"):
             # a chegada é onde você está de pé ao montar (x, y e altura exatos); o teleporte "ir" vai direto para ela
-            lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": f"Barraca {len(lista) + 1}", "ts": time.time(), "pendente": ref,
+            lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": self._nome_barraca(lista), "ts": time.time(), "pendente": ref,
                           "chegada": {"x": float(p["x"]), "y": float(p["y"]), "z": float(p.get("z") or 0)}})
         elif acao == "carro":
             b = next((b for b in lista if b["id"] == corpo.get("id")), None)
@@ -5184,9 +5242,15 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if len(fim) > 60:
                 remover = {m["id"] for m in fim[:-60]}
                 self.dados["missoes"] = [m for m in self.dados["missoes"] if m["id"] not in remover]
-            if mudou or self.salvar_pendente or any(m["status"] == "concluida" for m in self.dados["missoes"]):
+            # 08/12 (revisão): com um contrato concluído esperando o pagamento (jogo fechado, menu, acampamento) o app
+            # regravava os dados inteiros (2 MB) duas vezes por segundo, sem nada ter mudado. Agora só grava quando
+            # o estado do pagamento desses contratos muda.
+            concl = tuple((m.get("id"), m.get("enviado"), m.get("tentativas"), json.dumps(m.get("pago"), sort_keys=True))
+                          for m in self.dados["missoes"] if m["status"] == "concluida")
+            if mudou or self.salvar_pendente or concl != getattr(self, "_concl_gravado", ()):
                 salvar_json(DADOS_PATH, self.dados)
                 self.salvar_pendente = False
+                self._concl_gravado = concl
         self._passo("manter_ofertas", self.manter_ofertas)
 
     def loop(self):
@@ -5528,6 +5592,14 @@ def _apagar(pasta, teste):
 def limpar_antigos(pasta_mod=None):
     """Apaga sobras de versões antigas: executáveis velhos e arquivos que o mod não usa mais."""
     _apagar(BASE_DIR, lambda n: n.endswith(".old") or n in ("HS3Companion_novo.exe", "ATUALIZAR.cmd"))
+    # 08/12 (revisão): cada atualização deixava ~70 MB (zip + exe + mod) na pasta temporária do Windows para sempre
+    try:
+        tmp = tempfile.gettempdir()
+        for nome in os.listdir(tmp):
+            if nome.startswith("hs3upd_"):
+                shutil.rmtree(os.path.join(tmp, nome), ignore_errors=True)
+    except OSError:
+        pass
     copia = os.path.join(BASE_DIR, "HS3Discovery")   # cópia do mod que sobra ao extrair o zip à mão
     if os.path.isfile(os.path.join(copia, "Scripts", "main.lua")) and os.path.normcase(os.path.abspath(copia)) != os.path.normcase(os.path.abspath(pasta_mod or "")):
         shutil.rmtree(copia, ignore_errors=True)
@@ -5580,6 +5652,9 @@ class Servidor(ThreadingHTTPServer):
         if isinstance(e, (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, TimeoutError)):
             return
         super().handle_error(request, client_address)
+
+
+PIN_ERROS = {}       # aparelho (IP) -> horas dos PINs errados recentes
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -5646,6 +5721,9 @@ class Handler(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
         tentado = (q.get("pin") or [""])[0]
         pin = str(APP.cfg.get("pin") or "")
+        travado = len([t for t in PIN_ERROS.get(self.client_address[0], []) if time.time() - t < 600]) >= 8
+        if travado and tentado:
+            return self.responder(429, "Muitas tentativas de PIN. Espere 10 minutos.".encode("utf-8"), "text/plain; charset=utf-8") or False
         if APP.cfg.get("celular") and tentado and pin and hmac.compare_digest(tentado, pin):
             self.send_response(302)
             self.send_header("Set-Cookie", f"hs3pin={pin}; Path=/; Max-Age=31536000; SameSite=Lax")
@@ -5654,6 +5732,10 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if tentado:
             time.sleep(1.5)      # freia quem tenta adivinhar
+            # 08/12 (revisão): a espera era por conexão; várias conexões juntas testavam os 10 mil PINs em minutos.
+            # Agora 8 erros do mesmo aparelho em 10 min travam esse aparelho por 10 min.
+            erros = [t for t in PIN_ERROS.get(self.client_address[0], []) if time.time() - t < 600] + [time.time()]
+            PIN_ERROS[self.client_address[0]] = erros[-20:]
         if self.path.startswith("/api/"):
             self.responder(403, {"erro": "PIN necessário"})
         elif not APP.cfg.get("celular"):
@@ -5967,6 +6049,11 @@ class Handler(BaseHTTPRequestHandler):
             self.responder(200, f.read(), TIPOS.get(ext, "application/octet-stream"), cache=ext in (".png", ".jpg", ".woff2"))
 
     def _post(self):
+        # 08/12 (revisão): uma página de outro site aberta no navegador do PC conseguia mandar ações para o app
+        # (o PC entra sem PIN). O navegador sempre diz de onde o pedido vem (Origin): só vale se for o próprio app.
+        origem = self.headers.get("Origin")
+        if origem and origem != "null" and urllib.parse.urlsplit(origem).netloc.lower() != (self.headers.get("Host") or "").lower():
+            return self.responder(403, {"ok": False, "erro": "Pedido de outro site recusado."})
         if not self.porteiro():
             return
         if self.path in ("/api/sair", "/api/instalacao", "/api/celular") and not self.local():
