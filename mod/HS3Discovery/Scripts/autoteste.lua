@@ -46,6 +46,25 @@ local GRUPOS = {
     relevo = { obj = { "/Script/Engine.Default__KismetSystemLibrary" }, objm = { LineTraceSingle = 1 } },
     -- barracas e marcas da tocaia no mapa do jogo
     mapa_itens = { inst = { NavigationContentComponent = { "NavigationActorDataMap" } } },
+    -- 08/12 (antes da atualização de 9/12): o que ficava de fora. "objs" = objeto fixo com os membros DELE
+    -- barraca 3D: cria um ator com a malha da tenda do jogo e a lona do app
+    barraca3d = { obj = { "/Script/Engine.StaticMeshActor", "/HS3Core/Structures/CanvasWallTent/SM_CanvasWallTent_a.SM_CanvasWallTent_a" },
+                  objs = { ["/Script/Engine.Default__GameplayStatics"] = { "BeginDeferredActorSpawnFromClass", "FinishSpawningActor" },
+                           ["/Script/Engine.Default__KismetRenderingLibrary"] = { "ImportFileAsTexture2D" } } },
+    -- leitura dos ícones e fotos do jogo (Ler dados do jogo, ícones nítidos, mapa)
+    imagens = { objs = { ["/Script/Engine.Default__KismetRenderingLibrary"] = { "ExportRenderTarget" },
+                         ["/Script/Engine.Default__KismetSystemLibrary"] = { "LoadAsset_Blocking", "GetSoftObjectReferenceFromPrimaryAssetId" } } },
+    -- feridos e abatidos no mapa (opcional: o registro de tiros só existe depois do primeiro tiro)
+    feridos = { opcional = true, objs = { ["/Script/HS3AnimalsRuntime.Default__CreatureUtilsFunctionLibrary"] = { "IsCreatureAlive" } },
+                inst = { CreatureShotSaveChunk = { "CreatureShotMap" } } },
+    -- agenda das espécies (comer, dormir, período)
+    horarios = { objs = { ["/Script/HS3AnimalsRuntime.Default__EcoSimDataFunctionLibrary"] =
+                 { "GetLivingAnimalSpeciesInCurrentWorld", "GetFeedingScheduleOfSpecies", "GetSleepingScheduleOfSpecies", "GetActivityPeriodGameplayTagOfSpecies" } } },
+    -- cards de som, zona e pegada (os blueprints só carregam com o jogo andando: ausência é aviso)
+    situacoes = { obj = { "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload",
+                          "/HS3Core/UI/Interaction/W_HS3InteractionPrompt.W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated" } },
+    -- sala de troféus (opcional: só existe depois da primeira taxidermia)
+    trofeus = { opcional = true, inst = { TaxidermyStandsSaveChunk = { "PerLevelStandsSavedData" } } },
 }
 
 function M.rodar(ctx)
@@ -69,6 +88,16 @@ function M.rodar(ctx)
                 else r.avisos = r.avisos or {}; r.avisos[#r.avisos + 1] = "ainda não carregado: " .. caminho end
             else
                 for m, _ in pairs(g.objm or {}) do
+                    if not existe(o, m) then falha(caminho .. ":" .. m) end
+                end
+            end
+        end
+        for caminho, membros in pairs(g.objs or {}) do
+            local o = nil
+            pcall(function() o = StaticFindObject(caminho) end)
+            if not ok(o) then falha("objeto " .. caminho)
+            else
+                for _, m in ipairs(membros) do
                     if not existe(o, m) then falha(caminho .. ":" .. m) end
                 end
             end

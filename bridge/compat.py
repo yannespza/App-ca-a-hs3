@@ -21,7 +21,12 @@ GRUPO_DO_COMANDO = {
     "export_map": "mapa", "nevoa": "mapa",
     "cao": "cao", "cao_ir": "cao", "cao_mira": "cao", "cao_teleporte": "cao",      # 02/12
     "relevo": "relevo", "visada": "relevo",
+    "exportar_dados": "imagens", "nitido": "imagens",                               # 08/12
 }
+
+# 08/12: leituras pesadas de imagens do jogo. Depois de uma atualização do jogo só rodam com o autoteste
+# da versão nova já feito (é o ponto que mais depende de como o jogo carrega as texturas).
+SO_COM_AUTOTESTE = {"exportar_dados", "nitido"}
 
 NOMES = {
     "leitura": "Leitura de dinheiro, reputação e hora", "binoculo": "Animal marcado no binóculo",
@@ -30,6 +35,9 @@ NOMES = {
     "licencas": "Licenças", "contratos": "Contratos do jogo", "hud": "Caixa de objetivos (HUD)",
     "card": "Ficha do app no jogo", "mapa": "Mapa, névoa e pontos", "veiculo": "Veículo",
     "cao": "Comandos do cão pelo app", "relevo": "Relevo e visão da espreita", "mapa_itens": "Barracas e espreita no mapa do jogo",
+    "barraca3d": "Barraca 3D no jogo", "imagens": "Leitura de ícones e fotos do jogo", "feridos": "Feridos e abatidos no mapa",
+    "horarios": "Agenda das espécies", "situacoes": "Cards de som, zona e pegada",
+    "trofeus": "Sala de troféus do jogo",
 }
 
 
@@ -110,6 +118,12 @@ def ruins(compat):
     if (compat or {}).get("autoteste_impressao") != (compat or {}).get("impressao"):
         return set()
     return {g for g, r in (at.get("grupos") or {}).items() if not r.get("ok")}
+
+
+def autoteste_pendente(compat):
+    """O jogo mudou e o autoteste da versão nova ainda não rodou (roda sozinho ao entrar numa reserva)."""
+    c = compat or {}
+    return bool(c.get("autoteste_impressao")) and c.get("autoteste_impressao") != c.get("impressao")
 
 
 def resumo(compat, mod_mudo):

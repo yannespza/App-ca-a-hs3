@@ -254,7 +254,8 @@ class CardsJogo:
             pass
         try:
             with open(self.caminho("barraca3d.txt"), "w", encoding="utf-8") as f:
-                f.write("1" if self.barraca_fisica() else "0")
+                # 08/12: barraca 3D desligada se o autoteste da versão nova do jogo reprovar o que ela usa
+                f.write("1" if self.barraca_fisica() and "barraca3d" not in compat.ruins(self.dados.get("compat")) else "0")
         except OSError:
             pass
 

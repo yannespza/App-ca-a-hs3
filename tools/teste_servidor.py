@@ -494,6 +494,15 @@ try:
     confere(h and h["feitos"] == 1 and h["total"] == 11, f"história: guarda do Colorado 1 de 11 ({h and (h['feitos'], h['total'])})")
     ci = _car.contrato_info("DA_Contract_Story_Ranger_COL_06_Wolves")
     confere(ci and ci["historia"] and ci["creditos"] == 600, "catálogo de contratos: Lobos é de história e paga 600")
+    # 08/12: depois de uma atualização do jogo, leitura de imagens só com o autoteste da versão nova feito
+    import compat as _cp
+    confere(not _cp.autoteste_pendente({"impressao": "a"}) and not _cp.autoteste_pendente({"impressao": "a", "autoteste_impressao": "a"})
+            and _cp.autoteste_pendente({"impressao": "b", "autoteste_impressao": "a"}),
+            "compatibilidade: autoteste pendente só quando o jogo mudou desde o último autoteste")
+    cc = {"impressao": "b", "autoteste_impressao": "b", "autoteste": {"grupos": {"imagens": {"ok": False}, "barraca3d": {"ok": False}, "pino": {"ok": True}}}}
+    confere(_cp.ruins(cc) == {"imagens", "barraca3d"} and _cp.GRUPO_DO_COMANDO["exportar_dados"] == "imagens"
+            and _cp.GRUPO_DO_COMANDO["nitido"] == "imagens" and all(g in _cp.NOMES for g in ("imagens", "barraca3d", "feridos", "horarios", "situacoes", "trofeus")),
+            "compatibilidade: grupos novos (imagens, barraca 3D...) barram os comandos certos e têm nome")
 finally:
     if servidor:
         servidor.shutdown()

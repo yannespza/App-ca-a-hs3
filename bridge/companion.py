@@ -1477,6 +1477,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         if not self.conectado():
             return False
         ruins = compat.ruins(self.dados.get("compat"))
+        if compat.autoteste_pendente(self.dados.get("compat")):      # 08/12: imagens só depois do autoteste da versão nova
+            espera = [l for l in linhas if (l.split() or [""])[0] in compat.SO_COM_AUTOTESTE]
+            if espera:
+                print("comando adiado (autoteste da versão nova ainda não rodou):", "; ".join(espera))
+                linhas = [l for l in linhas if l not in espera]
+                if not linhas:
+                    return False
         if ruins:
             barrados = [l for l in linhas if compat.GRUPO_DO_COMANDO.get((l.split() or [""])[0]) in ruins]
             if barrados:
@@ -6375,6 +6382,13 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/exportar_dados":
             if not APP.em_reserva():
                 return self.responder(200, {"ok": False, "erro": "Entre numa reserva no jogo primeiro."})
+            cp = APP.dados.get("compat")
+            if compat.autoteste_pendente(cp):
+                return self.responder(200, {"ok": False, "erro": "O jogo foi atualizado. O app ainda está conferindo a compatibilidade "
+                                                                  "(leva uns 2 minutos dentro da reserva). Tente de novo em seguida."})
+            if "imagens" in compat.ruins(cp):
+                return self.responder(200, {"ok": False, "erro": "Depois da atualização do jogo, a leitura de ícones e fotos ficou "
+                                                                  "desligada para não dar problema. Aguarde a próxima versão do app."})
             return self.responder(200, {"ok": APP.enviar_comando(["exportar_dados"])})
         if p == "/api/exportar_mapa":
             return self.responder(200, {"ok": APP.enviar_comando(["export_map"])})
