@@ -1383,16 +1383,17 @@ def t_viagem_em_etapas(c, mod, painel, **_):
     c.estado["pos"] = {"x": dest["x"], "y": dest["y"], "z": 0}
     c._etapa_viagem(t0 + 200)
     assert c._ponte is None, "não encerrou ao chegar"
-    # o mod não mediu (salto longo demais): tenta salto menor, no máximo 4 vezes, e desiste com aviso
+    # você não sai do lugar (o jogo recusa os saltos): tenta outro caminho, no máximo 6 vezes (08/12), e desiste com aviso
     enviados.clear()
     c.estado["pos"] = dict(P)
     c.pois = lambda: []
     c.viajar(dest["x"], dest["y"])
     c._etapa_viagem(t0)                                               # parte de onde você está
-    for k in range(6):
+    for k in range(9):
         c._etapa_viagem(t0 + 20 * (k + 1))
     assert c._ponte is None and c.aviso_teleporte and "viagem rápida" in c.aviso_teleporte, c.aviso_teleporte
-    assert len(enviados) <= 6, enviados
+    assert len(enviados) <= 8, enviados
+    assert len(set(enviados)) == len(enviados), f"insistiu no mesmo ponto recusado: {enviados}"
     c.enviar_comando, c.pois = ec, po
     c.aviso_teleporte, c._aviso_tele_ate = None, 0
 
@@ -2168,6 +2169,33 @@ def t_saltos_fora_da_agua(c, mod, painel, **_):
                 c.estado["pos"] = {"x": q[0], "y": q[1], "z": -30000.0}      # chegou
         assert len(enviados) <= 30, f"saltos demais: {len(enviados)}"
         assert not c._ponte and math.hypot(ant[0] - dest[0], ant[1] - dest[1]) < 100, f"não chegou: {len(enviados)} saltos, parou em {ant}"
+        # 08/12 00h10: ponto seco que o jogo recusa (você não sai do lugar): 8 s depois o app tenta outro caminho,
+        # a mais de 100 m do ponto recusado, e chega
+        cenario(c, mod, pos=ini)
+        enviados.clear()
+        c.viajar(dest[0], dest[1], so_saltos=True)
+        agora = _t.time()
+        recusado, depois, ant = None, [], (ini["x"], ini["y"])
+        for i in range(600):
+            if not c._ponte:
+                break
+            n = len(enviados)
+            c._etapa_viagem(agora + i * 2)
+            if len(enviados) > n:
+                _, x, y = enviados[-1].split()
+                q = (float(x), float(y))
+                if len(enviados) == 4 and recusado is None:
+                    recusado = q                      # o 4º salto não acontece
+                    continue
+                if recusado:
+                    depois.append(q)
+                    if math.hypot(q[0] - recusado[0], q[1] - recusado[1]) < 10000:
+                        continue                      # o jogo recusa tudo ali perto
+                ant = q
+                c.estado["pos"] = {"x": q[0], "y": q[1], "z": -30000.0}
+        assert recusado and depois, "o cenário não recusou nenhum salto"
+        assert all(math.hypot(q[0] - recusado[0], q[1] - recusado[1]) >= 10000 for q in depois), "insistiu perto do ponto recusado"
+        assert not c._ponte and math.hypot(ant[0] - dest[0], ant[1] - dest[1]) < 100, f"não chegou depois da recusa: parou em {ant}"
         # destino dentro da água: o app troca pelo seco mais perto
         lago = next(q for q in reta if not rotas.seco(NIVEL, *q))
         s = c.ponto_seco(*lago)

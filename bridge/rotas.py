@@ -122,16 +122,17 @@ def seco_mais_perto(nivel, x, y, raio_max=40000, folga=2):
     return None
 
 
-def rota_saltos(nivel, a, b, passo=30000, celula=6000, folga=3):
+def rota_saltos(nivel, a, b, passo=30000, celula=6000, folga=3, evitar=(), raio_evitar=10000):
     """Pontos de salto de a até b (mundo, cm), todos secos e cada salto com no máximo `passo`: o teleporte pode passar
     por cima da água, só não pode PARAR nela; lago mais largo que um salto é contornado. A* numa grade de `celula`.
+    `evitar`: pontos (x, y) que o jogo recusou nesta viagem; nenhum salto para a menos de `raio_evitar` deles.
     Devolve a lista de pontos depois de a, terminando em b ([b] se já está a um salto). None sem caminho ou sem
     máscara de água."""
     m = agua_fina(nivel)
     if m is None:
         return None
     a, b = (float(a[0]), float(a[1])), (float(b[0]), float(b[1]))
-    if math.hypot(b[0] - a[0], b[1] - a[1]) <= passo:
+    if math.hypot(b[0] - a[0], b[1] - a[1]) <= passo and not evitar:
         return [b]
     meio = m.mundo / 2
     k = int(passo // celula)
@@ -141,7 +142,8 @@ def rota_saltos(nivel, a, b, passo=30000, celula=6000, folga=3):
     def ok(c):
         if c not in cache:
             x, y = c[0] * celula, c[1] * celula
-            cache[c] = abs(x) < meio and abs(y) < meio and seco(nivel, x, y, folga)
+            cache[c] = (abs(x) < meio and abs(y) < meio and seco(nivel, x, y, folga)
+                        and not any(math.hypot(x - e[0], y - e[1]) < raio_evitar for e in evitar))
         return cache[c]
 
     def pos(no):

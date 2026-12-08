@@ -3869,7 +3869,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         puxado para o seco mais perto."""
         if pt.get("rota_para") != dest:
             try:
-                rota = rotas.rota_saltos(self.nivel(), em, dest, passo=self.PASSO_ETAPA)
+                rota = rotas.rota_saltos(self.nivel(), em, dest, passo=self.PASSO_ETAPA, evitar=pt.get("falhas") or ())
             except Exception:
                 rota = None
             pt["rota"], pt["rota_para"] = rota, dest
@@ -4070,23 +4070,44 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return
         # ainda não chegou à etapa pedida
         if pt["em"] is not None and dist(pt["em"]) > 15000:
+            # 08/12: logo depois de um salto (até 20 s) e já longe do ponto anterior: o jogo jogou você para outro
+            # lugar (salto que parou na água: ele devolve você para o último chão firme). Os dois pontos ficam
+            # recusados e a rota é refeita de onde você está. Fora disso, você saiu andando ou viajou: para aqui.
+            if pt["z_alvo"] is None and agora - pt["enviado"] <= 20 and len(pt.get("falhas") or ()) < 12:
+                pt.setdefault("falhas", []).extend(q for q in (pt["alvo"], pt["em"])
+                                                   if math.hypot(q[0] - dest[0], q[1] - dest[1]) > 100)
+                em = (p["x"], p["y"])
+                pt["rota_para"] = None
+                pt.update(em=em, alvo=em, chegou=agora - 10, enviado=agora)
+                print(time.strftime("%H:%M:%S"), "viagem em etapas: o jogo devolveu você; refazendo o caminho")
+                return
             return fim(motivo="você saiu de perto da etapa")   # saiu andando (ou viajou para outro lugar): para aqui
-        if agora - pt["enviado"] < 15:
+        # 08/12 00h10 (teste no jogo, indo à Barraca 1): há pontos secos que o jogo recusa (o mod mede o chão, pede a
+        # viagem e você não sai do lugar; em -318000, 48000 foram 5 pedidos seguidos). Antes o app insistia no mesmo
+        # ponto e desistia. Agora, 8 s sem chegar a um salto: guarda o ponto como recusado e refaz a rota a partir de
+        # onde você está, sem passar a menos de 100 m dele.
+        if agora - pt["enviado"] < (15 if pt["z_alvo"] is not None else 8):
             return
         pt["tent"] += 1
-        if pt["tent"] > 4:
-            return fim(motivo="4 tentativas", msg="Não deu para chegar ao ponto: o jogo não mediu o chão no caminho. Use a viagem rápida do plano.")
+        if pt["tent"] > (4 if pt["z_alvo"] is not None else 6) or len(pt.get("falhas") or ()) >= 12:
+            return fim(motivo="tentativas", msg="Não deu para chegar ao ponto: o jogo recusou os pontos do caminho. Use a viagem rápida do plano.")
         if pt["z_alvo"] is not None:        # primeira etapa (ponto do mapa): pede de novo
             ax, ay = pt["alvo"]
             self.enviar_comando([f"teleport {ax:.0f} {ay:.0f} {pt['z_alvo']:.0f}"])
-        else:                               # o mod não mediu o chão tão longe: salto menor
-            em = pt["em"] or (p["x"], p["y"])
-            pt["passo"] = max(10000, pt["passo"] / 2)
+        else:
+            em = (p["x"], p["y"])
+            if math.hypot(pt["alvo"][0] - dest[0], pt["alvo"][1] - dest[1]) > 100:     # o destino não dá para evitar
+                pt.setdefault("falhas", []).append(pt["alvo"])
+            pt["rota_para"] = None
             nx, ny = self._proximo_salto(pt, em, dest, pt["passo"])
+            if not pt.get("rota"):          # sem rota (reserva sem máscara de água): salto menor, em linha reta
+                pt["passo"] = max(10000, pt["passo"] / 2)
+                nx, ny = self._proximo_salto(pt, em, dest, pt["passo"])
             if pt.get("evitar") and not pt.get("escolhido"):      # o ponto escolhido já respeita a zona
                 nx, ny = espreita.ponto_seguro_viagem(pt["evitar"], em, (nx, ny))
                 nx, ny = self.ponto_seco(nx, ny)
-            pt["alvo"] = (nx, ny)
+            pt.update(em=em, alvo=(nx, ny))
+            print(time.strftime("%H:%M:%S"), f"viagem em etapas: o jogo recusou o salto; outro caminho ({len(pt.get('falhas') or ())} recusado(s))")
             self.enviar_comando([f"teleport {nx:.0f} {ny:.0f}"])
             pt["saltos"] = pt.get("saltos", 0) + 1
         pt["enviado"] = agora
@@ -4308,8 +4329,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 salvar_json(DADOS_PATH, self.dados)
                 return
             b = next(b for b in lista if b["id"] == v["fila"][0])
-            alvo = self.ponto_seco(b["x"] - 1000, b["y"])      # 10 m ao lado da barraca, fora da água
-            v.update(atual=b["id"], alvo=alvo, desde=agora, tent=v.get("tent", 0) + 1, parado=None)
+            # 10 m ao lado da barraca, fora da água; cada nova tentativa usa outro lado (o jogo recusa alguns pontos)
+            dx, dy = ((-1000, 0), (1000, 0), (0, -1000), (0, 1000))[v.get("tent", 0) % 4]
+            alvo = self.ponto_seco(b["x"] + dx, b["y"] + dy)
+            v.update(atual=b["id"], alvo=alvo, desde=agora, tent=v.get("tent", 0) + 1, parado=None, sem_viagem=None)
             self.viajar(alvo[0], alvo[1], so_saltos=True)
             self.aviso_teleporte = (f"Registrando as barracas: indo até {b.get('nome') or 'a barraca'} "
                                     f"({v['feitas'] + 1} de {v['total']}). Não se mexa.")
@@ -4320,7 +4343,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             v["atual"] = None
             return
         if p.get("x") is not None and not getattr(self, "_ponte", None) \
-                and math.hypot(p["x"] - v["alvo"][0], p["y"] - v["alvo"][1]) <= 4000 and (self.estado or {}).get("chao") is not False:
+                and math.hypot(p["x"] - v["alvo"][0], p["y"] - v["alvo"][1]) <= 7000 and (self.estado or {}).get("chao") is not False:
             # parado no chão há 3 s (sem cair): é a chegada
             chave = (round(p["x"] / 30), round(p["y"] / 30), round((p.get("z") or 0) / 30))
             if not v.get("parado") or v["parado"][0] != chave:
@@ -4335,13 +4358,19 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             v["fila"].pop(0)
             v.update(atual=None, tent=0)
             return
-        if agora - v["desde"] > 240:          # não chegou em 4 min: tenta de novo uma vez, depois pula
-            print(time.strftime("%H:%M:%S"), "barracas: não chegou em", b.get("nome"))
-            if v.get("tent", 0) >= 2:
+        # a viagem acabou sem chegar (ou passou de 6 min): tenta por outro lado da barraca, até 4 vezes; depois pula
+        if getattr(self, "_ponte", None):
+            v["sem_viagem"] = None
+        elif not v.get("sem_viagem"):
+            v["sem_viagem"] = agora
+        if (v.get("sem_viagem") and agora - v["sem_viagem"] > 20) or agora - v["desde"] > 360:
+            print(time.strftime("%H:%M:%S"), "barracas: não chegou em", b.get("nome"), "tentativa", v.get("tent", 0))
+            self._ponte = None
+            if v.get("tent", 0) >= 4:
                 v["fila"].pop(0)
-                v.update(atual=None, tent=0)
+                v.update(atual=None, tent=0, sem_viagem=None)
             else:
-                v["atual"] = None
+                v.update(atual=None, sem_viagem=None)
 
     def recarregar_municao(self):
         """Enche a reserva de munição das armas da mochila (no jogo a munição não custa nada)."""

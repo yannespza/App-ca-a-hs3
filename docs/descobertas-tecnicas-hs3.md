@@ -409,6 +409,12 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   agua2k). Correção: rotas.rota_saltos (A* em grade de 60 m, só pontos secos com folga de ~18 m, salto ≤ 300 m; o salto
   pode passar por cima da água, só não pode parar nela) e companion._proximo_salto. Destino na água: seco mais perto.
 - Vau/ponte marcados como passagem NÃO contam como seco para teleporte.
+- 08/12 00h05: há pontos SECOS que o jogo recusa: o mod mede o chão ("chão medido de perto"), chama
+  Server_SafeFastTravel e o caçador não sai do lugar. Em -318000, 48000 (Colorado) foram 2 pedidos, e a 18 m dali
+  (-317180, 46361) mais 4, todos sem efeito; a 118 m antes (-312708, 37416) funcionou. Máscaras de água, relevo e mata
+  não mostram nada de especial ali (causa não descoberta; palpite: rocha/malha por cima do terreno). Correção no app:
+  8 s sem chegar = ponto recusado; a rota é refeita de onde você está, sem passar a menos de 100 m dele
+  (rota_saltos(evitar=…)); até 6 recusas seguidas ou 12 na viagem.
 
 ## Não funcionou
 

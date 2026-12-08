@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-08a",
+  "titulo": "Viagem em saltos desvia dos pontos que o jogo recusa",
+  "itens": [
+   "Há pontos secos em que o jogo não aceita o teleporte (você não sai do lugar). Antes o app insistia no mesmo ponto e desistia; agora ele marca o ponto e segue por outro caminho.",
+   "Se o jogo devolver você para trás no meio da viagem, o app refaz o caminho de onde você está.",
+   "Visita às barracas: se não der para chegar por um lado da barraca, tenta pelos outros três antes de pular.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zi",
   "titulo": "Viagem em saltos não para mais dentro da água",
   "itens": [
