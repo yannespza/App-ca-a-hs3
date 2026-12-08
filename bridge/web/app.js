@@ -1163,6 +1163,34 @@ function mostrarAtualizacao(a, versao) {
   b.textContent = a.estado === "baixando" ? "Baixando…" : a.estado === "reiniciando" ? "Reiniciando…"
     : a.estado === "verificando" ? "Verificando…" : a.disponivel ? `Atualizar para v${a.nova}${a.teste ? " (teste)" : ""}` : "Procurar atualização";
 }
+// 08/12: aviso de versão nova assim que o app abre (uma vez por abertura; "Depois" deixa para a próxima)
+let avisoVersaoMostrado = false;
+function avisarVersaoNova(a) {
+  if (avisoVersaoMostrado || atualizando || !a || !a.disponivel || a.estado !== "parado") return;
+  if (document.querySelector(".mo-modal")) return;                 // espera fechar a janela que estiver aberta
+  if (!a.resumo_pronto) return;                                    // ainda lendo o que a versão traz
+  avisoVersaoMostrado = true;
+  const r = a.resumo, jogoAberto = !!(ultimoEstado && ultimoEstado.conectado);
+  const linha = (icone, titulo, texto, forte) => `<div class="av-linha${forte ? " forte" : ""}"><span>${icone}</span><div><b>${titulo}</b><small>${texto}</small></div></div>`;
+  const jogo = !r ? linha("🎮", "Jogo", "Se o jogo estiver aberto, feche e abra depois de atualizar, por garantia.", false)
+    : r.jogo ? linha("🎮", "Jogo: precisa fechar e abrir", jogoAberto ? "O jogo está aberto: atualize, feche o jogo e abra de novo para valer tudo." : "Vale na próxima vez que você abrir o jogo.", true)
+    : linha("🎮", "Jogo: não precisa fechar", "Pode atualizar com o jogo aberto.", false);
+  const cel = !r ? "" : r.celular ? linha("📱", "Celular: precisa reinstalar o app", "Depois de atualizar, abra ☰ → Abrir no celular e instale de novo pelo QR code de baixo.", true)
+    : linha("📱", "Celular: não precisa reinstalar", "O app do celular continua o mesmo; só recarrega a tela.", false);
+  const novid = r && r.novidades.length ? `<h4 class="av-tit">O que esta versão traz</h4>` + r.novidades.map(n =>
+    `<h4>${esc(n.titulo)}</h4><ul>${n.itens.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`).join("") : "";
+  moModal(`<header class="mo-jan-topo"><div><h3>Tem versão nova do app</h3><small>v${esc(a.atual)} → v${esc(a.nova)}${a.teste ? " (teste)" : ""}</small></div>
+      <button class="mo-x" onclick="moFecharModal()">✕</button></header>
+    <div class="mo-jan-corpo novidades"><div class="av-linhas">${jogo}
+      ${linha("💻", "App do PC: reinicia sozinho", "Leva alguns minutos para baixar e reabrir. Depois abre a janela O que mudou.", false)}${cel}</div>
+      ${novid}
+      <div style="text-align:right;margin-top:12px"><button class="btn-papel" onclick="moFecharModal()">Depois</button>
+        <button class="btn-papel verde" onclick="moFecharModal();atualizarJa()">Atualizar agora</button></div></div>`);
+}
+async function atualizarJa() {
+  atualizando = true; versaoAntes = ultimoEstado && ultimoEstado.versao;
+  await post("/api/atualizar");
+}
 async function clicarAtualizar() {
   const a = ultimaAtualizacao;
   if (a && a.disponivel) {
@@ -1232,6 +1260,7 @@ async function atualizar() {
   pesadoV = d.pesado_v || null;
   ultimoEstado = d;
   mostrarAtualizacao(d.atualizacao, d.versao);
+  if (novidadesChecadas) avisarVersaoNova(d.atualizacao);          // depois do "O que mudou", se houver
   const st = d.estado || {};
   $("led").className = "led " + (d.em_reserva ? "on" : d.conectado ? "meio" : "");
   nomeJogador = d.jogador || nomeJogador;

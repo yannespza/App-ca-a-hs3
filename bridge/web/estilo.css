@@ -1146,3 +1146,11 @@ body.apk .so-apk { display: inline-flex !important; }
 
 /* 07/12 22h28: espreita em duas listas (missões e gerais) */
 .esp-secao { margin: 14px 0 6px; font: 700 13px var(--cond, "Oswald", sans-serif); letter-spacing: 1.2px; text-transform: uppercase; color: var(--ferrugem, #a3441c); border-bottom: 2px solid currentColor; padding-bottom: 3px; }
+
+/* aviso de versão nova ao abrir o app (08/12) */
+.av-linhas { display: grid; gap: 8px; margin-bottom: 6px; }
+.av-linha { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.06); border-left: 4px solid #55703a; }
+.av-linha.forte { border-left-color: #c04f15; background: rgba(192,79,21,.12); }
+.av-linha > span { font-size: 20px; line-height: 1.2; }
+.av-linha b { display: block; } .av-linha small { display: block; opacity: .85; line-height: 1.35; }
+.novidades .av-tit { margin-top: 14px; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; opacity: .75; }

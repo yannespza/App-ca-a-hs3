@@ -1,5 +1,42 @@
 [
  {
+  "id": "2026-12-08l",
+  "titulo": "Aviso de versão nova ao abrir o app",
+  "jogo": false,
+  "celular": false,
+  "itens": [
+   "Quando existe uma versão nova, o app avisa assim que você abre, no PC e no celular.",
+   "O aviso diz o que a versão traz e três coisas: se precisa fechar e abrir o jogo, que o app reinicia sozinho e se precisa reinstalar o app do celular.",
+   "Você escolhe Atualizar agora ou Depois. Escolhendo Depois, o aviso volta na próxima vez que abrir o app; a atualização continua no menu ☰.",
+   "Depois de atualizar, esta janela O que mudou mostra tudo o que entrou desde a versão que você tinha, sem pular nenhuma.",
+   "Não precisa fechar o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
+  "id": "2026-12-08k",
+  "titulo": "Botão para ler os dados do jogo de novo depois de uma atualização",
+  "jogo": false,
+  "celular": false,
+  "itens": [
+   "Em Ajustes, na parte Compatibilidade com o jogo, aparece o botão Ler os dados de novo sempre que o jogo tiver sido atualizado.",
+   "Ele traz para o app o que a atualização trouxe: raças novas de cão, armas, munições, roupas, itens, fotos e preços. Antes isso só era lido na primeira vez, pelo botão do Diário.",
+   "Use dentro de uma reserva. Leva de 10 a 15 minutos, aos poucos, sem travar o jogo.",
+   "O botão só funciona depois de o app conferir a compatibilidade da versão nova do jogo (uns 2 minutos na reserva)."
+  ]
+ },
+ {
+  "id": "2026-12-08j",
+  "titulo": "App mais preparado para a atualização do jogo de 9/12",
+  "jogo": false,
+  "celular": false,
+  "itens": [
+   "A conferência de compatibilidade que roda depois de cada atualização do jogo agora cobre também: barraca 3D, leitura de ícones e fotos do jogo, feridos e abatidos no mapa, agenda das espécies, cards de som, zona e pegada e a sala de troféus.",
+   "Se a barraca 3D não passar na conferência, ela fica desligada sozinha até a próxima versão do app (as barracas continuam no mapa e na viagem rápida).",
+   "Depois de uma atualização do jogo, a leitura dos dados do jogo só funciona com a conferência já feita. É a parte que mais depende de como o jogo carrega as imagens.",
+   "Se a leitura de imagens não passar, o botão avisa e fica desligado, em vez de arriscar fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-08i",
   "titulo": "Teleporte conferido pelo terreno medido; barracas numeradas de 1 a 15",
   "itens": [

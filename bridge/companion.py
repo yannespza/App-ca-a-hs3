@@ -414,6 +414,37 @@ def _curl_windows(url, destino=None, headers=None, so_cabecalho=False):
     return r.stdout
 
 
+def _pede(itens, campo, valor):
+    """Entradas antigas não têm os campos jogo/celular: vale a frase final ("Precisa fechar e abrir o jogo...")."""
+    if isinstance(valor, bool):
+        return valor
+    for t in itens:
+        for frase in re.split(r"(?<=[.!?])\s+", str(t).lower()):
+            if "não precisa" in frase:
+                continue
+            if campo == "jogo" and ("fechar e abrir o jogo" in frase or "reabrir o jogo" in frase):
+                return True
+            if campo == "celular" and "reinstalar" in frase and "celular" in frase:
+                return True
+    return False
+
+
+def resumo_versao(nova, local):
+    """O que a versão nova traz em relação a esta: entradas que vêm antes da primeira já conhecida aqui."""
+    conhecidas = {n.get("id") for n in local if isinstance(n, dict)}
+    novas = []
+    for n in nova if isinstance(nova, list) else []:
+        if not isinstance(n, dict) or n.get("id") in conhecidas:
+            break
+        novas.append(n)
+    if not novas or len(novas) == len(nova):          # nada em comum: não dá para saber o que é novo
+        novas = novas[:1]
+    novas = novas[:15]
+    return {"novidades": [{"titulo": str(n.get("titulo", ""))[:120], "itens": [str(i)[:400] for i in (n.get("itens") or [])[:9]]} for n in novas],
+            "jogo": any(_pede(n.get("itens") or [], "jogo", n.get("jogo")) for n in novas),
+            "celular": any(_pede(n.get("itens") or [], "celular", n.get("celular")) for n in novas)}
+
+
 class Atualizador:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -492,6 +523,25 @@ class Atualizador:
                     self.erro = f"Sem conexão com o GitHub: {motivo}"
                     print("atualização:", repr(e1), repr(e2), repr(e3))
         self.estado = "parado" if not self.erro else "erro"
+        self._ler_resumo()
+
+    # 08/12 10h21 (usuário: "um aviso sobre atualização nova assim que abre o app, avisando se precisa fechar o jogo,
+    # reiniciar o app e celular"): cada versão publicada leva o novidades.json dela; o que vem antes da primeira
+    # entrada que este app já conhece é o que a versão nova traz.
+    def _ler_resumo(self):
+        u = self.ultima
+        if not u or not self.disponivel() or u.get("resumo_de") == u["versao"]:
+            return
+        u["resumo_de"], u["resumo"] = u["versao"], None
+        try:
+            ped = urllib.request.Request(f"https://github.com/{REPO}/releases/download/v{u['versao']}/novidades.json",
+                                         headers={"User-Agent": "HS3Companion"})
+            with urllib.request.urlopen(ped, timeout=30, context=CTX_SSL) as r:
+                nova = json.load(r)
+            u["resumo"] = resumo_versao(nova, carregar_json(os.path.join(WEB_DIR, "novidades.json"), []))
+        except Exception as e:
+            print("resumo da versão nova:", repr(e))
+        u["resumo_pronto"] = True
 
     def disponivel(self):
         return bool(self.ultima) and VERSAO != "dev" and _versao_tupla(self.ultima["versao"]) > _versao_tupla(VERSAO)
@@ -499,7 +549,9 @@ class Atualizador:
     def info(self):
         return {"atual": VERSAO, "nova": self.ultima and self.ultima["versao"], "disponivel": self.disponivel(),
                 "estado": self.estado, "erro": self.erro, "teste": bool(self.ultima and self.ultima.get("teste")),
-                "canal_teste": bool(self.cfg.get("versoes_teste"))}
+                "canal_teste": bool(self.cfg.get("versoes_teste")),
+                "resumo": self.ultima.get("resumo") if self.ultima and self.disponivel() else None,
+                "resumo_pronto": bool(self.ultima and self.ultima.get("resumo_pronto"))}
 
     def atualizar(self):
         if not self.ultima:

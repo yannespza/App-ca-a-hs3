@@ -503,6 +503,22 @@ try:
     confere(_cp.ruins(cc) == {"imagens", "barraca3d"} and _cp.GRUPO_DO_COMANDO["exportar_dados"] == "imagens"
             and _cp.GRUPO_DO_COMANDO["nitido"] == "imagens" and all(g in _cp.NOMES for g in ("imagens", "barraca3d", "feridos", "horarios", "situacoes", "trofeus")),
             "compatibilidade: grupos novos (imagens, barraca 3D...) barram os comandos certos e têm nome")
+    # 08/12: aviso de versão nova (o que ela traz, se pede reabrir o jogo e reinstalar no celular)
+    loc = [{"id": "b", "titulo": "B", "itens": ["x"]}, {"id": "a", "titulo": "A", "itens": ["y"]}]
+    nv = [{"id": "d", "titulo": "D", "jogo": False, "celular": False, "itens": ["z"]},
+          {"id": "auto-1", "titulo": "C", "itens": ["Precisa fechar e abrir o jogo uma vez (o mod mudou). Não precisa reinstalar o app do celular."]}] + loc
+    rv = companion.resumo_versao(nv, loc)
+    confere([n["titulo"] for n in rv["novidades"]] == ["D", "C"] and rv["jogo"] is True and rv["celular"] is False,
+            "aviso de versão nova: junta o que entrou desde a versão atual; reabrir o jogo sim, celular não")
+    rv2 = companion.resumo_versao([{"id": "e", "titulo": "E", "itens": ["Não precisa reinstalar o app do celular nem fechar o jogo."]}] + loc, loc)
+    confere(rv2["jogo"] is False and rv2["celular"] is False and len(rv2["novidades"]) == 1, "aviso de versão nova: nada a fazer quando a frase diz que não precisa")
+    sys.path.insert(0, os.path.join(RAIZ, "tools"))
+    import novidades_auto as _na
+    confere(_na.precisa(["mod/HS3Discovery/Scripts/autoteste.lua", "bridge/x.py"]) == (False, False)
+            and _na.precisa(["mod/HS3Discovery/Scripts/main.lua"]) == (True, False) and _na.precisa(["android/app/x"]) == (False, True),
+            "popup automático: só main.lua e os scripts fixos pedem reabrir o jogo")
+    jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
+    confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
 finally:
     if servidor:
         servidor.shutdown()

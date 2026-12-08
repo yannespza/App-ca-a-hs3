@@ -5,7 +5,7 @@ título = 1ª linha; itens = linhas que começam com "- ". E acrescenta, olhando
 precisa reinstalar o app do celular (android/) e se precisa fechar e abrir o jogo (mod/).
 Só mexe na cópia que vai dentro do programa (não grava no repositório).
 
-uso: python tools/novidades_auto.py <versão> <arquivo com a mensagem do commit> <arquivo com a lista de arquivos mudados>
+uso: python tools/novidades_auto.py <versão> <mensagem do commit> <lista de arquivos mudados> [novidades.json da versão anterior]
 """
 import json
 import os
@@ -15,9 +15,19 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOV = os.path.join(RAIZ, "bridge", "web", "novidades.json")
 
 
-def linha_final(mudados):
+# scripts do mod que só valem ao reabrir o jogo; os outros são recarregados a cada uso
+MOD_FIXO = ("main.lua", "barraca3d.lua", "carreira.lua", "card.lua", "barracas.lua")
+
+
+def precisa(mudados):
+    """(jogo, celular): precisa fechar e abrir o jogo? precisa reinstalar o app do celular?"""
     cel = any(m.startswith("android/") for m in mudados)
-    jogo = any(m.startswith("mod/") or m.startswith("ue4ss_kit/") for m in mudados)
+    jogo = any(m.startswith("ue4ss_kit/") or (m.startswith("mod/") and m.endswith(MOD_FIXO)) for m in mudados)
+    return jogo, cel
+
+
+def linha_final(mudados):
+    jogo, cel = precisa(mudados)
     a = "Precisa reinstalar o app do celular." if cel else "Não precisa reinstalar o app do celular"
     if jogo:
         return ("Precisa fechar e abrir o jogo uma vez (o mod mudou). " + a).rstrip(".") + "."
@@ -29,7 +39,27 @@ def montar(versao, mensagem, mudados):
     titulo = next((l.strip() for l in linhas if l.strip()), "Atualização")[:90]
     itens = [l.strip()[2:].strip() for l in linhas[1:] if l.strip().startswith("- ")]
     itens = [i for i in itens if i][:8] or ["Melhorias e correções."]
-    return {"id": "auto-" + versao, "titulo": titulo, "itens": itens + [linha_final(mudados)]}
+    jogo, cel = precisa(mudados)
+    return {"id": "auto-" + versao, "titulo": titulo, "jogo": jogo, "celular": cel, "itens": itens + [linha_final(mudados)]}
+
+
+def juntar(lista, anterior):
+    """08/12: as entradas automáticas não ficam no repositório. Para o popup e o aviso de versão nova mostrarem TUDO
+    o que entrou desde a versão do usuário, as automáticas da versão anterior (as que vinham antes da primeira entrada
+    que o repositório conhece) entram de novo, logo depois das entradas novas desta versão."""
+    ids = {n.get("id") for n in lista}
+    ids_ant = {n.get("id") for n in anterior}
+    guardadas = []
+    for n in anterior:
+        if n.get("id") in ids:
+            break
+        if str(n.get("id", "")).startswith("auto-"):
+            guardadas.append(n)
+    novas = [n for n in lista if n.get("id") not in ids_ant]
+    velhas = [n for n in lista if n.get("id") in ids_ant]
+    if not velhas:              # sem ponto em comum (lista anterior ilegível ou muito antiga): não mexe
+        return lista
+    return novas + guardadas[:30] + velhas
 
 
 def main():
@@ -38,18 +68,26 @@ def main():
         mensagem = f.read()
     with open(sys.argv[3], encoding="utf-8") as f:
         mudados = [l.strip() for l in f if l.strip()]
-    if "bridge/web/novidades.json" in mudados:
-        print("novidades.json já veio com entrada nova nesta versão")
-        return
-    if not any(m.startswith(("bridge/", "mod/", "android/", "ue4ss_kit/")) for m in mudados):
-        print("nada do app mudou; sem popup")
-        return
     with open(NOV, encoding="utf-8") as f:
         lista = json.load(f)
-    lista.insert(0, montar(versao, mensagem, mudados))
+    if "bridge/web/novidades.json" in mudados:
+        print("novidades.json já veio com entrada nova nesta versão")
+        jogo, cel = precisa(mudados)
+        lista[0].setdefault("jogo", jogo)
+        lista[0].setdefault("celular", cel)
+    elif not any(m.startswith(("bridge/", "mod/", "android/", "ue4ss_kit/")) for m in mudados):
+        print("nada do app mudou; sem popup")
+    else:
+        lista.insert(0, montar(versao, mensagem, mudados))
+        print("popup automático:", lista[0]["titulo"])
+    if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):          # novidades.json da versão anterior publicada
+        try:
+            with open(sys.argv[4], encoding="utf-8") as f:
+                lista = juntar(lista, json.load(f))
+        except (OSError, ValueError) as e:
+            print("lista anterior ilegível:", e)
     with open(NOV, "w", encoding="utf-8") as f:
         json.dump(lista, f, ensure_ascii=False, indent=1)
-    print("popup automático:", lista[0]["titulo"])
 
 
 if __name__ == "__main__":

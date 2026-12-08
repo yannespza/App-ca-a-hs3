@@ -121,6 +121,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
           ANTES: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git log -1 --format=%B > msg_commit.txt
           if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
@@ -128,7 +129,11 @@ jobs:
           else
             git diff --name-only HEAD~1 HEAD > mudados.txt || true
           fi
-          python tools/novidades_auto.py "0.1.${{ github.run_number }}" msg_commit.txt mudados.txt
+          # 08/12: a lista da versão anterior publicada (as entradas automáticas não ficam no repositório)
+          ULT=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName' || true)
+          if [ -n "$ULT" ]; then gh release download "$ULT" --repo "${{ github.repository }}" --pattern novidades.json --output novidades_anterior.json || true; fi
+          python tools/novidades_auto.py "0.1.${{ github.run_number }}" msg_commit.txt mudados.txt novidades_anterior.json
+          cp bridge/web/novidades.json novidades.json
 
       - name: Gerar executável
         working-directory: bridge
@@ -181,3 +186,4 @@ jobs:
           files: |
             HS3Companion.zip
             HS3Companion.apk
+            novidades.json
