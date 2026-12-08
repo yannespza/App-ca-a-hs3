@@ -487,6 +487,36 @@ class Atualizador:
         url = f"https://github.com/{REPO}/releases/download/{tag}/HS3Companion.zip"
         return {"versao": tag.lstrip("v"), "asset_api": url, "asset_url": url, "notas": "", "via_curl": True}
 
+    @staticmethod
+    def versoes_do_feed(txt):
+        """Tags vX.Y.Z da página pública de versões (releases.atom), da mais nova para a mais velha."""
+        tags = set(re.findall(r"/releases/tag/(v\d+(?:\.\d+)+)", txt or ""))
+        return sorted(tags, key=lambda t: _versao_tupla(t.lstrip("v")), reverse=True)
+
+    def _mais_nova_pelo_feed(self):
+        """08/12 20h32 (usuário: "pode fazer então"): com a API do GitHub sem consultas (60 por hora por endereço de
+        internet, gastas por outros na rede da operadora), o canal de teste lê a página pública de versões
+        (github.com/<repo>/releases.atom), que não tem esse limite e traz também as de teste. Baixa pelo endereço
+        direto do pacote, como o plano B do canal normal."""
+        url = f"https://github.com/{REPO}/releases.atom"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "HS3Companion"}),
+                                        timeout=30, context=CTX_SSL) as r:
+                txt = r.read().decode("utf-8", "ignore")
+        except Exception:
+            txt = _curl_windows(url, headers={"User-Agent": "HS3Companion"}).decode("utf-8", "ignore")
+        tags = self.versoes_do_feed(txt)
+        if not tags:
+            raise RuntimeError("página de versões sem versões")
+        tag = tags[0]
+        try:
+            liberada = (self._ultima_pelo_site() or {}).get("versao")
+        except Exception:
+            liberada = None
+        zip_ = f"https://github.com/{REPO}/releases/download/{tag}/HS3Companion.zip"
+        return {"versao": tag.lstrip("v"), "asset_api": zip_, "asset_url": zip_, "notas": "",
+                "teste": bool(liberada) and _versao_tupla(tag.lstrip("v")) > _versao_tupla(liberada), "via_feed": True}
+
     def _mais_nova_com_teste(self):
         """Com "versões de teste" ligado: a versão mais nova, pré-lançamento ou não."""
         with self._req(f"https://api.github.com/repos/{REPO}/releases?per_page=20") as r:
@@ -506,6 +536,13 @@ class Atualizador:
                     rel = self._mais_nova_com_teste()
                 except Exception as e0:
                     print("versões de teste:", repr(e0))
+                    try:
+                        self.ultima = self._mais_nova_pelo_feed()
+                        self.estado = "parado"
+                        self._ler_resumo()
+                        return
+                    except Exception as e0b:
+                        print("versões de teste pela página:", repr(e0b))
             if rel is None:
                 with self._req(f"https://api.github.com/repos/{REPO}/releases/latest") as r:
                     rel = json.load(r)

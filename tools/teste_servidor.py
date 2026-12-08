@@ -530,6 +530,32 @@ try:
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
 
+    # 08/12 20h32: canal de teste sem consultas da API do GitHub -> página pública de versões (releases.atom)
+    feed_ = ('<feed><entry><id>tag:github.com,2008:Repository/1/v0.1.99</id><link rel="alternate" type="text/html" '
+             'href="https://github.com/yannespza/App-ca-a-hs3/releases/tag/v0.1.99"/><title>v0.1.99</title></entry>'
+             '<entry><link rel="alternate" href="https://github.com/yannespza/App-ca-a-hs3/releases/tag/v0.1.381"/></entry>'
+             '<entry><link href="https://github.com/yannespza/App-ca-a-hs3/releases/tag/v0.1.344"/></entry></feed>')
+    confere(companion.Atualizador.versoes_do_feed(feed_) == ["v0.1.381", "v0.1.344", "v0.1.99"], "versão nova: lê as tags da página de versões")
+    at_ = companion.Atualizador({"versoes_teste": True})
+    def _sem_api():
+        raise RuntimeError("HTTP Error 403: rate limit exceeded")
+    at_._mais_nova_com_teste = _sem_api
+    at_._ultima_pelo_site = lambda: {"versao": "0.1.344"}
+    _uo = companion.urllib.request.urlopen
+    class _R:
+        def __init__(self, t): self.t = t
+        def read(self): return self.t.encode()
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    companion.urllib.request.urlopen = lambda req, **kw: _R(feed_) if "releases.atom" in getattr(req, "full_url", str(req)) else _uo(req, **kw)
+    at_._ler_resumo = lambda: None
+    try:
+        at_.verificar()
+    finally:
+        companion.urllib.request.urlopen = _uo
+    confere(at_.ultima and at_.ultima["versao"] == "0.1.381" and at_.ultima["teste"] and at_.ultima["asset_url"].endswith("/v0.1.381/HS3Companion.zip")
+            and at_.erro is None, f"versão nova: sem a API, o canal de teste acha a de teste pela página ({at_.ultima})")
+
     # 08/12 20h14: missão urgente do veterano fecha pela taxidermia vista no save (alvo num estande)
     import populacao as _pp
     mv_ = {"id": "tx1", "titulo": "URGENTE: teste", "status": "ativa", "tipo": "combo", "criada": time.time() - 600,
