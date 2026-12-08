@@ -183,7 +183,11 @@ def _ler_bloco(b):
                 # dois saves sem serem abatidos, quase todos tinham menos vida restante que os dias que passaram)
                 "vida_max": round(struct.unpack_from("<f", x, 13)[0]),
                 "pai": pai if pai >= 0 else None, "mae": mae if mae >= 0 else None,
-                "bando": struct.unpack_from("<i", x, 29)[0]})
+                "bando": struct.unpack_from("<i", x, 29)[0],
+                # 08/12 07h40: inteiro do byte 47 = número da ZONA em que o jogo pôs o bicho naquele save (-1: nenhuma).
+                # É uma numeração do jogo (blocos por espécie, ~7 por bando), sem as coordenadas: o app aprende qual
+                # zona é cada número (censo_app.aprender_zonas_save). Ver descobertas técnicas.
+                "zona_idx": (lambda v: v if v >= 0 else None)(struct.unpack_from("<i", x, 47)[0])})
         elif t == 0x42 and len(x) >= 12:
             idx, sp = struct.unpack_from("<II", x, 4)
             bandos[idx] = especies[sp] if sp < len(especies) else "?"

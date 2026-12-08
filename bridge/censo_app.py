@@ -43,6 +43,10 @@ class CensoManejo:
                     self._mb_cache = None
                     self.registrar_censo(r)
                     self.avisar_velhice()
+                    try:
+                        self.aprender_zonas_save()
+                    except Exception as e_:
+                        print("zonas do save:", repr(e_))
                 partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
                 print(f"censo: {partes} ({time.time() - t:.1f} s)")
             except Exception as e:
@@ -76,6 +80,45 @@ class CensoManejo:
                         titulo="Troféus no fim da vida", sub=f"{n} na reserva", icone="trilha", falar=False, tipo="velhice")
         except Exception as e:
             print("aviso de velhice:", repr(e))
+
+    def aprender_zonas_save(self):
+        """08/12 07h40 (estudo do save com o jogo fechado): cada bicho do save traz o NÚMERO da zona em que o jogo o pôs
+        (populacao: "zona_idx"), mas o save não traz onde fica cada número. A cada save lido com o jogo aberto, o app
+        junta os dois: bicho com número de zona + a posição dele agora (leitura da reserva) dentro de uma zona da
+        espécie (até 120 m) = um voto "número N é a zona H". Só leitura; nada é usado ainda para decidir espreita:
+        primeiro juntar votos e conferir. Guarda em dados["zonas_save"][reserva] = {"votos": {N: {hash: n}},
+        "fora": {N: n}, "leituras": n}. Devolve quantos votos entraram."""
+        import painel
+        nv = self.nivel()
+        pop = (getattr(self, "populacao", None) or {}).get(nv) if nv else None
+        if not isinstance(pop, dict) or not pop.get("animais") or not self.em_reserva():
+            return 0
+        vivos = {str(a.get("id")): a for a in painel._vivos_tocaia(self) if isinstance(a.get("x"), (int, float))}
+        if not vivos:
+            return 0
+        zonas = [z for z in self.zonas_ro() if z.get("hash") is not None and z.get("tipo") != "Roaming"]
+        por_esp = {}
+        tab = self.dados.setdefault("zonas_save", {}).setdefault(nv, {})
+        votos, fora = tab.setdefault("votos", {}), tab.setdefault("fora", {})
+        n = 0
+        for id_, a in pop["animais"].items():
+            zi, v = a.get("zona_idx"), vivos.get(str(id_))
+            if zi is None or v is None:
+                continue
+            esp = a.get("especie")
+            if esp not in por_esp:
+                por_esp[esp] = [z for z in zonas if painel._mesma(z.get("especie"), esp)]
+            perto = min(por_esp[esp], key=lambda z: painel._dist(v, z), default=None)
+            if perto is not None and painel._dist(v, perto) < 120:
+                vz = votos.setdefault(str(zi), {})
+                vz[str(perto["hash"])] = vz.get(str(perto["hash"]), 0) + 1
+                n += 1
+            else:
+                fora[str(zi)] = fora.get(str(zi), 0) + 1
+        tab["leituras"] = tab.get("leituras", 0) + 1
+        self.salvar_pendente = True
+        print(f"zonas do save ({nv}): {n} votos nesta leitura; {len(votos)} números de zona com voto")
+        return n
 
     def registrar_censo(self, r):
         """Compara o save novo com o anterior: mortes (abate ou natural), animais novos e a foto do dia."""

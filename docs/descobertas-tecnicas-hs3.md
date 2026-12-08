@@ -556,6 +556,26 @@ Quando o bicho some de verdade (comparando 11 cópias do save, 03/12 a 08/12):
   ponto do ano): em 08/12 00h48 havia 9 novos com 188 a 319 dias além do limite; sumiram na virada.
 - O "agora" do cabeçalho do EcoSim anda em horas inteiras (é a hora do último passo da simulação, não o relógio).
 
+## O resto do registro do bicho no save: número da zona e região (08/12 07h40, por fora do jogo, 11 cópias)
+
+Registro 0x43 (55 bytes), além do que já se lia:
+- **Inteiro no byte 47 = número da zona em que o jogo pôs o bicho** (−1 = nenhuma; logo depois de carregar o jogo quase
+  todos estão em −1 e ganham número em minutos). Numeração do próprio jogo: blocos por espécie e, dentro do bloco,
+  ~7 números seguidos por região (1448, 1456, 1463… para as regiões 1, 2, 3…): são as 7 zonas de cada bando. Nenhum
+  número é usado por duas espécies; bichos do mesmo bando repetem o número (14 no 1448). Em 2 h do jogo, 189 de 708
+  trocaram de número (4429 → 4430: a zona seguinte do mesmo bando). É o "para onde o jogo mandou o bicho", com até
+  5 min de atraso (o save).
+- O save NÃO traz onde fica cada número (as coordenadas das zonas não estão nele; só os hashes das descobertas). O app
+  aprende: a cada save lido com o jogo aberto, bicho com número + posição dele dentro de uma zona da espécie = 1 voto
+  (`censo_app.aprender_zonas_save`, `dados["zonas_save"]`). Ainda não é usado para decidir nada: primeiro conferir.
+- **Inteiro no byte 29 ("bando" no app) = região**, de 0 a 31, a mesma numeração para todas as espécies: o bando é
+  (espécie, região). Os inteiros dos bytes 33 e 51 (−1 ou 0 a ~109) batem com os índices dos registros 0x42 (109).
+- Floats dos bytes 39 e 43: NÃO mudam em 2 h do jogo em nenhum bicho: são características fixas do bicho, não fome
+  nem sede. **Fome, sede e sono não estão no save** (só na memória do jogo aberto).
+- Registros 0x45 (110, 44 bytes): por (região, espécie): 2–3 floats fixos por dias, um multiplicador (1,0; às vezes
+  1,1) e duas datas do jogo que só mudam de vez em quando. Parecem parâmetros/pressão de caça da população, não o
+  estado de hora em hora. Sem uso por enquanto.
+
 ## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
 
 - **Vento não tem força no HS3.** EnvironmentManagerComponent só tem direção: WindAngle (atual), DesiredWindAngle

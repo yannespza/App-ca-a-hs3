@@ -2449,6 +2449,43 @@ def t_barraca_mapa_do_jogo(c, mod, painel, **_):
         c._relevo_pend = None
 
 
+@regra("Zonas do save (08/12 07h40): o app aprende qual zona é cada número de zona do save (bicho na zona agora = 1 voto); só leitura")
+def t_zonas_do_save(c, mod, painel, **_):
+    import struct
+    import populacao
+    # o registro do bicho no save: o inteiro do byte 47 é o número da zona (-1 = nenhuma)
+    def reg(id_, zona):
+        x = bytearray(55)
+        struct.pack_into("<I", x, 0, id_); struct.pack_into("<I", x, 4, 0); x[8] = 0
+        struct.pack_into("<I", x, 9, 700); struct.pack_into("<f", x, 13, 3000.0); struct.pack_into("<f", x, 17, 0.5)
+        struct.pack_into("<ii", x, 21, -1, -1); struct.pack_into("<i", x, 29, 3); struct.pack_into("<i", x, 47, zona)
+        return bytes([0x43, 4, 59, 0]) + bytes(x)
+    bl = b"\x41\x02\x28\x00" + b"Hunter".ljust(36, b"\0") + reg(11, 1516) + reg(12, -1)
+    an, _b = populacao._ler_bloco(bl)
+    assert [a["zona_idx"] for a in an] == [1516, None] and an[0]["bando"] == 3, an
+    # um bicho parado na zona de comer (com o número 1516 no save) e outro andando fora das zonas (número 77)
+    na_zona = _rumo(Z_COMER, P, 40)
+    fora = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
+    cenario(c, mod, animais=[_bicho(11, na_zona, None, comp="Eating"), _bicho(13, fora, None, comp="Walking")])
+    painel.rastrear_animais(c)
+    pop_antes, zs_antes = getattr(c, "populacao", None), c.dados.get("zonas_save")
+    c.dados.pop("zonas_save", None)
+    try:
+        c.populacao = {NIVEL: {"animais": {11: {"id": 11, "especie": ESP, "zona_idx": 1516}, 12: {"id": 12, "especie": ESP, "zona_idx": 9},
+                                           13: {"id": 13, "especie": ESP, "zona_idx": 77}, 14: {"id": 14, "especie": ESP, "zona_idx": None}}}}
+        h = next(z["hash"] for z in c.zonas_ro() if dist(z, Z_COMER) < 5)
+        assert c.aprender_zonas_save() == 1
+        assert c.aprender_zonas_save() == 1
+        tab = c.dados["zonas_save"][NIVEL]
+        assert tab["votos"] == {"1516": {str(h): 2}} and tab["fora"] == {"77": 2} and tab["leituras"] == 2, tab
+    finally:
+        c.populacao = pop_antes
+        if zs_antes is None:
+            c.dados.pop("zonas_save", None)
+        else:
+            c.dados["zonas_save"] = zs_antes
+
+
 @regra("Teleporte pelo terreno (08/12 07h15): toda altura passa pelo relevo medido (nunca abaixo do chão dali); barracas numeradas de 1 a 15")
 def t_teleporte_pelo_terreno(c, mod, painel, **_):
     import rotas
