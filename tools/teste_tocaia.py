@@ -2446,6 +2446,55 @@ def t_barraca_mapa_do_jogo(c, mod, painel, **_):
         c.pausa_pos_ate = 0
         lista[:] = antes
         c._barracas_jogo = None
+        c._relevo_pend = None
+
+
+@regra("Teleporte pelo terreno (08/12 07h15): toda altura passa pelo relevo medido (nunca abaixo do chão dali); barracas numeradas de 1 a 15")
+def t_teleporte_pelo_terreno(c, mod, painel, **_):
+    import rotas
+    cenario(c, mod)
+    nv = c.nivel()
+    rel_antes = c.__dict__.get("_relevo")
+    # terreno medido: rampa de 0 a 400 cm no quadrado (0..1000, 0..1000); fora dele, nada medido
+    c._relevo = {nv: rotas.Relevo({"passo": 1000, "z": {"0,0": 0, "1,0": 400, "0,1": 0, "1,1": 400}}, 1000)}
+    res = c.reserva()
+    lista = c.dados.setdefault("barracas", {}).setdefault(res, [])
+    antes = list(lista)
+    try:
+        assert c.chao_medido(500, 500) == (200.0, 400) and c.chao_medido(1500, 500) is None
+        piso = 200 + c.ALTURA_CACADOR + 60                       # chão + caçador de pé + 15% do desnível do quadrado
+        assert c.altura_segura(500, 500, None) == piso
+        assert c.altura_segura(500, 500, -800) == piso, "altura guardada abaixo do terreno tem de subir para o terreno"
+        assert c.altura_segura(500, 500, piso + 900) == piso + 900, "em cima de pedra/estrutura vale a altura guardada (só sobe)"
+        assert c.altura_segura(1500, 500, -800) == -800 and c.altura_segura(1500, 500, None) is None, "sem relevo medido: como veio"
+        # todo "teleport x y z" que o app manda passa por isso; sem altura (o mod mede de perto) e outros comandos, não
+        assert c._teleporte_pelo_terreno("teleport 500 500 -800") == f"teleport 500 500 {piso:.0f}"
+        assert c._teleporte_pelo_terreno(f"teleport 500 500 {piso + 900:.0f}") == f"teleport 500 500 {piso + 900:.0f}"
+        assert c._teleporte_pelo_terreno("teleport 500 500") == "teleport 500 500"
+        assert c._teleporte_pelo_terreno("cobrar 300 abc") == "cobrar 300 abc"
+        escrever(mod, "cmd.txt", "")
+        open(os.path.join(mod, "cmd.txt"), "w").close()
+        assert c.enviar_comando(["teleport 500 500 -800"])
+        assert open(os.path.join(mod, "cmd.txt"), encoding="utf-8").read().strip().endswith(f"teleport 500 500 {piso:.0f}")
+        # a viagem pelo mapa do jogo também (6º campo de barracas_jogo.txt)
+        lista[:] = [{"id": "b1", "x": 1500.0, "y": 500.0, "z": -900.0, "nome": "Barraca 1", "ts": 1,
+                     "chegada": {"x": 500.0, "y": 500.0, "z": -800.0}}]
+        c._barracas_jogo = None
+        c.escrever_barracas_jogo()
+        ln = open(os.path.join(mod, "barracas_jogo.txt"), encoding="utf-8").read().splitlines()[1]
+        assert ln.endswith(f"\t500.0,500.0,{piso:.1f}"), ln
+        # nomes: o menor número livre; as que passaram de 15 ganham os números vagos (da mais antiga para a mais nova)
+        lista[:] = [{"id": f"n{n}", "x": n * 100000.0, "y": 0.0, "z": 1.0, "nome": f"Barraca {n}", "ts": n} for n in (1, 4, 16, 17, 21)]
+        assert [b["nome"] for b in c.barracas()] == ["Barraca 1", "Barraca 4", "Barraca 2", "Barraca 3", "Barraca 5"], [b["nome"] for b in lista]
+        assert c._nome_barraca(lista) == "Barraca 6" and c._nome_barraca([]) == "Barraca 1"
+    finally:
+        lista[:] = antes
+        c._barracas_jogo = None
+        if rel_antes is None:
+            c.__dict__.pop("_relevo", None)
+        else:
+            c._relevo = rel_antes
+        open(os.path.join(mod, "cmd.txt"), "w").close()
 
 
 @regra("Barracas (07/12 23h35): chegada exata guardada ao montar e na visita; o 'ir' vai direto para ela, sem queda")

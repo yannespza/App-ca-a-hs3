@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-08i",
+  "titulo": "Teleporte conferido pelo terreno medido; barracas numeradas de 1 a 15",
+  "itens": [
+   "Todo teleporte do app agora confere a altura no terreno que o app já mediu no jogo (grade de 10 m). Se a altura guardada estiver abaixo do chão daquele ponto, vale o chão. Assim você não nasce mais dentro da terra.",
+   "Vale para o botão \"Ir\" das barracas, a viagem pelo mapa do jogo, a espreita e os pontos do mapa. Os dois teleportes que desmaiaram hoje cedo estavam 10 m e 5 m abaixo do chão; com a regra nova teriam saído certos.",
+   "Ao montar uma barraca o app mede o terreno em volta, para conferir as próximas viagens até ela.",
+   "Onde o terreno ainda não foi medido, continua valendo a altura guardada, como antes.",
+   "Barracas numeradas de 1 a 15, pelo menor número livre. As suas 16, 17, 18, 19, 20 e 21 viram 2, 3, 5, 6, 7 e 8.",
+   "A viagem pelo mapa do jogo até as barracas só fica corrigida depois de fechar e abrir o jogo uma vez. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08h",
   "titulo": "Espreita da missão segue o bicho ao vivo; barracas em morro e teleporte sem queda",
   "itens": [

@@ -967,6 +967,57 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
             cache[nv] = rotas.Relevo(carregar_json(os.path.join(BASE_DIR, f"relevo_{nv}.json"), {}) or {}, self.RELEVO_PASSO)
         return cache[nv]
 
+    # 08/12 07h15 (usuário: "calcule os teleportes pelo terreno e não pela barraca, porque ela pode bugar de novo; veja
+    # antes o ponto para onde vou, para medir o terreno antes de chegar"). De longe o jogo não deixa medir (o terreno
+    # ainda não carregou e o traço sai metros errado), mas o app já tem o terreno medido de perto: o relevo (grade de
+    # 10 m que o mod mede por onde você anda e planeja; 733 mil pontos no Colorado). Conferido em 08/12: contra a
+    # chegada de 11 barracas (diferença de −38 a +5 cm) e contra ~1.000 bichos marcados (desvio de 11 a 15 cm em chão
+    # plano). Todo teleporte com altura passa por aqui: nunca abaixo do terreno medido naquele ponto.
+    ALTURA_CACADOR = 88           # cm do chão até o ponto que o jogo dá como posição do caçador de pé
+
+    def chao_medido(self, x, y):
+        """(altura do chão em cm, desnível do quadrado de 10 m) pelo relevo medido, ou None se algum dos 4 pontos em
+        volta ainda não foi medido."""
+        rel = self.relevo_obj()
+        if rel is None or not rel.z:
+            return None
+        p = rel.passo
+        i0, j0 = math.floor(x / p), math.floor(y / p)
+        v = [rel.z.get((i0 + a, j0 + b)) for a in (0, 1) for b in (0, 1)]       # (0,0) (0,1) (1,0) (1,1)
+        if any(t is None for t in v):
+            return None
+        tx, ty = x / p - i0, y / p - j0
+        z = v[0] * (1 - tx) * (1 - ty) + v[2] * tx * (1 - ty) + v[1] * (1 - tx) * ty + v[3] * tx * ty
+        return z, max(v) - min(v)
+
+    def altura_segura(self, x, y, z=None, origem="teleporte"):
+        """Altura para teleportar em (x, y): a guardada (z), mas nunca abaixo do terreno medido ali + a altura do caçador
+        (+ folga de 15% do desnível do quadrado, até 1 m). Só sobe, nunca desce: em cima de pedra ou estrutura a
+        altura guardada fica acima do terreno e vale ela. Sem relevo medido no ponto: devolve z como veio."""
+        cm = self.chao_medido(x, y)
+        if not cm:
+            return z
+        piso = cm[0] + self.ALTURA_CACADOR + min(100.0, 0.15 * cm[1])
+        if z is None or z < piso:
+            if z is not None and z < piso - 100:
+                print(time.strftime("%H:%M:%S"), f"{origem}: altura guardada {z:.0f} está {piso - z:.0f} cm abaixo do terreno medido "
+                      f"em {x:.0f}, {y:.0f}; usei o terreno ({piso:.0f})")
+            return piso
+        return z
+
+    def _teleporte_pelo_terreno(self, linha):
+        """Comando "teleport x y z" do app: a altura passa pelo terreno medido (altura_segura)."""
+        m = re.fullmatch(r"teleport (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)", linha)
+        if not m:
+            return linha
+        try:
+            x, y, z = (float(t) for t in m.groups())
+            z2 = self.altura_segura(x, y, z)
+        except Exception as e:
+            print("altura pelo terreno:", repr(e))
+            return linha
+        return linha if z2 is None or z2 <= z else f"teleport {x:.0f} {y:.0f} {z2:.0f}"
+
     def _mod_ocupado(self):
         """Pedido de relevo/visada esperando resposta do mod (um de cada vez). Depois de 2 sem resposta (mod antigo,
         jogo não reiniciado depois de atualizar) para de pedir por 10 min."""
@@ -1433,6 +1484,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                 linhas = [l for l in linhas if l not in barrados]
                 if not linhas:
                     return False
+        linhas = [self._teleporte_pelo_terreno(l) for l in linhas]
         with open(self.caminho("cmd.txt"), "a", encoding="utf-8") as f:
             for l in linhas:
                 f.write(l + "\n")
@@ -4368,6 +4420,13 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         lista = [b for b in (self.dados.get("barracas") or {}).get(self.reserva() or "", []) if not b.get("falhou")]
         # 08/12 (revisão): o nome era "Barraca <quantas há + 1>"; depois de desmontar uma, a seguinte repetia o número
         # (o usuário tinha três "Barraca 12"). As repetidas (as mais novas) ganham o próximo número livre, uma vez.
+        # 08/12 07h15 (usuário: "o número das barracas vai de 1 a 15; não sei por que está contando a mais"): o nome
+        # é o menor número livre. As que tinham passado do limite (16 a 21) ganham, uma vez, os números vagos.
+        for b in sorted(lista, key=lambda b: b.get("ts") or 0):
+            m_ = re.fullmatch(r"Barraca (\d+)", str(b.get("nome") or ""))
+            if m_ and int(m_.group(1)) > self.MAX_BARRACAS:
+                b["nome"] = self._nome_barraca([o for o in lista if o is not b])
+                self.salvar_pendente = True
         vistos = set()
         for b in sorted(lista, key=lambda b: b.get("ts") or 0):
             if b.get("nome") in vistos:
@@ -4378,9 +4437,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     @staticmethod
     def _nome_barraca(lista):
-        """Nome da próxima barraca: um número acima do maior que já existe na reserva."""
-        nums = [int(m.group(1)) for b in lista for m in [re.fullmatch(r"Barraca (\d+)", str(b.get("nome") or ""))] if m]
-        return f"Barraca {max(nums, default=0) + 1}"
+        """Nome da próxima barraca: o menor número livre (com o limite de 15 por reserva, vai de 1 a 15)."""
+        nums = {int(m.group(1)) for b in lista for m in [re.fullmatch(r"Barraca (\d+)", str(b.get("nome") or ""))] if m}
+        n = 1
+        while n in nums:
+            n += 1
+        return f"Barraca {n}"
 
     def acao_barraca(self, corpo):
         if not self.em_reserva():
@@ -4418,6 +4480,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             # a chegada é onde você está de pé ao montar (x, y e altura exatos); o teleporte "ir" vai direto para ela
             lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": self._nome_barraca(lista), "ts": time.time(), "pendente": ref,
                           "chegada": {"x": float(p["x"]), "y": float(p["y"]), "z": float(p.get("z") or 0)}})
+            try:        # 08/12 07h15: o terreno em volta (60 m) fica medido já, com você lá: é ele que confere as viagens
+                self.pedir_relevo(float(p["x"]) - 3000, float(p["y"]) - 3000, float(p["x"]) + 3000, float(p["y"]) + 3000)
+            except Exception as e_:
+                print("relevo da barraca:", repr(e_))
             if self.barraca_fisica() and agora_ < getattr(self, "pausa_pos_ate", 0) + 45:       # teleporte do app há menos de 90 s
                 self.avisar("Barraca montada. Como você acabou de se teleportar, ela aparece no jogo em até 1 minuto e meio "
                             "(o jogo ainda está carregando a região).", titulo="Barraca", icone="trilha", card=False)

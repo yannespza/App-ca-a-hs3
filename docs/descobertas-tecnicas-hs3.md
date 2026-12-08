@@ -412,6 +412,27 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   $300 e 2 barracas. O app agora não cobra outra barraca a menos de 40 m de uma montada há menos de 2 min e avisa
   em texto que ela aparece em até 1 min e meio.
 
+## Altura do teleporte pelo terreno medido (08/12 07h15)
+
+Usuário: "calcule os teleportes pelo terreno e não pela barraca, porque ela pode bugar de novo; veja antes o ponto para
+onde vou, para medir o terreno antes de chegar."
+- De longe não dá para medir na hora (o terreno não carregou; o traço sai metros errado). Mas o app já tem o terreno
+  medido de perto: `relevo_<reserva>.json` (grade de 10 m que o mod mede por onde o caçador anda e planeja; 733 mil
+  pontos no Colorado, ~64% da reserva).
+- O relevo é bom: contra a chegada de 11 barracas (caçador de pé) a diferença foi de −38 a +5 cm; contra ~1.000
+  bichos marcados (veado, bisão, lobo, uapiti), desvio de 11 a 15 cm em chão plano. O caçador de pé fica ~88 cm acima
+  do chão (`ALTURA_CACADOR`).
+- O relevo é a altura do TERRENO: pedra grande e estrutura ficam acima dele (5% dos carneiros marcados estavam
+  dezenas de metros acima). Por isso a regra só SOBE a altura, nunca desce.
+- `Companion.chao_medido(x, y)` (interpola os 4 pontos em volta; None se algum não foi medido) e
+  `altura_segura(x, y, z)`: z guardado, mas nunca abaixo de chão + 88 cm + 15% do desnível do quadrado (até 1 m).
+  `enviar_comando` passa todo "teleport x y z" por aí; `barracas_jogo.txt` (viagem do mapa do jogo) também.
+- Os dois teleportes de hoje que desmaiaram (06h37 e 06h43, altura 6501 de um ponto do mapa usada 20 m ao lado
+  dele) estavam 10,7 m e 4,9 m ABAIXO do terreno medido: o caçador nascia dentro da terra. A regra nova teria
+  mandado 7568 e 6994.
+- Ao montar uma barraca o app pede o relevo dos 60 m em volta (com o caçador lá, o terreno está carregado).
+- Barracas numeradas pelo menor número livre (1 a 15); as que tinham passado de 15 ganham os números vagos.
+
 ## Teleporte para dentro da água (07/12 23h50, visto no jogo)
 
 - Server_SafeFastTravel com o destino dentro de lago/rio: o jogo aceita, e segundos depois devolve o caçador para perto

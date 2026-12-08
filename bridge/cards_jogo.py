@@ -39,7 +39,10 @@ class CardsJogo:
         # do botão "Ir" do app; barracas.lua põe os 4 pontos nela.
         def chegada(b):
             ch = b.get("chegada") if isinstance(b.get("chegada"), dict) else None
-            return f"\t{ch['x']:.1f},{ch['y']:.1f},{ch['z']:.1f}" if ch and ch.get("z") else ""
+            if not (ch and ch.get("z")):
+                return ""
+            z = self.altura_segura(ch["x"], ch["y"], ch["z"], "barraca no mapa do jogo")     # nunca abaixo do terreno medido
+            return f"\t{ch['x']:.1f},{ch['y']:.1f},{z:.1f}"
         corpo = "".join(f"{b['id']}\t{b['x']:.1f}\t{b['y']:.1f}\t{b.get('z') or 0:.1f}\t{' '.join(str(b.get('nome') or 'Barraca').split())}"
                         f"{chegada(b)}\n" for b in bs)
         versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
