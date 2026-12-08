@@ -503,6 +503,16 @@ try:
     confere(_cp.ruins(cc) == {"imagens", "barraca3d"} and _cp.GRUPO_DO_COMANDO["exportar_dados"] == "imagens"
             and _cp.GRUPO_DO_COMANDO["nitido"] == "imagens" and all(g in _cp.NOMES for g in ("imagens", "barraca3d", "feridos", "horarios", "situacoes", "trofeus")),
             "compatibilidade: grupos novos (imagens, barraca 3D...) barram os comandos certos e têm nome")
+    # 08/12: pouso seguro do teleporte (chave em Ajustes → pouso.txt; resultado do mod no registro)
+    k.configurar("pouso_seguro", False)
+    with open(k.caminho("pouso.txt"), encoding="utf-8") as f:
+        desl = f.read()
+    k.configurar("pouso_seguro", True)
+    with open(k.caminho("pouso.txt"), encoding="utf-8") as f:
+        lig = f.read()
+    k.processar({"tipo": "pouso", "motivo": "pousou", "x": 1, "y": 2, "chao": 6990.5, "diferenca_cm": 1070, "espera_s": 1.4})
+    confere(desl == "0" and lig == "1" and k.dados["pousos"][-1]["diferenca_cm"] == 1070,
+            "pouso seguro: a chave grava pouso.txt e o resultado do pouso fica guardado")
     # 08/12: aviso de versão nova (o que ela traz, se pede reabrir o jogo e reinstalar no celular)
     loc = [{"id": "b", "titulo": "B", "itens": ["x"]}, {"id": "a", "titulo": "A", "itens": ["y"]}]
     nv = [{"id": "d", "titulo": "D", "jogo": False, "celular": False, "itens": ["z"]},

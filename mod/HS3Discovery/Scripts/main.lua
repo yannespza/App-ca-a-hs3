@@ -1505,9 +1505,24 @@ local function teleportar(x, y, z)
     elseif not z then
         log("viagem cancelada: sem chão livre no destino"); return
     end
+    -- 08/12 (Scripts\pouso.lua): chega 2,5 m acima, fica parado no ar até o chão do destino carregar e só então pousa.
+    -- zAlvo = altura do caçador de pé (o app manda assim; o chão medido aqui é o pé: + 88 cm)
+    local zAlvo = zc and (zc + 88) or z
+    local pouso = nil
+    pcall(function()
+        local ch = loadfile(DIR .. "Scripts\\pouso.lua")
+        if ch then pouso = ch() end
+    end)
+    if pouso and not pouso.ligado(DIR) then pouso = nil end
     local nav = FindFirstOf("NavigationPlayerStateComponent")
-    nav:Server_SafeFastTravel({ { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = z + 60 }, Scale3D = { X = 1, Y = 1, Z = 1 } } })
-    log(string.format("teleporte para %.0f, %.0f%s", x, y, zc and " (chão medido de perto)" or " (altura guardada do app)"))
+    local zEnvio = pouso and (zAlvo + pouso.FOLGA) or (z + 60)
+    nav:Server_SafeFastTravel({ { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = x, Y = y, Z = zEnvio }, Scale3D = { X = 1, Y = 1, Z = 1 } } })
+    log(string.format("teleporte para %.0f, %.0f%s%s", x, y, zc and " (chão medido de perto)" or " (altura guardada do app)",
+        pouso and " com pouso seguro" or ""))
+    if pouso then
+        local okP, eP = pcall(function() pouso.iniciar({ DIR = DIR }, x, y, zAlvo) end)
+        if not okP then log("pouso: " .. tostring(eP)) end
+    end
 end
 
 -- dados do jogo para a enciclopédia (fauna, cães, armas, roupas, itens + imagens): roda uma vez por versão

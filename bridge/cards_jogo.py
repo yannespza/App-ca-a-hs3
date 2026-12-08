@@ -258,6 +258,12 @@ class CardsJogo:
                 f.write("1" if self.barraca_fisica() and "barraca3d" not in compat.ruins(self.dados.get("compat")) else "0")
         except OSError:
             pass
+        try:
+            # 08/12: pouso seguro do teleporte (Scripts\\pouso.lua lê a cada viagem; "0" desliga)
+            with open(self.caminho("pouso.txt"), "w", encoding="utf-8") as f:
+                f.write("0" if self.cfg.get("pouso_seguro", True) is False else "1")
+        except OSError:
+            pass
 
     # --- Barraca 3D (01/12, plano B): as barracas do botão do app aparecem no jogo (Scripts\\barraca3d.lua)
     def barraca_fisica(self):

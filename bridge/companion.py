@@ -141,6 +141,7 @@ CONFIG_PADRAO = {
     "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
+    "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
     # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
@@ -1732,6 +1733,17 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         elif tipo == "autoandar":
             self.evento_autoandar(ev)
             return []
+        elif tipo == "pouso":
+            # 08/12: resultado do pouso seguro do teleporte (Scripts\\pouso.lua). Fica no registro e nos últimos 30 pousos
+            # da carreira, para conferir quanto a altura esperada errava (diferenca_cm) e quanto tempo ficou parado no ar.
+            print(time.strftime("%H:%M:%S"), "pouso:", {k: v for k, v in ev.items() if k not in ("tipo", "ts")})
+            lista = self.dados.setdefault("pousos", [])
+            lista.append({k: ev.get(k) for k in ("motivo", "x", "y", "chao", "terreno", "z_esperado", "diferenca_cm", "espera_s", "z")
+                          if ev.get(k) is not None} | {"ts": time.time()})
+            del lista[:-30]
+            if ev.get("motivo") != "pousou":
+                self.aviso_tecla = {"ts": time.time(), "texto": f"Teleporte: {ev.get('motivo')}."}
+            return []
         elif tipo == "zonas_descobertas":
             if ev.get("n"):
                 self.aviso_tecla = {"ts": time.time(), "texto": f"Mapa do jogo: {ev['n']} zonas de bandos aprendidos foram descobertas."}
@@ -2731,14 +2743,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "versoes_teste":         # procura de novo já no canal escolhido
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
                     threading.Thread(target=at.verificar, daemon=True).start()
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona"):
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro"):
                 self.escrever_flag_card()
             return {"ok": True}
         return {"ok": False}
@@ -5754,6 +5766,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
+                           "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,

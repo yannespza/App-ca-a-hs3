@@ -65,7 +65,9 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${falarAqui() ? "checked" : ""} onchange="falarAquiTrocar(this.checked)"><span>Falar neste aparelho</span></label>
       <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
       Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label></div></div>`;
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label>
+      <p>Pouso seguro no teleporte: a viagem do app chega um pouco acima do chão, você fica parado no ar enquanto o terreno do lugar carrega (até 12 s) e só então é posto em pé no chão. Evita nascer dentro da terra ou cair do alto. Vale na próxima vez que abrir o jogo.</p>
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.pouso_seguro !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'pouso_seguro', valor: this.checked })"><span>Pouso seguro no teleporte</span></label></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Com "Enviar erros para correção" ligado, os erros técnicos vão sozinhos e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>

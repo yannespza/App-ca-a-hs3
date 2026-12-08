@@ -606,3 +606,22 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - EcoSim IsLocationInsideAnimalZone(pos, CreatureId, tag): respondeu "sim" para todas as zonas testadas (186/186); não serve para saber a zona de um animal. Zonas de cada animal saem pelo grupo das zonas.
 - android-actions/setup-android@v3 falhou no GitHub (sdkmanager); o Ubuntu do GitHub já tem o SDK.
 - Arma na mão pela barra do Lyra (LyraQuickBarComponent.ActiveSlotIndex/Slots): fica vazia no HS3 (02/12). Usar HS3InventoryManagerComponent.EquippedInstance.
+
+## Pouso seguro do teleporte (08/12, Scripts\pouso.lua; ainda NÃO testado no jogo)
+
+- Ideia da descrição do mod "Save Location" do Nexus (não vimos o código): esperar o terreno do destino carregar e só
+  então pousar o caçador, em vez de acertar a altura antes de chegar.
+- Como ficou: `teleportar` (main.lua) manda o `Server_SafeFastTravel` 2,5 m ACIMA da altura esperada do caçador de pé
+  (`zAlvo`; chão medido de perto + 88 cm, ou a altura do app). `pouso.lua` (recarregado a cada viagem) vigia a cada 0,1 s:
+  quando o caçador aparece a até 30 m do destino, `CharacterMovement:StopMovementImmediately()` +
+  `SetMovementMode(0)` (MOVE_None: sem gravidade); depois de 0,8 s mede o chão na posição dele (terreno: traço de cima
+  atravessando copa/pedra/estrutura até o Landscape; superfície: primeiro obstáculo abaixo de zAlvo − 88 + 1,5 m, que vale
+  se estiver a até 1,5 m da altura esperada = você estava de pé ali); 3 medidas seguidas iguais (±10 cm) =
+  terreno carregado → `K2_SetActorLocation(chão + 92 cm, sem varrer, teleporte)` e `SetMovementMode(3)` (caindo, para
+  assentar os últimos centímetros). No máximo 12 s parado; viagem que não chega em 25 s desiste.
+- Evento `pouso` {motivo, chao, terreno, z_esperado, diferenca_cm, espera_s}: o app guarda os 30 últimos em
+  `dados["pousos"]` e avisa quando não for "pousou". Chave "Pouso seguro no teleporte" em Ajustes → `pouso.txt`.
+- Só vale para o teleporte do app (comando `teleport`). A viagem pelo mapa do jogo até as barracas continua com a
+  chegada exata (`barracas_jogo.txt`).
+- O que conferir no jogo: se o modo "nenhum" segura o caçador no ar durante a tela de viagem; se o jogo não devolve o
+  modo de andar sozinho; se o pouso em pedra/estrutura respeita a chegada da barraca; o `diferenca_cm` de cada viagem.
