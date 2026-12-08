@@ -247,6 +247,23 @@ def quem_na_zona(c, ids, censo=None):
     return out
 
 
+def servem(c, ids, reqs, censo=None):
+    """Quantos dos bichos (ids) atendem a alguma exigência da missão (censo)."""
+    if not reqs or not ids:
+        return 0
+    animais, populacao, pop = censo or _censo_bichos(c)
+    if not animais:
+        return 0
+    n = 0
+    for id_ in ids:
+        a = animais.get(id_)
+        if a is None:
+            a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        if a and any(_bate(a, r, populacao, pop, id_) for r in reqs):
+            n += 1
+    return n
+
+
 def tem_exato(c, ids, reqs, censo=None):
     """Algum dos bichos (ids) atende a alguma exigência da missão?"""
     if not reqs or not ids:
@@ -603,11 +620,14 @@ def opcoes(c):
         # regra 3: a zona com o animal exato da missão (censo) aparece marcada e em primeiro
         reqs = requisitos(c, tag)
         censo = _censo_bichos(c) if reqs else None
+        # 07/12 22h55 (usuário: "dizia ter o veado da missão e só tinha 1 macho adulto"): todas as 16 zonas de veado
+        # tinham algum jovem (1 ano), então a ★ não dizia nada. Agora conta QUANTOS servem para a missão em cada zona
+        # e a lista vem por esse número (depois pela distância); o peso o censo não sabe.
         for v in cands:
-            v["exato"] = bool(reqs) and tem_exato(c, v["ids"], reqs, censo)
-        cands.sort(key=lambda v: (not v["exato"], v["dist"]))
-        escolhidos = [v for v in cands if v["exato"]] + [v for v in cands if not v["exato"]]
-        escolhidos = escolhidos[:max(MAX_BANDOS, sum(1 for v in cands if v["exato"]))]
+            v["servem"] = servem(c, v["ids"], reqs, censo) if reqs else 0
+            v["exato"] = v["servem"] > 0
+        cands.sort(key=lambda v: (-v["servem"], v["dist"]))
+        escolhidos = cands[:MAX_BANDOS]
         bandos = []
         for i, v in enumerate(escolhidos):
             z = v["z"]
@@ -616,7 +636,8 @@ def opcoes(c):
             of = ponto_oficial(c, z, vp, pv)
             quando = f"{v['n']} na zona agora"
             if v["exato"]:
-                quando = "★ o animal da missão está nesta zona · " + quando
+                quando = (f"★ {v['servem']} {'serve' if v['servem'] == 1 else 'servem'} para a missão"
+                          + (" (o peso o censo não diz)" if any(r.get("peso") for r in reqs) else "") + " · " + quando)
             if v["pausa"]:
                 quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),

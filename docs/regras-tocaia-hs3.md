@@ -34,6 +34,10 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
    (o jogo só cria esses bichos perto do caçador; o app não vê a zona) e o app diz isso.
 3. **O animal da missão:** a zona que tem o animal exato da missão (censo) aparece marcada com ★ e em primeiro, para o
    caçador escolher (antes o app escondia qual era).
+   07/12 22h55 (usuário: "dizia ter o veado da missão e só tinha 1 macho adulto"): todas as zonas de veado tinham algum
+   jovem, então a ★ não dizia nada. Agora cada zona mostra QUANTOS bichos servem para a missão ("★ 3 servem") e quem
+   está nela pelo censo (sexo e classe de idade de cada um); a lista vem pelas zonas com mais bichos que servem e
+   depois pela distância. O peso o censo não sabe: o app avisa para conferir no binóculo.
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
 4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as
    outras espécies da reserva que o app vê, só as 3 zonas de cada espécie com mais bichos agora (espécie com 1 bicho
