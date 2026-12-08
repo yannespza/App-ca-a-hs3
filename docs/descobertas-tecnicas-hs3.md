@@ -510,6 +510,19 @@ O float no byte 13 do registro do bicho (`vida_max`) é a idade, em dias, em que
 os machos adultos bons que morrem em até 2 dias do jogo; `censo_app.avisar_velhice()` manda um aviso só de texto por
 dia do jogo e por reserva.
 
+Quando o bicho some de verdade (comparando 11 cópias do save, 03/12 a 08/12):
+- Ninguém morre de velho antes de passar de `vida_max`; depois de passar, some em lotes. Em cópias com 1 dia do jogo
+  ou mais de distância, todos os vencidos da primeira tinham sumido na segunda.
+- Na virada do ano dos bichos somem todos os vencidos (08/12 00h48 → 03h21: os 38 vencidos e mais 12 que venceram
+  nos últimos 30 dias do ano).
+- Dentro do ano também há lotes (07/12 23h55 → 00h48: 16 de 22; 08/12 06h16 → 06h21, logo depois de reabrir o
+  jogo: 6 de 7). Quem tinha passado há 5 dias de vida ou menos ficou para o lote seguinte.
+- Atraso máximo visto entre vencer e sumir: ~110 dias de vida (uns 22 h do jogo). Por isso o app diz "a qualquer
+  momento" para quem já venceu, e não uma hora certa.
+- Bichos que o jogo cria no meio do ano (reposição) podem nascer já vencidos pela conta (idade em anos inteiros +
+  ponto do ano): em 08/12 00h48 havia 9 novos com 188 a 319 dias além do limite; sumiram na virada.
+- O "agora" do cabeçalho do EcoSim anda em horas inteiras (é a hora do último passo da simulação, não o relógio).
+
 ## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
 
 - **Vento não tem força no HS3.** EnvironmentManagerComponent só tem direção: WindAngle (atual), DesiredWindAngle

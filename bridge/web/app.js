@@ -3017,11 +3017,11 @@ function censoHtml(c, x) {
       <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
   // 08/12: bons machos que morrem de velho em até 2 dias do jogo (o save guarda a idade máxima de cada bicho)
   const vel = c.velhice || [];
-  const quandoVel = t => t.resta_h_jogo <= 0 ? "a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} dias do jogo`;
+  const quandoVel = t => t.resta_h_jogo <= 0 ? "já passou da idade: a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} dias do jogo`;
   const velHtml = vel.length ? `<div class="mj-alerta-censo"><b>Vão morrer de velho</b><ul>${vel.map(t => `<li><b>${esc(t.especie_nome)}</b> macho ${esc((t.classe || "").toLowerCase())},
-      potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · bando ${t.bando} · <b>${quandoVel(t)}</b>
-      ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver no mapa</button>` : ""}</li>`).join("")}</ul>
-      <small>Machos adultos com potencial de 60% ou mais (ou troféu acima de ouro, ou pelagem rara) que chegam à idade máxima em até 2 dias do jogo. Quando morrem, o troféu se perde. 1 dia do jogo = 6 h de jogo seu.</small></div>` : "";
+      potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · ${t.bando ? "bando " + t.bando : "sozinho"} · <b>${quandoVel(t)}</b>
+      ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver</button>` : ""}</li>`).join("")}</ul>
+      <small>Machos adultos com potencial de 60% ou mais (ou troféu acima de ouro, ou pelagem rara) que chegam à idade máxima em até 2 dias do jogo. Depois de passar da idade, o bicho some em até 1 dia do jogo (o jogo tira os velhos de tempos em tempos e na virada do ano dos bichos) e o troféu se perde. 1 dia do jogo = 6 h de jogo seu.</small></div>` : "";
   return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>

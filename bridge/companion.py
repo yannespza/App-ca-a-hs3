@@ -3470,7 +3470,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             falta = populacao.SANGUE_MORRE - sangue
             pct = round(100 * sangue / populacao.SANGUE_MORRE)
             texto = (f"Não morre deste ferimento: sangramento em {pct}% do que mata. "
-                     + ("Falta pouco: qualquer novo acerto derruba." if falta <= 40 else "Precisa de outro tiro, em órgão vital."))
+                     + ("Falta pouco: outro acerto parecido derruba." if falta <= 40 else "Precisa de outro tiro, em órgão vital."))
             return {"morre": False, "sangue": int(sangue), "pct": pct, "texto": texto}
         if seg <= 5:
             texto = "Ferimento mortal: cai em poucos segundos."

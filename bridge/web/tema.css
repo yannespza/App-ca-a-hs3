@@ -469,6 +469,7 @@ body.noite .mj-cota, body.noite .mj-rel { background: var(--papel); color: var(-
 /* manejo pelo censo */
 .mj-alerta-censo { margin: 6px 0; padding: 8px 11px; border-radius: 8px; border: 2px solid #9c3b1f; background: rgba(156,59,31,.10); }
 .mj-alerta-censo li { margin: 2px 0 2px 16px; }
+.mj-alerta-censo li .btn-papel { padding: 1px 9px; font-size: 11px; min-height: 0; margin-left: 4px; vertical-align: baseline; }
 .mj-spark { vertical-align: middle; }
 .mj-up { color: #3f7a2a; font-weight: 700; } .mj-down { color: #a4421f; font-weight: 700; }
 body.noite .mj-up { color: #9fd07f; } body.noite .mj-down { color: #f0a58c; }
