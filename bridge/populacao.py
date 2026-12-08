@@ -259,6 +259,7 @@ SUSPEITOS = []   # reservas cujo censo veio num formato estranho (provável atua
 # e potencial. O usuário tinha 404 ali e só 117 com peso no registro do app (os de antes de o mod ler o peso).
 FAIXA_SAVE = {"Yearling": 1, "EarlyAdulthood": 2, "MiddleAdulthood": 3, "LateAdulthood": 4, "Elderly": 5}
 ABATES_SAVE = []   # o último save lido: [{"id", "especie", "sexo", "faixa_idade", "idade_dias", "peso_kg", "genetica", "potencial", "area"}]
+EMPALHADOS_SAVE = set()   # 08/12: ids dos abates que estão num estande da Sala de troféus (último save lido)
 
 
 def _valor_int(seg, nome):
@@ -377,6 +378,23 @@ def _valor_enum(seg, prefixo):
     return seg[h + len(prefixo):h + len(prefixo) + 40].split(b"\0")[0].decode("latin1") if h >= 0 else None
 
 
+def empalhados_do_save(raw, abates):
+    """08/12 (usuário: "abati e empalhei e não finaliza a missão"): ids dos abates que estão num estande da Sala de
+    troféus. O estande guarda o Identifier do abate (TaxidermyStandsSaveChunk), o mesmo que vem logo antes do AnimalId
+    no registro do abate (AnimalBaggingSaveData). Conferido no save de 08/12 20h14 (carneiro 1123609)."""
+    a = raw.find(b"TaxidermyStandsSaveChunk")
+    if a < 0:
+        return set()
+    b = raw.find(b"AnimalBaggingSaveData", a)
+    b = len(raw) if b < 0 else b
+    ids = set()
+    for m in re.finditer(rb"\x00Identifier\x00", raw[a:b]):
+        v = _valor_int(raw[a + m.start() + 1:a + m.start() + 90], b"Identifier")
+        if v:
+            ids.add(v)
+    return {x["id"] for x in abates if x.get("identificador") in ids and x.get("id")}
+
+
 def abates_do_save(raw):
     """Os abates recolhidos guardados no save (ver ABATES_SAVE). Lista vazia se o bloco não existir."""
     a = raw.find(b"AnimalBaggingSaveData")
@@ -399,7 +417,10 @@ def abates_do_save(raw):
             continue
         area = re.search(rb"(DA_[A-Za-z0-9_]+LevelDefinition)", seg[:900])
         gen, pot = _valor_float(seg[:c0], b"GeneticScore"), _valor_float(seg[:c0], b"MaxGeneticPotential")
-        out.append({"id": _valor_int(seg, b"AnimalId"), "especie": tag.group(0).decode("latin1"), "sexo": sexo,
+        antes = raw[max(0, i - 400):i + 1]
+        h = antes.rfind(b"Identifier\x00")
+        out.append({"id": _valor_int(seg, b"AnimalId"), "identificador": _valor_int(antes[h:], b"Identifier") if h >= 0 else None,
+                    "especie": tag.group(0).decode("latin1"), "sexo": sexo,
                     "faixa_idade": FAIXA_SAVE.get(_valor_enum(cos, b"EAgeGroupDetailed::")), "idade_dias": dias,
                     "peso_kg": round(peso / 1000, 3), "genetica": round(gen, 4) if gen is not None else None,
                     "potencial": round(pot, 4) if pot is not None else None,
@@ -419,6 +440,8 @@ def ler(caminho=None):
     cos = _cosmeticos(raw)
     try:
         ABATES_SAVE[:] = abates_do_save(raw)
+        EMPALHADOS_SAVE.clear()
+        EMPALHADOS_SAVE.update(empalhados_do_save(raw, ABATES_SAVE))
     except Exception as e:
         print("abates do save:", repr(e))
     try:

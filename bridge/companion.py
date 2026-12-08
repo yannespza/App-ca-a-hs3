@@ -3895,6 +3895,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self.salvar_pendente = True
         return True
 
+    def avaliar_evento(self, evento, reserva=None):
+        """Missões com um evento vindo de fora do mod (ex.: taxidermia vista no save, censo_app)."""
+        return avaliar_missoes(self.dados, evento, reserva)
+
     def vigiar_mochila_missao(self):
         """06/12: a mochila montada para uma missão voltava sozinha ao fim dela. 07/12 (usuário): saiu; a mochila só
         muda pelo que você confirma. Só limpa o que ficou guardado da versão anterior."""

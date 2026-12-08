@@ -529,6 +529,21 @@ try:
             "popup automático: só main.lua e os scripts fixos pedem reabrir o jogo")
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
+
+    # 08/12 20h14: missão urgente do veterano fecha pela taxidermia vista no save (alvo num estande)
+    import populacao as _pp
+    mv_ = {"id": "tx1", "titulo": "URGENTE: teste", "status": "ativa", "tipo": "combo", "criada": time.time() - 600,
+           "cond": {"alvo_id": 777001, "taxidermia": True}, "contados": ["abate_confirmado:777001"], "progresso": 1, "meta": 2,
+           "urgente": True}
+    k.dados["missoes"].append(mv_)
+    _pp.EMPALHADOS_SAVE.clear()
+    k.conferir_taxidermia_save()
+    confere(mv_["status"] == "ativa", "taxidermia pelo save: sem o alvo no estande, a missão continua")
+    _pp.EMPALHADOS_SAVE.add(777001)
+    k.conferir_taxidermia_save()
+    confere(mv_["status"] == "concluida" and mv_["progresso"] == 2, "taxidermia pelo save: alvo no estande fecha a missão")
+    k.dados["missoes"].remove(mv_)
+    _pp.EMPALHADOS_SAVE.clear()
 finally:
     if servidor:
         servidor.shutdown()

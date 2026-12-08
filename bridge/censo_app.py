@@ -44,6 +44,10 @@ class CensoManejo:
                     self.registrar_censo(r)
                     self.avisar_velhice()
                     try:
+                        self.conferir_taxidermia_save()
+                    except Exception as e_:
+                        print("taxidermia pelo save:", repr(e_))
+                    try:
                         self.aprender_zonas_save()
                     except Exception as e_:
                         print("zonas do save:", repr(e_))
@@ -55,6 +59,20 @@ class CensoManejo:
             finally:
                 self._pop_lendo = False
         threading.Thread(target=ler, daemon=True).start()
+
+    def conferir_taxidermia_save(self):
+        """08/12 20h14 (usuário: "abati e empalhei e não finaliza a missão"): a missão urgente do veterano fecha quando
+        o save mostra o alvo num estande da Sala de troféus. Antes dependia só do aviso do mod (contagem de troféus a
+        cada ~45 s), que pode não ver a taxidermia (contagem feita só depois dela). Dentro do lock."""
+        for m in self.dados.get("missoes") or []:
+            alvo = (m.get("cond") or {}).get("alvo_id")
+            if (m.get("status") != "ativa" or not (m.get("cond") or {}).get("taxidermia") or alvo not in populacao.EMPALHADOS_SAVE
+                    or f"abate_confirmado:{alvo}" not in (m.get("contados") or [])
+                    or any(str(k).startswith("empalhado:") for k in m.get("contados") or [])):
+                continue
+            feitas = self.avaliar_evento({"tipo": "empalhado", "id": f"save{alvo}", "ts": time.time()}, m.get("reserva"))
+            self.salvar_pendente = True
+            print(f"taxidermia pelo save: alvo {alvo} no estande; missões concluídas: {len(feitas)}")
 
     def avisar_velhice(self):
         """08/12 (pedido: "aviso de troféu que vai morrer de velho"): um aviso por dia do jogo e por reserva, só texto
