@@ -674,7 +674,12 @@ button, input, select { font: inherit; color: inherit; }
 }
 .dp-voltar { display: none; cursor: pointer; margin-bottom: 10px; border: 1px solid var(--linha-2); background: var(--casca-2); color: var(--nevoa);
   border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
-body.remoto .trilho-config, body.remoto .so-pc { display: none !important; }
+body.remoto .so-pc { display: none !important; }
+/* 07/12 22h02 (usuário: "no celular não aparece a aba de ajustes"): Ajustes também no celular, só o ícone (a 9ª aba não cabe com nome) */
+@media (max-width: 820px) {
+  .trilho button.trilho-config { flex: 0 0 34px !important; min-width: 34px !important; padding-left: 0 !important; padding-right: 0 !important; }
+  .trilho button.trilho-config span { display: none !important; }
+}
 
 /* ---------- mochila: espécies escolhidas ---------- */
 .mo-esp { display: grid; gap: 8px; margin-bottom: 14px; }

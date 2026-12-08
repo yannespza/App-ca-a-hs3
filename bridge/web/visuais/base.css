@@ -9,7 +9,7 @@
 @font-face { font-family: "Nunito"; font-weight: 600; src: url(/fontes/nunito-latin-600-normal.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Nunito"; font-weight: 800; src: url(/fontes/nunito-latin-800-normal.woff2) format("woff2"); font-display: swap; }
 /* abas organizadas: Loja entra na Mochila, Manejo entra no Diário, Ajustes vira engrenagem */
-.v-org .trilho button[data-aba="loja"], .v-org .trilho button[data-aba="manejo"] { display: none !important; }
+/* 07/12 22h02 (usuário: "em alguns layouts mais abas ficaram de fora"): Loja e Manejo voltam ao menu em todos os visuais */
 @media (max-width: 820px) { .v-org .palco { grid-template-rows: minmax(0,1fr) !important; } .v-org .mapa-papel { height: 100%; } }
 .v-org .leaflet-control-zoom a.leaflet-control-zoom-in, .v-org .leaflet-control-zoom a.leaflet-control-zoom-out {
   font: 700 20px/30px system-ui, sans-serif !important; padding: 0 !important; letter-spacing: 0 !important; text-transform: none !important; clip-path: none !important; width: 32px; height: 32px; }

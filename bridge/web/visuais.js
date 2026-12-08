@@ -45,7 +45,8 @@ function atualizarSubAbas() {
   const el = document.getElementById("sub-abas");
   if (!el) return;
   const aba = document.body.dataset.aba || "mapa";
-  const par = document.body.classList.contains("v-org") ? SUB_ABAS[aba] : null;
+  const par = null;   // 07/12 22h02: Loja e Manejo de volta no menu em todos os visuais (sem sub-abas)
+  void SUB_ABAS[aba];
   document.body.classList.toggle("tem-sub", !!par);
   el.hidden = !par;
   if (!par) return;
@@ -64,7 +65,7 @@ function abrirVisuais() {
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
     <div class="mo-jan-corpo"><div class="vis-grade">${VISUAIS.map(([id, nome, desc]) => `<button class="vis-card ${id === atual ? "ativo" : ""}" onclick="escolherVisual('${id}')">
         <img src="/img/visuais/${id}.jpg" alt="" loading="lazy"><b>${nome}${id === atual ? " ✔" : ""}</b><small>${desc}</small></button>`).join("")}</div>
-      <p class="item-sub" style="margin-top:12px">Nos visuais novos, a Loja fica dentro da Mochila e o Manejo dentro do Diário (botões no alto da tela). O modo Noite é só do Rancho.</p></div>
+      <p class="item-sub" style="margin-top:12px">O modo Noite é só do Rancho.</p></div>
     <footer class="mo-jan-rodape"><button class="ok" onclick="moFecharModal()">Fechar</button></footer>`);
 }
 function escolherVisual(id) {

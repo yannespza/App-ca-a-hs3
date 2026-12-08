@@ -103,9 +103,9 @@ function desenharInstalacao() {
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
       <button class="kit-btn ${(ultimoEstado || {}).config?.mod_desligado ? "" : "sec"}" onclick="modLigar(${(ultimoEstado || {}).config?.mod_desligado ? "true" : "false"})">${(ultimoEstado || {}).config?.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod (emergência)"}</button></div></div>`;
-  moModal(`<header class="mo-jan-topo"><div><h3>Instalação e ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
+  moModal(`<header class="mo-jan-topo"><div><h3>${NO_PC ? "Instalação e ajustes" : "Ajustes"}</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${jogo}${mod}${usar}${visual}${compatSec}${relato}${card}${fisc}${mjJogo}${zero}</div>
+    <div class="mo-jan-corpo inst">${NO_PC ? jogo + mod + usar : ""}${visual}${compatSec}${relato}${card}${fisc}${mjJogo}${NO_PC ? zero : ""}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
 }
 async function modLigar(ligar) {
@@ -177,7 +177,7 @@ async function instZerar() {
   atualizar();
 }
 
-// no celular (outro aparelho) não tem instalação nem ajustes: isso é só no PC
+// no celular (outro aparelho): os Ajustes abrem, sem a instalação (pasta do jogo, mod e "começar do zero" são só no PC)
 const NO_PC = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if (!NO_PC) document.body.classList.add("remoto");
 else verificarInstalacao();
