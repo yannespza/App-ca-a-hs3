@@ -34,8 +34,14 @@ local function lerArquivo(DIR, nome, emb)
         if linha:sub(1, 1) ~= "#" then
             local id, x, y, z, nome_, tipo = linha:match("^([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]*)\t?(.*)$")
             if id and tonumber(x) and tonumber(y) then
-                itens[#itens + 1] = { id = id, x = tonumber(x), y = tonumber(y), z = tonumber(z) or 0, nome = nome_,
-                                      emb = emb, icone = emb and ("emb_" .. (tipo ~= "" and tipo or "rota") .. ".png") or "barraca.png" }
+                local it = { id = id, x = tonumber(x), y = tonumber(y), z = tonumber(z) or 0, nome = nome_,
+                             emb = emb, icone = emb and ("emb_" .. (tipo ~= "" and tipo or "rota") .. ".png") or "barraca.png" }
+                if not emb then
+                    -- 08/12: barraca com a chegada exata (onde o caçador ficou de pé): "x,y,z" no 6º campo
+                    local cx, cy, cz = (tipo or ""):match("^([%-%d%.]+),([%-%d%.]+),([%-%d%.]+)$")
+                    if cx then it.cx, it.cy, it.cz = tonumber(cx), tonumber(cy), tonumber(cz) end
+                end
+                itens[#itens + 1] = it
             end
         end
     end
@@ -102,7 +108,13 @@ local function posicionar(e, it)
     e.Transform.Translation.X, e.Transform.Translation.Y, e.Transform.Translation.Z = it.x, it.y, it.z
     local ft = e.FastTravelTransforms
     for i = 1, math.min(4, ft:GetArrayNum()) do
-        ft[i].Translation.X, ft[i].Translation.Y, ft[i].Translation.Z = it.x + OFF[i][1], it.y + OFF[i][2], it.z + ALTO
+        if it.cz then
+            -- 08/12 (usuário: em lugar alto a viagem do mapa punha dentro da terra, desmaio): os 4 pontos são a chegada
+            -- exata guardada pelo app (30 cm acima do chão medido), a mesma do botão "Ir"
+            ft[i].Translation.X, ft[i].Translation.Y, ft[i].Translation.Z = it.cx, it.cy, it.cz + 30
+        else
+            ft[i].Translation.X, ft[i].Translation.Y, ft[i].Translation.Z = it.x + OFF[i][1], it.y + OFF[i][2], it.z + ALTO
+        end
     end
     pcall(function() e.IconNameOverride = FText(it.nome) end)
     e.ParentHash = -1
@@ -207,10 +219,12 @@ function M.sincronizar(ctx)
             local info = S.itens[id]
             local i = info and idx[info.hash]
             if i then
-                if info.x ~= it.x or info.y ~= it.y or info.nome ~= it.nome or info.icone ~= it.icone then
+                if info.x ~= it.x or info.y ~= it.y or info.nome ~= it.nome or info.icone ~= it.icone
+                        or info.cx ~= it.cx or info.cy ~= it.cy or info.cz ~= it.cz then
                     posicionar(arr[i], it); avisar(nav, arr[i], false)
                     if info.icone ~= it.icone then info.trocouIcone = true end
                     info.x, info.y, info.nome, info.icone = it.x, it.y, it.nome, it.icone
+                    info.cx, info.cy, info.cz = it.cx, it.cy, it.cz
                     mudou = mudou + 1
                 end
             else
@@ -239,6 +253,7 @@ function M.sincronizar(ctx)
                 posicionar(e, it)
                 avisar(nav, e, novo)
                 S.itens[id] = { hash = h, x = it.x, y = it.y, nome = it.nome, emb = it.emb, icone = it.icone,
+                                cx = it.cx, cy = it.cy, cz = it.cz,
                                 trocouIcone = not novo }     -- vaga reaproveitada pode estar com o ícone de outro item
                 idx[h] = i
                 novos = novos + 1

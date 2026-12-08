@@ -298,8 +298,8 @@ function missoesTocaiaHtml() {
     const ac = m.status === "oferta" ? `<button class="btn-papel verde" onclick="aceitarMissaoTocaia('${esc(m.id)}')">Aceitar</button>`
       : `<span class="emb-selo uso">Ativa</span>${t ? ` <button class="btn-papel verde" onclick="teleporteTocaia('${esc(m.id)}')">Teleportar</button>` : ""}`;
     const sz = m.sugestao_zona;
-    const mudar = sz && m.status === "ativa" ? `<div class="of-meta toc-cruza">⚠ O alvo está indo para a zona de ${esc(sz.tipo_nome)}${sz.dist != null ? `, a ${sz.dist} m dela` : ""}. Esta espreita não deve dar certo.
-      <button class="btn-papel verde" onclick="mudarTocaia('${esc(m.id)}')">Mudar a espreita para onde ele vai</button></div>` : "";
+    const mudar = sz && m.status === "ativa" ? `<div class="of-meta toc-cruza">⚠ O alvo saiu daqui: está ${sz.vivo ? "andando fora das zonas" : "na zona de " + esc(sz.tipo_nome)}${sz.dist != null ? `, a ${sz.dist} m desta espreita` : ""}${sz.lado ? `, para o ${esc(sz.lado)}` : ""}.
+      <button class="btn-papel verde" onclick="mudarTocaia('${esc(m.id)}')">Mudar a espreita para onde ele está</button></div>` : "";
     const indo = (mudar || "") + (typeof indoTocaia === "function" ? indoTocaia(m) : "");
     return `<div class="toc-missao${m.urgente ? " urgente" : ""}"><b>${esc(m.titulo)}</b> <small>$${fmt(m.creditos)}</small>
       ${indo}${typeof alvoTocaia === "function" ? alvoTocaia(m) : ""}${m.status === "oferta" && typeof licencaTocaia === "function" ? licencaTocaia(m) : ""}<div class="toc-missao-acoes">${ver}${ac}</div></div>`;
@@ -518,7 +518,7 @@ function horariosTocaiaHtml(h, esp) {
 function cartaoEmboscada(p, tag) {
   const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
   const aberta = p.zona_aberta == null ? "" : p.zona_aberta >= 0.65 ? "campo aberto" : p.zona_aberta >= 0.4 ? "meio fechada" : "dentro da mata";
-  const sub = [`zona de ${esc(p.zona.tipo_nome)}`, aberta, p.viagem_rapida ? `viagem rápida + ${p.viagem_rapida.metros} m a pé`
+  const sub = [p.zona.vivo ? "onde o bando está agora (fora das zonas)" : `zona de ${esc(p.zona.tipo_nome)}`, aberta, p.viagem_rapida ? `viagem rápida + ${p.viagem_rapida.metros} m a pé`
       : `${p.metros >= 1000 ? (p.metros / 1000).toFixed(1).replace(".", ",") + " km" : p.metros + " m"} a pé`,
     p.zona.descoberta ? "" : "ainda não descoberta"].filter(Boolean).join(" · ");
   const desde = p.criada ? new Date(p.criada * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -625,7 +625,7 @@ function desenharEmboscada(e) {
     emboscadaAssin = assin;
     grupoEmboscada.clearLayers();
     emboscadaLinha = L.polyline(rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
-    L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(`Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
+    L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(e.zona.vivo ? "Onde o bando está agora (o círculo segue ele)" : `Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
     // (02/12: a trajetória do bando não aparece no mapa: o caçador não vê; o app só usa para planejar a rota)
     emboscadaAlvo = L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
       .bindTooltip("").addTo(grupoEmboscada);

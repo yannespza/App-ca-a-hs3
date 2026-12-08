@@ -423,9 +423,9 @@ class TocaiaEarl:
                                 f"{distancia_m((self.estado or {}).get('pos'), pos) or 0:.0f} m de você, fora das zonas. Marco a espreita assim "
                                 "que ele parar numa zona ou começar a ir para uma.", titulo="Missão urgente", icone="trilha")
                 if z is not None:
-                    pl = painel.emboscada(self, info["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
+                    pl = painel.emboscada(self, info["especie"], zona_escolhida=painel.zona_ref(z))
                     if pl.get("ok"):
-                        aberta["tocaia"] = {"especie": info["especie"], "zona": {"x": z["x"], "y": z["y"]}}
+                        aberta["tocaia"] = {"especie": info["especie"], "zona": painel.zona_ref(z)}
                         aberta["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0,
                                            "nome": "Ponto sugerido da espreita", "raio_m": missoes.RAIO_TOCAIA_M}
                         self.salvar_pendente = True
@@ -464,7 +464,7 @@ class TocaiaEarl:
         # sem isso, a missão sai sem tocaia e o app marca quando ele começar a andar para uma zona
         z, _motivo = painel.zona_do_alvo(self, a["id"], a["especie"])
         if z is not None:
-            pl_ = painel.emboscada(self, a["especie"], zona_escolhida={"x": z["x"], "y": z["y"]})
+            pl_ = painel.emboscada(self, a["especie"], zona_escolhida=painel.zona_ref(z))
             pl = pl_ if pl_.get("ok") else None
         preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
         m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
@@ -505,14 +505,17 @@ class TocaiaEarl:
             if alvo is None or str(alvo) in {str(x.get("id")) for x in (self.dados.get("abates") or [])[-60:]}:
                 continue
             esp = m["tocaia"].get("especie")
+            # 08/12 06h50 (usuário: "zona errada, o bando estava em outra; já monitoramos o bando em tempo real"): vale
+            # ONDE O ALVO ESTÁ agora (zona dele ou, fora das zonas, o próprio lugar), não mais "para onde ele vai"
             z, motivo = painel.zona_do_alvo(self, alvo, esp)
-            if z is None or motivo != "indo":
+            if z is None:
                 continue
             atual = m["tocaia"]["zona"]
             conf = getattr(self, "_rumo_conf", None)
             if conf is None:
                 conf = self._rumo_conf = {}
-            if math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < 50:
+            # bicho andando fora das zonas: só conta como "saiu daqui" a 150 m+ do centro marcado (senão mudaria a cada passo)
+            if math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100 < (150 if z.get("vivo") and atual.get("vivo") else 50):
                 m.pop("sugestao_zona", None)
                 conf.pop(m.get("id"), None)
                 continue
@@ -527,7 +530,7 @@ class TocaiaEarl:
             if a_ and math.hypot(a_["x"] - atual["x"], a_["y"] - atual["y"]) / 100 <= RUMO_NA_ZONA_M:
                 conf.pop(m.get("id"), None)
                 continue
-            chave_c = (round(z["x"]), round(z["y"]))
+            chave_c = ("vivo",) if z.get("vivo") else (round(z["x"]), round(z["y"]))
             c0 = conf.get(m.get("id"))
             if not c0 or c0[0] != chave_c:
                 conf[m.get("id")] = (chave_c, agora)
@@ -537,30 +540,34 @@ class TocaiaEarl:
             nome = (nome_especie(esp) or "o alvo").lower()
             quem = "o veterano" if m.get("urgente") else f"o {nome} da missão"
             zn = NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo") or "")
-            d_alvo = None
-            try:
-                vivos = painel._vivos_tocaia(self)
-                a = next((x for x in vivos if str(x.get("id")) == str(alvo)), None)
-                d_alvo = round(math.hypot(a["x"] - z["x"], a["y"] - z["y"]) / 100) if a else None
-            except Exception:
-                pass
+            # a que distância e para que lado da espreita marcada ele está agora
+            d_alvo = round(math.hypot(z["x"] - atual["x"], z["y"] - atual["y"]) / 100)
+            lado = painel._rumo_nome(painel._rumo_bussola(atual, z))
+            onde_txt = ("andando fora das zonas" if z.get("vivo") else f"na zona de {zn}") + f", a {d_alvo} metros desta espreita, para o {lado}"
             esp_pt = (m.get("local") or {})
             perto = bool(esp_pt) and math.hypot(pos["x"] - esp_pt["x"], pos["y"] - esp_pt["y"]) / 100 <= 300
-            chave = (round(z["x"]), round(z["y"]))
+            # fora das zonas o lugar muda a cada leitura: o aviso vale por quadro de 200 m (e no máximo um a cada 3 min)
+            chave = (round(z["x"] / 20000), round(z["y"] / 20000), "vivo") if z.get("vivo") else (round(z["x"]), round(z["y"]))
             if perto:
+                sug = {"chave": list(chave), "x": z["x"], "y": z["y"], "tipo_nome": zn, "dist": d_alvo, "lado": lado,
+                       "vivo": bool(z.get("vivo"))}
                 if m.get("sugestao_zona", {}).get("chave") != list(chave):
-                    m["sugestao_zona"] = {"chave": list(chave), "x": z["x"], "y": z["y"], "tipo_nome": zn, "dist": d_alvo}
+                    avisa = agora - m.get("rumo_avisado_em", 0) >= 180
+                    m["sugestao_zona"] = sug
                     self.salvar_pendente = True
-                    self.avisar(f"Atenção: {quem} está indo para outra zona, a de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                                + ". Esta espreita não deve dar certo. Na janela da Espreita tem o botão para mudar para lá.",
-                                titulo="Alvo mudou de rumo", sub=nome_especie(esp), icone="trilha", card=False)
+                    if avisa:
+                        m["rumo_avisado_em"] = agora
+                        self.avisar(f"Atenção: {quem} saiu daqui. Está {onde_txt}. Na janela da Espreita tem o botão para "
+                                    "mudar para onde ele está.", titulo="Alvo saiu daqui", sub=nome_especie(esp), icone="trilha", card=False)
+                else:
+                    m["sugestao_zona"].update(x=z["x"], y=z["y"], dist=d_alvo, lado=lado)     # o botão leva para onde ele está agora
                 continue
             if agora - m.get("tocaia_mudou_em", 0) < 180:
                 continue
-            pl = painel.emboscada(self, esp, zona_escolhida={"x": z["x"], "y": z["y"]})
+            pl = painel.emboscada(self, esp, zona_escolhida=painel.zona_ref(z))
             if not pl.get("ok") or pl.get("medindo"):
                 continue
-            m["tocaia"] = {"especie": esp, "zona": {"x": z["x"], "y": z["y"]}}
+            m["tocaia"] = {"especie": esp, "zona": painel.zona_ref(z)}
             m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                           "raio_m": missoes.RAIO_TOCAIA_M}
             m["tocaia_mudou_em"] = agora
@@ -568,8 +575,9 @@ class TocaiaEarl:
             if (getattr(self, "emboscada_ativa", None) or {}).get("missao") == m["id"]:
                 self.usar_tocaia(esp, m["tocaia"]["zona"], missao=m["id"])
             self.salvar_pendente = True
-            self.avisar(f"{quem[0].upper() + quem[1:]} está indo para a zona de {zn}" + (f", a {d_alvo} metros dela" if d_alvo else "")
-                        + ". Mudei a espreita para lá.", titulo="Espreita mudou", sub=nome_especie(esp), icone="trilha", card=False)
+            if not (z.get("vivo") and atual.get("vivo")):       # andando fora das zonas o círculo só segue ele, sem aviso a cada troca
+                self.avisar(f"{quem[0].upper() + quem[1:]} saiu de onde estava. Está {onde_txt}. Mudei a espreita para onde ele "
+                            "está agora.", titulo="Espreita mudou", sub=nome_especie(esp), icone="trilha", card=False)
 
     def mudar_tocaia_para_alvo(self, id_):
         """Botão "Mudar a tocaia para onde ele vai" (com você no ponto, o app não muda sozinho)."""
@@ -578,10 +586,16 @@ class TocaiaEarl:
             if not m or not m.get("sugestao_zona") or not m.get("tocaia"):
                 return {"ok": False, "erro": "Não há outra zona sugerida para esta missão."}
             sz, esp = m["sugestao_zona"], m["tocaia"]["especie"]
-            pl = self.usar_tocaia(esp, {"x": sz["x"], "y": sz["y"]}, missao=m["id"])
+            ze = painel.zona_ref(sz)
+            alvo = (m.get("cond") or {}).get("alvo_id")
+            if alvo is not None:                       # 08/12: o botão leva para onde ele está AGORA (não onde estava no aviso)
+                zv, _mot = painel.zona_do_alvo(self, alvo, esp)
+                if zv is not None:
+                    ze = painel.zona_ref(zv)
+            pl = self.usar_tocaia(esp, ze, missao=m["id"])
             if not pl.get("ok"):
                 return pl
-            m["tocaia"] = {"especie": esp, "zona": {"x": sz["x"], "y": sz["y"]}}
+            m["tocaia"] = {"especie": esp, "zona": ze}
             m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita",
                           "raio_m": missoes.RAIO_TOCAIA_M}
             m["tocaia_mudou_em"] = time.time()

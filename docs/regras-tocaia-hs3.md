@@ -77,6 +77,34 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
 - Testes: "Espreita (07/12 22h15): qualquer zona...", "Teleporte da espreita (07/12 22h15)...", "Espreita (07/12 22h15):
   mostra QUAL zona...", "Espreita de predador (07/12 22h15)...", "Espreita de coelho e ave (07/12 22h15)...".
 
+## Missão com o animal certo segue ONDE ELE ESTÁ (08/12 06h50, usuário; vale acima das regras de "para onde ele vai")
+
+Usuário: "Espreita: mesmo problema. Me mandou fora do horário e zona errada. Quando atualizou o bando de lobos me
+sugeriu outra zona. Fui, deu desmaio, fui de novo, deu certo. Porém zona errada, o bando estava em outra. Continuo sem
+entender por que é tão difícil, sendo que já monitoramos o bando em tempo real."
+
+O que o registro mostrou: a missão urgente do veterano (lobo) guardava a zona vista na hora da OFERTA e a usava ao
+aceitar, 14 min depois, com previsão para 8 h do jogo à frente; trocava de zona pelo palpite de "para onde ele vai"
+(lobo vagueia: comida → descanso → comida em 10 min) e o bando estava a 288 m da zona marcada, fora de todas; e o
+teleporte da missão ainda era o antigo (salto ao lado de um ponto do mapa + etapas), que derruba.
+
+1. **Onde ele está agora** (`painel.zona_do_alvo`): dentro de uma zona dele (até 120 m) → essa zona; fora de todas → o
+   próprio lugar do bicho, como zona "viva" (`"vivo": True`, tipo "Bando"; `painel.zona_ref` guarda x, y e a marca). O
+   plano aceita esse ponto livre (`painel.emboscada`, `fz["vivo"]`): ponto de espera a favor do vento em volta do bicho.
+   Acabou o "indo para" na missão com alvo (oferta, aceitar, vigia e botão).
+2. **Ao aceitar** vale onde ele está naquela hora, não a zona da oferta. Sem a leitura dele (o app acabou de abrir:
+   ~2 min), não marca zona nenhuma e diz isso; marca sozinho quando achar.
+3. **Seguir** (`tocaia_earl.vigiar_rumo_alvo`, a cada 10 s): ele saiu de onde a espreita está (mais de 130 m do centro
+   e a zona nova a 50 m+; fora das zonas, 150 m+) por 30 s → você longe do ponto (> 300 m): a espreita muda sozinha
+   para onde ele está (no máximo uma vez a cada 3 min; andando fora das zonas o círculo só segue, sem aviso a cada
+   troca); você no ponto ou perto: não mexe, avisa em texto (um por quadro de 200 m e no máximo um a cada 3 min) com
+   a distância e o lado, e o botão "Mudar a espreita para onde ele está" leva para onde ele está NA HORA do clique.
+4. **Teleporte de toda tocaia/espreita** (`teleporte_tocaia`): sempre a regra 1 de 07/12 22h15 (um salto só para o ponto
+   oficial mais perto, na altura guardada; de lá a pé). Sem ponto oficial perto: não teleporta e diz por quê.
+- Testes: "Missão com alvo (08/12 06h50)…", "Tocaia aceita (06/12): teleporte…", "Avisos sonoros (03/12)…".
+- Também pesou: o app foi atualizado duas vezes com o usuário caçando (06h34 e 06h44); cada reinício deixa a leitura
+  da reserva ~2 min fora. Regra: não instalar versão nova com ele em caçada sem avisar antes.
+
 ## Mudanças de 07/12 (usuário, valem acima das regras antigas abaixo)
 
 - **Nome:** tudo que o caçador lê ou ouve diz "espreita", nunca "tocaia" (app, celular, voz, mapa do jogo, LEIA-ME).

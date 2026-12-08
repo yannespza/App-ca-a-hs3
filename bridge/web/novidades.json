@@ -1,5 +1,18 @@
 [
  {
+  "id": "2026-12-08h",
+  "titulo": "Espreita da missão segue o bicho ao vivo; barracas em morro e teleporte sem queda",
+  "itens": [
+   "Missão com o animal certo (veterano): a espreita agora fica onde ele ESTÁ, pela leitura ao vivo. Dentro de uma zona, é a zona; andando fora das zonas, o círculo fica nele e segue ele. Acabou o palpite de \"para onde ele vai\".",
+   "Ao aceitar a missão vale onde ele está naquela hora (antes usava a zona vista na oferta, com hora prevista horas depois).",
+   "Ele saiu de onde a espreita está: com você longe, a espreita muda sozinha para onde ele está; com você no ponto, vem um aviso em texto com a distância e o lado, e o botão \"Mudar a espreita para onde ele está\".",
+   "Teleporte da missão: um salto só para o ponto de viagem mais perto (acampamento, torre, agente ou barraca) e de lá a pé. Saíram o salto ao lado do ponto e as etapas, que faziam cair e desmaiar.",
+   "Barracas: a viagem pelo mapa do jogo agora chega no ponto exato guardado de cada barraca. Em morro ela punha você dentro da terra.",
+   "Barraca montada logo depois de um teleporte demora até 1 min e meio para aparecer no jogo: o app avisa e não cobra outra no mesmo lugar.",
+   "A correção da viagem pelo mapa do jogo até as barracas só vale depois de fechar e abrir o jogo uma vez. O resto já vale. Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08g",
   "titulo": "Ferido morre ou não, troféus no fim da vida e a nota da caçada item por item",
   "itens": [

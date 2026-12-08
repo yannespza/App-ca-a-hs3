@@ -1980,6 +1980,17 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                         return {"ok": False, "erro": "Não consegui cobrar a taxa agora. Tente de novo."}
                     m["taxa_paga"] = taxa
                 m["status"], m["aceita_em"] = "ativa", time.time()
+                alvo_ = (m.get("cond") or {}).get("alvo_id")
+                if m.get("tocaia") and alvo_ is not None:
+                    # 08/12 06h50 (usuário: "me mandou fora do horário e para a zona errada"): a zona da oferta foi vista
+                    # minutos antes de aceitar. Ao aceitar vale onde o alvo está AGORA; sem a leitura dele (o app acabou
+                    # de abrir: ~2 min), não marca nada: o app marca assim que achar (tocaia_earl, "sem tocaia ainda")
+                    zv_, _mot = painel.zona_do_alvo(self, alvo_, m["tocaia"]["especie"])
+                    if zv_ is not None:
+                        m["tocaia"] = {"especie": m["tocaia"]["especie"], "zona": painel.zona_ref(zv_)}
+                    else:
+                        m.pop("tocaia", None)
+                        m.pop("local", None)
                 if m.get("tocaia"):              # missão de tocaia do Earl: o plano entra em uso com a zona da missão
                     t_ = m["tocaia"]
                     pl_ = self.usar_tocaia(t_["especie"], t_["zona"], missao=m["id"])
@@ -1988,8 +1999,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                                       "raio_m": missoes.RAIO_TOCAIA_M}
                 if m.get("urgente"):             # 03/12 (usuário): ao aceitar a missão do veterano, resumo da zona por voz
                     txt = painel.resumo_zona_veterano(self, m) if m.get("tocaia") else None
-                    self.avisar("Missão do veterano aceita. " + (txt or "Ainda não sei para qual zona ele vai: quando o jogo "
-                                "mostrar, eu marco a espreita e faço o resumo."), titulo="Missão aceita", icone="trilha", falar=True)
+                    self.avisar("Missão do veterano aceita. " + (txt or "Ainda não achei ele na leitura da reserva (logo depois de "
+                                "abrir o app leva uns 2 minutos). Assim que achar, marco a espreita onde ele estiver."),
+                                titulo="Missão aceita", icone="trilha", falar=True)
                 if m.get("censo") and not m.get("local"):
                     loc = self.zona_provavel(m)
                     if loc:
@@ -4277,14 +4289,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         zona = (e or {}).get("zona") or m["tocaia"].get("zona")
         if not isinstance(espera, dict) or not isinstance(zona, dict):
             return {"ok": False, "erro": "A espreita ainda não tem ponto marcado."}
-        if (e or {}).get("espreita"):
-            # 07/12 (usuário): a ~300 m do ponto da espreita, escolhido no jogo: chão medido, estrutura perto e visão
-            # limpa até a zona, nessa ordem. O vento não entra; ao chegar o app diz se você está contra ou a favor dele.
-            virou = False
-            ok, etapas = self.viajar_espreita(e)
-        else:
-            pt, virou = painel.ponto_teleporte_tocaia(self, espera, zona)
-            ok, etapas = self.viajar(pt["x"], pt["y"])
+        # 08/12 06h50 (usuário: "fui, deu desmaio; fui de novo, deu certo"): a missão do veterano ainda usava o caminho
+        # antigo (salto 20 m ao lado de um ponto do mapa, na altura dele, e etapas até o ponto de espera: caía).
+        # Regra 1 da espreita (07/12 22h15) para TODA tocaia: um salto só, para o ponto oficial mais perto, e de lá a pé.
+        virou = False
+        ok, etapas = self.viajar_espreita(e or {"zona": zona})
         if not ok:
             return {"ok": False, "erro": getattr(self, "_erro_viagem", None) or "O jogo não está respondendo."}
         espera_h = None
@@ -4391,6 +4400,14 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if not p or self.estado.get("chao") is False:
                 return {"ok": False, "erro": "Fique parado no chão para montar a barraca."}
             x, y, z = float(p["x"]), float(p["y"]), float(p.get("z") or 0)
+            # 08/12 06h50 (usuário: "tirei e coloquei a barraca, ela sai mas não reaparece"): logo depois de um teleporte
+            # o mod só cria a barraca no jogo quando a região acaba de carregar (até 1 min e meio; criar antes fecha o
+            # jogo). Ele comprou de novo sem ver a primeira (pagou 5, ficou com 2). Barraca montada aqui há menos de
+            # 2 min: não cobra outra.
+            agora_ = time.time()
+            if any(agora_ - (b.get("ts") or 0) < 120 and math.hypot(b["x"] - x, b["y"] - y) < 4000 for b in lista):
+                return {"ok": False, "erro": "Você acabou de montar uma barraca aqui. Depois de um teleporte o jogo leva até "
+                                             "1 min e meio para mostrar a barraca nova: espere, sem comprar de novo."}
             if self.barraca_fisica():
                 yaw = math.radians((self.estado or {}).get("yaw") or 0)
                 x, y = x + math.cos(yaw) * 1000, y + math.sin(yaw) * 1000
@@ -4401,6 +4418,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             # a chegada é onde você está de pé ao montar (x, y e altura exatos); o teleporte "ir" vai direto para ela
             lista.append({"id": ref, "x": x, "y": y, "z": z, "nome": self._nome_barraca(lista), "ts": time.time(), "pendente": ref,
                           "chegada": {"x": float(p["x"]), "y": float(p["y"]), "z": float(p.get("z") or 0)}})
+            if self.barraca_fisica() and agora_ < getattr(self, "pausa_pos_ate", 0) + 45:       # teleporte do app há menos de 90 s
+                self.avisar("Barraca montada. Como você acabou de se teleportar, ela aparece no jogo em até 1 minuto e meio "
+                            "(o jogo ainda está carregando a região).", titulo="Barraca", icone="trilha", card=False)
         elif acao == "carro":
             b = next((b for b in lista if b["id"] == corpo.get("id")), None)
             if not b:

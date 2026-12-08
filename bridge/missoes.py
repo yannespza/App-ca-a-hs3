@@ -1186,7 +1186,8 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
         cred += preco_taxidermia                 # o Earl paga a taxidermia
     if pl:
         z = pl["zona"]
-        lugar = f"zona de {(z.get('tipo_nome') or '').lower()}, para onde ele vai"
+        lugar = ("onde ele está agora, fora das zonas (o app segue ele)" if z.get("vivo")
+                 else f"zona de {(z.get('tipo_nome') or '').lower()}, onde ele está agora")
     else:
         lugar = None
     fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "

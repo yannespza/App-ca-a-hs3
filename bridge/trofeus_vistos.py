@@ -129,7 +129,7 @@ def _acompanhar(c, painel, a, k, sim_bichos, sim_mortos):
         z, motivo = painel.zona_do_alvo(c, int(k), a.get("especie"))
         if z is not None:
             out["tocaia"] = {"x": z["x"], "y": z["y"], "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
-                             "indo": motivo == "indo"}
+                             "indo": False, "vivo": bool(z.get("vivo"))}
         else:
             out["motivo"] = motivo
     except Exception as e:

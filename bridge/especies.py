@@ -107,7 +107,8 @@ def nome_pelagem(v):
     if isinstance(v, str):
         return {"Albino": "Albino", "Melanistic": "Melânico", "Piebald": "Malhado"}.get(v, v)
     return PELAGEM.get(int(v), "Rara")
-NOME_ZONA_TIPO = {"Drinking": "bebida", "Eating": "alimentação", "Sleeping": "descanso", "Roaming": "circulação"}
+NOME_ZONA_TIPO = {"Drinking": "bebida", "Eating": "alimentação", "Sleeping": "descanso", "Roaming": "circulação",
+                  "Bando": "onde o bando está agora"}      # 08/12: espreita no bicho ao vivo, fora das zonas
 
 
 # ------------------------------------------------------------------ geometria

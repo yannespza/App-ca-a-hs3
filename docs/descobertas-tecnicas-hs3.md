@@ -400,6 +400,18 @@ Lido no jogo, no Colorado, com o jogo aberto. Nada disso o app usa ainda.
   barraca nasce provisória e é assentada (K2_SetActorLocation) quando você chega a 300 m. Para medir com a barraca
   já criada, a colisão dela é desligada durante o traço (senão o traço bate no teto da lona).
 
+## Barraca: viagem pelo mapa do jogo em morro e barraca que "não reaparece" (08/12 06h50, pelo registro)
+
+- A viagem rápida do MAPA DO JOGO para as barracas do app chegava em 4 pontos a 10 m da barraca, na altura da barraca
+  + 2,5 m. Em morro o chão a 10 m de lado pode estar 4–5 m acima (Barraca 11: chegada 5,1 m acima da barraca): o
+  caçador nascia dentro da terra e desmaiava. Agora `barracas_jogo.txt` leva no 6º campo a chegada exata
+  ("x,y,z", onde o caçador ficou de pé) e `barracas.lua` põe os 4 pontos nela (+30 cm). `barraca3d.lua` lê só os 4
+  primeiros campos (não muda).
+- Barraca montada até 90 s depois de um teleporte só aparece no jogo quando o calmo do mod acaba (criar o objeto com
+  a região carregando fecha o jogo: isso não muda). O usuário, sem ver a barraca, comprou de novo: 5 cobranças de
+  $300 e 2 barracas. O app agora não cobra outra barraca a menos de 40 m de uma montada há menos de 2 min e avisa
+  em texto que ela aparece em até 1 min e meio.
+
 ## Teleporte para dentro da água (07/12 23h50, visto no jogo)
 
 - Server_SafeFastTravel com o destino dentro de lago/rio: o jogo aceita, e segundos depois devolve o caçador para perto

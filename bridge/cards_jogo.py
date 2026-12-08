@@ -33,8 +33,15 @@ class CardsJogo:
         if not pasta or not nivel:
             return
         bs = [b for b in self.barracas() if not b.get("pendente")] if self.em_reserva() else []
-        corpo = "".join(f"{b['id']}\t{b['x']:.1f}\t{b['y']:.1f}\t{b.get('z') or 0:.1f}\t{' '.join(str(b.get('nome') or 'Barraca').split())}\n"
-                        for b in bs)
+        # 08/12 06h50 (usuário: "barracas não guardam posição em lugares altos; teleporte para dentro da terra, desmaio"):
+        # a viagem pelo MAPA DO JOGO chegava em 4 pontos a 10 m da barraca, na altura dela + 2,5 m; em morro o chão ali
+        # é mais alto e você nascia dentro da terra. O 6º campo leva a chegada exata (onde você ficou de pé), a mesma
+        # do botão "Ir" do app; barracas.lua põe os 4 pontos nela.
+        def chegada(b):
+            ch = b.get("chegada") if isinstance(b.get("chegada"), dict) else None
+            return f"\t{ch['x']:.1f},{ch['y']:.1f},{ch['z']:.1f}" if ch and ch.get("z") else ""
+        corpo = "".join(f"{b['id']}\t{b['x']:.1f}\t{b['y']:.1f}\t{b.get('z') or 0:.1f}\t{' '.join(str(b.get('nome') or 'Barraca').split())}"
+                        f"{chegada(b)}\n" for b in bs)
         versao = hashlib.md5((nivel + corpo).encode("utf-8")).hexdigest()[:10]
         texto = f"#versao {versao} {nivel}\n{corpo}"
         if texto == getattr(self, "_barracas_jogo", None):
@@ -71,7 +78,7 @@ class CardsJogo:
             z = zm[1]
             esp, zona = e["espera"], e["zona"]
             linhas.append(("emb_alvo", esp["x"], esp["y"], z, "Espreita: espere aqui", "alvo"))
-            linhas.append(("emb_zona", zona["x"], zona["y"], z, f"Zona de {zona.get('tipo_nome') or 'animais'} ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
+            linhas.append(("emb_zona", zona["x"], zona["y"], z, ("Bando agora" if zona.get("vivo") else f"Zona de {zona.get('tipo_nome') or 'animais'}") + f" ({e.get('especie_nome') or ''})".replace(" ()", ""), "zona"))
             rota = [p for p in e.get("rota") or [] if isinstance(p, dict) and "x" in p]
             d = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"]) / 100
             if len(rota) >= 2:

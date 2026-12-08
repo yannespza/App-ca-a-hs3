@@ -1191,7 +1191,12 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
     melhor = None
     terr0 = rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
     fz = (fixo or {}).get("zona") or zona_escolhida
-    if fz:
+    if fz and fz.get("vivo"):
+        # 08/12 06h50 (usuário: "me mandou para a zona errada, o bando estava em outra; já monitoramos o bando em tempo
+        # real"): missão com o animal certo: a espreita fica ONDE ELE ESTÁ agora (leitura da reserva), mesmo fora das zonas
+        livres = [{"x": fz["x"], "y": fz["y"], "especie": tag, "tipo": "Bando", "descoberta": True, "vivo": True,
+                   "horas": list(range(24))}]
+    elif fz:
         livres = [min(alvo, key=lambda z: (z["x"] - fz["x"]) ** 2 + (z["y"] - fz["y"]) ** 2)]
     bandos = bandos_vistos(c, tag, alvo)
     vivos_esp = _vivos_da(c, tag)
@@ -1207,7 +1212,7 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
         vivo = previsao_viva(c, z, tag)
         atrasado = False
         # 02/12 (o urso/veado que "devia" vir e não veio): o bando visto agora pelo jogo manda mais que o horário
-        ocupada = next((g for g in bandos if _dist(g, z) < 120), None) or (na_zona(c, tag, z, vivos=vivos_esp) > 0)
+        ocupada = z.get("vivo") or next((g for g in bandos if _dist(g, z) < 120), None) or (na_zona(c, tag, z, vivos=vivos_esp) > 0)
         longe_parado = not ocupada and not vivo and any(_dist(g, z) < 900 and g["zona_perto"] is not z for g in bandos)
         no_alcance = _dist(pos, z) <= LEITURA_M          # o jogo mostra os animais dela: sabemos o que está acontecendo
         ac = a_caminho(c, z, tag)                       # 02/12: bando a 200 m+ vindo para a zona
@@ -1511,7 +1516,9 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
     passos = [
         f"Vá até o ponto de aproximação ({ate_aprox} m pela rota do mapa{f', {round(trilha_m)} m por trilha ou estrada' if trilha_m else ''}).",
         f"De lá, entre devagar até o ponto de espera ({round(_dist(aprox, espera))} m), com o vento no rosto.",
-        f"Espere olhando para o {_rumo_nome(rumo_espera)}: a zona de {NOME_ZONA_TIPO.get(z.get('tipo'), '')} fica a {round(_dist(espera, z))} m.",
+        f"Espere olhando para o {_rumo_nome(rumo_espera)}: "
+        + (f"o bando estava a {round(_dist(espera, z))} m quando marquei (o círculo no mapa segue ele)." if z.get("vivo")
+           else f"a zona de {NOME_ZONA_TIPO.get(z.get('tipo'), '')} fica a {round(_dist(espera, z))} m."),
     ]
     if est:
         passos[1] = f"De lá, entre devagar até a {est.get('nome', 'estrutura').lower()} ({round(_dist(aprox, espera))} m), com o vento no rosto."
@@ -1556,7 +1563,8 @@ def emboscada(c, tag, arma_tipo=None, fixo=None, zona_escolhida=None, origem=Non
                              for o in sorted(opcoes, key=lambda o: -o[0]) if o[1] is not z][:3] if not fixo else [],
             "zona_aberta": round(abertura(terr0, z, 80), 2),
             "zona": {"x": z["x"], "y": z["y"], "tipo": z.get("tipo"), "tipo_nome": NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
-                     "descoberta": bool(z.get("descoberta")), "faixas": horario_zona(c, z),
+                     "descoberta": bool(z.get("descoberta")), "faixas": [] if z.get("vivo") else horario_zona(c, z),
+                     "vivo": bool(z.get("vivo")),
                      "horas_fonte": z.get("horas_fonte") or ("binóculo" if z.get("horas") else ("horário do jogo" if z.get("horas_jogo") else "padrão")),
                      "historico": historico_zona(c, z)},
             "espera": {"x": espera["x"], "y": espera["y"], "dist_zona": round(_dist(espera, z)), "estrutura": (est or {}).get("nome"),
@@ -2270,15 +2278,23 @@ def zona_do_alvo(c, alvo_id, tag):
     a = next((x for x in vivos if str(x.get("id")) == str(alvo_id) and isinstance(x.get("x"), (int, float))), None)
     if a is None:
         return None, "fora da leitura do jogo"
-    if tem_leitura_destino(c, alvo_id):
-        zi = indo_para(c, alvo_id, tag)
-        if zi is not None:
-            return zi, "indo"
+    # 08/12 06h50 (usuário: "me mandou fora do horário e para a zona errada; o bando estava em outra. Não entendo por
+    # que é tão difícil se já monitoramos o bando em tempo real"): acabou o palpite de "para onde ele vai" (lobo vagueia e
+    # troca de destino a toda hora; a zona marcada ficava vazia). Vale ONDE ELE ESTÁ agora: dentro de uma zona dele
+    # (até 120 m), essa zona; fora de todas, o próprio lugar do bicho (zona "viva", que o app move junto com ele).
     zs = [z for z in c.zonas() if _mesma(z.get("especie"), tag)]
     perto = min(zs, key=lambda z: _dist(a, z)) if zs else None
     if perto is not None and _dist(a, perto) < 120:
         return perto, "na zona"
-    return None, "ainda não está indo para nenhuma zona"
+    return {"x": a["x"], "y": a["y"], "especie": tag, "tipo": "Bando", "descoberta": True, "vivo": True}, "fora das zonas"
+
+
+def zona_ref(z):
+    """O que se guarda de uma zona na missão/plano: x, y e, na zona viva (o lugar do bicho), a marca "vivo"."""
+    d = {"x": z["x"], "y": z["y"]}
+    if z.get("vivo"):
+        d["vivo"] = True
+    return d
 
 
 def tem_leitura_destino(c, id_):
@@ -3165,16 +3181,17 @@ def resumo_zona_veterano(c, m):
     z, esp_pt = e["zona"], e["espera"]
     nome = (nome_especie(e.get("especie")) or "").lower()
     tipo = (z.get("tipo_nome") or NOME_ZONA_TIPO.get(z.get("tipo"), "animais")).lower()
-    fr = [f"A espreita é na zona de {tipo}" + (f" de {nome}" if nome else "")]
+    fr = [(f"A espreita é onde o {nome or 'animal'} está agora, fora das zonas" if z.get("vivo")
+           else f"A espreita é na zona de {tipo}" + (f" de {nome}" if nome else ""))]
     if isinstance(pos, dict):
         fr[0] += f", a {round(_dist(pos, esp_pt) / 10) * 10} metros de você, para o {_rumo_nome(_rumo_bussola(pos, esp_pt))}"
     fr[0] += "."
     alvo = (m.get("cond") or {}).get("alvo_id")
     if alvo is not None:
         zz, motivo = zona_do_alvo(c, alvo, e.get("especie"))
-        if zz is not None and _dist(zz, z) < 5:
-            fr.append("O veterano está indo para lá." if motivo == "indo" else "O veterano está lá agora.")
-    fr.append(f"Espere do lado {_rumo_nome(_rumo_bussola(z, esp_pt))} da zona, com o vento a favor.")
+        if zz is not None and _dist(zz, z) < 130:
+            fr.append("Ele está andando: o círculo no mapa segue ele." if z.get("vivo") else "O veterano está lá agora.")
+    fr.append(f"Espere do lado {_rumo_nome(_rumo_bussola(z, esp_pt))} {'dele' if z.get('vivo') else 'da zona'}, com o vento a favor.")
     if e.get("viagem"):
         fr.append(f"Viagem rápida até {e['viagem']}.")
     return " ".join(fr)

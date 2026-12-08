@@ -523,24 +523,35 @@ def _confirmar_rumo(c, mid):
     c.vigiar_rumo_alvo()
 
 
-@regra("Missão com alvo: tocaia na zona para onde ele vai; mudou de rumo → longe muda sozinha, no ponto só avisa e sugere")
+@regra("Missão com alvo (08/12 06h50): a espreita fica ONDE ELE ESTÁ agora (zona dele ou, fora das zonas, o lugar do bicho); saiu → longe muda sozinha, no ponto só avisa e sugere")
 def t_rumo_do_alvo(c, mod, painel, **_):
     longe = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 380)
-    # parado longe das zonas: não dá para prever (não marca zona qualquer)
-    cenario(c, mod, animais=[_bicho(81, longe, None, comp="Eating")])
-    painel.rastrear_animais(c)
-    z, motivo = painel.zona_do_alvo(c, 81, ESP)
-    assert z is None, f"marcou zona sem saber para onde ele vai: {motivo}"
-    # andando para a comida
+    # fora das zonas, andando para a comida: NÃO vale mais "para onde ele vai" (lobo troca de destino; o usuário era
+    # mandado para zona vazia). Vale o lugar dele, como zona "viva"
     a = _bicho(81, longe, _rumo(longe, Z_COMER, 70))
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": [a]})
+    cenario(c, mod, animais=[a])
     painel.rastrear_animais(c)
     pr = c._trilhas_animais["81"]["pernas"]
     pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
     painel.rastrear_animais(c)
     z, motivo = painel.zona_do_alvo(c, 81, ESP)
-    assert z is not None and dist(z, Z_COMER) < 5 and motivo == "indo", (z, motivo)
-    # missão ativa com a tocaia na bebida; você longe (> 300 m do ponto): muda sozinha para a comida
+    assert z is not None and z.get("vivo") and dist(z, longe) < 5 and motivo == "fora das zonas", (z, motivo)
+    assert painel.zona_ref(z) == {"x": z["x"], "y": z["y"], "vivo": True}
+    # o plano aceita o lugar do bicho como zona (não gruda na zona mais perto)
+    rel_antes = c.cfg.get("relevo_jogo")
+    c.cfg["relevo_jogo"] = False                  # sem esperar a medida do mod (nada responde no teste)
+    pl = painel.emboscada(c, ESP, zona_escolhida=painel.zona_ref(z))
+    assert pl.get("ok") and pl["zona"]["vivo"] and dist(pl["zona"], longe) < 5 and pl["zona"]["tipo"] == "Bando", pl.get("erro") or pl["zona"]
+    assert 20 < dist(pl["espera"], longe) < 400 and "o bando estava a" in pl["passos"][-1 if len(pl["passos"]) == 3 else 2], pl["passos"]
+    # dentro de uma zona dele (≤ 120 m): a zona
+    na_comida = _rumo(Z_COMER, P, 60)
+    escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(81, na_comida, None, comp="Eating")]})
+    painel.rastrear_animais(c)
+    z, motivo = painel.zona_do_alvo(c, 81, ESP)
+    assert z is not None and not z.get("vivo") and dist(z, Z_COMER) < 5 and motivo == "na zona", (z, motivo)
+    # sem a leitura dele: nada
+    assert painel.zona_do_alvo(c, 999, ESP) == (None, "fora da leitura do jogo")
+    # missão ativa com a espreita na bebida e o alvo na comida; você longe (> 300 m do ponto): muda sozinha para a comida
     esp_b = _rumo(Z_BEBER, P, 120)
     m = {"id": "mx", "status": "ativa", "tipo": "combo", "cond": {"alvo_id": 81}, "urgente": True, "reserva": c.reserva(),
          "tocaia": {"especie": ESP, "zona": dict(Z_BEBER)}, "local": {"x": esp_b["x"], "y": esp_b["y"], "z": 0, "raio_m": 100},
@@ -548,39 +559,56 @@ def t_rumo_do_alvo(c, mod, painel, **_):
     c.dados["missoes"] = [m]
     falas = []
     c.avisar = lambda *a_, **k: falas.append(a_[0] if a_ else "")
-    rel_antes = c.cfg.get("relevo_jogo")
-    c.cfg["relevo_jogo"] = False                  # sem esperar a medida do mod (nada responde no teste)
-    c.estado["pos"] = {"x": esp_b["x"] + 60000, "y": esp_b["y"], "z": P["z"]}
-    c._rumo_olhou = 0
-    c._rumo_conf = {}
-    c.vigiar_rumo_alvo()
-    assert dist(m["tocaia"]["zona"], Z_BEBER) < 5 and not falas, "mudou na 1ª leitura (a virada tem de durar 30 s)"
-    _confirmar_rumo(c, "mx")
-    assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and falas and "Mudei a espreita" in falas[-1], (m["tocaia"], falas)
-    # agora com a tocaia na comida e você no ponto dela, ele vira para a bebida: não muda, avisa e sugere
-    lado = _rumo(Z_BEBER, {"x": Z_BEBER["x"] + 30000, "y": Z_BEBER["y"] + 20000}, 380)   # do outro lado da bebida
-    b = _bicho(81, lado, _rumo(lado, Z_BEBER, 90))
-    escrever(mod, "animais.json", {"ts": time.time(), "animais": [b]})
-    painel.rastrear_animais(c)
-    pr = c._trilhas_animais["81"]["pernas"]
-    pr[-1] = (time.time() - 30,) + tuple(pr[-1][1:])
-    painel.rastrear_animais(c)
-    zb = painel.zona_do_alvo(c, 81, ESP)[0]
-    assert zb is not None and dist(zb, Z_BEBER) < 5, f"não viu a virada para a bebida: {zb}"
-    if True:
+    try:
+        c.estado["pos"] = {"x": esp_b["x"] + 60000, "y": esp_b["y"], "z": P["z"]}
+        c._rumo_olhou = 0
+        c._rumo_conf = {}
+        c.vigiar_rumo_alvo()
+        assert dist(m["tocaia"]["zona"], Z_BEBER) < 5 and not falas, "mudou na 1ª leitura (tem de durar 30 s)"
+        _confirmar_rumo(c, "mx")
+        assert dist(m["tocaia"]["zona"], Z_COMER) < 5 and not m["tocaia"]["zona"].get("vivo"), m["tocaia"]
+        assert falas and "na zona de alimentação" in falas[-1] and "Mudei a espreita para onde ele está" in falas[-1], falas
+        # ele sai da comida e anda fora das zonas; você longe: a espreita vai para o lugar dele (zona viva)
+        fora = _rumo(Z_COMER, {"x": Z_COMER["x"] - 30000, "y": Z_COMER["y"] - 20000}, 300)
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(81, fora, None, comp="Walking")]})
+        painel.rastrear_animais(c)
+        m["tocaia_mudou_em"] = 0
+        c.estado["pos"] = {"x": m["local"]["x"] + 60000, "y": m["local"]["y"], "z": P["z"]}
+        c._rumo_olhou = 0
+        c.vigiar_rumo_alvo()
+        _confirmar_rumo(c, "mx")
+        assert m["tocaia"]["zona"].get("vivo") and dist(m["tocaia"]["zona"], fora) < 5, m["tocaia"]
+        assert "andando fora das zonas" in falas[-1], falas[-1]
+        # andou 100 m: ainda é "aqui" (só conta a 150 m+ do centro marcado, senão mudaria a cada passo)
+        n_falas = len(falas)
+        perto_ = {"x": fora["x"] + 10000, "y": fora["y"], "z": P["z"]}
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(81, perto_, None, comp="Walking")]})
+        painel.rastrear_animais(c)
+        m["tocaia_mudou_em"] = 0
+        c._rumo_olhou = 0
+        c.vigiar_rumo_alvo()
+        _confirmar_rumo(c, "mx")
+        assert dist(m["tocaia"]["zona"], fora) < 5 and len(falas) == n_falas, (m["tocaia"], falas[n_falas:])
+        # com você no ponto e ele indo embora (300 m): não muda, avisa (texto) e sugere; o botão leva para onde ele está
+        longe2 = {"x": fora["x"] + 30000, "y": fora["y"], "z": P["z"]}
+        escrever(mod, "animais.json", {"ts": time.time(), "animais": [_bicho(81, longe2, None, comp="Walking")]})
+        painel.rastrear_animais(c)
         c.estado["pos"] = {"x": m["local"]["x"] + 2000, "y": m["local"]["y"], "z": P["z"]}
         m["tocaia_mudou_em"] = 0
         c._rumo_olhou = 0
         c.vigiar_rumo_alvo()
         _confirmar_rumo(c, "mx")
-        assert dist(m["tocaia"]["zona"], Z_COMER) < 5, "mudou a tocaia com você no ponto"
-        assert m.get("sugestao_zona") and "botão" in falas[-1], (m.get("sugestao_zona"), falas[-1:])
+        assert dist(m["tocaia"]["zona"], fora) < 5, "mudou a espreita com você no ponto"
+        sz = m.get("sugestao_zona")
+        assert sz and sz["vivo"] and sz["dist"] == 300 and "botão" in falas[-1] and "saiu daqui" in falas[-1], (sz, falas[-1:])
         r = c.mudar_tocaia_para_alvo("mx")
-        assert r.get("ok") and dist(m["tocaia"]["zona"], Z_BEBER) < 5, r
-    c.avisar = lambda *a, **k: None
-    c.dados["missoes"] = []
-    c.emboscada_ativa = None
-    c.cfg["relevo_jogo"] = rel_antes
+        assert r.get("ok") and m["tocaia"]["zona"].get("vivo") and dist(m["tocaia"]["zona"], longe2) < 5, (r, m["tocaia"])
+        assert (c.emboscada_ativa or {}).get("missao") == "mx" and c.emboscada_ativa["zona"]["vivo"], c.emboscada_ativa
+    finally:
+        c.avisar = lambda *a, **k: None
+        c.dados["missoes"] = []
+        c.emboscada_ativa = None
+        c.cfg["relevo_jogo"] = rel_antes
 
 
 @regra("Alvo dentro/na beira da zona da tocaia (≤ 130 m) não 'mudou de rumo', mesmo com um trecho apontando para outra zona")
@@ -1059,9 +1087,21 @@ def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
                          "chegada": "16h00"}
     enviados = []
     c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    barracas_antes = c.dados.get("barracas")
     try:
+        # 08/12 06h50 (usuário: "fui, deu desmaio"): sem ponto oficial perto não teleporta (nada de salto ao lado de
+        # ponto do mapa nem etapas até o ponto de espera, que faziam cair) e diz por quê
+        c.dados["barracas"] = {}
         r = c.teleporte_tocaia({"missao": "tt1"})
-        assert r["ok"] and enviados and enviados[-1].startswith("teleport "), (r, enviados)
+        assert not r["ok"] and "ponto de viagem rápida" in r["erro"] and not enviados and not getattr(c, "_ponte", None), (r, enviados)
+        # com uma barraca a 150 m da zona: um salto só, direto para a chegada exata dela, com a altura guardada
+        bz = _rumo(Z_COMER, P, 160)
+        ch = _rumo(Z_COMER, P, 150)
+        c.dados["barracas"] = {c.reserva(): [{"id": "bt", "x": bz["x"], "y": bz["y"], "z": P["z"], "nome": "Barraca 1", "ts": 0,
+                                              "chegada": {"x": ch["x"], "y": ch["y"], "z": P["z"] + 37}}]}
+        r = c.teleporte_tocaia({"missao": "tt1"})
+        assert r["ok"] and not r["etapas"] and len(enviados) == 1 and not getattr(c, "_ponte", None), (r, enviados)
+        assert enviados[-1] == f"teleport {ch['x']:.0f} {ch['y']:.0f} {P['z'] + 37:.0f}", enviados
         x, y = map(float, enviados[-1].split()[1:3])
         assert dist({"x": x, "y": y}, Z_COMER) < 200, "teleportou longe da zona"
         assert not c.teleporte_tocaia({"missao": "outra"})["ok"], "teleportou para missão que não existe"
@@ -1079,6 +1119,8 @@ def t_tocaia_aceita_teleporte_mochila(c, mod, painel, **_):
         c.emboscada_ativa = None
         c.dados["missoes"] = []
         c.dados.pop("mochila_missao", None)
+        c.dados["barracas"] = barracas_antes if barracas_antes is not None else {}
+        c._chegada_espreita = None
 
 
 @regra("Avisos sonoros (03/12): só oferta do veterano 85%+, resumo da zona ao aceitar, chegada no círculo e fim da tocaia")
@@ -1120,8 +1162,23 @@ def t_avisos_sonoros(c, mod, painel, **_):
     finally:
         c.avisar = lambda *a_, **k: None
     assert r.get("ok", True) is not False, r
-    assert falas and falas[-1][1] is True and falas[-1][0].startswith("Missão do veterano aceita. A espreita é na zona"), falas
-    assert "indo para lá" in falas[-1][0] and "vento a favor" in falas[-1][0], falas[-1][0]
+    # 08/12 06h50: ao aceitar vale onde ele ESTÁ agora (aqui: andando fora das zonas), não a zona da oferta
+    assert falas and falas[-1][1] is True and falas[-1][0].startswith("Missão do veterano aceita. A espreita é onde o"), falas
+    assert "fora das zonas" in falas[-1][0] and "segue ele" in falas[-1][0] and "vento a favor" in falas[-1][0], falas[-1][0]
+    assert m["tocaia"]["zona"].get("vivo") and dist(m["tocaia"]["zona"], alvo) < 5, m["tocaia"]
+    # sem a leitura do alvo (o app acabou de abrir): não manda para a zona velha da oferta; marca quando achar
+    m2 = {"id": "vu2", "status": "oferta", "urgente": True, "titulo": "URGENTE", "cond": {"alvo_id": 4242, "taxidermia": True},
+          "tocaia": {"especie": ESP, "zona": {"x": Z_COMER["x"], "y": Z_COMER["y"]}}, "local": {"x": 1, "y": 2, "z": 0}, "reserva": c.reserva()}
+    c.dados["missoes"] = [m2]
+    c.emboscada_ativa = None
+    falas.clear()
+    c.avisar = lambda texto, **k: falas.append((texto, k.get("falar")))
+    try:
+        c.acao_missao("aceitar", "vu2")
+    finally:
+        c.avisar = lambda *a_, **k: None
+    assert "tocaia" not in m2 and "local" not in m2 and c.emboscada_ativa is None, (m2, c.emboscada_ativa)
+    assert falas and "Ainda não achei ele na leitura da reserva" in falas[-1][0], falas
     c.dados["missoes"] = []
     c.emboscada_ativa = None
 
@@ -2345,6 +2402,50 @@ def t_espreita_gerais(c, mod, painel, **_):
         c.emboscada_ativa = None
         c._ponte = None
         c.dados["missoes"] = []
+
+
+@regra("Barracas (08/12 06h50): a viagem pelo MAPA DO JOGO chega na chegada exata (morro: nascia dentro da terra); montou aqui há menos de 2 min não cobra outra")
+def t_barraca_mapa_do_jogo(c, mod, painel, **_):
+    import os as _os
+    cenario(c, mod)
+    res = c.reserva()
+    lista = c.dados.setdefault("barracas", {}).setdefault(res, [])
+    antes = list(lista)
+    enviados, falas = [], []
+    c.enviar_comando = lambda linhas: enviados.extend(linhas) or True
+    c.avisar = lambda *a_, **k: falas.append(a_[0] if a_ else "")
+    try:
+        lista[:] = [{"id": "b1", "x": 1000.0, "y": 2000.0, "z": -500.0, "nome": "Barraca 1", "ts": 0,
+                     "chegada": {"x": 0.0, "y": 2000.0, "z": 9.25}},
+                    {"id": "b2", "x": 5000.0, "y": 6000.0, "z": -700.0, "nome": "Barraca  2", "ts": 0}]      # antiga, sem chegada
+        c._barracas_jogo = None
+        c.escrever_barracas_jogo()
+        linhas = open(_os.path.join(mod, "barracas_jogo.txt"), encoding="utf-8").read().splitlines()
+        assert linhas[0].startswith("#versao ") and linhas[0].endswith(NIVEL), linhas[0]
+        # 6º campo: a chegada exata (barracas.lua põe nela os 4 pontos da viagem do mapa); a barraca 3D lê só os 4 primeiros
+        assert linhas[1] == "b1\t1000.0\t2000.0\t-500.0\tBarraca 1\t0.0,2000.0,9.2", linhas[1]
+        assert linhas[2] == "b2\t5000.0\t6000.0\t-700.0\tBarraca 2", linhas[2]
+        lua = open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "mod", "HS3Discovery", "Scripts",
+                                 "barracas.lua"), encoding="utf-8").read()
+        assert "it.cx, it.cy, it.cz + 30" in lua and "info.cz ~= it.cz" in lua, "barracas.lua não usa a chegada exata na viagem do mapa"
+        # montar: a primeira cobra; outra no mesmo lugar em menos de 2 min não cobra (o jogo demora a mostrar depois de teleporte)
+        lista[:] = []
+        c.pausa_pos_ate = time.time() + 30                     # teleporte do app há 15 s
+        r = c.acao_barraca({"acao": "comprar"})
+        assert r["ok"] and [e for e in enviados if e.startswith("cobrar ")] and len(lista) == 1, (r, enviados)
+        if c.barraca_fisica():
+            assert falas and "aparece no jogo em até 1 minuto e meio" in falas[-1], falas
+        n = len(enviados)
+        r = c.acao_barraca({"acao": "comprar"})
+        assert not r["ok"] and "acabou de montar" in r["erro"] and len(enviados) == n and len(lista) == 1, (r, enviados[n:])
+        lista[0]["ts"] -= 200                                  # passados os 2 min: pode montar outra
+        assert c.acao_barraca({"acao": "comprar"})["ok"] and len(lista) == 2
+    finally:
+        del c.enviar_comando
+        c.avisar = lambda *a, **k: None
+        c.pausa_pos_ate = 0
+        lista[:] = antes
+        c._barracas_jogo = None
 
 
 @regra("Barracas (07/12 23h35): chegada exata guardada ao montar e na visita; o 'ir' vai direto para ela, sem queda")
