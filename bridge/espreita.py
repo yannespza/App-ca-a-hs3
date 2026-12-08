@@ -291,6 +291,36 @@ def quem_na_zona(c, ids, censo=None, reqs=None):
     return out
 
 
+def virada_ano_h(c):
+    """Horas do jogo até a virada de ano dos bichos (todos ganham 1 ano de uma vez; um ano deles = 3 dias do jogo).
+    Pelo cabeçalho do save (populacao.ano_do_bloco) e a data/hora do jogo de agora. None se não dá para saber."""
+    try:
+        import calendar
+        ano = (c.pop_aqui() or {}).get("ano")
+        st = c.estado or {}
+        data, h = (st.get("clima") or {}).get("data"), st.get("hora")
+        if not ano or not isinstance(h, (int, float)) or not (isinstance(data, list) and len(data) == 3):
+            return None
+        agora = calendar.timegm((int(data[0]), int(data[1]), int(data[2]), 0, 0, 0)) * 1000 + h * 3_600_000
+        falta = (ano["fim"] - agora) / 3_600_000
+        return falta if 0 < falta <= 96 else None
+    except Exception:
+        return None
+
+
+def texto_virada(c, reqs):
+    """Aviso de que a classe de idade vai mudar logo (missão que pede idade e virada em até 24 h do jogo)."""
+    if not any(r.get("classes") for r in reqs or []):
+        return None
+    falta = virada_ano_h(c)
+    if falta is None or falta > 24:
+        return None
+    reais = falta * painel.HORA_JOGO_S / 60
+    quando = f"{falta:.0f} h do jogo" if falta >= 1.5 else f"{falta * 60:.0f} min do jogo"
+    return (f"Em {quando} (~{reais:.0f} min reais) todos os bichos ficam um ano mais velhos de uma vez: os jovens de agora "
+            "mudam de classe e a lista de quem serve muda.")
+
+
 def texto_peso(c, tag, reqs):
     """Frase sobre o peso mínimo da missão: o que os seus abates dizem de cada sexo nas classes pedidas. None sem
     exigência de peso em kg."""
@@ -506,12 +536,24 @@ def pontos(c, z, tag, vp, terr=None, zonas=None, estruturas=None):
     if est:
         final = {"x": est["x"], "y": est["y"], "z": est.get("z")}
     else:
+        # 08/12 (teste no jogo: o ponto saiu "visão ruim, com um morro no meio" e os vizinhos nem eram olhados): a
+        # visão estimada (mata no caminho do olhar, altura, visada medida no jogo quando há) entra na escolha, e o
+        # leque vai até 60° de cada lado (ainda fora do caminho do cheiro até a zona).
+        try:
+            alturas = c.alturas()
+        except Exception:
+            alturas = None
         cands = []
-        for desvio in (0, -15, 15, -30, 30, -45, 45):
+        for desvio in (0, -15, 15, -30, 30, -45, 45, -60, 60):
             p = painel._ponto(z["x"], z["y"], vp5 + desvio, tiro)
-            if painel._na_agua(terr, p):
+            if painel._na_agua(terr, p) or cheiro(p, tiro):
                 continue
-            pen = abs(desvio) / 15 + 6 * len(_outras_zonas_perto(zonas, p, z, 60))
+            try:
+                vj = c.visada(p, z) if hasattr(c, "visada") else None
+                nota = painel.visao(terr, alturas, p, z, vj)["nota"]
+            except Exception:
+                nota = 0.6
+            pen = abs(desvio) / 15 + 6 * len(_outras_zonas_perto(zonas, p, z, 60)) + (1 - nota) * 8
             cands.append((pen, p))
         if cands:
             final = min(cands, key=lambda x: x[0])[1]
@@ -632,19 +674,24 @@ def zonas_com_bicho(c, tag, zonas, pos, pausa=()):
     """As zonas da espécie com bicho dentro agora (a mesma leitura dos selos verdes do mapa: bichos a até 120 m do
     centro). Zonas coladas com os mesmos bichos viram uma."""
     vivos = painel._vivos_da(c, tag)
-    cands, vistos_ids = [], set()
+    cands = []
     if not vivos:
         return cands
-    for z in zonas:
-        if z.get("especie") != tag:
-            continue
-        ids = [a.get("id") for a in vivos if painel._dist(a, z) < RAIO_NA_ZONA]
-        if not ids:
-            continue
-        chave_ids = frozenset(str(x) for x in ids)
-        if chave_ids in vistos_ids:
-            continue
-        vistos_ids.add(chave_ids)
+    # 08/12 (teste no jogo: 4 veados a 5 m do centro de uma zona de comer e a 110–119 m da zona vizinha; a lista
+    # trocava de zona conforme a ordem): cada bicho conta só na zona da espécie MAIS PERTO dele (até 120 m). Antes
+    # valiam todas as zonas a até 120 m e, entre duas com os mesmos bichos, ficava a primeira da lista.
+    zs = [z for z in zonas if z.get("especie") == tag]
+    por_zona = {}
+    for a in vivos:
+        melhor, md = None, RAIO_NA_ZONA
+        for i, z in enumerate(zs):
+            d = painel._dist(a, z)
+            if d < md:
+                melhor, md = i, d
+        if melhor is not None:
+            por_zona.setdefault(melhor, []).append(a.get("id"))
+    for i in sorted(por_zona):
+        z, ids = zs[i], por_zona[i]
         cands.append({"z": z, "n": len(ids), "ids": ids, "pausa": _chave_bando(z) in pausa or painel.chave_zona(z) in pausa,
                       "dist": painel._dist(pos, z)})
     return cands
@@ -733,7 +780,7 @@ def opcoes(c):
                       "predador": False, "por_horario": False, "missoes": missoes_, "bandos": bandos,
                       "poucos": len(bandos) < MIN_BANDOS, "exato": exato,
                       "exato_peso": exato and any(r.get("peso") for r in reqs),
-                      "peso_info": texto_peso(c, tag, reqs), "licenca": lic})
+                      "peso_info": texto_peso(c, tag, reqs), "virada_info": texto_virada(c, reqs), "licenca": lic})
     lista.sort(key=lambda o: (o["por_horario"], -len(o["bandos"]), o["nome"]))
     sem_bicho = [painel.nome_especie(t) or t for t in alvos if t not in {o["especie"] for o in lista}
                  and (painel.nome_especie(t) or t) not in sem_leitura and (painel.nome_especie(t) or t) not in nao_servem]
@@ -918,7 +965,22 @@ def vigiar(c, agora=None):
     tag, z = e.get("especie"), e["zona"]
     reg = e.setdefault("esp_reg", {})
     vivos = painel._vivos_da(c, tag)
-    n = sum(1 for a in vivos if painel._dist(a, z) < RAIO_SAIU)
+    perto = [a for a in vivos if painel._dist(a, z) < RAIO_SAIU]
+    n = len(perto)
+    # 08/12 (usuário: "quero as espreitas funcionando corretamente"): com a missão pedindo sexo, idade, peso ou o animal
+    # certo, o que vale é quem SERVE. Se a espreita começou com bicho que serve e agora só sobraram os que não servem,
+    # é como o bando ter saído: avisa e sugere outro. (Espreita que já começou sem nenhum que serve fica como estava.)
+    so_outros = False
+    try:
+        reqs = requisitos(c, tag)
+    except Exception:
+        reqs = []
+    if reqs and n:
+        ns = servem(c, [a.get("id") for a in perto], reqs)
+        if ns:
+            reg["servia"] = True
+        elif reg.get("servia"):
+            so_outros, n = True, 0
     if "chegou" not in reg and painel._dist(pos, e["espera"]) <= 25:
         reg["chegou"] = n > 0
         c.salvar_pendente = True
@@ -951,11 +1013,13 @@ def vigiar(c, agora=None):
     except Exception as x:
         print("espreita (outro bando):", x)
     e["sugestao"] = sug
+    saiu = (f"Na zona da espreita só ficaram {nome.lower()}s que não servem para a missão." if so_outros
+            else f"O bando de {nome.lower()} saiu da zona da espreita.")
     if sug:
-        texto = (f"O bando de {nome.lower()} saiu da zona da espreita. Sugiro ir para o bando {sug['n']}, "
-                 f"na zona de {str(sug['zona'] or '').lower()}.")
+        texto = f"{saiu} Sugiro ir para o bando {sug['n']}, na zona de {str(sug['zona'] or '').lower()}."
     else:
-        texto = f"O bando de {nome.lower()} saiu da zona da espreita. Nenhum outro bando de {nome.lower()} está numa zona agora."
+        texto = (f"{saiu} Nenhum outro bando de {nome.lower()} "
+                 + ("com bicho que sirva está numa zona agora." if so_outros else "está numa zona agora."))
     if hasattr(c, "avisar"):
         try:
             c.avisar(texto, titulo="Espreita", sub=nome, icone="trilha", falar=True, card=False)

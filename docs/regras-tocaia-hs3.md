@@ -55,6 +55,16 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
      "★ N podem servir (peso: confira no binóculo)", cada bicho que serve leva ★ em "Na zona", e o cartão da espécie
      explica o que os abates dizem (espreita.pesos_vistos, peso_alcanca, texto_peso). No abate o jogo dá o peso: a
      espreita só encerra com o peso pedido.
+   - Cada bicho conta só na zona da espécie mais perto dele (até 120 m). Antes um bando a 5 m de uma zona e a
+     ~115 m da vizinha aparecia nas duas, ou trocava de zona na lista (visto no jogo em 08/12).
+   - Espreita em uso: se ela começou com bicho que serve e na zona só ficaram os que não servem, o app avisa por
+     voz, uma vez, e sugere outro bando (como quando o bando sai).
+   - Ponto de espera no chão: a visão estimada até a zona entra na escolha (leque de até 60° de cada lado do vento,
+     nunca onde o cheiro vai para a zona).
+   - Virada de ano dos bichos (a cada 3 dias do jogo todos ganham 1 ano): com a missão pedindo idade e a virada em
+     até 24 h do jogo, o cartão avisa que a classe vai mudar (espreita.virada_ano_h, texto_virada).
+   - Conferido no jogo (08/12 01h15): espreita do veado junto à Barraca 19; teleporte sem queda; os 4 bichos da zona
+     no jogo (3 Juvenile + 1 Mature) batem com o censo corrigido (macho jovem ★, 2 fêmeas jovens, macho adulto maduro).
    - Testes: "Censo (08/12): idade real…", "Espreita (08/12): missão com peso mínimo…".
 - Bando em pausa (espreita nos últimos 3 dias) continua na lista, só marcado.
 4. **Duas listas (07/12 22h28):** "ESPREITAS ANIMAIS DAS MISSÕES" (regras 1–3) e "ESPREITAS ANIMAIS GERAIS": as

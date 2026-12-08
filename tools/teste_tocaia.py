@@ -1738,10 +1738,39 @@ def t_espreita_peso_minimo(c, mod, painel, **_):
         assert dist({"x": b["zx"], "y": b["zy"]}, zs[1]) < 5 and "1 pode servir" in b["quando"], b["quando"]
         assert sorted((q["id"], q["serve"]) for q in b["quem"]) == [("403", True), ("404", False)], b["quem"]
         assert o["peso_info"] and "48 kg" in o["peso_info"] and "32 kg" in o["peso_info"], o["peso_info"]
+        # virada de ano dos bichos em 5 h do jogo: o cartão avisa que a classe vai mudar
+        assert o["virada_info"] is None, "avisou a virada sem saber o ano do save"
+        c.populacao[NIVEL]["ano"] = {"extra": 340, "ini": 1698883200000, "fim": 1699142400000, "agora": 1699120800000}   # fim: 05/11/2023 00:00
+        c.estado["clima"] = {"data": [2023, 11, 4]}
+        c.estado["hora"] = 19.0
+        assert abs(espreita.virada_ano_h(c) - 5.0) < 0.01, espreita.virada_ano_h(c)
+        t = espreita.texto_virada(c, reqs)
+        assert t and "5 h do jogo" in t and "75 min reais" in t, t
+        assert espreita.texto_virada(c, [{"sexo": 0}]) is None, "missão sem idade não precisa do aviso"
         # no abate o jogo dá o peso: 46 kg não encerra a espreita, 49 kg encerra
         e = {"especie": ESP}
         assert not espreita.abate_encerra(c, e, {"especie": ESP, "id": 999, "sexo": 0, "faixa_idade": 1, "idade_dias": 500, "peso_kg": 46.0})
         assert espreita.abate_encerra(c, e, {"especie": ESP, "id": 998, "sexo": 0, "faixa_idade": 1, "idade_dias": 500, "peso_kg": 49.0})
+        # espreita em uso na zona do macho jovem; ele vai embora e fica só a fêmea: aviso falado, uma vez
+        assert espreita.usar(c, ESP, b["zx"], b["zy"]).get("ok")
+        falas = []
+        av = c.avisar
+        c.avisar = lambda texto, **k: falas.append(texto)
+        try:
+            assert espreita.vigiar(c) is None and c.emboscada_ativa["esp_reg"].get("servia"), "não anotou que havia bicho que serve"
+            escrever(mod, "animais.json", {"ts": time.time(), "animais": [a for a in bichos if a["id"] != 403]})
+            c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+            assert espreita.vigiar(c) is None
+            c.emboscada_ativa["vazia_desde"] -= 60
+            t = espreita.vigiar(c)
+            assert t and "não servem" in t and falas == [t], f"não avisou que só ficou quem não serve: {t!r} {falas}"
+            assert espreita.vigiar(c) is None, "avisou duas vezes"
+        finally:
+            c.avisar = av
+            c.emboscada_ativa = None
+            c.dados["emboscada"] = None
+            escrever(mod, "animais.json", {"ts": time.time(), "animais": bichos})
+            c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
         # sem abate nenhum daquele tipo o app não sabe o peso: não tira ninguém
         c.dados["abates"] = []
         c.__dict__.pop("_pesos_vistos", None)

@@ -1,5 +1,16 @@
 [
  {
+  "id": "2026-12-08d",
+  "titulo": "Espreitas: zona certa do bando, aviso quando quem serve vai embora",
+  "itens": [
+   "Cada bicho conta só na zona mais perto dele. Antes um bando entre duas zonas vizinhas aparecia nas duas ou trocava de zona na lista.",
+   "Com a espreita em uso, se na zona só ficarem bichos que não servem para a missão, o app avisa por voz e sugere outro bando.",
+   "O ponto de espera no chão agora leva em conta a visão até a zona, não só o vento.",
+   "Missão que pede idade: quando a virada de ano dos bichos estiver perto (eles ganham 1 ano a cada 3 dias do jogo), o cartão avisa que a classe vai mudar.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08c",
   "titulo": "Espreitas: idade certa dos bichos e peso mínimo da missão",
   "itens": [
