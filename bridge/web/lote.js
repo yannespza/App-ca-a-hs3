@@ -363,8 +363,13 @@ async function carregarOpcoesTocaia(silencioso) {
     const hist = b.hist && b.hist.conferidas ? `<div class="of-meta">Suas espreitas aqui: ${b.hist.com_bicho} de ${b.hist.conferidas} com o bicho na chegada</div>` : "";
     const meta = b.final ? `<span class="esp-local${b.estrutura ? " est" : ""}">${local}</span> · ponto de espera a ${b.dist_final_zona} m da zona · ${ida}; de lá vá agachado ${fim}`
       : `${ida}; de lá vá agachado até a zona`;
+    // 07/12 22h55: quem está na zona, pelo censo do save (sexo e classe de idade)
+    const qm = (b.quem || []);
+    const cont = {};
+    qm.forEach(q => { const k = q.sexo == null && !q.classe ? "sem dados do censo" : `${q.sexo === 0 ? "macho" : q.sexo === 1 ? "fêmea" : "?"}${q.classe ? " " + q.classe.toLowerCase() : ""}`; cont[k] = (cont[k] || 0) + 1; });
+    const quem = qm.length ? `<div class="of-meta">Na zona: ${Object.entries(cont).map(([k, n]) => `${n} ${esc(k)}`).join(" · ")}</div>` : "";
     return `<div class="esp-bando${b.exato ? " esp-exato-bando" : ""}"><div><b>Bando ${b.n}</b> · zona de ${esc(b.zona || "")} · <span class="esp-quando">${esc(b.quando)}</span> <small>· a ${fmtDist(b.dist)} de você</small></div>
-      <div class="of-meta">${meta}</div>${hist}
+      ${quem}<div class="of-meta">${meta}</div>${hist}
       <div class="toc-missao-acoes"><button class="btn-papel" onclick="verEspreita(${i}, ${o._i})">Ver</button>
         ${vg ? `<button class="btn-papel verde" onclick="usarEspreita(${i}, ${o._i}, 'teleporte')">Teleportar</button>` : ""}</div></div>`;
   };

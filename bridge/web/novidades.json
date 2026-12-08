@@ -1,5 +1,14 @@
 [
  {
+  "id": "2026-12-07ze",
+  "titulo": "Espreita mostra quem está na zona",
+  "itens": [
+   "Cada espreita diz quem está na zona pelo censo do save: quantos machos e fêmeas e de que idade (ex.: 1 macho adulto · 2 fêmeas jovens).",
+   "Contrato do jogo do Açougueiro aparece com o nome em português.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-07zd",
   "titulo": "Filtro de feridos mostra onde eles estão",
   "itens": [

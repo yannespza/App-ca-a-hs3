@@ -225,6 +225,28 @@ def abate_encerra(c, e, ab):
     return any(_bate(a, r, populacao, pop, id_) for r in reqs)
 
 
+def quem_na_zona(c, ids, censo=None):
+    """07/12 22h55 (usuário: "a espreita que dizia ter o veado da missão tinha só 1 macho adulto"): quem são os bichos
+    da zona pelo censo do save: sexo e classe de idade de cada um (sem o censo: só quantos)."""
+    animais, populacao, pop = censo or _censo_bichos(c)
+    out = []
+    for id_ in ids or []:
+        a = animais.get(id_) if animais else None
+        if a is None and animais:
+            a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
+        if not a:
+            out.append({"id": str(id_), "sexo": None, "classe": None})
+            continue
+        try:
+            maior = populacao._maiores(pop).get(a.get("especie"))
+            k = populacao.classe_idx(a.get("idade_dias"), a.get("especie"), maior)
+        except Exception:
+            k = None
+        out.append({"id": str(id_), "sexo": a.get("sexo"), "classe": populacao.CLASSES[k] if k is not None else None,
+                    "idade_dias": a.get("idade_dias")})
+    return out
+
+
 def tem_exato(c, ids, reqs, censo=None):
     """Algum dos bichos (ids) atende a alguma exigência da missão?"""
     if not reqs or not ids:
@@ -599,6 +621,7 @@ def opcoes(c):
                 quando += " · você já fez espreita neste bando nos últimos 3 dias"
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v["n"], "aberta": True, "quando": quando, "exato": v["exato"],
+                           "quem": quem_na_zona(c, v["ids"], censo or _censo_bichos(c)),
                            "resta_min": None, "chegando": False, "fecha": None, "abre_h": None,
                            "local": "estrutura" if pt["estrutura"] else "chao",
                            "hist": ({"total": hh["total"], "com_bicho": hh["com_bicho"], "conferidas": hh["conferidas"]}
@@ -622,6 +645,7 @@ def opcoes(c):
     # 1 animal por zona: 3 opções também)". As outras espécies da reserva (as das missões ficam na lista de cima), só
     # as que o app vê (coelho e aves fora), com o ponto de viagem rápida de cada zona.
     gerais = []
+    censo_g = _censo_bichos(c)
     for tag in _tags_reserva(c):
         if tag in alvos or por_horario(tag):
             continue
@@ -636,6 +660,7 @@ def opcoes(c):
             quando = f"{v['n']} na zona agora" + (" · você já fez espreita neste bando nos últimos 3 dias" if v["pausa"] else "")
             bandos.append({"n": i + 1, "zx": z["x"], "zy": z["y"], "zona": painel.NOME_ZONA_TIPO.get(z.get("tipo"), z.get("tipo")),
                            "tipo": z.get("tipo"), "na_zona": v["n"], "aberta": True, "quando": quando, "exato": False,
+                           "quem": quem_na_zona(c, v["ids"], censo_g),
                            "dist": round(v["dist"]),
                            "viagem": ({"nome": of["nome"], "x": of["x"], "y": of["y"], "z": of["z"], "metros": of["metros"],
                                        "min_reais": of["min_reais"], "cheiro": of["cheiro"], "barraca": of["barraca"]} if of else None)})
