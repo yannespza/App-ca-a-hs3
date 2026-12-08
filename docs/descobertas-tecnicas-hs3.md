@@ -473,7 +473,8 @@ O save descomprimido tem ~41 MB de propriedades do Unreal. Blocos e o que têm (
   genética e potencial (populacao.abates_do_save → ABATES_SAVE) para a régua de idade e para o peso por classe.
 - **CreatureShotSaveChunk (388 KB): tiros em bichos ainda não recolhidos** (feridos): por CreatureId, cada tiro com
   órgãos atingidos (DamagePerOrganLocation: PermanentDamage, CavityDamage, BloodDamage, bInstantDeath), energia,
-  postura do caçador, vento. Ainda não lido pelo app (hoje os feridos vêm do mod, sem dizer a gravidade).
+  postura do caçador, vento. O app lê (populacao.feridos_do_save → FERIDOS_SAVE) e o mod manda o mesmo número ao
+  vivo (mortos.lua, campo `sangue`); os dois batem (sonda dev\sonda_sangue1.lua).
 - AnimalCosmeticSaveData (22,6 MB): aparência de cada bicho já desenhado (27 mil): chifre, pelagem rara, escala.
 - NavigationSaveData (8,7 MB): descobertas e ícones do mapa. TaxidermyStandsSaveChunk: troféus nos suportes.
   HS3AnimalBaggedEventData / AnimalTracks / PlayerMovement: contadores da carreira (o mod já lê pelo jogo).
@@ -481,6 +482,33 @@ O save descomprimido tem ~41 MB de propriedades do Unreal. Blocos e o que têm (
   VehiclePerMapSaveData: só o modelo do carro e o rádio (sem posição). HS3StoreSaveGame, HS3InventorySaveGame,
   HS3WeaponSaveSlotChunk, LicensesSaveSlotChunk, HS3ReputationSaveSlotChunk, AchievementsSaveChunk.
 - O jogo grava o save sozinho a cada 5 minutos durante a caçada: o que sai dali tem no máximo 5 min de atraso.
+
+## Sangramento: o ferido morre ou não morre (08/12, medido nos 404 abates do save)
+
+S = soma do `BloodDamage` (byte) de todos os órgãos de todos os tiros no bicho.
+- **S ≥ 250 ou `bInstantDeath`**: cai em até ~16 s do jogo (4 s reais).
+- **100 ≤ S < 250**: sangra até morrer em ≈ (262 − S) s do jogo; no relógio real é isso ÷ 4 (no máximo ~40 s).
+- **S < 100: não morre do ferimento.** O menor S que matou foi 107; o maior entre os 9 feridos vivos era 73.
+- Constantes no app: `populacao.SANGUE_MORRE = 100`, `SANGUE_CAI = 250`, `segundos_ate_morrer()`. O texto que o
+  usuário vê sai de `Companion.prognostico_ferido()` ("Não morre deste ferimento: sangramento em N% do que mata").
+- Lido dentro do jogo (Lua) dá o mesmo valor do save: 40 no carneiro 1205595, 73 no urso-negro 173780.
+
+## Nota da caçada, item por item (08/12, medido nos 404 abates do save)
+
+`HuntScoreSummary` do abate: entradas {Tag `Animals.Scoring.Hunt.X`, ScoreModifier, ScoreMax}. Máximo 170:
+- Age 25 (classe 2 em diante; filhote/Yearling = 0). License 25. Caliber 20. Movement 10 (só com o bicho parado).
+- TimeOfSuffering 30/20/10/5/0: até 16 s / 22–38 s / 44–119 s / 121–154 s / mais (segundos do jogo).
+- NeededShots 30/20/10/0: 1 / 2 / 3 / 4 ou mais tiros.
+- ShotPlacement 30 coração; 20 pulmão ou artéria; 10 coluna, cérebro, fígado, estômago, tripas; 0 só carne.
+- `AnimalScoreSummary`: Weight, Horn.Score, Antler.Score ou Tusk.Score (os pontos do troféu).
+- No app: `populacao._pontuacao()`, `Companion.pontuacao_abate()` e `pontuacao_resumo()` (rota `/api/pontuacao`).
+
+## Morte de velho (08/12, save)
+
+O float no byte 13 do registro do bicho (`vida_max`) é a idade, em dias, em que ele morre de velho. Um ano dos bichos
+= 3 dias do jogo (≈122 dias de vida por dia do jogo, ≈5 por hora). `censo.vida_restante()` e `censo.velhice()` listam
+os machos adultos bons que morrem em até 2 dias do jogo; `censo_app.avisar_velhice()` manda um aviso só de texto por
+dia do jogo e por reserva.
 
 ## Leituras novas possíveis (08/12, sondas dev\sonda_leituras1.lua e 2, só leitura, jogo seguiu normal)
 

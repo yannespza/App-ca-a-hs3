@@ -2715,8 +2715,64 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
             cal = a.get("calibre")
             a["calibre_nome"] = extras.nome_calibre(cal) if cal and cal != "None" else None
             a["idade_classe"] = self.classe_idade(a)
+            pt = self.pontuacao_abate(a.get("id"))
+            if pt:
+                a["pontuacao"] = pt
             saida.append(a)
         return saida
+
+    # 08/12 (pedido: pontuação do abate item por item): o save guarda, para cada abate recolhido, os pontos do animal
+    # (peso, chifre, galhada, presas) e a nota da caçada em 7 itens. O que cada item premia foi medido nos 404 abates
+    # do usuário (ver docs/descobertas-tecnicas-hs3.md).
+    ITENS_CACA = {
+        "Age": ("Idade do animal", "25 para adulto jovem ou mais velho; jovem (1 ano) não pontua."),
+        "License": ("Licença", "25 com a licença da espécie; sem licença, zero."),
+        "Movement": ("Animal parado", "10 só com o bicho parado na hora do tiro; andando ou correndo, zero."),
+        "Caliber": ("Calibre certo", "20 com calibre indicado para a espécie; fora disso, zero."),
+        "TimeOfSuffering": ("Sofrimento", "30 se cai em até uns 4 s; 20 até 10 s; 10 até 30 s; 5 até 40 s; zero se demora mais."),
+        "NeededShots": ("Um tiro só", "30 com 1 tiro; 20 com 2; 10 com 3; zero com 4 ou mais."),
+        "ShotPlacement": ("Local do tiro", "30 no coração; 20 no pulmão ou na artéria; 10 em coluna, cérebro, fígado, estômago ou tripas; zero só em carne e osso."),
+    }
+    ITENS_ANIMAL = {"Weight": "Peso", "Horn.Score": "Chifres", "Antler.Score": "Galhada", "Tusk.Score": "Presas"}
+
+    def _pontos_save(self):
+        ab = populacao.ABATES_SAVE
+        cache = getattr(self, "_pontos_save_cache", None)
+        if not cache or cache[0] is not ab or cache[1] != len(ab):
+            cache = (ab, len(ab), {a.get("id"): a["pontuacao"] for a in ab if a.get("pontuacao")})
+            self._pontos_save_cache = cache
+        return cache[2]
+
+    def pontuacao_abate(self, id_):
+        """A pontuação que o jogo deu a um abate, item por item, com o nome e a regra de cada item. None se o save
+        ainda não tem esse abate."""
+        p = self._pontos_save().get(id_)
+        if not p:
+            return None
+        caca = [{"item": n, "nome": self.ITENS_CACA.get(n, (n, ""))[0], "dica": self.ITENS_CACA.get(n, (n, ""))[1], "pts": v, "max": m}
+                for n, v, m in p["caca"]]
+        return {"animal": [{"item": n, "nome": self.ITENS_ANIMAL.get(n, n), "pts": v} for n, v in p["animal"]], "caca": caca,
+                "total": round(sum(i["pts"] for i in caca), 1), "max": round(sum(i["max"] for i in caca), 1),
+                "creditos": p.get("creditos"), "xp": p.get("xp")}
+
+    def pontuacao_resumo(self):
+        """Da carreira inteira (todos os abates do save): a média de cada item da nota da caçada e em quantos abates
+        você perdeu ponto nele. Do item em que mais se perde para o que menos se perde."""
+        tot = {}
+        n_ab = 0
+        for p in self._pontos_save().values():
+            n_ab += 1
+            for n, v, m in p["caca"]:
+                t = tot.setdefault(n, [0.0, 0.0, 0, 0])
+                t[0] += v
+                t[1] += m
+                t[2] += 1
+                t[3] += 1 if v < m else 0
+        itens = [{"item": n, "nome": self.ITENS_CACA.get(n, (n, ""))[0], "dica": self.ITENS_CACA.get(n, (n, ""))[1],
+                  "media": round(t[0] / t[2], 1), "max": round(t[1] / t[2], 1), "abates": t[2], "perdeu": t[3],
+                  "perda": round((t[1] - t[0]) / t[2], 1)} for n, t in tot.items() if t[2]]
+        itens.sort(key=lambda i: -i["perda"])
+        return {"abates": n_ab, "itens": itens}
 
 
     def separar_naturais(self):
@@ -3392,7 +3448,35 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {}
         if self.nivel() and arq.get("mapa") and arq["mapa"] not in self.nivel() and self.nivel() not in arq["mapa"]:
             return {}
-        return {str(a.get("id")): a for a in arq["lista"] if isinstance(a, dict)}
+        out = {str(a.get("id")): a for a in arq["lista"] if isinstance(a, dict)}
+        # 08/12: o sangramento do ferimento. O mod manda logo depois do tiro; para tiro antigo (antes de o mod ler
+        # isso) vale o que está no save do jogo (gravado a cada 5 min).
+        do_save = populacao.FERIDOS_SAVE.get(self.nivel() or "") or {}
+        for k, a in out.items():
+            if a.get("sangue") is None and k.isdigit() and int(k) in do_save:
+                f = do_save[int(k)]
+                if f.get("tiros") == a.get("tiros"):
+                    out[k] = dict(a, sangue=f["sangue"], na_hora=f["na_hora"])
+        return out
+
+    @staticmethod
+    def prognostico_ferido(sangue, na_hora=False):
+        """08/12 (pedido: gravidade do ferimento): o bicho morre desse ferimento? Pela soma do sangramento que o jogo
+        guarda em cada tiro (ver populacao.SANGUE_MORRE; medido nos 404 abates do usuário). None sem o dado."""
+        if not isinstance(sangue, (int, float)):
+            return None
+        seg = populacao.segundos_ate_morrer(sangue, na_hora)
+        if seg is None:
+            falta = populacao.SANGUE_MORRE - sangue
+            pct = round(100 * sangue / populacao.SANGUE_MORRE)
+            texto = (f"Não morre deste ferimento: sangramento em {pct}% do que mata. "
+                     + ("Falta pouco: qualquer novo acerto derruba." if falta <= 40 else "Precisa de outro tiro, em órgão vital."))
+            return {"morre": False, "sangue": int(sangue), "pct": pct, "texto": texto}
+        if seg <= 5:
+            texto = "Ferimento mortal: cai em poucos segundos."
+        else:
+            texto = f"Ferimento mortal: sangra até morrer em cerca de {seg} s. Se ainda está vivo depois de 1 minuto, levou pouco sangramento."
+        return {"morre": True, "sangue": int(sangue), "segundos": seg, "pct": 100, "texto": texto}
 
     def feridos_vivos(self):
         """07/12 22h41 (usuário: "não tô vendo animal ferido no mapa"): os bichos que levaram tiro seu e continuam vivos,
@@ -3418,7 +3502,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
             sit = self.situacao_alvejado(a, abatidos)
             out.append({"id": k, "especie": v.get("especie"), "especie_nome": nome_especie(v.get("especie")) if v.get("especie") else None,
-                        "x": v["x"], "y": v["y"], "tiros": sit["tiros"], "orgaos": sit["orgaos"], "vital": sit["vital"]})
+                        "x": v["x"], "y": v["y"], "tiros": sit["tiros"], "orgaos": sit["orgaos"], "vital": sit["vital"],
+                        "prognostico": sit.get("prognostico")})
         return out
 
     @staticmethod
@@ -3436,7 +3521,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             estado = "ferido"
         else:
             estado = "incerto"
-        return {"estado": estado, "tiros": int(a.get("tiros") or 0), "orgaos": orgaos[:5], "vital": vital}
+        return {"estado": estado, "tiros": int(a.get("tiros") or 0), "orgaos": orgaos[:5], "vital": vital,
+                "prognostico": Companion.prognostico_ferido(a.get("sangue"), bool(a.get("na_hora")))}
 
     # ------------------------------------------------------------ divulgação: card da semana
     def card_semana(self):
@@ -5988,6 +6074,9 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/abates":
             with APP.lock:
                 return self.responder(200, APP.abates_detalhados())
+        if caminho == "/api/pontuacao":
+            with APP.lock:
+                return self.responder(200, APP.pontuacao_resumo())
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])

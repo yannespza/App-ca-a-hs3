@@ -269,6 +269,105 @@ def _valor_float(seg, nome):
     return struct.unpack_from("<f", seg, f + 14 + 9)[0] if f >= 0 else None
 
 
+def _valor_double(seg, nome):
+    h = seg.find(nome + b"\x00")
+    f = seg.find(b"DoubleProperty\x00", h, h + 60) if h >= 0 else -1
+    return struct.unpack_from("<d", seg, f + 15 + 9)[0] if f >= 0 else None
+
+
+def _valor_byte(seg, nome):
+    h = seg.find(nome + b"\x00")
+    f = seg.find(b"ByteProperty\x00", h, h + 60) if h >= 0 else -1
+    return seg[f + 13 + 9] if f >= 0 else None
+
+
+def _valor_bool(seg, nome):
+    """No save do UE5 o verdadeiro/falso fica no byte de marcas da propriedade (0x10 = verdadeiro)."""
+    h = seg.find(nome + b"\x00")
+    f = seg.find(b"BoolProperty\x00", h, h + 60) if h >= 0 else -1
+    return bool(seg[f + 13 + 8]) if f >= 0 else None
+
+
+# ------------------------------------------------------------------ 08/12: ferimento (sangramento) e pontuação
+# Cada tiro guarda, por órgão atingido, o dano e o SANGRAMENTO (BloodDamage, 0–255). Medido nos 404 abates do usuário
+# (soma do sangramento de todos os órgãos e tiros do bicho):
+#   - soma ≥ 250 (ou órgão com morte na hora): cai em até 16 s do jogo (4 s reais);
+#   - 100 ≤ soma < 250: sangra até morrer em ~(262 − soma) s do jogo: de 25 s (soma 237) a 2 min e meio (soma 107);
+#   - soma < 100: NÃO morre do ferimento. A menor soma que matou foi 107; a maior entre os 9 feridos vivos, 73.
+SANGUE_MORRE = 100
+SANGUE_CAI = 250
+_RE_ORGAO = re.compile(rb"OrganLocation\x00.{4}StructProperty\x00.{0,90}?TagName\x00.{4}NameProperty\x00.{9}.{4}"
+                       rb"(Animals\.Organs\.[A-Za-z.]+)\x00.{0,16}?Damage\x00", re.S)
+_RE_PONTO = re.compile(rb"TagName\x00.{4}NameProperty\x00.{9}.{4}(Animals\.Scoring\.[A-Za-z.]+)\x00", re.S)
+FERIDOS_SAVE = {}   # o último save lido: {nome do mapa: {id: {"tiros", "sangue", "na_hora", "orgaos": [[órgão, sangue]]}}}
+
+
+def _orgaos(seg):
+    """[(órgão, sangramento, morte na hora)] de um trecho do save (um bicho com todos os tiros dele)."""
+    out = []
+    for m in _RE_ORGAO.finditer(seg):
+        o = seg[m.end():m.end() + 700]
+        out.append((m.group(1).decode("latin1"), _valor_byte(o, b"BloodDamage") or 0, bool(_valor_bool(o, b"bInstantDeath"))))
+    return out
+
+
+def segundos_ate_morrer(sangue, na_hora=False):
+    """Segundos REAIS até o bicho morrer do ferimento (o relógio do jogo anda 4 vezes mais rápido), ou None se ele
+    não morre disso. Ver SANGUE_MORRE."""
+    if na_hora:
+        return 0
+    if sangue is None or sangue < SANGUE_MORRE:
+        return None
+    return 4 if sangue >= SANGUE_CAI else round(max(16, 262 - sangue) / 4)
+
+
+def feridos_do_save(raw):
+    """CreatureShotSaveChunk: os bichos que levaram tiro e ainda não foram recolhidos (vivos ou carcaças), por mapa."""
+    a = raw.find(b"CreatureShotSaveChunk")
+    if a < 0:
+        return {}
+    b = raw.find(b"SaveSlotChunk\x00", a + 60)
+    seg = raw[a:(len(raw) if b < 0 else b)]
+    mapas = [(m.start(), m.group(1).decode("latin1").rsplit("/", 1)[-1])
+             for m in re.finditer(rb"PrimaryAssetName\x00.{0,30}?(/HS3DefaultMaps/[A-Za-z0-9_/]+)", seg, re.S)]
+    ini = [m.start() for m in re.finditer(rb"CreatureId\x00.{4}IntProperty\x00", seg, re.S)]
+    out = {}
+    for k, i in enumerate(ini):
+        t = seg[i:(ini[k + 1] if k + 1 < len(ini) else len(seg))]
+        mapa = next((n for p, n in reversed(mapas) if p < i), None)
+        og = _orgaos(t)
+        id_ = _valor_int(t, b"CreatureId")
+        if id_ is None or not mapa:
+            continue
+        por = {}
+        for nome, sg, _ in og:
+            por[nome] = por.get(nome, 0) + sg
+        out.setdefault(mapa, {})[id_] = {"tiros": len(re.findall(rb"UniqueShotIdentifier\x00", t)),
+                                         "sangue": sum(o[1] for o in og), "na_hora": any(o[2] for o in og),
+                                         "orgaos": [[n, v] for n, v in por.items()]}
+    return out
+
+
+def _pontuacao(seg):
+    """ScoreInfo de um abate: {"animal": [[item, pontos]], "caca": [[item, pontos, máximo]], "creditos", "xp"}.
+    Itens do animal: Weight, Horn.Score, Antler.Score, Tusk.Score. Da caçada: Age, License, Movement, Caliber,
+    TimeOfSuffering, NeededShots, ShotPlacement (bicho pequeno só tem os três primeiros que se aplicam)."""
+    animal, caca = [], []
+    for m in _RE_PONTO.finditer(seg):
+        o = seg[m.end():m.end() + 260]
+        nome = m.group(1).decode("latin1")[len("Animals.Scoring."):]
+        pts, mx = _valor_float(o, b"ScoreModifier"), _valor_float(o, b"ScoreMax")
+        if pts is None:
+            continue
+        if nome.startswith("Hunt."):
+            caca.append([nome[5:], round(pts, 1), round(mx or 0, 1)])
+        elif nome.startswith("Animal."):
+            animal.append([nome[7:], round(pts, 1)])
+    if not animal and not caca:
+        return None
+    return {"animal": animal, "caca": caca, "creditos": _valor_int(seg, b"Credits"), "xp": _valor_int(seg, b"XP")}
+
+
 def _valor_enum(seg, prefixo):
     h = seg.find(prefixo)
     return seg[h + len(prefixo):h + len(prefixo) + 40].split(b"\0")[0].decode("latin1") if h >= 0 else None
@@ -300,7 +399,8 @@ def abates_do_save(raw):
                     "faixa_idade": FAIXA_SAVE.get(_valor_enum(cos, b"EAgeGroupDetailed::")), "idade_dias": dias,
                     "peso_kg": round(peso / 1000, 3), "genetica": round(gen, 4) if gen is not None else None,
                     "potencial": round(pot, 4) if pot is not None else None,
-                    "area": area.group(1).decode("latin1") if area else None})
+                    "area": area.group(1).decode("latin1") if area else None,
+                    "pontuacao": _pontuacao(seg[:c0])})
     return out
 
 
@@ -317,6 +417,12 @@ def ler(caminho=None):
         ABATES_SAVE[:] = abates_do_save(raw)
     except Exception as e:
         print("abates do save:", repr(e))
+    try:
+        novo = feridos_do_save(raw)
+        FERIDOS_SAVE.clear()
+        FERIDOS_SAVE.update(novo)
+    except Exception as e:
+        print("feridos do save:", repr(e))
     saida = {}
     del SUSPEITOS[:]
     for reserva, bloco in _blocos_ecosim(raw):

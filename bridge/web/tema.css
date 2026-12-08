@@ -381,6 +381,16 @@ body.vertical .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24p
 .hist-det div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--tinta-2); padding: 4px 0; font-size: 13.5px; }
 .hist-det div span { opacity: .75; }
 .hist-det button { grid-column: 1 / -1; justify-self: start; margin-top: 6px; }
+/* 08/12: pontuação do abate item por item (lida do save) */
+.hist-det .pt-linha { grid-column: 1 / -1; margin-top: 4px; }
+.hist-det .pt-itens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; border-bottom: 0; }
+.hist-det .pt-itens .pt-item { opacity: 1; border: 1px solid var(--tinta-2); border-radius: 4px; padding: 2px 7px; font-size: 12.5px; cursor: help; }
+.pt-item.ok { opacity: .8; }
+.pt-item.meio { border-color: #b8860b; color: #8a6508; font-weight: 600; }
+.pt-item.zero { border-color: #a33; color: #a33; font-weight: 600; }
+.pt-resumo { margin: 0 0 10px; padding: 6px 10px; border: 1px dotted var(--tinta-2); border-radius: 6px; }
+.pt-resumo summary { cursor: pointer; }
+.pt-resumo table { margin-top: 8px; }
 .hist-mais { margin-top: 10px; }
 body.noite .hist-i, body.noite .hist-filtros select, body.noite .hist-filtros input, body.noite .cac-abas button { background: var(--papel); color: var(--tinta); }
 body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel); }

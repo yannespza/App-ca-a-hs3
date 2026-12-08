@@ -301,6 +301,49 @@ def trofeus(pop, nome, medalhas=None):
             "raros": [item(a) for a in raros], "promessas": [item(a) for a in prom]}
 
 
+# ------------------------------------------------------------------ 08/12: quem vai morrer de velho
+DIAS_POR_DIA_JOGO = 365 / 3      # um ano dos bichos = 3 dias do jogo (populacao.ano_do_bloco)
+PEQUENOS_VELHICE = ("Rabbit", "Hare", "Bird", "Dove", "Duck", "Goose", "Turkey", "Pheasant", "Quail", "Squirrel", "PrairieDog")
+
+
+def vida_restante(a):
+    """Dias de vida que restam ao bicho (idade máxima do save − idade real) e o mesmo em dias do jogo. None sem o
+    dado ou para os bichos pequenos (o jogo cria e apaga esses perto do caçador: passam da idade máxima)."""
+    vm, idade = a.get("vida_max"), a.get("idade_dias")
+    if not isinstance(vm, (int, float)) or not isinstance(idade, (int, float)) or vm <= 0:
+        return None
+    if any(p in (a.get("especie") or "") for p in PEQUENOS_VELHICE):
+        return None
+    resta = vm - idade
+    return {"dias": round(resta), "dias_jogo": round(resta / DIAS_POR_DIA_JOGO, 1)}
+
+
+def velhice(pop, nome, medalhas=None, ate_dias_jogo=2.0, minimo_pot=0.6):
+    """Machos adultos bons (potencial 60%+, troféu acima de ouro ou pelagem rara) que morrem de velho em até
+    `ate_dias_jogo` dias do jogo, do que morre primeiro para o que morre depois. O troféu some com eles."""
+    if not pop:
+        return []
+    maior = populacao._maiores(pop)
+    out = []
+    for a in pop["animais"].values():
+        v = vida_restante(a)
+        if not v or v["dias_jogo"] > ate_dias_jogo or v["dias_jogo"] < -0.5 or a.get("sexo") != 0:
+            continue
+        fx = populacao.faixa(a["idade_dias"], maior.get(a["especie"]))
+        med = medalhas(a["especie"]) if medalhas else None
+        lend = e_lendario(a, med, fx)
+        if not (a["potencial"] >= minimo_pot or lend or a.get("lendario")):
+            continue
+        est = trofeu_estimado(a, med)
+        out.append({"id": a["id"], "especie": a["especie"], "especie_nome": nome(a["especie"]), "pot": a["potencial"],
+                    "bando": a["bando"], "classe": populacao.classe(a["idade_dias"], a["especie"], maior.get(a["especie"])),
+                    "resta_dias_jogo": max(0.0, v["dias_jogo"]), "resta_h_jogo": max(0, round(v["dias_jogo"] * 24)),
+                    "acima_ouro": bool(lend), "pelagem_rara": bool(a.get("lendario")),
+                    "pontos_est": round(est) if est is not None else None})
+    out.sort(key=lambda x: (x["resta_dias_jogo"], -x["pot"]))
+    return out
+
+
 def destaque(pop, id_, especie=None):
     """Posição do animal entre os machos adultos da espécie na reserva, ou se é promessa (jovem forte)."""
     if not pop or not str(id_).isdigit():
@@ -373,6 +416,9 @@ def info_animal(pop, id_, especie=None, avistamentos=None):
             p = pop["animais"].get(pid)
             r[k] = {"vivo": bool(p), "pot": p["potencial"] if p else None}
     r["filhos"] = sum(1 for b in membros if b.get("mae") == a["id"] or b.get("pai") == a["id"])
+    v = vida_restante(a)
+    if v:
+        r["vida"] = v
     if avistamentos is not None:
         vistos = [x for x in avistamentos if str(x.get("id")) == str(id_)]
         if vistos:

@@ -1,5 +1,17 @@
 [
  {
+  "id": "2026-12-08g",
+  "titulo": "Ferido morre ou não, troféus no fim da vida e a nota da caçada item por item",
+  "itens": [
+   "Bicho ferido: o app agora diz se ele morre do ferimento ou não, pelo sangramento do tiro. Aparece na ficha, no manejo e no mapa (\"Não morre deste ferimento: sangramento em 73% do que mata\").",
+   "Censo: lista \"Vão morrer de velho\" com os machos bons que estão no fim da vida e quanto tempo de jogo ainda têm, com botão para ver no mapa.",
+   "Um aviso de texto por dia do jogo quando um troféu acima do ouro ou de pelagem rara está para morrer de velho.",
+   "Histórico: cada abate mostra a nota da caçada item por item (idade, licença, animal parado, calibre, sofrimento, um tiro só, local do tiro) e o que faltou em cada um.",
+   "No topo do histórico, \"Onde você perde pontos\": a média da carreira em cada item, do que mais tira pontos para o que menos tira.",
+   "Não precisa reabrir o jogo nem reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-08f",
   "titulo": "Espreitas: peso e idade certos de cada bicho perto de você",
   "itens": [

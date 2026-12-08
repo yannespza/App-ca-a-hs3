@@ -73,6 +73,10 @@ function M.alvejados(nivel, mortosIds)
                     local el = c.Elements
                     local t = { id = c.CreatureId, tiros = #el, orgaos = {} }
                     local vistos = {}
+                    -- 08/12: sangramento (BloodDamage, 0–255 por órgão) somado de todos os tiros. Medido nos abates do
+                    -- usuário: soma < 100 o bicho não morre do ferimento; 100–249 sangra até morrer em até 2 min e meio
+                    -- do jogo; 250 ou mais (ou morte na hora) cai em segundos. O app usa para dizer se o ferido morre.
+                    local sangue, leuSangue, naHora = 0, false, false
                     for i = 1, math.min(#el, 4) do
                         pcall(function()
                             local s = el[i]
@@ -83,6 +87,17 @@ function M.alvejados(nivel, mortosIds)
                                 t.hora = s.SingleHits[1].TimeOfShot.Ticks
                             end
                             local hits = s.SingleHits
+                            pcall(function()
+                                for h = 1, math.min(hits:GetArrayNum(), 3) do
+                                    local dn = hits[h].PenetrationResolution.DamagePerOrganLocation
+                                    for q = 1, math.min(dn:GetArrayNum(), 16) do
+                                        local dg = dn[q].Damage
+                                        sangue = sangue + (dg.BloodDamage or 0)
+                                        leuSangue = true
+                                        if dg.bInstantDeath then naHora = true end
+                                    end
+                                end
+                            end)
                             for h = 1, math.min(hits:GetArrayNum(), 3) do
                                 local secs = hits[h].PenetrationResolution.ExitPropertiesPerSection
                                 for q = 1, math.min(secs:GetArrayNum(), 16) do
@@ -95,8 +110,9 @@ function M.alvejados(nivel, mortosIds)
                         end)
                     end
                     if mortosIds and mortosIds[t.id] then t.morto = true end
+                    if leuSangue then t.sangue, t.na_hora = sangue, naHora end
                     lista[#lista + 1] = t
-                    chaves[#chaves + 1] = t.id .. ":" .. t.tiros
+                    chaves[#chaves + 1] = t.id .. ":" .. t.tiros .. ":" .. tostring(t.sangue)
                 end)
             end
         end)

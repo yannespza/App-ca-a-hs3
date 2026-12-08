@@ -42,6 +42,7 @@ class CensoManejo:
                     self._pop_chave = (arq, mt)
                     self._mb_cache = None
                     self.registrar_censo(r)
+                    self.avisar_velhice()
                 partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
                 print(f"censo: {partes} ({time.time() - t:.1f} s)")
             except Exception as e:
@@ -50,6 +51,31 @@ class CensoManejo:
             finally:
                 self._pop_lendo = False
         threading.Thread(target=ler, daemon=True).start()
+
+    def avisar_velhice(self):
+        """08/12 (pedido: "aviso de troféu que vai morrer de velho"): um aviso por dia do jogo e por reserva, só texto
+        (regra dos avisos de 03/12: sem voz), com os machos de troféu acima de ouro, pelagem rara ou potencial 80%+
+        da reserva em que você está que têm até 1 dia do jogo de vida."""
+        try:
+            pop = self.pop_aqui()
+            if not pop or not self.em_reserva():
+                return
+            chave = f"{self.nivel()}:{self.dados.get('dia_jogo', 0)}"
+            if self.dados.get("velhice_avisada") == chave:
+                return
+            fim = [t for t in censo.velhice(pop, nome_especie, self.medalhas_especie, ate_dias_jogo=1.0)
+                   if t["acima_ouro"] or t["pelagem_rara"] or t["pot"] >= 0.8]
+            if not fim:
+                return
+            self.dados["velhice_avisada"] = chave
+            self.salvar_pendente = True
+            nomes = ", ".join(f"{t['especie_nome'].lower()} {round(t['pot'] * 100)}%" for t in fim[:3])
+            n = len(fim)
+            self.avisar(f"{n} macho{'s' if n > 1 else ''} de troféu morre{'m' if n > 1 else ''} de velho em até 1 dia do jogo: {nomes}"
+                        f"{' e mais ' + str(n - 3) if n > 3 else ''}. Veja em Manejo, no censo: \"Vão morrer de velho\".",
+                        titulo="Troféus no fim da vida", sub=f"{n} na reserva", icone="trilha", falar=False, tipo="velhice")
+        except Exception as e:
+            print("aviso de velhice:", repr(e))
 
     def registrar_censo(self, r):
         """Compara o save novo com o anterior: mortes (abate ou natural), animais novos e a foto do dia."""
@@ -223,6 +249,19 @@ class CensoManejo:
             for e in r["especies"]:
                 e["delta_pot"] = ef.get(e["especie"])
             r["lendarios_vivos"] = [a for a in (censo.trofeus(pop, nome_especie, self.medalhas_especie) or {}).get("lendarios", [])]
+            # 08/12: bons machos que morrem de velho em até 2 dias do jogo, com a posição de agora quando o app tem
+            vel = censo.velhice(pop, nome_especie, self.medalhas_especie)[:12]
+            if vel and nv == self.nivel():
+                try:
+                    import painel
+                    onde = {str(a.get("id")): a for a in painel._vivos_tocaia(self)}
+                except Exception:
+                    onde = {}
+                for t in vel:
+                    v = onde.get(str(t["id"]))
+                    if v and isinstance(v.get("x"), (int, float)):
+                        t["x"], t["y"] = v["x"], v["y"]
+            r["velhice"] = vel
             pl = censo.plano(pop, nome_especie)
             r["procurados"] = sorted(({"id": t["id"], "pot": t["pot"], "bando": t["bando"], "especie": e["especie"],
                                        "especie_nome": e["especie_nome"]} for e in pl for t in e["abater"]), key=lambda x: x["pot"])[:6]

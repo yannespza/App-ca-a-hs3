@@ -1708,7 +1708,8 @@ def t_idade_real_do_save(c, mod, painel, **_):
            + b"HubCustomizationSaveSlotChunk\x00")
     bs = populacao.abates_do_save(cru)
     assert len(bs) == 2 and bs[0] == {"id": 566180, "especie": ESP, "sexo": 0, "faixa_idade": 1, "idade_dias": 575, "peso_kg": 49.242,
-                                      "genetica": 0.17, "potencial": 0.37, "area": "DA_DEV_Colorado_LevelDefinition"}, bs
+                                      "genetica": 0.17, "potencial": 0.37, "area": "DA_DEV_Colorado_LevelDefinition",
+                                      "pontuacao": None}, bs
     assert bs[1]["sexo"] == 1 and bs[1]["faixa_idade"] == 4 and bs[1]["peso_kg"] == 43.7, bs[1]
     assert populacao.abates_do_save(b"nada aqui") == []
     # classes: com abates de jovem (401–667 dias) e adulto jovem (814–1062), a troca é aos 730 dias (2 anos)
@@ -1722,6 +1723,100 @@ def t_idade_real_do_save(c, mod, painel, **_):
     finally:
         populacao._REGUA.clear()
         populacao._REGUA.update(regua)
+
+
+@regra("Save (08/12): gravidade do ferimento pelo sangramento, pontuação do abate item por item e quem morre de velho")
+def t_save_ferimento_pontuacao_velhice(c, mod, painel, **_):
+    import struct
+    import censo
+    import populacao
+
+    def p_int(nome, v):
+        return nome + b"\x00\x0c\x00\x00\x00IntProperty\x00" + b"\x00" * 4 + b"\x04\x00\x00\x00\x00" + struct.pack("<i", v)
+
+    def p_float(nome, v):
+        return nome + b"\x00\x0e\x00\x00\x00FloatProperty\x00" + b"\x00" * 4 + b"\x04\x00\x00\x00\x00" + struct.pack("<f", v)
+
+    def nome_tag(t):
+        return b"TagName\x00\x0d\x00\x00\x00NameProperty\x00" + b"\x00" * 4 + b"\x10\x00\x00\x00\x00" + struct.pack("<i", len(t) + 1) + t + b"\x00"
+
+    def orgao(nome, sangue, na_hora=False):
+        return (b"OrganLocation\x00\x0f\x00\x00\x00StructProperty\x00\x01\x00\x00\x00GameplayTag\x00...." + nome_tag(b"Animals.Organs." + nome)
+                + b"\x05\x00\x00\x00None\x00\x07\x00\x00\x00Damage\x00....BloodDamage\x00\x0d\x00\x00\x00ByteProperty\x00" + b"\x00" * 4
+                + b"\x01\x00\x00\x00\x00" + bytes([sangue]) + b"\x0e\x00\x00\x00bInstantDeath\x00\x0d\x00\x00\x00BoolProperty\x00" + b"\x00" * 8
+                + (b"\x10" if na_hora else b"\x00") + b"\x00" * 30)
+
+    def ferido(id_, *orgaos):
+        return (b"CreatureId\x00\x0c\x00\x00\x00IntProperty\x00" + b"\x00" * 4 + b"\x04\x00\x00\x00\x00" + struct.pack("<i", id_)
+                + b"..UniqueShotIdentifier\x00.." + b"".join(orgaos))
+    cru = (b"xx" + b"CreatureShotSaveChunk\x00" + b"\x00" * 40 + b"PrimaryAssetName\x00....NameProperty\x00....../HS3DefaultMaps/Maps/Colorado/"
+           + NIVEL.encode() + b"\x00" + ferido(173780, orgao(b"Flesh", 73), orgao(b"Bone", 0)) + ferido(9, orgao(b"Lungs.Left", 90), orgao(b"Lungs.Right", 80))
+           + ferido(10, orgao(b"Heart", 200, True)) + b"OutroSaveSlotChunk\x00")
+    fs = populacao.feridos_do_save(cru)
+    assert set(fs) == {NIVEL} and fs[NIVEL][173780] == {"tiros": 1, "sangue": 73, "na_hora": False,
+                                                       "orgaos": [["Animals.Organs.Flesh", 73], ["Animals.Organs.Bone", 0]]}, fs
+    assert fs[NIVEL][9]["sangue"] == 170 and fs[NIVEL][10]["na_hora"] is True, fs
+    # o que os 404 abates do usuário mostraram: < 100 não morre; 100–249 sangra até morrer; 250+ cai em segundos
+    seg = populacao.segundos_ate_morrer
+    assert seg(73) is None and seg(99) is None and seg(107) == 39 and seg(237) == 6 and seg(250) == 4 and seg(7, True) == 0
+    pg = c.prognostico_ferido
+    assert pg(None) is None
+    assert pg(73)["morre"] is False and "73%" in pg(73)["texto"] and "Falta pouco" in pg(73)["texto"], pg(73)
+    assert pg(7)["morre"] is False and "outro tiro" in pg(7)["texto"]
+    assert pg(170)["morre"] is True and pg(170)["segundos"] == 23 and pg(300)["segundos"] == 4
+    # ferido antigo (o mod ainda não mandou o sangramento): vale o do save, se o número de tiros é o mesmo
+    escrever(mod, "alvejados.json", {"ts": time.time(), "mapa": NIVEL, "lista": [
+        {"id": 173780, "tiros": 1, "orgaos": ["Animals.Organs.Flesh"], "vivo": True}, {"id": 9, "tiros": 1, "sangue": 120, "na_hora": False, "vivo": True}]})
+    antes = dict(populacao.FERIDOS_SAVE)
+    populacao.FERIDOS_SAVE.clear()
+    populacao.FERIDOS_SAVE.update(fs)
+    try:
+        cenario(c, mod)
+        al = c.alvejados()
+        assert al["173780"]["sangue"] == 73 and al["9"]["sangue"] == 120, al
+        sit = c.situacao_alvejado(al["173780"], set())
+        assert sit["estado"] == "ferido" and sit["prognostico"]["morre"] is False, sit
+    finally:
+        populacao.FERIDOS_SAVE.clear()
+        populacao.FERIDOS_SAVE.update(antes)
+        escrever(mod, "alvejados.json", {"ts": time.time(), "mapa": NIVEL, "lista": []})
+
+    # pontuação: itens do animal e da caçada, com o nome e o total
+    def ponto(tag, pts, mx):
+        return nome_tag(b"Animals.Scoring." + tag) + b"None\x00" + p_float(b"ScoreModifier", pts) + p_float(b"ScoreMax", mx) + b"\x00" * 8
+    trecho = (ponto(b"Animal.Weight", 60, 0) + ponto(b"Hunt.Age", 25, 25) + ponto(b"Hunt.Movement", 0, 10) + ponto(b"Hunt.ShotPlacement", 20, 30)
+              + p_int(b"Credits", 158) + p_int(b"XP", 207))
+    pt = populacao._pontuacao(trecho)
+    assert pt == {"animal": [["Weight", 60.0]], "caca": [["Age", 25.0, 25.0], ["Movement", 0.0, 10.0], ["ShotPlacement", 20.0, 30.0]],
+                  "creditos": 158, "xp": 207}, pt
+    salvo = list(populacao.ABATES_SAVE)
+    populacao.ABATES_SAVE[:] = [{"id": 16853, "pontuacao": pt}, {"id": 2, "pontuacao": {"animal": [], "caca": [["Age", 25.0, 25.0], ["Movement", 10.0, 10.0]], "creditos": 1, "xp": 1}}]
+    try:
+        c.__dict__.pop("_pontos_save_cache", None)
+        d = c.pontuacao_abate(16853)
+        assert d["total"] == 45 and d["max"] == 65 and d["animal"] == [{"item": "Weight", "nome": "Peso", "pts": 60.0}], d
+        assert [i["nome"] for i in d["caca"]] == ["Idade do animal", "Animal parado", "Local do tiro"] and all(i["dica"] for i in d["caca"])
+        assert c.pontuacao_abate(999) is None
+        r = c.pontuacao_resumo()
+        assert r["abates"] == 2 and r["itens"][0]["item"] == "ShotPlacement" and r["itens"][0]["perda"] == 10, r
+        mov = next(i for i in r["itens"] if i["item"] == "Movement")
+        assert mov["media"] == 5 and mov["perdeu"] == 1 and mov["abates"] == 2, mov
+    finally:
+        populacao.ABATES_SAVE[:] = salvo
+        c.__dict__.pop("_pontos_save_cache", None)
+
+    # morte de velho: um ano dos bichos = 3 dias do jogo; só macho adulto bom entra na lista
+    assert censo.vida_restante({"especie": ESP, "vida_max": 2100, "idade_dias": 2039}) == {"dias": 61, "dias_jogo": 0.5}
+    assert censo.vida_restante({"especie": "Animals.Types.Rabbit.CottonTail.Colorado", "vida_max": 900, "idade_dias": 1200}) is None
+    assert censo.vida_restante({"especie": ESP, "idade_dias": 500}) is None
+    pop = {"animais": {1: {"id": 1, "especie": ESP, "sexo": 0, "idade_dias": 2039, "vida_max": 2100, "potencial": 0.85, "bando": 3},
+                       2: {"id": 2, "especie": ESP, "sexo": 0, "idade_dias": 2000, "vida_max": 2100, "potencial": 0.40, "bando": 3},   # fraco
+                       3: {"id": 3, "especie": ESP, "sexo": 1, "idade_dias": 2090, "vida_max": 2100, "potencial": 0.90, "bando": 3},   # fêmea
+                       4: {"id": 4, "especie": ESP, "sexo": 0, "idade_dias": 1500, "vida_max": 2100, "potencial": 0.90, "bando": 4},   # longe do fim
+                       5: {"id": 5, "especie": ESP, "sexo": 0, "idade_dias": 1900, "vida_max": 2100, "potencial": 0.70, "bando": 5}}}
+    v = censo.velhice(pop, lambda t: "Veado")
+    assert [(t["id"], t["resta_h_jogo"]) for t in v] == [(1, 12), (5, 38)], v
+    assert [t["id"] for t in censo.velhice(pop, lambda t: "Veado", ate_dias_jogo=1.0)] == [1]
 
 
 @regra("Espreita (08/12): missão com peso mínimo em kg: quem não chega ao peso (pelos seus abates) não conta como 'serve'")

@@ -176,7 +176,8 @@ function desenharManejo() {
   if (filtroManejo().feridos) {
     for (const a of manejoPontos.feridos || []) {
       const txt = `<b>Ferido por você: ${esc(a.especie_nome || "animal")}</b><br>${a.tiros} tiro${a.tiros === 1 ? "" : "s"}`
-        + (a.orgaos && a.orgaos.length ? ` · acertou: ${esc(a.orgaos.join(", "))}` : "") + (a.vital ? " · órgão vital" : "");
+        + (a.orgaos && a.orgaos.length ? ` · acertou: ${esc(a.orgaos.join(", "))}` : "") + (a.vital ? " · órgão vital" : "")
+        + (a.prognostico ? `<br>${esc(a.prognostico.texto)}` : "");
       L.marker(toLL(a), { icon: L.divIcon({ className: "mov", html: `<div class="mk-animal ferido">${silhueta(null, a.especie)}</div>`,
         iconSize: [24, 24], iconAnchor: [12, 12] }) }).bindTooltip(txt).addTo(grupoManejo);
     }
@@ -2862,10 +2863,30 @@ function renderCacExtra() {
 }
 async function carregarHistorico() {
   try { histAbates = await (await fetch("/api/abates")).json(); } catch { return; }
+  try { ptResumo = await (await fetch("/api/pontuacao")).json(); } catch { ptResumo = null; }
   renderHistorico();
 }
 const tempoMorte = t => t == null ? "" : t < 120 ? num1(t) + " s" : t < 3600 ? Math.round(t / 60) + " min" : t < 86400 ? Math.round(t / 3600) + " h (achado depois)" : "mais de 1 dia (achado depois)";
 const num1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString().replace(".", ",");
+// 08/12: a pontuação que o jogo deu ao abate, item por item (lida do save). ✔ = pontos cheios; a dica diz a regra.
+function pontuacaoHtml(p) {
+  if (!p) return "";
+  const an = (p.animal || []).map(i => `${esc(i.nome)} ${num1(i.pts)} pts`).join(" · ");
+  const it = (p.caca || []).map(i => `<span class="pt-item ${i.pts >= i.max ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica)}">${i.pts >= i.max ? "✔" : "✖"} ${esc(i.nome)} <b>${num1(i.pts)}/${num1(i.max)}</b></span>`).join("");
+  return `${an ? `<div><span>Pontos do animal</span><b>${an}</b></div>` : ""}
+    <div class="pt-linha"><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}${p.creditos != null ? ` · rendeu $${fmt(p.creditos)}` : ""}</b></div>
+    <div class="pt-itens">${it}</div>`;
+}
+let ptResumo = null;
+function pontuacaoResumoHtml() {
+  const r = ptResumo;
+  if (!r || !r.itens || !r.itens.length) return "";
+  const perde = r.itens.filter(i => i.perda > 0.05);
+  return `<details class="pt-resumo"><summary><b>Onde você perde pontos na nota da caçada</b> <small>(${fmt(r.abates)} abates da carreira)</small></summary>
+    <table class="tabela"><thead><tr><th>Item</th><th>Sua média</th><th>Perdeu ponto em</th><th>Como pontua</th></tr></thead><tbody>
+    ${(perde.length ? perde : r.itens).map(i => `<tr><td><b>${esc(i.nome)}</b></td><td>${num1(i.media)} de ${num1(i.max)}</td><td>${fmt(i.perdeu)} de ${fmt(i.abates)}</td><td><small>${esc(i.dica)}</small></td></tr>`).join("")}
+    </tbody></table></details>`;
+}
 function renderHistorico() {
   const el = $("cac-historico");
   const especies = [...new Set(histAbates.map(a => a.especie_nome || a.grupo_nome).filter(Boolean))].sort();
@@ -2894,13 +2915,14 @@ function renderHistorico() {
       ${linha("Tiros", a.tiros)}
       ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
       ${linha("Tempo até morrer", tempoMorte(a.segundos_ate_morte))}
+      ${pontuacaoHtml(a.pontuacao)}
       ${linha("Arma", a.arma_nome ? esc(a.arma_nome) + (a.tem_luneta ? " com luneta" : "") : "")}
       ${linha("Calibre", a.calibre_nome ? esc(a.calibre_nome) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
       ${linha("De onde", onde(a))}
       ${linha("Ação", a.acao_nome ? esc(a.acao_nome) : "")}
       ${a.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.pos.x, y: a.pos.y, z: a.pos.z || 0 })})'>Ver no mapa</button>` : ""}
     </div></details>`;
-  el.innerHTML = `<div class="hist-filtros">
+  el.innerHTML = `${pontuacaoResumoHtml()}<div class="hist-filtros">
       <select onchange="histFiltro.esp=this.value;histVer=60;renderHistorico()"><option value="">Todas as espécies</option>${especies.map(e => `<option ${e === f.esp ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
       <select onchange="histFiltro.res=this.value;histVer=60;renderHistorico()"><option value="">Todas as reservas</option>${reservas.map(r => `<option value="${esc(r)}" ${r === f.res ? "selected" : ""}>${esc(nomeMapa(r))}</option>`).join("")}</select>
       <input placeholder="Buscar arma, órgão…" value="${esc(f.txt)}" oninput="histFiltro.txt=this.value;clearTimeout(window._ht);window._ht=setTimeout(renderHistorico,250)">
@@ -2993,7 +3015,14 @@ function censoHtml(c, x) {
   const al = c.alertas || [];
   const alHtml = al.length ? `<div class="mj-alerta-censo"><b>Alertas do censo</b><ul>${al.map(a => `<li>${esc(a.texto)}</li>`).join("")}</ul>
       <small>O Guarda-florestal passa a oferecer contratos de recuperação ("Deixe crescer" e controle de predadores).</small></div>` : "";
-  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}
+  // 08/12: bons machos que morrem de velho em até 2 dias do jogo (o save guarda a idade máxima de cada bicho)
+  const vel = c.velhice || [];
+  const quandoVel = t => t.resta_h_jogo <= 0 ? "a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} dias do jogo`;
+  const velHtml = vel.length ? `<div class="mj-alerta-censo"><b>Vão morrer de velho</b><ul>${vel.map(t => `<li><b>${esc(t.especie_nome)}</b> macho ${esc((t.classe || "").toLowerCase())},
+      potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · bando ${t.bando} · <b>${quandoVel(t)}</b>
+      ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver no mapa</button>` : ""}</li>`).join("")}</ul>
+      <small>Machos adultos com potencial de 60% ou mais (ou troféu acima de ouro, ou pelagem rara) que chegam à idade máxima em até 2 dias do jogo. Quando morrem, o troféu se perde. 1 dia do jogo = 6 h de jogo seu.</small></div>` : "";
+  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. 👑 = pelagem rara (albino, melânico, malhado). A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.

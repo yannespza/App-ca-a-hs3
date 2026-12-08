@@ -26,7 +26,9 @@ function alvejadoHtml(v) {
   const tiros = v.tiros === 1 ? "1 tiro" : `${v.tiros} tiros`;
   const ond = v.orgaos && v.orgaos.length ? ": " + v.orgaos.join(", ") : "";
   const txt = v.estado === "fatal" ? "Tiro fatal" : v.estado === "ferido" ? "Ferido, ainda vivo" : (v.vital ? "Atingido em órgão vital" : "Atingido");
-  return `<div class="ficha-alvo ${v.estado}"><b>${txt}</b><small>${tiros}${esc(ond)}${v.estado === "incerto" ? " · longe demais para o jogo dizer se morreu" : ""}</small></div>`;
+  // 08/12: o jogo guarda o sangramento de cada tiro; o app diz se o bicho morre desse ferimento
+  const pg = v.prognostico && v.estado !== "fatal" ? `<small>${esc(v.prognostico.texto)}</small>` : "";
+  return `<div class="ficha-alvo ${v.estado}"><b>${txt}</b><small>${tiros}${esc(ond)}${v.estado === "incerto" ? " · longe demais para o jogo dizer se morreu" : ""}</small>${pg}</div>`;
 }
 
 // etiqueta de manejo: o pior do bando é para abater; o melhor, para proteger
@@ -46,6 +48,8 @@ function censoFichaHtml(c) {
   if (c.mae || c.pai) lin.push(`<div class="ficha-lin"><span>Mãe · pai</span><b>${pa(c.mae) || "–"} · ${pp(c.pai) || "–"}</b></div>`);
   if (c.filhos) lin.push(`<div class="ficha-lin"><span>Filhos no bando</span><b>${c.filhos}</b></div>`);
   if (c.visto) lin.push(`<div class="ficha-lin"><span>Já marcado</span><b>${c.visto.vezes}× (desde o dia ${c.visto.primeiro_dia})</b></div>`);
+  // 08/12: o save guarda a idade em que cada bicho morre de velho
+  if (c.vida && c.vida.dias_jogo <= 6) lin.push(`<div class="ficha-lin"><span>Morre de velho em</span><b${c.vida.dias_jogo <= 1 ? ' class="en-fraca"' : ""}>${c.vida.dias_jogo <= 0 ? "a qualquer momento" : c.vida.dias_jogo < 1 ? `~${Math.max(1, Math.round(c.vida.dias_jogo * 24))} h do jogo` : `~${String(c.vida.dias_jogo).replace(".", ",")} dias do jogo`}</b></div>`);
   return lin.join("");
 }
 
