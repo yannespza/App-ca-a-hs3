@@ -123,6 +123,7 @@ confere("não respondeu" in voz_cao.motivo_voz(None, "", 2.0), "sem resposta do 
 confere("Privacidade" in voz_cao.motivo_voz({"tipo": "nada", "msg": "0x80045509"}, "", 2.0), "bloqueio de privacidade vira dica de onde ligar")
 confere("microfone" in voz_cao.motivo_voz({"tipo": "ouviu", "status": "MicrophoneUnavailable"}, "", 2.0), "sem microfone diz isso")
 confere("sem certeza" in voz_cao.motivo_voz({"tipo": "ouviu", "status": "Success", "confianca": "Low"}, "vem", 2.0), "certeza baixa mostra o que ouviu")
+confere("BabbleTimeout" in s and "function Cancela" in s and "Cancela $op" in s, "escuta tem limite para barulho e é cortada de verdade ao soltar o N")
 confere("restricoes = (ContaRestricoes $rec)" in s and "ms = [int]" in s, "script conta as listas de palavras e mede o tempo da escuta")
 
 

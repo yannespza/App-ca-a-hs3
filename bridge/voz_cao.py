@@ -226,6 +226,10 @@ $metodo = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } |
   Select-Object -First 1
 function Tarefa($op, [Type]$tipo) { $metodo.MakeGenericMethod($tipo).Invoke($null, @($op)) }
+function Cancela($op) {
+  try { $op.Cancel(); return 'direto' } catch { }
+  try { [Windows.Foundation.IAsyncInfo, Windows.Foundation, ContentType = WindowsRuntime].GetMethod('Cancel').Invoke($op.PSObject.BaseObject, $null); return 'interface' } catch { return "falhou: $_" }
+}
 function Idiomas {
   try { ([Windows.Media.SpeechRecognition.SpeechRecognizer]::SupportedGrammarLanguages | ForEach-Object { $_.LanguageTag }) -join ',' } catch { '' }
 }
@@ -276,10 +280,19 @@ function Montar {
     $passo = 'pôr a lista no reconhecedor'
     PoeRestricao $r $lista | Out-Null
     $passo = 'tempos de silêncio'
-    try {
-      $r.Timeouts.InitialSilenceTimeout = [TimeSpan]::FromSeconds(3)
-      $r.Timeouts.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(400)
-    } catch { }                                   # sem isso vale o tempo padrão do Windows
+    # 09/12 20h35: no PC do usuário a escuta durava 23 s com o som do jogo/ruído no microfone (o Windows esperava o
+    # silêncio para fechar a frase). BabbleTimeout = quanto tempo aceita só barulho antes de desistir (padrão: sem fim).
+    $script:tempos = @()
+    $to = $r.Timeouts
+    foreach ($par in @(@('InitialSilenceTimeout', [TimeSpan]::FromSeconds(3)), @('EndSilenceTimeout', [TimeSpan]::FromMilliseconds(500)),
+                       @('BabbleTimeout', [TimeSpan]::FromSeconds(4)))) {
+      try { $to.($par[0]) = $par[1]; $script:tempos += $par[0] } catch {
+        try {
+          $tt = [Windows.Media.SpeechRecognition.SpeechRecognizerTimeouts, Windows.Foundation, ContentType = WindowsRuntime]
+          $tt.GetProperty($par[0]).SetValue($to.PSObject.BaseObject, $par[1], $null); $script:tempos += $par[0] + '*'
+        } catch { }
+      }
+    }
     $passo = 'compilar a lista'
     $t = Tarefa ($r.CompileConstraintsAsync()) ([Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult])
     $t.Wait()
@@ -292,13 +305,13 @@ function Montar {
   }
 }
 $rec = $null
-try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec); apartamento = [Threading.Thread]::CurrentThread.ApartmentState.ToString() } }
+try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec); tempos = ($script:tempos -join ','); apartamento = [Threading.Thread]::CurrentThread.ApartmentState.ToString() } }
 catch { Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
 while ($true) {
   $linha = [Console]::In.ReadLine()
   if ($linha -eq $null -or $linha -eq 'sair') { break }
   if ($linha -eq 'frases') {
-    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec) } }
+    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec); tempos = ($script:tempos -join ',') } }
     catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
     continue
   }
@@ -317,7 +330,7 @@ while ($true) {
       Sai @{ tipo = 'escutando'; id = $id; estado = $st }
       while ($st -eq 'Started') {
         Start-Sleep -Milliseconds 50
-        if (Test-Path $parar) { try { $info.GetMethod('Cancel').Invoke($op, $null) } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
+        if (Test-Path $parar) { $null = Cancela $op; Remove-Item $parar -ErrorAction SilentlyContinue }
         $st = $pst.GetValue($op, $null).ToString()
       }
       if ($st -ne 'Completed') {
@@ -343,8 +356,9 @@ while ($true) {
       $op = $rec.RecognizeAsync()
       Sai @{ tipo = 'escutando'; id = $id }
       $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
+      $cancelou = ''
       while (-not $t.Wait(50)) {
-        if (Test-Path $parar) { try { $op.Cancel() } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
+        if ((Test-Path $parar) -and -not $cancelou) { $cancelou = Cancela $op; Remove-Item $parar -ErrorAction SilentlyContinue; Sai @{ tipo = 'escutando'; id = $id; cancelado = $cancelou } }
       }
       $res = $t.Result
       Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString(); ms = [int]((Get-Date) - $t0).TotalMilliseconds }
@@ -407,7 +421,8 @@ class Reconhecedor:
             if r.get("tipo") == "pronto":
                 self.pronto, self.erro = True, None
                 self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes"),
-                             "apartamento": r.get("apartamento"), "mta": self.mta, "escuta": getattr(self, "escuta", "ouvir")}
+                             "apartamento": r.get("apartamento"), "mta": self.mta, "escuta": getattr(self, "escuta", "ouvir"),
+                             "tempos": r.get("tempos")}
                 self.log("voz do cão: reconhecedor pronto", r.get("idioma"), "jeito:", r.get("jeito"), "listas:", r.get("restricoes"))
             elif r.get("tipo") == "erro" and not r.get("id"):
                 self.pronto = False
