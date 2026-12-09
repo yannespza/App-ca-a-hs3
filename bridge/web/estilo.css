@@ -1189,4 +1189,3 @@ body.apk .so-apk { display: inline-flex !important; }
 .ficha-cao-conq span.falta { opacity: .65; }
 /* 09/12 17h09: seletor Todas · Colorado · Texas (placar e recordes) */
 .sel-reserva { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
-.sel-reserva .btn-papel.ativo { background: var(--nevoa); border-color: var(--nevoa); color: var(--abeto); }

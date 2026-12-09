@@ -11,8 +11,8 @@ const progNum = (v, casas = 1) => v == null ? "–" : String(Math.round(v * 10 *
 
 // 09/12 17h09 (usuário: separar por reserva): seletor Todas · Colorado · Texas no placar e nos recordes
 let recRes = "", placarRes = "", placarDados = null;
-const seletorReserva = (lista, atual, fn) => lista.length < 2 ? "" : `<div class="sel-reserva">${["", ...lista].map(r =>
-  `<button class="btn-papel${r === atual ? " ativo" : ""}" onclick="${fn}('${esc(r)}')">${r ? esc(nomeMapa(r)) : "Todas"}</button>`).join("")}</div>`;
+const seletorReserva = (lista, atual, fn) => lista.length < 2 ? "" : `<div class="segmentos sel-reserva">${["", ...lista].map(r =>
+  `<button class="${r === atual ? "ativo" : ""}" onclick="${fn}('${esc(r)}')">${r ? esc(nomeMapa(r)) : "Todas"}</button>`).join("")}</div>`;
 function recFiltro(r) { recRes = r; renderRecordesTabela(); }
 function renderRecordesTabela() {
   const el = $("rec-tabela");
