@@ -354,7 +354,7 @@ while ($true) {
     try {
       $t0 = Get-Date
       $op = $rec.RecognizeAsync()
-      Sai @{ tipo = 'escutando'; id = $id }
+      Sai @{ tipo = 'escutando'; id = $id; ms_chamada = [int]((Get-Date) - $t0).TotalMilliseconds }
       $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
       $cancelou = ''
       while (-not $t.Wait(50)) {
@@ -631,6 +631,15 @@ class VozCao:
             if r:
                 r.fechar()                       # o laço da voz abre de novo em ~5 s, com a escolha nova
             return {"ok": True, "salvo": {"mta": self.cfg["voz_cao_mta"], "escuta": self.cfg["voz_cao_escuta"]}}
+        if corpo.get("como_tecla"):             # mesmo caminho da tecla N, no reconhecedor principal, sem mandar comando
+            r = getattr(self, "_voz_rec", None)
+            if not (r and r.pronto):
+                return {"ok": False, "erro": "voz principal não está pronta"}
+            n0 = len(r.saida)
+            out = self._voz_uma_vez(r, f"tt{int(time.time())}", segurar=float(corpo.get("segurar_s") or 2.6),
+                                    sem_bipe=bool(corpo.get("sem_bipe")), sem_mic=bool(corpo.get("sem_mic")))
+            time.sleep(0.5)
+            return {"ok": True, **out, "linhas": r.saida[n0:]}
         if corpo.get("ver_principal"):
             r = getattr(self, "_voz_rec", None)
             return {"ok": True, "vivo": bool(r and r.vivo()), "pronto": bool(r and r.pronto), "info": r.info if r else None,
@@ -715,20 +724,27 @@ class VozCao:
                 rec.fechar()
             self._voz_rec = None
 
-    def _voz_uma_vez(self, rec, id_):
-        """Tecla apertada: bipe, escuta (palavra e assobio), solta, decide e manda o comando."""
-        bipe(1046)
+    def _voz_uma_vez(self, rec, id_, segurar=None, sem_bipe=False, sem_mic=False):
+        """Tecla apertada: bipe, escuta (palavra e assobio), solta, decide e manda o comando.
+        segurar: só no teste (/api/voz_teste), segundos de "tecla" sem apertar nada; não manda comando ao cão."""
+        apertada = (lambda: time.time() - inicio < segurar) if segurar else tecla_apertada
+        inicio = time.time()
+        marcas = {"apertou": time.strftime("%H:%M:%S")}
+        if not sem_bipe:
+            bipe(1046)
+        marcas["bipe_ms"] = int((time.time() - inicio) * 1000)
         pediu = bool(rec and rec.pronto and rec.ouvir(id_))
         mic, assobio = None, Assobio()
+        if not sem_mic:
+            try:
+                mic = Microfone()
+                mic.abrir()
+            except Exception as e:
+                mic = None
+                print("voz do cão: microfone (assobio):", e)
+        marcas["mic_ms"] = int((time.time() - inicio) * 1000)
         try:
-            mic = Microfone()
-            mic.abrir()
-        except Exception as e:
-            mic = None
-            print("voz do cão: microfone (assobio):", e)
-        inicio = time.time()
-        try:
-            while tecla_apertada() and time.time() - inicio < 8:
+            while apertada() and time.time() - inicio < 8:
                 if mic:
                     for bloco in mic.ler():
                         assobio.alimentar(bloco)
@@ -738,6 +754,7 @@ class VozCao:
                 for bloco in mic.ler():
                     assobio.alimentar(bloco)
                 mic.fechar()
+        marcas["soltou_ms"] = int((time.time() - inicio) * 1000)
         resp = None
         if pediu:
             fim = time.time() + (0.3 if assobio.achou else self.VOZ_ESPERA_S)
@@ -751,7 +768,10 @@ class VozCao:
         acao = acao_da_frase(texto, self.voz_frases()) if boa else None
         if not acao and assobio.achou:
             acao, texto = "Callback", "(assobio)"
-        self.voz_cao_ultimo = {"ts": time.time(), "texto": texto or None, "acao": acao,
+        marcas["fim_ms"] = int((time.time() - inicio) * 1000)
+        if segurar:
+            return {"resp": resp, "marcas": marcas, "assobio": assobio.achou}
+        self.voz_cao_ultimo = {"ts": time.time(), "texto": texto or None, "acao": acao, "marcas": marcas,
                                "confianca": (resp or {}).get("confianca"), "assobio": assobio.achou,
                                "status": (resp or {}).get("status"), "msg": (resp or {}).get("msg"), "respondeu": resp is not None,
                                "segurou_s": round(time.time() - inicio, 1)}
