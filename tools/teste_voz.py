@@ -112,7 +112,7 @@ confere(not detecta(tom(1800, 0.6, amp=200)), "assobio fraco demais (longe do mi
 # ---- PowerShell: o script tem o que o reconhecedor do Windows precisa
 s = voz_cao.SCRIPT_PS
 for trecho in ("SpeechRecognitionListConstraint", "pt-BR", "CompileConstraintsAsync", "RecognizeAsync",
-               "voz_cao_frases.json", "voz_cao_parar.flag", "ReadLine()"):
+               "voz_cao_frases.json", "voz_cao_parar_$id.flag", "-LiteralPath $parar", "ReadLine()"):
     confere(trecho in s, f"script do PowerShell usa {trecho}")
 # 09/12 20h: a lista do reconhecedor chega como objeto COM sem "Add"; o script chama o Add pela interface
 confere("PoeRestricao $r $lista" in s and "GetMethod('Add')" in s, "script põe a lista no reconhecedor pela interface (sem depender do Add direto)")

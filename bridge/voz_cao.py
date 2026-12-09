@@ -319,8 +319,8 @@ while ($true) {
     # 09/12 20h23: a escuta normal não voltava nunca no PC do usuário; aqui sem AsTask, olhando o estado da operação
     $id = $linha.Substring(6).Trim()
     if (-not $rec) { Sai @{ tipo = 'erro'; id = $id; etapa = 'ouvir'; msg = 'reconhecedor não montado' }; continue }
-    $parar = Join-Path $pasta 'voz_cao_parar.flag'
-    Remove-Item $parar -ErrorAction SilentlyContinue
+    $parar = Join-Path $pasta "voz_cao_parar_$id.flag"
+    Remove-Item -LiteralPath $parar -ErrorAction SilentlyContinue
     try {
       $t0 = Get-Date
       $op = $rec.RecognizeAsync()
@@ -330,7 +330,7 @@ while ($true) {
       Sai @{ tipo = 'escutando'; id = $id; estado = $st }
       while ($st -eq 'Started') {
         Start-Sleep -Milliseconds 50
-        if (Test-Path $parar) { $null = Cancela $op; Remove-Item $parar -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $parar) { $null = Cancela $op; Remove-Item -LiteralPath $parar -ErrorAction SilentlyContinue }
         $st = $pst.GetValue($op, $null).ToString()
       }
       if ($st -ne 'Completed') {
@@ -349,8 +349,8 @@ while ($true) {
   if ($linha.StartsWith('ouvir')) {
     $id = $linha.Substring(5).Trim()
     if (-not $rec) { Sai @{ tipo = 'erro'; id = $id; etapa = 'ouvir'; msg = 'reconhecedor não montado' }; continue }
-    $parar = Join-Path $pasta 'voz_cao_parar.flag'
-    Remove-Item $parar -ErrorAction SilentlyContinue
+    $parar = Join-Path $pasta "voz_cao_parar_$id.flag"
+    Remove-Item -LiteralPath $parar -ErrorAction SilentlyContinue
     try {
       $t0 = Get-Date
       $op = $rec.RecognizeAsync()
@@ -358,7 +358,7 @@ while ($true) {
       $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
       $cancelou = ''
       while (-not $t.Wait(50)) {
-        if ((Test-Path $parar) -and -not $cancelou) { $cancelou = Cancela $op; Remove-Item $parar -ErrorAction SilentlyContinue; Sai @{ tipo = 'escutando'; id = $id; cancelado = $cancelou } }
+        if ((Test-Path -LiteralPath $parar) -and -not $cancelou) { $cancelou = Cancela $op; Remove-Item -LiteralPath $parar -ErrorAction SilentlyContinue; Sai @{ tipo = 'escutando'; id = $id; cancelado = $cancelou } }
       }
       $res = $t.Result
       Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString(); ms = [int]((Get-Date) - $t0).TotalMilliseconds }
@@ -398,6 +398,7 @@ class Reconhecedor:
         return True
 
     def abrir(self):
+        self.limpar_avisos()
         caminho = os.path.join(self.pasta, "voz_cao.ps1")
         with open(caminho, "w", encoding="utf-8-sig") as f:      # com BOM: o PowerShell 5.1 lê os acentos certo
             f.write(SCRIPT_PS)
@@ -431,6 +432,10 @@ class Reconhecedor:
             if r.get("id") and r.get("tipo") != "escutando":
                 with self.cad:
                     self.respostas[r["id"]] = r
+                try:
+                    os.remove(os.path.join(self.pasta, f"voz_cao_parar_{r['id']}.flag"))
+                except OSError:
+                    pass
         self.pronto = False
 
     def vivo(self):
@@ -447,9 +452,19 @@ class Reconhecedor:
     def ouvir(self, id_):
         return self.mandar(f"{getattr(self, 'escuta', 'ouvir')} {id_}")
 
-    def parar_escuta(self):
+    def parar_escuta(self, id_):
+        """Pede ao PowerShell para cortar a escuta desta tentativa. 09/12 20h45: o aviso era um arquivo só para todas as
+        tentativas e ficava preso, cortando cada escuta nova logo no começo; agora cada tentativa tem o seu."""
         try:
-            open(os.path.join(self.pasta, "voz_cao_parar.flag"), "w").close()
+            open(os.path.join(self.pasta, f"voz_cao_parar_{id_}.flag"), "w").close()
+        except OSError:
+            pass
+
+    def limpar_avisos(self):
+        try:
+            for nome in os.listdir(self.pasta):
+                if nome.startswith("voz_cao_parar") and nome.endswith(".flag"):
+                    os.remove(os.path.join(self.pasta, nome))
         except OSError:
             pass
 
@@ -671,7 +686,7 @@ class VozCao:
                 if isinstance(mic, Microfone):
                     mic.fechar()
                 if r is None:
-                    rec.parar_escuta()
+                    rec.parar_escuta("t1")
                     time.sleep(1.5)
                     r = rec.resposta("t1")
             return {"ok": True, "montou_s": montou_s, "pronto": rec.pronto, "erro": rec.erro, "info": rec.info,
@@ -762,7 +777,7 @@ class VozCao:
                 resp = rec.resposta(id_)
                 time.sleep(0.03)
             if resp is None:
-                rec.parar_escuta()
+                rec.parar_escuta(id_)
         texto = (resp or {}).get("texto") or ""
         boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in ("High", "Medium") and texto
         acao = acao_da_frase(texto, self.voz_frases()) if boa else None
