@@ -1191,12 +1191,12 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
     else:
         lugar = None
     fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "
-            "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e leve para empalhar. "
+            "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e, na tela do abate, escolha Taxidermia em vez de vender. "
             + (f"Marquei uma espreita na {lugar}." if lugar else
                (f"Ele foi visto {onde}, mas ainda não dá para saber para qual zona vai: quando o jogo mostrar ele andando para uma, eu marco a espreita lá."
                 if onde else "Ninguém sabe por onde ele anda: quando ele aparecer perto de você e andar para uma zona, eu marco a espreita.")))
     m = _base(f"URGENTE: o veterano de {pot}%", fala,
-              f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e empalhe (taxidermia). O ponto da espreita é sugestão.",
+              f"Abata o {nome_esp.lower()} {sexo} veterano de potencial {pot}% e escolha Taxidermia na tela do abate (não venda). O ponto da espreita é sugestão.",
               2, round(cred / 10) * 10)
     m.update({"tipo": "combo", "cond": {"alvo_id": info["id"], "taxidermia": True}, "tocaia_earl": "veterano", "urgente": True,
               "prazo_dia": dia + 3, "vendedor": "NPC.Vendor.SportsShooter",
@@ -1206,7 +1206,7 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
         m["tocaia"] = {"especie": info["especie"], "zona": {"x": pl["zona"]["x"], "y": pl["zona"]["y"]}}
         m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita", "raio_m": RAIO_TOCAIA_M}
     m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
-                  "Abata e empalhe. Veja nos contratos.")
+                  "Abata e escolha Taxidermia na tela do abate. Veja nos contratos.")
     return m
 
 

@@ -66,13 +66,21 @@ class CensoManejo:
         cada ~45 s), que pode não ver a taxidermia (contagem feita só depois dela). Dentro do lock."""
         for m in self.dados.get("missoes") or []:
             alvo = (m.get("cond") or {}).get("alvo_id")
-            if (m.get("status") != "ativa" or not (m.get("cond") or {}).get("taxidermia") or alvo not in populacao.EMPALHADOS_SAVE
+            if (m.get("status") != "ativa" or not (m.get("cond") or {}).get("taxidermia")
                     or f"abate_confirmado:{alvo}" not in (m.get("contados") or [])
                     or any(str(k).startswith("empalhado:") for k in m.get("contados") or [])):
                 continue
+            # 08/12 22h08 (usuário: "a missão deve acabar quando clicar no botão de taxidermizar em vez de vender; empalhar
+            # não é funcional, não tem tanto espaço no casarão"): vale o botão Taxidermia na tela do abate, visto no save
+            # como mais um da espécie mandado para a taxidermia. O alvo num estande também vale.
+            base = m.get("taxid_base") or {}
+            agora_n = populacao.TAXIDERMIA_SAVE.get(base.get("especie")) if base.get("especie") else None
+            escolheu = isinstance(base.get("n"), int) and isinstance(agora_n, int) and agora_n > base["n"]
+            if not escolheu and alvo not in populacao.EMPALHADOS_SAVE:
+                continue
             feitas = self.avaliar_evento({"tipo": "empalhado", "id": f"save{alvo}", "ts": time.time()}, m.get("reserva"))
             self.salvar_pendente = True
-            print(f"taxidermia pelo save: alvo {alvo} no estande; missões concluídas: {len(feitas)}")
+            print(f"taxidermia pelo save: alvo {alvo} ({'botão Taxidermia' if escolheu else 'no estande'}); missões concluídas: {len(feitas)}")
 
     def avisar_velhice(self):
         """08/12 (pedido: "aviso de troféu que vai morrer de velho"): um aviso por dia do jogo e por reserva, só texto

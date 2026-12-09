@@ -587,6 +587,20 @@ try:
     confere(mv_["status"] == "concluida" and mv_["progresso"] == 2, "taxidermia pelo save: alvo no estande fecha a missão")
     k.dados["missoes"].remove(mv_)
     _pp.EMPALHADOS_SAVE.clear()
+    # 08/12 22h08: o botão Taxidermia na tela do abate fecha a missão (o casarão não tem estande para todos)
+    mt_ = {"id": "tx2", "titulo": "URGENTE: teste 2", "status": "ativa", "tipo": "combo", "criada": time.time() - 600,
+           "cond": {"alvo_id": 777002, "taxidermia": True}, "contados": ["abate_confirmado:777002"], "progresso": 1, "meta": 2,
+           "urgente": True, "taxid_base": {"especie": "Animals.Types.Sheep.Bighorn.Colorado", "n": 2}}
+    k.dados["missoes"].append(mt_)
+    _pp.TAXIDERMIA_SAVE.clear()
+    _pp.TAXIDERMIA_SAVE["Animals.Types.Sheep.Bighorn.Colorado"] = 2
+    k.conferir_taxidermia_save()
+    confere(mt_["status"] == "ativa", "taxidermia: vendeu (contagem igual), a missão continua")
+    _pp.TAXIDERMIA_SAVE["Animals.Types.Sheep.Bighorn.Colorado"] = 3
+    k.conferir_taxidermia_save()
+    confere(mt_["status"] == "concluida", "taxidermia: escolheu Taxidermia na tela do abate, a missão fecha sem estande")
+    k.dados["missoes"].remove(mt_)
+    _pp.TAXIDERMIA_SAVE.clear()
 finally:
     if servidor:
         servidor.shutdown()

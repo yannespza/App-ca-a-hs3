@@ -1748,8 +1748,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
                 e_ = getattr(self, "emboscada_ativa", None)
                 mm = next((m for m in d["missoes"] if e_ and m.get("id") == e_.get("missao")), None)
                 if mm and str((mm.get("cond") or {}).get("alvo_id")) == id_:
+                    if (mm.get("cond") or {}).get("taxidermia"):
+                        # 08/12 22h08: quantos da espécie já foram para a taxidermia antes deste abate (último save lido)
+                        esp_ = ab.get("especie_jogo") or ab.get("especie")
+                        mm["taxid_base"] = {"especie": esp_, "n": populacao.TAXIDERMIA_SAVE.get(esp_)}
                     painel.encerrar_tocaia(self, "abate", abatido=True)     # 06/12: com relatório
-                    falta = " Leve para empalhar para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
+                    falta = " Escolha Taxidermia (não venda) para fechar a missão." if (mm.get("cond") or {}).get("taxidermia") else ""
                     self.avisar(f"Alvo abatido.{falta}", titulo="Alvo abatido", sub=nome_especie(ab.get("especie")), icone="trilha", falar=True)
                 elif e_ and not e_.get("missao") and (espreita.abate_encerra(self, e_, ab) if e_.get("espreita")
                                                       else painel._mesma(ab.get("especie"), e_.get("especie"))):

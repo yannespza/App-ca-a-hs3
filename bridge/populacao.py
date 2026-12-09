@@ -259,7 +259,8 @@ SUSPEITOS = []   # reservas cujo censo veio num formato estranho (provável atua
 # e potencial. O usuário tinha 404 ali e só 117 com peso no registro do app (os de antes de o mod ler o peso).
 FAIXA_SAVE = {"Yearling": 1, "EarlyAdulthood": 2, "MiddleAdulthood": 3, "LateAdulthood": 4, "Elderly": 5}
 ABATES_SAVE = []   # o último save lido: [{"id", "especie", "sexo", "faixa_idade", "idade_dias", "peso_kg", "genetica", "potencial", "area"}]
-EMPALHADOS_SAVE = set()   # 08/12: ids dos abates que estão num estande da Sala de troféus (último save lido)
+EMPALHADOS_SAVE = set()
+TAXIDERMIA_SAVE = {}       # 08/12 22h08: {espécie: quantos você mandou empalhar} (o botão Taxidermia na tela do abate)   # 08/12: ids dos abates que estão num estande da Sala de troféus (último save lido)
 
 
 def _valor_int(seg, nome):
@@ -395,6 +396,29 @@ def empalhados_do_save(raw, abates):
     return {x["id"] for x in abates if x.get("identificador") in ids and x.get("id")}
 
 
+def taxidermia_do_save(raw):
+    """08/12 22h08 (usuário: "a missão deve acabar quando clicar no botão de taxidermizar em vez de vender"): quantos de
+    cada espécie você mandou empalhar (HS3AnimalBaggedEventDataSaveSlotChunk: Amount, Sold, Taxidermized). Conferido
+    nos saves de 07/12 23h55 e 08/12 20h14: carneiro-selvagem do Colorado foi de 2 para 3 com a taxidermia do veterano."""
+    a = raw.find(b"HS3AnimalBaggedEventDataSaveSlotChunk")
+    if a < 0:
+        return {}
+    b = raw.find(b"SaveSlotChunk\x00", a + 60)
+    b = len(raw) if b < 0 else b
+    seg = raw[a:b]
+    out = {}
+    for m in re.finditer(rb"(Animals\.Types\.[A-Za-z.]+)\x00", seg):
+        sub = seg[m.end():m.end() + 400]
+        h = sub.find(b"Taxidermized\x00\x0c\x00\x00\x00IntProperty\x00")
+        prox = sub.find(b"Animals.Types.")
+        if h < 0 or (0 <= prox < h):
+            continue
+        v = struct.unpack_from("<i", sub, h + len(b"Taxidermized\x00\x0c\x00\x00\x00IntProperty\x00") + 9)[0]
+        tag = m.group(1).decode("latin1")
+        out[tag] = out.get(tag, 0) + v
+    return out
+
+
 def abates_do_save(raw):
     """Os abates recolhidos guardados no save (ver ABATES_SAVE). Lista vazia se o bloco não existir."""
     a = raw.find(b"AnimalBaggingSaveData")
@@ -442,6 +466,8 @@ def ler(caminho=None):
         ABATES_SAVE[:] = abates_do_save(raw)
         EMPALHADOS_SAVE.clear()
         EMPALHADOS_SAVE.update(empalhados_do_save(raw, ABATES_SAVE))
+        TAXIDERMIA_SAVE.clear()
+        TAXIDERMIA_SAVE.update(taxidermia_do_save(raw))
     except Exception as e:
         print("abates do save:", repr(e))
     try:
