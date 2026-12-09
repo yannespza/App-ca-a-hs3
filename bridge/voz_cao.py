@@ -292,7 +292,7 @@ function Montar {
   }
 }
 $rec = $null
-try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec) } }
+try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec); apartamento = [Threading.Thread]::CurrentThread.ApartmentState.ToString() } }
 catch { Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
 while ($true) {
   $linha = [Console]::In.ReadLine()
@@ -300,6 +300,37 @@ while ($true) {
   if ($linha -eq 'frases') {
     try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec) } }
     catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
+    continue
+  }
+  if ($linha.StartsWith('ouvir2')) {
+    # 09/12 20h23: a escuta normal não voltava nunca no PC do usuário; aqui sem AsTask, olhando o estado da operação
+    $id = $linha.Substring(6).Trim()
+    if (-not $rec) { Sai @{ tipo = 'erro'; id = $id; etapa = 'ouvir'; msg = 'reconhecedor não montado' }; continue }
+    $parar = Join-Path $pasta 'voz_cao_parar.flag'
+    Remove-Item $parar -ErrorAction SilentlyContinue
+    try {
+      $t0 = Get-Date
+      $op = $rec.RecognizeAsync()
+      $info = [Windows.Foundation.IAsyncInfo, Windows.Foundation, ContentType = WindowsRuntime]
+      $pst = $info.GetProperty('Status')
+      $st = $pst.GetValue($op, $null).ToString()
+      Sai @{ tipo = 'escutando'; id = $id; estado = $st }
+      while ($st -eq 'Started') {
+        Start-Sleep -Milliseconds 50
+        if (Test-Path $parar) { try { $info.GetMethod('Cancel').Invoke($op, $null) } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
+        $st = $pst.GetValue($op, $null).ToString()
+      }
+      if ($st -ne 'Completed') {
+        $ec = ''; try { $ec = $info.GetProperty('ErrorCode').GetValue($op, $null).Message } catch { }
+        Sai @{ tipo = 'nada'; id = $id; msg = "escuta terminou como $st $ec"; ms = [int]((Get-Date) - $t0).TotalMilliseconds }; continue
+      }
+      $tr = [Windows.Foundation.IAsyncOperation`1].MakeGenericType([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
+      $res = $tr.GetMethod('GetResults').Invoke($op, $null)
+      Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString(); ms = [int]((Get-Date) - $t0).TotalMilliseconds }
+    } catch {
+      $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
+      Sai @{ tipo = 'nada'; id = $id; msg = $m }
+    }
     continue
   }
   if ($linha.StartsWith('ouvir')) {
@@ -310,6 +341,7 @@ while ($true) {
     try {
       $t0 = Get-Date
       $op = $rec.RecognizeAsync()
+      Sai @{ tipo = 'escutando'; id = $id }
       $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
       while (-not $t.Wait(50)) {
         if (Test-Path $parar) { try { $op.Cancel() } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
@@ -329,8 +361,9 @@ if ($rec) { $rec.Dispose() }
 class Reconhecedor:
     """Um PowerShell escondido que fica aberto enquanto a opção está ligada. Fala por linhas: 'ouvir <id>' → JSON."""
 
-    def __init__(self, pasta, frases, log=print):
-        self.pasta, self.log = pasta, log
+    def __init__(self, pasta, frases, log=print, mta=False):
+        self.pasta, self.log, self.mta = pasta, log, mta
+        self.saida = []                          # últimas linhas do PowerShell (teste da voz)
         self.proc = None
         self.pronto = False
         self.erro = None
@@ -355,7 +388,7 @@ class Reconhecedor:
         with open(caminho, "w", encoding="utf-8-sig") as f:      # com BOM: o PowerShell 5.1 lê os acentos certo
             f.write(SCRIPT_PS)
         self.proc = subprocess.Popen(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", caminho, self.pasta],
+            ["powershell", "-NoProfile", "-NonInteractive", *(["-Mta"] if self.mta else []), "-ExecutionPolicy", "Bypass", "-File", caminho, self.pasta],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         threading.Thread(target=self._ler, daemon=True).start()
@@ -365,6 +398,7 @@ class Reconhecedor:
             linha = bruto.decode("utf-8", "ignore").lstrip("﻿").strip()
             if not linha:
                 continue
+            self.saida = (self.saida + [f"{time.strftime('%H:%M:%S')} {linha[:400]}"])[-40:]
             try:
                 r = json.loads(linha)
             except ValueError:
@@ -372,13 +406,14 @@ class Reconhecedor:
                 continue
             if r.get("tipo") == "pronto":
                 self.pronto, self.erro = True, None
-                self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes")}
+                self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes"),
+                             "apartamento": r.get("apartamento"), "mta": self.mta, "escuta": getattr(self, "escuta", "ouvir")}
                 self.log("voz do cão: reconhecedor pronto", r.get("idioma"), "jeito:", r.get("jeito"), "listas:", r.get("restricoes"))
             elif r.get("tipo") == "erro" and not r.get("id"):
                 self.pronto = False
                 self.erro = f"{r.get('etapa')}: {r.get('msg')}" + (f" (idiomas: {r.get('idiomas')})" if r.get("idiomas") else "")
                 self.log("voz do cão:", self.erro)
-            if r.get("id"):
+            if r.get("id") and r.get("tipo") != "escutando":
                 with self.cad:
                     self.respostas[r["id"]] = r
         self.pronto = False
@@ -395,7 +430,7 @@ class Reconhecedor:
             return False
 
     def ouvir(self, id_):
-        return self.mandar(f"ouvir {id_}")
+        return self.mandar(f"{getattr(self, 'escuta', 'ouvir')} {id_}")
 
     def parar_escuta(self):
         try:
@@ -567,6 +602,44 @@ class VozCao:
         if r and r.vivo() and r.escrever_frases(self.voz_frases()):
             r.mandar("frases")                     # comandos novos do jogo (Advanced Dogs): lista refeita
 
+    def voz_teste(self, corpo):
+        """09/12 20h23 (escuta não voltava no PC do usuário): abre um reconhecedor à parte, escuta uma vez sem a tecla
+        e devolve tudo o que o PowerShell disse. corpo: mta (bool), escuta ("ouvir" | "ouvir2"), espera_s."""
+        from caminhos import BASE_DIR
+        if os.name != "nt":
+            return {"ok": False, "erro": "Só no Windows."}
+        if corpo.get("salvar"):                 # guarda o jeito que funcionou e reabre a voz com ele
+            self.cfg["voz_cao_mta"] = bool(corpo.get("mta"))
+            self.cfg["voz_cao_escuta"] = "ouvir2" if corpo.get("escuta") == "ouvir2" else "ouvir"
+            self._salvar_cfg()
+            r = getattr(self, "_voz_rec", None)
+            if r:
+                r.fechar()                       # o laço da voz abre de novo em ~5 s, com a escolha nova
+            return {"ok": True, "salvo": {"mta": self.cfg["voz_cao_mta"], "escuta": self.cfg["voz_cao_escuta"]}}
+        rec = Reconhecedor(os.path.join(BASE_DIR, "voz_cao_teste"), self.voz_frases(), log=lambda *a: None, mta=bool(corpo.get("mta")))
+        rec.escuta = "ouvir2" if corpo.get("escuta") == "ouvir2" else "ouvir"
+        t0 = time.time()
+        try:
+            rec.abrir()
+            while not rec.pronto and not rec.erro and rec.vivo() and time.time() - t0 < 15:
+                time.sleep(0.1)
+            montou_s = round(time.time() - t0, 1)
+            r = None
+            if rec.pronto:
+                rec.ouvir("t1")
+                fim = time.time() + float(corpo.get("espera_s") or 8)
+                while time.time() < fim and r is None:
+                    r = rec.resposta("t1")
+                    time.sleep(0.05)
+                if r is None:
+                    rec.parar_escuta()
+                    time.sleep(1.5)
+                    r = rec.resposta("t1")
+            return {"ok": True, "montou_s": montou_s, "pronto": rec.pronto, "erro": rec.erro, "info": rec.info,
+                    "resposta": r, "linhas": rec.saida}
+        finally:
+            rec.fechar()
+
     def voz_tipo_cao(self):
         """Tipos dos cães em campo (até 3; 09/12). Lista vazia sem cão."""
         st = getattr(self, "estado", None) or {}
@@ -584,7 +657,8 @@ class VozCao:
         pasta = os.path.join(BASE_DIR, "voz_cao")
         rec = None
         try:
-            rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases())
+            rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is True)
+            rec.escuta = self.cfg.get("voz_cao_escuta") or "ouvir"
             rec.abrir()
             self._voz_erro = None
         except Exception as e:
@@ -596,7 +670,8 @@ class VozCao:
                 if rec is not None and not rec.vivo() and not getattr(self, "_voz_parar", False):
                     time.sleep(5)                                    # caiu: abre de novo (uma vez a cada 5 s)
                     try:
-                        rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases())
+                        rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is True)
+                        rec.escuta = self.cfg.get("voz_cao_escuta") or "ouvir"
                         rec.abrir()
                     except Exception as e:
                         self._voz_erro = f"não abriu o reconhecedor do Windows: {e}"

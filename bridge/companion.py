@@ -6511,6 +6511,10 @@ class Handler(BaseHTTPRequestHandler):
                 APP.cfg["celular"] = bool(corpo["ligado"])
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
+        if p == "/api/voz_teste":
+            if not self.local():
+                return self.responder(403, {"ok": False, "erro": "Só no app do PC."})
+            return self.responder(200, APP.voz_teste(corpo))
         if p == "/api/relatos":
             return self.responder(200, APP.enviar_relato(corpo.get("tipo"), corpo.get("texto"), bool(corpo.get("anexar"))))
         if p == "/api/compat/testar":
