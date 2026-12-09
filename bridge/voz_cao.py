@@ -199,19 +199,55 @@ function Tarefa($op, [Type]$tipo) { $metodo.MakeGenericMethod($tipo).Invoke($nul
 function Idiomas {
   try { ([Windows.Media.SpeechRecognition.SpeechRecognizer]::SupportedGrammarLanguages | ForEach-Object { $_.LanguageTag }) -join ',' } catch { '' }
 }
+# 09/12 20h (erro no PC do usuário: "[System.__ComObject] não contém um método denominado 'Add'"): a lista de
+# restrições do reconhecedor chega ao PowerShell 5.1 como objeto COM sem métodos; o Add é chamado pela interface
+# (IList/ICollection do tipo declarado da propriedade), com o jeito direto como primeira tentativa.
+function PoeRestricao($r, $lista) {
+  $falhas = @()
+  try { $r.Constraints.Add($lista); return } catch { $falhas += "direto: $($_.Exception.Message)" }
+  $rb = $r.PSObject.BaseObject; $lb = $lista.PSObject.BaseObject
+  try {
+    $prop = [Windows.Media.SpeechRecognition.SpeechRecognizer].GetProperty('Constraints')
+    $col = $prop.GetValue($rb, $null)
+    $add = @($prop.PropertyType) + $prop.PropertyType.GetInterfaces() | ForEach-Object { $_.GetMethod('Add'); $_.GetMethod('Append') } |
+      Where-Object { $_ -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
+    if (-not $add) { throw "a interface da lista ($($prop.PropertyType.Name)) não tem Add" }
+    $null = $add.Invoke($col, [object[]]@(, $lb)); return
+  } catch { $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }; $falhas += "interface: $m" }
+  try {
+    $ti = [Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint, Windows.Foundation, ContentType = WindowsRuntime]
+    $tc = [System.Collections.Generic.ICollection`1].MakeGenericType($ti)
+    $null = $tc.GetMethod('Add').Invoke($rb.Constraints, [object[]]@(, $lb)); return
+  } catch { $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }; $falhas += "ICollection: $m" }
+  throw ($falhas -join ' | ')
+}
 function Montar {
-  $frases = Get-Content -Raw -Encoding UTF8 (Join-Path $pasta 'voz_cao_frases.json') | ConvertFrom-Json
-  $lang = [Windows.Globalization.Language]::new('pt-BR')
-  $r = [Windows.Media.SpeechRecognition.SpeechRecognizer]::new($lang)
-  $lista = [Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint]::new([string[]]$frases)
-  $r.Constraints.Add($lista)
-  $r.Timeouts.InitialSilenceTimeout = [TimeSpan]::FromSeconds(3)
-  $r.Timeouts.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(400)
-  $t = Tarefa ($r.CompileConstraintsAsync()) ([Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult])
-  $t.Wait()
-  $st = $t.Result.Status.ToString()
-  if ($st -ne 'Success') { throw "lista de frases recusada: $st" }
-  return $r
+  $passo = 'ler as frases'
+  try {
+    $frases = Get-Content -Raw -Encoding UTF8 (Join-Path $pasta 'voz_cao_frases.json') | ConvertFrom-Json
+    $passo = 'idioma pt-BR'
+    $lang = [Windows.Globalization.Language]::new('pt-BR')
+    $passo = 'criar o reconhecedor'
+    $r = [Windows.Media.SpeechRecognition.SpeechRecognizer]::new($lang)
+    $passo = 'criar a lista de frases'
+    $lista = [Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint]::new([string[]]$frases)
+    $passo = 'pôr a lista no reconhecedor'
+    PoeRestricao $r $lista | Out-Null
+    $passo = 'tempos de silêncio'
+    try {
+      $r.Timeouts.InitialSilenceTimeout = [TimeSpan]::FromSeconds(3)
+      $r.Timeouts.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(400)
+    } catch { }                                   # sem isso vale o tempo padrão do Windows
+    $passo = 'compilar a lista'
+    $t = Tarefa ($r.CompileConstraintsAsync()) ([Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult])
+    $t.Wait()
+    $st = $t.Result.Status.ToString()
+    if ($st -ne 'Success') { throw "lista de frases recusada: $st" }
+    return $r
+  } catch {
+    $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
+    throw "[$passo] $m"
+  }
 }
 $rec = $null
 try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag } }

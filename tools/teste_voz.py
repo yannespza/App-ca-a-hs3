@@ -114,6 +114,10 @@ s = voz_cao.SCRIPT_PS
 for trecho in ("SpeechRecognitionListConstraint", "pt-BR", "CompileConstraintsAsync", "RecognizeAsync",
                "voz_cao_frases.json", "voz_cao_parar.flag", "ReadLine()"):
     confere(trecho in s, f"script do PowerShell usa {trecho}")
+# 09/12 20h: a lista do reconhecedor chega como objeto COM sem "Add"; o script chama o Add pela interface
+confere("PoeRestricao $r $lista" in s and "GetMethod('Add')" in s, "script põe a lista no reconhecedor pela interface (sem depender do Add direto)")
+confere(all(s.count(a) == s.count(f) for a, f in ("{}", "()", "[]")), "script com chaves, parênteses e colchetes fechados")
+confere("[$passo]" in s, "erro de montagem diz em que passo parou")
 
 
 # ---- mixin fora do Windows: não abre nada
