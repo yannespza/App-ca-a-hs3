@@ -310,7 +310,7 @@ catch { Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) 
 while ($true) {
   $linha = [Console]::In.ReadLine()
   if ($linha -eq $null -or $linha -eq 'sair') { break }
-  if ($linha -eq 'frases') {
+  if ($linha -eq 'frases' -or $linha -eq 'renovar') {
     try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec); tempos = ($script:tempos -join ',') } }
     catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
     continue
@@ -344,6 +344,8 @@ while ($true) {
       $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
       Sai @{ tipo = 'nada'; id = $id; msg = $m }
     }
+    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'renovado' } }
+    catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
     continue
   }
   if ($linha.StartsWith('ouvir')) {
@@ -366,6 +368,8 @@ while ($true) {
       $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
       Sai @{ tipo = 'nada'; id = $id; msg = $m }
     }
+    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'renovado' } }
+    catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
   }
 }
 if ($rec) { $rec.Dispose() }
@@ -382,6 +386,7 @@ class Reconhecedor:
         self.pronto = False
         self.erro = None
         self.info = {}
+        self.montado = time.time()
         self.respostas = {}
         self.cad = threading.Lock()
         self._frases = None
@@ -419,6 +424,10 @@ class Reconhecedor:
             except ValueError:
                 self.log("voz do cão (PowerShell):", linha[:300])
                 continue
+            if r.get("tipo") in ("pronto", "renovado"):
+                self.montado = time.time()
+            if r.get("tipo") == "renovado":
+                continue
             if r.get("tipo") == "pronto":
                 self.pronto, self.erro = True, None
                 self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes"),
@@ -450,7 +459,15 @@ class Reconhecedor:
             return False
 
     def ouvir(self, id_):
+        self.usado = time.time()
         return self.mandar(f"{getattr(self, 'escuta', 'ouvir')} {id_}")
+
+    RENOVAR_S = 20          # 09/12 20h50: parado por ~1 min, o reconhecedor do Windows travava a escuta seguinte
+
+    def renovar_se_parado(self):
+        if self.pronto and self.vivo() and time.time() - max(getattr(self, "usado", 0), self.montado) > self.RENOVAR_S:
+            self.montado = time.time()
+            self.mandar("renovar")
 
     def parar_escuta(self, id_):
         """Pede ao PowerShell para cortar a escuta desta tentativa. 09/12 20h45: o aviso era um arquivo só para todas as
@@ -604,6 +621,7 @@ def bipe(freq, ms=70):
 # ---------------------------------------------------------------- parte do app (mixin do Companion)
 class VozCao:
     """Liga/desliga o ouvinte conforme Ajustes (cfg voz_cao, desligado de fábrica). Chamado no ciclo do app."""
+    _voz_trava = threading.Lock()   # 09/12 20h51: o teste e a tecla abriram o microfone juntos e o app fechou
     VOZ_ESPERA_S = 2.5          # depois de soltar a tecla, quanto espera a palavra reconhecida
 
     def voz_cao_status(self):
@@ -631,6 +649,8 @@ class VozCao:
         r = getattr(self, "_voz_rec", None)
         if r and r.vivo() and r.escrever_frases(self.voz_frases()):
             r.mandar("frases")                     # comandos novos do jogo (Advanced Dogs): lista refeita
+        elif r and not self._voz_trava.locked():
+            r.renovar_se_parado()
 
     def voz_teste(self, corpo):
         """09/12 20h23 (escuta não voltava no PC do usuário): abre um reconhecedor à parte, escuta uma vez sem a tecla
@@ -651,8 +671,13 @@ class VozCao:
             if not (r and r.pronto):
                 return {"ok": False, "erro": "voz principal não está pronta"}
             n0 = len(r.saida)
-            out = self._voz_uma_vez(r, f"tt{int(time.time())}", segurar=float(corpo.get("segurar_s") or 2.6),
-                                    sem_bipe=bool(corpo.get("sem_bipe")), sem_mic=bool(corpo.get("sem_mic")))
+            if not self._voz_trava.acquire(blocking=False):
+                return {"ok": False, "erro": "uma escuta já está rodando (tecla N)"}
+            try:
+                out = self._voz_uma_vez(r, f"tt{int(time.time())}", segurar=float(corpo.get("segurar_s") or 2.6),
+                                        sem_bipe=bool(corpo.get("sem_bipe")), sem_mic=bool(corpo.get("sem_mic")))
+            finally:
+                self._voz_trava.release()
             time.sleep(0.5)
             return {"ok": True, **out, "linhas": r.saida[n0:]}
         if corpo.get("ver_principal"):
@@ -711,7 +736,7 @@ class VozCao:
         pasta = os.path.join(BASE_DIR, "voz_cao")
         rec = None
         try:
-            rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is True)
+            rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is not False)
             rec.escuta = self.cfg.get("voz_cao_escuta") or "ouvir"
             rec.abrir()
             self._voz_erro = None
@@ -724,7 +749,7 @@ class VozCao:
                 if rec is not None and not rec.vivo() and not getattr(self, "_voz_parar", False):
                     time.sleep(5)                                    # caiu: abre de novo (uma vez a cada 5 s)
                     try:
-                        rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is True)
+                        rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases(), mta=self.cfg.get("voz_cao_mta") is not False)
                         rec.escuta = self.cfg.get("voz_cao_escuta") or "ouvir"
                         rec.abrir()
                     except Exception as e:
@@ -733,7 +758,8 @@ class VozCao:
                     time.sleep(0.03)
                     continue
                 seq += 1
-                self._voz_uma_vez(rec, f"v{seq}")
+                with self._voz_trava:
+                    self._voz_uma_vez(rec, f"v{seq}")
         finally:
             if rec:
                 rec.fechar()
