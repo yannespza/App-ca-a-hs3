@@ -2567,7 +2567,10 @@ async function apagarFoto(ts) {
 }
 // ---- cão no mapa (posição, estado e energia lidos do jogo)
 const ESTADO_CAO = { 1: "vindo", 2: "ganhando petisco", 3: "seguindo", 4: "junto", 5: "buscando a caça", 6: "indo ao ponto", 7: "seguindo", 8: "parado (fica)",
-  9: "subindo no carro", 10: "no carro", 11: "descendo do carro", 12: "voltando", 13: "farejando", 14: "na trilha", 15: "perseguindo" };
+  9: "subindo no carro", 10: "no carro", 11: "descendo do carro", 12: "voltando", 13: "farejando", 14: "na trilha", 15: "perseguindo",
+  // 09/12 (Advanced Dogs, enum ECompanionState do jogo)
+  16: "acuou a caça", 17: "perdeu a caça", 18: "ferido", 19: "rastreando", 20: "voltando para você", 21: "procurando", 22: "tocando a caça", 23: "levantando a caça" };
+const CAO_FERIDO = { 1: "ferido na pata esquerda", 2: "ferido na pata direita" };
 let marcCao = null;
 function desenharCao(d) {
   const c = (d.estado || {}).cao;
@@ -2591,13 +2594,21 @@ function desenharCao(d) {
 let caoAtual = null;
 const CAO_ALCANCE = 70;
 const CAO_BOTOES = [["Callback", "Vem"], ["Heel", "Junto"], ["Stay", "Fica"], ["Retrieve", "Traz"], ["Trail", "Rastrear"], ["Treat", "Carinho"]];
+// 09/12: até 3 cães; o marcador do mapa é o primeiro, os outros aparecem na janela dele
+function caoOutros() {
+  const caes = (ultimoEstado || {}).caes || [];
+  if (caes.length < 2) return "";
+  return `<p>${caes.slice(1).map(o => `<b>${esc(o.nome || "Cão")}</b> · ${esc(ESTADO_CAO[o.estado] || "em campo")}${o.energia != null ? ` · energia ${Math.round(o.energia * 100)}%` : ""}${CAO_FERIDO[o.ferido] ? ` · ${CAO_FERIDO[o.ferido]}` : ""}`).join("<br>")}</p>`;
+}
 function popupCao() {
   const c = caoAtual || {};
   const longe = c.dist != null && c.dist > CAO_ALCANCE;
   return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
+    ${CAO_FERIDO[c.ferido] ? `<p class="cao-longe">${esc(c.nome || "Seu cão")} está ${CAO_FERIDO[c.ferido]}.</p>` : ""}
+    ${caoOutros()}
     ${longe ? `<p class="cao-longe">Longe demais: o jogo só aceita comandos até ${CAO_ALCANCE} m. Ao tocar num comando, o app chama ele para perto e manda o comando quando ele chegar.</p>` : ""}
     <div class="cao-cmds">${CAO_BOTOES.map(([k, n]) => `<button class="btn-papel" onclick="mandarCao('${k}')">${n}</button>`).join("")}
-      ${(() => { const e = (ultimoEstado || {}).cao_especial; return e && !CAO_BOTOES.some(([k]) => k === e.k) ? `<button class="btn-papel" title="Comando especial: ${esc(e.tipo)}" onclick="mandarCao('${esc(e.k)}')">${esc(e.nome)}</button>` : ""; })()}
+      ${((ultimoEstado || {}).cao_especiais || []).filter(e => !CAO_BOTOES.some(([k]) => k === e.k)).map(e => `<button class="btn-papel" title="Comando especial: ${esc(e.tipo)}" onclick="mandarCao('${esc(e.k)}')">${esc(e.nome)}</button>`).join("")}
       ${((ultimoEstado || {}).cao_comandos_novos || []).map(c => `<button class="btn-papel cao-novo" title="Comando novo do jogo (${esc(c.k)})" onclick="mandarCao('${esc(c.k)}')">${esc(c.nome)} <small>novo</small></button>`).join("")}
       <button class="btn-papel verde cao-mira" onclick="mandarCao('mira')">Lá: onde você mira</button></div>
     <small>Funciona também dentro da torre e do esconderijo. Para mandar a um ponto, toque no mapa.</small></div>`;

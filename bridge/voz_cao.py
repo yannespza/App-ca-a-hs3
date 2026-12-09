@@ -75,10 +75,14 @@ def montar_frases(comandos_jogo=(), nomes_provaveis=None, tipo=None):
     """{frase: ação} para o cão em campo: base + o comando especial do tipo dele (o especial ganha das palavras da
     base, ex.: "pega" no Coonhound é acuar). Comandos do jogo que o app ainda não conhece ganham palavras pelo nome."""
     frases = dict(FRASES_BASE)
-    t = TIPOS.get(tipo)
-    if t:
-        for f in t["frases"]:
-            frases[f] = t["acao"]
+    # 09/12: até 3 cães; com raças diferentes valem os especiais de todas (em conflito, a ordem abaixo decide:
+    # "pega" fica com acuar quando há Coonhound/Foxhound, "procura" com o Braco)
+    tipos = [tipo] if isinstance(tipo, str) else [x for x in (tipo or []) if x]
+    tipos = [x for x in ("Retriever", "BloodHound", "Beagler", "Pointer", "Bayer") if x in tipos]
+    if tipos:
+        for x in tipos:
+            for f in TIPOS[x]["frases"]:
+                frases[f] = TIPOS[x]["acao"]
     else:
         frases.update(SEM_TIPO)
     usados = set(frases)
@@ -455,11 +459,11 @@ class VozCao:
             return {"ligado": False}
         r = getattr(self, "_voz_rec", None)
         cao = (getattr(self, "estado", None) or {}).get("cao") or {}
-        tipo = self.voz_tipo_cao()
+        tipos = self.voz_tipo_cao()
         palavras = palavras_por_acao(self.voz_frases())
         return {"ligado": True, "pronto": bool(r and r.pronto), "erro": (r.erro if r else None) or getattr(self, "_voz_erro", None),
                 "ultimo": getattr(self, "voz_cao_ultimo", None), "cao": cao.get("nome"),
-                "tipo": TIPOS[tipo]["nome"] if tipo else None,
+                "tipo": " + ".join(TIPOS[t]["nome"] for t in tipos) or None,
                 "palavras": [{"acao": NOMES.get(a, a), "frases": fr} for a, fr in palavras.items()]}
 
     def cuidar_voz_cao(self):
@@ -476,7 +480,10 @@ class VozCao:
             r.mandar("frases")                     # comandos novos do jogo (Advanced Dogs): lista refeita
 
     def voz_tipo_cao(self):
-        return tipo_do_cao(((getattr(self, "estado", None) or {}).get("cao") or {}).get("raca"))
+        """Tipos dos cães em campo (até 3; 09/12). Lista vazia sem cão."""
+        st = getattr(self, "estado", None) or {}
+        caes = [c for c in (st.get("caes") or []) if isinstance(c, dict)] or ([st["cao"]] if isinstance(st.get("cao"), dict) else [])
+        return [t for t in dict.fromkeys(tipo_do_cao(c.get("raca")) for c in caes) if t]
 
     def voz_frases(self):
         return montar_frases(self.comandos_cao_jogo(), getattr(self, "CAO_NOMES_PROVAVEIS", {}), self.voz_tipo_cao())

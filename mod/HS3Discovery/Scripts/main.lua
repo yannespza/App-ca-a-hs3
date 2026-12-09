@@ -120,7 +120,7 @@ end
 -- Listas dentro de listas (pontos de campo por mapa, reputação por mapa e vendedor) são lidas só a cada
 -- 10 s e guardadas como números: ler esse tipo de dado o tempo todo já fechou o jogo (ver mochila.lua).
 local lentos = { quando = 0, pontos_campo = nil, reputacao = nil }
-local caoCache = { nome = nil, ultimo = nil, tick = 0 }   -- só números/texto: nunca guardar objeto do jogo entre leituras
+local caoCache = { nomes = nil, ultimo = nil, lista = nil, tick = 0 }   -- só números/texto: nunca guardar objeto do jogo entre leituras
 local estrCache = { tick = 0, dentro = nil }              -- estrutura de caça em que o caçador está (só texto/números)
 local function readState()
     local s = { ok = false, ts = os.time() }
@@ -297,22 +297,31 @@ local function readState()
             s.hora = e.CurrentSolarTime
         end
     end)
-    -- cão em campo (só leitura; sonda 28/11): posição, estado, raça, energia e nome
+    -- cão em campo (só leitura; sonda 28/11): posição, estado, raça, energia e nome.
+    -- 09/12 (Advanced Dogs: até 3 cães; sonda_caes1): todos os cães em campo em s.caes, com o ferimento de cada um
+    -- (CompanionBehaviourComponent.CompanionInjury: 0 nenhum, 1 esquerda, 2 direita); s.cao continua sendo o primeiro.
     pcall(function()
-        if os.time() <= calmoAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; return end
+        if os.time() <= calmoAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; caoCache.lista = nil; return end
         caoCache.tick = caoCache.tick + 1
-        if caoCache.tick % 2 == 0 and caoCache.ultimo then s.cao = caoCache.ultimo; return end   -- lê a cada 2 s
-        local c = FindFirstOf("HS3CompanionPawn")
-        if not (c and c:IsValid()) then caoCache.ultimo = nil; return end
-        local t = c:K2_GetActorLocation()
-        local cao = { x = t.X, y = t.Y, z = t.Z, estado = c.CompanionState, energia = c.CompanionEnergy }
-        pcall(function() cao.raca = c.CompanionBreed.TagName:ToString() end)
-        -- 09/12 (vários cães no Advanced Dogs): trocou de cão (outra raça ou outro corpo), lê o nome de novo
-        local quem = tostring(cao.raca) .. "|" .. c:GetFullName()
-        if caoCache.quem ~= quem then caoCache.quem, caoCache.nome = quem, nil end
-        if not caoCache.nome then pcall(function() caoCache.nome = c:GetCompanionName():ToString() end) end
-        cao.nome = caoCache.nome
-        caoCache.ultimo, s.cao = cao, cao
+        if caoCache.tick % 2 == 0 and caoCache.ultimo then s.cao, s.caes = caoCache.ultimo, caoCache.lista; return end   -- lê a cada 2 s
+        caoCache.nomes = caoCache.nomes or {}
+        local lista = {}
+        for _, c in ipairs(FindAllOf("HS3CompanionPawn") or {}) do
+            if #lista < 3 and c:IsValid() and not c:GetFullName():find("Default__", 1, true) then
+                local t = c:K2_GetActorLocation()
+                local cao = { x = t.X, y = t.Y, z = t.Z, estado = c.CompanionState, energia = c.CompanionEnergy }
+                pcall(function() cao.raca = c.CompanionBreed.TagName:ToString() end)
+                pcall(function() local b = c.CompanionBehaviourComponent; if b and b:IsValid() then cao.ferido = b.CompanionInjury end end)
+                local quem = tostring(cao.raca) .. "|" .. c:GetFName():ToString()
+                cao.id = quem
+                if not caoCache.nomes[quem] then pcall(function() caoCache.nomes[quem] = c:GetCompanionName():ToString() end) end
+                cao.nome = caoCache.nomes[quem]
+                lista[#lista + 1] = cao
+            end
+        end
+        if #lista == 0 then caoCache.ultimo, caoCache.lista = nil, nil; return end
+        caoCache.ultimo, caoCache.lista = lista[1], lista
+        s.cao, s.caes = lista[1], lista
     end)
     s.ok = s.moedas ~= nil
     return s

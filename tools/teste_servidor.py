@@ -59,6 +59,27 @@ try:
     companion.APP = k
     k.ler_estado()
 
+    # --- cães (09/12: até 3 cães, ferimento e cansaço)
+    _avisos = []
+    k.avisar = lambda *a, **kw: _avisos.append(a[0] if a else "")
+    _est_antes = k.estado
+    _c1 = {"id": "a", "nome": "Bob", "raca": "Companion.Type.Retriever.Labrador", "ferido": 0, "energia": 1.0}
+    _c2 = {"id": "b", "nome": "Rex", "raca": "Companion.Type.Bayer.CoonHound", "ferido": 0, "energia": 0.5}
+    k.estado = dict(_est_antes or {}, cao=_c1, caes=[_c1, _c2])
+    confere([c["nome"] for c in k.caes_em_campo()] == ["Bob", "Rex"], "cães: lista dos cães em campo")
+    confere([e["k"] for e in k.cao_especiais()] == ["Retrieve", "Baying"], "cães: um botão especial por tipo de cão")
+    k.vigiar_caes()
+    confere(not _avisos, "cães: sem ferimento, sem aviso")
+    _c2["ferido"] = 2
+    k.vigiar_caes()
+    confere(len(_avisos) == 1 and "Rex" in _avisos[0] and "direita" in _avisos[0], "cães: avisa quando um cão se machuca")
+    k.vigiar_caes()
+    confere(len(_avisos) == 1, "cães: o aviso do ferimento sai uma vez só")
+    k.estado = dict(_est_antes or {}, cao=dict(_c1, energia=0.1))
+    confere(k.caes_em_campo()[0]["nome"] == "Bob", "cães: estado antigo (só 'cao') ainda funciona")
+    k.estado = _est_antes
+    k.avisar = lambda *a, **kw: None
+
     # --- cadeado
     with k.lock:
         with k.lock:

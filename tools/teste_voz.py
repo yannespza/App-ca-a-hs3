@@ -63,6 +63,14 @@ confere(voz_cao.acao_da_frase("abacaxi", lab) is None, "palavra fora da lista n�
 confere(voz_cao.acao_da_frase("", lab) is None, "texto vazio não manda nada")
 fut = voz_cao.montar_frases(["Callback", "Sit"], {"Sit": "Senta"}, "Retriever")
 confere(voz_cao.acao_da_frase("senta", fut) == "Sit", "comando que vier no futuro ganha palavra pelo nome (\"senta\")")
+# 09/12: até 3 cães de raças diferentes: valem os especiais de todos
+dois = voz_cao.montar_frases([], {}, ["Retriever", "Bayer"])
+confere(voz_cao.acao_da_frase("pega pega", dois) == "Baying", "Labrador + Coonhound: \"pega pega\" = acuar")
+confere(voz_cao.acao_da_frase("busca", dois) == "Retrieve", "Labrador + Coonhound: \"busca\" = buscar")
+tres = voz_cao.montar_frases([], {}, ["Pointer", "BloodHound", "Beagler"])
+confere(voz_cao.acao_da_frase("procura", tres) == "Search", "Braco + Bávaro: \"procura\" fica com o Braco")
+confere(voz_cao.acao_da_frase("cheira isso", tres) == "Trail", "Braco + Bávaro: \"cheira isso\" = rastrear")
+confere(voz_cao.acao_da_frase("toca", tres) == "Beagle", "com Beagle junto: \"toca\" = tocar a caça")
 pal = voz_cao.palavras_por_acao(coon)
 confere("pega pega" in pal.get("Baying", []), "Ajustes mostram as palavras de cada comando")
 confere(all(isinstance(f, str) and f for f in coon), "todas as frases são texto")
@@ -119,6 +127,16 @@ class Falso(voz_cao.VozCao):
         return []
 
 
+class ComCaes(Falso):
+    def __init__(self):
+        super().__init__(True)
+        self.estado = {"cao": {"raca": "Companion.Type.Retriever.Labrador"},
+                       "caes": [{"raca": "Companion.Type.Retriever.Labrador"}, {"raca": "Companion.Type.Bayer.CoonHound"},
+                                {"raca": "Companion.Type.Retriever.Golden"}]}
+
+
+confere(ComCaes().voz_tipo_cao() == ["Retriever", "Bayer"], "três cães: tipos sem repetir")
+confere(voz_cao.acao_da_frase("pega", ComCaes().voz_frases()) == "Baying", "com Coonhound em campo \"pega\" = acuar")
 f = Falso(True)
 f.cuidar_voz_cao()
 confere(os.name == "nt" or getattr(f, "_voz_thread", None) is None, "fora do Windows a voz não abre nada")

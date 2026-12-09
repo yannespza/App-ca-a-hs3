@@ -4061,6 +4061,42 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return [{"k": n, "nome": self.CAO_NOMES_PROVAVEIS.get(n) or re.sub(r"(?<!^)([A-Z])", r" \1", n)}
                 for n in self.comandos_cao_jogo() if n not in conhecidos]
 
+    # 09/12 (Advanced Dogs; sonda_caes1): até 3 cães em campo (estado["caes"]), ferimento de cada um e energia.
+    # O jogo agora recusa comando de cão sem energia (DoesCompanionHaveEnergyForCommand); a energia volta em ~10 min
+    # (CompanionSettings.StaminaRecoveryTime = 600 s). O limite exato por comando não é exposto: o app avisa abaixo de 15%.
+    CAO_LADO_FERIDO = {1: "pata esquerda", 2: "pata direita"}
+    CAO_ENERGIA_BAIXA = 0.15
+
+    def caes_em_campo(self):
+        st = self.estado or {}
+        lst = [c for c in (st.get("caes") or []) if isinstance(c, dict)]
+        return lst or ([st["cao"]] if isinstance(st.get("cao"), dict) else [])
+
+    def vigiar_caes(self):
+        """Avisa (só texto) quando um cão se machuca."""
+        antes = getattr(self, "_caes_feridos", None)
+        agora_ = {}
+        for c in self.caes_em_campo():
+            k = c.get("id") or c.get("nome") or "cão"
+            f = c.get("ferido") or 0
+            agora_[k] = f
+            if f and antes is not None and not antes.get(k):
+                self.avisar(f"{c.get('nome') or 'Seu cão'} se machucou ({self.CAO_LADO_FERIDO.get(f, 'ferido')}).",
+                            titulo="Cão ferido", icone="trilha")
+        self._caes_feridos = agora_
+
+    def cao_especiais(self):
+        """Botões do comando especial de cada tipo de cão em campo (sem repetir)."""
+        saida, vistos = [], set()
+        for c in self.caes_em_campo():
+            tipo = voz_cao.tipo_do_cao(c.get("raca"))
+            if not tipo or tipo in vistos:
+                continue
+            vistos.add(tipo)
+            k = voz_cao.TIPOS[tipo]["acao"]
+            saida.append({"k": k, "nome": self.CAO_COMANDOS.get(k, k), "tipo": voz_cao.TIPOS[tipo]["nome"]})
+        return saida
+
     def cao_especial(self):
         """Botão do comando especial do tipo do cão em campo (09/12): Labrador busca, Coonhound/Foxhound acuar,
         Bávaro rastrear sangue, Braco procurar e apontar, Beagle tocar a caça."""
@@ -4099,6 +4135,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return {"ok": False, "erro": "Comando desconhecido."}
         if not self.enviar_comando([linha]):
             return {"ok": False, "erro": "O jogo não está respondendo."}
+        cansados = [c for c in self.caes_em_campo()
+                    if isinstance(c.get("energia"), (int, float)) and c["energia"] < self.CAO_ENERGIA_BAIXA]
+        if cansados:
+            nomes = ", ".join(f"{c.get('nome') or 'seu cão'} ({round(c['energia'] * 100)}%)" for c in cansados)
+            return {"ok": True, "aviso": f"Cão cansado: {nomes}. O jogo pode recusar o comando; a energia volta em até 10 min."}
         return {"ok": True}
 
     CARRO_RAIO_M = 60
@@ -5503,6 +5544,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     self.vigiar_cao_pendente()
                 except Exception as e:
                     print("comando do cão guardado:", e)
+                self._passo("vigiar_caes", self.vigiar_caes)
             self._passo("vigiar_contratos_jogo", self.vigiar_contratos_jogo)
             self._passo("vigiar_populacao", self.vigiar_populacao)
             self._passo("vigiar_compat", self.vigiar_compat)
@@ -5796,6 +5838,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                  for b in self.manejo_bandos()["saude"]],
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "cao_comandos_novos": self.cao_comandos_novos(), "cao_especial": self.cao_especial(),
+                "cao_especiais": self.cao_especiais(), "caes": self.caes_em_campo(),
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
