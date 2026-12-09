@@ -2597,6 +2597,7 @@ function popupCao() {
   return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
     ${longe ? `<p class="cao-longe">Longe demais: o jogo só aceita comandos até ${CAO_ALCANCE} m. Ao tocar num comando, o app chama ele para perto e manda o comando quando ele chegar.</p>` : ""}
     <div class="cao-cmds">${CAO_BOTOES.map(([k, n]) => `<button class="btn-papel" onclick="mandarCao('${k}')">${n}</button>`).join("")}
+      ${(() => { const e = (ultimoEstado || {}).cao_especial; return e && !CAO_BOTOES.some(([k]) => k === e.k) ? `<button class="btn-papel" title="Comando especial: ${esc(e.tipo)}" onclick="mandarCao('${esc(e.k)}')">${esc(e.nome)}</button>` : ""; })()}
       ${((ultimoEstado || {}).cao_comandos_novos || []).map(c => `<button class="btn-papel cao-novo" title="Comando novo do jogo (${esc(c.k)})" onclick="mandarCao('${esc(c.k)}')">${esc(c.nome)} <small>novo</small></button>`).join("")}
       <button class="btn-papel verde cao-mira" onclick="mandarCao('mira')">Lá: onde você mira</button></div>
     <small>Funciona também dentro da torre e do esconderijo. Para mandar a um ponto, toque no mapa.</small></div>`;

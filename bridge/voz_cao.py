@@ -22,27 +22,47 @@ import unicodedata
 
 # ---------------------------------------------------------------- frases (parte que roda em qualquer sistema)
 # Ação = o que vai para comando_cao({"acao": ...}). "mira" = ir até onde você está mirando.
+# 09/12 (usuário: "comandos de voz para cada tipo de raça; o mod reconhece qual cão está comigo"): palavras da base
+# valem para todo cão; o comando especial de cada tipo (Companions/Types/AS_*Commands do jogo) tem as suas palavras.
 FRASES_BASE = {
     "vem": "Callback", "vem cá": "Callback", "vem aqui": "Callback", "aqui": "Callback", "volta": "Callback",
     "junto": "Heel", "do meu lado": "Heel",
     "fica": "Stay", "parado": "Stay", "espera": "Stay",
     "vai lá": "mira", "vai": "mira", "lá": "mira", "vai ali": "mira",
-    "cheira": "Trail", "cheira isso": "Trail", "rastreia": "Trail", "rastro": "Trail", "procura": "Trail",
-    "busca": "Retrieve", "traz": "Retrieve", "pega": "Retrieve",
+    "segue": "Follow", "me segue": "Follow",
+    "cheira": "Trail", "cheira isso": "Trail", "rastreia": "Trail", "rastro": "Trail",
     "muito bem": "Treat", "bom garoto": "Treat", "boa garota": "Treat", "isso aí": "Treat",
 }
-# Comando do jogo que só vale se o jogo tiver (lista do cao_comandos.txt): "segue" = Follow
-FRASES_SE_EXISTIR = {"segue": "Follow", "me segue": "Follow"}
-# Comandos novos do Advanced Dogs (9/12): palavras pelo nome provável em português (CAO_NOMES_PROVAVEIS do app)
-VERBOS_NOVOS = {"Acuar": ["acua", "acuar"], "Amarrar (apontar a caça)": ["aponta", "amarra"],
-                "Procurar": ["procura"], "Levantar a caça": ["levanta", "espanta"], "Seguir o rastro": ["rastreia"],
-                "Buscar": ["busca"], "Vigiar": ["vigia"], "Quieto": ["quieto"], "Senta": ["senta"],
-                "Deita": ["deita"], "Latir": ["late"], "Caçar": ["caça"], "Farejar": ["fareja"],
-                "Tocar a caça": ["toca"], "Perseguir": ["pega ele"], "Segurar": ["segura"], "Soltar": ["solta"],
+# Tipo do cão = 3ª parte da raça lida pelo mod (state.json › cao.raca, ex.: Companion.Type.Bayer.CoonHound.b)
+TIPOS = {
+    "Retriever": {"nome": "busca (Labrador)", "acao": "Retrieve",
+                  "frases": ["busca", "traz", "pega", "busca ele", "traz aqui"]},
+    "Bayer": {"nome": "acuar (Coonhound, Foxhound)", "acao": "Baying",                  # usuário: "PEGA ou PEGA PEGA"
+              "frases": ["pega", "pega pega", "pega pega pega", "pega ele", "pega lá", "acua", "acuar"]},
+    "BloodHound": {"nome": "rastrear sangue (Bávaro)", "acao": "Trail",
+                   "frases": ["cheira", "cheira isso", "rastreia", "rastro", "procura", "procura o sangue"]},
+    "Pointer": {"nome": "procurar e apontar (Braco)", "acao": "Search",
+                "frases": ["procura", "procura aí", "aponta", "acha", "acha ele"]},
+    "Beagler": {"nome": "tocar a caça (Beagle)", "acao": "Beagle",
+                "frases": ["toca", "toca a caça", "levanta", "levanta a caça", "espanta"]},
+}
+# Sem o tipo (cão desconhecido): como antes da atualização de 9/12
+SEM_TIPO = {"busca": "Retrieve", "traz": "Retrieve", "pega": "Retrieve", "procura": "Trail"}
+# Comandos que vierem em atualizações futuras: palavras pelo nome provável em português (CAO_NOMES_PROVAVEIS do app)
+VERBOS_NOVOS = {"Amarrar (apontar a caça)": ["amarra"], "Vigiar": ["vigia"], "Quieto": ["quieto"], "Senta": ["senta"],
+                "Deita": ["deita"], "Latir": ["late"], "Farejar": ["fareja"], "Segurar": ["segura"], "Soltar": ["solta"],
                 "Firme": ["firme"]}
 
 NOMES = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "mira": "Vai lá (onde você mira)", "Trail": "Rastrear",
-         "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Segue", "assobio": "Vem (assobio)"}
+         "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Segue", "assobio": "Vem (assobio)", "Baying": "Acuar",
+         "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
+
+
+def tipo_do_cao(raca):
+    """'Companion.Type.Bayer.CoonHound.b' → 'Bayer'. None se não for um tipo conhecido."""
+    partes = str(raca or "").split(".")
+    t = partes[2] if len(partes) > 2 and partes[0] == "Companion" and partes[1] == "Type" else None
+    return t if t in TIPOS else None
 
 
 def normalizar(txt):
@@ -51,16 +71,21 @@ def normalizar(txt):
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", t)).strip()
 
 
-def montar_frases(comandos_jogo=(), nomes_provaveis=None):
-    """{frase: ação}. Comandos novos do jogo ganham as palavras do nome provável; a base nunca é trocada por eles."""
-    jogo = set(comandos_jogo or ())
+def montar_frases(comandos_jogo=(), nomes_provaveis=None, tipo=None):
+    """{frase: ação} para o cão em campo: base + o comando especial do tipo dele (o especial ganha das palavras da
+    base, ex.: "pega" no Coonhound é acuar). Comandos do jogo que o app ainda não conhece ganham palavras pelo nome."""
     frases = dict(FRASES_BASE)
-    for f, a in FRASES_SE_EXISTIR.items():
-        if a in jogo:
-            frases[f] = a
+    t = TIPOS.get(tipo)
+    if t:
+        for f in t["frases"]:
+            frases[f] = t["acao"]
+    else:
+        frases.update(SEM_TIPO)
     usados = set(frases)
-    for cmd in sorted(jogo):
-        if cmd in ("Callback", "Heel", "Stay", "Retrieve", "Trail", "Treat", "GotoLocation", "Follow"):
+    conhecidos = {"Callback", "Heel", "Stay", "Retrieve", "Trail", "Treat", "GotoLocation", "GoToLocation", "Follow",
+                  "Baying", "Search", "Beagle"}
+    for cmd in sorted(set(comandos_jogo or ())):
+        if cmd in conhecidos:
             continue
         nome = (nomes_provaveis or {}).get(cmd)
         for f in VERBOS_NOVOS.get(nome, []):
@@ -68,6 +93,14 @@ def montar_frases(comandos_jogo=(), nomes_provaveis=None):
                 frases[f] = cmd
                 usados.add(f)
     return frases
+
+
+def palavras_por_acao(frases):
+    """Para mostrar nos Ajustes: {ação: [frases]}."""
+    saida = {}
+    for f, a in sorted(frases.items()):
+        saida.setdefault(a, []).append(f)
+    return saida
 
 
 def acao_da_frase(texto, frases):
@@ -421,8 +454,13 @@ class VozCao:
         if not self.cfg.get("voz_cao"):
             return {"ligado": False}
         r = getattr(self, "_voz_rec", None)
+        cao = (getattr(self, "estado", None) or {}).get("cao") or {}
+        tipo = self.voz_tipo_cao()
+        palavras = palavras_por_acao(self.voz_frases())
         return {"ligado": True, "pronto": bool(r and r.pronto), "erro": (r.erro if r else None) or getattr(self, "_voz_erro", None),
-                "ultimo": getattr(self, "voz_cao_ultimo", None)}
+                "ultimo": getattr(self, "voz_cao_ultimo", None), "cao": cao.get("nome"),
+                "tipo": TIPOS[tipo]["nome"] if tipo else None,
+                "palavras": [{"acao": NOMES.get(a, a), "frases": fr} for a, fr in palavras.items()]}
 
     def cuidar_voz_cao(self):
         ligado = self.cfg.get("voz_cao") is True and os.name == "nt"
@@ -437,8 +475,11 @@ class VozCao:
         if r and r.vivo() and r.escrever_frases(self.voz_frases()):
             r.mandar("frases")                     # comandos novos do jogo (Advanced Dogs): lista refeita
 
+    def voz_tipo_cao(self):
+        return tipo_do_cao(((getattr(self, "estado", None) or {}).get("cao") or {}).get("raca"))
+
     def voz_frases(self):
-        return montar_frases(self.comandos_cao_jogo(), getattr(self, "CAO_NOMES_PROVAVEIS", {}))
+        return montar_frases(self.comandos_cao_jogo(), getattr(self, "CAO_NOMES_PROVAVEIS", {}), self.voz_tipo_cao())
 
     def _voz_aviso(self, texto):
         self.aviso_tecla = {"ts": time.time(), "texto": texto}

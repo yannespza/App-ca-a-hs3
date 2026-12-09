@@ -24,10 +24,19 @@ Pedidos do usuário (09/12, 09h53–09h58):
 - **Assobio:** o app grava o microfone (winmm, 16 kHz) enquanto N está apertada e procura um tom puro de 700–3.200 Hz
   por ~0,3 s (passagens por zero + autocorrelação no período). Assobio = "vem".
 - **Bipes:** agudo ao apertar; agudo ao soltar = enviado; grave = não entendeu. Texto do resultado no aviso de tecla do app.
-- **Frases → comando:** vem / vem cá / aqui / volta → Callback · junto → Heel · fica / parado / espera → Stay ·
-  vai lá / vai / lá → onde você mira (`cao_mira`) · cheira (isso) / rastreia / procura → Trail ·
-  busca / traz / pega → Retrieve · muito bem / bom garoto → Treat · segue → Follow (se o jogo tiver).
-  Comandos novos do Advanced Dogs ganham palavras pelo nome provável (acua, aponta, levanta, senta, deita…).
+- **Palavras por tipo de cão (09/12, usuário: "comandos de voz para cada tipo de raça; o mod reconhece qual cão está comigo";
+  "Acuar será PEGA ou variações como PEGA PEGA"):** o tipo vem da raça que o mod lê (`state.json › cao.raca`,
+  `Companion.Type.<Tipo>...`); o especial do tipo ganha das palavras da base e a lista do reconhecedor é refeita ao trocar de cão.
+  - Todo cão: vem / vem cá / aqui / volta → Callback · junto → Heel · fica / parado / espera → Stay ·
+    vai lá / vai / lá → onde você mira (`cao_mira`) · segue → Follow · cheira / rastreia → Trail · muito bem / bom garoto → Treat.
+  - Labrador (Retriever): busca / traz / pega → Retrieve.
+  - Coonhound e Foxhound (Bayer): **pega / pega pega / pega pega pega / pega ele** / acua → Baying.
+  - Bávaro (BloodHound): cheira isso / rastreia / procura → Trail.
+  - Braco (Pointer, inclusive o de pelo longo): procura / aponta / acha → Search.
+  - Beagle (Beagler): toca / toca a caça / levanta / espanta → Beagle.
+  - Sem cão ou raça desconhecida: como antes ("pega" = buscar).
+- O cão do mapa no app ganhou o botão do comando especial do tipo (`cao_especial`). Mod: nome do cão relido ao trocar de
+  cão; o comando usa a habilidade do cão em campo antes do objeto modelo da classe (`main.lua`, pede reabrir o jogo).
 - Vale o que já vale nos botões: o jogo ignora comando com o cão a mais de ~70 m (o app chama ele para perto antes),
   e em "fica" ele ignora "vai lá".
 - Testes: `tools/teste_voz.py` (frases, assobio com tom, chiado, fala grave, silêncio; script; nada abre fora do Windows), no CI.

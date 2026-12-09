@@ -307,6 +307,9 @@ local function readState()
         local t = c:K2_GetActorLocation()
         local cao = { x = t.X, y = t.Y, z = t.Z, estado = c.CompanionState, energia = c.CompanionEnergy }
         pcall(function() cao.raca = c.CompanionBreed.TagName:ToString() end)
+        -- 09/12 (vários cães no Advanced Dogs): trocou de cão (outra raça ou outro corpo), lê o nome de novo
+        local quem = tostring(cao.raca) .. "|" .. c:GetFullName()
+        if caoCache.quem ~= quem then caoCache.quem, caoCache.nome = quem, nil end
         if not caoCache.nome then pcall(function() caoCache.nome = c:GetCompanionName():ToString() end) end
         cao.nome = caoCache.nome
         caoCache.ultimo, s.cao = cao, cao
@@ -1285,11 +1288,16 @@ local function caoComando(nome)
     if type(nome) ~= "string" or not nome:match("^[%a][%w_]*$") or #nome > 40 then return false, "comando desconhecido" end
     local tag = "Companion.Commands." .. nome
     local feito = false
+    -- 09/12: a habilidade do cão em campo primeiro; o objeto modelo da classe (Default__) só se não houver outra
+    local achadas = {}
     for _, a in ipairs(FindAllOf("HS3GameplayAbility_CompanionCommand") or {}) do
-        if not feito and a:IsValid() and a.CommandTag.TagName:ToString() == tag then
-            a:GiveCommandToCompanions({ TagName = FName(tag) })
-            feito = true
+        if a:IsValid() and a.CommandTag.TagName:ToString() == tag then
+            if a:GetFullName():find("Default__", 1, true) then achadas[#achadas + 1] = a else table.insert(achadas, 1, a) end
         end
+    end
+    if achadas[1] then
+        achadas[1]:GiveCommandToCompanions({ TagName = FName(tag) })
+        feito = true
     end
     if not feito then return false, "sem a habilidade (cão não está com você?)" end
     pcall(function() FindFirstOf("HS3PlayerStateComponent_Companion"):SetLastPlayerRequestedCommand({ TagName = FName(tag) }) end)

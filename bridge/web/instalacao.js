@@ -68,7 +68,7 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label>
       <p>Pouso seguro no teleporte: a viagem do app chega um pouco acima do chão, você fica parado no ar enquanto o terreno do lugar carrega (até 12 s) e só então é posto em pé no chão. Evita nascer dentro da terra ou cair do alto. Vale na próxima vez que abrir o jogo.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.pouso_seguro !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'pouso_seguro', valor: this.checked })"><span>Pouso seguro no teleporte</span></label>
-      <p>Comandos do cão por voz: com o jogo na frente, segure <b>N</b>, espere o bipe e fale: "vem", "junto", "fica", "vai lá" (onde você mira), "cheira isso" (rastrear), "busca", "muito bem". Assobiar também chama o cão. Bipe agudo ao soltar = comando enviado; bipe grave = não entendeu. Usa o reconhecimento de fala do próprio Windows, em português, sem internet e sem baixar nada. Use fone com microfone.</p>
+      <p>Comandos do cão por voz: com o jogo na frente, segure <b>N</b>, espere o bipe e fale: "vem", "junto", "fica", "vai lá" (onde você mira), "segue", "muito bem" valem para todo cão; o comando especial muda com a raça do cão que está com você (Labrador: "busca"; Coonhound e Foxhound: "pega", "pega pega"; Bávaro: "cheira isso"; Braco: "procura"; Beagle: "toca"). Assobiar também chama o cão. Bipe agudo ao soltar = comando enviado; bipe grave = não entendeu. Usa o reconhecimento de fala do próprio Windows, em português, sem internet e sem baixar nada. Use fone com microfone.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.voz_cao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'voz_cao', valor: this.checked })"><span>Comandos do cão por voz (tecla N)</span></label>
       ${vozCaoStatus()}</div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
@@ -207,5 +207,7 @@ function vozCaoStatus() {
   const u = v.ultimo;
   const ult = u ? ` Último: ${u.texto ? `"${esc(u.texto)}"` : "nada reconhecido"}${u.acao ? " → enviado" : ""}.` : "";
   if (v.erro) return `<p style="color:#b3261e">Voz do cão: ${esc(v.erro)}${ult}</p>`;
-  return `<p>${v.pronto ? "Voz do cão pronta: segure N no jogo." : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>`;
+  const cao = v.cao || v.tipo ? `<p><b>${esc(v.cao || "Seu cão")}</b>${v.tipo ? ` · ${esc(v.tipo)}` : ""}</p>` : "<p>Sem cão em campo: valem as palavras de sempre.</p>";
+  const pal = (v.palavras || []).map(p => `<li><b>${esc(p.acao)}:</b> ${p.frases.map(f => `"${esc(f)}"`).join(", ")}</li>`).join("");
+  return `<p>${v.pronto ? "Voz do cão pronta: segure N no jogo." : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${cao}${pal ? `<ul class="voz-palavras">${pal}</ul>` : ""}`;
 }

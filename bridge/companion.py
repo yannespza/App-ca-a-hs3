@@ -61,6 +61,7 @@ from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
+import voz_cao
 from zonas_bandos import ZonasBandos
 
 
@@ -3993,7 +3994,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self.avisar(f"Acabou a licença de {' e '.join(novas)}.", titulo="Licença acabou", icone="trilha")
 
     # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
-    CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho"}
+    CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho",
+                    # 09/12 (Advanced Dogs): comando especial de cada tipo de cão (Companions/Types/AS_*Commands)
+                    "Follow": "Segue", "Baying": "Acuar", "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
 
     # O jogo só aceita comando com o cão a até ~70 m de você (o usuário mediu em 02/12). "Ir até o ponto" vale
     # de qualquer distância: com o cão longe, o app primeiro o chama para perto e aplica o comando quando ele chega.
@@ -4054,9 +4057,18 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return c[1]
 
     def cao_comandos_novos(self):
-        conhecidos = set(self.CAO_COMANDOS) | {"GotoLocation", "Follow"}
+        conhecidos = set(self.CAO_COMANDOS) | {"GotoLocation", "GoToLocation"}
         return [{"k": n, "nome": self.CAO_NOMES_PROVAVEIS.get(n) or re.sub(r"(?<!^)([A-Z])", r" \1", n)}
                 for n in self.comandos_cao_jogo() if n not in conhecidos]
+
+    def cao_especial(self):
+        """Botão do comando especial do tipo do cão em campo (09/12): Labrador busca, Coonhound/Foxhound acuar,
+        Bávaro rastrear sangue, Braco procurar e apontar, Beagle tocar a caça."""
+        tipo = voz_cao.tipo_do_cao(((self.estado or {}).get("cao") or {}).get("raca"))
+        if not tipo:
+            return None
+        k = voz_cao.TIPOS[tipo]["acao"]
+        return {"k": k, "nome": self.CAO_COMANDOS.get(k, k), "tipo": voz_cao.TIPOS[tipo]["nome"]}
 
     def comando_cao(self, corpo):
         if not self.em_reserva():
@@ -5783,7 +5795,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
-                "cao_comandos_novos": self.cao_comandos_novos(),
+                "cao_comandos_novos": self.cao_comandos_novos(), "cao_especial": self.cao_especial(),
                 "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
