@@ -142,6 +142,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F7: marca o lugar onde você está no mapa do app.
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
 - F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).
+- N (segurar, opcional): comandos do cão por voz. Ligue em Ajustes > "Comandos do cão por voz". Segure N,
+  espere o bipe e fale "vem", "junto", "fica", "vai lá", "cheira isso", "busca" ou "muito bem", ou assobie.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
 
 

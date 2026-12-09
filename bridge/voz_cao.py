@@ -1,0 +1,527 @@
+"""Comandos do cão por voz (09/12, pedido do usuário). Desligado de fábrica (Ajustes › "Comandos do cão por voz").
+
+Com o jogo na frente e numa reserva: segure N (o jogo não usava essa tecla em 02/12), espere o bipe e fale a ordem
+("vem", "fica", "vai lá", "cheira isso"...) ou assobie. Ao soltar, o app manda o comando pelo mesmo caminho dos
+botões do cão (comando_cao). A tecla fica no app, não no mod: mudar isto não pede reabrir o jogo.
+
+- Palavras: o reconhecedor de fala do próprio Windows (Windows.Media.SpeechRecognition, idioma pt-BR, offline), com uma
+  lista fechada de frases. Roda num PowerShell escondido (o Python do app não fala com o WinRT); nada é baixado.
+- Assobio: o app grava o microfone enquanto a tecla está apertada (winmm, pela biblioteca padrão) e procura um som
+  fino e constante (tom puro de 700 a 3.200 Hz por pelo menos ~0,3 s). Assobio = "vem".
+- Nada é gravado em disco nem sai do PC.
+"""
+import array
+import json
+import math
+import os
+import re
+import subprocess
+import threading
+import time
+import unicodedata
+
+# ---------------------------------------------------------------- frases (parte que roda em qualquer sistema)
+# Ação = o que vai para comando_cao({"acao": ...}). "mira" = ir até onde você está mirando.
+FRASES_BASE = {
+    "vem": "Callback", "vem cá": "Callback", "vem aqui": "Callback", "aqui": "Callback", "volta": "Callback",
+    "junto": "Heel", "do meu lado": "Heel",
+    "fica": "Stay", "parado": "Stay", "espera": "Stay",
+    "vai lá": "mira", "vai": "mira", "lá": "mira", "vai ali": "mira",
+    "cheira": "Trail", "cheira isso": "Trail", "rastreia": "Trail", "rastro": "Trail", "procura": "Trail",
+    "busca": "Retrieve", "traz": "Retrieve", "pega": "Retrieve",
+    "muito bem": "Treat", "bom garoto": "Treat", "boa garota": "Treat", "isso aí": "Treat",
+}
+# Comando do jogo que só vale se o jogo tiver (lista do cao_comandos.txt): "segue" = Follow
+FRASES_SE_EXISTIR = {"segue": "Follow", "me segue": "Follow"}
+# Comandos novos do Advanced Dogs (9/12): palavras pelo nome provável em português (CAO_NOMES_PROVAVEIS do app)
+VERBOS_NOVOS = {"Acuar": ["acua", "acuar"], "Amarrar (apontar a caça)": ["aponta", "amarra"],
+                "Procurar": ["procura"], "Levantar a caça": ["levanta", "espanta"], "Seguir o rastro": ["rastreia"],
+                "Buscar": ["busca"], "Vigiar": ["vigia"], "Quieto": ["quieto"], "Senta": ["senta"],
+                "Deita": ["deita"], "Latir": ["late"], "Caçar": ["caça"], "Farejar": ["fareja"],
+                "Tocar a caça": ["toca"], "Perseguir": ["pega ele"], "Segurar": ["segura"], "Soltar": ["solta"],
+                "Firme": ["firme"]}
+
+NOMES = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "mira": "Vai lá (onde você mira)", "Trail": "Rastrear",
+         "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Segue", "assobio": "Vem (assobio)"}
+
+
+def normalizar(txt):
+    t = unicodedata.normalize("NFD", str(txt or "").lower())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", t)).strip()
+
+
+def montar_frases(comandos_jogo=(), nomes_provaveis=None):
+    """{frase: ação}. Comandos novos do jogo ganham as palavras do nome provável; a base nunca é trocada por eles."""
+    jogo = set(comandos_jogo or ())
+    frases = dict(FRASES_BASE)
+    for f, a in FRASES_SE_EXISTIR.items():
+        if a in jogo:
+            frases[f] = a
+    usados = set(frases)
+    for cmd in sorted(jogo):
+        if cmd in ("Callback", "Heel", "Stay", "Retrieve", "Trail", "Treat", "GotoLocation", "Follow"):
+            continue
+        nome = (nomes_provaveis or {}).get(cmd)
+        for f in VERBOS_NOVOS.get(nome, []):
+            if f not in usados:
+                frases[f] = cmd
+                usados.add(f)
+    return frases
+
+
+def acao_da_frase(texto, frases):
+    """Texto reconhecido → ação. Aceita a frase exata ou a mais longa contida no texto (sem acento, minúsculas)."""
+    t = normalizar(texto)
+    if not t:
+        return None
+    norm = {normalizar(f): a for f, a in frases.items()}
+    if t in norm:
+        return norm[t]
+    achadas = [f for f in norm if re.search(r"(^| )" + re.escape(f) + r"( |$)", t)]
+    return norm[max(achadas, key=len)] if achadas else None
+
+
+# ---------------------------------------------------------------- assobio
+class Assobio:
+    """Procura um tom puro e constante (assobio) em blocos de amostras de 16 bits a 16 kHz.
+    Cada quadro (32 ms): volume acima do limiar, frequência pelas passagens por zero entre 700 e 3.200 Hz e a
+    autocorrelação no período dessa frequência alta (tom puro; fala e chiado dão baixa). ~0,3 s seguidos = assobio."""
+    TAXA, QUADRO = 16000, 512
+    FMIN, FMAX = 700, 3200
+
+    def __init__(self, limiar_rms=500, quadros=9, autocorr=0.6, variacao=0.12):
+        self.limiar, self.quadros, self.autocorr, self.variacao = limiar_rms, quadros, autocorr, variacao
+        self.sobra = array.array("h")
+        self.seguidos = []
+        self.achou = False
+
+    def _quadro(self, q):
+        n = len(q)
+        rms = math.sqrt(sum(v * v for v in q) / n)
+        if rms < self.limiar:
+            return None
+        cruz = sum(1 for i in range(1, n) if (q[i - 1] < 0) != (q[i] < 0))
+        f = cruz * self.TAXA / (2.0 * n)
+        if not self.FMIN <= f <= self.FMAX:
+            return None
+        lag = int(round(self.TAXA / f))
+        if lag <= 0 or lag >= n // 2:
+            return None
+        a = q[:n - lag]
+        b = q[lag:]
+        num = sum(x * y for x, y in zip(a, b))
+        den = math.sqrt(sum(x * x for x in a) * sum(y * y for y in b)) or 1.0
+        return f if num / den >= self.autocorr else None
+
+    def alimentar(self, amostras):
+        """Recebe array('h') ou lista de inteiros. Devolve True quando reconhece o assobio (e continua True)."""
+        self.sobra.extend(amostras)
+        while len(self.sobra) >= self.QUADRO and not self.achou:
+            q = self.sobra[:self.QUADRO]
+            del self.sobra[:self.QUADRO]
+            f = self._quadro(q)
+            if f is None:
+                self.seguidos = []
+                continue
+            self.seguidos.append(f)
+            if len(self.seguidos) >= self.quadros:
+                ult = self.seguidos[-self.quadros:]
+                media = sum(ult) / len(ult)
+                if (max(ult) - min(ult)) / media <= self.variacao * 2:
+                    self.achou = True
+        if len(self.sobra) > self.QUADRO * 4:
+            del self.sobra[:-self.QUADRO]
+        return self.achou
+
+
+# ---------------------------------------------------------------- PowerShell com o reconhecedor do Windows
+SCRIPT_PS = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$pasta = $args[0]
+function Sai($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
+try {
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null = [Windows.Media.SpeechRecognition.SpeechRecognizer, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Media.SpeechRecognition.SpeechRecognitionResult, Windows.Foundation, ContentType = WindowsRuntime]
+  $null = [Windows.Globalization.Language, Windows.Foundation, ContentType = WindowsRuntime]
+} catch { Sai @{ tipo = 'erro'; etapa = 'carregar'; msg = "$_" }; exit 1 }
+$metodo = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } |
+  Select-Object -First 1
+function Tarefa($op, [Type]$tipo) { $metodo.MakeGenericMethod($tipo).Invoke($null, @($op)) }
+function Idiomas {
+  try { ([Windows.Media.SpeechRecognition.SpeechRecognizer]::SupportedGrammarLanguages | ForEach-Object { $_.LanguageTag }) -join ',' } catch { '' }
+}
+function Montar {
+  $frases = Get-Content -Raw -Encoding UTF8 (Join-Path $pasta 'voz_cao_frases.json') | ConvertFrom-Json
+  $lang = [Windows.Globalization.Language]::new('pt-BR')
+  $r = [Windows.Media.SpeechRecognition.SpeechRecognizer]::new($lang)
+  $lista = [Windows.Media.SpeechRecognition.SpeechRecognitionListConstraint]::new([string[]]$frases)
+  $r.Constraints.Add($lista)
+  $r.Timeouts.InitialSilenceTimeout = [TimeSpan]::FromSeconds(3)
+  $r.Timeouts.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(400)
+  $t = Tarefa ($r.CompileConstraintsAsync()) ([Windows.Media.SpeechRecognition.SpeechRecognitionCompilationResult])
+  $t.Wait()
+  $st = $t.Result.Status.ToString()
+  if ($st -ne 'Success') { throw "lista de frases recusada: $st" }
+  return $r
+}
+$rec = $null
+try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag } }
+catch { Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
+while ($true) {
+  $linha = [Console]::In.ReadLine()
+  if ($linha -eq $null -or $linha -eq 'sair') { break }
+  if ($linha -eq 'frases') {
+    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag } }
+    catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
+    continue
+  }
+  if ($linha.StartsWith('ouvir')) {
+    $id = $linha.Substring(5).Trim()
+    if (-not $rec) { Sai @{ tipo = 'erro'; id = $id; etapa = 'ouvir'; msg = 'reconhecedor não montado' }; continue }
+    $parar = Join-Path $pasta 'voz_cao_parar.flag'
+    Remove-Item $parar -ErrorAction SilentlyContinue
+    try {
+      $op = $rec.RecognizeAsync()
+      $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
+      while (-not $t.Wait(50)) {
+        if (Test-Path $parar) { try { $op.Cancel() } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
+      }
+      $res = $t.Result
+      Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString() }
+    } catch {
+      $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
+      Sai @{ tipo = 'nada'; id = $id; msg = $m }
+    }
+  }
+}
+if ($rec) { $rec.Dispose() }
+"""
+
+
+class Reconhecedor:
+    """Um PowerShell escondido que fica aberto enquanto a opção está ligada. Fala por linhas: 'ouvir <id>' → JSON."""
+
+    def __init__(self, pasta, frases, log=print):
+        self.pasta, self.log = pasta, log
+        self.proc = None
+        self.pronto = False
+        self.erro = None
+        self.respostas = {}
+        self.cad = threading.Lock()
+        self._frases = None
+        self.escrever_frases(frases)
+
+    def escrever_frases(self, frases):
+        lista = sorted(set(frases))
+        if lista == self._frases:
+            return False
+        self._frases = lista
+        os.makedirs(self.pasta, exist_ok=True)
+        with open(os.path.join(self.pasta, "voz_cao_frases.json"), "w", encoding="utf-8") as f:
+            json.dump(lista, f, ensure_ascii=False)
+        return True
+
+    def abrir(self):
+        caminho = os.path.join(self.pasta, "voz_cao.ps1")
+        with open(caminho, "w", encoding="utf-8-sig") as f:      # com BOM: o PowerShell 5.1 lê os acentos certo
+            f.write(SCRIPT_PS)
+        self.proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", caminho, self.pasta],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        threading.Thread(target=self._ler, daemon=True).start()
+
+    def _ler(self):
+        for bruto in self.proc.stdout:
+            linha = bruto.decode("utf-8", "ignore").lstrip("﻿").strip()
+            if not linha:
+                continue
+            try:
+                r = json.loads(linha)
+            except ValueError:
+                self.log("voz do cão (PowerShell):", linha[:300])
+                continue
+            if r.get("tipo") == "pronto":
+                self.pronto, self.erro = True, None
+                self.log("voz do cão: reconhecedor pronto", r.get("idioma"))
+            elif r.get("tipo") == "erro" and not r.get("id"):
+                self.pronto = False
+                self.erro = f"{r.get('etapa')}: {r.get('msg')}" + (f" (idiomas: {r.get('idiomas')})" if r.get("idiomas") else "")
+                self.log("voz do cão:", self.erro)
+            if r.get("id"):
+                with self.cad:
+                    self.respostas[r["id"]] = r
+        self.pronto = False
+
+    def vivo(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def mandar(self, linha):
+        try:
+            self.proc.stdin.write((linha + "\n").encode("ascii"))
+            self.proc.stdin.flush()
+            return True
+        except (OSError, ValueError, AttributeError):
+            return False
+
+    def ouvir(self, id_):
+        return self.mandar(f"ouvir {id_}")
+
+    def parar_escuta(self):
+        try:
+            open(os.path.join(self.pasta, "voz_cao_parar.flag"), "w").close()
+        except OSError:
+            pass
+
+    def resposta(self, id_):
+        with self.cad:
+            return self.respostas.pop(id_, None)
+
+    def fechar(self):
+        if self.proc is None:
+            return
+        self.mandar("sair")
+        try:
+            self.proc.wait(timeout=3)
+        except Exception:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+        self.proc = None
+        self.pronto = False
+
+
+# ---------------------------------------------------------------- Windows: tecla, janela do jogo, microfone
+VK_N = 0x4E
+
+
+def _win():
+    import ctypes
+    return ctypes, ctypes.windll.user32, ctypes.windll.kernel32
+
+
+def tecla_apertada(vk=VK_N):
+    _, user32, _ = _win()
+    return bool(user32.GetAsyncKeyState(int(vk)) & 0x8000)
+
+
+def jogo_na_frente():
+    """A janela da frente é do jogo (processo HS3*)? Assim a tecla não dispara quando você digita em outro lugar."""
+    ctypes, user32, kernel32 = _win()
+    h = user32.GetForegroundWindow()
+    if not h:
+        return False
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+    hp = kernel32.OpenProcess(0x1000, False, pid.value)
+    if not hp:
+        return False
+    try:
+        buf = ctypes.create_unicode_buffer(520)
+        n = ctypes.c_ulong(520)
+        if not kernel32.QueryFullProcessImageNameW(hp, 0, buf, ctypes.byref(n)):
+            return False
+        return os.path.basename(buf.value).lower().startswith("hs3")
+    finally:
+        kernel32.CloseHandle(hp)
+
+
+class Microfone:
+    """Gravação simples pelo winmm (16 kHz, mono, 16 bits), em blocos de 64 ms. Só enquanto a tecla está apertada."""
+    TAXA, BLOCO, N_BUF = 16000, 1024, 8
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+        self.ct = ctypes
+        self.winmm = ctypes.windll.winmm
+
+        class WAVEFORMATEX(ctypes.Structure):
+            _fields_ = [("wFormatTag", wintypes.WORD), ("nChannels", wintypes.WORD), ("nSamplesPerSec", wintypes.DWORD),
+                        ("nAvgBytesPerSec", wintypes.DWORD), ("nBlockAlign", wintypes.WORD),
+                        ("wBitsPerSample", wintypes.WORD), ("cbSize", wintypes.WORD)]
+
+        class WAVEHDR(ctypes.Structure):
+            _fields_ = [("lpData", ctypes.c_void_p), ("dwBufferLength", wintypes.DWORD),
+                        ("dwBytesRecorded", wintypes.DWORD), ("dwUser", ctypes.c_size_t), ("dwFlags", wintypes.DWORD),
+                        ("dwLoops", wintypes.DWORD), ("lpNext", ctypes.c_void_p), ("reserved", ctypes.c_size_t)]
+        self.WAVEHDR = WAVEHDR
+        w = self.winmm
+        w.waveInOpen.argtypes = [ctypes.POINTER(ctypes.c_void_p), wintypes.UINT, ctypes.POINTER(WAVEFORMATEX),
+                                 ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD]
+        for nome in ("waveInPrepareHeader", "waveInUnprepareHeader", "waveInAddBuffer"):
+            getattr(w, nome).argtypes = [ctypes.c_void_p, ctypes.POINTER(WAVEHDR), wintypes.UINT]
+        for nome in ("waveInStart", "waveInReset", "waveInClose"):
+            getattr(w, nome).argtypes = [ctypes.c_void_p]
+        self.fmt = WAVEFORMATEX(1, 1, self.TAXA, self.TAXA * 2, 2, 16, 0)
+        self.h = ctypes.c_void_p()
+        self.hdrs, self.bufs = [], []
+
+    def abrir(self):
+        ct = self.ct
+        r = self.winmm.waveInOpen(ct.byref(self.h), 0xFFFFFFFF, ct.byref(self.fmt), 0, 0, 0)
+        if r != 0:
+            raise OSError(f"microfone não abriu (winmm {r})")
+        for _ in range(self.N_BUF):
+            buf = ct.create_string_buffer(self.BLOCO * 2)
+            hdr = self.WAVEHDR()
+            hdr.lpData = ct.cast(buf, ct.c_void_p)
+            hdr.dwBufferLength = self.BLOCO * 2
+            self.winmm.waveInPrepareHeader(self.h, ct.byref(hdr), ct.sizeof(hdr))
+            self.winmm.waveInAddBuffer(self.h, ct.byref(hdr), ct.sizeof(hdr))
+            self.bufs.append(buf)
+            self.hdrs.append(hdr)
+        self.winmm.waveInStart(self.h)
+
+    def ler(self):
+        """Blocos prontos desde a última leitura (array('h')), na ordem."""
+        ct, saida = self.ct, []
+        for hdr, buf in zip(self.hdrs, self.bufs):
+            if hdr.dwFlags & 1:                                   # WHDR_DONE
+                saida.append(array.array("h", ct.string_at(buf, hdr.dwBytesRecorded)))
+                self.winmm.waveInUnprepareHeader(self.h, ct.byref(hdr), ct.sizeof(hdr))
+                hdr.dwFlags, hdr.dwBytesRecorded = 0, 0
+                self.winmm.waveInPrepareHeader(self.h, ct.byref(hdr), ct.sizeof(hdr))
+                self.winmm.waveInAddBuffer(self.h, ct.byref(hdr), ct.sizeof(hdr))
+        return saida
+
+    def fechar(self):
+        ct = self.ct
+        try:
+            self.winmm.waveInReset(self.h)
+            for hdr in self.hdrs:
+                self.winmm.waveInUnprepareHeader(self.h, ct.byref(hdr), ct.sizeof(hdr))
+            self.winmm.waveInClose(self.h)
+        except Exception:
+            pass
+        self.hdrs, self.bufs = [], []
+
+
+def bipe(freq, ms=70):
+    try:
+        import winsound
+        winsound.Beep(freq, ms)
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------- parte do app (mixin do Companion)
+class VozCao:
+    """Liga/desliga o ouvinte conforme Ajustes (cfg voz_cao, desligado de fábrica). Chamado no ciclo do app."""
+    VOZ_ESPERA_S = 2.5          # depois de soltar a tecla, quanto espera a palavra reconhecida
+
+    def voz_cao_status(self):
+        if not self.cfg.get("voz_cao"):
+            return {"ligado": False}
+        r = getattr(self, "_voz_rec", None)
+        return {"ligado": True, "pronto": bool(r and r.pronto), "erro": (r.erro if r else None) or getattr(self, "_voz_erro", None),
+                "ultimo": getattr(self, "voz_cao_ultimo", None)}
+
+    def cuidar_voz_cao(self):
+        ligado = self.cfg.get("voz_cao") is True and os.name == "nt"
+        t = getattr(self, "_voz_thread", None)
+        if ligado and not (t and t.is_alive()):
+            self._voz_parar = False
+            self._voz_thread = threading.Thread(target=self._voz_laco, daemon=True)
+            self._voz_thread.start()
+        elif not ligado and t and t.is_alive():
+            self._voz_parar = True
+        r = getattr(self, "_voz_rec", None)
+        if r and r.vivo() and r.escrever_frases(self.voz_frases()):
+            r.mandar("frases")                     # comandos novos do jogo (Advanced Dogs): lista refeita
+
+    def voz_frases(self):
+        return montar_frases(self.comandos_cao_jogo(), getattr(self, "CAO_NOMES_PROVAVEIS", {}))
+
+    def _voz_aviso(self, texto):
+        self.aviso_tecla = {"ts": time.time(), "texto": texto}
+
+    def _voz_laco(self):
+        from caminhos import BASE_DIR
+        pasta = os.path.join(BASE_DIR, "voz_cao")
+        rec = None
+        try:
+            rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases())
+            rec.abrir()
+            self._voz_erro = None
+        except Exception as e:
+            self._voz_erro = f"não abriu o reconhecedor do Windows: {e}"
+            print("voz do cão:", self._voz_erro)
+        seq = 0
+        try:
+            while not getattr(self, "_voz_parar", False):
+                if rec is not None and not rec.vivo() and not getattr(self, "_voz_parar", False):
+                    time.sleep(5)                                    # caiu: abre de novo (uma vez a cada 5 s)
+                    try:
+                        rec = self._voz_rec = Reconhecedor(pasta, self.voz_frases())
+                        rec.abrir()
+                    except Exception as e:
+                        self._voz_erro = f"não abriu o reconhecedor do Windows: {e}"
+                if not (tecla_apertada() and self.em_reserva() and jogo_na_frente()):
+                    time.sleep(0.03)
+                    continue
+                seq += 1
+                self._voz_uma_vez(rec, f"v{seq}")
+        finally:
+            if rec:
+                rec.fechar()
+            self._voz_rec = None
+
+    def _voz_uma_vez(self, rec, id_):
+        """Tecla apertada: bipe, escuta (palavra e assobio), solta, decide e manda o comando."""
+        bipe(1046)
+        pediu = bool(rec and rec.pronto and rec.ouvir(id_))
+        mic, assobio = None, Assobio()
+        try:
+            mic = Microfone()
+            mic.abrir()
+        except Exception as e:
+            mic = None
+            print("voz do cão: microfone (assobio):", e)
+        inicio = time.time()
+        try:
+            while tecla_apertada() and time.time() - inicio < 8:
+                if mic:
+                    for bloco in mic.ler():
+                        assobio.alimentar(bloco)
+                time.sleep(0.02)
+        finally:
+            if mic:
+                for bloco in mic.ler():
+                    assobio.alimentar(bloco)
+                mic.fechar()
+        resp = None
+        if pediu:
+            fim = time.time() + (0.3 if assobio.achou else self.VOZ_ESPERA_S)
+            while time.time() < fim and resp is None:
+                resp = rec.resposta(id_)
+                time.sleep(0.03)
+            if resp is None:
+                rec.parar_escuta()
+        texto = (resp or {}).get("texto") or ""
+        boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in ("High", "Medium") and texto
+        acao = acao_da_frase(texto, self.voz_frases()) if boa else None
+        if not acao and assobio.achou:
+            acao, texto = "Callback", "(assobio)"
+        self.voz_cao_ultimo = {"ts": time.time(), "texto": texto or None, "acao": acao,
+                               "confianca": (resp or {}).get("confianca"), "assobio": assobio.achou}
+        if not acao:
+            bipe(330, 120)
+            motivo = "não entendi" if pediu or assobio.achou else ("o reconhecedor do Windows não está pronto" + (f" ({rec.erro})" if rec and rec.erro else ""))
+            self._voz_aviso(f"Voz: {motivo}.")
+            return
+        r = self.comando_cao({"acao": acao})
+        bipe(784)
+        nome = NOMES.get("assobio" if texto == "(assobio)" else acao) or self.CAO_NOMES_PROVAVEIS.get(acao) or acao
+        if r.get("ok"):
+            self._voz_aviso(f"Voz: \"{texto}\" → {nome}" + (f". {r['aviso']}" if r.get("aviso") else ""))
+        else:
+            self._voz_aviso(f"Voz: {nome} não foi ({r.get('erro')})")
+        print("voz do cão:", texto, "→", acao, "ok" if r.get("ok") else r.get("erro"))

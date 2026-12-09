@@ -60,6 +60,7 @@ from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
+from voz_cao import VozCao
 from zonas_bandos import ZonasBandos
 
 
@@ -141,6 +142,7 @@ CONFIG_PADRAO = {
     "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
+    "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -699,7 +701,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao):
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = Cadeado()   # 04/12: reentrante (pegar de novo dentro do ciclo travou o app em 01/12)
@@ -2784,7 +2786,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos):
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "versoes_teste":         # procura de novo já no canal escolhido
@@ -5518,6 +5520,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("revisar_lendarios", self.revisar_lendarios)
             self._passo("escrever_emboscada_jogo", self.escrever_emboscada_jogo)
             self._passo("voz_remover", self.voz_remover)
+            self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -5812,6 +5815,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
+                           "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,

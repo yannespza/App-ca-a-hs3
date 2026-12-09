@@ -42,6 +42,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_servidor.py
 
+      - name: Testes dos comandos do cão por voz (frases e assobio)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_voz.py
+
   android:
     runs-on: ubuntu-latest
     continue-on-error: true
