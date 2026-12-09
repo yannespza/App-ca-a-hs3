@@ -964,7 +964,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .cao-card { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--linha, #cfc099); border-radius: 10px; }
 .cao-card.atual { border-color: var(--blaze, #cb4f0b); } .cao-card.seu { border-color: var(--musgo, #657e44); }
 .cao-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
-.cao-card b, .cao-card small { display: block; } .cao-card p { margin: 4px 0 0; }
+.cao-card b, .cao-card small { display: block; } .cao-card p { margin: 4px 0 0; } .cao-card p b { display: inline; }
 .cao-sem { width: 72px; height: 72px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 34px; background: #0002; }
 .cao-card img { flex: none; }
 .cao-card img.cao-rosto { width: 84px; height: 84px; object-fit: contain; background: radial-gradient(circle at 60% 40%, #8aa57a55, #0002 75%); }
