@@ -3498,7 +3498,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             ("limpos10", "Mão firme", "10 abates limpos (1 tiro, órgão vital)", sum(1 for a in ab if limpo(a)), 10),
             ("longe300", "Atirador de elite", "Um abate a 300 m ou mais", 1 if any((a.get("distancia_m") or 0) >= 300 for a in ab) else 0, 1),
             ("ouro", "Troféu de ouro", "Um troféu de ouro", 1 if any((a.get("medalha_nivel") or 0) >= 3 for a in ab) else 0, 1),
-            ("diamante", "Diamante", "Um troféu de diamante", 1 if any((a.get("medalha_nivel") or 0) >= 4 for a in ab) else 0, 1),
+            ("diamante", "Platina", "Um troféu de platina", 1 if any((a.get("medalha_nivel") or 0) >= 4 for a in ab) else 0, 1),
             ("earl5", "Homem de confiança", "5 contratos do Earl pagos", len(earl_pagos), 5),
             ("dificil", "Contrato difícil", "Um contrato difícil do Earl concluído", sum(1 for m in earl_pagos if m.get("dificuldade") == "dificil"), 1),
             ("aves10", "Caçador de aves", "10 aves abatidas", sum(1 for a in ab if a.get("grupo") in self.AVES), 10),
@@ -3580,7 +3580,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         import html as _h
         e = lambda v: _h.escape(str(v if v is not None else ""))
         ab = [a for a in self.dados.get("abates") or [] if not a.get("natural")]
-        med = {1: "Bronze", 2: "Prata", 3: "Ouro", 4: "Diamante"}
+        med = {1: "Bronze", 2: "Prata", 3: "Ouro", 4: "Platina"}
         cards = []
         for t in reversed(self.dados.get("trofeus") or []):
             if not t.get("arquivo"):

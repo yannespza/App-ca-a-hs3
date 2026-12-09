@@ -22,7 +22,7 @@ from especies import nome_especie, nome_pelagem, grupo_de, NOME_ZONA_TIPO, SEXO
 POTENCIAL_PROMESSA = 0.75
 ZONA_RAIO_M = 400            # zona da espécie a até 400 m do avistamento = "a zona onde foi visto"
 SO_MACHO = re.compile(r"Bison|Deer|Elk|Moose|Caribou|Sheep|Goat|Antelope|Pronghorn|Nilgai|Ibex|Chamois|Roe|Fallow")   # 05/12: sem "Red" (pegava a raposa-vermelha; o cervo-vermelho já é Deer)
-MEDALHAS = (("Platinum", "diamante"), ("Diamond", "diamante"), ("Gold", "ouro"), ("Silver", "prata"), ("Bronze", "bronze"))
+MEDALHAS = (("Platinum", "platina"), ("Diamond", "platina"), ("Gold", "ouro"), ("Silver", "prata"), ("Bronze", "bronze"))
 
 
 def _dist(a, b):
@@ -70,7 +70,7 @@ def avaliar(c, a, pop):
         forte = True
     est, med, ouro = medalha_estimada(c, a)
     extra.update({"pontos_est": est, "medalha_est": med, "pontos_ouro": round(ouro) if isinstance(ouro, (int, float)) else None})
-    if med in ("ouro", "diamante"):
+    if med in ("ouro", "platina"):
         motivos.append(f"pode dar {med} (cerca de {est} pts)")
         forte = True
     dq = None

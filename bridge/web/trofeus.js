@@ -12,7 +12,7 @@ function trofeuIdade(a) {
 }
 function trofeuMedalha(a) {
   if (a.pontos_est == null) return "–";
-  return `~${fmt(a.pontos_est)} pts${a.medalha_est ? ` · ${a.medalha_est}` : ""}${a.pontos_ouro && a.medalha_est !== "ouro" && a.medalha_est !== "diamante" ? ` (ouro a partir de ${fmt(a.pontos_ouro)})` : ""}`;
+  return `~${fmt(a.pontos_est)} pts${a.medalha_est ? ` · ${a.medalha_est === "diamante" ? "platina" : a.medalha_est}` : ""}${a.pontos_ouro && a.medalha_est !== "ouro" && a.medalha_est !== "platina" && a.medalha_est !== "diamante" ? ` (ouro a partir de ${fmt(a.pontos_ouro)})` : ""}`;
 }
 function trofeuVisto(a) {
   return `dia ${a.dia ?? "?"}${a.hora != null ? ` às ${horaTexto(a.hora)}` : ""}`;

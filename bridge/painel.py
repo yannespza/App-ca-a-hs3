@@ -241,7 +241,7 @@ def colecao(c):
     dados = _dados_jogo(c)
     ab = _abates(c)
     vistas = set(c.dados.get("especies_vistas") or {})
-    med_nome = {1: "bronze", 2: "prata", 3: "ouro", 4: "diamante"}
+    med_nome = {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
     lista = []
     por_tag = {}
     for an in dados.get("animais") or []:      # a mesma espécie aparece uma vez por reserva no Diário: junta
@@ -3328,7 +3328,7 @@ def cartao_trofeu(c, arquivo, pasta_trofeus, pasta_web):
     out.paste(im, (0, 0))
     d = ImageDraw.Draw(out)
     y0 = im.height
-    MED = {1: ("BRONZE", (176, 112, 60)), 2: ("PRATA", (190, 196, 204)), 3: ("OURO", (214, 178, 74)), 4: ("DIAMANTE", (150, 214, 236))}
+    MED = {1: ("BRONZE", (176, 112, 60)), 2: ("PRATA", (190, 196, 204)), 3: ("OURO", (214, 178, 74)), 4: ("PLATINA", (150, 214, 236))}
     med = MED.get(a.get("medalha_nivel"))
     d.rectangle((0, y0, W, y0 + 8), fill=(med or ("", (150, 110, 60)))[1])
     nome = a.get("especie_nome") or a.get("grupo_nome") or "Troféu"

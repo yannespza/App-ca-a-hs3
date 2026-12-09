@@ -273,7 +273,7 @@ def trofeu_estimado(a, med):
 
 def e_lendario(a, med, faixa=None):
     """07/12 (usuário): "animal lendário somente se o troféu for ACIMA DE OURO. Genética ouro = potencial troféu apenas".
-    Adulto (não jovem) com troféu estimado na faixa acima do ouro (Platinum/Diamond do jogo)."""
+    Adulto (não jovem) com troféu estimado na faixa acima do ouro (Platina, "Platinum" no jogo)."""
     est = trofeu_estimado(a, med)
     return est is not None and isinstance(med[1], (int, float)) and est >= med[1] and faixa != "jovem"
 

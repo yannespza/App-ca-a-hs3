@@ -129,7 +129,7 @@ async function compartilharUltimoTrofeu() {
 
 // ---------------------------------------------------------------- Caçadas: Coleção (Troféus) e Lucro (Dinheiro)
 function colecaoHtml(d) {
-  const MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", diamante: "💎" };
+  const MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", platina: "🏅", diamante: "🏅" };   // 09/12: "diamante" = nome antigo da platina
   const estado = { abatida: "Abatida", vista: "Vista, falta abater", falta: "Ainda não vista" };
   return `<p class="item-sub">${d.abatidas} de ${d.total} espécies abatidas · ${d.vistas} já vistas · ${d.medalhas} medalhas diferentes.</p>
     <div class="col-grade">${d.especies.map(e => `<div class="col-i ${e.estado}">

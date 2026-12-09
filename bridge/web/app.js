@@ -2867,7 +2867,7 @@ async function carregarCacExtra() {
 function renderCacExtra() {
   const el = $("cac-extra"), d = cacExtra;
   if (!el || !d) return;
-  const MED = { 1: "bronze", 2: "prata", 3: "ouro", 4: "diamante" };
+  const MED = { 1: "bronze", 2: "prata", 3: "ouro", 4: "platina" };
   const dinheiro = v => v == null ? "–" : (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v)));
   const s = d.semana;
   const sem = $("cac-semana");

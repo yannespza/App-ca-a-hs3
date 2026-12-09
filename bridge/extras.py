@@ -216,7 +216,7 @@ CABECALHOS = {
     "BigGame": "Animais de grande porte", "SmallGame": "Animais de pequeno porte", "Predators": "Predadores", "Predator": "Predadores",
     "Birds": "Aves", "Bird": "Aves", "UplandBirds": "Aves de campo", "UplandGame": "Aves de campo", "Waterfowl": "Aves aquáticas", "Varmint": "Pragas",
 }
-MEDALHAS = {"Bronze": "Bronze", "Silver": "Prata", "Gold": "Ouro", "Diamond": "Diamante", "Platinum": "Platina"}
+MEDALHAS = {"Bronze": "Bronze", "Silver": "Prata", "Gold": "Ouro", "Diamond": "Platina", "Platinum": "Platina"}
 ATRIBUTOS_PT = {
     "Recoil": "Recuo", "Sway": "Oscilação", "StandingStability": "Estabilidade em pé", "CrouchingStability": "Estabilidade agachado",
     "ProneStability": "Estabilidade deitado", "Zoom": "Zoom", "RateOfFire": "Cadência", "ReloadSpeed": "Velocidade de recarga",

@@ -144,7 +144,7 @@ class CardsJogo:
         """Canal de aviso no jogo (antigo card de abate; hoje o aviso do carro): ligado junto com os cards de situação."""
         return self.situacoes_ligadas()
 
-    MEDALHAS = {1: ("Bronze", (150, 98, 52)), 2: ("Prata", (140, 150, 160)), 3: ("Ouro", (196, 150, 30)), 4: ("Diamante", (90, 170, 200))}
+    MEDALHAS = {1: ("Bronze", (150, 98, 52)), 2: ("Prata", (140, 150, 160)), 3: ("Ouro", (196, 150, 30)), 4: ("Platina", (90, 170, 200))}
 
     def dados_especie_jogo(self, esp):
         """Entrada da espécie no jogo_dados.json (faixas de medalha, pontos máximos, preço da taxidermia)."""
@@ -170,7 +170,7 @@ class CardsJogo:
             est = gen * mx
             if est >= ouro:
                 diam = next((v for k, v in med.items() if k.split(".")[-1] in ("Platinum", "Diamond")), None)
-                motivo = f"pode dar {'diamante' if isinstance(diam, (int, float)) and est >= diam else 'ouro'} (cerca de {est:.0f} pts; ouro a partir de {ouro:.0f})"
+                motivo = f"pode dar {'platina' if isinstance(diam, (int, float)) and est >= diam else 'ouro'} (cerca de {est:.0f} pts; ouro a partir de {ouro:.0f})"
         if not motivo:
             try:
                 dq = censo.destaque(self.pop_aqui(), id_, esp)
