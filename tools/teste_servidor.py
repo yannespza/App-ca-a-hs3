@@ -556,6 +556,11 @@ try:
     confere(at_.ultima and at_.ultima["versao"] == "0.1.381" and at_.ultima["teste"] and at_.ultima["asset_url"].endswith("/v0.1.381/HS3Companion.zip")
             and at_.erro is None, f"versão nova: sem a API, o canal de teste acha a de teste pela página ({at_.ultima})")
 
+    # 08/12 21h18: bicho morto sozinho (comp "Dead") não puxa o bando ao vivo para o lado
+    import painel as _pn
+    vv_ = _pn._sem_abatidos(k, [{"id": 1, "comp": "Walking"}, {"id": 2, "comp": "Dead"}, {"id": 3}])
+    confere([a["id"] for a in vv_] == [1, 3], "bando ao vivo: bicho morto de velho não conta")
+
     # 08/12 20h14: missão urgente do veterano fecha pela taxidermia vista no save (alvo num estande)
     import populacao as _pp
     mv_ = {"id": "tx1", "titulo": "URGENTE: teste", "status": "ativa", "tipo": "combo", "criada": time.time() - 600,

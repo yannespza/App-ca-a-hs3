@@ -2998,9 +2998,12 @@ def vigiar_vento_emboscada(c):
 
 def _sem_abatidos(c, vivos):
     """02/12 22h26 (usuário: abateu a raposa e a voz seguiu falando da posição dela): o mod lista também o bicho
-    morto (a carcaça continua sendo um animal do jogo). Para a voz, quem você já abateu não conta mais."""
+    morto (a carcaça continua sendo um animal do jogo). Para a voz, quem você já abateu não conta mais.
+    08/12 21h18 (usuário: "o bando mostra os lobos à minha direita, mas estão bem à minha frente"): o mod também lista
+    os bichos que morreram sozinhos (velhice, predador: comportamento "Dead"). Cinco lobos mortos de velho puxavam o
+    bando para o lado; o único vivo estava à frente. Morto não conta, abatido por você ou não."""
     mortos = {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])[-60:]}
-    return [a for a in vivos if str(a.get("id")) not in mortos] if mortos else list(vivos)
+    return [a for a in vivos if str(a.get("id")) not in mortos and a.get("comp") != "Dead"]
 
 
 def _frase_vento(c, pos, e):
