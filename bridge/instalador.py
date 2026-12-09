@@ -4,6 +4,7 @@ O UE4SS (carregador de mods, licença MIT) e o mod vão dentro do HS3Companion.e
 """
 import glob
 import os
+import re
 import shutil
 import string
 import sys
@@ -154,7 +155,42 @@ def instalar(win64):
     destino = os.path.join(win64, "ue4ss", "Mods", "HS3Discovery")
     _copiar_arvore(origem, destino, sobrescrever=True)
     open(os.path.join(destino, "enabled.txt"), "a").close()
+    desligar_mods_exemplo(win64)
     return situacao(win64)
+
+
+def desligar_mods_exemplo(win64):
+    """09/12 (atualização Advanced Dogs): com os mods de exemplo do UE4SS ligados (CheatManagerEnabler, ConsoleEnabler,
+    KismetDebugger, EventViewer...), vindos de uma instalação antiga do UE4SS, o jogo FECHAVA ao entrar na reserva;
+    com eles desligados, entrou e o autoteste passou inteiro (Claude, pelo PC do usuário). O app só precisa do
+    HS3Discovery (ligado pelo enabled.txt da pasta dele): no mods.txt tudo fica ': 0'. Guarda uma cópia do original
+    (mods.txt.antes_app) na primeira vez. Devolve a lista dos que desligou."""
+    caminho = os.path.join(win64, "ue4ss", "Mods", "mods.txt")
+    if not os.path.isfile(caminho):
+        return []
+    with open(caminho, "rb") as f:
+        bruto = f.read()
+    texto = bruto.decode("utf-8", "replace").lstrip("\ufeff")
+    nl = "\r\n" if "\r\n" in texto else "\n"
+    desligados, linhas = [], []
+    for linha in texto.splitlines():
+        m = re.match(r"^\s*([^;:\s][^:]*?)\s*:\s*1\s*$", linha)
+        if m and m.group(1) != "HS3Discovery":
+            desligados.append(m.group(1))
+            linhas.append(f"{m.group(1)} : 0")
+        else:
+            linhas.append(linha)
+    if not desligados:
+        return []
+    copia = caminho + ".antes_app"
+    if not os.path.exists(copia):
+        with open(copia, "wb") as f:
+            f.write(bruto)
+    tmp = caminho + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write((nl.join(linhas) + nl).encode("utf-8"))
+    os.replace(tmp, caminho)
+    return desligados
 
 
 def escolher_pasta(titulo="Escolha a pasta do Hunting Simulator 3"):

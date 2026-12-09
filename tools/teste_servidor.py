@@ -608,5 +608,25 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
 print()
+# 09/12: mods de exemplo do UE4SS de uma instalação antiga faziam o jogo atualizado fechar ao entrar na reserva
+import instalador as _inst  # noqa: E402
+_d = tempfile.mkdtemp()
+_m = os.path.join(_d, "ue4ss", "Mods")
+os.makedirs(_m)
+_antigo = ("KismetDebuggerMod : 1\r\nCheatManagerEnablerMod : 1\r\nActorDumperMod : 0\r\nConsoleEnablerMod : 1\r\n"
+           "HS3Discovery : 1\r\n\r\n; Built-in keybinds, do not move up!\r\nKeybinds : 1\r\n")
+with open(os.path.join(_m, "mods.txt"), "wb") as _f:
+    _f.write(_antigo.encode("utf-8"))
+_fora = _inst.desligar_mods_exemplo(_d)
+_novo = open(os.path.join(_m, "mods.txt"), "rb").read().decode("utf-8")
+confere(sorted(_fora) == ["CheatManagerEnablerMod", "ConsoleEnablerMod", "Keybinds", "KismetDebuggerMod"],
+        "mods.txt: os mods de exemplo ligados são desligados")
+confere("HS3Discovery : 1" in _novo and "CheatManagerEnablerMod : 0" in _novo and "\r\n" in _novo,
+        "mods.txt: o HS3Discovery continua, o resto vai a 0 e as quebras de linha do Windows ficam")
+confere(open(os.path.join(_m, "mods.txt.antes_app"), "rb").read().decode("utf-8") == _antigo,
+        "mods.txt: cópia do original guardada")
+confere(_inst.desligar_mods_exemplo(_d) == [], "mods.txt: na segunda vez não mexe em nada")
+confere(_inst.desligar_mods_exemplo(tempfile.mkdtemp()) == [], "mods.txt: sem UE4SS não faz nada")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

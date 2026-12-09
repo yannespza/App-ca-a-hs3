@@ -6572,6 +6572,15 @@ def main():
                 print("mod do jogo atualizado para a versão do programa")
     except Exception as e:
         print("não consegui conferir o mod:", repr(e))
+    # 09/12: mods de exemplo do UE4SS (instalação antiga) faziam o jogo atualizado fechar ao entrar na reserva
+    try:
+        w = instalador.win64_de(APP.cfg.get("pasta_mod"))
+        if w:
+            fora = instalador.desligar_mods_exemplo(w)
+            if fora:
+                print("mods de exemplo do UE4SS desligados (o jogo fechava ao entrar na reserva):", ", ".join(fora))
+    except Exception as e:
+        print("não consegui conferir o mods.txt do UE4SS:", repr(e))
     ATUALIZADOR = Atualizador(APP.cfg)
     threading.Thread(target=ATUALIZADOR.loop, daemon=True).start()
     porta = APP.cfg["porta"]

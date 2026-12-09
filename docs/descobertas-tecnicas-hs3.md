@@ -233,6 +233,16 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 
 ## ⚠️ O que fecha o jogo (não repetir)
 
+- **09/12 (atualização Advanced Dogs, jogo 1.0.0-500.120476, motor 5.7.4.0): os mods de exemplo do UE4SS ligados no
+  `ue4ss\Mods\mods.txt`** (KismetDebugger, EventViewer, CheatManagerEnabler, ConsoleCommands, ConsoleEnabler, LineTrace,
+  BPML_GenericFunctions, BPModLoader, Keybinds — de uma instalação antiga do UE4SS no PC do usuário) faziam o jogo FECHAR
+  ~10 s depois de CONTINUAR (carregando L_Hub → Colorado), sem linha no `UE4SS.log`/`output.txt` nem `crash_*.dmp`.
+  Sem UE4SS entrou; com o UE4SS e só o HS3Discovery entrou e o autoteste passou nos 23 grupos, memória "ao vivo".
+  Desde a v0.1.389 o app põe tudo do `mods.txt` em `: 0` ao abrir e ao instalar o mod (`instalador.desligar_mods_exemplo`,
+  cópia em `mods.txt.antes_app`). O kit do app já vinha com `mods.txt` vazio.
+- 09/12: abrir o executável do jogo direto (fora da Steam) abre outra cópia sem a conta Steam, que pede o contrato de
+  licença da Nacon e não entra no save. Para focar a janela do jogo, clicar nela; nunca "abrir o aplicativo".
+
 - Passar um PaperSprite direto para Canvas:K2_DrawTexture.
 - Desenhar em render target na tela inicial / carregamento. Só em reserva.
 - Guardar uma textura (UObject) no Lua para usar em outro tick.
