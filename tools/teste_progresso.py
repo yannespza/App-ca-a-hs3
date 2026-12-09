@@ -166,6 +166,26 @@ confere(_g["raiz"] == 1 and _g["pontos_raiz"] == 9 and _g["abates"] == 2, f"plac
 _d = {"regra": {"especie": ESP, "metrica": "pontos"}, "inicio": 0, "fim": time.time() + 99}
 confere(f._melhor_no_desafio(_d)["raiz"] is True, "desafio: a marca diz se foi no modo raiz")
 confere("No modo raiz" in progresso.diario({"minutos": 5}, [abate(raiz=True)], None), "diário: caçada no modo raiz")
+# abates de antes do app que estão no save (09/12 16h13)
+import populacao  # noqa: E402
+_sv = {"id": 777, "especie": ESP, "sexo": 0, "faixa_idade": 5, "idade_dias": 3000, "peso_kg": 95.5, "area": "DA_DEV_Colorado_LevelDefinition",
+       "pontuacao": {"animal": [["Weight", 20.0], ["Antler.Score", 240.5]], "caca": [["License", 25, 25], ["Caliber", 20, 20],
+                                                                                    ["NeededShots", 30, 30], ["ShotPlacement", 30, 30]]}}
+_cv = progresso.abate_do_save(_sv, lambda t: "Veado-de-cauda-branca")
+confere(_cv["pontos_trofeu"] == 260.5 and _cv["tiros"] == 1 and _cv["vital"] and _cv["calibre_compativel"] and _cv["reserva"] == "Colorado_BlockOut"
+        and _cv["sexo_nome"] == "Macho" and _cv["ts"] is None, "save: abate antigo com pontos (soma do animal), tiros, vital e reserva")
+confere(progresso.abate_do_save(dict(_sv, pontuacao={"animal": [], "caca": [["NeededShots", 10, 30]]}))["tiros"] == 3, "save: 10 pontos de tiro = 3 tiros")
+populacao.ABATES_SAVE[:] = [_sv, {"id": f.dados["abates"][0]["id"], "especie": ESP, "pontuacao": {}}]
+f.classe_idade = lambda a: "Veterano"
+so = f.abates_so_no_save()
+confere(len(so) == 1 and so[0]["id"] == 777, "save: só entra o abate que o app não tem")
+_m2, _g2, _mm2 = f.numeros_placar()
+confere(_g2["abates"] == 3 and _g2["do_save"] == 1 and _g2["maior"]["pontos"] == 260.5 and _mm2["abates"] == 2,
+        "placar: o geral conta o abate de antes do app; a liga do mês não")
+_rp = {r["especie"]: r for r in f.recordes_pessoais()}["Veado-de-cauda-branca"]
+confere(_rp["pontos"] == 260.5 and _rp["pontos_save"] and _rp["platina"], "recordes: o maior pode ser um de antes do app")
+populacao.ABATES_SAVE[:] = []
+f.__dict__.pop("_abates_so_save", None)
 confere(f.placar_sair()["ok"] and not f.placar_ativo() and "/rpc/hs3_placar_sair" in enviados, "placar: sair apaga e desliga")
 
 print()

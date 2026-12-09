@@ -211,6 +211,30 @@ def valor_desafio(a, regra):
     return round(float(v), 2) if isinstance(v, (int, float)) and v > 0 else None
 
 
+TIROS_PELO_PONTO = {30: 1, 20: 2, 10: 3, 0: 4}      # NeededShots do jogo: 30 com 1 tiro, 20 com 2, 10 com 3, zero com 4+
+
+
+def abate_do_save(x, nome_especie=None):
+    """09/12 16h13 (usuário: "teria como puxar do save?"): um abate da carreira que só está no save (de antes do app)
+    no formato dos abates do app. O save guarda espécie, sexo, idade, peso e a pontuação do jogo; NÃO guarda data, arma
+    nem distância (esses abates ficam fora da liga do mês, do tiro mais longo e das estatísticas por arma).
+    Pontos de troféu = soma dos itens do animal (conferido em 121 abates que estão nos dois: bateu em todos)."""
+    p = x.get("pontuacao") or {}
+    animal = p.get("animal") or []
+    caca = {n: v for n, v, *_r in (p.get("caca") or [])}
+    tiros = TIROS_PELO_PONTO.get(int(round(caca["NeededShots"]))) if "NeededShots" in caca else None
+    area = str(x.get("area") or "")
+    res = "Colorado_BlockOut" if "Colorado" in area else "Texas_a" if "Texas" in area else None
+    nome = (nome_especie(x.get("especie")) if nome_especie else None) or x.get("especie")
+    return {"tipo": "abate", "do_save": True, "id": x.get("id"), "ts": None, "especie": x.get("especie"), "especie_nome": nome,
+            "sexo_nome": {0: "Macho", 1: "Fêmea"}.get(x.get("sexo")), "peso_kg": x.get("peso_kg"), "idade_dias": x.get("idade_dias"),
+            "faixa_idade": x.get("faixa_idade"), "reserva": res, "potencial": x.get("potencial"),
+            "pontos_trofeu": round(sum(v for _n, v in animal), 1) if animal else None,
+            "tiros": tiros, "vital": (caca["ShotPlacement"] >= 20) if "ShotPlacement" in caca else None,
+            "calibre_compativel": (caca["Caliber"] > 0) if "Caliber" in caca else None,
+            "pontuacao": {"caca": [{"item": n, "pts": v} for n, v in caca.items()]}}
+
+
 class Progresso:
     CAO_ACOES = {5: "buscas", 16: "acuados", 19: "rastreios", 21: "procuras", 22: "tocadas", 23: "levantadas"}
     CAO_ACOES_NOME = {"buscas": "buscas", "acuados": "bichos acuados", "rastreios": "rastreios", "procuras": "procuras",
@@ -218,6 +242,37 @@ class Progresso:
     CAO_ACOES_UM = {"buscas": "busca", "acuados": "bicho acuado", "rastreios": "rastreio", "procuras": "procura",
                     "tocadas": "caça tocada", "levantadas": "caça levantada", "abates": "abate com ele junto"}
     CAO_MARCOS = (1, 10, 50, 100)
+
+    # -------------------------------------------------------------- abates de antes do app (do save)
+    def abates_so_no_save(self):
+        """Os abates do save (carreira toda) que o histórico do app não tem, já no formato do app (abate_do_save)."""
+        import populacao
+        base = populacao.ABATES_SAVE
+        cache = self.__dict__.get("_abates_so_save")
+        n_app = len(self.dados.get("abates") or [])
+        if cache and cache[0] is base and cache[1] == (len(base), n_app):
+            return cache[2]
+        ids_app = {a.get("id") for a in self.dados.get("abates") or []}
+        try:
+            from especies import nome_especie
+        except Exception:
+            nome_especie = None
+        lst = []
+        for x in base:
+            if x.get("id") in ids_app or not x.get("especie"):
+                continue
+            a = abate_do_save(x, nome_especie)
+            try:
+                a["idade_classe"] = self.classe_idade(a)
+            except Exception:
+                pass
+            lst.append(a)
+        self.__dict__["_abates_so_save"] = (base, (len(base), n_app), lst)
+        return lst
+
+    def abates_carreira(self):
+        """Histórico do app + os abates de antes do app que estão no save (sem data, arma nem distância)."""
+        return list(self.dados.get("abates") or []) + self.abates_so_no_save()
 
     # -------------------------------------------------------------- ficha de cada cão (A4)
     def contar_caes(self):
@@ -314,7 +369,7 @@ class Progresso:
     def progresso_abate(self, ab):
         """Depois de guardar o abate: recordes novos (aviso só em texto) e o placar a enviar de novo."""
         anteriores = self.dados["abates"][:-1] if self.dados["abates"] and self.dados["abates"][-1] is ab else self.dados["abates"]
-        msgs = self.recordes_novos(ab, anteriores)
+        msgs = self.recordes_novos(ab, list(anteriores) + self.abates_so_no_save())
         if msgs:
             ab["recordes"] = msgs
             se = getattr(self, "sessao", None)
@@ -324,22 +379,25 @@ class Progresso:
         self._placar_mudou = True
 
     def recordes_pessoais(self):
-        abs_ = [a for a in self.dados.get("abates") or [] if _valido(a)]
+        abs_ = [a for a in self.abates_carreira() if _valido(a)]
         esp = {}
         for a in abs_:
             e = a.get("especie_nome") or a.get("grupo_nome")
             if not e:
                 continue
             r = esp.setdefault(e, {"especie": e, "abates": 0, "pontos": None, "pontos_ts": None, "peso": None,
-                                   "peso_ts": None, "platina_ts": None, "medalha": None})
+                                   "peso_ts": None, "platina_ts": None, "platina": False, "medalha": None,
+                                   "pontos_save": False, "peso_save": False})
             r["abates"] += 1
             p, kg, n = a.get("pontos_trofeu"), a.get("peso_kg"), self.nivel_medalha(a)
             if isinstance(p, (int, float)) and p > (r["pontos"] or 0):
-                r["pontos"], r["pontos_ts"], r["medalha"] = round(p, 1), a.get("ts"), MED_NOME.get(n)
+                r["pontos"], r["pontos_ts"], r["medalha"], r["pontos_save"] = round(p, 1), a.get("ts"), MED_NOME.get(n), bool(a.get("do_save"))
             if isinstance(kg, (int, float)) and kg > (r["peso"] or 0):
-                r["peso"], r["peso_ts"] = round(kg, 1), a.get("ts")
-            if n == 4 and not r["platina_ts"]:
-                r["platina_ts"] = a.get("ts")
+                r["peso"], r["peso_ts"], r["peso_save"] = round(kg, 1), a.get("ts"), bool(a.get("do_save"))
+            if n == 4:
+                r["platina"] = True
+                if a.get("ts") and (not r["platina_ts"] or a["ts"] < r["platina_ts"]):
+                    r["platina_ts"] = a["ts"]
         return sorted(esp.values(), key=lambda r: (-(r["pontos"] or 0), r["especie"]))
 
     # -------------------------------------------------------------- sessão: nota de ética e diário (B3, B5)
@@ -386,7 +444,7 @@ class Progresso:
     # -------------------------------------------------------------- casarão (B1): sugestão, só no app
     def casarao(self):
         import populacao
-        abs_ = [a for a in self.dados.get("abates") or [] if _valido(a) and a.get("id") is not None]
+        abs_ = [a for a in self.abates_carreira() if _valido(a) and a.get("id") is not None]
         no_estande = set(populacao.EMPALHADOS_SAVE)
         melhor_esp = {}
         for a in abs_:
@@ -463,7 +521,8 @@ class Progresso:
     def numeros_placar(self):
         abates = self.dados.get("abates") or []
         mes = _mes(time.time())
-        geral = self._numeros_placar(abates)
+        geral = self._numeros_placar(self.abates_carreira())     # 09/12 16h13: com os abates de antes do app (save)
+        geral["do_save"] = len(self.abates_so_no_save())
         seq = self.dados.get("etica_seq") or {}
         notas = [x.get("nota") for x in (self.dados.get("diario_cacadas") or [])[-20:] if isinstance(x.get("nota"), (int, float))]
         geral["etica_media"] = round(sum(notas) / len(notas)) if notas else None

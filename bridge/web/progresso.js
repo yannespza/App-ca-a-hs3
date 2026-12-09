@@ -23,11 +23,11 @@ async function renderRecordesAba() {
     <section class="cac-bloco largo"><h3>Recordes pessoais</h3>
       ${rec.length ? `<table class="tabela"><thead><tr><th>Espécie</th><th>Maior troféu</th><th>Maior peso</th><th>1ª platina</th><th>Abates</th></tr></thead><tbody>
         ${rec.map(r => `<tr><td><b>${esc(r.especie)}</b></td>
-          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${quando(r.pontos_ts)}</small>` : "–"}</td>
-          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${quando(r.peso_ts)}</small>` : "–"}</td>
-          <td>${r.platina_ts ? quando(r.platina_ts) : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
+          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${r.pontos_save ? "antes do app" : quando(r.pontos_ts)}</small>` : "–"}</td>
+          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${r.peso_save ? "antes do app" : quando(r.peso_ts)}</small>` : "–"}</td>
+          <td>${r.platina_ts ? quando(r.platina_ts) : r.platina ? "antes do app" : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
         : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`}
-      <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz).</p></section>
+      <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz). Entram também os abates de antes do app que estão no save do jogo ("antes do app": o save não guarda a data).</p></section>
     <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
       ${armas.length ? `<table class="tabela"><thead><tr><th>Arma</th><th>Abates</th><th>Distância média</th><th>Mais longo</th><th>Um tiro só</th><th>Órgão vital</th><th>Espécies</th></tr></thead><tbody>
         ${armas.map(a => `<tr${a.confianca ? ` class="arma-confianca"` : ""}><td><b>${esc(a.arma)}</b>${a.confianca ? ` <span class="selo-confianca" title="Pelo menos 5 abates e a que mais acerta órgão vital">arma de confiança</span>` : ""}</td>
@@ -91,6 +91,7 @@ async function renderPlacarAba() {
     <section class="cac-bloco largo"><h3>Ranking geral <small class="item-sub">· desde sempre, não zera</small></h3>${tabela(p.geral || [], false)}
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
       🌲 Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
+      O ranking geral conta também os abates de antes do app que estão no save de cada um (sem data, arma e distância: ficam fora da liga do mês e do tiro mais longo).
       ${fmt(p.jogadores || 0)} ${p.jogadores === 1 ? "caçador" : "caçadores"} no placar. Os números de cada um sobem sozinhos alguns minutos depois de um abate.</p></section>
     <section class="cac-bloco largo"><h3>Desafios</h3><div id="desafios-lista"><p class="item-sub">Carregando…</p></div>
       <h4>Lançar um desafio</h4><div id="desafio-form"></div></section>
@@ -186,11 +187,11 @@ async function renderCasarao() {
   if (!c.save_lido) { el.innerHTML = `<p class="vazio">Abra o jogo uma vez com o app aberto para ele ler o casarão do save.</p>`; return; }
   const item = x => `<div class="cas-item"><b>${esc(x.especie)}</b>${x.sexo ? ` <small>${esc(x.sexo)}</small>` : ""}
       ${x.pontos != null ? ` · ${progNum(x.pontos)} pts ${PROG_MED[x.medalha] || ""}` : ""}${x.classe ? ` · ${esc(x.classe)}` : ""}
-      <small> · ${quando(x.ts)}${x.reserva ? " · " + esc(nomeMapa(x.reserva)) : ""}</small>
+      <small> · ${x.ts ? quando(x.ts) : "antes do app"}${x.reserva ? " · " + esc(nomeMapa(x.reserva)) : ""}</small>
       ${(x.motivos || []).length ? `<div class="cas-motivos">${x.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}</div>`;
   el.innerHTML = `
     <h4>Merecem um lugar</h4>${(c.sugestoes || []).length ? c.sugestoes.map(item).join("") : `<p class="item-sub">Nenhum troféu de destaque fora dos estandes.</p>`}
-    ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} ${t.exposto.pontos != null ? `de ${progNum(t.exposto.pontos)} pts` : "sem pontuação registrada"}; o seu maior tem ${progNum(t.melhor.pontos)} pts (${quando(t.melhor.ts)}).</div>`).join("")}` : ""}
+    ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} ${t.exposto.pontos != null ? `de ${progNum(t.exposto.pontos)} pts` : "sem pontuação registrada"}; o seu maior tem ${progNum(t.melhor.pontos)} pts (${t.melhor.ts ? quando(t.melhor.ts) : "antes do app"}).</div>`).join("")}` : ""}
     <h4>No casarão agora</h4>${(c.expostos || []).length ? c.expostos.map(item).join("") : `<p class="item-sub">Nenhum troféu nos estandes (pelo último save lido).</p>`}
     <p class="item-sub">Só sugestão: o app não mexe no casarão. Só dá para expor o que foi para a taxidermia (botão Taxidermia na tela do abate); os vendidos não aparecem aqui.</p>`;
 }
