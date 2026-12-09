@@ -118,6 +118,12 @@ for trecho in ("SpeechRecognitionListConstraint", "pt-BR", "CompileConstraintsAs
 confere("PoeRestricao $r $lista" in s and "GetMethod('Add')" in s, "script põe a lista no reconhecedor pela interface (sem depender do Add direto)")
 confere(all(s.count(a) == s.count(f) for a, f in ("{}", "()", "[]")), "script com chaves, parênteses e colchetes fechados")
 confere("[$passo]" in s, "erro de montagem diz em que passo parou")
+# 09/12 20h13: cada tentativa diz por que não virou comando
+confere("não respondeu" in voz_cao.motivo_voz(None, "", 2.0), "sem resposta do Windows diz isso")
+confere("Privacidade" in voz_cao.motivo_voz({"tipo": "nada", "msg": "0x80045509"}, "", 2.0), "bloqueio de privacidade vira dica de onde ligar")
+confere("microfone" in voz_cao.motivo_voz({"tipo": "ouviu", "status": "MicrophoneUnavailable"}, "", 2.0), "sem microfone diz isso")
+confere("sem certeza" in voz_cao.motivo_voz({"tipo": "ouviu", "status": "Success", "confianca": "Low"}, "vem", 2.0), "certeza baixa mostra o que ouviu")
+confere("restricoes = (ContaRestricoes $rec)" in s and "ms = [int]" in s, "script conta as listas de palavras e mede o tempo da escuta")
 
 
 # ---- mixin fora do Windows: não abre nada

@@ -207,9 +207,13 @@ function vozCaoStatus() {
   const v = (ultimoEstado || {}).config?.voz_cao_status;
   if (!v || !v.ligado) return "";
   const u = v.ultimo;
-  const ult = u ? ` Último: ${u.texto ? `"${esc(u.texto)}"` : "nada reconhecido"}${u.acao ? " → enviado" : ""}.` : "";
+  const det = u && !u.acao ? [u.respondeu === false ? "o Windows não respondeu" : "", u.status && u.status !== "Success" ? "situação: " + u.status : "",
+    u.confianca ? "certeza: " + u.confianca : "", u.msg ? "erro: " + String(u.msg).slice(0, 140) : "", u.segurou_s != null ? `segurou N ${String(u.segurou_s).replace(".", ",")} s` : ""].filter(Boolean).join(" · ") : "";
+  const ult = u ? ` Último: ${u.texto ? `"${esc(u.texto)}"` : "nada reconhecido"}${u.acao ? " → enviado" : ""}.${det ? ` <small>(${esc(det)})</small>` : ""}` : "";
+  const inf = v.info || {};
+  const tec = inf.idioma ? ` <small>(${esc(inf.idioma)}${inf.restricoes != null && inf.restricoes >= 0 ? ` · ${inf.restricoes} lista${inf.restricoes === 1 ? "" : "s"} de palavras` : ""}${inf.jeito ? " · " + esc(inf.jeito) : ""})</small>` : "";
   if (v.erro) return `<p style="color:#b3261e">Voz do cão: ${esc(v.erro)}${ult}</p>`;
   const cao = v.cao || v.tipo ? `<p><b>${esc(v.cao || "Seu cão")}</b>${v.tipo ? ` · ${esc(v.tipo)}` : ""}</p>` : "<p>Sem cão em campo: valem as palavras de sempre.</p>";
   const pal = (v.palavras || []).map(p => `<li><b>${esc(p.acao)}:</b> ${p.frases.map(f => `"${esc(f)}"`).join(", ")}</li>`).join("");
-  return `<p>${v.pronto ? "Voz do cão pronta: segure N no jogo." : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${cao}${pal ? `<ul class="voz-palavras">${pal}</ul>` : ""}`;
+  return `<p>${v.pronto ? "Voz do cão pronta: segure N no jogo." + tec : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${cao}${pal ? `<ul class="voz-palavras">${pal}</ul>` : ""}`;
 }

@@ -105,6 +105,36 @@ def montar_frases(comandos_jogo=(), nomes_provaveis=None, tipo=None):
     return frases
 
 
+STATUS_VOZ = {"AudioQualityFailure": "o som chegou ruim: confira o microfone escolhido no Windows",
+              "MicrophoneUnavailable": "o Windows não achou o microfone (ou o app não tem permissão de usar)",
+              "UserCanceled": "a escuta foi cortada antes do fim", "TimeoutExceeded": "demorou demais para falar depois do bipe",
+              "PauseLimitExceeded": "pausa longa no meio da frase", "NetworkFailure": "o Windows quis usar a internet",
+              "TopicLanguageNotSupported": "o português não está instalado para a fala",
+              "GrammarLanguageMismatch": "idioma da lista diferente do da fala", "GrammarCompilationFailure": "a lista de palavras não compilou",
+              "Unknown": "erro desconhecido do Windows"}
+
+
+def motivo_voz(resp, texto, segurou_s):
+    """Por que a fala não virou comando (09/12 20h13: o usuário só via "não entendi")."""
+    if resp is None:
+        return " (o Windows não respondeu a tempo" + ("; segure o N um pouco mais depois de falar)" if segurou_s < 1.2 else ")")
+    if resp.get("tipo") == "nada":
+        m = str(resp.get("msg") or "")
+        if "0x80045509" in m or "privacy" in m.lower() or "privacidade" in m.lower():
+            return " (o Windows bloqueou: Configurações › Privacidade › Fala, ligue o reconhecimento de fala)"
+        if "0x80070005" in m or "acesso negado" in m.lower() or "access is denied" in m.lower():
+            return " (o Windows não deixou usar o microfone: Configurações › Privacidade › Microfone, ligue para apps da área de trabalho)"
+        return f" (erro do Windows: {m[:120]})" if m else " (o Windows não ouviu nada)"
+    st = resp.get("status") or ""
+    if st and st != "Success":
+        return f" ({STATUS_VOZ.get(st, st)})"
+    if not texto:
+        return " (o Windows não ouviu nenhuma palavra da lista: fale mais perto do microfone, logo depois do bipe)"
+    if resp.get("confianca") not in ("High", "Medium"):
+        return f" (ouvi \"{texto}\", mas sem certeza: fale mais claro)"
+    return f" (ouvi \"{texto}\", que não é comando)"
+
+
 def palavras_por_acao(frases):
     """Para mostrar nos Ajustes: {ação: [frases]}."""
     saida = {}
@@ -202,9 +232,21 @@ function Idiomas {
 # 09/12 20h (erro no PC do usuário: "[System.__ComObject] não contém um método denominado 'Add'"): a lista de
 # restrições do reconhecedor chega ao PowerShell 5.1 como objeto COM sem métodos; o Add é chamado pela interface
 # (IList/ICollection do tipo declarado da propriedade), com o jeito direto como primeira tentativa.
+$script:jeito = ''
+function ContaRestricoes($r) {
+  try { return [int]$r.Constraints.Count } catch { }
+  try {
+    $prop = [Windows.Media.SpeechRecognition.SpeechRecognizer].GetProperty('Constraints')
+    $col = $prop.GetValue($r.PSObject.BaseObject, $null)
+    $c = @($prop.PropertyType) + $prop.PropertyType.GetInterfaces() | ForEach-Object { $_.GetProperty('Count'); $_.GetProperty('Size') } |
+      Where-Object { $_ } | Select-Object -First 1
+    if ($c) { return [int]$c.GetValue($col, $null) }
+  } catch { }
+  return -1
+}
 function PoeRestricao($r, $lista) {
   $falhas = @()
-  try { $r.Constraints.Add($lista); return } catch { $falhas += "direto: $($_.Exception.Message)" }
+  try { $r.Constraints.Add($lista); $script:jeito = 'direto'; return } catch { $falhas += "direto: $($_.Exception.Message)" }
   $rb = $r.PSObject.BaseObject; $lb = $lista.PSObject.BaseObject
   try {
     $prop = [Windows.Media.SpeechRecognition.SpeechRecognizer].GetProperty('Constraints')
@@ -212,12 +254,12 @@ function PoeRestricao($r, $lista) {
     $add = @($prop.PropertyType) + $prop.PropertyType.GetInterfaces() | ForEach-Object { $_.GetMethod('Add'); $_.GetMethod('Append') } |
       Where-Object { $_ -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
     if (-not $add) { throw "a interface da lista ($($prop.PropertyType.Name)) não tem Add" }
-    $null = $add.Invoke($col, [object[]]@(, $lb)); return
+    $null = $add.Invoke($col, [object[]]@(, $lb)); $script:jeito = 'interface'; return
   } catch { $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }; $falhas += "interface: $m" }
   try {
     $ti = [Windows.Media.SpeechRecognition.ISpeechRecognitionConstraint, Windows.Foundation, ContentType = WindowsRuntime]
     $tc = [System.Collections.Generic.ICollection`1].MakeGenericType($ti)
-    $null = $tc.GetMethod('Add').Invoke($rb.Constraints, [object[]]@(, $lb)); return
+    $null = $tc.GetMethod('Add').Invoke($rb.Constraints, [object[]]@(, $lb)); $script:jeito = 'ICollection'; return
   } catch { $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }; $falhas += "ICollection: $m" }
   throw ($falhas -join ' | ')
 }
@@ -250,13 +292,13 @@ function Montar {
   }
 }
 $rec = $null
-try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag } }
+try { $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec) } }
 catch { Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
 while ($true) {
   $linha = [Console]::In.ReadLine()
   if ($linha -eq $null -or $linha -eq 'sair') { break }
   if ($linha -eq 'frases') {
-    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag } }
+    try { if ($rec) { $rec.Dispose() }; $rec = Montar; Sai @{ tipo = 'pronto'; idioma = $rec.CurrentLanguage.LanguageTag; jeito = $script:jeito; restricoes = (ContaRestricoes $rec) } }
     catch { $rec = $null; Sai @{ tipo = 'erro'; etapa = 'montar'; msg = "$_"; idiomas = (Idiomas) } }
     continue
   }
@@ -266,13 +308,14 @@ while ($true) {
     $parar = Join-Path $pasta 'voz_cao_parar.flag'
     Remove-Item $parar -ErrorAction SilentlyContinue
     try {
+      $t0 = Get-Date
       $op = $rec.RecognizeAsync()
       $t = Tarefa $op ([Windows.Media.SpeechRecognition.SpeechRecognitionResult])
       while (-not $t.Wait(50)) {
         if (Test-Path $parar) { try { $op.Cancel() } catch { }; Remove-Item $parar -ErrorAction SilentlyContinue }
       }
       $res = $t.Result
-      Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString() }
+      Sai @{ tipo = 'ouviu'; id = $id; texto = $res.Text; confianca = $res.Confidence.ToString(); status = $res.Status.ToString(); ms = [int]((Get-Date) - $t0).TotalMilliseconds }
     } catch {
       $m = "$_"; if ($_.Exception.InnerException) { $m = $_.Exception.InnerException.Message }
       Sai @{ tipo = 'nada'; id = $id; msg = $m }
@@ -291,6 +334,7 @@ class Reconhecedor:
         self.proc = None
         self.pronto = False
         self.erro = None
+        self.info = {}
         self.respostas = {}
         self.cad = threading.Lock()
         self._frases = None
@@ -328,7 +372,8 @@ class Reconhecedor:
                 continue
             if r.get("tipo") == "pronto":
                 self.pronto, self.erro = True, None
-                self.log("voz do cão: reconhecedor pronto", r.get("idioma"))
+                self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes")}
+                self.log("voz do cão: reconhecedor pronto", r.get("idioma"), "jeito:", r.get("jeito"), "listas:", r.get("restricoes"))
             elif r.get("tipo") == "erro" and not r.get("id"):
                 self.pronto = False
                 self.erro = f"{r.get('etapa')}: {r.get('msg')}" + (f" (idiomas: {r.get('idiomas')})" if r.get("idiomas") else "")
@@ -504,6 +549,7 @@ class VozCao:
         tipos = self.voz_tipo_cao()
         palavras = palavras_por_acao(self.voz_frases())
         return {"ligado": True, "pronto": bool(r and r.pronto), "erro": (r.erro if r else None) or getattr(self, "_voz_erro", None),
+                "info": (r.info if r else None) or {},
                 "ultimo": getattr(self, "voz_cao_ultimo", None), "cao": cao.get("nome"),
                 "tipo": " + ".join(TIPOS[t]["nome"] for t in tipos) or None,
                 "palavras": [{"acao": NOMES.get(a, a), "frases": fr} for a, fr in palavras.items()]}
@@ -601,11 +647,15 @@ class VozCao:
         if not acao and assobio.achou:
             acao, texto = "Callback", "(assobio)"
         self.voz_cao_ultimo = {"ts": time.time(), "texto": texto or None, "acao": acao,
-                               "confianca": (resp or {}).get("confianca"), "assobio": assobio.achou}
+                               "confianca": (resp or {}).get("confianca"), "assobio": assobio.achou,
+                               "status": (resp or {}).get("status"), "msg": (resp or {}).get("msg"), "respondeu": resp is not None,
+                               "segurou_s": round(time.time() - inicio, 1)}
         if not acao:
             bipe(330, 120)
-            motivo = "não entendi" if pediu or assobio.achou else ("o reconhecedor do Windows não está pronto" + (f" ({rec.erro})" if rec and rec.erro else ""))
+            motivo = ("não entendi" + motivo_voz(resp, texto, time.time() - inicio)) if pediu or assobio.achou else \
+                ("o reconhecedor do Windows não está pronto" + (f" ({rec.erro})" if rec and rec.erro else ""))
             self._voz_aviso(f"Voz: {motivo}.")
+            print("voz do cão: falhou", json.dumps(self.voz_cao_ultimo, ensure_ascii=False))
             return
         r = self.comando_cao({"acao": acao})
         bipe(784)
