@@ -2608,6 +2608,21 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     except OSError:
                         pass
             imp = c.get("impressao")
+            # 09/12 (usuário: fotos e informações dos cães novos também para o amigo): depois de uma atualização do
+            # jogo, lê os dados de novo sozinho, uma vez, 3 min depois de entrar numa reserva e com o autoteste em dia
+            if not self.em_reserva():
+                self._reserva_desde = None
+            elif not getattr(self, "_reserva_desde", None):
+                self._reserva_desde = agora
+            if (c.get("precisa_reler") and imp and c.get("releitura_pedida") != imp and c.get("autoteste_impressao") == imp
+                    and self.em_reserva()
+                    and agora - (getattr(self, "_reserva_desde", None) or agora) > 180
+                    and not compat.autoteste_pendente(c) and "imagens" not in compat.ruins(c)):
+                if self.enviar_comando(["exportar_dados"]):
+                    c["releitura_pedida"] = imp
+                    self.salvar_pendente = True
+                    print("dados do jogo: leitura de novo pedida (jogo atualizado)")
+            imp = c.get("impressao")
             if imp and self.em_reserva() and c.get("autoteste_impressao") != imp and agora - getattr(self, "_at_pedido", 0) > 120:
                 if self.enviar_comando(["autoteste"]):
                     self._at_pedido = agora
@@ -3525,11 +3540,18 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         vistos_c = set()
         pasta_img = self.caminho("img")
 
+        loja_do_cao = {str(i.get("item") or "").split(":")[-1]: i.get("id") for i in dados.get("itens", [])
+                       if str(i.get("item") or "").startswith("HS3CompanionDefinitionDataAsset:")}
+
         def foto_cao(c):
             """A foto do cão: a da definição; senão a do item da loja (os labradores só têm essa)."""
             if c.get("imagem") and os.path.isfile(os.path.join(pasta_img, c["imagem"])):
                 return c["imagem"]
             cid = c.get("id") or ""
+            # 09/12: o item da loja ligado à definição (o Braco malhado é DA_GermanPointerStoreItem, sem a cor no nome)
+            loja_id = loja_do_cao.get(cid)
+            if loja_id and os.path.isfile(os.path.join(pasta_img, f"item_{loja_id}.png")):
+                return f"item_{loja_id}.png"
             for nome_arq in (f"item_{cid.replace('_Definition', '_StoreItem').replace('Definition', 'StoreItem')}.png",
                              f"item_{cid.replace('_Definition', 'StoreItem').replace('Definition', 'StoreItem')}.png"):
                 if os.path.isfile(os.path.join(pasta_img, nome_arq)):

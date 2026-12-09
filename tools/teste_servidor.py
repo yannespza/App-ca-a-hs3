@@ -79,6 +79,27 @@ try:
     confere(k.caes_em_campo()[0]["nome"] == "Bob", "cães: estado antigo (só 'cao') ainda funciona")
     k.estado = _est_antes
     k.avisar = lambda *a, **kw: None
+    # --- jogo atualizado: lê os dados de novo sozinho, uma vez (09/12)
+    _env, _cmd = k.enviar_comando, []
+    _emr = k.em_reserva
+    k.enviar_comando = lambda l: _cmd.extend(l) or True
+    k.em_reserva = lambda: True
+    _cp_antes = k.dados.get("compat")
+    k.dados["compat"] = {"impressao": "x1", "autoteste_impressao": "x1", "precisa_reler": True, "mudou_em": time.time() + 999}
+    k._compat_visto = time.time()
+    k._reserva_desde = time.time() - 60
+    k.vigiar_compat()
+    confere("exportar_dados" not in _cmd, "jogo atualizado: não relê logo ao entrar na reserva")
+    k._reserva_desde = time.time() - 200
+    k.vigiar_compat()
+    confere(_cmd.count("exportar_dados") == 1, "jogo atualizado: relê os dados sozinho 3 min depois de entrar")
+    k.vigiar_compat()
+    confere(_cmd.count("exportar_dados") == 1, "jogo atualizado: relê uma vez só")
+    k.enviar_comando, k.em_reserva = _env, _emr
+    if _cp_antes is None:
+        k.dados.pop("compat", None)
+    else:
+        k.dados["compat"] = _cp_antes
     import mapa as _mapa
     confere(_mapa.descrever_poi("DA_CO_DogHandler_MapIconData") == ("npc", "Adestrador de cães"),
             "mapa: o adestrador de cães (09/12) é agente, com nome em português e viagem rápida")
@@ -257,12 +278,22 @@ try:
                   {"id": "DA_CoonhoundDefinition", "nome": "Bluetick coonhound", "raca": "Companion.Type.Bayer.CoonHound"}]
     with open(os.path.join(mod, "jogo_dados.json"), "w", encoding="utf-8") as f:
         json.dump(jd, f)
+    jd["caes"].append({"id": "DA_GermanPointer_PatchedAndTicked_Definition", "nome": "Braco malhado",
+                       "raca": "Companion.Type.Pointer.GermanPointer.PatchedAndTicked"})
+    jd["itens"].append({"id": "DA_GermanPointerStoreItem", "tipo": "Companion.Type.Pointer", "nome": "Braco malhado",
+                        "item": "HS3CompanionDefinitionDataAsset:DA_GermanPointer_PatchedAndTicked_Definition"})
+    os.makedirs(os.path.join(mod, "img"), exist_ok=True)
+    open(os.path.join(mod, "img", "item_DA_GermanPointerStoreItem.png"), "wb").close()
+    with open(os.path.join(mod, "jogo_dados.json"), "w", encoding="utf-8") as f:
+        json.dump(jd, f)
     k.cache = companion.extras.Cache()
     _cs = {c["nome"]: c for c in k.cacadas_extra()["caes"]}
-    confere(len(_cs) == 2, "aba Cães: cores da mesma raça viram um cartão só")
+    confere(len(_cs) == 3, "aba Cães: cores da mesma raça viram um cartão só")
     confere("Toca a caça" in (_cs.get("Beagle") or {}).get("funcao", "") and _cs["Beagle"]["especial"] == "Tocar a caça"
             and "toca" in _cs["Beagle"]["voz"], "aba Cães: Beagle com função, comando especial e palavras de voz")
     confere(_cs.get("Bluetick coonhound", {}).get("especial") == "Acuar", "aba Cães: Coonhound acua")
+    confere(_cs.get("Braco malhado", {}).get("imagem") == "item_DA_GermanPointerStoreItem.png",
+            "aba Cães: foto pelo item da loja ligado ao cão (Braco malhado)")
 
     # --- sessão de caça aberta sobrevive ao app reiniciar (04/12)
     lido = k.estado_lido_em
