@@ -190,7 +190,7 @@ async function renderCasarao() {
       ${(x.motivos || []).length ? `<div class="cas-motivos">${x.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}</div>`;
   el.innerHTML = `
     <h4>Merecem um lugar</h4>${(c.sugestoes || []).length ? c.sugestoes.map(item).join("") : `<p class="item-sub">Nenhum troféu de destaque fora dos estandes.</p>`}
-    ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} de ${progNum(t.exposto.pontos)} pts; o seu maior tem ${progNum(t.melhor.pontos)} pts (${quando(t.melhor.ts)}).</div>`).join("")}` : ""}
+    ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} ${t.exposto.pontos != null ? `de ${progNum(t.exposto.pontos)} pts` : "sem pontuação registrada"}; o seu maior tem ${progNum(t.melhor.pontos)} pts (${quando(t.melhor.ts)}).</div>`).join("")}` : ""}
     <h4>No casarão agora</h4>${(c.expostos || []).length ? c.expostos.map(item).join("") : `<p class="item-sub">Nenhum troféu nos estandes (pelo último save lido).</p>`}
     <p class="item-sub">Só sugestão: o app não mexe no casarão. Só dá para expor o que foi para a taxidermia (botão Taxidermia na tela do abate); os vendidos não aparecem aqui.</p>`;
 }
