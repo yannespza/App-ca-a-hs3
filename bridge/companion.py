@@ -2611,12 +2611,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             # 09/12 (usuário: fotos e informações dos cães novos também para o amigo): depois de uma atualização do
             # jogo, lê os dados de novo sozinho, uma vez, 3 min depois de entrar numa reserva e com o autoteste em dia
             if not self.em_reserva():
-                self._reserva_desde = None
-            elif not getattr(self, "_reserva_desde", None):
-                self._reserva_desde = agora
+                self._reler_desde = None
+            elif not getattr(self, "_reler_desde", None):
+                self._reler_desde = agora
             if (c.get("precisa_reler") and imp and c.get("releitura_pedida") != imp and c.get("autoteste_impressao") == imp
                     and self.em_reserva()
-                    and agora - (getattr(self, "_reserva_desde", None) or agora) > 180
+                    and agora - (getattr(self, "_reler_desde", None) or agora) > 180
                     and not compat.autoteste_pendente(c) and "imagens" not in compat.ruins(c)):
                 if self.enviar_comando(["exportar_dados"]):
                     c["releitura_pedida"] = imp

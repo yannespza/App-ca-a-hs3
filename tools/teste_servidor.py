@@ -87,14 +87,19 @@ try:
     _cp_antes = k.dados.get("compat")
     k.dados["compat"] = {"impressao": "x1", "autoteste_impressao": "x1", "precisa_reler": True, "mudou_em": time.time() + 999}
     k._compat_visto = time.time()
-    k._reserva_desde = time.time() - 60
+    k._reler_desde = time.time() - 60
     k.vigiar_compat()
     confere("exportar_dados" not in _cmd, "jogo atualizado: não relê logo ao entrar na reserva")
-    k._reserva_desde = time.time() - 200
+    k._reler_desde = time.time() - 200
     k.vigiar_compat()
     confere(_cmd.count("exportar_dados") == 1, "jogo atualizado: relê os dados sozinho 3 min depois de entrar")
     k.vigiar_compat()
     confere(_cmd.count("exportar_dados") == 1, "jogo atualizado: relê uma vez só")
+    k._reserva_desde = (k.nivel(), time.time())       # o marcador de "descobrir zonas" (tupla) não atrapalha
+    k.dados["compat"]["releitura_pedida"] = None
+    k._reler_desde = time.time() - 200
+    k.vigiar_compat()
+    confere(_cmd.count("exportar_dados") == 2, "jogo atualizado: convive com a opção de descobrir zonas no mapa do jogo")
     k.enviar_comando, k.em_reserva = _env, _emr
     if _cp_antes is None:
         k.dados.pop("compat", None)
