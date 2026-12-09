@@ -216,6 +216,21 @@ f.cfg["placar_aceite"] = {"ts": 1, "termo": progresso.TERMO_PLACAR}
 progresso.relatos._post = lambda caminho, corpo, **k: enviados.append(caminho) or "ok"
 confere(f.placar_sair()["ok"] and not f.placar_ativo() and "/rpc/hs3_placar_sair" in enviados, "placar: sair apaga e desliga")
 
+# ---- 09/12: tabelas com silhueta (a tag da espécie vai junto do recorde e do maior troféu do placar)
+confere(rp.get("tag") == ESP and rp.get("grupo") == "cervo", "recorde leva a tag e o grupo da espécie (silhueta)")
+import especies  # noqa: E402
+especies.TITULOS_JOGO.setdefault("Animals.Types.Elk", "Uapiti das Montanhas Rochosas")
+confere(progresso.tag_por_nome("Uapiti das Montanhas Rochosas") == "Animals.Types.Elk", "nome da espécie volta para a tag")
+confere(progresso.tag_por_nome("Bicho que não existe") is None, "nome desconhecido fica sem tag")
+_lin = [{"geral": {"maior": {"especie": "Uapiti das Montanhas Rochosas", "pontos": 400},
+                   "por_reserva": {"Colorado": {"maior": {"especie": "Uapiti das Montanhas Rochosas", "pontos": 400}}}},
+         "mensal": {"maior": {"especie": "x", "pontos": 1, "tag": "Animals.Types.Bear.Black"}}}]
+progresso._por_tag_maior(_lin)
+confere(_lin[0]["geral"]["maior"]["tag"] == "Animals.Types.Elk" and _lin[0]["geral"]["por_reserva"]["Colorado"]["maior"]["tag"] == "Animals.Types.Elk",
+        "placar de versão antiga ganha a tag pelo nome (geral e por reserva)")
+confere(_lin[0]["mensal"]["maior"]["tag"] == "Animals.Types.Bear.Black", "tag que já veio não é trocada")
+confere("tag" in (f._numeros_placar([abate()])["maior"] or {}), "maior troféu enviado ao placar leva a tag")
+
 print()
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

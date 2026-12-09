@@ -18,10 +18,23 @@ const SIL_ESP = {"Animals.Types.Sheep.Bighorn.Colorado": "sheep_bighorn_colorado
 const SIL_GRUPO_IMG = {"cervo": "deer_whitetail_colorado.png", "alce": "elk.png", "antilocapra": "pronghorn_american.png", "carneiro": "sheep_bighorn_colorado.png", "bisao": "bison_american_plains.png", "porco": "pig_feral.png", "pato": "bird_duck_black.png", "ganso": "bird_goose_canada.png", "peru": "bird_turkey_riogrande.png", "faisao": "bird_pheasant.png", "codorna": "bird_quail.png", "pomba": "bird_dove_mourning.png", "coiote": "canine_coyote_plains.png", "lobo": "wolf_gray.png", "raposa": "fox_red.png", "puma": "feline_cougar.png", "felino": "feline_bobcat_texas.png", "urso": "bear_black.png", "coelho": "rabbit_cottontail_colorado.png", "antilope": "antelope_nilgai.png", "roedor": "prairiedog_blacktail.png"};
 
 // espécie (tag) tem a silhueta própria; sem espécie, a do grupo; sem nenhuma, o desenho genérico
+function silArquivo(especie) {
+  if (!especie) return null;
+  if (SIL_ESP[especie]) return SIL_ESP[especie];
+  // tag mais longa ou mais curta que a da lista (ex.: "...Deer.WhiteTail.Colorado.A" ou "...Bison.American")
+  const k = Object.keys(SIL_ESP).filter(t => especie.startsWith(t + ".") || t.startsWith(especie + ".")).sort((a, b) => a.length - b.length)[0];
+  return k ? SIL_ESP[k] : null;
+}
 function silhueta(grupo, especie) {
-  const arq = SIL_ESP[especie] || SIL_GRUPO_IMG[grupo];
+  const arq = silArquivo(especie) || SIL_GRUPO_IMG[grupo];
   if (arq) return `<i class="sil-img" style="--sil:url('/img/sil/${arq}')"></i>`;
   const d = SILHUETAS[SIL_GRUPO[grupo] || grupo] || SILHUETAS.outro;
   return `<svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 }
+// 09/12 (usuário): silhueta ao lado do nome da espécie nas tabelas e fichas ("cel" = caixinha de tamanho fixo)
+const silCel = (tag, grupo, cls = "") => tag || grupo ? `<span class="sil-cel ${cls}">${silhueta(grupo || "outro", tag)}</span>` : `<span class="sil-cel vazia ${cls}"></span>`;
+// medalha como ponto colorido + nome (livro de registro) ou selo (fichas)
+const MED_NOMES = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", platina: "Platina", diamante: "Platina" };
+const medPonto = m => m ? `<span class="med-ponto ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
+const medSelo = m => m ? `<span class="med-selo ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 document.querySelectorAll("[data-sil]").forEach(el => el.innerHTML = silhueta(el.dataset.sil));

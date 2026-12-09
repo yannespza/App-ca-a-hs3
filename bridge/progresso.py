@@ -252,6 +252,34 @@ def abate_do_save(x, nome_especie=None):
             "pontuacao": {"caca": [{"item": n, "pts": v} for n, v in caca.items()]}}
 
 
+
+def tag_por_nome(nome):
+    """Tag do jogo a partir do nome em português (o placar de versões antigas só manda o nome; a silhueta precisa da tag)."""
+    if not nome:
+        return None
+    try:
+        import especies
+    except Exception:
+        return None
+    for t, n in especies.TITULOS_JOGO.items():
+        if n == nome:
+            return t
+    for k, n in especies.NOMES_PT.items():
+        if n == nome:
+            return "Animals.Types." + k
+    return None
+
+
+def _por_tag_maior(linhas):
+    """Completa a tag do maior troféu de cada linha do placar (geral, mês e cada reserva) quando ela não veio."""
+    for x in linhas:
+        for c in ("geral", "mensal"):
+            nums = x.get(c) or {}
+            for n in [nums, *((nums.get("por_reserva") or {}).values())]:
+                m = n.get("maior") if isinstance(n, dict) else None
+                if isinstance(m, dict) and not m.get("tag"):
+                    m["tag"] = tag_por_nome(m.get("especie"))
+
 class Progresso:
     CAO_ACOES = {5: "buscas", 16: "acuados", 19: "rastreios", 21: "procuras", 22: "tocadas", 23: "levantadas"}
     CAO_ACOES_NOME = {"buscas": "buscas", "acuados": "bichos acuados", "rastreios": "rastreios", "procuras": "procuras",
@@ -426,7 +454,8 @@ class Progresso:
             if not e:
                 continue
             res = reserva_de(a)                   # 09/12 17h09: um recorde por espécie em cada reserva
-            r = esp.setdefault((e, res), {"especie": e, "reserva": res, "abates": 0, "pontos": None, "pontos_ts": None, "peso": None,
+            r = esp.setdefault((e, res), {"especie": e, "tag": a.get("especie") or a.get("especie_jogo"), "grupo": a.get("grupo"),
+                                   "reserva": res, "abates": 0, "pontos": None, "pontos_ts": None, "peso": None,
                                    "peso_ts": None, "platina_ts": None, "platina": False, "medalha": None,
                                    "pontos_save": False, "peso_save": False})
             r["abates"] += 1
@@ -495,7 +524,8 @@ class Progresso:
         urg = {str((m.get("cond") or {}).get("alvo_id")) for m in self.dados.get("missoes") or [] if m.get("urgente")}
 
         def item(a, motivos=None):
-            return {"id": a.get("id"), "especie": a.get("especie_nome") or a.get("grupo_nome"), "sexo": a.get("sexo_nome"),
+            return {"id": a.get("id"), "especie": a.get("especie_nome") or a.get("grupo_nome"), "tag": a.get("especie") or a.get("especie_jogo"),
+                    "grupo": a.get("grupo"), "sexo": a.get("sexo_nome"),
                     "pontos": round(a["pontos_trofeu"], 1) if isinstance(a.get("pontos_trofeu"), (int, float)) else None,
                     "medalha": MED_NOME.get(self.nivel_medalha(a)), "classe": a.get("idade_classe"), "ts": a.get("ts"),
                     "reserva": a.get("reserva"), "acao": a.get("acao_nome"), "motivos": motivos or []}
@@ -555,7 +585,8 @@ class Progresso:
                 + sum(1 for a in raiz if int(a.get("tiros") or 1) == 1 and a.get("vital")), "platinas": meds.count(4), "ouros": meds.count(3),
                 "veteranos": sum(1 for a in abs_ if a.get("idade_classe") == "Veterano"), "limpos": limpos,
                 "especies": len({a.get("especie_nome") or a.get("grupo_nome") for a in abs_}),
-                "maior": {"especie": maior.get("especie_nome") or maior.get("grupo_nome"), "pontos": round(maior["pontos_trofeu"], 1)}
+                "maior": {"especie": maior.get("especie_nome") or maior.get("grupo_nome"), "tag": maior.get("especie") or maior.get("especie_jogo"),
+                          "pontos": round(maior["pontos_trofeu"], 1)}
                 if maior and maior.get("pontos_trofeu") else None,
                 "tiro_max": round(max(dist)) if dist else None}
 
@@ -647,6 +678,7 @@ class Progresso:
                 if nums:
                     t.append({"apelido": x["apelido"], "eu": x.get("eu"), **{k: v for k, v in nums.items() if k != "por_reserva"}})
             return sorted(t, key=lambda x: (-(x.get("pontos") or 0), -(x.get("platinas") or 0), -(x.get("abates") or 0)))
+        _por_tag_maior(linhas)
         reservas = sorted({r for x in linhas for c in ("geral", "mensal") for r in ((x.get(c) or {}).get("por_reserva") or {})})
         r = {"ok": True, "ativo": True, "apelido": self.cfg.get("placar_apelido"), "mes": mes,
              "liga": tabela("mensal"), "geral": tabela("geral"), "jogadores": len(linhas), "reservas": reservas,

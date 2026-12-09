@@ -665,3 +665,70 @@ body:not(.v-mapa) .aviso-teleporte { top: calc(var(--barra-h) + 12px); }
 .esp-faixa { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1200; display: flex; gap: 10px; align-items: center;
   background: var(--papel-2); border: 2px solid #9a2a1a; border-radius: 8px; padding: 8px 12px; max-width: min(560px, 94vw); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
 .esp-faixa small { display: block; opacity: .8; }
+
+/* ---- 09/12 (usuário): tabelas diagramadas com a silhueta da espécie ----
+   A · livro de registro = toda .tabela (linhas finas, números alinhados à direita)
+   B · fichas = recordes e casarão (.fichas > .ficha-l)
+   C · relatório = placar (.relatorio: cabeçalho escuro, faixas, posição na frente) */
+:root { --med-bronze: #9a5a34; --med-prata: #6f767e; --med-ouro: #a87a12; --med-platina: #4f7891; }
+body.noite { --med-bronze: #d79a6e; --med-prata: #b9c0c7; --med-ouro: #f0c45a; --med-platina: #8fc0dc; }
+.sil-cel { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 28px; flex: 0 0 40px; color: var(--liquen); vertical-align: middle; box-sizing: border-box; }
+.sil-cel .sil-img, .sil-cel svg { width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important; fill: currentColor; background-color: currentColor; }
+.sil-cel svg { background: none; }
+.med-ponto { white-space: nowrap; }
+.med-ponto::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--liquen); }
+.med-ponto.bronze::before { background: var(--med-bronze); } .med-ponto.prata::before { background: var(--med-prata); }
+.med-ponto.ouro::before { background: var(--med-ouro); } .med-ponto.platina::before { background: var(--med-platina); }
+.med-selo { display: inline-block; font: 700 11px var(--cond); letter-spacing: .05em; text-transform: uppercase; padding: 0 7px; border-radius: 10px; border: 1.5px solid currentColor; white-space: nowrap; }
+.med-selo.bronze { color: var(--med-bronze); } .med-selo.prata { color: var(--med-prata); } .med-selo.ouro { color: var(--med-ouro); } .med-selo.platina { color: var(--med-platina); }
+
+/* A · livro de registro */
+.tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabela th { font: 500 12px var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--liquen); text-align: left; padding: 6px 8px; border-bottom: 2px solid var(--tinta); white-space: nowrap; }
+.tabela td { padding: 7px 8px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+.tabela tbody tr:last-child td { border-bottom: 0; }
+.tabela tbody tr:hover td { background: rgba(58, 35, 22, .045); }
+body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
+.tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tabela td.num { font: 500 15px var(--cond); }
+.tabela td.num small { font: 400 11.5px var(--corpo); }
+.tabela .esp { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+.tabela .esp > span:last-child { min-width: 0; }
+.tabela .esp b { display: block; }
+.tabela .esp small { display: block; font-size: 12px; color: var(--liquen); }
+
+/* B · fichas */
+.fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; }
+.ficha-l { display: flex; align-items: center; gap: 12px; background: var(--papel-2); border: 2px solid var(--tinta); border-radius: 8px; padding: 8px 12px; min-width: 0; }
+.ficha-l > .sil-cel { width: 60px; height: 46px; flex-basis: 60px; padding: 5px 7px; background: var(--papel-3); border-radius: 6px; color: var(--tinta); }
+.ficha-l .fl-txt { flex: 1; min-width: 0; }
+.ficha-l .fl-txt b { display: block; font: 700 16px/1.15 var(--cond); text-transform: uppercase; letter-spacing: .02em; }
+.ficha-l .fl-txt small { display: block; font-size: 12px; color: var(--liquen); }
+.ficha-l .fl-num { text-align: right; flex: none; }
+.ficha-l .fl-num strong { display: block; font: 700 22px/1.05 var(--cond); color: var(--ferrugem); font-variant-numeric: tabular-nums; }
+.ficha-l .fl-num strong small { font: 500 12px var(--cond); }
+.ficha-l .fl-num .med-selo { margin-top: 3px; }
+.ficha-l .fl-extra { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--liquen); border-top: 1px dashed var(--linha); padding-top: 5px; margin-top: 2px; }
+.ficha-l .fl-extra b { color: var(--tinta); font-weight: 700; }
+.ficha-l.com-extra { flex-wrap: wrap; }
+.ficha-l.platina > .sil-cel { color: var(--med-platina); } .ficha-l.ouro > .sil-cel { color: var(--med-ouro); }
+.ficha-l.prata > .sil-cel { color: var(--med-prata); } .ficha-l.bronze > .sil-cel { color: var(--med-bronze); }
+
+/* C · relatório (placar) */
+.relatorio { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; border: 2px solid var(--tinta); border-radius: 6px; overflow: hidden; }
+.relatorio thead th { background: var(--tinta); color: var(--papel); font: 500 12.5px var(--cond); text-transform: uppercase; letter-spacing: .06em; padding: 7px 8px; text-align: left; white-space: nowrap; }
+.relatorio td { padding: 6px 8px; border-top: 1px solid var(--linha); vertical-align: middle; }
+.relatorio tbody tr:nth-child(even) td { background: var(--papel-2); }
+.relatorio .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.relatorio td.num strong { font: 700 17px var(--cond); }
+.relatorio td.pos { width: 34px; text-align: center; font: 700 18px var(--cond); color: var(--liquen); }
+.relatorio tr.p1 td.pos { color: var(--med-ouro); } .relatorio tr.p2 td.pos { color: var(--med-prata); } .relatorio tr.p3 td.pos { color: var(--med-bronze); }
+.relatorio tr.placar-eu td { background: rgba(203, 79, 11, .13) !important; }
+.relatorio tr.placar-eu td.pos { box-shadow: inset 4px 0 0 var(--ferrugem); }
+.relatorio .rel-maior { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.relatorio .rel-maior .sil-cel { width: 30px; height: 20px; flex-basis: 30px; }
+.relatorio .rel-maior small { color: var(--liquen); }
+.fichas .fl-extra.cas-motivos span { margin: 0; }
+.desafio-topo .sil-cel { width: 34px; height: 24px; flex-basis: 34px; }
+.tabela.rt-tab th:nth-child(1) { min-width: 0; }
+@media (max-width: 600px) { .fichas { grid-template-columns: 1fr; } .ficha-l .fl-num strong { font-size: 19px; } .tabela .esp { min-width: 120px; } }

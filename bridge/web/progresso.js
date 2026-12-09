@@ -20,11 +20,14 @@ function renderRecordesTabela() {
   const todos = progDados.recordes || [];
   const reservas = [...new Set(todos.map(r => r.reserva).filter(Boolean))].sort();
   const rec = todos.filter(r => !recRes || r.reserva === recRes);
-  el.innerHTML = seletorReserva(reservas, recRes, "recFiltro") + (rec.length ? `<table class="tabela"><thead><tr><th>Espécie</th><th>Maior troféu</th><th>Maior peso</th><th>1ª platina</th><th>Abates</th></tr></thead><tbody>
-        ${rec.map(r => `<tr><td><b>${esc(r.especie)}</b>${!recRes && r.reserva ? `<br><small>${esc(nomeMapa(r.reserva))}</small>` : ""}</td>
-          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${r.pontos_save ? "antes do app" : quando(r.pontos_ts)}</small>` : "–"}</td>
-          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${r.peso_save ? "antes do app" : quando(r.peso_ts)}</small>` : "–"}</td>
-          <td>${r.platina_ts ? quando(r.platina_ts) : r.platina ? "antes do app" : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
+  const quandoRec = (ts, save) => save ? "antes do app" : ts ? quando(ts) : "";
+  el.innerHTML = seletorReserva(reservas, recRes, "recFiltro") + (rec.length ? `<div class="fichas">${rec.map(r => `<div class="ficha-l com-extra ${esc(r.medalha || "")}">
+        ${silCel(r.tag, r.grupo)}
+        <div class="fl-txt"><b>${esc(r.especie)}</b><small>${[!recRes && r.reserva ? nomeMapa(r.reserva) : "", `${fmt(r.abates)} abate${r.abates === 1 ? "" : "s"}`].filter(Boolean).map(esc).join(" · ")}</small></div>
+        <div class="fl-num">${r.pontos != null ? `<strong>${progNum(r.pontos)} <small>pts</small></strong>${medSelo(r.medalha)}` : `<strong>–</strong>`}</div>
+        <div class="fl-extra">${r.pontos != null ? `<span>Troféu: <b>${esc(quandoRec(r.pontos_ts, r.pontos_save))}</b></span>` : ""}
+          ${r.peso != null ? `<span>Maior peso: <b>${progNum(r.peso)} kg</b> ${esc(quandoRec(r.peso_ts, r.peso_save))}</span>` : ""}
+          ${r.platina_ts || r.platina ? `<span>1ª platina: <b>${r.platina_ts ? quando(r.platina_ts) : "antes do app"}</b></span>` : ""}</div></div>`).join("")}</div>`
         : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`);
 }
 
@@ -41,10 +44,10 @@ async function renderRecordesAba() {
     <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="rec-tabela"></div>
       <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz). Entram também os abates de antes do app que estão no save do jogo ("antes do app": o save não guarda a data).</p></section>
     <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
-      ${armas.length ? `<table class="tabela"><thead><tr><th>Arma</th><th>Abates</th><th>Distância média</th><th>Mais longo</th><th>Um tiro só</th><th>Órgão vital</th><th>Espécies</th></tr></thead><tbody>
+      ${armas.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Arma</th><th class="num">Abates</th><th class="num">Distância média</th><th class="num">Mais longo</th><th class="num">Um tiro só</th><th class="num">Órgão vital</th><th class="num">Espécies</th></tr></thead><tbody>
         ${armas.map(a => `<tr${a.confianca ? ` class="arma-confianca"` : ""}><td><b>${esc(a.arma)}</b>${a.confianca ? ` <span class="selo-confianca" title="Pelo menos 5 abates e a que mais acerta órgão vital">arma de confiança</span>` : ""}</td>
-          <td>${fmt(a.abates)}</td><td>${a.dist_media != null ? a.dist_media + " m" : "–"}</td><td>${a.dist_max != null ? a.dist_max + " m" : "–"}</td>
-          <td>${a.um_tiro_pct}%</td><td>${a.vital_pct != null ? a.vital_pct + "%" : "–"}</td><td>${fmt(a.especies)}</td></tr>`).join("")}</tbody></table>`
+          <td class="num">${fmt(a.abates)}</td><td class="num">${a.dist_media != null ? a.dist_media + " m" : "–"}</td><td class="num">${a.dist_max != null ? a.dist_max + " m" : "–"}</td>
+          <td class="num">${a.um_tiro_pct}%</td><td class="num">${a.vital_pct != null ? a.vital_pct + "%" : "–"}</td><td class="num">${fmt(a.especies)}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="vazio">Sem abates ainda.</p>`}</section>
     <section class="cac-bloco largo"><h3>Ética da caçada</h3>
       <p>Caçadas limpas seguidas: <b>${fmt(seq.atual || 0)}</b> · melhor sequência: <b>${fmt(seq.melhor || 0)}</b></p>
@@ -90,13 +93,14 @@ async function renderPlacarAba() {
       <button class="btn-papel verde" onclick="placarAceitar()">Entrar no placar</button></section>`;
     return;
   }
-  const linha = (x, i, mes) => `<tr class="${x.eu ? "placar-eu" : ""}"><td>${i + 1}º</td><td><b>${esc(x.apelido)}</b>${x.eu ? " <small>(você)</small>" : ""}</td>
-      <td><b>${fmt(x.pontos || 0)}</b></td><td>${fmt(x.platinas || 0)}</td><td>${fmt(x.ouros || 0)}</td><td>${fmt(x.abates || 0)}</td>
-      <td title="Abates no modo raiz (sem as ajudas do app) · pontos feitos no modo raiz">${fmt(x.raiz || 0)} <small>· ${fmt(x.pontos_raiz || 0)} pts</small></td>
-      <td>${x.maior ? `${esc(x.maior.especie)} · ${progNum(x.maior.pontos)} pts` : "–"}</td><td>${x.tiro_max ? x.tiro_max + " m" : "–"}</td>
-      ${mes ? "" : `<td>${x.etica_media != null ? x.etica_media : "–"}</td>`}</tr>`;
-  const tabela = (lst, mes) => lst.length ? `<table class="tabela"><thead><tr><th></th><th>Caçador</th><th>Pontos</th><th>🏅</th><th>🥇</th><th>Abates</th><th title="Abates feitos no modo raiz (modo imersão ligado: sem bichos no mapa e sem Espreita)">🌲 Raiz</th><th>Maior troféu</th><th>Tiro mais longo</th>${mes ? "" : "<th>Ética</th>"}</tr></thead>
-      <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
+  const maiorHtml = m => m ? `<span class="rel-maior">${silCel(m.tag, null)}<span>${esc(m.especie)} <small>· ${progNum(m.pontos)} pts</small></span></span>` : "–";
+  const linha = (x, i, mes) => `<tr class="${x.eu ? "placar-eu" : ""} ${i < 3 ? "p" + (i + 1) : ""}"><td class="pos">${i + 1}</td><td><b>${esc(x.apelido)}</b>${x.eu ? " <small>(você)</small>" : ""}</td>
+      <td class="num"><strong>${fmt(x.pontos || 0)}</strong></td><td class="num">${fmt(x.platinas || 0)}</td><td class="num">${fmt(x.ouros || 0)}</td><td class="num">${fmt(x.abates || 0)}</td>
+      <td class="num" title="Abates no modo raiz (sem as ajudas do app) · pontos feitos no modo raiz">${fmt(x.raiz || 0)} <small>· ${fmt(x.pontos_raiz || 0)} pts</small></td>
+      <td>${maiorHtml(x.maior)}</td><td class="num">${x.tiro_max ? x.tiro_max + " m" : "–"}</td>
+      ${mes ? "" : `<td class="num">${x.etica_media != null ? x.etica_media : "–"}</td>`}</tr>`;
+  const tabela = (lst, mes) => lst.length ? `<div class="tabela-rola"><table class="relatorio"><thead><tr><th>#</th><th>Caçador</th><th class="num">Pontos</th><th class="num" title="Platinas">Platina</th><th class="num" title="Ouros">Ouro</th><th class="num">Abates</th><th class="num" title="Abates feitos no modo raiz (modo imersão ligado: sem bichos no mapa e sem Espreita)">🌲 Raiz</th><th>Maior troféu</th><th class="num">Tiro mais longo</th>${mes ? "" : `<th class="num">Ética</th>`}</tr></thead>
+      <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table></div>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
   const [ano, mm] = (p.mes || "").split("-");
   const nomeMes = ano ? new Date(+ano, +mm - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
   placarDados = { p, tabela, nomeMes };
@@ -158,7 +162,7 @@ async function renderDesafios() {
     const rg = d.regra || {};
     const fim = new Date(d.fim);
     const ents = d.entradas || [];
-    return `<div class="desafio ${d.aberto ? "" : "encerrado"}"><div class="desafio-topo"><b>${esc(d.titulo)}</b>
+    return `<div class="desafio ${d.aberto ? "" : "encerrado"}"><div class="desafio-topo">${rg.especie ? silCel(rg.especie, null) : ""}<b>${esc(d.titulo)}</b>
         <span>${d.aberto ? `até ${fim.toLocaleDateString("pt-BR")} ${fim.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "encerrado"}</span>
         <small>lançado por ${esc(d.criador_apelido || "?")}</small>
         ${d.meu && d.aberto ? `<button class="btn-papel" onclick="desafioApagar('${esc(d.id)}')">Cancelar</button>` : ""}</div>
@@ -213,14 +217,15 @@ async function renderCasarao() {
   const d = await carregarProgresso();
   const c = (d && d.casarao) || {};
   if (!c.save_lido) { el.innerHTML = `<p class="vazio">Abra o jogo uma vez com o app aberto para ele ler o casarão do save.</p>`; return; }
-  const item = x => `<div class="cas-item"><b>${esc(x.especie)}</b>${x.sexo ? ` <small>${esc(x.sexo)}</small>` : ""}
-      ${x.pontos != null ? ` · ${progNum(x.pontos)} pts ${PROG_MED[x.medalha] || ""}` : ""}${x.classe ? ` · ${esc(x.classe)}` : ""}
-      <small> · ${x.ts ? quando(x.ts) : "antes do app"}${x.reserva ? " · " + esc(nomeMapa(x.reserva)) : ""}</small>
-      ${(x.motivos || []).length ? `<div class="cas-motivos">${x.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}</div>`;
+  const item = x => `<div class="ficha-l com-extra ${esc(x.medalha || "")}">${silCel(x.tag, x.grupo)}
+      <div class="fl-txt"><b>${esc(x.especie)}</b><small>${[x.sexo, x.classe, x.ts ? quando(x.ts) : "antes do app", x.reserva ? nomeMapa(x.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+      <div class="fl-num">${x.pontos != null ? `<strong>${progNum(x.pontos)} <small>pts</small></strong>${medSelo(x.medalha)}` : ""}</div>
+      ${(x.motivos || []).length ? `<div class="fl-extra cas-motivos">${x.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}</div>`;
+  const grade = l => `<div class="fichas">${l.map(item).join("")}</div>`;
   el.innerHTML = `
-    <h4>Merecem um lugar</h4>${(c.sugestoes || []).length ? c.sugestoes.map(item).join("") : `<p class="item-sub">Nenhum troféu de destaque fora dos estandes.</p>`}
+    <h4>Merecem um lugar</h4>${(c.sugestoes || []).length ? grade(c.sugestoes) : `<p class="item-sub">Nenhum troféu de destaque fora dos estandes.</p>`}
     ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} ${t.exposto.pontos != null ? `de ${progNum(t.exposto.pontos)} pts` : "sem pontuação registrada"}; o seu maior tem ${progNum(t.melhor.pontos)} pts (${t.melhor.ts ? quando(t.melhor.ts) : "antes do app"}).</div>`).join("")}` : ""}
-    <h4>No casarão agora</h4>${(c.expostos || []).length ? c.expostos.map(item).join("") : `<p class="item-sub">Nenhum troféu nos estandes (pelo último save lido).</p>`}
+    <h4>No casarão agora</h4>${(c.expostos || []).length ? grade(c.expostos) : `<p class="item-sub">Nenhum troféu nos estandes (pelo último save lido).</p>`}
     <p class="item-sub">Só sugestão: o app não mexe no casarão. Só dá para expor o que foi para a taxidermia (botão Taxidermia na tela do abate); os vendidos não aparecem aqui.</p>`;
 }
 

@@ -5740,7 +5740,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 continue
             nota = (a.get("pontos_trofeu") or 0, a.get("genetica") or 0)
             if e not in rec or nota > rec[e]["_nota"]:
-                rec[e] = {"_nota": nota, "especie": e, "pontos": a.get("pontos_trofeu"), "genetica": a.get("genetica"),
+                rec[e] = {"_nota": nota, "especie": e, "tag": a.get("especie"), "grupo": a.get("grupo"),
+                          "pontos": a.get("pontos_trofeu"), "genetica": a.get("genetica"),
                           "peso_kg": a.get("peso_kg"), "ts": a.get("ts"), "reserva": a.get("reserva"), "sexo": a.get("sexo_nome"),
                           "lendario": a.get("lendario"), "distancia_m": a.get("distancia_m")}
         saida = sorted(rec.values(), key=lambda r: (-(r["pontos"] or 0), -(r["genetica"] or 0)))

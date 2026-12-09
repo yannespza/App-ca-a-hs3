@@ -1343,20 +1343,20 @@ async function atualizar() {
   poeHtml("cac-sessao", se.ativa ? linhaSessao(se, "Agora")
     : se.ultima ? linhaSessao(se.ultima, "Última sessão") : `<p class="vazio">O resumo aparece quando você entra numa reserva.</p>`);
   if (!pesadoNovo) return;              // abates e estatísticas não mudaram: o resto da página fica como está
-  poeHtml("cac-recordes", (s.recordes || []).length ? `<div class="recordes">${s.recordes.map(r => `<div class="rec">
-      <b>${esc(r.especie)}</b>${r.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}
-      <em>${r.pontos ? fmt(Math.round(r.pontos * 10) / 10) + " pts" : pct(r.genetica) + " genética"}</em>
-      <small>${[r.sexo, r.peso_kg ? Math.round(r.peso_kg) + " kg" : "", r.distancia_m ? metros(r.distancia_m) : "", quando(r.ts), r.reserva ? nomeMapa(r.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>`).join("")}</div>`
+  poeHtml("cac-recordes", (s.recordes || []).length ? `<div class="fichas">${s.recordes.map(r => `<div class="ficha-l">${silCel(r.tag, r.grupo)}
+      <div class="fl-txt"><b>${esc(r.especie)}${r.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}</b>
+      <small>${[r.sexo, r.peso_kg ? Math.round(r.peso_kg) + " kg" : "", r.distancia_m ? metros(r.distancia_m) : "", quando(r.ts), r.reserva ? nomeMapa(r.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+      <div class="fl-num"><strong>${r.pontos ? `${fmt(Math.round(r.pontos * 10) / 10)} <small>pts</small>` : `${pct(r.genetica)} <small>genética</small>`}</strong></div></div>`).join("")}</div>`
     : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`);
   barras(s.por_grupo || [], "cac-especies");
   barras((s.por_arma || []).map(([n, v]) => [n.replace(/^ID_/, "").replace(/_/g, " "), v]), "cac-armas");
-  poeHtml("ultimos", d.abates.length ? `<table class="tabela"><thead><tr><th>Animal</th><th>Peso</th><th>Troféu</th><th>Genética</th><th>Distância</th><th>Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
-    d.abates.slice(0, 15).map(a => `<tr><td><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? ` <small>${esc(a.sexo_nome)}</small>` : ""}</td>
-      <td>${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
-      <td>${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
-      <td>${pct(a.genetica)}</td><td>${metros(a.distancia_m)}</td>
-      <td title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
-      <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table>`
+  poeHtml("ultimos", d.abates.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Animal</th><th class="num">Peso</th><th class="num">Troféu</th><th class="num">Genética</th><th class="num">Distância</th><th class="num">Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
+    d.abates.slice(0, 15).map(a => `<tr><td><div class="esp">${silCel(a.especie, a.grupo)}<span><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? `<small>${esc(a.sexo_nome)}</small>` : ""}</span></div></td>
+      <td class="num">${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
+      <td class="num">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
+      <td class="num">${pct(a.genetica)}</td><td class="num">${metros(a.distancia_m)}</td>
+      <td class="num" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
+      <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
   renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
   const ultimoAb = (d.abates[0] || {}).ts || 0;
@@ -2236,10 +2236,10 @@ async function carregarRelatoriosTocaia() {
   caixa.innerHTML = `<h2>Relatório das espreitas</h2>
     <p class="mh-melhor">${d.total} espreita${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
     <section class="dp-sec"><h4>Acerto por espécie</h4>
-      <table class="rt-tab"><thead><tr><th>Espécie</th><th>Espreitas</th><th>Abates</th><th>Bicho veio</th><th>Na hora prevista</th><th>Espera média</th></tr></thead>
-      <tbody>${d.especies.map(s => `<tr><td>${esc(s.nome)}</td><td>${s.total}</td><td><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
-        <td>${pct(s.chegou, s.total)}</td><td>${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
-        <td>${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table>
+      <div class="tabela-rola"><table class="tabela rt-tab"><thead><tr><th>Espécie</th><th class="num">Espreitas</th><th class="num">Abates</th><th class="num">Bicho veio</th><th class="num">Na hora prevista</th><th class="num">Espera média</th></tr></thead>
+      <tbody>${d.especies.map(s => `<tr><td><div class="esp">${silCel(s.especie !== "?" ? s.especie : null, null)}<b>${esc(s.nome)}</b></div></td><td class="num">${s.total}</td><td class="num"><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
+        <td class="num">${pct(s.chegou, s.total)}</td><td class="num">${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
+        <td class="num">${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table></div>
       <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da espreita.</p></section>
     <section class="dp-sec"><h4>Últimas espreitas</h4>
       ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">
@@ -3061,7 +3061,7 @@ function censoHtml(c, x) {
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
   const hist = {};
   ((x || {}).historico || []).forEach(h => { hist[h.especie] = h.pontos; });
-  const linhas = c.especies.map(e => `<tr><td><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="com pelagem rara">${e.lendarios}👑</b>` : ""}</td>
+  const linhas = c.especies.map(e => `<tr><td><div class="esp">${silCel(e.especie, e.grupo)}<span><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="com pelagem rara">${e.lendarios}👑</b>` : ""}</span></div></td>
       <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td>${idadesCenso(e)}
       <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small> ${e.delta_pot != null ? deltaPct(e.delta_pot) : ""}</td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
   const al = c.alertas || [];
