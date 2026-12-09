@@ -4,7 +4,11 @@
 // o ícone vai para onde o bando está agora, com um tracejado até o centro do território.
 // 06/12 (usuário: "o jogo guarda esses bandos em tempo real"): com o jogo aberto, o app lê a simulação dos bichos
 // na memória do jogo (só leitura) e TODOS os bandos da reserva ficam ao vivo (borda verde clara).
+// 08/12 21h23 (usuário: "fala de um bando de 10 carneiros, mas só tem uma fêmea"): o bando do jogo se espalha em
+// grupos longe um do outro. O ícone fica no maior grupo, com o número de bichos ali; cada outro grupo ganha um ícone
+// menor com o número dele.
 const grupoBandos = L.layerGroup();
+const partesBandos = L.layerGroup().addTo(grupoBandos);
 const marcBandos = {};
 let bandosDados = null, bandosTimer = null, bandosFiltro = "grandes";
 
@@ -21,10 +25,14 @@ function bandoFichaHtml(b) {
     : b.vivo.fonte === "memoria"
       ? `${b.vivo.n} ${b.vivo.n > 1 ? "bichos" : "bicho"} na simulação do jogo · ${metros(b.vivo.longe_centro_m)} do centro${b.vivo.estimado ? " <small>(bando ainda não aprendido: ligado pelo território)</small>" : ""}`
       : `${b.vivo.n} à vista${b.vivo.alerta ? `, ${b.vivo.alerta} em alerta` : ""} · ${metros(b.vivo.longe_centro_m)} do centro`;
+  const partes = (b.vivo && b.vivo.partes) || [];
+  const separados = partes.length
+    ? lin("Separados", partes.map(p => `${p.n} a ${metros(p.dist_m)}`).join(" · ") + " <small>(do grupo maior)</small>") : "";
   return `<div class="bd-ficha"><h4>${silhueta(b.grupo, b.especie)} ${esc(b.nome || "Bando")}</h4>
     ${lin("Tamanho", tam)}
     ${lin("Território", `${b.zonas} zona${b.zonas > 1 ? "s" : ""}${b.descobertas ? ` · ${b.descobertas} descoberta${b.descobertas > 1 ? "s" : ""}` : " · nenhuma descoberta"}`)}
     ${lin("Agora", vivo)}
+    ${separados}
     ${b.dist_m != null ? lin("De você", metros(b.dist_m)) : ""}
     <div class="tv-acoes"><button class="btn-papel verde" onclick='levarAZona(${JSON.stringify(b.vivo ? { x: b.vivo.x, y: b.vivo.y } : { x: b.x, y: b.y })}, ${JSON.stringify("Bando de " + (b.nome || ""))})'>Levar até lá (rota)</button></div>
     ${b.aprendido ? "" : `<p class="item-sub">O tamanho aparece quando o app vê um bicho do bando parado numa zona dele (com o jogo aberto, pela simulação, em poucos minutos).</p>`}</div>`;
@@ -39,14 +47,21 @@ function bandoPassaFiltro(b) {
 function desenharBandos() {
   const d = bandosDados;
   const vistos = new Set();
+  partesBandos.clearLayers();
   for (const b of (d && d.bandos) || []) {
     if (!bandoPassaFiltro(b)) continue;
     vistos.add(b.id);
     const pos = b.vivo || b;
     const mem = b.vivo && b.vivo.fonte === "memoria";
     const cls = `mk-bando ${b.descobertas ? "" : "nd"} ${b.vivo ? "vivo" : ""} ${mem ? "mem" : ""}`;
-    const icone = L.divIcon({ className: "", html: `<div class="${cls}">${silhueta(b.grupo, b.especie)}${b.tamanho ? `<b>${b.tamanho}</b>` : ""}</div>`,
+    const num = b.vivo ? b.vivo.n : b.tamanho;
+    const icone = L.divIcon({ className: "", html: `<div class="${cls}">${silhueta(b.grupo, b.especie)}${num ? `<b>${num}</b>` : ""}</div>`,
       iconSize: [28, 28], iconAnchor: [14, 14] });
+    for (const p of (b.vivo && b.vivo.partes) || []) {
+      const ip = L.divIcon({ className: "", html: `<div class="${cls} parte">${silhueta(b.grupo, b.especie)}<b>${p.n}</b></div>`,
+        iconSize: [20, 20], iconAnchor: [10, 10] });
+      partesBandos.addLayer(L.marker(toLL(p), { icon: ip, zIndexOffset: 600, interactive: false }));
+    }
     let m = marcBandos[b.id];
     if (!m) {
       m = { mk: L.marker(toLL(pos), { icon: icone, zIndexOffset: b.vivo ? 650 : 300, riseOnHover: true }), linha: null };
@@ -116,7 +131,7 @@ function ligarBandos(ligado) {
     grupoBandos.addTo(mapa);
     carregarBandos();
     clearInterval(bandosTimer);
-    bandosTimer = setInterval(carregarBandos, 10000);     // perto de você o bando anda: relê a cada 10 s
+    bandosTimer = setInterval(carregarBandos, 4000);      // 08/12 (usuário: "pode ler mais rápido"): relê a cada 4 s (antes 10 s)
   } else {
     mapa.removeLayer(grupoBandos);
     clearInterval(bandosTimer);

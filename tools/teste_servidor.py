@@ -560,6 +560,12 @@ try:
     import painel as _pn
     vv_ = _pn._sem_abatidos(k, [{"id": 1, "comp": "Walking"}, {"id": 2, "comp": "Dead"}, {"id": 3}])
     confere([a["id"] for a in vv_] == [1, 3], "bando ao vivo: bicho morto de velho não conta")
+    # 08/12 21h23: bando espalhado em grupos: o ícone fica no maior grupo, os outros em "partes"
+    pts_ = [(293000, 195000, "a"), (293100, 195600, "b"), (293200, 194400, "c"), (293700, 195100, "d"),
+            (309200, 178100, "e"), (344100, 162400, "f"), (344300, 163400, "g"), (345700, 172800, "h")]
+    v_ = _pn.vivo_por_grupos(pts_, 313900, 155500)
+    confere(v_["n"] == 4 and v_["total"] == 8 and abs(v_["x"] - 293250) < 1 and len(v_["partes"]) == 2
+            and [p["n"] for p in v_["partes"]] == [3, 1], f"bando ao vivo: maior grupo e os separados ({v_['n']}, {v_['partes']})")
 
     # 08/12 20h14: missão urgente do veterano fecha pela taxidermia vista no save (alvo num estande)
     import populacao as _pp

@@ -1975,6 +1975,45 @@ def _estado_memoria(c):
         return "indisponível"
 
 
+GRUPO_LIGA_M = 120     # bichos do mesmo bando a até 120 m um do outro (em cadeia) estão juntos
+
+
+def grupos_de_pontos(pts, liga_m=GRUPO_LIGA_M):
+    """08/12 21h23 (usuário: "fala de um bando de 10 carneiros, mas só tem uma fêmea"): o bando do jogo se espalha em
+    grupos a centenas de metros um do outro, e a média de todos caía num lugar vazio. pts = [(x, y, item)]. Devolve os
+    grupos (encadeados a até liga_m), o maior primeiro: [{"x", "y", "n", "itens"}]."""
+    n = len(pts)
+    pai = list(range(n))
+
+    def raiz(i):
+        while pai[i] != i:
+            pai[i] = pai[pai[i]]
+            i = pai[i]
+        return i
+    lim = (liga_m * 100) ** 2
+    for i in range(n):
+        for j in range(i + 1, n):
+            if (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2 <= lim:
+                pai[raiz(i)] = raiz(j)
+    por = {}
+    for i in range(n):
+        por.setdefault(raiz(i), []).append(pts[i])
+    out = [{"x": sum(p[0] for p in g) / len(g), "y": sum(p[1] for p in g) / len(g), "n": len(g), "itens": [p[2] for p in g]}
+           for g in por.values()]
+    return sorted(out, key=lambda g: -g["n"])
+
+
+def vivo_por_grupos(pts, cx, cy):
+    """Onde o bando está: o maior grupo; os outros vão em "partes" (para o mapa mostrar cada um)."""
+    gs = grupos_de_pontos(pts)
+    g0 = gs[0]
+    return {"x": round(g0["x"], 1), "y": round(g0["y"], 1), "n": g0["n"], "total": len(pts),
+            "longe_centro_m": round(((g0["x"] - cx) ** 2 + (g0["y"] - cy) ** 2) ** 0.5 / 100),
+            "partes": [{"x": round(g["x"], 1), "y": round(g["y"], 1), "n": g["n"],
+                        "dist_m": round(((g["x"] - g0["x"]) ** 2 + (g["y"] - g0["y"]) ** 2) ** 0.5 / 100)} for g in gs[1:]],
+            "_itens": g0["itens"]}
+
+
 def _mediana(v):
     v = sorted(v)
     n = len(v)
@@ -2093,7 +2132,8 @@ def bandos_mapa(c):
             import simulacao
             centros = {str(k): {"x": b["_cx"], "y": b["_cy"], "especie": b["especie"]} for k, b in bandos.items()}
             for g, v in simulacao.bandos_vivos(c, pop, centros).items():
-                longe[g] = (v["x"], v["y"], v["n"], v["estimado"])
+                longe[g] = {"x": v["x"], "y": v["y"], "n": v["n"], "estimado": v["estimado"], "total": v.get("total", v["n"]),
+                            "partes": v.get("partes") or []}
         except Exception as e_:
             print("bandos ao vivo:", e_)
     eu = (c.estado or {}).get("pos")
@@ -2107,14 +2147,14 @@ def bandos_mapa(c):
         b["aprendido"] = k in tam
         vv = ao_vivo.get(k)
         if vv:
-            vx, vy = sum(a["x"] for a in vv) / len(vv), sum(a["y"] for a in vv) / len(vv)
-            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": len(vv), "fonte": "perto",
-                         "alerta": sum(1 for a in vv if a.get("alerta")),
-                         "longe_centro_m": round(((vx - cx) ** 2 + (vy - cy) ** 2) ** 0.5 / 100)}
+            v_ = vivo_por_grupos([(a["x"], a["y"], a) for a in vv], cx, cy)
+            v_["alerta"] = sum(1 for a in v_.pop("_itens") if a.get("alerta"))
+            b["vivo"] = dict(v_, fonte="perto")
         elif k in longe:
-            vx, vy, n, estimado = longe[k]
-            b["vivo"] = {"x": round(vx, 1), "y": round(vy, 1), "n": n, "fonte": "memoria", "estimado": estimado,
-                         "alerta": 0, "longe_centro_m": round(((vx - cx) ** 2 + (vy - cy) ** 2) ** 0.5 / 100)}
+            v_ = dict(longe[k])
+            v_.pop("_itens", None)
+            v_["longe_centro_m"] = round(((v_["x"] - cx) ** 2 + (v_["y"] - cy) ** 2) ** 0.5 / 100)
+            b["vivo"] = dict(v_, fonte="memoria", alerta=0)
         if isinstance(eu, dict) and isinstance(eu.get("x"), (int, float)):
             ref = b.get("vivo") or b
             b["dist_m"] = round(_dist(eu, ref))

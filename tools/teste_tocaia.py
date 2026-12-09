@@ -935,8 +935,10 @@ def t_bandos_mapa(c, mod, painel, **_):
         simulacao.atualizar(c, trilhas=eco)
         d3 = painel.bandos_mapa(c)
         b3 = next(x for x in d3["bandos"] if x["id"] == "77")
-        assert b3["vivo"]["fonte"] == "memoria" and not b3["vivo"]["estimado"] and b3["vivo"]["n"] == 8, b3
-        assert abs(b3["vivo"]["x"] - (base["x"] + 450)) < 1 and d3["ao_vivo_memoria"] == 1, b3["vivo"]
+        # 08/12: o ícone fica no maior grupo (7 juntos); o desgarrado vira um grupo separado ("partes")
+        assert b3["vivo"]["fonte"] == "memoria" and not b3["vivo"]["estimado"] and b3["vivo"]["n"] == 7, b3
+        assert b3["vivo"]["total"] == 8 and len(b3["vivo"]["partes"]) == 1, b3["vivo"]
+        assert abs(b3["vivo"]["x"] - (base["x"] + 400)) < 1 and d3["ao_vivo_memoria"] == 1, b3["vivo"]
         # bando ainda não aprendido: vai para o bando da espécie com o centro mais perto (até 2,5 km)
         c.dados["bando_zonas"][NIVEL] = {}
         b4 = next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")

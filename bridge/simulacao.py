@@ -151,10 +151,15 @@ def bandos_vivos(c, pop=None, centros=None):
         gr["ids"].append(id_)
     out, usados, pend = {}, set(), []
     for chave, gr in grupos.items():
-        mx, my = painel._mediana(gr["xs"]), painel._mediana(gr["ys"])
+        # 08/12: o maior grupo do bando (os bichos se espalham em grupos longe um do outro); os outros vão em "partes"
+        gs = painel.grupos_de_pontos(list(zip(gr["xs"], gr["ys"], gr["ids"])))
+        mx, my = gs[0]["x"], gs[0]["y"]
+        gr["n0"], gr["partes"] = gs[0]["n"], [{"x": round(g_["x"], 1), "y": round(g_["y"], 1), "n": g_["n"],
+                                                "dist_m": round(math.hypot(g_["x"] - mx, g_["y"] - my) / 100)} for g_ in gs[1:]]
         g = painel._g_aprendido(tabela.get(chave))
         if g is not None and g in centros and g not in usados:
-            out[g] = {"x": mx, "y": my, "n": len(gr["ids"]), "ids": gr["ids"], "estimado": False, "chave": chave}
+            out[g] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"],
+                      "estimado": False, "chave": chave}
             usados.add(g)
         else:
             pend.append((chave, gr, mx, my))
@@ -172,7 +177,8 @@ def bandos_vivos(c, pop=None, centros=None):
             continue
         feitos.add(chave)
         usados.add(k)
-        out[k] = {"x": mx, "y": my, "n": len(gr["ids"]), "ids": gr["ids"], "estimado": True, "chave": chave}
+        out[k] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"],
+                  "estimado": True, "chave": chave}
     return out
 
 
