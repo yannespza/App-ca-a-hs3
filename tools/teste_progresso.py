@@ -160,6 +160,12 @@ confere(r["ok"] and f.placar_ativo() and "/rpc/hs3_placar_enviar" in enviados, "
 mes, geral, mensal = f.numeros_placar()
 confere(geral["platinas"] == 1 and geral["pontos"] == 8 + 4 * 0 + 2 and geral["maior"]["pontos"] == 255,
         f"placar: pontos = platina 8 + 2 abates limpos ({geral['pontos']})")
+f.dados["abates"][-1]["raiz"] = True
+_m, _g, _mm = f.numeros_placar()
+confere(_g["raiz"] == 1 and _g["pontos_raiz"] == 9 and _g["abates"] == 2, f"placar: abates e pontos no modo raiz ({_g['raiz']}, {_g['pontos_raiz']})")
+_d = {"regra": {"especie": ESP, "metrica": "pontos"}, "inicio": 0, "fim": time.time() + 99}
+confere(f._melhor_no_desafio(_d)["raiz"] is True, "desafio: a marca diz se foi no modo raiz")
+confere("No modo raiz" in progresso.diario({"minutos": 5}, [abate(raiz=True)], None), "diário: caçada no modo raiz")
 confere(f.placar_sair()["ok"] and not f.placar_ativo() and "/rpc/hs3_placar_sair" in enviados, "placar: sair apaga e desliga")
 
 print()

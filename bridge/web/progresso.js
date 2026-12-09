@@ -57,7 +57,7 @@ async function renderDiarioAba() {
 // ---- aba Placar: aceite, liga do mês, ranking geral e desafios
 const PLACAR_TERMO = `O placar fica num servidor na internet que só este app usa. Ao entrar, vão para lá:
   <b>o apelido que você escolher</b> e <b>os números do placar</b>: pontos da liga, abates, platinas, ouros, veteranos,
-  abates limpos, espécies, maior troféu, tiro mais longo, média da nota de ética e a sua melhor sequência de caçadas limpas,
+  abates limpos, quantos abates foram no modo raiz, espécies, maior troféu, tiro mais longo, média da nota de ética e a sua melhor sequência de caçadas limpas,
   além das suas marcas nos desafios.<br>
   <b>Não vai:</b> o seu nome da Steam (a não ser que você o use como apelido), onde você está no mapa, o seu save, nem nada do seu PC.<br>
   Qualquer pessoa que tenha o app e tenha entrado no placar vê esses números. Você pode sair quando quiser: sair apaga os seus dados do servidor.`;
@@ -79,9 +79,10 @@ async function renderPlacarAba() {
   }
   const linha = (x, i, mes) => `<tr class="${x.eu ? "placar-eu" : ""}"><td>${i + 1}º</td><td><b>${esc(x.apelido)}</b>${x.eu ? " <small>(você)</small>" : ""}</td>
       <td><b>${fmt(x.pontos || 0)}</b></td><td>${fmt(x.platinas || 0)}</td><td>${fmt(x.ouros || 0)}</td><td>${fmt(x.abates || 0)}</td>
+      <td title="Abates no modo raiz (sem as ajudas do app) · pontos feitos no modo raiz">${fmt(x.raiz || 0)} <small>· ${fmt(x.pontos_raiz || 0)} pts</small></td>
       <td>${x.maior ? `${esc(x.maior.especie)} · ${progNum(x.maior.pontos)} pts` : "–"}</td><td>${x.tiro_max ? x.tiro_max + " m" : "–"}</td>
       ${mes ? "" : `<td>${x.etica_media != null ? x.etica_media : "–"}</td>`}</tr>`;
-  const tabela = (lst, mes) => lst.length ? `<table class="tabela"><thead><tr><th></th><th>Caçador</th><th>Pontos</th><th>🏅</th><th>🥇</th><th>Abates</th><th>Maior troféu</th><th>Tiro mais longo</th>${mes ? "" : "<th>Ética</th>"}</tr></thead>
+  const tabela = (lst, mes) => lst.length ? `<table class="tabela"><thead><tr><th></th><th>Caçador</th><th>Pontos</th><th>🏅</th><th>🥇</th><th>Abates</th><th title="Abates feitos no modo raiz (modo imersão ligado: sem bichos no mapa e sem Espreita)">🌲 Raiz</th><th>Maior troféu</th><th>Tiro mais longo</th>${mes ? "" : "<th>Ética</th>"}</tr></thead>
       <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
   const [ano, mm] = (p.mes || "").split("-");
   const nomeMes = ano ? new Date(+ano, +mm - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
@@ -89,6 +90,7 @@ async function renderPlacarAba() {
     <section class="cac-bloco largo"><h3>Liga do mês <small class="item-sub">· ${esc(nomeMes)}</small></h3>${tabela(p.liga || [], true)}</section>
     <section class="cac-bloco largo"><h3>Ranking geral <small class="item-sub">· desde sempre, não zera</small></h3>${tabela(p.geral || [], false)}
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
+      🌲 Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
       ${fmt(p.jogadores || 0)} ${p.jogadores === 1 ? "caçador" : "caçadores"} no placar. Os números de cada um sobem sozinhos alguns minutos depois de um abate.</p></section>
     <section class="cac-bloco largo"><h3>Desafios</h3><div id="desafios-lista"><p class="item-sub">Carregando…</p></div>
       <h4>Lançar um desafio</h4><div id="desafio-form"></div></section>
@@ -132,9 +134,9 @@ async function renderDesafios() {
         <small>lançado por ${esc(d.criador_apelido || "?")}</small>
         ${d.meu && d.aberto ? `<button class="btn-papel" onclick="desafioApagar('${esc(d.id)}')">Cancelar</button>` : ""}</div>
       <small class="item-sub">Vale ${esc(d.metrica_nome || rg.metrica)}${rg.sexo ? `, só ${esc(rg.sexo)}` : ""}${rg.reserva_nome ? `, só no ${esc(rg.reserva_nome)}` : ""}; abate depois do início, com licença, calibre indicado pelo jogo e sem multa do fiscal.</small>
-      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + (PROG_MED[e.detalhe.medalha] || "") : ""}</li>`).join("")}</ol>`
+      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + (PROG_MED[e.detalhe.medalha] || "") : ""} <small>${(e.detalhe || {}).raiz ? "🌲 modo raiz" : "com as ajudas do app"}</small></li>`).join("")}</ol>`
         : `<p class="item-sub">Ninguém marcou ainda.</p>`}
-      ${d.minha ? `<small>A sua melhor marca: ${progNum(d.minha.valor)}${unidade(rg.metrica)} (${quando(d.minha.ts)}).</small>` : ""}</div>`;
+      ${d.minha ? `<small>A sua melhor marca: ${progNum(d.minha.valor)}${unidade(rg.metrica)} (${quando(d.minha.ts)}${d.minha.raiz ? ", modo raiz" : ""}).</small>` : ""}</div>`;
   }).join("") : `<p class="vazio">Nenhum desafio aberto. Lance o primeiro aqui embaixo.</p>`);
 }
 

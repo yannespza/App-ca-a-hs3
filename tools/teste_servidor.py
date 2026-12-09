@@ -193,7 +193,7 @@ try:
         _z = json.loads(get("/api/zonas_ocupadas")[1])
         _e = json.loads(get("/api/espreita_opcoes")[1])
         _b = json.loads(get("/api/bandos")[1])
-        confere(_z.get("zonas") == [] and _z.get("imersao") and not _e.get("ok") and "imersão" in (_e.get("erro") or "") and _b == [],
+        confere(_z.get("zonas") == [] and _z.get("imersao") and not _e.get("ok") and "raiz" in (_e.get("erro") or "") and _b == [],
                 "modo imersão: sem zonas com bicho, sem bandos e sem Espreita")
         _pl = json.loads(get("/api/placar")[1])
         confere(_pl.get("ativo") is False, "placar: sem aceite a aba pede o aceite (nada vai para a nuvem)")

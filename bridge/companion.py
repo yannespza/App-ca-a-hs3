@@ -1754,6 +1754,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             except Exception as e:
                 print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
+            # 09/12 (usuário: "coloque no ranking se o abate foi feito com as ajudas do app ligadas ou modo raiz"):
+            # modo raiz = modo imersão ligado na hora do abate (sem bichos no mapa e sem Espreita)
+            ab["raiz"] = self.imersao()
             d["abates"].append(ab)
             try:
                 self.progresso_abate(ab)          # 09/12: recordes pessoais (só texto) e placar a enviar de novo
@@ -6360,7 +6363,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.lentidao())
         if caminho == "/api/espreita_opcoes":
             if APP.imersao():
-                return self.responder(200, {"ok": False, "lista": [], "erro": "Modo imersão ligado: a Espreita mostra onde estão os "
+                return self.responder(200, {"ok": False, "lista": [], "erro": "Modo raiz ligado: a Espreita mostra onde estão os "
                                                                                  "bichos. Desligue em Ajustes para usar."})
             with APP.lock:
                 try:

@@ -15,7 +15,8 @@ Supabase, coloque uma opção de aceite para participar do ranking".
 ## O que vai
 Apelido e números: pontos (bronze 1, prata 2, ouro 4, platina 8; +1 abate limpo; −3 multa), abates, platinas, ouros,
 veteranos, limpos, espécies, maior troféu (espécie + pontos), tiro mais longo, média da nota de ética, melhor sequência
-de caçadas limpas; por mês (`meses`, 13 meses) e geral. Marcas dos desafios. Nunca: posição, save, nome da Steam
+de caçadas limpas, abates e pontos no **modo raiz** (09/12 13h43, usuário: cada abate guarda `raiz` = modo imersão
+ligado na hora; os desafios mostram se a marca foi no modo raiz ou com as ajudas do app); por mês (`meses`, 13 meses) e geral. Marcas dos desafios. Nunca: posição, save, nome da Steam
 (só se for o apelido), nada do PC.
 
 ## Supabase (projeto obqxbokptruohrgjohuy, o mesmo dos relatos)

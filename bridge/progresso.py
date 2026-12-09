@@ -7,6 +7,8 @@
 - Diário da caçada (B5): relato curto em texto ao fechar a sessão, montado com frases prontas (sem IA, sem internet).
 - Estatísticas por arma (C3): abates, distância média e máxima, tiro único, tiro vital, arma de confiança. Só números.
 - Casarão (B1): sugestão, só no app: o que já está nos estandes e os troféus que merecem um lugar.
+- Modo raiz (09/12 13h43, usuário): cada abate guarda se foi feito no modo raiz (modo imersão ligado) ou com as
+  ajudas do app; o placar e os desafios mostram isso.
 - Placar entre amigos (B2 + C1) e desafios (C2), no Supabase do projeto. 09/12 13h30 (usuário: "como os dados das
   pessoas ficariam expostos no Supabase, coloque uma opção de aceite"): NADA vai para a nuvem sem o aceite do jogador
   (cfg "placar_aceite"); sair apaga os dados dele do servidor. Vai só o apelido e os números do placar.
@@ -111,6 +113,8 @@ def diario(resumo, abates, reserva_nome=None, nota=None, recordes_novos=()):
         h0 = abs_[0].get("hora_jogo")
         partes.append(f"Caçada de {minutos} minutos{lugar}, começando {_periodo(h0)}." if h0 is not None
                       else f"Caçada de {minutos} minutos{lugar}.")
+        if all(a.get("raiz") is True for a in abs_):
+            partes.append("No modo raiz: sem os bichos no mapa do app.")
         melhor = max(abs_, key=lambda a: (a.get("pontos_trofeu") or 0, a.get("peso_kg") or 0))
         for a in abs_[:4]:
             nome = (a.get("especie_nome") or a.get("grupo_nome") or "animal").lower()
@@ -438,8 +442,11 @@ class Progresso:
         maior = max(abs_, key=lambda a: a.get("pontos_trofeu") or 0, default=None)
         dist = [a.get("distancia_m") for a in abs_ if isinstance(a.get("distancia_m"), (int, float))]
         limpos = sum(1 for a in abs_ if int(a.get("tiros") or 1) == 1 and a.get("vital"))
+        raiz = [a for a in abs_ if a.get("raiz") is True]
         return {"pontos": sum(LIGA_PONTOS.get(n, 0) for n in meds) + limpos - 3 * sum(1 for a in abs_ if a.get("multa_fiscal")),
-                "abates": len(abs_), "platinas": meds.count(4), "ouros": meds.count(3),
+                "abates": len(abs_), "raiz": len(raiz),
+                "pontos_raiz": sum(LIGA_PONTOS.get(self.nivel_medalha(a), 0) for a in raiz)
+                + sum(1 for a in raiz if int(a.get("tiros") or 1) == 1 and a.get("vital")), "platinas": meds.count(4), "ouros": meds.count(3),
                 "veteranos": sum(1 for a in abs_ if a.get("idade_classe") == "Veterano"), "limpos": limpos,
                 "especies": len({a.get("especie_nome") or a.get("grupo_nome") for a in abs_}),
                 "maior": {"especie": maior.get("especie_nome") or maior.get("grupo_nome"), "pontos": round(maior["pontos_trofeu"], 1)}
@@ -553,7 +560,7 @@ class Progresso:
             v = valor_desafio(a, regra)
             if v is not None and (melhor is None or v > melhor["valor"]):
                 melhor = {"valor": v, "especie": a.get("especie_nome"), "sexo": a.get("sexo_nome"), "ts": a.get("ts"),
-                          "medalha": MED_NOME.get(self.nivel_medalha(a))}
+                          "medalha": MED_NOME.get(self.nivel_medalha(a)), "raiz": a.get("raiz") is True}
         return melhor
 
     def desafios_enviar(self, inst, tok):
@@ -570,7 +577,7 @@ class Progresso:
             if m and m["valor"] > (feitos.get(d["id"]) or 0):
                 try:
                     if relatos._post("/rpc/hs3_desafio_entrar", {"p_instalacao": inst, "p_token": tok, "p_desafio": d["id"],
-                                                                "p_valor": m["valor"], "p_detalhe": {k: m[k] for k in ("especie", "sexo", "medalha")}}):
+                                                                "p_valor": m["valor"], "p_detalhe": {k: m[k] for k in ("especie", "sexo", "medalha", "raiz")}}):
                         feitos[d["id"]] = m["valor"]
                         self.salvar_pendente = True
                 except Exception as e:
