@@ -1356,7 +1356,7 @@ async function atualizar() {
       <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
       <td class="nr">${pct(a.genetica)}</td><td class="nr">${metros(a.distancia_m)}</td>
       <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
-      <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
+      <td class="col-orgaos ${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
   renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
   const ultimoAb = (d.abates[0] || {}).ts || 0;

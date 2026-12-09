@@ -692,7 +692,7 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .tabela .nr { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tabela td.nr { font: 500 15px var(--cond); }
 .tabela td.nr small { font: 400 11.5px var(--corpo); }
-.tabela .esp { display: flex; align-items: center; gap: 10px; min-width: 150px; }
+.tabela .esp { display: flex; align-items: center; gap: 10px; min-width: 210px; }
 .tabela .esp > span:last-child { min-width: 0; }
 .tabela .esp b { display: block; }
 .tabela .esp small { display: block; font-size: 12px; color: var(--liquen); }
@@ -731,4 +731,6 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .fichas .fl-extra.cas-motivos span { margin: 0; }
 .desafio-topo .sil-cel { width: 34px; height: 24px; flex-basis: 34px; }
 .tabela.rt-tab th:nth-child(1) { min-width: 0; }
-@media (max-width: 600px) { .fichas { grid-template-columns: 1fr; } .ficha-l .fl-num strong { font-size: 19px; } .tabela .esp { min-width: 120px; } }
+@media (max-width: 600px) { .fichas { grid-template-columns: 1fr; } .ficha-l .fl-num strong { font-size: 19px; } .tabela .esp { min-width: 170px; } }
+#ultimos .tabela td.col-orgaos { min-width: 170px; font-size: 12.5px; line-height: 1.3; }
+#ultimos .tabela td:nth-last-child(-n+3) { white-space: nowrap; }
