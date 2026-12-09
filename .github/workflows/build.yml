@@ -47,6 +47,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_voz.py
 
+      - name: Testes do progresso (recordes, ética, diário, armas, desafios, missão com cão, placar com aceite)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_progresso.py
+
   android:
     runs-on: ubuntu-latest
     continue-on-error: true

@@ -2846,11 +2846,20 @@ function cacAba(a) {
   $("cac-historico").style.display = a === "historico" ? "" : "none";
   $("cac-trofeus").style.display = a === "trofeus" ? "" : "none";
   $("cac-extra").style.display = ["dinheiro", "caes"].includes(a) ? "" : "none";
+  // 09/12: Recordes (recordes, armas, ética), Diário da caçada e Placar com os amigos (progresso.js)
+  for (const [aba, id] of [["recordes", "cac-rec"], ["diario", "cac-diario"], ["placar", "cac-placar"]]) {
+    const el_ = $(id);
+    if (el_) el_.style.display = a === aba ? "" : "none";
+  }
+  if (a === "recordes") renderRecordesAba();
+  if (a === "diario") renderDiarioAba();
+  if (a === "placar") renderPlacarAba();
+  if (a === "trofeus") renderCasarao();
   // 03/12 (limpeza): 5 sub-abas. Resumo traz os últimos 7 dias; Troféus junta Sala, Coleção e Conquistas;
   // Dinheiro junta o balanço por sessão e o lucro por espécie
   if (a === "resumo") carregarCarreiraJogo();
   if (a === "historico") carregarHistorico();
-  else carregarCacExtra();
+  else if (["dinheiro", "caes", "resumo", "trofeus"].includes(a)) carregarCacExtra();
   if (a === "trofeus") carregarColecao();
 }
 async function carregarColecao() {
@@ -2896,11 +2905,12 @@ function renderCacExtra() {
     fetch("/api/lucro").then(r => r.json()).then(x => { const lc = $("cac-lucro"); if (lc && cacAbaAtual === "dinheiro") lc.innerHTML = lucroHtml(x); })
       .catch(() => { const lc = $("cac-lucro"); if (lc) lc.innerHTML = `<p class="vazio">O app não respondeu.</p>`; });
   } else if (cacAbaAtual === "caes") {
-    el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
+    el.innerHTML = `<div id="cac-fichas"></div><h3>Raças</h3><div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
       ${c.imagem ? `<img class="cao-rosto" src="/api/img/${esc(c.imagem)}?r=1" alt="" onerror="if(!this.dataset.p){this.dataset.p=1;this.classList.remove('cao-rosto');this.src='/api/img/${esc(c.imagem)}?p=1'}else{this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'}">` : `<span class="cao-sem">🐕</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
       <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
       ${c.funcao ? `<p class="item-sub">${esc(c.funcao)}${c.especial ? ` Comando especial: <b>${esc(c.especial)}</b>` : ""}${c.voz && c.voz.length ? ` · voz: ${c.voz.map(v => `“${esc(v)}”`).join(", ")}` : ""}</p>` : ""}
       ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
+    renderFichasCaes();
   }
 }
 async function carregarHistorico() {

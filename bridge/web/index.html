@@ -117,11 +117,15 @@
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
           <header class="pag-topo"><h2 data-ajuda="cacadas">Suas caçadas</h2><p>Tudo o que o app registrou desde que você começou a usar.</p>
-            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="trofeus" onclick="cacAba('trofeus')">Troféus</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button></div></header>
+            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="trofeus" onclick="cacAba('trofeus')">Troféus</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button><button data-cac="recordes" onclick="cacAba('recordes')">Recordes</button><button data-cac="diario" onclick="cacAba('diario')">Diário</button><button data-cac="placar" onclick="cacAba('placar')">Placar</button></div></header>
           <div id="cac-historico" class="cac-hist" style="display:none"></div>
           <div id="cac-extra" class="cac-extra" style="display:none"></div>
+          <div id="cac-rec" class="cac-grade" style="display:none"></div>
+          <div id="cac-diario" class="cac-grade" style="display:none"></div>
+          <div id="cac-placar" class="cac-grade" style="display:none"></div>
           <div class="cac-grade" id="cac-trofeus" style="display:none">
             <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar">📖 Álbum</a></h3><div id="sala-trofeus"></div></section>
+            <section class="cac-bloco largo"><h3>Casarão <small class="item-sub">· sugestão: o que merece um lugar nos estandes</small></h3><div id="cac-casarao"></div></section>
             <section class="cac-bloco largo"><h3>Coleção</h3><div id="cac-colecao"></div></section>
             <section class="cac-bloco largo"><h3>Conquistas</h3><div id="cac-conquistas"></div></section>
             <section class="cac-bloco largo cac-partilhar"><h3>Compartilhar</h3>
@@ -200,5 +204,6 @@
 <script src="/instalacao.js"></script>
 <script src="/celular.js"></script>
 <script src="/visuais.js"></script>
+<script src="/progresso.js"></script>
 </body>
 </html>

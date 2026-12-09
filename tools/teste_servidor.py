@@ -161,7 +161,7 @@ try:
             return r.status, r.read()
 
     for caminho in ("/api/ping", "/api/estado", "/api/pois", "/api/cacadas_extra", "/api/carreira", "/api/zonas_ocupadas", "/api/abates", "/api/trofeus", "/api/trofeus_vistos",
-                    "/api/zonas", "/album", "/"):
+                    "/api/zonas", "/api/progresso", "/api/placar", "/album", "/"):
         try:
             st, corpo = get(caminho)
             ok = st == 200 and len(corpo) > 0
@@ -171,6 +171,34 @@ try:
             ok = False
             print("   ", caminho, e)
         confere(ok, f"GET {caminho} responde")
+    # --- 09/12: contrato aceito e terminado com o modo imersão ligado paga 25% a mais
+    _env_ant, _em_ant, _linhas = k.enviar_comando, k.em_reserva, []
+    k.enviar_comando = lambda l: _linhas.extend(l) or True
+    k.em_reserva = lambda: True
+    _mi = {"id": "imr1", "status": "concluida", "creditos": 1000, "reputacao": 10, "imersao": True, "titulo": "t", "contados": []}
+    _mn = {"id": "imr2", "status": "concluida", "creditos": 1000, "reputacao": 10, "titulo": "t2", "contados": []}
+    k.dados["missoes"] += [_mi, _mn]
+    k.cfg["limite_diario_creditos"] = 10 ** 7
+    k.dados.setdefault("pagamentos_dia", {})
+    try:
+        k.pagar_pendentes()
+        confere(_mi.get("creditos_pagos") == 1250 and _mi.get("bonus_imersao") == 250 and _mn.get("creditos_pagos") == 1000,
+                f"modo imersão: contrato paga 25% a mais ({_mi.get('creditos_pagos')} e {_mn.get('creditos_pagos')})")
+    finally:
+        k.enviar_comando, k.em_reserva = _env_ant, _em_ant
+        k.dados["missoes"] = [m for m in k.dados["missoes"] if m["id"] not in ("imr1", "imr2")]
+    # --- 09/12: modo imersão esconde bichos (zonas com bicho, bandos, Espreita) e paga 25% a mais
+    k.cfg["imersao"] = True
+    try:
+        _z = json.loads(get("/api/zonas_ocupadas")[1])
+        _e = json.loads(get("/api/espreita_opcoes")[1])
+        _b = json.loads(get("/api/bandos")[1])
+        confere(_z.get("zonas") == [] and _z.get("imersao") and not _e.get("ok") and "imersão" in (_e.get("erro") or "") and _b == [],
+                "modo imersão: sem zonas com bicho, sem bandos e sem Espreita")
+        _pl = json.loads(get("/api/placar")[1])
+        confere(_pl.get("ativo") is False, "placar: sem aceite a aba pede o aceite (nada vai para a nuvem)")
+    finally:
+        k.cfg["imersao"] = False
     try:                                   # 07/12: filtro "só missões ativas" da camada Manejo
         st, corpo = get("/api/manejo_mapa")
         confere(st == 200 and isinstance(json.loads(corpo).get("missoes"), list), "GET /api/manejo_mapa traz as espécies das missões")

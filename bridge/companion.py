@@ -61,6 +61,7 @@ from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
+from progresso import Progresso
 import voz_cao
 from zonas_bandos import ZonasBandos
 
@@ -702,7 +703,18 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Progresso):
+    VERSAO_APP = VERSAO
+    BONUS_IMERSAO = 0.25
+
+    def imersao(self):
+        """09/12 (usuário): modo imersão: o mapa não mostra bichos (animais, zonas com bicho, bandos, feridos) nem a
+        Espreita; ficam o GPS, o vento e os contratos. Contrato aceito e feito com ele ligado paga 25% a mais."""
+        return self.cfg.get("imersao") is True
+
+    def _salvar_cfg(self):
+        salvar_json(CONFIG_PATH, self.cfg)
+
     def __init__(self):
         self.cfg = carregar_config()
         self.lock = Cadeado()   # 04/12: reentrante (pegar de novo dentro do ciclo travou o app em 01/12)
@@ -1743,6 +1755,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 print("dados do abate para contratos:", e)
             self.registrar_grupo(chave)
             d["abates"].append(ab)
+            try:
+                self.progresso_abate(ab)          # 09/12: recordes pessoais (só texto) e placar a enviar de novo
+            except Exception as e:
+                print("recordes:", e)
             # 02/12 (usuário: "a voz tem que entender que eu abati"): abateu o alvo da tocaia de missão → a tocaia
             # acaba (sem mais avisos do alvo) e o app diz o que falta.
             # 02/12 22h26 (usuário: "Eu abati e ele continuou me atualizando sobre a posição da raposa"): na tocaia
@@ -1880,7 +1896,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                         m["enviado"] = agora
                 continue
             pago_hoje = dia.get(hoje, 0)
-            cred = min(m["creditos"], max(0, self.cfg["limite_diario_creditos"] - pago_hoje))
+            # 09/12 (usuário, modo imersão): contrato feito do aceite ao fim com o modo imersão ligado paga 25% a mais
+            bruto = int(round(m["creditos"] * (1 + self.BONUS_IMERSAO) / 10) * 10) if m.get("imersao") else m["creditos"]
+            if m.get("imersao"):
+                m["bonus_imersao"] = bruto - m["creditos"]
+            cred = min(bruto, max(0, self.cfg["limite_diario_creditos"] - pago_hoje))
             linhas = [f"add_credits {cred} {m['id']}"] if cred > 0 else []
             if cred <= 0:
                 m.setdefault("pago", {})["creditos"] = True
@@ -2005,6 +2025,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             cap["zonas_faltando"] = falt
             cap["corredor"] = any(g in missoes.PREDADORES for g in grupos) and any(z.get("descoberta") for z in zs)
             cap["orgaos"] = any(isinstance(a.get("orgaos"), list) for a in (self.dados.get("abates") or [])[-30:])
+            cap["caes_tipos"] = sorted({voz_cao.tipo_do_cao(c_.get("raca")) for c_ in self.caes_em_campo()} - {None})   # 09/12
         except Exception:
             pass
         return grupos, cap
@@ -2147,6 +2168,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                         return {"ok": False, "erro": "Não consegui cobrar a taxa agora. Tente de novo."}
                     m["taxa_paga"] = taxa
                 m["status"], m["aceita_em"] = "ativa", time.time()
+                m["imersao"] = self.imersao()            # 09/12: aceito com o modo imersão ligado → paga mais (se ficar ligado)
                 alvo_ = (m.get("cond") or {}).get("alvo_id")
                 if m.get("tocaia") and alvo_ is not None:
                     # 08/12 06h50 (usuário: "me mandou fora do horário e para a zona errada"): a zona da oferta foi vista
@@ -2477,7 +2499,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 print("manejo: espécies das missões:", e_)
                 missoes = []
             try:
-                feridos = self.feridos_vivos()
+                feridos = [] if self.imersao() else self.feridos_vivos()     # 09/12: modo imersão
             except Exception as e_:
                 print("manejo: feridos:", e_)
                 feridos = []
@@ -2802,9 +2824,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao"):
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao",
+                     "imersao"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
+            if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
+                for m_ in self.dados.get("missoes") or []:
+                    if m_.get("status") == "ativa" and m_.get("imersao"):
+                        m_["imersao"] = False
+                self.salvar_pendente = True
             if chave == "versoes_teste":         # procura de novo já no canal escolhido
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
@@ -3781,7 +3809,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         se = getattr(self, "sessao", None)
         if ligado:
             if not se:
-                self.sessao = {"inicio": agora, "visto": agora, "cred_ini": cred, "cred": cred,
+                self.sessao = {"inicio": agora, "visto": agora, "cred_ini": cred, "cred": cred, "reserva": self.nivel(),
                                "abates_ini": len(self.dados["abates"]), "pagas_ini": sum(1 for m in self.dados["missoes"] if m["status"] == "paga"),
                                "marcados_ini": len(self.dados.get("avistamentos") or []),
                                "alv_ini": {k: int(v.get("tiros") or 0) for k, v in self.alvejados().items()}}
@@ -3804,6 +3832,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if se:
             r = self.resumo_sessao()
             if r and r.get("minutos", 0) >= 5:
+                try:
+                    self.fechar_sessao_progresso(r, se)        # 09/12: nota de ética e diário da caçada
+                except Exception as e:
+                    print("diário da caçada:", e)
                 self.dados.setdefault("sessoes", []).append(dict(r, fim=se["visto"]))
                 del self.dados["sessoes"][:-20]
         self.sessao = None
@@ -5570,6 +5602,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 except Exception as e:
                     print("comando do cão guardado:", e)
                 self._passo("vigiar_caes", self.vigiar_caes)
+                self._passo("contar_caes", self.contar_caes)        # 09/12: ficha de cada cão
+                if self.placar_ativo() and time.time() - getattr(self, "_placar_olhou", 0) > 60:
+                    self._placar_olhou = time.time()             # 09/12: placar só com o aceite do jogador
+                    threading.Thread(target=self.placar_enviar, daemon=True, name="placar").start()
             self._passo("vigiar_contratos_jogo", self.vigiar_contratos_jogo)
             self._passo("vigiar_populacao", self.vigiar_populacao)
             self._passo("vigiar_compat", self.vigiar_compat)
@@ -5858,7 +5894,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "mapa": self.info_mapa(),
                 "pino_app": self.dados.get("pino_app"),
                 "rota_auto": self.info_autoandar(),
-                "rastreados": rastreados, "ultimo_marcado": getattr(self, "ultimo_marcado", None),
+                "rastreados": [] if self.imersao() else rastreados, "imersao": self.imersao(), "ultimo_marcado": getattr(self, "ultimo_marcado", None),
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
@@ -5896,6 +5932,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
+                "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
                            "agenda_na_ficha": self.cfg.get("agenda_na_ficha", True) is not False,
@@ -6251,7 +6288,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(400, {"erro": "espécie inválida"})
             with APP.lock:
                 return self.responder(200, APP.melhor_hora(tag))
+        if caminho == "/api/progresso":          # 09/12: recordes, armas, diário, cães e casarão
+            with APP.lock:
+                return self.responder(200, APP.progresso_pagina())
+        if caminho == "/api/placar":              # 09/12: placar entre amigos (só com o aceite; rede fora do cadeado)
+            return self.responder(200, APP.placar())
+        if caminho == "/api/desafios":
+            return self.responder(200, APP.desafios())
         if caminho == "/api/zonas_ocupadas":
+            if APP.imersao():
+                return self.responder(200, {"zonas": [], "imersao": True})
             with APP.lock:
                 return self.responder(200, APP.zonas_ocupadas())
         if caminho == "/api/zonas":
@@ -6296,6 +6342,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/licencas_loja":
             return self.responder(200, APP.dados_licencas_loja())
         if caminho == "/api/bandos":
+            if APP.imersao():
+                return self.responder(200, [])
             with APP.lock:
                 return self.responder(200, painel.bandos_mapa(APP))
         if caminho == "/api/agenda":
@@ -6311,6 +6359,9 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/lentidao":
             return self.responder(200, APP.lentidao())
         if caminho == "/api/espreita_opcoes":
+            if APP.imersao():
+                return self.responder(200, {"ok": False, "lista": [], "erro": "Modo imersão ligado: a Espreita mostra onde estão os "
+                                                                                 "bichos. Desligue em Ajustes para usar."})
             with APP.lock:
                 try:
                     t0 = time.perf_counter()
@@ -6509,6 +6560,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.acao_barraca(corpo))
         if p == "/api/carro":
             return self.responder(200, APP.trazer_carro(corpo))
+        if p == "/api/placar_aceitar":
+            return self.responder(200, APP.placar_aceitar(corpo.get("apelido"), corpo.get("aceito") is True))
+        if p == "/api/placar_sair":
+            return self.responder(200, APP.placar_sair())
+        if p == "/api/desafio_criar":
+            return self.responder(200, APP.desafio_criar(corpo))
+        if p == "/api/desafio_apagar":
+            return self.responder(200, APP.desafio_apagar(str(corpo.get("id") or "")))
         if p == "/api/cao":
             return self.responder(200, APP.comando_cao(corpo))
         if p == "/api/ir":

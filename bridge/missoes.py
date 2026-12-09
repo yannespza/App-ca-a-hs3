@@ -196,6 +196,8 @@ def gerar(dados, pois, nome_grupo, grupos_reserva, cap, quantos=1):
             m = campanha(random.choice([g for g in grupos if g not in PREDADORES] or grupos), nome_grupo, nv)
         elif sorteio < 0.28 and cap.get("orgaos") and [g for g in grupos if g not in AVES]:   # abate limpo (mamíferos)
             m = abate_limpo(random.choice([g for g in grupos if g not in AVES]), nome_grupo, nv)
+        elif cap.get("caes_tipos") and sorteio < 0.31:   # 09/12 (usuário: "missões com cão, mas não tão frequentes")
+            m = missao_cao(grupos, nome_grupo, cap["caes_tipos"], nv) or m
         elif grupos and sorteio < 0.28 + 0.10 + 0.04 * nv:   # especiais: mais comuns com o nível
             abatidos = {str(a.get("id")) for a in dados.get("abates", [])}
             av = cap.get("avistamentos") or []
@@ -491,6 +493,8 @@ def conta(m, evento, dentro, arma_tipo_de):
             return False                      # as vagas que sobram precisam ser de espécies novas
         m.setdefault("grupos_feitos", []).append(evento.get("grupo"))
         return True
+    if c.get("cao_tipo") and _tipo_cao((evento.get("cao") or {}).get("raca")) != c["cao_tipo"]:
+        return False                          # 09/12: missão com cão: o cão daquele tipo tinha que estar junto no abate
     if c.get("vital") and not acertou_vital(evento.get("orgaos")):
         return False
     if not conta_agente(c, evento):
@@ -685,6 +689,45 @@ def nome_orgao(tag):
 
 def acertou_vital(orgaos):
     return any(any(v in (o or "").lower() for v in VITAIS) for o in orgaos or [])
+
+
+# ------------------------------------------------------------------ 09/12: missões do Earl com cão (raras)
+# O que cada tipo de cão faz na caça (Advanced Dogs, 9/12) e em que bicho a missão faz sentido
+CAO_MISSAO = {
+    "Retriever": {"grupos": AVES, "cao": "um Labrador", "faz": "buscar a ave abatida",
+                  "fala": "Ave caída no mato ou na água é ave perdida sem um bom cão de busca. Leve o seu Labrador e deixe ele trabalhar."},
+    "Bayer": {"grupos": {"urso", "felino", "porco", "lobo", "coiote"}, "cao": "um Coonhound ou um Foxhound", "faz": "acuar o bicho",
+              "fala": "Bicho bravo a gente não persegue sozinho. Solte o cão, deixe ele acuar e chegue com calma para o tiro."},
+    "BloodHound": {"grupos": {"cervo", "alce", "carneiro", "antilocapra", "antilope", "bisao", "urso"}, "cao": "o Bávaro",
+                   "faz": "seguir o rastro de sangue",
+                   "fala": "Animal ferido não pode ficar no mato. Com o Bávaro junto, nenhum se perde: ele segue o sangue até o fim."},
+    "Pointer": {"grupos": {"faisao", "codorna", "peru", "pomba"}, "cao": "um Braco", "faz": "achar e apontar a ave",
+                "fala": "Ave escondida no capim só aparece com um cão de aponte. Deixe o Braco procurar e fique pronto quando ele travar."},
+    "Beagler": {"grupos": {"coelho", "raposa"}, "cao": "um Beagle", "faz": "tocar a caça na sua direção",
+                "fala": "Coelho e raposa correm em círculo. Solte o Beagle, ele levanta o bicho e traz de volta para perto de você."},
+}
+
+
+def _tipo_cao(raca):
+    partes = str(raca or "").split(".")
+    return partes[2] if len(partes) > 2 and partes[0] == "Companion" and partes[1] == "Type" else None
+
+
+def missao_cao(grupos, nome_grupo, tipos, nivel=0):
+    """09/12 (usuário: "missões do Earl com cão, mas não tão frequentes"): abater com o cão do tipo certo junto.
+    Só sai quando um cão daquele tipo está com você e há na reserva um bicho que combina com ele."""
+    op = [(t, g) for t in tipos if t in CAO_MISSAO for g in grupos if g in CAO_MISSAO[t]["grupos"]]
+    if not op:
+        return None
+    t, g = random.choice(op)
+    info = CAO_MISSAO[t]
+    nome = _g(nome_grupo(g))
+    meta = 1 if g not in PEQUENOS else random.choice([2, 3])
+    m = _base(f"Com o cão: {nome}"[:60], info["fala"],
+              f"Abata {meta} {plural(nome, meta)} com {info['cao']} junto ({info['faz']}).",
+              meta, (VALOR_GRUPO.get(g, 350) * 1.6 + 250) * meta + 120 * nivel)
+    m.update({"tipo": "combo", "grupo": g, "cond": {"cao_tipo": t}, "com_cao": True})   # reputação: agente de sempre (agente_de)
+    return m
 
 
 def abate_limpo(grupo, nome_grupo, nivel=0):

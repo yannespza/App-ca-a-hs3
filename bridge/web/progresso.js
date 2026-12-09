@@ -1,0 +1,211 @@
+// 09/12 (usuário, listas A, B e C): Recordes e armas, Diário da caçada, Placar com o amigo (com aceite), desafios,
+// Casarão (sugestão) e a ficha de cada cão. Os dados vêm de /api/progresso (tudo local) e /api/placar, /api/desafios (nuvem).
+let progDados = null;
+const PROG_MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", platina: "🏅" };
+
+async function carregarProgresso() {
+  try { progDados = await (await fetch("/api/progresso")).json(); } catch { progDados = null; }
+  return progDados;
+}
+const progNum = (v, casas = 1) => v == null ? "–" : String(Math.round(v * 10 ** casas) / 10 ** casas).replace(".", ",");
+
+// ---- aba Recordes: recordes por espécie, estatísticas por arma e caçadas limpas
+async function renderRecordesAba() {
+  const el = $("cac-rec");
+  if (!el) return;
+  el.innerHTML = `<p class="item-sub">Carregando…</p>`;
+  const d = await carregarProgresso();
+  if (!d) { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
+  const seq = d.etica_seq || {};
+  const rec = d.recordes || [];
+  const armas = d.armas || [];
+  el.innerHTML = `
+    <section class="cac-bloco largo"><h3>Recordes pessoais</h3>
+      ${rec.length ? `<table class="tabela"><thead><tr><th>Espécie</th><th>Maior troféu</th><th>Maior peso</th><th>1ª platina</th><th>Abates</th></tr></thead><tbody>
+        ${rec.map(r => `<tr><td><b>${esc(r.especie)}</b></td>
+          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${quando(r.pontos_ts)}</small>` : "–"}</td>
+          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${quando(r.peso_ts)}</small>` : "–"}</td>
+          <td>${r.platina_ts ? quando(r.platina_ts) : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`}
+      <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz).</p></section>
+    <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
+      ${armas.length ? `<table class="tabela"><thead><tr><th>Arma</th><th>Abates</th><th>Distância média</th><th>Mais longo</th><th>Um tiro só</th><th>Órgão vital</th><th>Espécies</th></tr></thead><tbody>
+        ${armas.map(a => `<tr${a.confianca ? ` class="arma-confianca"` : ""}><td><b>${esc(a.arma)}</b>${a.confianca ? ` <span class="selo-confianca" title="Pelo menos 5 abates e a que mais acerta órgão vital">arma de confiança</span>` : ""}</td>
+          <td>${fmt(a.abates)}</td><td>${a.dist_media != null ? a.dist_media + " m" : "–"}</td><td>${a.dist_max != null ? a.dist_max + " m" : "–"}</td>
+          <td>${a.um_tiro_pct}%</td><td>${a.vital_pct != null ? a.vital_pct + "%" : "–"}</td><td>${fmt(a.especies)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vazio">Sem abates ainda.</p>`}</section>
+    <section class="cac-bloco largo"><h3>Ética da caçada</h3>
+      <p>Caçadas limpas seguidas: <b>${fmt(seq.atual || 0)}</b> · melhor sequência: <b>${fmt(seq.melhor || 0)}</b></p>
+      <p class="item-sub">Cada caçada com abate ganha uma nota de 0 a 100 quando a sessão termina. Descontos: tiro a mais (−5 cada, até −15), fora de órgão vital (−10), bicho que demorou mais de 30 s para morrer (−5), calibre fora do indicado (−10), sem licença (−15), multa do fiscal (−20) e animal ferido que fugiu (−15). Limpa = 90 ou mais. As notas ficam no Diário.</p></section>`;
+}
+
+// ---- aba Diário: um relato por caçada
+async function renderDiarioAba() {
+  const el = $("cac-diario");
+  if (!el) return;
+  el.innerHTML = `<p class="item-sub">Carregando…</p>`;
+  const d = await carregarProgresso();
+  const lst = (d && d.diario) || [];
+  el.innerHTML = `<section class="cac-bloco largo"><h3>Diário da caçada</h3>
+    ${lst.length ? lst.map(x => `<div class="diario-item"><div class="diario-topo"><b>${new Date((x.ts || 0) * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</b>
+        ${x.reserva ? `<span>${esc(nomeMapa(x.reserva))}</span>` : ""}
+        ${x.nota != null ? `<span class="nota-etica ${x.limpa ? "limpa" : ""}" title="Nota de ética da caçada">${x.limpa ? "limpa · " : ""}${x.nota}</span>` : ""}</div>
+        <p>${esc(x.texto)}</p></div>`).join("")
+      : `<p class="vazio">Ao terminar cada caçada (10 minutos sem jogo ou fora da reserva), o app escreve aqui um relato curto do que aconteceu.</p>`}</section>`;
+}
+
+// ---- aba Placar: aceite, liga do mês, ranking geral e desafios
+const PLACAR_TERMO = `O placar fica num servidor na internet que só este app usa. Ao entrar, vão para lá:
+  <b>o apelido que você escolher</b> e <b>os números do placar</b>: pontos da liga, abates, platinas, ouros, veteranos,
+  abates limpos, espécies, maior troféu, tiro mais longo, média da nota de ética e a sua melhor sequência de caçadas limpas,
+  além das suas marcas nos desafios.<br>
+  <b>Não vai:</b> o seu nome da Steam (a não ser que você o use como apelido), onde você está no mapa, o seu save, nem nada do seu PC.<br>
+  Qualquer pessoa que tenha o app e tenha entrado no placar vê esses números. Você pode sair quando quiser: sair apaga os seus dados do servidor.`;
+
+async function renderPlacarAba() {
+  const el = $("cac-placar");
+  if (!el) return;
+  el.innerHTML = `<p class="item-sub">Carregando…</p>`;
+  let p;
+  try { p = await (await fetch("/api/placar")).json(); } catch { p = { ok: false, erro: "O app não respondeu." }; }
+  if (!p.ativo) {
+    el.innerHTML = `<section class="cac-bloco largo placar-aceite"><h3>Placar com os amigos</h3>
+      <p>Liga do mês (zera todo mês) e ranking geral (desde sempre) entre quem usa o app, mais desafios que vocês mesmos lançam.</p>
+      <p class="item-sub">${PLACAR_TERMO}</p>
+      <label class="placar-campo">Apelido no placar <input id="placar-apelido" maxlength="24" value="${esc(p.apelido_sugerido || "")}" placeholder="2 a 24 letras"></label>
+      <label class="opcao-hud"><input type="checkbox" id="placar-aceito"><span>Li o que vai para o servidor e aceito participar do placar</span></label>
+      <button class="btn-papel verde" onclick="placarAceitar()">Entrar no placar</button></section>`;
+    return;
+  }
+  const linha = (x, i, mes) => `<tr class="${x.eu ? "placar-eu" : ""}"><td>${i + 1}º</td><td><b>${esc(x.apelido)}</b>${x.eu ? " <small>(você)</small>" : ""}</td>
+      <td><b>${fmt(x.pontos || 0)}</b></td><td>${fmt(x.platinas || 0)}</td><td>${fmt(x.ouros || 0)}</td><td>${fmt(x.abates || 0)}</td>
+      <td>${x.maior ? `${esc(x.maior.especie)} · ${progNum(x.maior.pontos)} pts` : "–"}</td><td>${x.tiro_max ? x.tiro_max + " m" : "–"}</td>
+      ${mes ? "" : `<td>${x.etica_media != null ? x.etica_media : "–"}</td>`}</tr>`;
+  const tabela = (lst, mes) => lst.length ? `<table class="tabela"><thead><tr><th></th><th>Caçador</th><th>Pontos</th><th>🏅</th><th>🥇</th><th>Abates</th><th>Maior troféu</th><th>Tiro mais longo</th>${mes ? "" : "<th>Ética</th>"}</tr></thead>
+      <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
+  const [ano, mm] = (p.mes || "").split("-");
+  const nomeMes = ano ? new Date(+ano, +mm - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
+  el.innerHTML = (p.ok === false ? `<p class="vazio">${esc(p.erro || "")}</p>` : "") + `
+    <section class="cac-bloco largo"><h3>Liga do mês <small class="item-sub">· ${esc(nomeMes)}</small></h3>${tabela(p.liga || [], true)}</section>
+    <section class="cac-bloco largo"><h3>Ranking geral <small class="item-sub">· desde sempre, não zera</small></h3>${tabela(p.geral || [], false)}
+      <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
+      ${fmt(p.jogadores || 0)} ${p.jogadores === 1 ? "caçador" : "caçadores"} no placar. Os números de cada um sobem sozinhos alguns minutos depois de um abate.</p></section>
+    <section class="cac-bloco largo"><h3>Desafios</h3><div id="desafios-lista"><p class="item-sub">Carregando…</p></div>
+      <h4>Lançar um desafio</h4><div id="desafio-form"></div></section>
+    <section class="cac-bloco largo"><p>Você aparece como <b>${esc(p.apelido || "")}</b>.
+      <button class="btn-papel" onclick="placarSair()">Sair do placar (apaga os meus dados do servidor)</button></p></section>`;
+  renderDesafios();
+  renderDesafioForm();
+}
+
+async function placarAceitar() {
+  const ap = ($("placar-apelido") || {}).value || "";
+  const ok = ($("placar-aceito") || {}).checked;
+  if (!ok) return moAviso("Marque que leu e aceita para entrar no placar.", "erro");
+  const r = await post("/api/placar_aceitar", { apelido: ap, aceito: true }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moAviso("Você entrou no placar. Os seus números chegam lá em alguns segundos.", "ok");
+  setTimeout(renderPlacarAba, 4000);
+  renderPlacarAba();
+}
+async function placarSair() {
+  if (!await perguntar("Sair do placar?\n\nO seu apelido, os seus números, as suas marcas e os desafios que você lançou são apagados do servidor. Dá para entrar de novo depois.", "Sair e apagar")) return;
+  const r = await post("/api/placar_sair").catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moAviso("Pronto: os seus dados saíram do placar.", "ok");
+  renderPlacarAba();
+}
+
+async function renderDesafios() {
+  const el = $("desafios-lista");
+  if (!el) return;
+  let r;
+  try { r = await (await fetch("/api/desafios")).json(); } catch { r = { ok: false, erro: "O app não respondeu.", lista: [] }; }
+  const lst = r.lista || [];
+  const unidade = m => m === "pontos" ? " pts" : m === "peso" ? " kg" : " m";
+  el.innerHTML = (r.ok === false ? `<p class="vazio">${esc(r.erro || "")}</p>` : "") + (lst.length ? lst.map(d => {
+    const rg = d.regra || {};
+    const fim = new Date(d.fim);
+    const ents = d.entradas || [];
+    return `<div class="desafio ${d.aberto ? "" : "encerrado"}"><div class="desafio-topo"><b>${esc(d.titulo)}</b>
+        <span>${d.aberto ? `até ${fim.toLocaleDateString("pt-BR")} ${fim.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "encerrado"}</span>
+        <small>lançado por ${esc(d.criador_apelido || "?")}</small>
+        ${d.meu && d.aberto ? `<button class="btn-papel" onclick="desafioApagar('${esc(d.id)}')">Cancelar</button>` : ""}</div>
+      <small class="item-sub">Vale ${esc(d.metrica_nome || rg.metrica)}${rg.sexo ? `, só ${esc(rg.sexo)}` : ""}${rg.reserva_nome ? `, só no ${esc(rg.reserva_nome)}` : ""}; abate depois do início, com licença, calibre indicado pelo jogo e sem multa do fiscal.</small>
+      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + (PROG_MED[e.detalhe.medalha] || "") : ""}</li>`).join("")}</ol>`
+        : `<p class="item-sub">Ninguém marcou ainda.</p>`}
+      ${d.minha ? `<small>A sua melhor marca: ${progNum(d.minha.valor)}${unidade(rg.metrica)} (${quando(d.minha.ts)}).</small>` : ""}</div>`;
+  }).join("") : `<p class="vazio">Nenhum desafio aberto. Lance o primeiro aqui embaixo.</p>`);
+}
+
+async function renderDesafioForm() {
+  const el = $("desafio-form");
+  if (!el) return;
+  const d = progDados || await carregarProgresso();
+  const esps = (d && d.especies_desafio) || [];
+  if (!esps.length) { el.innerHTML = `<p class="vazio">O app ainda não tem a lista de espécies do jogo (Ajustes › Ler os dados de novo, dentro de uma reserva).</p>`; return; }
+  el.innerHTML = `<div class="desafio-form">
+      <label>Espécie <select id="des-esp" onchange="desafioReservas()">${esps.map(e => `<option value="${esc(e.tag)}">${esc(e.nome)}</option>`).join("")}</select></label>
+      <label>Reserva <select id="des-res"></select></label>
+      <label>Vale <select id="des-met">${Object.entries(d.metricas || {}).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+      <label>Sexo <select id="des-sexo"><option value="">qualquer</option><option value="macho">macho</option><option value="fêmea">fêmea</option></select></label>
+      <label>Prazo <select id="des-dias">${[1, 2, 3, 5, 7, 10, 14].map(n => `<option value="${n}"${n === 7 ? " selected" : ""}>${n} ${n === 1 ? "dia" : "dias"}</option>`).join("")}</select></label>
+      <button class="btn-papel verde" onclick="desafioCriar()">Lançar desafio</button></div>
+    <p class="item-sub">As regras são as do jogo: vale só o abate feito depois que o desafio começa, com a licença da espécie, o calibre indicado pelo jogo e sem multa do fiscal. Cada app manda sozinho a melhor marca do seu dono. Até 3 desafios abertos por pessoa.</p>`;
+  desafioReservas();
+}
+function desafioReservas() {
+  const esp = ($("des-esp") || {}).value;
+  const e = ((progDados || {}).especies_desafio || []).find(x => x.tag === esp) || {};
+  const sel = $("des-res");
+  if (sel) sel.innerHTML = `<option value="">qualquer reserva</option>` + (e.reservas || []).map(r => `<option value="${esc(r)}">${esc(nomeMapa(r))}</option>`).join("");
+}
+async function desafioCriar() {
+  const corpo = { especie: $("des-esp").value, reserva: $("des-res").value || null, metrica: $("des-met").value,
+                  sexo: $("des-sexo").value || null, dias: +$("des-dias").value };
+  const r = await post("/api/desafio_criar", corpo).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  moAviso(`Desafio lançado: ${r.titulo}.`, "ok");
+  renderDesafios();
+}
+async function desafioApagar(id) {
+  if (!await perguntar("Cancelar este desafio? As marcas de todos saem junto.", "Cancelar desafio")) return;
+  const r = await post("/api/desafio_apagar", { id }).catch(() => ({ ok: false }));
+  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
+  renderDesafios();
+}
+
+// ---- Troféus › Casarão (só sugestão)
+async function renderCasarao() {
+  const el = $("cac-casarao");
+  if (!el) return;
+  const d = await carregarProgresso();
+  const c = (d && d.casarao) || {};
+  if (!c.save_lido) { el.innerHTML = `<p class="vazio">Abra o jogo uma vez com o app aberto para ele ler o casarão do save.</p>`; return; }
+  const item = x => `<div class="cas-item"><b>${esc(x.especie)}</b>${x.sexo ? ` <small>${esc(x.sexo)}</small>` : ""}
+      ${x.pontos != null ? ` · ${progNum(x.pontos)} pts ${PROG_MED[x.medalha] || ""}` : ""}${x.classe ? ` · ${esc(x.classe)}` : ""}
+      <small> · ${quando(x.ts)}${x.reserva ? " · " + esc(nomeMapa(x.reserva)) : ""}</small>
+      ${(x.motivos || []).length ? `<div class="cas-motivos">${x.motivos.map(m => `<span>${esc(m)}</span>`).join("")}</div>` : ""}</div>`;
+  el.innerHTML = `
+    <h4>Merecem um lugar</h4>${(c.sugestoes || []).length ? c.sugestoes.map(item).join("") : `<p class="item-sub">Nenhum troféu de destaque fora dos estandes.</p>`}
+    ${(c.trocas || []).length ? `<h4>Trocas sugeridas</h4>${c.trocas.map(t => `<div class="cas-item">No estande está um ${esc(t.especie.toLowerCase())} de ${progNum(t.exposto.pontos)} pts; o seu maior tem ${progNum(t.melhor.pontos)} pts (${quando(t.melhor.ts)}).</div>`).join("")}` : ""}
+    <h4>No casarão agora</h4>${(c.expostos || []).length ? c.expostos.map(item).join("") : `<p class="item-sub">Nenhum troféu nos estandes (pelo último save lido).</p>`}
+    <p class="item-sub">Só sugestão: o app não mexe no casarão. Só dá para expor o que foi para a taxidermia (botão Taxidermia na tela do abate); os vendidos não aparecem aqui.</p>`;
+}
+
+// ---- Cães › ficha de cada cão
+async function renderFichasCaes() {
+  const el = $("cac-fichas");
+  if (!el) return;
+  const d = await carregarProgresso();
+  const lst = (d && d.caes) || [];
+  if (!lst.length) { el.innerHTML = ""; return; }
+  const NOMES = { buscas: "Buscas", acuados: "Acuados", rastreios: "Rastreios", procuras: "Procuras", tocadas: "Caças tocadas", levantadas: "Caças levantadas", abates: "Abates junto" };
+  el.innerHTML = `<h3>Ficha de cada cão</h3><div class="fichas-caes">${lst.map(c => `<div class="ficha-cao${c.agora ? " agora" : ""}">
+      <div class="ficha-cao-topo"><b>${esc(c.nome)}</b>${c.agora ? ` <small>com você agora</small>` : ""}</div>
+      <div class="ficha-cao-nums">${Object.entries(c.contadores || {}).filter(([k, v]) => v || k === "abates").map(([k, v]) => `<span><b>${fmt(v)}</b>${esc(NOMES[k] || k)}</span>`).join("")}</div>
+      ${(c.especies || []).length ? `<small class="item-sub">Mais abatidos com ele: ${c.especies.map(([e, n]) => `${esc(e)} (${n})`).join(", ")}</small>` : ""}
+      ${(c.conquistas || []).length ? `<div class="ficha-cao-conq">${c.conquistas.map(q => `<span class="${q.feita ? "feita" : "falta"}" title="${q.feita ? "Conquistada" : `Falta${q.falta === 1 ? "" : "m"} ${q.falta}`}">${q.feita ? "✓ " : ""}${esc(q.nome)}</span>`).join("")}</div>` : ""}
+    </div>`).join("")}</div>
+    <p class="item-sub">O app conta quando o cão começa cada trabalho (buscar, acuar, rastrear, procurar, tocar ou levantar a caça) desde 09/12; os abates com ele junto contam desde o começo.</p>`;
+}

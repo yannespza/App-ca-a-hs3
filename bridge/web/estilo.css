@@ -1157,3 +1157,33 @@ body.apk .so-apk { display: inline-flex !important; }
 .av-linha > span { font-size: 20px; line-height: 1.2; }
 .av-linha b { display: block; } .av-linha small { display: block; opacity: .85; line-height: 1.35; }
 .novidades .av-tit { margin-top: 14px; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; opacity: .75; }
+
+/* 09/12: Recordes, Diário, Placar, Casarão e ficha de cada cão (progresso.js) */
+.selo-confianca { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: var(--musgo, #657e44); color: #fff; }
+.diario-item { padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.diario-item:last-child { border-bottom: 0; }
+.diario-item p { margin: 4px 0 0; line-height: 1.45; }
+.diario-topo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.nota-etica { padding: 1px 8px; border-radius: 9px; background: var(--linha); font-weight: 600; }
+.nota-etica.limpa { background: var(--musgo, #657e44); color: #fff; }
+.placar-aceite label.placar-campo { display: flex; gap: 8px; align-items: center; margin: 10px 0; }
+.placar-aceite input#placar-apelido { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--linha); min-width: 200px; }
+.placar-eu { background: rgba(203, 79, 11, .10); }
+.desafio { padding: 10px 12px; margin: 8px 0; border: 1px solid var(--linha); border-radius: 10px; }
+.desafio.encerrado { opacity: .7; }
+.desafio-topo { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.desafio-rank { margin: 6px 0 4px 18px; padding: 0; }
+.desafio-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.desafio-form label { display: flex; flex-direction: column; font-size: 12px; gap: 3px; }
+.desafio-form select { padding: 5px 6px; border-radius: 6px; border: 1px solid var(--linha); }
+.cas-item { padding: 6px 0; border-bottom: 1px dashed var(--linha); }
+.cas-motivos span { display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: var(--linha); }
+.fichas-caes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.ficha-cao { padding: 10px 12px; border: 1px solid var(--linha); border-radius: 10px; }
+.ficha-cao.agora { border-color: var(--blaze, #cb4f0b); }
+.ficha-cao-nums { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0; }
+.ficha-cao-nums span { display: flex; flex-direction: column; font-size: 11px; min-width: 60px; }
+.ficha-cao-nums b { font-size: 18px; }
+.ficha-cao-conq span { display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border-radius: 9px; font-size: 11px; background: var(--linha); }
+.ficha-cao-conq span.feita { background: var(--musgo, #657e44); color: #fff; }
+.ficha-cao-conq span.falta { opacity: .65; }
