@@ -21,6 +21,7 @@ CATEGORIAS = {
     "Butcher": ("npc", "Açougueiro"),
     "Ranger": ("npc", "Guarda-florestal"),
     "SportsShooter": ("npc", "Atirador esportivo"),
+    "DogHandler": ("npc", "Adestrador de cães"),     # 09/12 (Advanced Dogs): agente novo no Colorado
     "QuickWaypoint": ("pino", "Ponto de rota rápido"),
     "Waypoint": ("pino", "Ponto de rota"),
 }

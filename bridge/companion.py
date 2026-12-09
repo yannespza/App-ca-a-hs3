@@ -2988,7 +2988,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                    ("roedor", ["cão-da-pradaria"]), ("coiote", ["coiote"]), ("lobo", ["lobo"]), ("raposa", ["raposa"]),
                    ("coelho", ["coelho", "lebre"]), ("urso", ["urso"]), ("carneiro", ["carneiro", "cabra"]), ("bisao", ["bisão"])]
     VENDEDORES = {"Ranger": "Guarda-florestal", "SportsShooter": "Atirador esportivo", "Hunter": "Caçador", "Guide": "Guia",
-                  "Butcher": "Açougueiro", "Taxidermist": "Taxidermista"}
+                  "Butcher": "Açougueiro", "Taxidermist": "Taxidermista", "DogHandler": "Adestrador de cães"}
 
     def especies_citadas(self, texto):
         """Espécies da reserva atual cujo nome aparece no texto (ex.: "queixada-de-coleira", "peru-selvagem")."""

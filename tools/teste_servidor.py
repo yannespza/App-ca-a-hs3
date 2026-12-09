@@ -79,6 +79,9 @@ try:
     confere(k.caes_em_campo()[0]["nome"] == "Bob", "cães: estado antigo (só 'cao') ainda funciona")
     k.estado = _est_antes
     k.avisar = lambda *a, **kw: None
+    import mapa as _mapa
+    confere(_mapa.descrever_poi("DA_CO_DogHandler_MapIconData") == ("npc", "Adestrador de cães"),
+            "mapa: o adestrador de cães (09/12) é agente, com nome em português e viagem rápida")
 
     # --- cadeado
     with k.lock:
