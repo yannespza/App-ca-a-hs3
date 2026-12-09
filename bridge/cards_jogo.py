@@ -527,7 +527,7 @@ class CardsJogo:
         dist = float(m.group(1))
         try:
             with open(self.caminho("animais.json"), encoding="utf-8") as f:
-                vivos = json.load(f).get("animais", [])
+                vivos = painel._sem_abatidos(self, json.load(f).get("animais", []))
         except Exception:
             return None
         g = grupo_de(esp)[0]

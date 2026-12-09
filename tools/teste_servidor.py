@@ -560,6 +560,12 @@ try:
     import painel as _pn
     vv_ = _pn._sem_abatidos(k, [{"id": 1, "comp": "Walking"}, {"id": 2, "comp": "Dead"}, {"id": 3}])
     confere([a["id"] for a in vv_] == [1, 3], "bando ao vivo: bicho morto de velho não conta")
+    _escr_ = os.path.join(os.path.dirname(k.caminho("animais.json")), "animais.json")
+    with open(_escr_, "w", encoding="utf-8") as f_:
+        json.dump({"ts": time.time(), "animais": [{"id": 91, "especie": "Animals.Types.Wolf.Gray", "x": 1000, "y": 1000, "comp": "Dead"},
+                                                  {"id": 92, "especie": "Animals.Types.Wolf.Gray", "x": 1100, "y": 1000, "comp": "Walking"}]}, f_)
+    k.__dict__.pop("_vivos_tocaia", None)
+    confere([a["id"] for a in _pn._vivos_da(k, "Animals.Types.Wolf.Gray")] == [92], "zonas com bicho: lobo morto de velho não conta")
     # 08/12 21h23: bando espalhado em grupos: o ícone fica no maior grupo, os outros em "partes"
     pts_ = [(293000, 195000, "a"), (293100, 195600, "b"), (293200, 194400, "c"), (293700, 195100, "d"),
             (309200, 178100, "e"), (344100, 162400, "f"), (344300, 163400, "g"), (345700, 172800, "h")]

@@ -235,7 +235,8 @@ def ao_vivo(c):
     cache = c.__dict__.get("_esp_ao_vivo")
     if cache and cache[0] is base:
         return cache[1]
-    out = {str(a.get("id")): a for a in base if isinstance(a.get("peso_kg"), (int, float)) and a["peso_kg"] > 0}
+    out = {str(a.get("id")): a for a in base if isinstance(a.get("peso_kg"), (int, float)) and a["peso_kg"] > 0
+           and a.get("comp") != "Dead"}      # 08/12: morto de velho não é bicho de missão
     c.__dict__["_esp_ao_vivo"] = (base, out)
     return out
 

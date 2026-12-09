@@ -345,7 +345,7 @@ class TocaiaEarl:
             vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
         except Exception:
             vivos = []
-        a = next((x for x in vivos if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float))), None)
+        a = next((x for x in vivos if str(x.get("id")) == id_ and isinstance(x.get("x"), (int, float)) and x.get("comp") != "Dead"), None)
         if a:
             return {"x": a["x"], "y": a["y"]}, "onde ele está agora", True
         # 07/12 23h33 (usuário: "o lince veterano urgente eu achei pelo filtro de bandos; a missão não avisou que tinha

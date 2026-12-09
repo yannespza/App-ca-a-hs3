@@ -496,7 +496,7 @@ def observar_zonas(c):
     if not isinstance(pos, dict) or not isinstance(h, (int, float)) or not nv or "Hub" in nv:
         return
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return
     if (c.cache.json(c.caminho("animais.json"), None) or {}).get("ts", agora) < agora - 30:
@@ -1711,22 +1711,23 @@ def _vivos_tocaia(c):
     """animais.json (o que o jogo mostra perto) + os bichos da simulação longe, com a espécie do censo. Só para a
     tocaia e as zonas (nunca para voz, cards ou avisos de bicho perto)."""
     try:
-        base = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        todos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
     except Exception:
-        base = []
+        todos = []
+    base = _sem_abatidos(c, todos)       # 08/12 21h25: morto de velho contava "4 lobos na zona" (só havia corpos)
     try:
         import simulacao
         bs = simulacao.bichos(c)
     except Exception:
         bs = {}
-    chave = (id(base), len(base), simulacao._estado(c)["ts"] if bs else None)
+    chave = (id(todos), len(todos), simulacao._estado(c)["ts"] if bs else None)
     cache = c.__dict__.get("_vivos_tocaia")
     if cache and cache[0] == chave:
         return cache[1]
     vivos = list(base)
     try:
         animais = ((c.pop_aqui() or {}).get("animais") or {}) if bs else {}
-        ids = {str(a.get("id")) for a in vivos}
+        ids = {str(a.get("id")) for a in todos}     # o morto também fica fora da simulação (o rastro dele continua lá)
         ids |= {str(x.get("id")) for x in ((getattr(c, "dados", None) or {}).get("abates") or [])[-400:]}   # abatido fica na simulação
         for id_, b in bs.items():
             info = animais.get(id_)
@@ -2284,7 +2285,7 @@ def trajetos_bichos(c, perto, raio_m=1500):
     Lista de (ponto do bicho, zona, id)."""
     out = []
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return out
     for a in vivos:
@@ -2595,7 +2596,7 @@ def bandos_vistos(c, tag, zonas_esp):
     """Animais da espécie que o jogo mostra agora, juntos em bandos (até 150 m um do outro): o meio de cada bando,
     quantos são e a zona da espécie mais perto dele."""
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         return []
     pts = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)]
@@ -2866,7 +2867,7 @@ def _de_onde_vem(c, z, tag, todas, hora_chegada):
         return {"x": meio["x"], "y": meio["y"], "fonte": "animais",
                 "texto": f"o bando ({meio['n']} {'animal' if meio['n'] == 1 else 'animais'}) está a {round(_dist(meio, z))} m da zona agora, {fonte_t}"}
     try:
-        vivos = (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or []
+        vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:
         vivos = []
     perto = [a for a in vivos if isinstance(a.get("x"), (int, float)) and _mesma(a.get("especie"), tag)
