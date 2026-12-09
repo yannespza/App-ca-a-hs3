@@ -1350,12 +1350,12 @@ async function atualizar() {
     : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`);
   barras(s.por_grupo || [], "cac-especies");
   barras((s.por_arma || []).map(([n, v]) => [n.replace(/^ID_/, "").replace(/_/g, " "), v]), "cac-armas");
-  poeHtml("ultimos", d.abates.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Animal</th><th class="num">Peso</th><th class="num">Troféu</th><th class="num">Genética</th><th class="num">Distância</th><th class="num">Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
+  poeHtml("ultimos", d.abates.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Animal</th><th class="nr">Peso</th><th class="nr">Troféu</th><th class="nr">Genética</th><th class="nr">Distância</th><th class="nr">Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
     d.abates.slice(0, 15).map(a => `<tr><td><div class="esp">${silCel(a.especie, a.grupo)}<span><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? `<small>${esc(a.sexo_nome)}</small>` : ""}</span></div></td>
-      <td class="num">${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
-      <td class="num">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
-      <td class="num">${pct(a.genetica)}</td><td class="num">${metros(a.distancia_m)}</td>
-      <td class="num" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
+      <td class="nr">${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
+      <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
+      <td class="nr">${pct(a.genetica)}</td><td class="nr">${metros(a.distancia_m)}</td>
+      <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
       <td class="${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
   renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
@@ -2236,10 +2236,10 @@ async function carregarRelatoriosTocaia() {
   caixa.innerHTML = `<h2>Relatório das espreitas</h2>
     <p class="mh-melhor">${d.total} espreita${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
     <section class="dp-sec"><h4>Acerto por espécie</h4>
-      <div class="tabela-rola"><table class="tabela rt-tab"><thead><tr><th>Espécie</th><th class="num">Espreitas</th><th class="num">Abates</th><th class="num">Bicho veio</th><th class="num">Na hora prevista</th><th class="num">Espera média</th></tr></thead>
-      <tbody>${d.especies.map(s => `<tr><td><div class="esp">${silCel(s.especie !== "?" ? s.especie : null, null)}<b>${esc(s.nome)}</b></div></td><td class="num">${s.total}</td><td class="num"><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
-        <td class="num">${pct(s.chegou, s.total)}</td><td class="num">${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
-        <td class="num">${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table></div>
+      <div class="tabela-rola"><table class="tabela rt-tab"><thead><tr><th>Espécie</th><th class="nr">Espreitas</th><th class="nr">Abates</th><th class="nr">Bicho veio</th><th class="nr">Na hora prevista</th><th class="nr">Espera média</th></tr></thead>
+      <tbody>${d.especies.map(s => `<tr><td><div class="esp">${silCel(s.especie !== "?" ? s.especie : null, null)}<b>${esc(s.nome)}</b></div></td><td class="nr">${s.total}</td><td class="nr"><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
+        <td class="nr">${pct(s.chegou, s.total)}</td><td class="nr">${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
+        <td class="nr">${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table></div>
       <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da espreita.</p></section>
     <section class="dp-sec"><h4>Últimas espreitas</h4>
       ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">

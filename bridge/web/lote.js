@@ -144,11 +144,11 @@ function lucroHtml(d) {
   if (!d.especies || !d.especies.length) return `<p class="vazio">Faça abates para ver quanto cada espécie rende.</p>`;
   const max = Math.max(1, ...d.especies.map(e => Math.abs(e.lucro)));
   return `<p class="item-sub">Saldo de todas as espécies: <b class="${d.total >= 0 ? "sobe" : "desce"}">${din(d.total)}</b>. ${esc(d.nota)}</p>
-    <div class="tabela-rola"><table class="tabela lucro"><thead><tr><th>Espécie</th><th class="num">Abates</th><th class="num">Jogo</th><th class="num">Contratos</th><th class="num">Licenças</th><th class="num">Multas</th><th>Lucro</th><th class="num">Por abate</th></tr></thead>
-    <tbody>${d.especies.map(e => `<tr><td><div class="esp">${silCel(e.tag, null)}<b>${esc(e.nome)}</b></div></td><td class="num">${e.abates}</td><td class="num">${din(e.jogo)}</td><td class="num">${din(e.contratos)}</td>
-      <td class="num">${e.licencas ? "−" + din(e.licencas) : e.ilimitada ? "ilimitada" : "–"}</td><td class="num">${e.multas ? "−" + din(e.multas) : "–"}</td>
+    <div class="tabela-rola"><table class="tabela lucro"><thead><tr><th>Espécie</th><th class="nr">Abates</th><th class="nr">Jogo</th><th class="nr">Contratos</th><th class="nr">Licenças</th><th class="nr">Multas</th><th>Lucro</th><th class="nr">Por abate</th></tr></thead>
+    <tbody>${d.especies.map(e => `<tr><td><div class="esp">${silCel(e.tag, null)}<b>${esc(e.nome)}</b></div></td><td class="nr">${e.abates}</td><td class="nr">${din(e.jogo)}</td><td class="nr">${din(e.contratos)}</td>
+      <td class="nr">${e.licencas ? "−" + din(e.licencas) : e.ilimitada ? "ilimitada" : "–"}</td><td class="nr">${e.multas ? "−" + din(e.multas) : "–"}</td>
       <td><span class="lt-lucro ${e.lucro >= 0 ? "sobe" : "desce"}"><i style="width:${Math.round(100 * Math.abs(e.lucro) / max)}%"></i>${din(e.lucro)}</span></td>
-      <td class="num">${e.por_abate != null ? din(e.por_abate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+      <td class="nr">${e.por_abate != null ? din(e.por_abate) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 // ---------------------------------------------------------------- 62: gráfico da população (Manejo)
