@@ -156,9 +156,11 @@ def armas(abates):
     for a in abates:
         if not _valido(a) or not a.get("arma"):
             continue
-        k = a.get("arma_nome") or a["arma"].replace("ID_", "").replace("_", " ")
-        e = por.setdefault(k, {"arma": k, "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set()})
+        k = a["arma"]                      # 09/12: pela arma (abates antigos não têm o nome bonito)
+        e = por.setdefault(k, {"arma": a["arma"].replace("ID_", "").replace("_", " "), "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set()})
         e["abates"] += 1
+        if a.get("arma_nome"):
+            e["arma"] = a["arma_nome"]
         if isinstance(a.get("distancia_m"), (int, float)) and a["distancia_m"] > 0:
             e["dist"].append(a["distancia_m"])
         if int(a.get("tiros") or 1) == 1:
@@ -631,6 +633,14 @@ class Progresso:
         if c is not None:
             return c
         dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        # 09/12: só as reservas que existem no seu jogo (o jogo já traz arquivos do Alasca, sem mapa jogável): as que têm
+        # mapa exportado pelo mod ou abate seu
+        jogaveis = {a.get("reserva") for a in self.dados.get("abates") or [] if a.get("reserva")}
+        try:
+            import os
+            jogaveis |= {n[5:-5] for n in os.listdir(self.caminho("")) if n.startswith("mapa_") and n.endswith(".json")}
+        except Exception:
+            pass
         saida = []
         for e in dados.get("especies") or []:
             tag = e.get("tag") or e.get("especie") or e.get("id")
@@ -643,7 +653,9 @@ class Progresso:
                 nome = e.get("nome") or tag
             # reservas: o nível do mapa de cada licença ('/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut' → Colorado_BlockOut)
             res = sorted({str(li.get("mapa")).rstrip("/").split("/")[-1] for li in (e.get("licencas") or [])
-                          if isinstance(li, dict) and li.get("mapa")})
+                          if isinstance(li, dict) and li.get("mapa")} & jogaveis)
+            if not res:
+                continue
             saida.append({"tag": tag, "nome": nome, "reservas": res})
         saida.sort(key=lambda x: x["nome"])
         self._esp_desafio = saida
