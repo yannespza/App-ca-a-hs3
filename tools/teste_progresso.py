@@ -126,7 +126,7 @@ a2 = abate(pontos_trofeu=255, peso_kg=90, distancia_m=210)
 f.dados["abates"].append(a2)
 f.progresso_abate(a2)
 txt = f.avisos[-1][0] if f.avisos else ""
-confere("maior veado-de-cauda-branca em troféu" in txt and "mais pesado" in txt and "primeira platina" in txt
+confere("maior veado-de-cauda-branca no Colorado em troféu" in txt and "mais pesado" in txt and "primeira platina" in txt
         and "tiro mais longo com o Rifle 1" in txt, "recorde: troféu, peso, primeira platina e tiro mais longo")
 confere(f.avisos and f.avisos[-1][1].get("card") is False and not f.avisos[-1][1].get("falar"), "recorde: aviso só em texto (sem card, sem voz)")
 rp = {r["especie"]: r for r in f.recordes_pessoais()}["Veado-de-cauda-branca"]
@@ -189,6 +189,31 @@ _rp = {r["especie"]: r for r in f.recordes_pessoais()}["Veado-de-cauda-branca"]
 confere(_rp["pontos"] == 260.5 and _rp["pontos_save"] and _rp["platina"], "recordes: o maior pode ser um de antes do app")
 populacao.ABATES_SAVE[:] = []
 f.__dict__.pop("_abates_so_save", None)
+
+# separado por reserva (09/12 17h09)
+f.dados["abates"].append(abate(reserva="Texas_a", especie="Animals.Types.Deer.WhiteTail.Texas", pontos_trofeu=180, ts=time.time()))
+_m3, _g3, _mm3 = f.numeros_placar()
+confere(set(_g3["por_reserva"]) == {"Colorado_BlockOut", "Texas_a"} and _g3["por_reserva"]["Texas_a"]["abates"] == 1
+        and _mm3["por_reserva"]["Colorado_BlockOut"]["abates"] == 2, "placar: números separados por reserva (geral e mês)")
+_recs = [(r["especie"], r["reserva"]) for r in f.recordes_pessoais()]
+confere(("Veado-de-cauda-branca", "Texas_a") in _recs and ("Veado-de-cauda-branca", "Colorado_BlockOut") in _recs,
+        "recordes: a mesma espécie tem um recorde em cada reserva")
+f.avisos.clear()
+_novo = abate(reserva="Texas_a", pontos_trofeu=190, peso_kg=10, distancia_m=10, arma="ID_X", arma_nome="X")
+f.dados["abates"].append(_novo)
+f.progresso_abate(_novo)
+confere(f.avisos and "em troféu" in f.avisos[-1][0], "recorde: compara só com a mesma reserva (190 no Texas bate 180, mesmo abaixo dos 255 do Colorado)")
+progresso.relatos._post = lambda caminho, corpo, **k: [
+    {"apelido": "A", "eu": True, "geral": {"pontos": 10, "por_reserva": {"Texas_a": {"pontos": 3}, "Colorado_BlockOut": {"pontos": 7}}}, "mensal": {"pontos": 1}},
+    {"apelido": "B", "eu": False, "geral": {"pontos": 5, "por_reserva": {"Texas_a": {"pontos": 5}}}, "mensal": None}]
+f.cfg["placar_aceite"] = {"ts": 1, "termo": progresso.TERMO_PLACAR}
+f.placar_cache = None
+f._placar_cache = None
+_pl = f.placar()
+confere(_pl["reservas"] == ["Colorado_BlockOut", "Texas_a"] and [x["apelido"] for x in _pl["por_reserva"]["Texas_a"]["geral"]] == ["B", "A"]
+        and [x["apelido"] for x in _pl["geral"]] == ["A", "B"], "placar: ranking de cada reserva separado (B lidera no Texas, A no geral)")
+f.cfg["placar_aceite"] = {"ts": 1, "termo": progresso.TERMO_PLACAR}
+progresso.relatos._post = lambda caminho, corpo, **k: enviados.append(caminho) or "ok"
 confere(f.placar_sair()["ok"] and not f.placar_ativo() and "/rpc/hs3_placar_sair" in enviados, "placar: sair apaga e desliga")
 
 print()

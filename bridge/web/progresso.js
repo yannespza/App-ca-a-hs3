@@ -9,6 +9,25 @@ async function carregarProgresso() {
 }
 const progNum = (v, casas = 1) => v == null ? "–" : String(Math.round(v * 10 ** casas) / 10 ** casas).replace(".", ",");
 
+// 09/12 17h09 (usuário: separar por reserva): seletor Todas · Colorado · Texas no placar e nos recordes
+let recRes = "", placarRes = "", placarDados = null;
+const seletorReserva = (lista, atual, fn) => lista.length < 2 ? "" : `<div class="sel-reserva">${["", ...lista].map(r =>
+  `<button class="btn-papel${r === atual ? " ativo" : ""}" onclick="${fn}('${esc(r)}')">${r ? esc(nomeMapa(r)) : "Todas"}</button>`).join("")}</div>`;
+function recFiltro(r) { recRes = r; renderRecordesTabela(); }
+function renderRecordesTabela() {
+  const el = $("rec-tabela");
+  if (!el || !progDados) return;
+  const todos = progDados.recordes || [];
+  const reservas = [...new Set(todos.map(r => r.reserva).filter(Boolean))].sort();
+  const rec = todos.filter(r => !recRes || r.reserva === recRes);
+  el.innerHTML = seletorReserva(reservas, recRes, "recFiltro") + (rec.length ? `<table class="tabela"><thead><tr><th>Espécie</th><th>Maior troféu</th><th>Maior peso</th><th>1ª platina</th><th>Abates</th></tr></thead><tbody>
+        ${rec.map(r => `<tr><td><b>${esc(r.especie)}</b>${!recRes && r.reserva ? `<br><small>${esc(nomeMapa(r.reserva))}</small>` : ""}</td>
+          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${r.pontos_save ? "antes do app" : quando(r.pontos_ts)}</small>` : "–"}</td>
+          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${r.peso_save ? "antes do app" : quando(r.peso_ts)}</small>` : "–"}</td>
+          <td>${r.platina_ts ? quando(r.platina_ts) : r.platina ? "antes do app" : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`);
+}
+
 // ---- aba Recordes: recordes por espécie, estatísticas por arma e caçadas limpas
 async function renderRecordesAba() {
   const el = $("cac-rec");
@@ -17,16 +36,9 @@ async function renderRecordesAba() {
   const d = await carregarProgresso();
   if (!d) { el.innerHTML = `<p class="vazio">O app não respondeu.</p>`; return; }
   const seq = d.etica_seq || {};
-  const rec = d.recordes || [];
   const armas = d.armas || [];
   el.innerHTML = `
-    <section class="cac-bloco largo"><h3>Recordes pessoais</h3>
-      ${rec.length ? `<table class="tabela"><thead><tr><th>Espécie</th><th>Maior troféu</th><th>Maior peso</th><th>1ª platina</th><th>Abates</th></tr></thead><tbody>
-        ${rec.map(r => `<tr><td><b>${esc(r.especie)}</b></td>
-          <td>${r.pontos != null ? `${progNum(r.pontos)} pts ${PROG_MED[r.medalha] || ""}<br><small>${r.pontos_save ? "antes do app" : quando(r.pontos_ts)}</small>` : "–"}</td>
-          <td>${r.peso != null ? `${progNum(r.peso)} kg<br><small>${r.peso_save ? "antes do app" : quando(r.peso_ts)}</small>` : "–"}</td>
-          <td>${r.platina_ts ? quando(r.platina_ts) : r.platina ? "antes do app" : "–"}</td><td>${fmt(r.abates)}</td></tr>`).join("")}</tbody></table>`
-        : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`}
+    <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="rec-tabela"></div>
       <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz). Entram também os abates de antes do app que estão no save do jogo ("antes do app": o save não guarda a data).</p></section>
     <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
       ${armas.length ? `<table class="tabela"><thead><tr><th>Arma</th><th>Abates</th><th>Distância média</th><th>Mais longo</th><th>Um tiro só</th><th>Órgão vital</th><th>Espécies</th></tr></thead><tbody>
@@ -37,6 +49,7 @@ async function renderRecordesAba() {
     <section class="cac-bloco largo"><h3>Ética da caçada</h3>
       <p>Caçadas limpas seguidas: <b>${fmt(seq.atual || 0)}</b> · melhor sequência: <b>${fmt(seq.melhor || 0)}</b></p>
       <p class="item-sub">Cada caçada com abate ganha uma nota de 0 a 100 quando a sessão termina. Descontos: tiro a mais (−5 cada, até −15), fora de órgão vital (−10), bicho que demorou mais de 30 s para morrer (−5), calibre fora do indicado (−10), sem licença (−15), multa do fiscal (−20) e animal ferido que fugiu (−15). Limpa = 90 ou mais. As notas ficam no Diário.</p></section>`;
+  renderRecordesTabela();
 }
 
 // ---- aba Diário: um relato por caçada
@@ -86,9 +99,11 @@ async function renderPlacarAba() {
       <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
   const [ano, mm] = (p.mes || "").split("-");
   const nomeMes = ano ? new Date(+ano, +mm - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
+  placarDados = { p, tabela, nomeMes };
+  if (placarRes && !(p.reservas || []).includes(placarRes)) placarRes = "";
   el.innerHTML = (p.ok === false ? `<p class="vazio">${esc(p.erro || "")}</p>` : "") + `
-    <section class="cac-bloco largo"><h3>Liga do mês <small class="item-sub">· ${esc(nomeMes)}</small></h3>${tabela(p.liga || [], true)}</section>
-    <section class="cac-bloco largo"><h3>Ranking geral <small class="item-sub">· desde sempre, não zera</small></h3>${tabela(p.geral || [], false)}
+    <div id="placar-tabelas"></div>
+    <section class="cac-bloco largo">
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
       🌲 Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
       O ranking geral conta também os abates de antes do app que estão no save de cada um (sem data, arma e distância: ficam fora da liga do mês e do tiro mais longo).
@@ -97,8 +112,21 @@ async function renderPlacarAba() {
       <h4>Lançar um desafio</h4><div id="desafio-form"></div></section>
     <section class="cac-bloco largo"><p>Você aparece como <b>${esc(p.apelido || "")}</b>.
       <button class="btn-papel" onclick="placarSair()">Sair do placar (apaga os meus dados do servidor)</button></p></section>`;
+  renderPlacarTabelas();
   renderDesafios();
   renderDesafioForm();
+}
+
+function placarFiltro(r) { placarRes = r; renderPlacarTabelas(); }
+function renderPlacarTabelas() {
+  const el = $("placar-tabelas");
+  if (!el || !placarDados) return;
+  const { p, tabela, nomeMes } = placarDados;
+  const fonte = placarRes ? ((p.por_reserva || {})[placarRes] || {}) : p;
+  const onde = placarRes ? ` · ${esc(nomeMapa(placarRes))}` : "";
+  el.innerHTML = `<div class="cac-bloco largo">${seletorReserva(p.reservas || [], placarRes, "placarFiltro")}</div>
+    <section class="cac-bloco largo"><h3>Liga do mês <small class="item-sub">· ${esc(nomeMes)}${onde}</small></h3>${tabela(fonte.liga || [], true)}</section>
+    <section class="cac-bloco largo"><h3>Ranking geral <small class="item-sub">· desde sempre, não zera${onde}</small></h3>${tabela(fonte.geral || [], false)}</section>`;
 }
 
 async function placarAceitar() {

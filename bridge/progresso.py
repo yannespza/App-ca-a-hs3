@@ -39,6 +39,23 @@ def _tem_licenca(a):
     return True
 
 
+def reserva_de(a):
+    """09/12 17h09 (usuário: separar por reserva): a reserva do abate ('Colorado_BlockOut', 'Texas_a'); None fora delas
+    (a sede/hub e abates sem reserva)."""
+    r = a.get("reserva")
+    return r if r and r not in ("None", "L_Hub") and "Hub" not in str(r) else None
+
+
+def por_reserva(abates, fn):
+    """{reserva: fn(abates daquela reserva)} só das reservas que têm abate."""
+    grupos = {}
+    for a in abates:
+        r = reserva_de(a)
+        if r:
+            grupos.setdefault(r, []).append(a)
+    return {r: fn(lst) for r, lst in sorted(grupos.items())}
+
+
 def _mes(ts):
     return time.strftime("%Y-%m", time.localtime(ts or 0))
 
@@ -363,18 +380,24 @@ class Progresso:
             return []
         esp = ab.get("especie_nome") or ab.get("grupo_nome")
         msgs = []
-        mesmos = [a for a in anteriores if _valido(a) and (a.get("especie_nome") or a.get("grupo_nome")) == esp]
+        res = reserva_de(ab)          # 09/12 17h09: recorde da espécie naquela reserva
+        try:
+            import extras
+            onde = f" no {extras.nome_mapa(res)}" if res else ""
+        except Exception:
+            onde = ""
+        mesmos = [a for a in anteriores if _valido(a) and (a.get("especie_nome") or a.get("grupo_nome")) == esp and reserva_de(a) == res]
         if mesmos:
             p = ab.get("pontos_trofeu")
             antes_p = max((a.get("pontos_trofeu") or 0 for a in mesmos), default=0)
             if isinstance(p, (int, float)) and p > antes_p > 0:
-                msgs.append(f"maior {esp.lower()} em troféu ({str(round(p, 1)).replace('.', ',')} pts; antes {str(round(antes_p, 1)).replace('.', ',')})")
+                msgs.append(f"maior {esp.lower()}{onde} em troféu ({str(round(p, 1)).replace('.', ',')} pts; antes {str(round(antes_p, 1)).replace('.', ',')})")
             kg = ab.get("peso_kg")
             antes_kg = max((a.get("peso_kg") or 0 for a in mesmos), default=0)
             if isinstance(kg, (int, float)) and kg > antes_kg > 0:
-                msgs.append(f"{esp.lower()} mais pesado ({str(round(kg, 1)).replace('.', ',')} kg)")
+                msgs.append(f"{esp.lower()} mais pesado{onde} ({str(round(kg, 1)).replace('.', ',')} kg)")
         if self.nivel_medalha(ab) == 4 and not any(self.nivel_medalha(a) == 4 for a in mesmos):
-            msgs.append(f"primeira platina de {esp.lower()}")
+            msgs.append(f"primeira platina de {esp.lower()}{onde}")
         arma = ab.get("arma_nome") or ab.get("arma")
         d = ab.get("distancia_m")
         if arma and isinstance(d, (int, float)):
@@ -402,7 +425,8 @@ class Progresso:
             e = a.get("especie_nome") or a.get("grupo_nome")
             if not e:
                 continue
-            r = esp.setdefault(e, {"especie": e, "abates": 0, "pontos": None, "pontos_ts": None, "peso": None,
+            res = reserva_de(a)                   # 09/12 17h09: um recorde por espécie em cada reserva
+            r = esp.setdefault((e, res), {"especie": e, "reserva": res, "abates": 0, "pontos": None, "pontos_ts": None, "peso": None,
                                    "peso_ts": None, "platina_ts": None, "platina": False, "medalha": None,
                                    "pontos_save": False, "peso_save": False})
             r["abates"] += 1
@@ -415,7 +439,7 @@ class Progresso:
                 r["platina"] = True
                 if a.get("ts") and (not r["platina_ts"] or a["ts"] < r["platina_ts"]):
                     r["platina_ts"] = a["ts"]
-        return sorted(esp.values(), key=lambda r: (-(r["pontos"] or 0), r["especie"]))
+        return sorted(esp.values(), key=lambda r: (-(r["pontos"] or 0), r["especie"], r["reserva"] or ""))
 
     # -------------------------------------------------------------- sessão: nota de ética e diário (B3, B5)
     def fechar_sessao_progresso(self, r, se):
@@ -538,13 +562,18 @@ class Progresso:
     def numeros_placar(self):
         abates = self.dados.get("abates") or []
         mes = _mes(time.time())
-        geral = self._numeros_placar(self.abates_carreira())     # 09/12 16h13: com os abates de antes do app (save)
+        carreira = self.abates_carreira()
+        geral = self._numeros_placar(carreira)     # 09/12 16h13: com os abates de antes do app (save)
         geral["do_save"] = len(self.abates_so_no_save())
+        geral["por_reserva"] = por_reserva(carreira, self._numeros_placar)       # 09/12 17h09: separado por reserva
         seq = self.dados.get("etica_seq") or {}
         notas = [x.get("nota") for x in (self.dados.get("diario_cacadas") or [])[-20:] if isinstance(x.get("nota"), (int, float))]
         geral["etica_media"] = round(sum(notas) / len(notas)) if notas else None
         geral["limpas_seguidas"] = seq.get("melhor") or 0
-        return mes, geral, self._numeros_placar([a for a in abates if _mes(a.get("ts")) == mes])
+        do_mes = [a for a in abates if _mes(a.get("ts")) == mes]
+        mensal = self._numeros_placar(do_mes)
+        mensal["por_reserva"] = por_reserva(do_mes, self._numeros_placar)
+        return mes, geral, mensal
 
     def placar_aceitar(self, apelido, aceito):
         apelido = " ".join(str(apelido or "").split())[:24]
@@ -609,11 +638,19 @@ class Progresso:
             linhas = relatos._post("/rpc/hs3_placar_ler", {"p_instalacao": inst, "p_mes": mes}) or []
         except Exception:
             return {"ok": False, "ativo": True, "erro": "Sem internet agora: o placar volta quando a conexão voltar."}
-        def tabela(campo):
-            t = [{"apelido": x["apelido"], "eu": x.get("eu"), **(x.get(campo) or {})} for x in linhas if x.get(campo)]
+        def tabela(campo, res=None):
+            t = []
+            for x in linhas:
+                nums = x.get(campo) or {}
+                if res:
+                    nums = (nums.get("por_reserva") or {}).get(res) or {}
+                if nums:
+                    t.append({"apelido": x["apelido"], "eu": x.get("eu"), **{k: v for k, v in nums.items() if k != "por_reserva"}})
             return sorted(t, key=lambda x: (-(x.get("pontos") or 0), -(x.get("platinas") or 0), -(x.get("abates") or 0)))
+        reservas = sorted({r for x in linhas for c in ("geral", "mensal") for r in ((x.get(c) or {}).get("por_reserva") or {})})
         r = {"ok": True, "ativo": True, "apelido": self.cfg.get("placar_apelido"), "mes": mes,
-             "liga": tabela("mensal"), "geral": tabela("geral"), "jogadores": len(linhas)}
+             "liga": tabela("mensal"), "geral": tabela("geral"), "jogadores": len(linhas), "reservas": reservas,
+             "por_reserva": {res: {"liga": tabela("mensal", res), "geral": tabela("geral", res)} for res in reservas}}
         self._placar_cache = (time.time(), r)
         return r
 
