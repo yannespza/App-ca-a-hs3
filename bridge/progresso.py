@@ -155,15 +155,17 @@ def diario(resumo, abates, reserva_nome=None, nota=None, recordes_novos=()):
 
 
 # ------------------------------------------------------------------ estatísticas por arma (C3)
-def armas(abates):
+def armas(abates, nomes=None):
+    """nomes: {id da arma: nome da loja do jogo} (jogo_dados.json); sem ele, o nome técnico limpo."""
+    nomes = nomes or {}
     por = {}
     for a in abates:
         if not _valido(a) or not a.get("arma"):
             continue
         k = a["arma"]                      # 09/12: pela arma (abates antigos não têm o nome bonito)
-        e = por.setdefault(k, {"arma": a["arma"].replace("ID_", "").replace("_", " "), "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set()})
+        e = por.setdefault(k, {"arma": nomes.get(k) or a["arma"].replace("ID_", "").replace("_", " "), "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set()})
         e["abates"] += 1
-        if a.get("arma_nome"):
+        if a.get("arma_nome") and not nomes.get(k):
             e["arma"] = a["arma_nome"]
         if isinstance(a.get("distancia_m"), (int, float)) and a["distancia_m"] > 0:
             e["dist"].append(a["distancia_m"])
@@ -368,7 +370,12 @@ class Progresso:
 
     def progresso_pagina(self):
         """Tudo da aba Recordes, do Diário, da ficha dos cães e do casarão de uma vez (só leitura, dados locais)."""
-        return {"recordes": self.recordes_pessoais(), "armas": armas(self.dados.get("abates") or []),
+        nomes = {}
+        for c in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []:
+            ch = (c.get("item") or "").split(":")[-1]
+            if ch and c.get("nome"):
+                nomes[ch] = c["nome"]
+        return {"recordes": self.recordes_pessoais(), "armas": armas(self.dados.get("abates") or [], nomes),
                 "diario": self.diario_lista(), "etica_seq": self.dados.get("etica_seq") or {"atual": 0, "melhor": 0},
                 "caes": self.fichas_caes(), "casarao": self.casarao(), "imersao": self.cfg.get("imersao") is True,
                 "especies_desafio": self.especies_desafio(), "metricas": METRICAS}
@@ -658,12 +665,24 @@ class Progresso:
                 nome = nome_especie(tag) or e.get("nome") or tag
             except Exception:
                 nome = e.get("nome") or tag
-            # reservas: o nível do mapa de cada licença ('/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut' → Colorado_BlockOut)
-            res = sorted({str(li.get("mapa")).rstrip("/").split("/")[-1] for li in (e.get("licencas") or [])
-                          if isinstance(li, dict) and li.get("mapa")} & jogaveis)
+            # reservas: a pasta do mapa de cada licença ('/HS3DefaultMaps/Maps/Colorado/Colorado' → Colorado) casada com
+            # o nível que o jogo usa (Colorado_BlockOut, Texas_a)
+            pastas = {str(li.get("mapa")).rstrip("/").split("/")[-2].lower() for li in (e.get("licencas") or [])
+                      if isinstance(li, dict) and str(li.get("mapa") or "").count("/") >= 2}
+            res = sorted(n for n in jogaveis if any(str(n).lower().startswith(p_) for p_ in pastas))
+            fim = str(tag).split(".")[-1].lower()            # variedade de uma reserva só (….Colorado, ….Texas)
+            if any(str(n).lower().startswith(fim) for n in res):
+                res = [n for n in res if str(n).lower().startswith(fim)]
             if not res:
                 continue
             saida.append({"tag": tag, "nome": nome, "reservas": res})
+        # o mesmo nome em duas variedades (carneiro-selvagem do Texas e do Colorado): diz qual
+        vistos = {}
+        for x in saida:
+            vistos[x["nome"]] = vistos.get(x["nome"], 0) + 1
+        for x in saida:
+            if vistos[x["nome"]] > 1:
+                x["nome"] += f" ({x['tag'].split('.')[-1]})"
         saida.sort(key=lambda x: x["nome"])
         self._esp_desafio = saida
         return saida
