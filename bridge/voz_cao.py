@@ -616,6 +616,10 @@ class VozCao:
             if r:
                 r.fechar()                       # o laço da voz abre de novo em ~5 s, com a escolha nova
             return {"ok": True, "salvo": {"mta": self.cfg["voz_cao_mta"], "escuta": self.cfg["voz_cao_escuta"]}}
+        if corpo.get("ver_principal"):
+            r = getattr(self, "_voz_rec", None)
+            return {"ok": True, "vivo": bool(r and r.vivo()), "pronto": bool(r and r.pronto), "info": r.info if r else None,
+                    "linhas": r.saida if r else [], "pendentes": list((r.respostas if r else {}).keys())}
         rec = Reconhecedor(os.path.join(BASE_DIR, "voz_cao_teste"), self.voz_frases(), log=lambda *a: None, mta=bool(corpo.get("mta")))
         rec.escuta = "ouvir2" if corpo.get("escuta") == "ouvir2" else "ouvir"
         t0 = time.time()
@@ -625,18 +629,29 @@ class VozCao:
                 time.sleep(0.1)
             montou_s = round(time.time() - t0, 1)
             r = None
+            mic, blocos = None, 0
             if rec.pronto:
                 rec.ouvir("t1")
+                if corpo.get("mic"):                  # como na tecla N: o microfone do assobio aberto junto
+                    try:
+                        mic = Microfone()
+                        mic.abrir()
+                    except Exception as e:
+                        mic = f"não abriu: {e}"
                 fim = time.time() + float(corpo.get("espera_s") or 8)
                 while time.time() < fim and r is None:
                     r = rec.resposta("t1")
+                    if isinstance(mic, Microfone):
+                        blocos += len(mic.ler())
                     time.sleep(0.05)
+                if isinstance(mic, Microfone):
+                    mic.fechar()
                 if r is None:
                     rec.parar_escuta()
                     time.sleep(1.5)
                     r = rec.resposta("t1")
             return {"ok": True, "montou_s": montou_s, "pronto": rec.pronto, "erro": rec.erro, "info": rec.info,
-                    "resposta": r, "linhas": rec.saida}
+                    "resposta": r, "linhas": rec.saida, "mic": mic if isinstance(mic, str) else (f"{blocos} blocos" if mic else None)}
         finally:
             rec.fechar()
 
