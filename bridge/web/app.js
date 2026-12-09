@@ -2236,10 +2236,11 @@ async function carregarRelatoriosTocaia() {
   caixa.innerHTML = `<h2>Relatório das espreitas</h2>
     <p class="mh-melhor">${d.total} espreita${d.total > 1 ? "s" : ""}, <b>${d.abatidos} com abate (${d.taxa}%)</b>.</p>
     <section class="dp-sec"><h4>Acerto por espécie</h4>
-      <div class="tabela-rola"><table class="tabela rt-tab"><thead><tr><th>Espécie</th><th class="nr">Espreitas</th><th class="nr">Abates</th><th class="nr">Bicho veio</th><th class="nr">Na hora prevista</th><th class="nr">Espera média</th></tr></thead>
-      <tbody>${d.especies.map(s => `<tr><td><div class="esp">${silCel(s.especie !== "?" ? s.especie : null, null)}<b>${esc(s.nome)}</b></div></td><td class="nr">${s.total}</td><td class="nr"><b>${s.abatidos}</b> <small>(${s.taxa}%)</small></td>
-        <td class="nr">${pct(s.chegou, s.total)}</td><td class="nr">${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)} <small>de ${s.com_previsao}</small>` : "–"}</td>
-        <td class="nr">${s.espera_media != null ? s.espera_media + " min" : "–"}</td></tr>`).join("")}</tbody></table></div>
+      <div class="fichas rt-fichas">${d.especies.map(s => `<div class="ficha-l com-extra">${silCel(s.especie !== "?" ? s.especie : null, null)}
+        <div class="fl-txt"><b>${esc(s.nome)}</b><small>${s.total} espreita${s.total === 1 ? "" : "s"} · <em>${s.abatidos} abate${s.abatidos === 1 ? "" : "s"} (${s.taxa}%)</em></small></div>
+        <div class="fl-extra"><span>Bicho veio: <b>${pct(s.chegou, s.total)}</b></span>
+          <span>Na hora prevista: <b>${s.com_previsao ? `${pct(s.no_horario, s.com_previsao)}` : "–"}</b>${s.com_previsao ? ` de ${s.com_previsao}` : ""}</span>
+          <span>Espera média: <b>${s.espera_media != null ? s.espera_media + " min" : "–"}</b></span></div></div>`).join("")}</div>
       <p class="item-sub">“Na hora prevista”: chegou até 30 min de jogo antes ou depois da previsão da espreita.</p></section>
     <section class="dp-sec"><h4>Últimas espreitas</h4>
       ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">
