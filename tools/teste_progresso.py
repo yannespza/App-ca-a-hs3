@@ -115,6 +115,9 @@ class Falso(progresso.Progresso):
 
 
 f = Falso()
+f.dados_especie_jogo = lambda esp: {"medalhas": {"Bronze": 88, "Silver": 158, "Gold": 211, "Platinum": 251}}
+confere([f.nivel_medalha({"especie": ESP, "pontos_trofeu": p_}) for p_ in (50, 100, 170, 220, 260)] == [None, 1, 2, 3, 4],
+        "medalha pelos pontos e a tabela da espécie (bronze a platina)")
 a1 = abate(pontos_trofeu=200, peso_kg=80, distancia_m=150)
 f.dados["abates"].append(a1)
 f.progresso_abate(a1)
@@ -158,8 +161,8 @@ r = f.placar_aceitar("Yannes", True)
 time.sleep(0.3)
 confere(r["ok"] and f.placar_ativo() and "/rpc/hs3_placar_enviar" in enviados, "placar: com o aceite, os números vão")
 mes, geral, mensal = f.numeros_placar()
-confere(geral["platinas"] == 1 and geral["pontos"] == 8 + 4 * 0 + 2 and geral["maior"]["pontos"] == 255,
-        f"placar: pontos = platina 8 + 2 abates limpos ({geral['pontos']})")
+confere(geral["platinas"] == 1 and geral["pontos"] == 8 + 2 + 2 and geral["maior"]["pontos"] == 255,
+        f"placar: pontos = platina 8 + prata 2 + 2 abates limpos ({geral['pontos']})")
 f.dados["abates"][-1]["raiz"] = True
 _m, _g, _mm = f.numeros_placar()
 confere(_g["raiz"] == 1 and _g["pontos_raiz"] == 9 and _g["abates"] == 2, f"placar: abates e pontos no modo raiz ({_g['raiz']}, {_g['pontos_raiz']})")

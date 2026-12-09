@@ -331,13 +331,30 @@ class Progresso:
 
     # -------------------------------------------------------------- recordes (B6)
     def nivel_medalha(self, a):
+        """A medalha do jogo (1 bronze … 4 platina): a que veio no abate ou, sem ela (abates de antes do app, do save),
+        pelos pontos de troféu e a tabela de medalhas da espécie (jogo_dados.json)."""
         n = a.get("medalha_nivel")
         if isinstance(n, int) and n > 0:
             return n
-        med = self.medalhas_especie(a.get("especie") or a.get("especie_jogo") or "") if a.get("especie") else None
         pts = a.get("pontos_trofeu")
-        if med and isinstance(pts, (int, float)):
-            return 4 if pts >= med[1] else 3 if pts >= med[0] else None
+        esp = a.get("especie") or a.get("especie_jogo")
+        if not esp or not isinstance(pts, (int, float)):
+            return None
+        tab = self.__dict__.setdefault("_med_completa", {})
+        if esp not in tab:
+            try:
+                e = self.dados_especie_jogo(esp) or {}
+                med = {k.split(".")[-1]: v for k, v in (e.get("medalhas") or {}).items()}
+            except Exception:
+                med = {}
+            tab[esp] = [(4, med.get("Platinum") or med.get("Diamond")), (3, med.get("Gold")), (2, med.get("Silver")), (1, med.get("Bronze"))]
+        for nivel, minimo in tab[esp]:
+            if isinstance(minimo, (int, float)) and pts >= minimo:
+                return nivel
+        if not any(isinstance(m, (int, float)) for _n, m in tab[esp]):      # sem a tabela completa: só ouro/platina
+            med = self.medalhas_especie(esp)
+            if med:
+                return 4 if pts >= med[1] else 3 if pts >= med[0] else None
         return None
 
     def recordes_novos(self, ab, anteriores):
