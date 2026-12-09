@@ -3543,7 +3543,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             c = dict(c, imagem=foto_cao(c))
             seu = c.get("id") in comprados or (cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca"))
             lst = [a for a in ab if (a.get("cao") or {}).get("raca") == c.get("raca")] if c.get("raca") else []
+            tipo = voz_cao.tipo_do_cao(c.get("raca"))
             caes.append({"nome": nome, "raca": c.get("raca"), "imagem": c.get("imagem"), "seu": bool(seu),
+                         "funcao": voz_cao.FUNCAO.get(tipo), "especial": self.CAO_COMANDOS.get(voz_cao.TIPOS[tipo]["acao"]) if tipo else None,
+                         "voz": voz_cao.TIPOS[tipo]["frases"][:3] if tipo else [],
                          "atual": bool(cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca")), "nome_atual": cao_atual.get("nome") if cao_atual.get("raca") == c.get("raca") else None,
                          "abates_junto": len(lst), "aves_junto": sum(1 for a in lst if a.get("grupo") in self.AVES),
                          "especies": sorted({a.get("especie_nome") for a in lst if a.get("especie_nome")})[:6]})

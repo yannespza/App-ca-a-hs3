@@ -251,6 +251,19 @@ try:
     k.cache = companion.extras.Cache()
     confere(painel.sugerir_setup(k, ELK) is None, "mochila já com arma boa: não sugere nada")
 
+    # --- aba Cães: função, comando especial e palavras de voz das raças (09/12)
+    jd["caes"] = [{"id": "DA_BeagleDefinition", "nome": "Beagle", "raca": "Companion.Type.Beagler.Beagle"},
+                  {"id": "DA_Coonhound_b_Definition", "nome": "Bluetick coonhound", "raca": "Companion.Type.Bayer.CoonHound.b"},
+                  {"id": "DA_CoonhoundDefinition", "nome": "Bluetick coonhound", "raca": "Companion.Type.Bayer.CoonHound"}]
+    with open(os.path.join(mod, "jogo_dados.json"), "w", encoding="utf-8") as f:
+        json.dump(jd, f)
+    k.cache = companion.extras.Cache()
+    _cs = {c["nome"]: c for c in k.cacadas_extra()["caes"]}
+    confere(len(_cs) == 2, "aba Cães: cores da mesma raça viram um cartão só")
+    confere("Toca a caça" in (_cs.get("Beagle") or {}).get("funcao", "") and _cs["Beagle"]["especial"] == "Tocar a caça"
+            and "toca" in _cs["Beagle"]["voz"], "aba Cães: Beagle com função, comando especial e palavras de voz")
+    confere(_cs.get("Bluetick coonhound", {}).get("especial") == "Acuar", "aba Cães: Coonhound acua")
+
     # --- sessão de caça aberta sobrevive ao app reiniciar (04/12)
     lido = k.estado_lido_em
     k.sessao = None

@@ -85,6 +85,16 @@ end
 local function valid(o) return o ~= nil and o:IsValid() end
 local zonasFeitas = nil
 local calmoAte = os.time() + 60   -- os.time(): até quando evitar leituras extras (jogo abrindo, mapa carregando, viagem)
+-- 09/12 (usuário: "precisa ser 90 s? não pode ser 20, 30?"): depois de uma VIAGEM, as leituras leves voltam antes.
+-- leveAte: cão, chão e estrutura (só posição/números do próprio ator, como a posição do caçador, que nunca para): 10 s.
+-- animaisAte: posição dos animais em volta (o jogo cria os da região nova nesses segundos): 30 s.
+-- O resto (barracas 3D, ícones no mapa do jogo, listas do save, contratos, pontos, peso) continua nos 90 s do calmoAte.
+-- Ao abrir o jogo, trocar de mapa e passar o tempo, os três andam juntos (o jogo inteiro está carregando).
+local leveAte, animaisAte = calmoAte, calmoAte
+local function calmoTudo(ate)
+    calmoAte = ate
+    leveAte, animaisAte = math.max(leveAte, ate), math.max(animaisAte, ate)
+end
 -- 07/12 (queda 0x34 às 06:38, 7 s depois do fim do calmo de um teleporte, com 12 ícones e 6 barracas 3D postos no
 -- mesmo instante): leituras de lista dentro de lista (descobertas do save, reputação, pontos, contratos, horários,
 -- troféus, calibres) só 30 s depois do fim do calmo e 15 s depois que o mod mexeu no mapa do jogo (barracas.lua e
@@ -263,13 +273,13 @@ local function readState()
     pcall(function()
         -- 1 = andando no chão (MOVE_Walking); 3 = caindo. O app só guarda "último local" com o caçador no chão
         local pawn = FindFirstOf("HS3PlayerController").Pawn
-        if not valid(pawn) or os.time() <= calmoAte then return end
+        if not valid(pawn) or os.time() <= leveAte then return end
         local mm = pawn.CharacterMovement.MovementMode
         s.chao = (mm == 1 or mm == 2)
     end)
     -- dentro de estrutura de caça (torre, esconderijo): a cada 2 s; o tipo só é procurado ao entrar
     pcall(function()
-        if os.time() <= calmoAte then return end
+        if os.time() <= leveAte then return end
         estrCache.tick = estrCache.tick + 1
         if estrCache.tick % 2 ~= 0 then if estrCache.dentro then s.estrutura = estrCache.dentro end; return end
         local d = FindFirstOf("HS3AttributeSet_Detection")
@@ -301,7 +311,7 @@ local function readState()
     -- 09/12 (Advanced Dogs: até 3 cães; sonda_caes1): todos os cães em campo em s.caes, com o ferimento de cada um
     -- (CompanionBehaviourComponent.CompanionInjury: 0 nenhum, 1 esquerda, 2 direita); s.cao continua sendo o primeiro.
     pcall(function()
-        if os.time() <= calmoAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; caoCache.lista = nil; return end
+        if os.time() <= leveAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; caoCache.lista = nil; return end
         caoCache.tick = caoCache.tick + 1
         if caoCache.tick % 2 == 0 and caoCache.ultimo then s.cao, s.caes = caoCache.ultimo, caoCache.lista; return end   -- lê a cada 2 s
         caoCache.nomes = caoCache.nomes or {}
@@ -1066,7 +1076,7 @@ local function passarTempo(horas)
     if not valid(e) then log("passar tempo: relógio não encontrado"); return end
     horas = math.max(0.25, math.min(23.5, horas))
     e:SkipSolarTime(horas)
-    calmoAte = os.time() + 45      -- o jogo recria os animais depois de passar o tempo: 45 s sem leituras extras
+    calmoTudo(os.time() + 45)      -- o jogo recria os animais depois de passar o tempo: 45 s sem leituras extras
     log(string.format("passar tempo: %.2f h (era %.2f h)", horas, e.CurrentSolarTime))
 end
 
@@ -1517,6 +1527,7 @@ end
 
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
+    leveAte, animaisAte = math.max(leveAte, os.time() + 10), math.max(animaisAte, os.time() + 30)
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura).
     -- 07/12 12h17 (usuário: "toda hora tô teleportando no céu ou sem chão… tem que medir antes de chegar"; parar a
     -- queda depois não funciona): medido de LONGE, o chão vem da colisão grosseira do terreno ainda não carregado e sai
@@ -1672,7 +1683,7 @@ local function periodic()
         nivelDesde = os.time()
         contratosAssin = nil                  -- reserva nova: contratos lidos de novo depois do carregamento
         cacheObj = {}                         -- mapa novo: objetos novos
-        if os.time() + 60 > calmoAte then calmoAte = os.time() + 60 end
+        if os.time() + 60 > calmoAte then calmoTudo(os.time() + 60) end
         caoCache.ultimo = nil
     end
     -- o acampamento (Hub) e o menu não são reservas: nada de exportar mapa/pontos/névoa ali
@@ -1680,7 +1691,7 @@ local function periodic()
     if curto and curto ~= ultimoNivel and FindFirstOf("HS3PlayerController") then
         ultimoNivel = curto
         zonasFeitas = nil; geo = {}
-        calmoAte = os.time() + 90
+        calmoTudo(os.time() + 90)
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
         if f then f:close() else pcall(exportMap) end
         -- pontos e calibres (listas dentro de listas do save) só depois do período calmo, no bloco "zonasFeitas" abaixo:
@@ -1741,7 +1752,7 @@ local function periodic()
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
     if not calmo and ticks % 5 == 3 and #filaMochila == 0 then lerContratosJogo() end
     if not calmo and ticks % 15 == 0 then pcall(writeEquipamento) end
-    if not calmo and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
+    if os.time() > animaisAte and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
     -- pontos descobertos a cada 5 min (o app marca na hora as estruturas por onde você passa)
     -- v0.1.34 tinha um gancho na descoberta: fechou o jogo ao descobrir uma estrutura. Não usar.
     if curto and ticks % 120 == 0 and zonasOk == curto and vezDaLista() then pcall(exportPois) end

@@ -2899,6 +2899,7 @@ function renderCacExtra() {
     el.innerHTML = `<div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
       ${c.imagem ? `<img class="cao-rosto" src="/api/img/${esc(c.imagem)}?r=1" alt="" onerror="if(!this.dataset.p){this.dataset.p=1;this.classList.remove('cao-rosto');this.src='/api/img/${esc(c.imagem)}?p=1'}else{this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'}">` : `<span class="cao-sem">🐕</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
       <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
+      ${c.funcao ? `<p class="item-sub">${esc(c.funcao)}${c.especial ? ` Comando especial: <b>${esc(c.especial)}</b>` : ""}${c.voz && c.voz.length ? ` · voz: ${c.voz.map(v => `“${esc(v)}”`).join(", ")}` : ""}</p>` : ""}
       ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
   }
 }

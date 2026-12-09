@@ -643,3 +643,13 @@ Registro 0x43 (55 bytes), além do que já se lia:
   chegada exata (`barracas_jogo.txt`).
 - O que conferir no jogo: se o modo "nenhum" segura o caçador no ar durante a tela de viagem; se o jogo não devolve o
   modo de andar sozinho; se o pouso em pedra/estrutura respeita a chegada da barraca; o `diferenca_cm` de cada viagem.
+
+## Pausa depois de viagem em dois tempos (09/12, v0.1.392)
+
+- Usuário: "precisa ser 90 s de pausa? não pode ser 20, 30?". Os 90 s (`calmoAte`) protegem o que já fechou o jogo:
+  barraca 3D criada com a região carregando, ícones no mapa do jogo e leituras de lista dentro de lista (as quedas 0x34
+  de 07/12 e 08/12 foram logo DEPOIS do fim do calmo). Isso continua igual.
+- Leituras leves voltam antes depois de um teleporte: `leveAte` = 10 s (cão, chão, estrutura; só campos do próprio
+  ator, como a posição do caçador, que nunca parou) e `animaisAte` = 30 s (posição dos animais; o jogo está criando os
+  da região nova). Ao abrir o jogo, trocar de mapa e passar o tempo (`calmoTudo`) os três andam juntos.
+- Antes: o cão sumia do app por 90 s a cada teleporte (continuava no jogo, ao lado do caçador; conferido pela sonda).
