@@ -6,7 +6,7 @@ Lista do que o usuário pediu para a tocaia (02–03/12/2026). Toda mudança na 
 
 Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é silencioso de fábrica; voz só com falar=True):
 
-1. Oferta da missão urgente do veterano (troféu de 85%+).
+1. Oferta da missão urgente do veterano (troféu de 85%+ e estimado acima de ouro, desde 09/12).
 2. Ao aceitar a missão do veterano: resumo da zona (painel.resumo_zona_veterano): que zona, a que distância e direção fica o ponto, se o veterano está indo para lá (ou já está), de que lado esperar com o vento, viagem rápida. Aceitou sem zona ainda → "quando o jogo mostrar, eu marco a tocaia e faço o resumo"; o resumo vem por voz quando a tocaia é marcada.
 3. Ao chegar no círculo da tocaia (briefing_tocaia, uma vez por plano): só a sua posição em relação ao vento (a favor / de lado / "cuidado: o vento leva o seu cheiro para a zona, fique do lado X") e se o bicho ainda está indo para a zona, já está nela, não está mais indo ou se algo o assustou (alerta ou correndo). Sem distância, lado, tempo, predador nem conselho.
 4. Fim da tocaia (como já era): "Alvo abatido" (urgente: "leve para empalhar"), "X abatido. Tocaia encerrada." (tocaia comum), "o veterano morreu de velhice. A tocaia acabou."
@@ -57,6 +57,12 @@ Voz e som só em seis momentos. Todo o resto é só texto no app (avisar é sile
      espreita só encerra com o peso pedido.
    - Cada bicho conta só na zona da espécie mais perto dele (até 120 m). Antes um bando a 5 m de uma zona e a
      ~115 m da vizinha aparecia nas duas, ou trocava de zona na lista (visto no jogo em 08/12).
+   - 09/12 (usuário: "quando as zonas são perto uma da outra, o app lê que o mesmo bando está nas duas"; no jogo:
+     197 zonas com selo, 62 pares de zonas do mesmo bando acesas juntas e 17 de bandos diferentes): **cada bando conta numa
+     zona só** (`painel.bichos_por_zona`, a mesma leitura no selo verde do mapa, na espreita e em `na_zona`). Bando = o do
+     censo (sem censo: bichos a até 120 m um do outro); grupo do bando longe do resto conta à parte. A zona: a do próprio
+     bando quando o app sabe qual é, senão a com mais bichos dele dentro (até 120 m) e, empatando, a mais perto do meio.
+     Conta quem está a até 120 m dessa zona.
    - Espreita em uso: se ela começou com bicho que serve e na zona só ficaram os que não servem, o app avisa por
      voz, uma vez, e sugere outro bando (como quando o bando sai).
    - Ponto de espera no chão: a visão estimada até a zona entra na escolha (leque de até 60° de cada lado do vento,
@@ -348,6 +354,7 @@ Substitui as ofertas automáticas de tocaia do Earl (desde 20h45 elas tinham 20 
 ## Missão URGENTE do veterano ("importantíssimo")
 
 - Só potencial de 85% para cima (02/12 21h48, usuário; 03/12 ele chamou de "genética": é o potencial do censo, o mesmo número). missoes.VETERANO_MIN. Missões antigas abaixo disso são retiradas sem multa.
+- **Só troféu ACIMA de ouro** (09/12, usuário: "muitos veteranos estão dando OURO; melhor surgirem só quando for ACIMA de ouro; assim ficam missões especiais e vale a pena colocar no casarão"): troféu estimado (potencial × pontos máximos da espécie) ≥ a medalha acima de ouro (Platinum/Diamond) do jogo (`censo.e_lendario`, `TocaiaEarl._acima_de_ouro`). Entre vários, o mais acima do ouro primeiro. A fala diz os pontos estimados. Oferta antiga que é só ouro some sem multa; missão já aceita continua. Fica rara: em 09/12 o Colorado inteiro tinha 1 bicho acima de ouro (bisão de 99%, adulto jovem).
 - Já Veterano no censo → abater + taxidermia, em qualquer lugar do mapa. A oferta é a única com voz.
 - Tocaia só na zona para onde ele vai (ou onde está parado).
 - Uma por vez por reserva; prazo 3 dias do jogo; some do censo = morreu de velhice. Paga a taxidermia. Sai mesmo em defeso, sem multa. Primeira cumprida e paga em 02/12 (veado de 81%, com chamariz).

@@ -108,8 +108,8 @@ O que tem em cada aba:
     defeso, licença). Só vale aquele animal; o ponto da espreita é sugestão (atire de onde
     for melhor). Aceita, vale 45 minutos; desistir não tem multa. Dá para desligar em
     Ajustes.
-  · Missão URGENTE do veterano: quando um animal de potencial troféu (85%+) já é
-    veterano no censo do save, ele pode morrer de velhice. O Earl manda uma missão
+  · Missão URGENTE do veterano: quando um animal de troféu estimado ACIMA de ouro
+    (e potencial de 85%+) já é veterano no censo do save, ele pode morrer de velhice. O Earl manda uma missão
     urgente (é a única oferta falada): abater aquele animal e empalhar (taxidermia).
     Vale em qualquer lugar do mapa; a espreita vai para a zona para onde o jogo mostra ele
     indo, e ao aceitar o app faz um resumo falado da zona. Se ele morrer de

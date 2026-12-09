@@ -374,7 +374,7 @@ class TocaiaEarl:
         return None, None, False
 
     def missao_veterano_urgente(self):
-        """Troféu (potencial ≥ 85%, regra de 02/12 21h48) que já é veterano no censo do save: o Earl manda
+        """Troféu ACIMA DE OURO (regra de 09/12; antes potencial ≥ 85%) que já é veterano no censo do save: o Earl manda
         uma missão urgente para abater e empalhar, onde quer que ele esteja. Uma por vez por reserva. Acompanha:
         vence se ele morrer de velhice (some do censo) e marca a tocaia quando ele aparece perto de você."""
         d, agora = self.dados, time.time()
@@ -398,6 +398,13 @@ class TocaiaEarl:
                 self.salvar_pendente = True
                 continue
             alvo = (m.get("cond") or {}).get("alvo_id")
+            info_ = pop["animais"].get(int(alvo)) if str(alvo).lstrip("-").isdigit() else None
+            if m["status"] == "oferta" and info_ and not self._acima_de_ouro(pop, info_):
+                # 09/12 (usuário: "só quando o veterano for ACIMA de ouro"): a oferta que saiu pela regra antiga (ouro)
+                # some sem multa; a missão já aceita continua até o fim
+                m["status"], m["expirou"], m["motivo_fim"] = "recusada", True, "troféu de ouro, não acima (regra nova)"
+                self.salvar_pendente = True
+                continue
             if str(alvo) not in abatidos and int(alvo) not in pop["animais"]:
                 m["status"], m["expirou"], m["motivo_fim"] = "abandonada", True, "o veterano morreu de velhice antes"
                 self.salvar_pendente = True
@@ -451,13 +458,18 @@ class TocaiaEarl:
             # 02/12 21h48 (usuário): só potencial de 85% para cima (saiu um bisão de 42% por ser top 3 da espécie)
             if (a.get("potencial") or 0) < missoes.VETERANO_MIN:
                 continue
+            # 09/12 (usuário: "muitos veteranos estão dando OURO; melhor surgirem só quando for ACIMA de ouro; assim
+            # ficam missões especiais e vale a pena colocar no casarão"): só troféu estimado acima de ouro
+            # (censo.e_lendario: potencial × pontos máximos ≥ a medalha acima de ouro da espécie)
+            if not self._acima_de_ouro(pop, a, maiores):
+                continue
             # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
-            # 07/12: lendário = troféu acima de ouro (não a pelagem rara)
-            cands.append((1 if censo.e_lendario(a, self.medalhas_especie(a["especie"])) else 0, a.get("potencial") or 0, a))
+            med = self.medalhas_especie(a["especie"])
+            cands.append(((censo.trofeu_estimado(a, med) or 0) / med[1], a))
         if not cands:
             return
-        cands.sort(key=lambda t: (t[0], t[1]), reverse=True)
-        a = cands[0][2]
+        cands.sort(key=lambda t: t[0], reverse=True)          # o mais acima do ouro primeiro
+        a = cands[0][1]
         pos, onde, _ = self._onde_esta(pop, a, abatidos)
         pl = None
         # 02/12 (usuário): a tocaia só é marcada na zona para onde o jogo mostra ele indo (ou onde ele está parado);
@@ -468,12 +480,19 @@ class TocaiaEarl:
             pl = pl_ if pl_.get("ok") else None
         preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
         m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
-                                     d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None)
+                                     d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None,
+                                     pontos_est=censo.trofeu_estimado(a, self.medalhas_especie(a["especie"])))
         m["reserva"] = r
         d["missoes"].append(m)
         d.setdefault("veteranos_missao", []).append(a["id"])
         self.salvar_pendente = True
         self.avisar(m["aviso"], titulo="Missão urgente do Earl", sub=nome_especie(a["especie"]), icone="trilha", falar=True)
+
+    def _acima_de_ouro(self, pop, a, maiores=None):
+        """09/12: troféu do bicho estimado acima de ouro (adulto; medalhas da espécie conhecidas)."""
+        maiores = populacao._maiores(pop) if maiores is None else maiores
+        med = self.medalhas_especie(a["especie"])
+        return bool(med) and censo.e_lendario(a, med, populacao.faixa(a["idade_dias"], maiores.get(a["especie"])))
 
     def _alvos_reservados(self):
         """ids que já são alvo de missão urgente em aberto (a tocaia comum do Earl não oferece o mesmo animal)."""

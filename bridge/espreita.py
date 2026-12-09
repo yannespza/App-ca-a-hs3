@@ -721,16 +721,11 @@ def zonas_com_bicho(c, tag, zonas, pos, pausa=()):
     # 08/12 (teste no jogo: 4 veados a 5 m do centro de uma zona de comer e a 110–119 m da zona vizinha; a lista
     # trocava de zona conforme a ordem): cada bicho conta só na zona da espécie MAIS PERTO dele (até 120 m). Antes
     # valiam todas as zonas a até 120 m e, entre duas com os mesmos bichos, ficava a primeira da lista.
+    # 09/12 (usuário: "o mesmo bando aparece nas duas zonas; para as espreitas a informação tem que ser precisa"):
+    # a regra acima ainda dividia um bando parado entre duas zonas (metade mais perto de cada uma). Agora cada bando
+    # conta numa zona só, a mesma dos selos verdes do mapa (painel.bichos_por_zona).
     zs = [z for z in zonas if z.get("especie") == tag]
-    por_zona = {}
-    for a in vivos:
-        melhor, md = None, RAIO_NA_ZONA
-        for i, z in enumerate(zs):
-            d = painel._dist(a, z)
-            if d < md:
-                melhor, md = i, d
-        if melhor is not None:
-            por_zona.setdefault(melhor, []).append(a.get("id"))
+    por_zona = {i: [a.get("id") for a in bs] for i, bs in painel.bichos_por_zona(c, tag, zs, vivos=vivos, raio=RAIO_NA_ZONA).items()}
     for i in sorted(por_zona):
         z, ids = zs[i], por_zona[i]
         cands.append({"z": z, "n": len(ids), "ids": ids, "pausa": _chave_bando(z) in pausa or painel.chave_zona(z) in pausa,

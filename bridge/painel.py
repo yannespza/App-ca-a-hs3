@@ -2585,11 +2585,78 @@ def _vivos_da(c, tag):
     return r
 
 
-def na_zona(c, tag, z, raio=120, vivos=None):
-    """02/12: quantos animais da espécie o jogo mostra agora dentro da zona (um a um: o bando se espalha por
-    várias zonas vizinhas e o meio do bando pode cair fora de todas)."""
+def bichos_por_zona(c, tag, zonas_esp, vivos=None, raio=120):
+    """09/12 (usuário: "quando as zonas são perto uma da outra, o app lê que o mesmo bando está nas duas"; no jogo:
+    197 zonas com selo verde, 62 pares de zonas do MESMO bando acesas juntas e 17 pares de bandos diferentes, a 25–340 m
+    uma da outra): cada bando conta numa zona só. Bando = o do censo do save (sem censo: bichos juntos a até
+    GRUPO_LIGA_M); um bando espalhado em grupos longe um do outro conta em uma zona por grupo. A zona do grupo: entre
+    as zonas da espécie com algum bicho dele a até `raio` m do centro, a do PRÓPRIO bando (quando o app já sabe qual é),
+    a com mais bichos dele dentro e, empatando, a mais perto do meio do grupo. Conta os bichos do grupo a até `raio` m
+    dessa zona (quem já saiu dela não conta, como antes). Devolve {índice em zonas_esp: [bichos]}."""
     vivos = _vivos_da(c, tag) if vivos is None else vivos
-    return sum(1 for a in vivos if _dist(a, z) < raio)
+    if not zonas_esp or not vivos:
+        return {}
+    cache = c.__dict__.get("_bichos_por_zona")     # guarda as próprias listas (comparadas com "is"), não o id delas
+    if cache and cache[0] is vivos and cache[1] is zonas_esp and cache[2] == (tag, raio, len(vivos), len(zonas_esp)):
+        return cache[3]
+    tabela = ((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}
+    try:
+        censo = (c.pop_aqui() or {}).get("animais") or {}
+    except Exception:
+        censo = {}
+    por_bando = {}
+    for a in vivos:
+        if not isinstance(a.get("x"), (int, float)):
+            continue
+        id_ = a.get("id")
+        info = censo.get(int(id_)) if str(id_).lstrip("-").isdigit() else None
+        b = _chave_bando(info) if info and info.get("bando") is not None else None
+        por_bando.setdefault(b, []).append(a)
+    out = {}
+    for b, lst in por_bando.items():
+        g = _g_aprendido(tabela.get(b)) if b is not None else None
+        for grupo in grupos_de_pontos([(a["x"], a["y"], a) for a in lst]):
+            membros = grupo["itens"]
+            dentro = {}
+            for i, z in enumerate(zonas_esp):
+                k = [a for a in membros if _dist(a, z) < raio]
+                if k:
+                    dentro[i] = k
+            if not dentro:
+                continue
+            proprias = [i for i in dentro if g is not None and str(zonas_esp[i].get("bando_jogo")) == g]
+            meio = {"x": _mediana([a["x"] for a in membros]), "y": _mediana([a["y"] for a in membros])}
+            i = max(proprias or list(dentro), key=lambda i: (len(dentro[i]), -_dist(meio, zonas_esp[i])))
+            out.setdefault(i, []).extend(dentro[i])
+    c.__dict__["_bichos_por_zona"] = (vivos, zonas_esp, (tag, raio, len(vivos), len(zonas_esp)), out)
+    return out
+
+
+def na_zona(c, tag, z, raio=120, vivos=None):
+    """02/12: quantos animais da espécie estão agora na zona. 09/12: cada bando conta numa zona só (bichos_por_zona),
+    entre as zonas da espécie no mapa (descobertas ou não)."""
+    vivos = _vivos_da(c, tag) if vivos is None else vivos
+    zs = _zonas_da_especie(c, tag)
+    if not any(x is z or (x.get("x") == z.get("x") and x.get("y") == z.get("y")) for x in zs):
+        zs = zs + [z]
+    i = next(i for i, x in enumerate(zs) if x is z or (x.get("x") == z.get("x") and x.get("y") == z.get("y")))
+    return len(bichos_por_zona(c, tag, zs, vivos=vivos, raio=raio).get(i, []))
+
+
+def _zonas_da_especie(c, tag):
+    """As zonas da espécie no mapa (lista guardada enquanto as zonas não mudam)."""
+    try:
+        todas = c.zonas_ro()
+    except Exception:
+        todas = []
+    cache = c.__dict__.get("_zonas_da_especie")
+    if not cache or cache[0] is not todas:
+        cache = (todas, {})
+        c.__dict__["_zonas_da_especie"] = cache
+    r = cache[1].get(tag)
+    if r is None:
+        r = cache[1][tag] = [z for z in todas if _mesma(z.get("especie"), tag)]
+    return r
 
 
 def bandos_vistos(c, tag, zonas_esp):

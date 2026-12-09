@@ -35,19 +35,21 @@ class ZonasBandos:
         o jogo mostra perto e pela simulação da reserva toda. Lista curta, pedida a cada poucos segundos pelo mapa."""
         if not self.em_reserva():
             return {"zonas": []}
-        out, por_esp, sabidos = [], {}, self.bandos_sabidos()
-        for z in self.zonas_ro():
-            if not (z.get("descoberta") or str(z.get("bando_jogo")) in sabidos) or not z.get("especie"):
+        # 09/12 (usuário: "o app lê que o mesmo bando está nas duas zonas"): cada bando acende UMA zona
+        # (painel.bichos_por_zona: a do próprio bando, com mais bichos dele dentro), escolhida entre todas as zonas da
+        # espécie no mapa; só aparecem as descobertas ou aprendidas.
+        out, sabidos = [], self.bandos_sabidos()
+        for tag in sorted({z["especie"] for z in self.zonas_ro() if z.get("especie")}):
+            zs = painel._zonas_da_especie(self, tag)
+            try:
+                por_zona = painel.bichos_por_zona(self, tag, zs)
+            except Exception as e:
+                print("zonas ocupadas:", e)
                 continue
-            tag = z["especie"]
-            if tag not in por_esp:
-                try:
-                    por_esp[tag] = painel._vivos_da(self, tag)
-                except Exception:
-                    por_esp[tag] = []
-            n = sum(1 for a in por_esp[tag] if painel._dist(a, z) < 120)
-            if n:
-                out.append({"x": z["x"], "y": z["y"], "n": n, "especie": tag, "especie_nome": z.get("especie_nome")})
+            for i, bichos in por_zona.items():
+                z = zs[i]
+                if bichos and (z.get("descoberta") or str(z.get("bando_jogo")) in sabidos):
+                    out.append({"x": z["x"], "y": z["y"], "n": len(bichos), "especie": tag, "especie_nome": z.get("especie_nome")})
         return {"zonas": out}
 
     # --- 04/12 (usuário): zonas dos bandos aprendidos viram descobertas no mapa do JOGO (comando "descobrir" do mod;

@@ -1174,7 +1174,7 @@ def tocaia_earl(tipo, info, animal, pl, nome_esp, grupo, faixa, classe_nome, dia
     return m
 
 
-def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None):
+def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None, pontos_est=None):
     """02/12 (usuário): troféu que virou veterano pode morrer de velhice a qualquer hora. Missão URGENTE do Earl:
     abater aquele animal (id) e empalhar. `onde` diz de onde vem a posição (visto agora / última vez / bando)."""
     pot = int(round((info.get("potencial") or 0) * 100))
@@ -1190,7 +1190,9 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
                  else f"zona de {(z.get('tipo_nome') or '').lower()}, onde ele está agora")
     else:
         lugar = None
-    fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}% ficou veterano. Mais uns dias e ele morre de "
+    # 09/12 (usuário): só sai com troféu estimado acima de ouro; a fala diz isso
+    trof = f", troféu estimado em ~{round(pontos_est)} pontos (acima de ouro)," if isinstance(pontos_est, (int, float)) else ""
+    fala = (f"Urgente: aquele {nome_esp.lower()} {sexo}{lend} de potencial {pot}%{trof} ficou veterano. Mais uns dias e ele morre de "
             "velhice no mato, e um troféu desses não pode virar comida de urubu. Vá atrás dele, abata e, na tela do abate, escolha Taxidermia em vez de vender. "
             + (f"Marquei uma espreita na {lugar}." if lugar else
                (f"Ele foi visto {onde}, mas ainda não dá para saber para qual zona vai: quando o jogo mostrar ele andando para uma, eu marco a espreita lá."
@@ -1201,11 +1203,12 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
     m.update({"tipo": "combo", "cond": {"alvo_id": info["id"], "taxidermia": True}, "tocaia_earl": "veterano", "urgente": True,
               "prazo_dia": dia + 3, "vendedor": "NPC.Vendor.SportsShooter",
               "alvo": {"id": info["id"], "especie": info["especie"], "sexo": sexo, "idade": "veterano", "potencial": pot,
-                       "chifre": info.get("chifre"), "lendario": bool(info.get("lendario"))}})
+                       "chifre": info.get("chifre"), "lendario": bool(info.get("lendario")),
+                       "pontos_est": round(pontos_est) if isinstance(pontos_est, (int, float)) else None}})
     if pl:
         m["tocaia"] = {"especie": info["especie"], "zona": {"x": pl["zona"]["x"], "y": pl["zona"]["y"]}}
         m["local"] = {"x": pl["espera"]["x"], "y": pl["espera"]["y"], "z": 0, "nome": "Ponto sugerido da espreita", "raio_m": RAIO_TOCAIA_M}
-    m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}% ficou veterano e pode morrer de velhice. "
+    m["aviso"] = (f"Missão urgente do Earl: o {nome_esp.lower()} {sexo} de potencial {pot}%{trof} ficou veterano e pode morrer de velhice. "
                   "Abata e escolha Taxidermia na tela do abate. Veja nos contratos.")
     return m
 

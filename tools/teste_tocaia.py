@@ -303,7 +303,12 @@ def t_veterano_e_fiscal(c, mod, painel, **_):
     c.dados["defeso"] = {NIVEL: [{"especie": ESP, "ate": c.dados.get("dia_jogo", 0) + 10}]}
     c.dados["missoes"] = []
     c._vet_olhou = 0
-    c.missao_veterano_urgente()
+    c.medalhas_especie = lambda esp: (150, 170, 200)        # 09/12: 90% × 200 = 180 pontos, acima de ouro (170)
+    try:
+        c.missao_veterano_urgente()
+    finally:
+        del c.medalhas_especie
+        c.dados["defeso"] = {}
     urg = [m for m in c.dados["missoes"] if m.get("urgente")]
     assert urg and str(urg[0]["cond"]["alvo_id"]) == "501", f"urgente não saiu em defeso: {urg}"
     c.dados["missoes"], c.dados["defeso"] = [], {}
@@ -694,8 +699,17 @@ def t_hora_sair_servidor(c, mod, painel, **_):
     c.emboscada_ativa = None
 
 
-@regra("Missão urgente do veterano só com potencial de 85%+ (top 3 fraco não conta); a antiga abaixo disso é retirada sem multa")
+@regra("Missão urgente do veterano só com potencial de 85%+ E troféu estimado ACIMA de ouro (09/12, usuário); a oferta "
+       "antiga abaixo disso é retirada sem multa")
 def t_veterano_85(c, mod, painel, **_):
+    c.medalhas_especie = lambda esp: (150, 170, 200)          # ouro 150, acima de ouro 170, máximo 200
+    try:
+        _t_veterano_85(c, mod, painel)
+    finally:
+        del c.medalhas_especie
+
+
+def _t_veterano_85(c, mod, painel):
     cenario(c, mod, animais=[])
     anim = {i: {"id": i, "especie": ESP, "sexo": i % 2, "idade_dias": 300 + i, "potencial": 0.3, "bando": 1} for i in range(1, 30)}
     anim[601] = {"id": 601, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.80, "bando": 1}   # veterano, top 1, 80%
@@ -713,7 +727,16 @@ def t_veterano_85(c, mod, painel, **_):
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
     c._vet_olhou = 0
     c.missao_veterano_urgente()
-    assert any(m.get("urgente") and m["status"] == "oferta" for m in c.dados["missoes"]), "não saiu a de 86%"
+    oferta = next((m for m in c.dados["missoes"] if m.get("urgente") and m["status"] == "oferta"), None)
+    assert oferta, "não saiu a de 86% (172 pontos, acima de ouro)"
+    assert "acima de ouro" in oferta["descricao"] + oferta.get("fala", "") or "acima de ouro" in oferta["aviso"], oferta["aviso"]
+    # 09/12: com o acima de ouro da espécie em 190, os 86% (172 pontos) são só ouro: a oferta some sem multa e não sai outra
+    c.medalhas_especie = lambda esp: (150, 190, 200)
+    c.dados["veteranos_missao"] = []
+    c._vet_olhou = 0
+    c.missao_veterano_urgente()
+    assert oferta["status"] == "recusada" and not oferta.get("penalidade") and "ouro" in oferta.get("motivo_fim", ""), oferta
+    assert not [m for m in c.dados["missoes"] if m.get("urgente") and m["status"] == "oferta"], "saiu missão para veterano de ouro"
     c.dados["missoes"] = []
 
 
@@ -2643,6 +2666,53 @@ def t_saltos_fora_da_agua(c, mod, painel, **_):
         c.enviar_comando = ec
         c._ponte = None
         cenario(c, mod)
+
+
+@regra("Bando numa zona só (09/12, usuário: 'o app lê que o mesmo bando está nas duas zonas'): duas zonas do mesmo "
+       "bando a 100 m, bando entre elas: o mapa acende UMA e a espreita oferece UMA")
+def t_bando_uma_zona(c, mod, painel, **_):
+    import espreita
+    za = {"x": Z_BEBER["x"], "y": Z_BEBER["y"]}
+    zb = {"x": Z_BEBER["x"] + 10000, "y": Z_BEBER["y"]}            # 100 m: comer e beber do mesmo bando
+    zs = [zona(za, grupo=21), zona(zb, tipo="Eating", grupo=21)]
+    bichos = [{"id": 300 + k, "especie": ESP, "x": Z_BEBER["x"] + 3000 + k * 1500, "y": Z_BEBER["y"] + 500 * k} for k in range(4)]
+    _missao(c, especie=ESP)
+    cenario(c, mod, zonas=zs, animais=bichos)
+    c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+    oc = c.zonas_ocupadas()["zonas"]
+    assert len(oc) == 1 and oc[0]["n"] == 4, oc
+    bs = espreita.opcoes(c)["lista"][0]["bandos"]
+    assert len(bs) == 1 and bs[0]["na_zona"] == 4, [(b["zx"], b["na_zona"]) for b in bs]
+    zz = [z for z in c.zonas_ro() if z.get("especie") == ESP]
+    assert sum(painel.na_zona(c, ESP, z) for z in zz) == 4, [painel.na_zona(c, ESP, z) for z in zz]
+    c.dados["missoes"] = []
+
+
+@regra("Bando numa zona só (09/12): zonas de bandos diferentes coladas (40 m); o bando conhecido fica na zona DELE, "
+       "e dois bandos lado a lado acendem cada um a sua")
+def t_bando_zona_propria(c, mod, painel, **_):
+    za = {"x": Z_BEBER["x"], "y": Z_BEBER["y"]}                      # zona do bando 31
+    zb = {"x": Z_BEBER["x"] + 4000, "y": Z_BEBER["y"]}              # zona do bando 32, a 40 m
+    zs = [zona(za, grupo=31), zona(zb, grupo=32)]
+    # bando do censo 7 (aprendido: bando 31 do mapa) parado mais perto da zona do 32
+    bichos = [{"id": 400 + k, "especie": ESP, "x": Z_BEBER["x"] + 3500, "y": Z_BEBER["y"] + 800 * k} for k in range(3)]
+    c.populacao = {NIVEL: {"animais": {400 + k: {"especie": ESP, "sexo": 0, "idade_dias": 900, "bando": 7} for k in range(3)}}}
+    c.dados.setdefault("bando_zonas", {})[NIVEL] = {f"{ESP}|7": {"31": 5}}
+    try:
+        cenario(c, mod, zonas=zs, animais=bichos)
+        c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        oc = c.zonas_ocupadas()["zonas"]
+        assert len(oc) == 1 and dist(oc[0], za) < 5 and oc[0]["n"] == 3, oc
+        # outro bando (censo 8, sem aprender) dentro da zona do 32: cada zona com o seu
+        mais = [{"id": 500 + k, "especie": ESP, "x": zb["x"] + 500, "y": zb["y"] - 600 * (k + 1)} for k in range(2)]
+        c.populacao[NIVEL]["animais"].update({500 + k: {"especie": ESP, "sexo": 1, "idade_dias": 900, "bando": 8} for k in range(2)})
+        cenario(c, mod, zonas=zs, animais=bichos + mais)
+        c.__dict__.pop("_vivos_tocaia", None); c.__dict__.pop("_vivos_da", None)
+        oc = sorted(c.zonas_ocupadas()["zonas"], key=lambda o: o["x"])
+        assert len(oc) == 2 and [o["n"] for o in oc] == [3, 2], oc
+    finally:
+        c.populacao = {}
+        c.dados.get("bando_zonas", {}).pop(NIVEL, None)
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]
