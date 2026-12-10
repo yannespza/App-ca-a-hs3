@@ -1,6 +1,6 @@
 """Comandos do cão por voz (09/12, pedido do usuário). Desligado de fábrica (Ajustes › "Comandos do cão por voz").
 
-Com o jogo na frente e numa reserva: segure N (o jogo não usava essa tecla em 02/12), espere o bipe e fale a ordem
+Com o jogo na frente e numa reserva: segure a tecla da voz (N de fábrica; dá para trocar nos Ajustes desde 10/12), espere o bipe e fale a ordem
 ("vem", "fica", "vai lá", "cheira isso"...) ou assobie. Ao soltar, o app manda o comando pelo mesmo caminho dos
 botões do cão (comando_cao). A tecla fica no app, não no mod: mudar isto não pede reabrir o jogo.
 
@@ -509,6 +509,105 @@ class Reconhecedor:
         self.pronto = False
 
 
+# ---------------------------------------------------------------- tecla da voz (10/12)
+# 10/12 08h39 (usuário: "opção de escolher teclas já sugerindo teclas livres do jogo"): a tecla sai do config
+# (voz_cao_tecla, padrão N). As teclas que o jogo usa vêm do mod (teclas_jogo.txt: "IA_Acao = Tecla1,Tecla2", lidas
+# do sistema de entrada do jogo, já com as que o jogador mudou nos controles; sonda_teclas 10/12).
+# nome no app → (código da tecla no Windows, nome da tecla no jogo, rótulo)
+TECLAS = {}
+for _c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+    TECLAS[_c] = (ord(_c), _c, _c)
+for _i, _n in enumerate(("Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")):
+    TECLAS[str(_i)] = (0x30 + _i, _n, str(_i))
+for _i in range(1, 13):
+    TECLAS[f"F{_i}"] = (0x6F + _i, f"F{_i}", f"F{_i}")
+for _i, _n in enumerate(("NumPadZero", "NumPadOne", "NumPadTwo", "NumPadThree", "NumPadFour", "NumPadFive",
+                         "NumPadSix", "NumPadSeven", "NumPadEight", "NumPadNine")):
+    TECLAS[f"Num{_i}"] = (0x60 + _i, _n, f"{_i} do teclado numérico")
+TECLAS.update({
+    "Mouse4": (0x05, "ThumbMouseButton", "botão lateral do mouse (voltar)"),
+    "Mouse5": (0x06, "ThumbMouseButton2", "botão lateral do mouse (avançar)"),
+    "Insert": (0x2D, "Insert", "Insert"), "Home": (0x24, "Home", "Home"), "End": (0x23, "End", "End"),
+    "PageUp": (0x21, "PageUp", "Page Up"), "PageDown": (0x22, "PageDown", "Page Down"), "Delete": (0x2E, "Delete", "Delete"),
+})
+TECLA_PADRAO = "N"
+# ordem das sugestões: perto da mão esquerda (WASD) e os botões laterais do mouse primeiro
+SUGESTAO = ["N", "G", "H", "T", "Y", "X", "Mouse4", "Mouse5", "U", "P", "I", "Num0", "F10", "F11"]
+# teclas do próprio mod do app (F6 andar sozinho, F7/F8/F9) e as do Windows/jogo que não aparecem na leitura
+TECLAS_DO_MOD = {"F6": "andar sozinho (app)", "F7": "atalho do app", "F8": "atalho do app", "F9": "foto do troféu (app)"}
+TECLAS_FIXAS = {"F12": "captura de tela da Steam"}
+# 09/12 (leitura do jogo do usuário em 10/12 08h41): usadas quando o mod ainda não mandou a lista
+TECLAS_JOGO_PADRAO = {"IA_Shortcut_Licenses": ["L"], "IA_Shortcut_HuntHistory": ["K"], "IA_Interact": ["E"], "IA_Crouch": ["LeftControl"],
+                      "IA_Move": ["W", "S", "A", "D"], "IA_AutoRun": ["Z"], "IA_Jump": ["SpaceBar"], "IA_Weapon_Reload": ["R"],
+                      "IA_OpenCompanionOrderMenu": ["C"], "IA_WeaponHotkey_1": ["One"], "IA_WeaponHotkey_2": ["Two"],
+                      "IA_NextCamera": ["V"], "IA_PrevCamera": ["B"], "IA_FreeLook": ["LeftAlt"], "IA_Flashlight": ["F"],
+                      "IA_HS3ToggleInventory": ["Q"], "IA_ItemHotkey_1": ["Three"], "IA_ItemHotkey_2": ["Four"],
+                      "IA_ItemHotkey_3": ["Five"], "IA_ItemHotkey_4": ["Six"], "IA_ItemHotkey_5": ["Seven"], "IA_ItemHotkey_6": ["Eight"],
+                      "IA_Sprint": ["LeftShift"], "IA_Shortcut_Contracts": ["O"], "IA_Shortcut_FieldJournal": ["J"],
+                      "IA_GPSHotkey": ["Tab"], "IA_Shortcut_Map": ["M"]}
+NOMES_ACAO = {"IA_Shortcut_Licenses": "licenças", "IA_Shortcut_HuntHistory": "histórico de caçadas", "IA_Interact": "interagir",
+              "IA_Crouch": "agachar", "IA_Move": "andar", "IA_Weapon_Fire": "atirar", "IA_AutoRun": "andar sozinho",
+              "IA_Jump": "pular", "IA_Weapon_Reload": "recarregar", "IA_OpenCompanionOrderMenu": "roda do cão", "IA_Aim": "mirar",
+              "IA_WeaponHotkey_1": "arma 1", "IA_WeaponHotkey_2": "arma 2", "IA_NavigationPing": "marcar no mapa",
+              "IA_NextCamera": "trocar a câmera", "IA_PrevCamera": "câmera anterior", "IA_FreeLook": "olhar em volta",
+              "IA_FreelookTap": "olhar em volta", "IA_Flashlight": "lanterna", "IA_Prone": "deitar", "IA_HS3ToggleInventory": "mochila",
+              "IA_HS3HolsterEquipment": "guardar o equipamento", "IA_Sprint": "correr", "IA_Shortcut_Contracts": "contratos",
+              "IA_Shortcut_FieldJournal": "diário de campo", "IA_GPSHotkey": "GPS", "IA_Shortcut_Map": "mapa",
+              "IA_HoldBreath": "segurar a respiração", "IA_TrackAnimal": "seguir rastro", "IA_IR_Mode_Cycle": "modo da mira",
+              "IA_ExitVehicle": "sair do carro", "IA_ToggleLights": "faróis", "IA_ToggleRadio": "rádio"}
+
+
+def nome_acao(ia):
+    if ia in NOMES_ACAO:
+        return NOMES_ACAO[ia]
+    m = re.match(r"IA_ItemHotkey_(\d+)$", ia)
+    if m:
+        return f"item {m.group(1)}"
+    return ia[3:] if ia.startswith("IA_") else ia
+
+
+def ler_teclas_jogo(caminho):
+    """teclas_jogo.txt do mod → {"IA_Acao": ["Tecla", ...]}; sem o arquivo, a lista do jogo do usuário em 10/12."""
+    try:
+        acoes = {}
+        with open(caminho, "r", encoding="utf-8") as f:
+            for linha in f:
+                if " = " in linha:
+                    ia, ks = linha.strip().split(" = ", 1)
+                    acoes[ia] = [k for k in ks.split(",") if k and not k.startswith("Gamepad")]
+        if acoes:
+            return acoes, True
+    except OSError:
+        pass
+    return dict(TECLAS_JOGO_PADRAO), False
+
+
+def teclas_ocupadas(acoes):
+    """{nome da tecla no app: "o que ela faz"} para as teclas do app que o jogo (ou o mod) já usa."""
+    por_ue = {}
+    for ia, ks in acoes.items():
+        for k in ks:
+            por_ue.setdefault(k, [])
+            if nome_acao(ia) not in por_ue[k]:
+                por_ue[k].append(nome_acao(ia))
+    ocup = {}
+    for nome, (_, ue, _) in TECLAS.items():
+        if ue in por_ue:
+            ocup[nome] = ", ".join(por_ue[ue])
+    for k, o in list(TECLAS_DO_MOD.items()) + list(TECLAS_FIXAS.items()):
+        ocup.setdefault(k, o)
+    return ocup
+
+
+def teclas_livres(ocupadas, quantas=6):
+    livres = [k for k in SUGESTAO if k not in ocupadas]
+    return livres[:quantas]
+
+
+def tecla_da_config(valor):
+    return valor if valor in TECLAS else TECLA_PADRAO
+
+
 # ---------------------------------------------------------------- Windows: tecla, janela do jogo, microfone
 VK_N = 0x4E
 
@@ -640,7 +739,20 @@ class VozCao:
                 "info": (r.info if r else None) or {},
                 "ultimo": getattr(self, "voz_cao_ultimo", None), "cao": cao.get("nome"),
                 "tipo": " + ".join(TIPOS[t]["nome"] for t in tipos) or None,
-                "palavras": [{"acao": NOMES.get(a, a), "frases": fr} for a, fr in palavras.items()]}
+                "palavras": [{"acao": NOMES.get(a, a), "frases": fr} for a, fr in palavras.items()],
+                **self.voz_tecla_info()}
+
+    def voz_tecla(self):
+        return tecla_da_config(self.cfg.get("voz_cao_tecla"))
+
+    def voz_tecla_info(self):
+        """10/12: tecla da voz, as teclas livres sugeridas e, se a escolhida estiver ocupada no jogo, o que ela faz lá."""
+        acoes, do_jogo = ler_teclas_jogo(self.caminho("teclas_jogo.txt") if hasattr(self, "caminho") else "")
+        ocup = teclas_ocupadas(acoes)
+        t = self.voz_tecla()
+        return {"tecla": t, "tecla_rotulo": TECLAS[t][2], "tecla_ocupada": ocup.get(t), "teclas_livres": teclas_livres(ocup),
+                "teclas_lidas_do_jogo": do_jogo,
+                "teclas": [{"k": k, "rotulo": TECLAS[k][2], "ocupada": ocup.get(k)} for k in TECLAS]}
 
     def cuidar_voz_cao(self):
         ligado = self.cfg.get("voz_cao") is True and os.name == "nt"
@@ -759,7 +871,7 @@ class VozCao:
                         rec.abrir()
                     except Exception as e:
                         self._voz_erro = f"não abriu o reconhecedor do Windows: {e}"
-                if not (tecla_apertada() and self.em_reserva() and jogo_na_frente()):
+                if not (tecla_apertada(TECLAS[self.voz_tecla()][0]) and self.em_reserva() and jogo_na_frente()):
                     time.sleep(0.03)
                     continue
                 seq += 1
@@ -773,7 +885,8 @@ class VozCao:
     def _voz_uma_vez(self, rec, id_, segurar=None, sem_bipe=False, sem_mic=False):
         """Tecla apertada: bipe, escuta (palavra e assobio), solta, decide e manda o comando.
         segurar: só no teste (/api/voz_teste), segundos de "tecla" sem apertar nada; não manda comando ao cão."""
-        apertada = (lambda: time.time() - inicio < segurar) if segurar else tecla_apertada
+        vk = TECLAS[self.voz_tecla()][0]
+        apertada = (lambda: time.time() - inicio < segurar) if segurar else (lambda: tecla_apertada(vk))
         inicio = time.time()
         marcas = {"apertou": time.strftime("%H:%M:%S")}
         if not sem_bipe:

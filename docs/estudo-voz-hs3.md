@@ -18,6 +18,12 @@ Pedidos do usuário (09/12, 09h53–09h58):
 `bridge/voz_cao.py` (mixin `VozCao`), opção **Ajustes › "Comandos do cão por voz (tecla N)"**, desligada de fábrica (`cfg voz_cao`).
 
 - **Tecla no app, não no mod:** `GetAsyncKeyState(N)` com a janela do jogo na frente e numa reserva. Não pede reabrir o jogo.
+- **10/12: tecla escolhida pelo usuário** (`voz_cao_tecla`, padrão N; letras, números, F1–F12, teclado numérico, botões
+  laterais do mouse, Insert/Home/End/PgUp/PgDn/Delete). As teclas do jogo vêm do mod: `teclas_jogo.txt`, uma linha por
+  ação (`IA_Flashlight = F,Gamepad_DPad_Up`), lida pelo `EnhancedInputLocalPlayerSubsystem:QueryKeysMappedToAction(ação)`
+  para cada `InputAction` (volta uma tabela do Lua, não um TArray com ForEach; já vem com as teclas que o jogador mudou).
+  Lida uma vez por sessão depois do calmo e no botão "Ler as teclas do jogo de novo". As do carro só aparecem dentro dele.
+  As teclas mudadas ficam no save `enhancedinputusersettings.sav` (GVAS comprimido; o app não lê esse arquivo).
 - **Palavras:** PowerShell escondido (`voz_cao.ps1`, gerado na pasta `voz_cao` do app) com `SpeechRecognizer('pt-BR')`
   e uma **lista fechada de frases** (`SpeechRecognitionListConstraint`, offline). Silêncio inicial 3 s, fim da fala 0,4 s.
   Só vale confiança Alta ou Média.

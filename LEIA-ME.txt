@@ -146,6 +146,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
   espere o bipe e fale "vem", "junto", "fica", "vai lá", "examina" (procura na região) ou "muito bem", ou assobie. O comando especial
   muda com a raça: Labrador "busca", Coonhound/Foxhound "pega" ou "pega pega", Bávaro "cheira isso", Braco "procura",
   Beagle "persegue" ou "toca". Os Ajustes mostram as palavras do cão que está com você.
+  A tecla pode ser trocada nos Ajustes (campo "Tecla para falar"): o app mostra primeiro as teclas que o seu jogo
+  não usa, já contando o que você mudou nos controles do jogo, e avisa se a escolhida faz algo no jogo.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
 
 

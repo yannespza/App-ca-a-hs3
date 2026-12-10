@@ -1781,6 +1781,40 @@ end
 local relevoAtivo = false   -- 02/12: Scripts\\relevo.lua medindo o chão (comando "relevo")
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
 local barraca3dMod = nil    -- Scripts\\barraca3d.lua (tela de camuflagem vira barraca de viagem; liga pelo app)
+-- 10/12 (usuário: "escolher a tecla da voz, sugerindo as teclas livres do jogo"; sonda_teclas 08h41): para cada ação
+-- do jogo (InputAction), as teclas ligadas agora (QueryKeysMappedToAction, já com o que o jogador mudou nos controles;
+-- volta uma tabela do Lua). Uma lista simples por chamada. Grava teclas_jogo.txt ("IA_Acao = Tecla1,Tecla2").
+-- Uma vez por sessão depois do calmo, e quando o app pede (comando "teclas").
+local teclasLidas = false
+local function exportarTeclas()
+    local sub
+    for _, s in ipairs(FindAllOf("EnhancedInputLocalPlayerSubsystem") or {}) do
+        if s:IsValid() and not s:GetFullName():find("Default__", 1, true) then sub = sub or s end
+    end
+    if not sub then return false end
+    local linhas = {}
+    for _, a in ipairs(FindAllOf("InputAction") or {}) do
+        pcall(function()
+            local nome = a:GetFName():ToString()
+            if not a:IsValid() or nome:find("Default__", 1, true) then return end
+            local arr = sub:QueryKeysMappedToAction(a)
+            local teclas = {}
+            if type(arr) == "table" then
+                for _, k in ipairs(arr) do
+                    local kn = k.KeyName
+                    teclas[#teclas + 1] = type(kn) == "userdata" and kn:ToString() or tostring(kn)
+                end
+            end
+            if #teclas > 0 then linhas[#linhas + 1] = nome .. " = " .. table.concat(teclas, ",") end
+        end)
+    end
+    if #linhas == 0 then return false end
+    local f = io.open(DIR .. "teclas_jogo.txt", "w")
+    if f then f:write(table.concat(linhas, "\n")); f:close() end
+    log("teclas do jogo lidas: " .. #linhas .. " ações")
+    return true
+end
+
 local function periodic()
     ticks = ticks + 1
     pcall(soltarMarcados)
@@ -1860,6 +1894,10 @@ local function periodic()
     end
     pcall(passoMochila)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
+    if curto and not calmo and not teclasLidas and ticks % 10 == 7 then
+        local okT, r = pcall(exportarTeclas)
+        teclasLidas = okT and r or teclasLidas
+    end
     if not calmo and ticks % 5 == 3 and #filaMochila == 0 then lerContratosJogo() end
     if not calmo and ticks % 15 == 0 then pcall(writeEquipamento) end
     if os.time() > animaisAte and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
@@ -2147,6 +2185,9 @@ local function lerComandos()
                     if not ch then log("municao.lua: " .. tostring(e)); return end
                     local preco, r = line:match("^municao%s*(%d*)%s*(%S*)")
                     if not jaPago("municao", r) then ch().recarregar(ctxScripts(), tonumber(preco) or 0, r) end
+                elseif cmd == "teclas" then
+                    local okT, r = pcall(exportarTeclas)
+                    if not (okT and r) then log("teclas: " .. tostring(r)) end
                 elseif cmd == "autoteste" then
                     -- compatibilidade depois de atualização do jogo (só leitura)
                     local ch, e = loadfile(DIR .. "Scripts\\autoteste.lua")

@@ -166,6 +166,26 @@ confere(os.name == "nt" or getattr(f, "_voz_thread", None) is None, "fora do Win
 confere(Falso(False).voz_cao_status() == {"ligado": False}, "desligada: status só diz desligada")
 confere(Falso(True).voz_cao_status()["ligado"] is True, "ligada: status mostra a situação")
 
+# 10/12: tecla da voz escolhida pelo usuário, com as livres do jogo
+oc = voz_cao.teclas_ocupadas(voz_cao.TECLAS_JOGO_PADRAO)
+confere("N" not in oc and oc.get("F") == "lanterna" and oc.get("C") == "roda do cão", "jogo de fábrica: N livre, F lanterna, C roda do cão")
+confere(oc.get("1") == "arma 1" and oc.get("F9", "").startswith("foto"), "números do jogo e teclas do mod contam como ocupadas")
+livres = voz_cao.teclas_livres(oc)
+confere(livres[0] == "N" and not set(livres) & set(oc), "sugestões só com teclas livres, N primeiro")
+import tempfile
+with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as tf:
+    tf.write("IA_Flashlight = N,Gamepad_DPad_Up\nIA_Move = W,S,A,D,Gamepad_Left2D\n")
+ac, do_jogo = voz_cao.ler_teclas_jogo(tf.name)
+os.remove(tf.name)
+oc2 = voz_cao.teclas_ocupadas(ac)
+confere(do_jogo and oc2.get("N") == "lanterna" and "N" not in voz_cao.teclas_livres(oc2), "N trocada para lanterna no jogo: sai das livres")
+confere(voz_cao.ler_teclas_jogo("nao_existe.txt")[1] is False, "sem o arquivo do mod: usa a lista de fábrica")
+confere(voz_cao.tecla_da_config("Mouse4") == "Mouse4" and voz_cao.tecla_da_config("xyz") == "N", "tecla inválida volta para N")
+st = Falso(True).voz_cao_status()
+confere(st["tecla"] == "N" and st["tecla_ocupada"] is None and st["teclas_livres"], "status traz a tecla e as livres")
+g = Falso(True); g.cfg["voz_cao_tecla"] = "F"
+confere(g.voz_cao_status()["tecla_ocupada"] == "lanterna", "tecla F: avisa que é a lanterna do jogo")
+
 print()
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

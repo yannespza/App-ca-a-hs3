@@ -145,6 +145,7 @@ CONFIG_PADRAO = {
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
+    "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -2921,6 +2922,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     threading.Thread(target=at.verificar, daemon=True).start()
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro"):
                 self.escrever_flag_card()
+            return {"ok": True}
+        if chave == "voz_cao_tecla" and valor in voz_cao.TECLAS:   # 10/12: tecla da voz do cão (padrão N)
+            self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
         return {"ok": False}
 
@@ -6738,6 +6743,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"ok": False, "erro": "Depois da atualização do jogo, a leitura de ícones e fotos ficou "
                                                                   "desligada para não dar problema. Aguarde a próxima versão do app."})
             return self.responder(200, {"ok": APP.enviar_comando(["exportar_dados"])})
+        if p == "/api/teclas_jogo":   # 10/12: o mod lê de novo as teclas do jogo (depois de mudar os controles)
+            return self.responder(200, {"ok": APP.enviar_comando(["teclas"])})
         if p == "/api/exportar_mapa":
             return self.responder(200, {"ok": APP.enviar_comando(["export_map"])})
         self.responder(404, {"erro": "não encontrado"})
