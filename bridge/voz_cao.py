@@ -29,7 +29,8 @@ FRASES_BASE = {
     "junto": "Heel", "do meu lado": "Heel",
     "fica": "Stay", "parado": "Stay", "espera": "Stay",
     "vai lá": "mira", "vai": "mira", "lá": "mira", "vai ali": "mira",
-    "segue": "Follow", "me segue": "Follow",
+    # 09/12 21h (sonda no jogo): o EXAMINE da roda do jogo é o comando Follow: o cão procura na região, mesmo sem rastro
+    "examina": "Follow", "examinar": "Follow", "examina aí": "Follow", "examina a área": "Follow", "examina tudo": "Follow",
     "cheira": "Trail", "cheira isso": "Trail", "rastreia": "Trail", "rastro": "Trail",
     "muito bem": "Treat", "bom garoto": "Treat", "boa garota": "Treat", "isso aí": "Treat",
 }
@@ -60,7 +61,7 @@ VERBOS_NOVOS = {"Amarrar (apontar a caça)": ["amarra"], "Vigiar": ["vigia"], "Q
                 "Firme": ["firme"]}
 
 NOMES = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "mira": "Vai lá (onde você mira)", "Trail": "Rastrear",
-         "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Segue", "assobio": "Vem (assobio)", "Baying": "Acuar",
+         "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Examinar (procura na região)", "assobio": "Vem (assobio)", "Baying": "Acuar",
          "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
 
 

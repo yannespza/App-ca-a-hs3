@@ -143,7 +143,7 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
 - F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).
 - N (segurar, opcional): comandos do cão por voz. Ligue em Ajustes > "Comandos do cão por voz". Segure N,
-  espere o bipe e fale "vem", "junto", "fica", "vai lá", "segue" ou "muito bem", ou assobie. O comando especial
+  espere o bipe e fale "vem", "junto", "fica", "vai lá", "examina" (procura na região) ou "muito bem", ou assobie. O comando especial
   muda com a raça: Labrador "busca", Coonhound/Foxhound "pega" ou "pega pega", Bávaro "cheira isso", Braco "procura",
   Beagle "toca". Os Ajustes mostram as palavras do cão que está com você.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).

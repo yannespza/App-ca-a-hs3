@@ -4056,7 +4056,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
     CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho",
                     # 09/12 (Advanced Dogs): comando especial de cada tipo de cão (Companions/Types/AS_*Commands)
-                    "Follow": "Segue", "Baying": "Acuar", "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
+                    "Follow": "Examinar", "Baying": "Acuar", "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
 
     # O jogo só aceita comando com o cão a até ~70 m de você (o usuário mediu em 02/12). "Ir até o ponto" vale
     # de qualquer distância: com o cão longe, o app primeiro o chama para perto e aplica o comando quando ele chega.
@@ -4095,7 +4095,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     # 02/12 (antes do Advanced Dogs de 9/12): comandos que o jogo tem para o cão (o mod grava cao_comandos.txt).
     # Os que o app ainda não conhece aparecem no cão do mapa como "novos", com um nome provável em português.
-    CAO_NOMES_PROVAVEIS = {"Follow": "Seguir", "Bay": "Acuar", "Baying": "Acuar", "Point": "Amarrar (apontar a caça)",
+    CAO_NOMES_PROVAVEIS = {"Follow": "Examinar", "Bay": "Acuar", "Baying": "Acuar", "Point": "Amarrar (apontar a caça)",
                            "Search": "Procurar", "Seek": "Procurar", "Flush": "Levantar a caça", "Track": "Seguir o rastro",
                            "Fetch": "Buscar", "Guard": "Vigiar", "Quiet": "Quieto", "Sit": "Senta", "Down": "Deita",
                            "Bark": "Latir", "Hunt": "Caçar", "Sniff": "Farejar", "Scent": "Farejar", "Drive": "Tocar a caça",
