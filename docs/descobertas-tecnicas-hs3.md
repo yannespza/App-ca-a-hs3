@@ -710,6 +710,9 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - 10/12 12h27, ideia do usuário: o "rastrear" serve para o cão marcar aquele alvo; sem rastrear, o acuar vai direto no
   animal mais perto. Bate com o jogo: BTTask_FindNearestTrail grava o animal do rastro (CreatureIdKey/TrailAnimalKey) na
   memória do cão, e BTService_SetBayingTarget usa esse mesmo CreatureIdKey como alvo do acuar. Ainda não conferido no jogo.
+- 10/12 20h35 (usuário, jogando no Texas): o "traz" não funcionou num coelho atropelado (morto na estrada), mas
+  funcionou num coelho que ele abateu. O cão só busca o animal que o caçador matou (registrado como abate dele); bicho
+  morto por carro não conta. Regra do jogo, não do app. Luneta na tecla H funcionou dentro de estrutura (tocaia).
 
 ## Primeira entrada no Texas sem o geo (10/12 19h36)
 - Entrou 19:36:09; cães no app 16 s depois; alcance aplicado; passou o tempo às 19:37 (cães somem e voltam em 45 s).
