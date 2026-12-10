@@ -737,3 +737,13 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .rt-fichas .ficha-l > .sil-cel { width: 46px; height: 36px; flex-basis: 46px; padding: 4px 5px; }
 .rt-fichas .fl-txt b { font-size: 14.5px; }
 .rt-fichas .fl-txt small em { font-style: normal; font-weight: 700; color: var(--ferrugem); white-space: nowrap; }
+
+/* 09/12 22h23 (usuário, janela em pé no PC, 821–1000 px): com o jogo aberto, créditos/patente/reputação enchem o topo,
+   o ☰ descia sozinho para outra linha e o espaço que sobrava embaixo ia todo para o topo (vão grande). Agora: o ☰ fica
+   no canto direito da barra de abas e o espaço sobrando vai para o mapa. */
+@media (min-width: 821px) and (max-width: 1350px) { .topo { position: relative; padding-right: 84px; } .topo-acoes { position: absolute; top: 12px; right: 18px; margin-left: 0; } }
+@media (min-width: 821px) and (max-width: 1000px) {
+  .app { grid-template-rows: auto auto minmax(0, 1fr); }
+  .topo { padding-right: 22px; }
+  .topo-acoes { position: fixed; top: 21px; right: 18px; z-index: 1001; }
+}
