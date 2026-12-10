@@ -707,4 +707,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - 10/12 12h26 (usuário, jogando): o acuar funciona direto, sem rastro antes, bastando o animal estar dentro do raio do
   cão. Pode ser falha do jogo, mas funciona: o "precisa de rastro fresco" (BayingMaxTrackAge, fim "sem rastro de animal
   acuável") não impede o comando quando o animal já está perto.
+- 10/12 12h27, ideia do usuário: o "rastrear" serve para o cão marcar aquele alvo; sem rastrear, o acuar vai direto no
+  animal mais perto. Bate com o jogo: BTTask_FindNearestTrail grava o animal do rastro (CreatureIdKey/TrailAnimalKey) na
+  memória do cão, e BTService_SetBayingTarget usa esse mesmo CreatureIdKey como alvo do acuar. Ainda não conferido no jogo.
 
