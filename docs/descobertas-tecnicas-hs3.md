@@ -294,6 +294,12 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   NavigationActorDataMap/NavigationActorDataChildsMap (3 listas). As descobertas (DiscoverStatusLists, 2 listas)
   continuam sendo lidas. Nos 5 primeiros minutos depois de entrar numa reserva, cada leitura pesada deixa "lendo: X"
   no output.txt ANTES de começar: se cair de novo, a última linha diz qual foi.
+  **22:15 (v0.1.424), 4ª queda: o rastro mostrou "lendo: descobertas do save (pontos e zonas)"** (as posições já vieram
+  do arquivo do app às 22:15:13): é a lista de DESCOBERTAS (NavigationSaveData.DiscoverStatusLists[nível]
+  .DiscoveryStatesList, ForEach dentro de ForEach) que derruba o jogo nos primeiros minutos depois de entrar (a contagem,
+  só GetArrayNum, passou às 22:14:46). Desde a v0.1.425: nos 5 min depois de entrar numa reserva o mod não lê essa lista
+  (exportPois, contarDescobertas e descobrirZonas); o geo_<reserva>.lua do app traz também o estado/descoberta da
+  última leitura, que vale nesse meio-tempo.
 - 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
   finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
   ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de

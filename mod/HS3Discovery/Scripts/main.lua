@@ -819,6 +819,13 @@ local function exportPois()
             log("pontos e zonas do arquivo do app: " .. #g.pois .. " pontos, " .. #g.zonas .. " zonas")
         end
     end
+    -- 09/12 22h15 (4ª queda 0x34, o rastro novo mostrou: "lendo: descobertas do save" e o jogo caiu): a lista de
+    -- descobertas (lista dentro de lista) derruba o jogo nos primeiros minutos depois de entrar. Nesses 5 min o mod
+    -- usa as descobertas da última leitura (estão no geo_<reserva>.lua do app) e não lê a lista do jogo.
+    if os.time() - (_G.HS3_ENTROU_EM or 0) < 300 then
+        if geo.curto == curto then zonasOk = curto end
+        return
+    end
     marcaLeitura("descobertas do save (pontos e zonas)")
     local estados = {}
     local save = FindFirstOf("NavigationSaveData")
@@ -897,6 +904,7 @@ local function contarDescobertas()
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
     if not nome or not valid(save) then return nil end
+    if os.time() - (_G.HS3_ENTROU_EM or 0) < 300 then return nil end      -- mesma lista: só 5 min depois de entrar
     marcaLeitura("contagem de descobertas")
     local n
     save.DiscoverStatusLists:ForEach(function(_, e)
@@ -911,6 +919,7 @@ end
 -- NOVO de tabela Lua {ActorHash, DiscoveryStatus = Map.UI.POI.Discovered}; o mapa do jogo mostrou a zona. Nunca
 -- copia item do jogo (crash 11). Zona que já está na lista com outro estado: troca só o estado.
 local function descobrirZonas(hashes)
+    if os.time() - (_G.HS3_ENTROU_EM or 0) < 300 then return 0 end         -- 09/12: lista de descobertas, só 5 min depois de entrar
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
     if not nome or not valid(save) then return 0 end

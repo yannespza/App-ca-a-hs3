@@ -2589,8 +2589,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
     # 09/12 22h (quedas 0x34 ao entrar na reserva, sempre na leitura de pontos e zonas do mod): as posições não mudam,
     # então o app entrega ao mod um arquivo Lua pronto (geo_<reserva>.lua) feito das leituras que já deram certo
     # (pois_/zonas_<reserva>.json). Depois de uma atualização do jogo o arquivo sai e só volta com uma leitura nova.
-    GEO_CAMPOS_POI = ("tipo", "hash", "x", "y", "z")
-    GEO_CAMPOS_ZONA = ("especie", "tipo", "x", "y", "grupo", "hash")
+    GEO_VERSAO = "-- geo v2"
+    GEO_CAMPOS_POI = ("tipo", "hash", "x", "y", "z", "estado")          # estado/descoberta: da última leitura (o mod
+    GEO_CAMPOS_ZONA = ("especie", "tipo", "x", "y", "grupo", "hash", "descoberta")   # usa nos 5 min depois de entrar)
 
     @staticmethod
     def _lua_valor(v):
@@ -2624,13 +2625,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                         os.remove(geo_p)
                     continue
                 if os.path.exists(geo_p) and os.path.getmtime(geo_p) >= max(mz, os.path.getmtime(pois_p)):
-                    continue
+                    with open(geo_p, encoding="utf-8") as f:
+                        if f.readline().startswith(self.GEO_VERSAO):
+                            continue                       # em dia (versão antiga sem o estado: refaz)
                 zonas, pois = carregar_json(zonas_p, []) or [], carregar_json(pois_p, []) or []
                 if not zonas:
                     continue
                 def lin(d, campos):
                     return "{" + ",".join(f"{k}={self._lua_valor(d.get(k))}" for k in campos if d.get(k) is not None) + "}"
-                txt = ("-- gerado pelo app (posições de pontos e zonas; o mod lê em vez das listas do jogo)\nreturn {\npois={\n"
+                txt = (f"{self.GEO_VERSAO} gerado pelo app (posições de pontos e zonas; o mod lê em vez das listas do jogo)\nreturn {{\npois={{\n"
                        + ",\n".join(lin(x, self.GEO_CAMPOS_POI) for x in pois if isinstance(x, dict))
                        + "},\nzonas={\n" + ",\n".join(lin(x, self.GEO_CAMPOS_ZONA) for x in zonas if isinstance(x, dict)) + "}}\n")
                 tmp = geo_p + ".tmp"
