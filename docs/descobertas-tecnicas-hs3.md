@@ -701,4 +701,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - Teste 10/12 11h51 (cães em "fica", caçador longe, "cao Callback" direto no mod): com OperationalRange 200 m os 3 cães
   vieram sozinhos de 184 m (estado 1, ~4,5 m/s); de 255 m não ouviram. Os ~70 m medidos em 02/12 eram esse alcance
   (80 m de fábrica). O app passou a usar 300 m ("trabalho") e manda o comando direto até 290 m.
+- 10/12 11h57: com 300 m os 3 cães vieram sozinhos de 255 m (chamados pelo app, direto). 12h07 (usuário: "valores menos
+  extrapolados, acuar e trazer a no máximo ~150 m do animal; o comando deve servir pra me escutar e pra alcançar o
+  animal"): alcance maior passou a 150 m em comando, faro, visão, acuar e traz (ouvido nos 250 m de fábrica).
 

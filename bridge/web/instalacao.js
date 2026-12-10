@@ -74,9 +74,9 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.voz_cao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'voz_cao', valor: this.checked })"><span>Comandos do cão por voz</span></label>
       ${vozCaoStatus()}
       ${lunetaTeclaEscolha()}
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cao_alcance_maior ? "checked" : ""} onchange="post('/api/config', { chave: 'cao_alcance_maior', valor: this.checked })"><span>Cães com alcance maior (teste)</span></label>
-      <p><small>Ligado: o cão atende o seu comando a até 300 m (de fábrica: 80 m), percebe animais a até 300 m (de fábrica: faro 80 m,
-      visão 55 m, ouvido 250 m) e o acuar e o traz vão até 200 m (de fábrica: acuar 100 m, traz 40 m). Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.</small></p></div></div>`;
+      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cao_alcance_maior ? "checked" : ""} onchange="post('/api/config', { chave: 'cao_alcance_maior', valor: this.checked })"><span>Cães com alcance maior (150 m)</span></label>
+      <p><small>Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m,
+      visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.</small></p></div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Com "Enviar erros para correção" ligado, os erros técnicos vão sozinhos e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>

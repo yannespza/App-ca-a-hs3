@@ -25,7 +25,10 @@ from especies import SEXO, TITULOS_JOGO, direcao, distancia_m, grupo_de, nome_es
 CAO_ALCANCE_FABRICA = {"faro": 80, "ouvido": 250, "visao": 55, "trabalho": 80, "acuar": 100, "trazer": 40}
 # trabalho (OperationalRange) = até onde o cão atende o comando. Teste 11h51: com 200 m os 3 cães vieram sozinhos de
 # 184 m e não ouviram de 255 m; o usuário pediu 300 m para chamar.
-CAO_ALCANCE_MAIOR = {"faro": 300, "ouvido": 300, "visao": 300, "trabalho": 300, "acuar": 200, "trazer": 200}
+# 12h07 (usuário: "valores menos extrapolados: acuar e trazer no máximo a uns 150 m do animal alvo; o comando deve
+# servir tanto pra me escutar quanto pra alcançar o animal"): tudo a 150 m. O ouvido fica nos 250 m de fábrica (já
+# passa de 150 m).
+CAO_ALCANCE_MAIOR = {"faro": 150, "ouvido": 250, "visao": 150, "trabalho": 150, "acuar": 150, "trazer": 150}
 
 
 class CardsJogo:
