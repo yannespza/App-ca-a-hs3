@@ -277,6 +277,15 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   leitura de lista dentro de lista por vez, com 4 s entre elas (`vezDaLista()` no main.lua: pontos e zonas,
   contagem de descobertas, horários, carreira, troféus, contratos, calibres); clima e moedas (leves) esperam 2 s
   depois de uma pesada (`listaSossegada()`), sem tomar a vez delas.
+- 09/12 21:45 (v0.1.421, ao entrar no Colorado depois de reabrir o jogo): a MESMA queda 0x34, 3ª vez (laço do jogo →
+  3 pcall → método de TArray). Sequência: jogo aberto 21:41:43, teleporte do app 21:42:53, save carregado 21:44:24,
+  12 barracas 3D até 21:44:46 e a queda às 21:45:30–31 = exatamente 45 s depois de mexer no mapa, quando
+  `listasLivres()` libera a 1ª leitura pesada. Comandos do cão logo depois de abrir o jogo davam OK e o cão não fazia
+  nada (antes de reabrir, funcionavam). Suspeita: logo depois de carregar, a memória tem a cópia velha dos objetos do
+  save (menu/rancho) à espera de ser apagada, e o FindFirstOf devolve a mais antiga. Desde a v0.1.422: para
+  NavigationSaveData, HS3StoreSaveGame, HS3ReputationSaveSlotChunk, HS3WeaponSaveSlotChunk e HS3CharacterAssetSaveGame
+  o FindFirstOf do mod devolve a cópia MAIS NOVA (última do FindAllOf, nunca Default__); e a pausa depois do teleporte
+  voltou a 90 s para tudo (pedido do usuário). Se cair de novo igual, a suspeita estava errada.
 - 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
   finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
   ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de
@@ -644,7 +653,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - O que conferir no jogo: se o modo "nenhum" segura o caçador no ar durante a tela de viagem; se o jogo não devolve o
   modo de andar sozinho; se o pouso em pedra/estrutura respeita a chegada da barraca; o `diferenca_cm` de cada viagem.
 
-## Pausa depois de viagem em dois tempos (09/12, v0.1.392)
+## Pausa depois de viagem em dois tempos (09/12, v0.1.392) — DESFEITA na v0.1.422 (queda 0x34 às 21:45; o usuário pediu os 90 s de volta)
 
 - Usuário: "precisa ser 90 s de pausa? não pode ser 20, 30?". Os 90 s (`calmoAte`) protegem o que já fechou o jogo:
   barraca 3D criada com a região carregando, ícones no mapa do jogo e leituras de lista dentro de lista (as quedas 0x34

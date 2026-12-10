@@ -22,6 +22,18 @@ local CMD_FILE = DIR .. "cmd.txt"
 -- Só guarda atores e componentes, que podem ser guardados; texturas nunca (ver descobertas).
 local FindFirstOfJogo = FindFirstOf
 local cacheObj = {}
+-- 09/12 21h45 (3ª queda 0x34 ao entrar na reserva, sempre na 1ª leitura de lista do save depois das barracas): logo
+-- depois de carregar, a memória ainda tem a cópia velha dos objetos do save (do menu/rancho), à espera do jogo apagar,
+-- e o FindFirstOf devolve a mais antiga. Para os objetos do save, a cópia mais nova (a última da lista), nunca o modelo.
+local SO_O_MAIS_NOVO = { NavigationSaveData = true, HS3StoreSaveGame = true, HS3ReputationSaveSlotChunk = true,
+    HS3WeaponSaveSlotChunk = true, HS3CharacterAssetSaveGame = true }
+local function maisNovo(nome)
+    local achado = nil
+    for _, o in ipairs(FindAllOf(nome) or {}) do
+        if o ~= nil and o:IsValid() and not o:GetFullName():find("Default__", 1, true) then achado = o end
+    end
+    return achado
+end
 function FindFirstOf(nome)
     local agora = os.time()
     local c = cacheObj[nome]
@@ -32,7 +44,8 @@ function FindFirstOf(nome)
             return nil
         end
     end
-    local o = FindFirstOfJogo(nome)
+    local o
+    if SO_O_MAIS_NOVO[nome] then o = maisNovo(nome) else o = FindFirstOfJogo(nome) end
     if o ~= nil and not o:IsValid() then o = nil end
     cacheObj[nome] = { o = o, t = agora }
     return o
@@ -1547,7 +1560,8 @@ end
 
 local function teleportar(x, y, z)
     calmoAte = os.time() + 90
-    leveAte, animaisAte = math.max(leveAte, os.time() + 10), math.max(animaisAte, os.time() + 30)
+    -- 09/12 21h48 (usuário, depois da queda 0x34): volta a pausa de 90 s para tudo (cão e animais voltavam em 10/30 s)
+    calmoTudo(os.time() + 90)
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura).
     -- 07/12 12h17 (usuário: "toda hora tô teleportando no céu ou sem chão… tem que medir antes de chegar"; parar a
     -- queda depois não funciona): medido de LONGE, o chão vem da colisão grosseira do terreno ainda não carregado e sai
