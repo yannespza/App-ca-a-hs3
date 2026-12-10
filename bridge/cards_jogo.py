@@ -23,7 +23,9 @@ from especies import SEXO, TITULOS_JOGO, direcao, distancia_m, grupo_de, nome_es
 # 10/12 11h21 (usuário: "vamos testar aumentar: 300 m pra chamar animal, 200 m pra acuar e trazer"). Metros.
 # Fábrica lida do jogo em 10/12 11h17 (sonda_acuar, DA_CompanionSettings).
 CAO_ALCANCE_FABRICA = {"faro": 80, "ouvido": 250, "visao": 55, "trabalho": 80, "acuar": 100, "trazer": 40}
-CAO_ALCANCE_MAIOR = {"faro": 300, "ouvido": 300, "visao": 300, "trabalho": 200, "acuar": 200, "trazer": 200}
+# trabalho (OperationalRange) = até onde o cão atende o comando. Teste 11h51: com 200 m os 3 cães vieram sozinhos de
+# 184 m e não ouviram de 255 m; o usuário pediu 300 m para chamar.
+CAO_ALCANCE_MAIOR = {"faro": 300, "ouvido": 300, "visao": 300, "trabalho": 300, "acuar": 200, "trazer": 200}
 
 
 class CardsJogo:

@@ -698,4 +698,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
   DA_CompanionSettings só na memória: faro, ouvido e visão 300 m; OperationalRange, BayingChaseDistance e
   RetrieveDistanceMax 200 m. Desligar escreve os números de fábrica. O traz também depende da curva
   RetrieveDistanceToCompanionLevelCurve (nível do cão): se o cão novo não for longe, é ela que limita.
+- Teste 10/12 11h51 (cães em "fica", caçador longe, "cao Callback" direto no mod): com OperationalRange 200 m os 3 cães
+  vieram sozinhos de 184 m (estado 1, ~4,5 m/s); de 255 m não ouviram. Os ~70 m medidos em 02/12 eram esse alcance
+  (80 m de fábrica). O app passou a usar 300 m ("trabalho") e manda o comando direto até 290 m.
 

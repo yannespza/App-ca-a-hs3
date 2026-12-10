@@ -4158,8 +4158,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     def cao_alcance_m(self):
         """10/12 11h44 (usuário: "ele deve vir sozinho, sem a dinâmica do mod de teleportar"): os ~70 m que o usuário mediu
         em 02/12 são o OperationalRange do jogo (80 m). Com "Cães com alcance maior" ligado o mod põe 200 m: o app manda o
-        comando direto até lá, sem chamar para perto nem teleportar."""
-        return 190 if self.cfg.get("cao_alcance_maior") is True else self.CAO_ALCANCE_M
+        comando direto até lá (300 m desde 11h52), sem chamar para perto nem teleportar."""
+        return 290 if self.cfg.get("cao_alcance_maior") is True else self.CAO_ALCANCE_M
 
     def dist_cao(self):
         """Distância até o cão mais longe (09/12: até 3 cães; o jogo ignora comando de quem está a mais de ~70 m)."""
