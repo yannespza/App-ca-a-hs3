@@ -1360,6 +1360,30 @@ local function caoComando(nome)
             if a:GetFullName():find("Default__", 1, true) then achadas[#achadas + 1] = a else table.insert(achadas, 1, a) end
         end
     end
+    -- 09/12 22h52 (sonda_caes8/9, logo depois de reabrir o jogo, sem usar a roda): o jeito da roda respondia "true" e os
+    -- cães não se mexiam. O pedido direto ao componente dos cães do jogador funcionou de primeira: Vem (os 3 cães no
+    -- estado 1) e Traz (o jogo escolheu o cão que busca; voltou com o bicho na boca). Carinho (Treat) segue pela habilidade.
+    if nome ~= "Treat" then
+        local okD = pcall(function()
+            local comp
+            for _, c in ipairs(FindAllOf("HS3PlayerStateComponent_Companion") or {}) do
+                if c:IsValid() and not c:GetFullName():find("Default__", 1, true) then comp = comp or c end
+            end
+            local ids = {}
+            for _, c in ipairs(FindAllOf("HS3CompanionPawn") or {}) do
+                if c:IsValid() and not c:GetFullName():find("Default__", 1, true) then
+                    local i = comp:GetCompanionIndexFromPawn(c)
+                    if type(i) == "number" and i >= 0 then ids[#ids + 1] = i end
+                end
+            end
+            if #ids == 0 then error("sem cão em campo") end
+            comp:Server_SetCompanionCommandById({ TagName = FName(tag) }, ids)
+        end)
+        if okD then
+            pcall(function() FindFirstOf("HS3PlayerStateComponent_Companion"):SetLastPlayerRequestedCommand({ TagName = FName(tag) }) end)
+            return true
+        end
+    end
     if achadas[1] then
         -- 09/12 22h35 (sonda_caes5, usuário com 3 cães): GiveCommandToCompanions na habilidade só vale depois que a
         -- roda do jogo usou aquele comando uma vez (logo depois de abrir o jogo, "OK" e nada). Acionar a habilidade
