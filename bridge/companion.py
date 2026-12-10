@@ -4155,6 +4155,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     # de qualquer distância: com o cão longe, o app primeiro o chama para perto e aplica o comando quando ele chega.
     CAO_ALCANCE_M, CAO_PERTO_M, CAO_ESPERA_S = 70, 25, 90
 
+    def cao_alcance_m(self):
+        """10/12 11h44 (usuário: "ele deve vir sozinho, sem a dinâmica do mod de teleportar"): os ~70 m que o usuário mediu
+        em 02/12 são o OperationalRange do jogo (80 m). Com "Cães com alcance maior" ligado o mod põe 200 m: o app manda o
+        comando direto até lá, sem chamar para perto nem teleportar."""
+        return 190 if self.cfg.get("cao_alcance_maior") is True else self.CAO_ALCANCE_M
+
     def dist_cao(self):
         """Distância até o cão mais longe (09/12: até 3 cães; o jogo ignora comando de quem está a mais de ~70 m)."""
         p = (self.estado or {}).get("pos") or {}
@@ -4270,11 +4276,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self._cao_pend = None                     # comando novo substitui o que estava esperando
         if acao in self.CAO_COMANDOS:
             d = self.dist_cao()
-            if d is not None and d > self.CAO_ALCANCE_M:
+            if d is not None and d > self.cao_alcance_m():
                 if not self.chamar_cao_perto():
                     return {"ok": False, "erro": "O jogo não está respondendo."}
                 self._cao_pend = {"acao": acao, "ts": time.time(), "d0": d}
-                return {"ok": True, "aviso": f"{self.CAO_COMANDOS[acao]}: o cão está a {d:.0f} m (o jogo só aceita até {self.CAO_ALCANCE_M} m). Chamei ele para perto; o comando vai quando ele chegar."}
+                return {"ok": True, "aviso": f"{self.CAO_COMANDOS[acao]}: o cão está a {d:.0f} m (o jogo só aceita até {self.cao_alcance_m():.0f} m). Chamei ele para perto; o comando vai quando ele chegar."}
             linha = f"cao {acao}"
         elif acao in self.comandos_cao_jogo():
             linha = f"cao {acao}"                  # comando novo do jogo (Advanced Dogs)
