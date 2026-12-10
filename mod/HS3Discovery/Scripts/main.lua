@@ -1361,7 +1361,16 @@ local function caoComando(nome)
         end
     end
     if achadas[1] then
-        achadas[1]:GiveCommandToCompanions({ TagName = FName(tag) })
+        -- 09/12 22h35 (sonda_caes5, usuário com 3 cães): GiveCommandToCompanions na habilidade só vale depois que a
+        -- roda do jogo usou aquele comando uma vez (logo depois de abrir o jogo, "OK" e nada). Acionar a habilidade
+        -- pelo sistema de habilidades do jogador (o jeito da roda) funcionou em todos os comandos e nos 3 cães.
+        local s
+        for _, c in ipairs(FindAllOf("LyraAbilitySystemComponent") or {}) do
+            pcall(function() if c:IsValid() and c:GetFullName():find("PlayerState") then s = s or c end end)
+        end
+        local okA, res = false, false
+        if s then okA, res = pcall(function() return s:TryActivateAbilityByClass(achadas[1]:GetClass(), true) end) end
+        if not (okA and res) then achadas[1]:GiveCommandToCompanions({ TagName = FName(tag) }) end
         feito = true
     end
     if not feito then return false, "sem a habilidade (cão não está com você?)" end

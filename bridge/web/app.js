@@ -2575,7 +2575,7 @@ async function apagarFoto(ts) {
   if (r.ok) { salaAssin = ""; renderSalaTrofeus(); } else moAviso("Não achei essa foto.", "erro");
 }
 // ---- cão no mapa (posição, estado e energia lidos do jogo)
-const ESTADO_CAO = { 1: "vindo", 2: "ganhando petisco", 3: "examinando a região", 4: "junto", 5: "buscando a caça", 6: "indo ao ponto", 7: "seguindo", 8: "parado (fica)",
+const ESTADO_CAO = { 1: "vindo", 2: "ganhando petisco", 3: "examinando a região", 4: "junto", 5: "buscando a caça", 6: "indo ao ponto", 7: "examinando a região", 8: "parado (fica)",
   9: "subindo no carro", 10: "no carro", 11: "descendo do carro", 12: "voltando", 13: "farejando", 14: "na trilha", 15: "perseguindo",
   // 09/12 (Advanced Dogs, enum ECompanionState do jogo)
   16: "acuou a caça", 17: "perdeu a caça", 18: "ferido", 19: "rastreando", 20: "voltando para você", 21: "procurando", 22: "tocando a caça", 23: "levantando a caça" };
