@@ -128,6 +128,13 @@ local function vezDaLista()
     _G.HS3_LISTA_LIDA = os.time()
     return true
 end
+-- 09/12 22h (4ª queda 0x34 ao entrar na reserva, lista dentro de lista): nos primeiros 5 min depois de entrar numa
+-- reserva, cada leitura pesada deixa o nome no registro ANTES de começar; se o jogo cair, a última linha diz qual foi.
+_G.HS3_ENTROU_EM = 0
+local function marcaLeitura(nome)
+    if os.time() - (_G.HS3_ENTROU_EM or 0) < 300 then log("lendo: " .. nome) end
+end
+_G.HS3_MARCA_LEITURA = marcaLeitura
 
 local seq = 0
 local function emit(kind, data)
@@ -240,6 +247,7 @@ local function readState()
     end
     local lerLentos = os.time() - lentos.quando >= 10 and listaSossegada()   -- listas dentro de listas: nunca durante carregamento
     if lerLentos and valid(store) then
+        marcaLeitura("pontos de campo e reputação")
         local pontos = {}
         pcall(function()
             store.LevelSpecificCurrencies:ForEach(function(k, v)
@@ -798,6 +806,20 @@ local geo = {}               -- {curto, pois, zonas}: posições lidas uma vez p
 local function exportPois()
     local _, nome, curto = currentLevel()
     if not nome then return end
+    -- 09/12 22h: as quedas 0x34 ao entrar na reserva (08/12 e 2× em 09/12) foram todas nesta leitura, que nunca
+    -- terminava. As posições de pontos e zonas não mudam: o app grava geo_<reserva>.lua (das leituras que deram certo)
+    -- e o mod usa o arquivo em vez de reler as listas do jogo; o app apaga o arquivo quando o jogo atualiza.
+    if geo.curto ~= curto then
+        local okL, g = pcall(function()
+            local f = loadfile(DIR .. "geo_" .. curto .. ".lua")
+            return f and f()
+        end)
+        if okL and type(g) == "table" and type(g.pois) == "table" and type(g.zonas) == "table" and #g.zonas > 0 then
+            geo = { curto = curto, pois = g.pois, zonas = g.zonas }
+            log("pontos e zonas do arquivo do app: " .. #g.pois .. " pontos, " .. #g.zonas .. " zonas")
+        end
+    end
+    marcaLeitura("descobertas do save (pontos e zonas)")
     local estados = {}
     local save = FindFirstOf("NavigationSaveData")
     if valid(save) then
@@ -816,6 +838,7 @@ local function exportPois()
     -- Depois disso só o estado (descoberto ou não) é atualizado, pela lista de descobertas do save.
     if geo.curto ~= curto then
         if os.time() <= calmoAte then return end
+        marcaLeitura("mapa de pontos e zonas do jogo (3 listas)")
         local content = FindFirstOf("NavigationContentComponent")
         if not valid(content) then return end
         local pois, zonas = {}, {}
@@ -874,6 +897,7 @@ local function contarDescobertas()
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
     if not nome or not valid(save) then return nil end
+    marcaLeitura("contagem de descobertas")
     local n
     save.DiscoverStatusLists:ForEach(function(_, e)
         local d = e:get()
@@ -1678,6 +1702,7 @@ local function lerContratosJogo()
     local depoisAbate = _G.HS3_CONTRATOS_LER and os.time() >= _G.HS3_CONTRATOS_LER
     if assin == contratosAssin and not depoisAbate then return end
     if not vezDaLista() then return end
+    marcaLeitura("contratos")
     if pcall(contratosMod.ler, ctxScripts()) then
         contratosAssin = assin
         if depoisAbate then _G.HS3_CONTRATOS_LER = nil end
@@ -1724,6 +1749,7 @@ local function periodic()
     if curto and (curto:find("Hub") or curto:find("Menu")) then curto = nil end
     if curto and curto ~= ultimoNivel and FindFirstOf("HS3PlayerController") then
         ultimoNivel = curto
+        _G.HS3_ENTROU_EM = os.time()
         zonasFeitas = nil; geo = {}
         calmoTudo(os.time() + 90)
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
@@ -1799,11 +1825,12 @@ local function periodic()
         end)
     end
     if exportarEm and os.time() >= exportarEm and vezDaLista() then exportarEm = nil; pcall(exportPois) end
-    if calibresEm and os.time() >= calibresEm and vezDaLista() then calibresEm = nil; pcall(exportCalibres) end
+    if calibresEm and os.time() >= calibresEm and vezDaLista() then calibresEm = nil; marcaLeitura("calibres"); pcall(exportCalibres) end
     -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
     -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
     if curto and ticks % 30 == 17 and vezDaLista() then
         pcall(function()
+            marcaLeitura("horários")
             local Hr = modulo("horarios.lua")
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
         end)
@@ -1811,6 +1838,7 @@ local function periodic()
     -- 07/12: carreira guardada pelo jogo (abates, armas, objetivos do diário, contratos de história) -> carreira.json
     if curto and ticks % 60 == 37 and vezDaLista() then
         pcall(function()
+            marcaLeitura("carreira")
             local Cr = modulo("carreira.lua")
             if Cr then local c = ctxScripts(); c.nivel = curto; Cr.exportar(c) end
         end)
@@ -1834,6 +1862,7 @@ local function periodic()
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
     if nivelBruto and ticks % 45 == 20 and vezDaLista() and valid(FindFirstOf("HS3PlayerController")) then
         pcall(function()
+            marcaLeitura("troféus")
             local T = modulo("trofeus.lua")
             if not T then return end
             local total, porNivel = T.contar()

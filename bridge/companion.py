@@ -2586,6 +2586,62 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         salvar_json(CONFIG_PATH, self.cfg)
         return {"ok": True, "desligado": not ligar}
 
+    # 09/12 22h (quedas 0x34 ao entrar na reserva, sempre na leitura de pontos e zonas do mod): as posições não mudam,
+    # então o app entrega ao mod um arquivo Lua pronto (geo_<reserva>.lua) feito das leituras que já deram certo
+    # (pois_/zonas_<reserva>.json). Depois de uma atualização do jogo o arquivo sai e só volta com uma leitura nova.
+    GEO_CAMPOS_POI = ("tipo", "hash", "x", "y", "z")
+    GEO_CAMPOS_ZONA = ("especie", "tipo", "x", "y", "grupo", "hash")
+
+    @staticmethod
+    def _lua_valor(v):
+        if isinstance(v, bool):
+            return "true" if v else "false"
+        if isinstance(v, int):
+            return str(v)
+        if isinstance(v, float):
+            return repr(v) if math.isfinite(v) else "0"
+        if v is None:
+            return "nil"
+        t = str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+        return f'"{t}"'
+
+    def escrever_geo_mod(self):
+        pasta = self.cfg.get("pasta_mod")
+        if not pasta or not os.path.isdir(pasta):
+            return 0
+        mudou = (self.dados.get("compat") or {}).get("mudou_em") or 0
+        feitos = 0
+        for arq in os.listdir(pasta):
+            m = re.fullmatch(r"zonas_(.+)\.json", arq)
+            if not m:
+                continue
+            nivel = m.group(1)
+            zonas_p, pois_p, geo_p = (os.path.join(pasta, f"{k}_{nivel}.{e}") for k, e in (("zonas", "json"), ("pois", "json"), ("geo", "lua")))
+            try:
+                mz = os.path.getmtime(zonas_p)
+                if mz < mudou or not os.path.exists(pois_p):         # leitura de antes da atualização do jogo: não vale
+                    if os.path.exists(geo_p) and os.path.getmtime(geo_p) < mudou:
+                        os.remove(geo_p)
+                    continue
+                if os.path.exists(geo_p) and os.path.getmtime(geo_p) >= max(mz, os.path.getmtime(pois_p)):
+                    continue
+                zonas, pois = carregar_json(zonas_p, []) or [], carregar_json(pois_p, []) or []
+                if not zonas:
+                    continue
+                def lin(d, campos):
+                    return "{" + ",".join(f"{k}={self._lua_valor(d.get(k))}" for k in campos if d.get(k) is not None) + "}"
+                txt = ("-- gerado pelo app (posições de pontos e zonas; o mod lê em vez das listas do jogo)\nreturn {\npois={\n"
+                       + ",\n".join(lin(x, self.GEO_CAMPOS_POI) for x in pois if isinstance(x, dict))
+                       + "},\nzonas={\n" + ",\n".join(lin(x, self.GEO_CAMPOS_ZONA) for x in zonas if isinstance(x, dict)) + "}}\n")
+                tmp = geo_p + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(txt)
+                os.replace(tmp, geo_p)
+                feitos += 1
+            except Exception as e:
+                print("geo do mod:", nivel, e)
+        return feitos
+
     # ------------------------------------------------------------ compatibilidade com atualizações do jogo
     def vigiar_compat(self):
         """Percebe atualização do jogo (impressão do executável e dos pacotes), pede o autoteste ao mod
@@ -2607,6 +2663,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                         self.aviso_app = {"texto": "O jogo foi atualizado. O app vai conferir a compatibilidade quando você entrar numa reserva "
                                                    "(Ajustes → Compatibilidade com o jogo).", "ts": agora}
                     self.salvar_pendente = True
+                try:                                  # depois de ver a versão: com o jogo atualizado, o arquivo antigo sai
+                    self.escrever_geo_mod()
+                except Exception as e:
+                    print("geo do mod:", e)
                 # mod mudo: o jogo leva minutos para carregar (intro, shaders, menu) antes de o UE4SS ligar o mod.
                 # Só reclama com o jogo aberto há mais de 5 min (contados pelo app) e o mod sem escrever há 3 min.
                 rodando = bool(self.cfg.get("pasta_mod")) and compat.jogo_rodando()

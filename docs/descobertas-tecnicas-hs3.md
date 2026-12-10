@@ -286,6 +286,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   NavigationSaveData, HS3StoreSaveGame, HS3ReputationSaveSlotChunk, HS3WeaponSaveSlotChunk e HS3CharacterAssetSaveGame
   o FindFirstOf do mod devolve a cópia MAIS NOVA (última do FindAllOf, nunca Default__); e a pausa depois do teleporte
   voltou a 90 s para tudo (pedido do usuário). Se cair de novo igual, a suspeita estava errada.
+  **Caiu de novo igual às 22:02 (v0.1.422): a suspeita estava errada.** O relatório dessa vez mostrou ForEach dentro de
+  ForEach (lista dentro de lista). Comparando com a entrada que deu certo de manhã (barracas até 11:10:26, "pontos e
+  zonas lidos" às 11:11:24 = 58 s depois): as quedas de 08/12 19:22, 09/12 21:45 e 22:02 foram todas no momento do
+  exportPois, que nunca terminou. Desde a v0.1.424: o app grava `geo_<reserva>.lua` (posições de pontos e zonas, das
+  leituras que deram certo; apagado quando o jogo atualiza) e o mod usa o arquivo em vez de reler
+  NavigationActorDataMap/NavigationActorDataChildsMap (3 listas). As descobertas (DiscoverStatusLists, 2 listas)
+  continuam sendo lidas. Nos 5 primeiros minutos depois de entrar numa reserva, cada leitura pesada deixa "lendo: X"
+  no output.txt ANTES de começar: se cair de novo, a última linha diz qual foi.
 - 05/12 15:12 (v0.1.287, patrulha andando no Colorado): "Fatal error: AsyncLoading2.cpp Loading is stuck, flush will never
   finish". No mesmo segundo do último registro do mod: "descobrir: 2 de 2 zonas" (marca zonas como descobertas
   ACRESCENTANDO itens em NavigationSaveData.DiscoverStatusLists[nível].DiscoveryStatesList — lista de structs dentro de
