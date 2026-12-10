@@ -2909,7 +2909,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao",
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
                      "imersao"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -2922,8 +2922,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
                     threading.Thread(target=at.verificar, daemon=True).start()
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro"):
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro",
+                         "cao_alcance_maior"):
                 self.escrever_flag_card()
+            if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
+                self.enviar_comando(["cao_alcance"])
             return {"ok": True}
         if chave == "luneta_tecla" and (valor in voz_cao.TECLAS or valor == ""):   # 10/12: tecla da luneta ("" desliga)
             self.cfg[chave] = valor
@@ -6028,6 +6031,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
+                           "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),

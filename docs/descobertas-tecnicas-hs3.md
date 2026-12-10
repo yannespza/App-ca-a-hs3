@@ -693,3 +693,9 @@ Registro 0x43 (55 bytes), além do que já se lia:
   sem energia, sem mais tentativas, animal morreu, errou o tiro, acertou o tiro.
 - O raio exato em que o cão procura o rastro (`BTTask_FindNearestTrail.SearchRange` da árvore do acuar) não deu para ler:
   a árvore só carrega quando o acuar começa de verdade (com rastro perto). Só a árvore BT_FollowTrail estava carregada.
+- 10/12 11h21 (usuário: "testar aumentar: 300 m pra chamar animal, 200 m pra acuar e trazer"): opção "Cães com alcance
+  maior (teste)" nos Ajustes. O app escreve cao_alcance.txt e o mod (aplicarAlcanceCao) põe os números no
+  DA_CompanionSettings só na memória: faro, ouvido e visão 300 m; OperationalRange, BayingChaseDistance e
+  RetrieveDistanceMax 200 m. Desligar escreve os números de fábrica. O traz também depende da curva
+  RetrieveDistanceToCompanionLevelCurve (nível do cão): se o cão novo não for longe, é ela que limita.
+

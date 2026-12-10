@@ -108,6 +108,7 @@ local leveAte, animaisAte = calmoAte, calmoAte
 -- entrar na reserva e depois de uma viagem, 15 s (antes 90 s). As quedas 0x34 vinham da lista de descobertas do save,
 -- que segue nos 5 min (ver descobertas); a leitura do cão é só posição e números dos próprios cães.
 local caoAte = calmoAte
+local caoAlcanceAplicado = nil   -- 10/12: texto do cao_alcance.txt já posto no jogo (aplicarAlcanceCao)
 local CAO_ESPERA_S = 15
 local function calmoTudo(ate)
     calmoAte = ate
@@ -1635,6 +1636,7 @@ local function teleportar(x, y, z)
     -- 09/12 21h48 (usuário, depois da queda 0x34): volta a pausa de 90 s para tudo (cão e animais voltavam em 10/30 s)
     calmoTudo(os.time() + 90)
     caoAte = os.time() + CAO_ESPERA_S
+    caoAlcanceAplicado = nil
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura).
     -- 07/12 12h17 (usuário: "toda hora tô teleportando no céu ou sem chão… tem que medir antes de chegar"; parar a
     -- queda depois não funciona): medido de LONGE, o chão vem da colisão grosseira do terreno ainda não carregado e sai
@@ -1781,6 +1783,40 @@ end
 local relevoAtivo = false   -- 02/12: Scripts\\relevo.lua medindo o chão (comando "relevo")
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)
 local barraca3dMod = nil    -- Scripts\\barraca3d.lua (tela de camuflagem vira barraca de viagem; liga pelo app)
+-- 10/12 11h21 (usuário: "vamos testar aumentar esses números: 300 m pra chamar animal, 200 m pra acuar e trazer").
+-- sonda_acuar (11h17): DA_CompanionSettings guarda os alcances dos cães (cm). O app escreve cao_alcance.txt
+-- ("faro=30000 ouvido=30000 visao=30000 trabalho=20000 acuar=20000 trazer=20000", ou os valores de fábrica para
+-- voltar) e o mod põe esses números no objeto do jogo, só na memória (nada no save; ao reabrir o jogo volta ao de
+-- fábrica até o mod aplicar de novo). Aplica ao entrar na reserva (depois do prazo do cão) e quando o arquivo muda.
+local CAO_ALCANCE_CAMPOS = { trabalho = "OperationalRange", acuar = "BayingChaseDistance", trazer = "RetrieveDistanceMax" }
+local CAO_ALCANCE_FOLLOW = { faro = "AnimalScentRange", ouvido = "AnimalAudibleRange", visao = "AnimalVisualRange" }
+local function aplicarAlcanceCao(forcar)
+    local f = io.open(DIR .. "cao_alcance.txt", "r")
+    if not f then return end
+    local txt = f:read("*a") or ""
+    f:close()
+    if not forcar and txt == caoAlcanceAplicado then return end
+    local v = {}
+    for k, n in txt:gmatch("(%a+)=(%d+)") do v[k] = tonumber(n) end
+    local feitos = {}
+    for _, c in ipairs(FindAllOf("CompanionSettings") or {}) do
+        if c:IsValid() and not c:GetFullName():find("Default__", 1, true) then
+            for k, campo in pairs(CAO_ALCANCE_CAMPOS) do
+                if v[k] then c[campo] = v[k]; feitos[#feitos + 1] = k .. "=" .. math.floor((c[campo] or 0) / 100) .. "m" end
+            end
+            local fo = c.Follow
+            for k, campo in pairs(CAO_ALCANCE_FOLLOW) do
+                if v[k] then fo[campo] = v[k]; feitos[#feitos + 1] = k .. "=" .. math.floor((c.Follow[campo] or 0) / 100) .. "m" end
+            end
+        end
+    end
+    if #feitos > 0 then
+        caoAlcanceAplicado = txt
+        table.sort(feitos)
+        log("alcance dos cães: " .. table.concat(feitos, " "))
+    end
+end
+
 -- 10/12 (usuário: "escolher a tecla da voz, sugerindo as teclas livres do jogo"; sonda_teclas 08h41): para cada ação
 -- do jogo (InputAction), as teclas ligadas agora (QueryKeysMappedToAction, já com o que o jogador mudou nos controles;
 -- volta uma tabela do Lua). Uma lista simples por chamada. Grava teclas_jogo.txt ("IA_Acao = Tecla1,Tecla2").
@@ -1836,6 +1872,7 @@ local function periodic()
         zonasFeitas = nil; geo = {}
         calmoTudo(os.time() + 90)
         caoAte = os.time() + CAO_ESPERA_S
+        caoAlcanceAplicado = nil
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
         if f then f:close() else pcall(exportMap) end
         -- pontos e calibres (listas dentro de listas do save) só depois do período calmo, no bloco "zonasFeitas" abaixo:
@@ -1894,6 +1931,7 @@ local function periodic()
     end
     pcall(passoMochila)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
+    if curto and os.time() > caoAte and ticks % 5 == 3 then pcall(aplicarAlcanceCao) end
     if curto and not calmo and not teclasLidas and ticks % 10 == 7 then
         local okT, r = pcall(exportarTeclas)
         teclasLidas = okT and r or teclasLidas
@@ -2217,6 +2255,9 @@ local function lerComandos()
                     if not ch then log("municao.lua: " .. tostring(e)); return end
                     local preco, r = line:match("^municao%s*(%d*)%s*(%S*)")
                     if not jaPago("municao", r) then ch().recarregar(ctxScripts(), tonumber(preco) or 0, r) end
+                elseif cmd == "cao_alcance" then
+                    local okA, eA = pcall(aplicarAlcanceCao, true)
+                    if not okA then log("alcance dos cães: ERRO " .. tostring(eA)) end
                 elseif cmd == "teclas" then
                     local okT, r = pcall(exportarTeclas)
                     if not (okT and r) then log("teclas: " .. tostring(r)) end
