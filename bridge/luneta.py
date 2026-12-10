@@ -69,7 +69,7 @@ class Luneta:
             tecla = self.luneta_tecla()
             if not tecla:
                 break
-            agora = voz_cao.tecla_apertada(voz_cao.TECLAS[tecla][0])
+            agora = voz_cao.tecla_foi_apertada(voz_cao.TECLAS[tecla][0])
             if agora and not antes and self.em_reserva() and voz_cao.jogo_na_frente():
                 try:
                     r = self.luneta_alternar()
@@ -78,7 +78,7 @@ class Luneta:
                 except Exception as e:
                     print("luneta:", e)
             antes = agora
-            time.sleep(0.04)
+            time.sleep(0.02)
 
     def _tipo_acessorio(self):
         itens = (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []

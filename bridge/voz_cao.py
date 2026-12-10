@@ -622,6 +622,13 @@ def tecla_apertada(vk=VK_N):
     return bool(user32.GetAsyncKeyState(int(vk)) & 0x8000)
 
 
+def tecla_foi_apertada(vk):
+    """Apertada agora ou desde a última consulta (bit 0x1 do GetAsyncKeyState): pega toque curto entre duas leituras.
+    10/12 (teste da luneta: o 2º toque rápido em H passou entre duas leituras de 40 ms e não foi visto)."""
+    _, user32, _ = _win()
+    return bool(user32.GetAsyncKeyState(int(vk)) & 0x8001)
+
+
 def jogo_na_frente():
     """A janela da frente é do jogo (processo HS3*)? Assim a tecla não dispara quando você digita em outro lugar."""
     ctypes, user32, kernel32 = _win()
