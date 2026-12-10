@@ -704,4 +704,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - 10/12 11h57: com 300 m os 3 cães vieram sozinhos de 255 m (chamados pelo app, direto). 12h07 (usuário: "valores menos
   extrapolados, acuar e trazer a no máximo ~150 m do animal; o comando deve servir pra me escutar e pra alcançar o
   animal"): alcance maior passou a 150 m em comando, faro, visão, acuar e traz (ouvido nos 250 m de fábrica).
+- 10/12 12h26 (usuário, jogando): o acuar funciona direto, sem rastro antes, bastando o animal estar dentro do raio do
+  cão. Pode ser falha do jogo, mas funciona: o "precisa de rastro fresco" (BayingMaxTrackAge, fim "sem rastro de animal
+  acuável") não impede o comando quando o animal já está perto.
 
