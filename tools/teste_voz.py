@@ -186,6 +186,19 @@ confere(st["tecla"] == "N" and st["tecla_ocupada"] is None and st["teclas_livres
 g = Falso(True); g.cfg["voz_cao_tecla"] = "F"
 confere(g.voz_cao_status()["tecla_ocupada"] == "lanterna", "tecla F: avisa que é a lanterna do jogo")
 
+# 10/12: tecla da luneta (luneta.py)
+import luneta
+tipos = {"D_Bushnell_Prime_4-16x50_StoreItem": "Cosmetics.Weapons.Attachments.Scope.Type.Normal",
+         "D_Bipod_a_StoreItem": "Cosmetics.Weapons.Attachments.UnderBarrel.Bipod", "D_Ammo_308_StoreItem": "Cosmetics.Weapons.Attachments.Ammo"}
+mont = ["D_Bipod_a_StoreItem", "D_Bushnell_Prime_4-16x50_StoreItem", "D_Ammo_308_StoreItem"]
+confere(luneta.decidir("A", mont, None, tipos.get) == ("tirar", "D_Bushnell_Prime_4-16x50_StoreItem"), "luneta montada: tira")
+confere(luneta.decidir("A", ["D_Bipod_a_StoreItem"], "D_Bushnell_Prime_4-16x50_StoreItem", tipos.get) == ("por", "D_Bushnell_Prime_4-16x50_StoreItem"),
+        "sem luneta e com uma guardada: põe de volta")
+confere(luneta.decidir("A", ["D_Ammo_308_StoreItem"], None, tipos.get)[0] is None, "sem luneta e nada guardado: avisa")
+g2 = Falso(True); g2.cfg["luneta_tecla"] = "H"
+confere(g2.voz_cao_status()["teclas"][[k["k"] for k in g2.voz_cao_status()["teclas"]].index("H")]["ocupada"] == "luneta (app)"
+        and "H" not in g2.voz_cao_status()["teclas_livres"], "tecla da luneta não aparece como livre para a voz")
+
 print()
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

@@ -72,7 +72,8 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.pouso_seguro !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'pouso_seguro', valor: this.checked })"><span>Pouso seguro no teleporte</span></label>
       <p>Comandos do cão por voz: com o jogo na frente, segure <b>${esc(((ultimoEstado || {}).config?.voz_cao_status || {}).tecla_rotulo || "N")}</b>, espere o bipe e fale: "vem", "junto", "fica", "vai lá" (onde você mira), "examina" (procura na região, mesmo sem rastro), "muito bem" valem para todo cão; o comando especial muda com a raça do cão que está com você (Labrador: "busca"; Coonhound e Foxhound: "pega", "pega pega"; Bávaro: "cheira isso"; Braco: "procura"; Beagle: "persegue"). Assobiar também chama o cão. Bipe agudo ao soltar = comando enviado; bipe grave = não entendeu. Usa o reconhecimento de fala do próprio Windows, em português, sem internet e sem baixar nada. Use fone com microfone.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.voz_cao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'voz_cao', valor: this.checked })"><span>Comandos do cão por voz</span></label>
-      ${vozCaoStatus()}</div></div>`;
+      ${vozCaoStatus()}
+      ${lunetaTeclaEscolha()}</div></div>`;
   const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
   const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
       <p>Mande direto para quem cuida do app. Com "Enviar erros para correção" ligado, os erros técnicos vão sozinhos e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
@@ -217,6 +218,23 @@ function vozCaoStatus() {
   const pal = (v.palavras || []).map(p => `<li><b>${esc(p.acao)}:</b> ${p.frases.map(f => `"${esc(f)}"`).join(", ")}</li>`).join("");
   const rot = esc(v.tecla_rotulo || "N");
   return `<p>${v.pronto ? `Voz do cão pronta: segure ${rot} no jogo.` + tec : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${vozTeclaEscolha(v)}${cao}${pal ? `<ul class="voz-palavras">${pal}</ul>` : ""}`;
+}
+
+// 10/12 (usuário: "tecla H que tira e põe a luneta da arma na mão, liga e desliga"): a tecla da luneta.
+function lunetaTeclaEscolha() {
+  const c = (ultimoEstado || {}).config || {};
+  const v = c.luneta_teclas;
+  if (!v) return "";
+  const livres = v.livres || [];
+  const ops = k => `<option value="${esc(k.k)}" ${k.k === v.tecla ? "selected" : ""}>${esc(k.rotulo)}${k.ocupada ? ` — no jogo: ${esc(k.ocupada)}` : ""}</option>`;
+  const sug = v.teclas.filter(k => livres.includes(k.k) || k.k === v.tecla).sort((a, b) => livres.indexOf(a.k) - livres.indexOf(b.k));
+  const resto = v.teclas.filter(k => !sug.includes(k));
+  const rot = (v.teclas.find(k => k.k === v.tecla) || {}).rotulo;
+  const aviso = v.ocupada ? `<p style="color:#b3261e">A tecla ${esc(rot)} também faz algo no jogo (${esc(v.ocupada)}). Escolha uma das livres.</p>` : "";
+  return `<div class="voz-tecla"><p><b>Luneta na tecla:</b> com a arma na mão, aperte ${v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.</p>
+      <label>Tecla da luneta: <select onchange="post('/api/config', { chave: 'luneta_tecla', valor: this.value })">
+      <option value="" ${v.tecla ? "" : "selected"}>Desligada</option>
+      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>${aviso}</div>`;
 }
 
 // 10/12 (usuário: "escolher teclas já sugerindo teclas livres do jogo"): a tecla da voz. As livres vêm primeiro; as que o

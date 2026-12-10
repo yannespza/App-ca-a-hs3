@@ -61,6 +61,7 @@ from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
+from luneta import Luneta
 from progresso import Progresso
 import voz_cao
 from zonas_bandos import ZonasBandos
@@ -146,6 +147,7 @@ CONFIG_PADRAO = {
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
+    "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -704,7 +706,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Progresso):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -2922,6 +2924,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     threading.Thread(target=at.verificar, daemon=True).start()
             if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro"):
                 self.escrever_flag_card()
+            return {"ok": True}
+        if chave == "luneta_tecla" and (valor in voz_cao.TECLAS or valor == ""):   # 10/12: tecla da luneta ("" desliga)
+            self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
         if chave == "voz_cao_tecla" and valor in voz_cao.TECLAS:   # 10/12: tecla da voz do cão (padrão N)
             self.cfg[chave] = valor
@@ -5725,6 +5731,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("escrever_emboscada_jogo", self.escrever_emboscada_jogo)
             self._passo("voz_remover", self.voz_remover)
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
+            self._passo("cuidar_luneta", self.cuidar_luneta)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -6022,6 +6029,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
+                           "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
@@ -6743,6 +6751,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"ok": False, "erro": "Depois da atualização do jogo, a leitura de ícones e fotos ficou "
                                                                   "desligada para não dar problema. Aguarde a próxima versão do app."})
             return self.responder(200, {"ok": APP.enviar_comando(["exportar_dados"])})
+        if p == "/api/luneta":        # 10/12: o mesmo da tecla da luneta (tira ou põe a da arma na mão)
+            return self.responder(200, APP.luneta_alternar())
         if p == "/api/teclas_jogo":   # 10/12: o mod lê de novo as teclas do jogo (depois de mudar os controles)
             return self.responder(200, {"ok": APP.enviar_comando(["teclas"])})
         if p == "/api/exportar_mapa":

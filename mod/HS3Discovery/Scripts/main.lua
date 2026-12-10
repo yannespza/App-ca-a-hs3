@@ -2016,6 +2016,32 @@ _G.HS3_PARAR = function(h)
     if CancelDelayedAction then pcall(CancelDelayedAction, h) end
 end
 
+-- 10/12 09h48 (usuário: "tecla H que tira e põe a luneta da arma na mão"; teste no jogo com o Winchester 70): trocar o
+-- acessório pelo save deixa a arma na mão com o modelo velho e sem o contador de munição até guardar e puxar de novo.
+-- sonda_luneta: HolsterCurrentEquippedItem(sem animação, forçar) e, 0,8 s depois, EquipItemInSlot(mesmo espaço) = arma
+-- de volta na mão já sem (ou com) a luneta e com o contador. "luneta <arma> <acessório> tirar|por" faz a troca na
+-- hora (fora da fila da mochila) e puxa de novo; o save é gravado depois, como nas outras trocas. O inventário vem do
+-- inventarioJogador() da arma na mão (já sem o objeto modelo).
+local function trocarLuneta(arma, acessorio, modo)
+    rodarMochila(function(mo, ctx)
+        if modo == "tirar" then mo.tirarAcessorio(ctx, arma, acessorio) else mo.acessorio(ctx, arma, acessorio) end
+    end)
+    mochilaMexeu = true
+    local im = inventarioJogador()
+    if not im then return end
+    local slot = im.CurrentSlotIndex
+    if type(slot) ~= "number" or slot < 0 then return end
+    im:HolsterCurrentEquippedItem(true, true)
+    local n, h = 0, nil
+    h = loopJogo(400, function()
+        n = n + 1
+        if n < 2 then return end
+        _G.HS3_PARAR(h)
+        local i2 = inventarioJogador()
+        if i2 then i2:EquipItemInSlot(slot, false, true) end
+    end)
+end
+
 local function lerComandos()
     -- 04/12: primeiro troca o nome (cmd.txt -> cmd.lendo) e só depois lê. Antes lia e apagava: um comando escrito
     -- pelo app entre as duas coisas se perdia, e no Windows o apagar falhava com o app escrevendo, e os mesmos
@@ -2169,6 +2195,12 @@ local function lerComandos()
                     if arg == "ler" then if os.time() > calmoAte then rodarMochila(function(mo, ctx) mo.ler(ctx) end) end
                     elseif arg == "armas" then rodarMochila(function(mo, ctx) if mo.armas then mo.armas(ctx) end end)
                     else filaMochila[#filaMochila + 1] = line end
+                elseif cmd == "luneta" then
+                    local arma, acessorio, modo = line:match("^luneta%s+(%S+)%s+(%S+)%s+(%S+)")
+                    if arma and (modo == "tirar" or modo == "por") then
+                        local okL, eL = pcall(trocarLuneta, arma, acessorio, modo)
+                        log("luneta: " .. modo .. " " .. acessorio .. " (" .. arma .. ")" .. (okL and "" or (" ERRO " .. tostring(eL))))
+                    end
                 elseif cmd == "licencas" or cmd == "licenca" then
                     -- licencas (lê) | licenca <tag da espécie> <preço> <ref> (compra/renova na reserva atual)
                     local ch, e = loadfile(DIR .. "Scripts\\licencas.lua")

@@ -749,6 +749,9 @@ class VozCao:
         """10/12: tecla da voz, as teclas livres sugeridas e, se a escolhida estiver ocupada no jogo, o que ela faz lá."""
         acoes, do_jogo = ler_teclas_jogo(self.caminho("teclas_jogo.txt") if hasattr(self, "caminho") else "")
         ocup = teclas_ocupadas(acoes)
+        lt = self.cfg.get("luneta_tecla", "H")
+        if lt in TECLAS:
+            ocup.setdefault(lt, "luneta (app)")
         t = self.voz_tecla()
         return {"tecla": t, "tecla_rotulo": TECLAS[t][2], "tecla_ocupada": ocup.get(t), "teclas_livres": teclas_livres(ocup),
                 "teclas_lidas_do_jogo": do_jogo,

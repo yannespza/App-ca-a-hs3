@@ -148,6 +148,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
   Beagle "persegue" ou "toca". Os Ajustes mostram as palavras do cão que está com você.
   A tecla pode ser trocada nos Ajustes (campo "Tecla para falar"): o app mostra primeiro as teclas que o seu jogo
   não usa, já contando o que você mudou nos controles do jogo, e avisa se a escolhida faz algo no jogo.
+- H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma luneta de volta. A arma é guardada
+  e puxada na hora. A tecla pode ser trocada (ou desligada) em Ajustes, logo abaixo da voz do cão.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
 
 
