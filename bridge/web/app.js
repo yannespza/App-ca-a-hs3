@@ -1475,6 +1475,14 @@ function alternarMenuTopo(ev) {
   const m = $("topo-menu"), b = $("btn-menu");
   m.hidden = !m.hidden;
   b.setAttribute("aria-expanded", String(!m.hidden));
+  // 09/12 21h58 (usuário, tela vertical: o ☰ fica na beirada esquerda e o menu abria para fora da tela): abre para
+  // o lado onde cabe
+  if (!m.hidden) {
+    m.style.left = ""; m.style.right = "";
+    const r = m.getBoundingClientRect();
+    if (r.left < 4) { m.style.left = "0"; m.style.right = "auto"; }
+    else if (r.right > innerWidth - 4) { m.style.right = "0"; m.style.left = "auto"; }
+  }
 }
 function fecharMenuTopo() { const m = $("topo-menu"); if (m && !m.hidden) { m.hidden = true; $("btn-menu").setAttribute("aria-expanded", "false"); } }
 document.addEventListener("click", (e) => { if (!e.target.closest("#topo-menu")) fecharMenuTopo(); });
