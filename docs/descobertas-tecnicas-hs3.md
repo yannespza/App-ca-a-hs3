@@ -676,3 +676,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
   ator, como a posição do caçador, que nunca parou) e `animaisAte` = 30 s (posição dos animais; o jogo está criando os
   da região nova). Ao abrir o jogo, trocar de mapa e passar o tempo (`calmoTudo`) os três andam juntos.
 - Antes: o cão sumia do app por 90 s a cada teleporte (continuava no jogo, ao lado do caçador; conferido pela sonda).
+- 10/12 08h11 (usuário: "sei dos riscos… queria os cães chegarem mais rápido no app"): o cão ganhou prazo próprio,
+  `caoAte` = 15 s depois de entrar na reserva e depois de cada viagem (o resto segue nos 90 s). A causa da queda 0x34 de
+  09/12 era a lista de descobertas do save, que segue só 5 min depois de entrar. Se voltar a cair perto dos 15 s,
+  a última linha "lendo:" do output.txt não vai mostrar lista: aí suspeitar da leitura do cão (FindAllOf HS3CompanionPawn).

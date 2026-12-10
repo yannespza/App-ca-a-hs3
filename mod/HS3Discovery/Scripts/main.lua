@@ -104,9 +104,15 @@ local calmoAte = os.time() + 60   -- os.time(): até quando evitar leituras extr
 -- O resto (barracas 3D, ícones no mapa do jogo, listas do save, contratos, pontos, peso) continua nos 90 s do calmoAte.
 -- Ao abrir o jogo, trocar de mapa e passar o tempo, os três andam juntos (o jogo inteiro está carregando).
 local leveAte, animaisAte = calmoAte, calmoAte
+-- 10/12 08h11 (usuário: "sei dos riscos… queria os cães chegarem mais rápido no app"): o cão tem prazo próprio. Ao
+-- entrar na reserva e depois de uma viagem, 15 s (antes 90 s). As quedas 0x34 vinham da lista de descobertas do save,
+-- que segue nos 5 min (ver descobertas); a leitura do cão é só posição e números dos próprios cães.
+local caoAte = calmoAte
+local CAO_ESPERA_S = 15
 local function calmoTudo(ate)
     calmoAte = ate
     leveAte, animaisAte = math.max(leveAte, ate), math.max(animaisAte, ate)
+    caoAte = math.max(caoAte, ate)
 end
 -- 07/12 (queda 0x34 às 06:38, 7 s depois do fim do calmo de um teleporte, com 12 ícones e 6 barracas 3D postos no
 -- mesmo instante): leituras de lista dentro de lista (descobertas do save, reputação, pontos, contratos, horários,
@@ -332,7 +338,7 @@ local function readState()
     -- 09/12 (Advanced Dogs: até 3 cães; sonda_caes1): todos os cães em campo em s.caes, com o ferimento de cada um
     -- (CompanionBehaviourComponent.CompanionInjury: 0 nenhum, 1 esquerda, 2 direita); s.cao continua sendo o primeiro.
     pcall(function()
-        if os.time() <= leveAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; caoCache.lista = nil; return end
+        if os.time() <= caoAte or not s.mapa or s.mapa:find("Hub") or s.mapa:find("Menu") then caoCache.ultimo = nil; caoCache.lista = nil; return end
         caoCache.tick = caoCache.tick + 1
         if caoCache.tick % 2 == 0 and caoCache.ultimo then s.cao, s.caes = caoCache.ultimo, caoCache.lista; return end   -- lê a cada 2 s
         caoCache.nomes = caoCache.nomes or {}
@@ -1628,6 +1634,7 @@ local function teleportar(x, y, z)
     calmoAte = os.time() + 90
     -- 09/12 21h48 (usuário, depois da queda 0x34): volta a pausa de 90 s para tudo (cão e animais voltavam em 10/30 s)
     calmoTudo(os.time() + 90)
+    caoAte = os.time() + CAO_ESPERA_S
     -- 07/12: sempre o chão do terreno, livre (nunca copa, teto ou dentro de estrutura).
     -- 07/12 12h17 (usuário: "toda hora tô teleportando no céu ou sem chão… tem que medir antes de chegar"; parar a
     -- queda depois não funciona): medido de LONGE, o chão vem da colisão grosseira do terreno ainda não carregado e sai
@@ -1794,6 +1801,7 @@ local function periodic()
         _G.HS3_ENTROU_EM = os.time()
         zonasFeitas = nil; geo = {}
         calmoTudo(os.time() + 90)
+        caoAte = os.time() + CAO_ESPERA_S
         local f = io.open(DIR .. "mapa_" .. curto .. ".png", "rb")
         if f then f:close() else pcall(exportMap) end
         -- pontos e calibres (listas dentro de listas do save) só depois do período calmo, no bloco "zonasFeitas" abaixo:
