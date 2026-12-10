@@ -681,3 +681,15 @@ Registro 0x43 (55 bytes), além do que já se lia:
   `caoAte` = 15 s depois de entrar na reserva e depois de cada viagem (o resto segue nos 90 s). A causa da queda 0x34 de
   09/12 era a lista de descobertas do save, que segue só 5 min depois de entrar. Se voltar a cair perto dos 15 s,
   a última linha "lendo:" do output.txt não vai mostrar lista: aí suspeitar da leitura do cão (FindAllOf HS3CompanionPawn).
+
+## Acuar (Baying): distâncias do jogo (10/12 11h17, sonda_acuar, só leitura)
+`DA_CompanionSettings` (/HS3Companions/DA_CompanionSettings), valores em cm:
+- Percepção do cão (`Follow`): faro 80 m (cone de 30° para cada lado), ouvido 250 m, visão 55 m; tiro ouvido a 200 m.
+- `OperationalRange` 80 m; `SearchDistance` 15 m; `BayingChaseDistance` 100 m (acima disso o acuar termina: motivo `AnimalTooFar`).
+- `BayingMaxTrackAge` = Animals.Tracks.Age.Aging: só rastro novo ou "envelhecendo" serve; rastro velho não.
+- Tempo segurando o animal: 1 cão 5–12 s, matilha cheia 10–20 s. O diário do jogo diz que o acuamento é para animais
+  grandes ariscos e predadores, "com uma matilha de três cães".
+- Fim do acuar (`ECompanionBayingEndReason`): sem rastro de animal acuável perto, animal longe demais, perdeu o rastro,
+  sem energia, sem mais tentativas, animal morreu, errou o tiro, acertou o tiro.
+- O raio exato em que o cão procura o rastro (`BTTask_FindNearestTrail.SearchRange` da árvore do acuar) não deu para ler:
+  a árvore só carrega quando o acuar começa de verdade (com rastro perto). Só a árvore BT_FollowTrail estava carregada.
