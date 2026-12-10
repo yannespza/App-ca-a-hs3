@@ -1505,6 +1505,21 @@ function alternarVertical(forcar) {
   setTimeout(() => mapa.invalidateSize(), 80);
 }
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
+// 09/12 (usuário: "o layout do app muda ao entrar no jogo", com o jogo em janela sem borda): o app anota no
+// registro cada mudança de tamanho, escala e posição da janela, para ver o que o jogo muda ao abrir.
+(() => {
+  let t, ult = "";
+  const manda = () => {
+    const s = `${innerWidth}x${innerHeight} escala=${devicePixelRatio} tela=${screen.width}x${screen.height} ` +
+      `pos=${screenX},${screenY} vertical=${document.body.classList.contains("vertical")} topo=${Math.round($("btn-menu")?.closest(".topo")?.offsetHeight || 0)}`;
+    if (s === ult) return;
+    ult = s;
+    fetch("/api/tela", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: s }) }).catch(() => {});
+  };
+  setTimeout(manda, 1500);
+  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(manda, 800); });
+  setInterval(manda, 20000);   // a posição muda sem "resize"; e o topo muda quando o jogo conecta
+})();
 const moMunSel = {};   // munição escolhida no carrossel (ainda não mandada para o jogo), por arma
 const moMunRes = {};   // aba de reserva aberta na lista "serve para", por arma
 function moMunEscolher(arma, k) { moMunSel[arma] = k; renderArmario(true); }

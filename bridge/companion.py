@@ -6576,6 +6576,10 @@ class Handler(BaseHTTPRequestHandler):
                 APP.cfg["celular"] = bool(corpo["ligado"])
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
+        if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
+            if self.local():
+                print(f"[tela {time.strftime('%H:%M:%S')}] {str(corpo.get('t', ''))[:200]}", flush=True)
+            return self.responder(200, {"ok": True})
         if p == "/api/voz_teste":
             if not self.local():
                 return self.responder(403, {"ok": False, "erro": "Só no app do PC."})
