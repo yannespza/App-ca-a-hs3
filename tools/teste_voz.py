@@ -63,6 +63,13 @@ sem = voz_cao.montar_frases([], {}, None)
 confere(voz_cao.acao_da_frase("pega", sem) == "Retrieve", "sem tipo: \"pega\" = buscar (como antes)")
 confere(voz_cao.acao_da_frase("abacaxi", lab) is None, "palavra fora da lista não manda nada")
 confere(voz_cao.acao_da_frase("", lab) is None, "texto vazio não manda nada")
+# 10/12 (usuário: "falo VEM e ele dá o comando Lá"): "vai" e "lá" sozinhos saíram; longe só com certeza boa
+confere(voz_cao.acao_da_frase("vai", lab) is None and voz_cao.acao_da_frase("lá", lab) is None, "\"vai\" e \"lá\" sozinhos não mandam o cão longe")
+confere(voz_cao.acao_da_frase("vai lá", coon) == "mira" and voz_cao.acao_da_frase("pega lá", coon) == "Baying", "\"vai lá\" e \"pega lá\" continuam")
+confere(not voz_cao.certeza_basta("Low", "mira"), "\"vai lá\" com certeza baixa não vale")
+confere(voz_cao.certeza_basta("Medium", "mira") and voz_cao.certeza_basta("High", "mira"), "\"vai lá\" com certeza boa vale")
+confere(voz_cao.certeza_basta("Low", "Baying") and voz_cao.certeza_basta("Low", "Callback"), "\"pega\" e \"vem\" com certeza baixa continuam valendo")
+confere(not voz_cao.certeza_basta("Rejected", "Callback"), "Rejected nunca vale")
 fut = voz_cao.montar_frases(["Callback", "Sit"], {"Sit": "Senta"}, "Retriever")
 confere(voz_cao.acao_da_frase("senta", fut) == "Sit", "comando que vier no futuro ganha palavra pelo nome (\"senta\")")
 # 09/12: até 3 cães de raças diferentes: valem os especiais de todos

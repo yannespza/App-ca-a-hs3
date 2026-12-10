@@ -34,7 +34,7 @@ Pedidos do usuário (09/12, 09h53–09h58):
   "Acuar será PEGA ou variações como PEGA PEGA"):** o tipo vem da raça que o mod lê (`state.json › cao.raca`,
   `Companion.Type.<Tipo>...`); o especial do tipo ganha das palavras da base e a lista do reconhecedor é refeita ao trocar de cão.
   - Todo cão: vem / vem cá / aqui / volta → Callback · junto → Heel · fica / parado / espera → Stay ·
-    vai lá / vai / lá → onde você mira (`cao_mira`) · segue → Follow · cheira / rastreia → Trail · muito bem / bom garoto → Treat.
+    vai lá / vai ali → onde você mira ("vai" e "lá" sozinhos saíram em 10/12: "vem" era ouvido como "vai") (`cao_mira`) · segue → Follow · cheira / rastreia → Trail · muito bem / bom garoto → Treat.
   - Labrador (Retriever): busca / traz / pega → Retrieve.
   - Coonhound e Foxhound (Bayer): **pega / pega pega / pega pega pega / pega ele** / acua → Baying.
   - Bávaro (BloodHound): cheira isso / rastreia / procura → Trail.

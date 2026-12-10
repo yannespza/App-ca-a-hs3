@@ -28,7 +28,9 @@ FRASES_BASE = {
     "vem": "Callback", "vem cá": "Callback", "vem aqui": "Callback", "aqui": "Callback", "volta": "Callback",
     "junto": "Heel", "do meu lado": "Heel",
     "fica": "Stay", "parado": "Stay", "espera": "Stay",
-    "vai lá": "mira", "vai": "mira", "lá": "mira", "vai ali": "mira",
+    # 10/12 20h22 (usuário: "muitas vezes que falo VEM ele dá o comando Lá"): "vai" e "lá" sozinhos saíram; "vem" curto
+    # era ouvido como "vai". Mandar o cão para longe pede as duas palavras.
+    "vai lá": "mira", "vai ali": "mira",
     # 09/12 21h (sonda no jogo): o EXAMINE da roda do jogo é o comando Follow: o cão procura na região, mesmo sem rastro
     "examina": "Follow", "examinar": "Follow", "examina aí": "Follow", "examina a área": "Follow", "examina tudo": "Follow",
     "cheira": "Trail", "cheira isso": "Trail", "rastreia": "Trail", "rastro": "Trail",
@@ -117,6 +119,15 @@ STATUS_VOZ = {"AudioQualityFailure": "o som chegou ruim: confira o microfone esc
 
 
 CERTEZA_OK = ("High", "Medium", "Low")   # o Windows marca Rejected quando não casa com a lista
+# 10/12: com certeza baixa (Low) o Windows confunde palavras curtas; mandar o cão para longe só com certeza boa
+SO_COM_CERTEZA = ("mira",)
+
+
+def certeza_basta(confianca, acao):
+    """A certeza do Windows basta para esta ação? Low vale para tudo, menos para mandar o cão longe."""
+    if confianca not in CERTEZA_OK:
+        return False
+    return not (confianca == "Low" and acao in SO_COM_CERTEZA)
 
 
 def motivo_voz(resp, texto, segurou_s):
@@ -137,6 +148,8 @@ def motivo_voz(resp, texto, segurou_s):
         return " (o Windows não ouviu nenhuma palavra da lista: fale mais perto do microfone, logo depois do bipe)"
     if resp.get("confianca") not in CERTEZA_OK:
         return f" (ouvi \"{texto}\", mas sem certeza: fale mais claro)"
+    if resp.get("confianca") == "Low":
+        return f" (achei que foi \"{texto}\", mas sem certeza; para mandar o cão longe preciso ouvir claro)"
     return f" (ouvi \"{texto}\", que não é comando)"
 
 
@@ -937,6 +950,8 @@ class VozCao:
         # com certeza baixa (Low). Como só escuta com a tecla segurada, Low da lista também vale; Rejected não.
         boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in CERTEZA_OK and texto
         acao = acao_da_frase(texto, self.voz_frases()) if boa else None
+        if acao and not certeza_basta((resp or {}).get("confianca"), acao):
+            acao = None   # 10/12: "vai lá" ouvido com certeza baixa não manda o cão para longe
         if not acao and assobio.achou:
             acao, texto = "Callback", "(assobio)"
         marcas["fim_ms"] = int((time.time() - inicio) * 1000)
@@ -960,4 +975,4 @@ class VozCao:
             self._voz_aviso(f"Voz: \"{texto}\" → {nome}" + (f". {r['aviso']}" if r.get("aviso") else ""))
         else:
             self._voz_aviso(f"Voz: {nome} não foi ({r.get('erro')})")
-        print("voz do cão:", texto, "→", acao, "ok" if r.get("ok") else r.get("erro"))
+        print("voz do cão:", texto, "→", acao, "ok" if r.get("ok") else r.get("erro"), "certeza:", (resp or {}).get("confianca"))
