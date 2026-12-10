@@ -711,3 +711,10 @@ Registro 0x43 (55 bytes), além do que já se lia:
   animal mais perto. Bate com o jogo: BTTask_FindNearestTrail grava o animal do rastro (CreatureIdKey/TrailAnimalKey) na
   memória do cão, e BTService_SetBayingTarget usa esse mesmo CreatureIdKey como alvo do acuar. Ainda não conferido no jogo.
 
+## Primeira entrada no Texas sem o geo (10/12 19h36)
+- Entrou 19:36:09; cães no app 16 s depois; alcance aplicado; passou o tempo às 19:37 (cães somem e voltam em 45 s).
+- Leitura pesada (pontos e zonas, com a lista de descobertas) às 19:41:22, 5 min 13 s depois: 189 pontos, 1594 zonas,
+  sem queda. O app gravou geo_Texas_a.lua às 19:44. Jogo seguiu aberto depois dos 10 min.
+- Achado: enquanto as zonas não gravavam, o laço relia os calibres a cada ~30 s (7 vezes entre 19:39 e 19:41). Agora
+  os calibres são lidos uma vez por mapa (calibresFeito).
+

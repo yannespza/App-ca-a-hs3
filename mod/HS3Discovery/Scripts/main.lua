@@ -907,6 +907,10 @@ end
 local descobertasAntes = nil
 local exportarEm = nil       -- descoberta nova: exporta uns segundos depois (o jogo ainda está mexendo nas listas)
 local calibresEm = nil       -- 08/12: tabela de calibres uns segundos depois dos pontos e zonas, nunca no mesmo segundo
+-- 10/12 19h41 (primeira entrada no Texas, sem o geo_Texas_a.lua): enquanto as zonas não gravavam (lista de descobertas
+-- pulada nos 5 primeiros min) o laço tentava de novo a cada ~30 s e relia os calibres toda vez (7 leituras de lista
+-- dentro de lista na fase de risco). Agora os calibres são lidos uma vez por mapa.
+local calibresFeito = nil
 local function contarDescobertas()
     local _, nome = currentLevel()
     local save = FindFirstOf("NavigationSaveData")
@@ -1000,7 +1004,9 @@ local function exportCalibres()
     if #tabela > 0 then
         writeFile(DIR .. "calibres.json", jsonEncode(tabela))
         log("tabela de calibres exportada: " .. #tabela .. " linhas")
+        return true
     end
+    return false
 end
 
 -- 02/12 (sonda_destino, 19h50): o que cada bicho está fazendo e para onde está andando (só leitura).
@@ -1951,7 +1957,12 @@ local function periodic()
         end)
     end
     if exportarEm and os.time() >= exportarEm and vezDaLista() then exportarEm = nil; pcall(exportPois) end
-    if calibresEm and os.time() >= calibresEm and vezDaLista() then calibresEm = nil; marcaLeitura("calibres"); pcall(exportCalibres) end
+    if calibresEm and os.time() >= calibresEm and vezDaLista() then
+        calibresEm = nil
+        marcaLeitura("calibres")
+        local okC, feito = pcall(exportCalibres)
+        if okC and feito then calibresFeito = curto end
+    end
     -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
     -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
     if curto and ticks % 30 == 17 and vezDaLista() then
@@ -1973,7 +1984,8 @@ local function periodic()
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
     if curto and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 and vezDaLista() then
         zonasFeitas = curto
-        pcall(exportPois); calibresEm = os.time() + 6   -- névoa só quando o app pede (leitura pesada)
+        pcall(exportPois)                                -- névoa só quando o app pede (leitura pesada)
+        if calibresFeito ~= curto then calibresEm = os.time() + 6 end
     end
     -- 02/12: arma na mão (a cada 2 s). Pedido do usuário: começa 10 s depois de entrar na reserva, sem esperar o
     -- período calmo (é só ler uma propriedade de objeto do inventário; o que fechou o jogo no carregamento foram
