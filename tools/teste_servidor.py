@@ -322,8 +322,8 @@ try:
     k.cache = companion.extras.Cache()
     _cs = {c["nome"]: c for c in k.cacadas_extra()["caes"]}
     confere(len(_cs) == 3, "aba Cães: cores da mesma raça viram um cartão só")
-    confere("Toca a caça" in (_cs.get("Beagle") or {}).get("funcao", "") and _cs["Beagle"]["especial"] == "Tocar a caça"
-            and "toca" in _cs["Beagle"]["voz"], "aba Cães: Beagle com função, comando especial e palavras de voz")
+    confere("Perseguir" in (_cs.get("Beagle") or {}).get("funcao", "") and _cs["Beagle"]["especial"] == "Perseguir"
+            and "persegue" in _cs["Beagle"]["voz"], "aba Cães: Beagle com função, comando especial (Perseguir) e palavras de voz")
     confere(_cs.get("Bluetick coonhound", {}).get("especial") == "Acuar", "aba Cães: Coonhound acua")
     confere(_cs.get("Braco malhado", {}).get("imagem") == "item_DA_GermanPointerStoreItem.png",
             "aba Cães: foto pelo item da loja ligado ao cão (Braco malhado)")

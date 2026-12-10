@@ -44,15 +44,16 @@ TIPOS = {
                    "frases": ["cheira", "cheira isso", "rastreia", "rastro", "procura", "procura o sangue"]},
     "Pointer": {"nome": "procurar e apontar (Braco)", "acao": "Search",
                 "frases": ["procura", "procura aí", "aponta", "acha", "acha ele"]},
-    "Beagler": {"nome": "tocar a caça (Beagle)", "acao": "Beagle",
-                "frases": ["toca", "toca a caça", "levanta", "levanta a caça", "espanta"]},
+    # 09/12 21h34 (usuário): na roda do jogo o comando da Beagle aparece como PERSEGUIR
+    "Beagler": {"nome": "perseguir (Beagle)", "acao": "Beagle",
+                "frases": ["persegue", "perseguir", "persegue ele", "corre atrás", "toca", "toca a caça", "levanta", "levanta a caça", "espanta"]},
 }
 # 09/12: o que cada tipo faz no jogo (cartões da aba Cães)
 FUNCAO = {"Retriever": "Busca: traz a caça abatida, inclusive aves na água.",
           "Bayer": "Acuar: persegue o bicho e o encurrala, latindo, até você chegar.",
           "BloodHound": "Rastreio de sangue: segue o rastro do animal ferido até onde ele caiu.",
           "Pointer": "Procura e aponta: acha a caça escondida e fica parado apontando para ela.",
-          "Beagler": "Toca a caça: levanta o bicho da moita e o conduz na sua direção."}
+          "Beagler": "Perseguir: levanta o bicho da moita e o conduz na sua direção."}
 # Sem o tipo (cão desconhecido): como antes da atualização de 9/12
 SEM_TIPO = {"busca": "Retrieve", "traz": "Retrieve", "pega": "Retrieve", "procura": "Trail"}
 # Comandos que vierem em atualizações futuras: palavras pelo nome provável em português (CAO_NOMES_PROVAVEIS do app)
@@ -62,7 +63,7 @@ VERBOS_NOVOS = {"Amarrar (apontar a caça)": ["amarra"], "Vigiar": ["vigia"], "Q
 
 NOMES = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "mira": "Vai lá (onde você mira)", "Trail": "Rastrear",
          "Retrieve": "Traz", "Treat": "Carinho", "Follow": "Examinar (procura na região)", "assobio": "Vem (assobio)", "Baying": "Acuar",
-         "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
+         "Search": "Procurar e apontar", "Beagle": "Perseguir (tocar a caça)"}
 
 
 def tipo_do_cao(raca):

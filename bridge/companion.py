@@ -4056,17 +4056,19 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     # --- comandos do cão pelo app (02/12): funcionam também dentro das estruturas de caça, onde o jogo desliga a roda
     CAO_COMANDOS = {"Callback": "Vem", "Heel": "Junto", "Stay": "Fica", "Retrieve": "Traz", "Trail": "Rastrear", "Treat": "Carinho",
                     # 09/12 (Advanced Dogs): comando especial de cada tipo de cão (Companions/Types/AS_*Commands)
-                    "Follow": "Examinar", "Baying": "Acuar", "Search": "Procurar e apontar", "Beagle": "Tocar a caça"}
+                    "Follow": "Examinar", "Baying": "Acuar", "Search": "Procurar e apontar", "Beagle": "Perseguir"}
 
     # O jogo só aceita comando com o cão a até ~70 m de você (o usuário mediu em 02/12). "Ir até o ponto" vale
     # de qualquer distância: com o cão longe, o app primeiro o chama para perto e aplica o comando quando ele chega.
     CAO_ALCANCE_M, CAO_PERTO_M, CAO_ESPERA_S = 70, 25, 90
 
     def dist_cao(self):
-        c, p = (self.estado or {}).get("cao") or {}, (self.estado or {}).get("pos") or {}
-        if not all(isinstance(v.get(k), (int, float)) for v in (c, p) for k in ("x", "y")):
-            return None
-        return math.hypot(c["x"] - p["x"], c["y"] - p["y"]) / 100
+        """Distância até o cão mais longe (09/12: até 3 cães; o jogo ignora comando de quem está a mais de ~70 m)."""
+        p = (self.estado or {}).get("pos") or {}
+        caes = self.caes_em_campo() or [(self.estado or {}).get("cao") or {}]
+        ds = [math.hypot(c["x"] - p["x"], c["y"] - p["y"]) / 100 for c in caes
+              if isinstance(c, dict) and all(isinstance(v.get(k), (int, float)) for v in (c, p) for k in ("x", "y"))]
+        return max(ds) if ds else None
 
     def chamar_cao_perto(self):
         """Manda o cão até 4 m de você (ao lado), pela ordem de ir até um ponto."""

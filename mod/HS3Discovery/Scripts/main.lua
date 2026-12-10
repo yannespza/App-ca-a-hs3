@@ -1457,6 +1457,26 @@ local function pararTrazerVigia()
     if type(h) == "table" then h.parado = true
     elseif CancelDelayedAction then pcall(CancelDelayedAction, h) end
 end
+-- 09/12 21h33 (usuário com 3 cães: Labrador, Bávaro e Beagle; "traz" de dentro da estrutura não funcionava): o vigia
+-- olhava o primeiro cão do jogo, que pode não ser o que busca. Agora: o cão que está buscando (estado 5) ou com bicho
+-- na boca; se nenhum, o Labrador (Retriever); se não houver, o primeiro.
+local function caoBuscador()
+    local primeiro, retriever = nil, nil
+    for _, c in ipairs(FindAllOf("HS3CompanionPawn") or {}) do
+        if valid(c) and not c:GetFullName():find("Default__", 1, true) then
+            primeiro = primeiro or c
+            local busca = false
+            pcall(function() busca = c.CompanionState == 5 end)
+            if not busca then
+                pcall(function() local g = c.CompanionPhysicsHandle.GrabbedComponent; busca = g ~= nil and g:IsValid() end)
+            end
+            if busca then return c end
+            pcall(function() if not retriever and c.CompanionBreed.TagName:ToString():find("%.Retriever") then retriever = c end end)
+        end
+    end
+    return retriever or primeiro
+end
+
 local function armarTrazerEstrutura()
     pararTrazerVigia()
     local pawn = FindFirstOf("HS3PlayerController").Pawn
@@ -1472,7 +1492,7 @@ local function armarTrazerEstrutura()
     trazerVigia = loopJogo(250, function()
         if not trazerVigia then return end
         local agora = os.time()
-        local cao = FindFirstOf("HS3CompanionPawn")
+        local cao = caoBuscador()
         local eu = FindFirstOf("HS3PlayerController").Pawn
         if agora > fim or agora > prazo or not (valid(cao) and valid(eu)) then pararTrazerVigia(); return end
         if proximo then                                   -- largou um: pede o próximo

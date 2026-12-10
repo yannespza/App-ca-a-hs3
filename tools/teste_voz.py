@@ -54,6 +54,7 @@ confere(voz_cao.acao_da_frase("procura", bav) == "Trail", "Bávaro: \"procura\" 
 confere(voz_cao.acao_da_frase("cheira isso", bav) == "Trail", "Bávaro: \"cheira isso\" = rastrear sangue")
 confere(voz_cao.acao_da_frase("toca", bea) == "Beagle", "Beagle: \"toca\" = tocar a caça")
 confere(voz_cao.acao_da_frase("levanta a caça", bea) == "Beagle", "Beagle: \"levanta a caça\" = tocar a caça")
+confere(voz_cao.acao_da_frase("persegue", bea) == "Beagle" and voz_cao.acao_da_frase("perseguir", bea) == "Beagle", "Beagle: \"persegue\" = PERSEGUIR do jogo")
 confere(voz_cao.acao_da_frase("pega", bea) is None, "Beagle: \"pega\" não manda nada (não é dele)")
 confere(voz_cao.acao_da_frase("examina", lab) == "Follow", "\"examina\" = EXAMINE do jogo (Follow)")
 confere(voz_cao.acao_da_frase("segue", lab) is None, "\"segue\" saiu (o Follow do jogo é examinar, não seguir)")

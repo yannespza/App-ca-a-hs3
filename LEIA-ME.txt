@@ -145,7 +145,7 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - N (segurar, opcional): comandos do cão por voz. Ligue em Ajustes > "Comandos do cão por voz". Segure N,
   espere o bipe e fale "vem", "junto", "fica", "vai lá", "examina" (procura na região) ou "muito bem", ou assobie. O comando especial
   muda com a raça: Labrador "busca", Coonhound/Foxhound "pega" ou "pega pega", Bávaro "cheira isso", Braco "procura",
-  Beagle "toca". Os Ajustes mostram as palavras do cão que está com você.
+  Beagle "persegue" ou "toca". Os Ajustes mostram as palavras do cão que está com você.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
 
 
