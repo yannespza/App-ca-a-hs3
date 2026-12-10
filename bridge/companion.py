@@ -996,6 +996,22 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         except Exception:
             pass
 
+    def pos_rapida(self):
+        """09/12 23h21: posição e direção do caçador a cada 0,2 s (pos.txt do mod), para a seta do mapa virar na hora.
+        Só vale dentro da reserva e com o arquivo novo (até 3 s); fora disso o mapa segue o state.json."""
+        try:
+            caminho = self.caminho("pos.txt")
+            mt = os.path.getmtime(caminho)
+            if not self.em_reserva() or time.time() - mt > 3:
+                return {"ok": False}
+            if mt != getattr(self, "_pos_mt", None):
+                with open(caminho, "r", encoding="utf-8") as f:
+                    x, y, z, yaw = (float(v) for v in f.read().split())
+                self._pos_mt, self._pos = mt, {"ok": True, "pos": {"x": x, "y": y, "z": z}, "yaw": yaw}
+            return self._pos
+        except Exception:
+            return {"ok": False}
+
     def conectado(self):
         return time.time() - self.estado_lido_em < 6
 
@@ -6280,6 +6296,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "outros": [f"http://{x}:{porta}" for x in outros],
                                         "endereco": f"http://{ip}:{porta}" if ip else None,
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
+        if caminho == "/api/pos":
+            return self.responder(200, APP.pos_rapida())
         if caminho == "/api/estado":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             return self.responder(200, APP.snapshot_leve((q.get("pv") or [""])[0]))

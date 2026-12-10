@@ -17,6 +17,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `Scripts\main.lua` | — | carregado ao abrir o jogo (estado a cada 1 s, eventos, comandos) |
 | `Scripts\mochila.lua`, `contratos.lua`, `hud.lua`, `exportar.lua`, `nitido.lua`, `licencas.lua`, `municao.lua`, `mortos.lua`, `trofeus.lua` | — | recarregados a cada uso (dá para corrigir com o jogo aberto) |
 | `state.json` | mod, 1 s | créditos, reputação, mapa, posição, pino |
+| `pos.txt` | mod, 0,2 s (só quando muda) | posição e direção do caçador, para a seta do mapa |
 | `events.jsonl` | mod | `marcado`, `peso_marcado`, `abate`, `recompensa`, `compra`, `mochila`, `empalhado`, `foto_trofeu`, `tecla` |
 | `alvejados.json`, `mortos.json` | mod | animais com tiro seu (feridos/mortos) e mortos que o jogo marca no mapa |
 | `horarios_<mapa>.json` | mod | horários de comer e dormir de cada espécie lidos do EcoSim (o app usa no horário das zonas e da tocaia) |

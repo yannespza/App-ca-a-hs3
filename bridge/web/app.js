@@ -355,8 +355,29 @@ function atualizarMapaBase(info) {
   }
 }
 
+// 09/12 23h21 (usuário: a seta do jogador demorava para virar): a seta é criada uma vez e só gira/anda; a posição e a
+// direção vêm a cada 0,2 s de /api/pos. O ângulo não volta de 359° para 0° pelo caminho longo.
+let yawSeta = null;
+function girarJogador(yaw) {
+  const el = marcJogador && marcJogador.getElement() && marcJogador.getElement().querySelector(".mk-jogador");
+  if (!el || yaw == null) return;
+  if (yawSeta == null) yawSeta = yaw;
+  else yawSeta += ((yaw - yawSeta) % 360 + 540) % 360 - 180;
+  el.style.transform = `rotate(${yawSeta}deg)`;
+}
+let posRapidaOk = 0;
+setInterval(async () => {
+  if (document.hidden || !marcJogador || !nivelAtual) return;
+  try {
+    const r = await fetch("/api/pos").then(x => x.json());
+    if (!r.ok) return;
+    posRapidaOk = Date.now();
+    marcJogador.setLatLng(toLL(r.pos));
+    girarJogador(r.yaw);
+  } catch {}
+}, 200);
 function setaJogador(yaw) {
-  return L.divIcon({ className: "mov", iconSize: [30, 30], iconAnchor: [15, 15],
+  return L.divIcon({ className: "mov mov-jogador", iconSize: [30, 30], iconAnchor: [15, 15],
     html: `<div class="mk-jogador" style="transform:rotate(${yaw || 0}deg)"><svg viewBox="0 0 30 30"><path d="M28 15 L4 4 L10 15 L4 26 Z" fill="#d0661f" stroke="#2b1e12" stroke-width="1.5"/></svg></div>` });
 }
 
@@ -762,8 +783,8 @@ mapa.on("zoomend", () => setTimeout(() => $("mapa").classList.remove("zoom"), 60
 function atualizarMarcadores(d) {
   const st = d.estado || {};
   if (st.pos) {
-    if (!marcJogador) marcJogador = L.marker(toLL(st.pos), { icon: setaJogador(st.yaw), zIndexOffset: 1000 }).addTo(mapa).bindTooltip("Você");
-    else { marcJogador.setLatLng(toLL(st.pos)); marcJogador.setIcon(setaJogador(st.yaw)); }
+    if (!marcJogador) { marcJogador = L.marker(toLL(st.pos), { icon: setaJogador(st.yaw), zIndexOffset: 1000 }).addTo(mapa).bindTooltip("Você"); yawSeta = st.yaw; }
+    else if (Date.now() - posRapidaOk > 2000) { marcJogador.setLatLng(toLL(st.pos)); girarJogador(st.yaw); }   // mod antigo: 1 s
     if (seguindo && jaCentralizou && Date.now() > pausaSeguirAte) mapa.panTo(toLL(st.pos), { animate: true, duration: 0.5 });
     if (!jaCentralizou && nivelAtual) { mapa.setView(toLL(st.pos), -1); jaCentralizou = true; }
   }

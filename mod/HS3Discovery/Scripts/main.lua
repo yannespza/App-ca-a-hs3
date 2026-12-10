@@ -2190,6 +2190,24 @@ end
 loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end)
 loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
 loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
+-- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
+-- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas
+-- leituras do writeState (controle do jogador guardado pelo FindFirstOf; nada de lista nem GetClass).
+local POS_FILE = DIR .. "pos.txt"
+local posUlt = nil
+loopJogo(200, function()
+    pcall(function()
+        local pc = FindFirstOf("HS3PlayerController")
+        if not valid(pc) or not valid(pc.Pawn) then return end
+        local loc = pc.Pawn:K2_GetActorLocation()
+        local yaw = pc:GetControlRotation().Yaw
+        local t = string.format("%.0f %.0f %.0f %.1f", loc.X, loc.Y, loc.Z, yaw)
+        if t == posUlt then return end
+        posUlt = t
+        local f = io.open(POS_FILE, "w")
+        if f then f:write(t); f:close() end
+    end)
+end)
 loopJogo(100, function()             -- 02/12: relevo para a tocaia, em pedaços (só quando o app pediu)
     if not relevoAtivo then return end
     local m = modulo("relevo.lua")
