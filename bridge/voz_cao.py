@@ -116,6 +116,9 @@ STATUS_VOZ = {"AudioQualityFailure": "o som chegou ruim: confira o microfone esc
               "Unknown": "erro desconhecido do Windows"}
 
 
+CERTEZA_OK = ("High", "Medium", "Low")   # o Windows marca Rejected quando não casa com a lista
+
+
 def motivo_voz(resp, texto, segurou_s):
     """Por que a fala não virou comando (09/12 20h13: o usuário só via "não entendi")."""
     if resp is None:
@@ -132,7 +135,7 @@ def motivo_voz(resp, texto, segurou_s):
         return f" ({STATUS_VOZ.get(st, st)})"
     if not texto:
         return " (o Windows não ouviu nenhuma palavra da lista: fale mais perto do microfone, logo depois do bipe)"
-    if resp.get("confianca") not in ("High", "Medium"):
+    if resp.get("confianca") not in CERTEZA_OK:
         return f" (ouvi \"{texto}\", mas sem certeza: fale mais claro)"
     return f" (ouvi \"{texto}\", que não é comando)"
 
@@ -807,7 +810,9 @@ class VozCao:
             if resp is None:
                 rec.parar_escuta(id_)
         texto = (resp or {}).get("texto") or ""
-        boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in ("High", "Medium") and texto
+        # 09/12 23h13 (usuário: "algumas variações não tá pegando, como pega, pega pega"): palavra curta e repetida vem
+        # com certeza baixa (Low). Como só escuta com a tecla segurada, Low da lista também vale; Rejected não.
+        boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in CERTEZA_OK and texto
         acao = acao_da_frase(texto, self.voz_frases()) if boa else None
         if not acao and assobio.achou:
             acao, texto = "Callback", "(assobio)"
