@@ -722,6 +722,16 @@ Registro 0x43 (55 bytes), além do que já se lia:
   créditos. Logo antes (09:30 e 09:31) o usuário mandou "pega" (Baying) por voz. Suspeita: regra do jogo para caça com
   cão acuando (HuntingLicenseControllerComp tem IsAllowedToHuntAnimal; o cão tem bOnlyBayableAnimalSpecies). Ainda não
   confirmado. Outros abates com License 0 no save: lobo (05/12), peru (26/11), veado e alce (23-24/11).
+- 12/12 09h40 (sonda_acuar2..5; usuário: "veja quais espécies aceitam o comando Acuar"): DA_CompanionSettings.DogTypeResponses
+  = TMap<tipo do cão, TMap<ECompanionAnimalType, FCompanionResponseToAnimal>> (faro 65 m, vista 45 m, perto 30 m; vale a
+  reação "perto"). ECompanionAnimalType: 0 ave voando, 1 ave de ninho, 2 bicho de toca, 3 ave que anda, 4 caça grande,
+  5 caça grande brava, 6 predador. Reação 8 = ChaseAndBay (persegue e acua), 13 = Defend, 9/10 = aponta, 7 = persegue e late.
+  Acua (8): Bayer (Coonhound/Foxhound) tipos 2, 3 e 4; Beagler (Beagle) só 2; BloodHound (Bávaro) 3 e 4; Retriever
+  (Labrador) e Pointer (Braco) nenhum. Predador e caça grande brava: 13 (defende) em todos. O tipo de cada espécie não
+  está nos dados legíveis: SpeciesDefinitionDataAsset só tem HuntingTypeTag (Animals.HuntType.Big / Predators / Small /
+  UplandBirds / Waterfowl); quais caças grandes são "bravas" é decidido no código do jogo. A árvore do acuar não fica
+  carregada (BTTask_FindNearestTrail = 0 mesmo logo depois de acuar), então a lista bOnlyBayableAnimalSpecies não foi lida.
+  O órix foi acuado pelo Coonhound em 12/12 (caça grande, tipo 4).
 - 12/12 mapa leve (mapaleve.js): com o Texas carregado o mapa tinha 1.387 ícones (1.108 zonas, 166 bandos, 104 pontos);
   medido num Chrome de teste com essa quantidade, o trabalho do navegador por zoom caiu de ~400 ms para ~62 ms e as peças
   da página de 4.922 para 17. O estilo de cada ícone é lido da própria página (peça escondida) e copiado para o canvas.
