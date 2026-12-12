@@ -1170,7 +1170,7 @@ $("chat-form").onsubmit = async (e) => {
 };
 
 // ------------------------------------------------------------------ atualização do programa
-let ultimaAtualizacao = null, atualizando = false, versaoAntes = null;
+let ultimaAtualizacao = null, atualizando = false, versaoAntes = null, versaoPagina = null;
 let nomeJogador = null;          // nome do caçador no jogo (ex.: Fulano_Silva), vindo do mod
 function mostrarAtualizacao(a, versao) {
   ultimaAtualizacao = a;
@@ -1274,6 +1274,10 @@ async function atualizar() {
     return;
   }
   if (atualizando && versaoAntes && d.versao !== versaoAntes) { location.reload(); return; }
+  // 12/12 (usuário: "ainda aparece apenas 1 ícone de cachorro"): a atualização feita por outra janela (ou pelo celular)
+  // deixava esta com a página antiga. Agora toda janela aberta recarrega quando o app volta com outra versão.
+  if (d.versao && versaoPagina && d.versao !== versaoPagina) { location.reload(); return; }
+  if (d.versao && !versaoPagina) versaoPagina = d.versao;
   // 06/12 23h46 (usuário: "o app tá muito pesado"): abates e estatísticas só vêm quando mudam
   const pesadoNovo = d.abates !== undefined;
   if (!pesadoNovo && ultimoEstado) { d.abates = ultimoEstado.abates || []; d.estatisticas = ultimoEstado.estatisticas || {}; }

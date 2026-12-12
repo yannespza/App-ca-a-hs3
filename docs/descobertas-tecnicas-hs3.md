@@ -716,6 +716,12 @@ Registro 0x43 (55 bytes), além do que já se lia:
   D_DogVest_Browning_ProtectPro_Yellow, D_DogTracker_a_Orange; Coonhound = colete ..._Orange. A cor é o fim do nome.
   Os dois cães vieram com o nome "Bob" (GetCompanionName e Names). Desde a v0.1.442 o mod manda cao.colete e o mapa
   pinta um ícone por cão nessa cor.
+- 12/12 09h31 (usuário: "abati um órix e o jogo acusou sem licença, mas tenho licença"): a pontuação do save deu
+  License 0/25 nesse abate, mas a licença estava válida (cópias do save: LicensesSaveSlotChunk > PerLevelHuntingLicenses >
+  PurchassedLicensesWithCount, Texas ScimitarOryx ClaimedAmount 0 às 09:29 e 1 às 09:31, máx. 4) e o jogo pagou 303
+  créditos. Logo antes (09:30 e 09:31) o usuário mandou "pega" (Baying) por voz. Suspeita: regra do jogo para caça com
+  cão acuando (HuntingLicenseControllerComp tem IsAllowedToHuntAnimal; o cão tem bOnlyBayableAnimalSpecies). Ainda não
+  confirmado. Outros abates com License 0 no save: lobo (05/12), peru (26/11), veado e alce (23-24/11).
 - 12/12 mapa leve (mapaleve.js): com o Texas carregado o mapa tinha 1.387 ícones (1.108 zonas, 166 bandos, 104 pontos);
   medido num Chrome de teste com essa quantidade, o trabalho do navegador por zoom caiu de ~400 ms para ~62 ms e as peças
   da página de 4.922 para 17. O estilo de cada ícone é lido da própria página (peça escondida) e copiado para o canvas.
