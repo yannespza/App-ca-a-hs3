@@ -62,6 +62,10 @@ O que tem em cada aba:
 - Mapa: sua posição, animais marcados no binóculo, zonas de cada animal, pontos da
   reserva, estruturas que faltam descobrir. Clique no mapa para pôr um pino (aparece
   também no mapa do jogo).
+  · Cães: cada cão em campo tem o seu ícone, na cor do colete dele (ou da coleira).
+  · Mapa leve (Ajustes): zonas, bandos, pontos e selos são desenhados de uma vez só, e o
+    zoom fica bem mais rápido, principalmente no celular. Vem ligado; se algo parecer
+    diferente, desligue em Ajustes para voltar ao jeito antigo (vale para cada aparelho).
   · Barraca: monte até 15 por reserva. Aparecem em 3D no jogo e no mapa do jogo, com
     viagem rápida até elas.
   · Espreita: para as espécies das suas missões ativas (Earl e contratos dos agentes),

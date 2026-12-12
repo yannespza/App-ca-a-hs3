@@ -60,11 +60,11 @@ function desenharBandos() {
     for (const p of (b.vivo && b.vivo.partes) || []) {
       const ip = L.divIcon({ className: "", html: `<div class="${cls} parte">${silhueta(b.grupo, b.especie)}<b>${p.n}</b></div>`,
         iconSize: [20, 20], iconAnchor: [10, 10] });
-      partesBandos.addLayer(L.marker(toLL(p), { icon: ip, zIndexOffset: 600, interactive: false }));
+      partesBandos.addLayer(marcadorMapa(toLL(p), { icon: ip, zIndexOffset: 600, interactive: false }));
     }
     let m = marcBandos[b.id];
     if (!m) {
-      m = { mk: L.marker(toLL(pos), { icon: icone, zIndexOffset: b.vivo ? 650 : 300, riseOnHover: true }), linha: null };
+      m = { mk: marcadorMapa(toLL(pos), { icon: icone, zIndexOffset: b.vivo ? 650 : 300, riseOnHover: true }), linha: null };
       m.mk.bindPopup("", { maxWidth: 300, minWidth: 230, autoPanPaddingTopLeft: [20, 130], autoPanPaddingBottomRight: [20, 110] });
       m.mk.on("popupopen", () => { const c = m.mk.getPopup().getElement(); if (c) { L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c); } });
       grupoBandos.addLayer(m.mk);

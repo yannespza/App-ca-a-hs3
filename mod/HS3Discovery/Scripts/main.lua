@@ -354,6 +354,21 @@ local function readState()
                 cao.id = quem
                 if not caoCache.nomes[quem] then pcall(function() caoCache.nomes[quem] = c:GetCompanionName():ToString() end) end
                 cao.nome = caoCache.nomes[quem]
+                -- 12/12 (sonda_colete1; usuário: "um ícone pra cada cão na cor do colete"): CompanionData.Cosmetics tem
+                -- HS3ClothingDataAsset:D_DogVest_Browning_ProtectPro_Yellow etc. Guarda o nome do colete (ou da coleira, sem colete).
+                caoCache.coletes = caoCache.coletes or {}
+                if caoCache.coletes[quem] == nil then
+                    local colete, coleira = false, false
+                    pcall(function()
+                        c.CompanionData.Cosmetics:ForEach(function(_, e)
+                            local n = ""
+                            pcall(function() n = e:get().PrimaryAssetName:ToString() end)
+                            if n:find("DogVest", 1, true) then colete = n elseif n:find("DogCollar", 1, true) then coleira = n end
+                        end)
+                    end)
+                    caoCache.coletes[quem] = colete or coleira
+                end
+                if caoCache.coletes[quem] then cao.colete = caoCache.coletes[quem] end
                 lista[#lista + 1] = cao
             end
         end

@@ -75,7 +75,7 @@ async function carregarZonas() {
     if (!(z.descoberta || z.aprendida) || !fm.ok(z.especie)) continue;
     const [nome, cls] = TIPO_ZONA[z.tipo] || [z.tipo, "comer"];
     const at = ativa(z), tam = at ? 40 : 22, soApp = !z.descoberta;
-    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""} ${soApp ? "so-app" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
+    marcadorMapa(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""} ${soApp ? "so-app" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
       .bindTooltip(`<b>${esc(z.especie_nome || "")}</b><br>Zona de ${nome.toLowerCase()}${at ? "<br><b>Ativa agora</b>" : ""}${soApp ? "<br><i>Bando aprendido pelo app (no jogo ainda não descoberta)</i>" : ""}`)
       .bindPopup(() => popupZona(z, nome), { maxWidth: 300, autoPanPadding: [20, 60] })
       .on("click", () => marcarSeguindo(false))
@@ -99,7 +99,7 @@ async function carregarOcupadas() {
   ocupadasAssin = assin;
   grupoOcupadas.clearLayers();
   for (const z of lista) {
-    L.marker(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="selo-ocupada">${z.n}</div>`, iconSize: [20, 20], iconAnchor: [10, 34] }),
+    marcadorMapa(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="selo-ocupada">${z.n}</div>`, iconSize: [20, 20], iconAnchor: [10, 34] }),
       zIndexOffset: 800, keyboard: false })
       .bindTooltip(`${esc(z.especie_nome || "")}: ${z.n} na zona agora`).addTo(grupoOcupadas);
   }
@@ -333,7 +333,7 @@ async function carregarPois() {
   for (const p of lista) {
     // lugar não descoberto: sem ícone "?" (só as estruturas de caça, na camada "Estruturas a descobrir")
     if (!p.descoberto && p.categoria !== "estrutura") continue;
-    const m = L.marker(toLL(p), { icon: iconePoi(p), riseOnHover: true })
+    const m = marcadorMapa(toLL(p), { icon: iconePoi(p), riseOnHover: true })
       .bindTooltip(`<b>${esc(p.descoberto ? p.nome : "Local não descoberto")}</b>${p.descoberto ? "" : "<br><i>Explore para revelar</i>"}`, { direction: "top", offset: [0, -12] });
     m.on("click", () => perguntarPino(L.latLng(toLL(p)), p.descoberto ? p.nome : "Local não descoberto", p.descoberto && PODE_IR.has(p.categoria) ? { x: p.x, y: p.y, z: p.z || 0, cat: p.categoria } : null));
     // estruturas de caça descobertas aparecem com os pontos; as que faltam descobrir ficam na camada "Estruturas"
@@ -2616,39 +2616,77 @@ const ESTADO_CAO = { 1: "vindo", 2: "ganhando petisco", 3: "examinando a região
   // 09/12 (Advanced Dogs, enum ECompanionState do jogo)
   16: "acuou a caça", 17: "perdeu a caça", 18: "ferido", 19: "rastreando", 20: "voltando para você", 21: "procurando", 22: "tocando a caça", 23: "levantando a caça" };
 const CAO_FERIDO = { 1: "ferido na pata esquerda", 2: "ferido na pata direita" };
-let marcCao = null;
+// 12/12 (usuário: "1 ícone só de cachorro mesmo com 2 ou 3 no mapa; um ícone pra cada um na cor do colete"):
+// um marcador por cão (estado.caes), pintado com a cor do colete que o mod lê (CompanionData.Cosmetics, ou a coleira)
+const CORES_COLETE = { yellow: "#f2c230", orange: "#f26b1d", red: "#d63a2f", green: "#3f9b3f", blue: "#2f74d6", pink: "#e05aa8",
+  purple: "#8a4fc9", black: "#2a2a2a", white: "#f2f2f2", camo: "#6f6a3c", coyote: "#a8875a", tan: "#b89a6a", brown: "#7a5232", grey: "#8a8a8a", gray: "#8a8a8a" };
+const CORES_CAO_RESERVA = ["#f26b1d", "#2f74d6", "#3f9b3f"];
+const RACAS_CAO = { Labrador: "Labrador", CoonHound: "Coonhound", FoxHound: "Foxhound", Beagle: "Beagle", Braque: "Braco", Bavarian: "Bávaro" };
+function corDoCao(c, i) {
+  const partes = String(c.colete || "").split("_").map(x => x.toLowerCase());
+  for (let k = partes.length - 1; k >= 0; k--) if (CORES_COLETE[partes[k]]) return CORES_COLETE[partes[k]];
+  return CORES_CAO_RESERVA[i % CORES_CAO_RESERVA.length];
+}
+function racaDoCao(c) {
+  const p = String(c.raca || "").split(".");   // Companion.Type.Retriever.Labrador.Black
+  const r = p[3] || p[2] || "";
+  return RACAS_CAO[r] || Object.entries(RACAS_CAO).find(([k]) => r.toLowerCase().includes(k.toLowerCase()))?.[1] || r;
+}
+function nomeDoCao(c) {
+  const raca = racaDoCao(c);
+  return `${c.nome || "Seu cão"}${raca ? ` (${raca})` : ""}`;
+}
+let marcCao = null;          // o primeiro marcador (outros trechos só perguntam se há cão no mapa)
+const marcCaes = new Map();  // id do cão -> marcador
 function desenharCao(d) {
-  const c = (d.estado || {}).cao;
-  if (!c || !d.em_reserva || c.estado === 10) { if (marcCao) { mapa.removeLayer(marcCao); marcCao = null; } return; }
-  const txt = `<b>${esc(c.nome || "Seu cão")}</b><br>${esc(ESTADO_CAO[c.estado] || (c.estado != null ? `estado ${c.estado}` : "em campo"))}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${d.estado.pos ? ` · ${metros(distancia(d.estado.pos, c))}` : ""}`;
-  // colado em você (até 12 m) o ícone ficava escondido embaixo da sua seta (02/12): desloca para o lado e fica por cima
-  const dist = d.estado.pos ? distancia(d.estado.pos, c) : null;
-  const colado = dist != null && dist < 12;
-  const icone = (lado) => L.divIcon({ className: "", html: '<div class="mk-cao">🐕</div>', iconSize: [26, 26], iconAnchor: lado ? [-8, -8] : [13, 13] });
-  if (!marcCao) {
-    marcCao = L.marker(toLL(c), { icon: icone(colado), zIndexOffset: 1100 }).addTo(mapa);
-    marcCao.bindPopup(popupCao, { minWidth: 230 });
-    marcCao._colado = colado;
-  } else if (marcCao._colado !== colado) {
-    marcCao.setIcon(icone(colado)); marcCao._colado = colado;
-  }
-  caoAtual = Object.assign({}, c, { dist });
-  marcCao.setLatLng(toLL(c)).bindTooltip(txt);
+  const lista = d.em_reserva ? (d.caes && d.caes.length ? d.caes : ((d.estado || {}).cao ? [d.estado.cao] : [])).filter(c => c && c.estado !== 10) : [];
+  const vistos = new Set();
+  const jogador = (d.estado || {}).pos;
+  lista.forEach((c, i) => {
+    const id = c.id || `cao${i}`;
+    vistos.add(id);
+    const dist = jogador ? distancia(jogador, c) : null;
+    const cor = corDoCao(c, i);
+    // colado em você (até 12 m) o ícone ficava escondido embaixo da sua seta (02/12): desloca para o lado; com 2 ou 3 cães
+    // juntos, cada um vai para um lado para não ficar um embaixo do outro
+    const perto = lista.slice(0, i).filter(o => distancia(o, c) < 5).length;
+    const colado = dist != null && dist < 12;
+    const ancora = colado ? [[-8, -8], [34, -8], [13, -30]][i % 3] : [13 - perto * 20, 13];
+    const chave = `${cor}|${ancora}`;
+    const txt = `<b>${esc(nomeDoCao(c))}</b><br>${esc(ESTADO_CAO[c.estado] || (c.estado != null ? `estado ${c.estado}` : "em campo"))}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${dist != null ? ` · ${metros(dist)}` : ""}${CAO_FERIDO[c.ferido] ? `<br>${CAO_FERIDO[c.ferido]}` : ""}`;
+    let m = marcCaes.get(id);
+    if (!m) {
+      m = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">🐕</div>`, iconSize: [26, 26], iconAnchor: ancora }), zIndexOffset: 1100 }).addTo(mapa);
+      m.bindPopup(popupCao, { minWidth: 230 });
+      m._chave = chave;
+      marcCaes.set(id, m);
+    } else if (m._chave !== chave) {
+      m.setIcon(L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">🐕</div>`, iconSize: [26, 26], iconAnchor: ancora }));
+      m._chave = chave;
+    }
+    m._cao = Object.assign({}, c, { dist });
+    m.setLatLng(toLL(c)).bindTooltip(txt);
+  });
+  for (const [id, m] of marcCaes) if (!vistos.has(id)) { mapa.removeLayer(m); marcCaes.delete(id); }
+  marcCao = marcCaes.size ? marcCaes.values().next().value : null;
+  if (!caoAtual || !vistos.has(caoAtual.id)) caoAtual = marcCao ? Object.assign({}, marcCao._cao) : null;
 }
 // comandos do cão pelo app (02/12): valem também dentro da torre e do esconderijo, onde o jogo desliga a roda
 let caoAtual = null;
 const CAO_ALCANCE = 70;
 const CAO_BOTOES = [["Callback", "Vem"], ["Heel", "Junto"], ["Stay", "Fica"], ["Retrieve", "Traz"], ["Trail", "Rastrear"], ["Follow", "Examinar"], ["Treat", "Carinho"]];
-// 09/12: até 3 cães; o marcador do mapa é o primeiro, os outros aparecem na janela dele
+// 09/12: até 3 cães; 12/12: cada um tem o seu marcador, e a janela de um mostra os outros
 function caoOutros() {
   const caes = (ultimoEstado || {}).caes || [];
-  if (caes.length < 2) return "";
-  return `<p>${caes.slice(1).map(o => `<b>${esc(o.nome || "Cão")}</b> · ${esc(ESTADO_CAO[o.estado] || "em campo")}${o.energia != null ? ` · energia ${Math.round(o.energia * 100)}%` : ""}${CAO_FERIDO[o.ferido] ? ` · ${CAO_FERIDO[o.ferido]}` : ""}`).join("<br>")}</p>`;
+  const outros = caes.filter(o => o.id !== (caoAtual || {}).id);
+  if (!outros.length || caes.length < 2) return "";
+  return `<p>${outros.map(o => `<b>${esc(nomeDoCao(o))}</b> · ${esc(ESTADO_CAO[o.estado] || "em campo")}${o.energia != null ? ` · energia ${Math.round(o.energia * 100)}%` : ""}${CAO_FERIDO[o.ferido] ? ` · ${CAO_FERIDO[o.ferido]}` : ""}`).join("<br>")}</p>`;
 }
-function popupCao() {
+function popupCao(marcador) {
+  if (marcador && marcador._cao) caoAtual = Object.assign({}, marcador._cao);   // 12/12: a janela é do cão que você tocou
   const c = caoAtual || {};
   const longe = c.dist != null && c.dist > CAO_ALCANCE;
-  return `<div class="cao-pop"><b>${esc(c.nome || "Seu cão")}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
+  return `<div class="cao-pop"><b>${esc(nomeDoCao(c))}</b> · ${esc(ESTADO_CAO[c.estado] || "em campo")}${c.dist != null ? ` · ${metros(c.dist)}` : ""}
     ${CAO_FERIDO[c.ferido] ? `<p class="cao-longe">${esc(c.nome || "Seu cão")} está ${CAO_FERIDO[c.ferido]}.</p>` : ""}
     ${caoOutros()}
     ${longe ? `<p class="cao-longe">Longe demais: o jogo só aceita comandos até ${CAO_ALCANCE} m. Ao tocar num comando, o app chama ele para perto e manda o comando quando ele chegar.</p>` : ""}

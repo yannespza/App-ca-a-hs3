@@ -50,6 +50,8 @@ function desenharInstalacao() {
       ${[["card_tipo_som", "Card de som dos animais"], ["card_tipo_rastro", "Card de pegada e rastro"], ["card_tipo_zona", "Card de zona (comer, beber, descansar)"],
          ["card_aviso_correndo", "Aviso \"você está correndo\" no card de som"]].map(([k, t]) =>
         `<label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.[k] !== false ? "checked" : ""} onchange="post('/api/config', { chave: '${k}', valor: this.checked })"><span>${t}</span></label>`).join("")}
+      <p>Mapa leve: zonas, bandos, pontos e selos são desenhados de uma vez só, e o zoom fica bem mais rápido (principalmente no celular). Se algo parecer diferente, desligue aqui para voltar ao jeito de antes. Vale só para este aparelho (PC e celular têm cada um o seu).</p>
+      <label class="opcao-hud"><input type="checkbox" ${MAPA_LEVE ? "checked" : ""} onchange="trocarMapaLeve(this.checked)"><span>Mapa leve</span></label>
       <p>Zonas de cada animal: a ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.</p>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.zonas_por_animal !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'zonas_por_animal', valor: this.checked })"><span>Mostrar as zonas de cada animal</span></label>
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.agenda_na_ficha !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'agenda_na_ficha', valor: this.checked })"><span>Agenda do dia na ficha do animal (quando a espécie come e dorme, e o que faz agora)</span></label>
@@ -255,4 +257,10 @@ function vozTeclaEscolha(v) {
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
       <button class="kit-btn sec" onclick="post('/api/teclas_jogo', {}).then(r => moAviso(r && r.ok ? 'Lendo as teclas do jogo…' : 'Entre numa reserva com o jogo aberto.', r && r.ok ? '' : 'erro'))">Ler as teclas do jogo de novo</button>
       <p><small>${sugTxt} Teclas ${fonte}; as do carro não entram. Mudou os controles no jogo? Clique em "Ler as teclas do jogo de novo".</small></p>${aviso}</div>`;
+}
+
+// 12/12: liga/desliga o mapa leve (mapaleve.js); recarrega a página para o mapa ser montado do jeito escolhido
+function trocarMapaLeve(ligar) {
+  try { localStorage.setItem("hs3_mapa_leve", ligar ? "1" : "0"); } catch {}
+  location.reload();
 }

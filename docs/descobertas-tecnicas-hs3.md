@@ -710,6 +710,15 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - 10/12 12h27, ideia do usuário: o "rastrear" serve para o cão marcar aquele alvo; sem rastrear, o acuar vai direto no
   animal mais perto. Bate com o jogo: BTTask_FindNearestTrail grava o animal do rastro (CreatureIdKey/TrailAnimalKey) na
   memória do cão, e BTService_SetBayingTarget usa esse mesmo CreatureIdKey como alvo do acuar. Ainda não conferido no jogo.
+- 12/12 09h04 (sonda_colete1, Texas, Labrador + Coonhound): a roupa de cada cão está em
+  HS3CompanionPawn.CompanionData (FCompanionSaveData): Names, RawNames, Cosmetics (TArray<FPrimaryAssetId>) e Experience.
+  Ex.: Labrador = HS3ClothingDataAsset:D_DogGoggles_RexSpecs_Coyote, D_DogCollar_a_Orange,
+  D_DogVest_Browning_ProtectPro_Yellow, D_DogTracker_a_Orange; Coonhound = colete ..._Orange. A cor é o fim do nome.
+  Os dois cães vieram com o nome "Bob" (GetCompanionName e Names). Desde a v0.1.442 o mod manda cao.colete e o mapa
+  pinta um ícone por cão nessa cor.
+- 12/12 mapa leve (mapaleve.js): com o Texas carregado o mapa tinha 1.387 ícones (1.108 zonas, 166 bandos, 104 pontos);
+  medido num Chrome de teste com essa quantidade, o trabalho do navegador por zoom caiu de ~400 ms para ~62 ms e as peças
+  da página de 4.922 para 17. O estilo de cada ícone é lido da própria página (peça escondida) e copiado para o canvas.
 - 10/12 20h35 (usuário, jogando no Texas): o "traz" não funcionou num coelho atropelado (morto na estrada), mas
   funcionou num coelho que ele abateu. O cão só busca o animal que o caçador matou (registrado como abate dele); bicho
   morto por carro não conta. Regra do jogo, não do app. Luneta na tecla H funcionou dentro de estrutura (tocaia).
