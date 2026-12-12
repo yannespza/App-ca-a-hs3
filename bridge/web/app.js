@@ -3161,7 +3161,13 @@ function censoHtml(c, x) {
       potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · ${t.bando ? "bando " + t.bando : "sozinho"} · <b>${quandoVel(t)}</b>
       ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver</button>` : ""}</li>`).join("")}</ul>
       <small>Machos adultos com potencial de 60% ou mais (ou troféu acima de ouro, ou pelagem rara) que chegam à idade máxima em até 2 dias do jogo. Depois de passar da idade, o bicho some em até 1 dia do jogo (o jogo tira os velhos de tempos em tempos e na virada do ano dos bichos) e o troféu se perde. 1 dia do jogo = 6 h de jogo seu.</small></div>` : "";
-  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}
+  // 12/12: renovações da população (o ano do jogo vira: entram animais novos e os velhos morrem)
+  const rv = c.renovacoes || [];
+  const listaEsp = l => l.slice(0, 6).map(e => `${e.n} ${esc((e.especie_nome || "").toLowerCase())}`).join(", ") + (l.length > 6 ? ` e mais ${l.slice(6).reduce((s, e) => s + e.n, 0)}` : "");
+  const rvHtml = rv.length ? `<div class="mj-alerta-censo mj-renov"><b>Renovações da população</b><ul>${rv.map(g => `<li><b>${g.ts ? new Date(g.ts * 1000).toLocaleDateString("pt-BR") : ""}${g.dia != null ? ` · dia ${g.dia} do jogo` : ""}</b>:
+      chegaram <b>${fmt(g.novos)}</b> (${listaEsp(g.novos_especies)})${g.naturais ? ` · morreram de velhice <b>${fmt(g.naturais)}</b> (${listaEsp(g.naturais_especies)})` : ""}${g.abates ? ` · ${fmt(g.abates)} abatidos por você` : ""}</li>`).join("")}</ul>
+      <small>O jogo não faz nascer filhote um a um: quando o ano do jogo vira, tira os animais mais velhos e põe animais novos, já com 1, 2 ou 3 anos. O app compara cada leitura do save com a anterior e avisa quando isso acontece.</small></div>` : "";
+  return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}${rvHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. 👑 = pelagem rara (albino, melânico, malhado). A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.

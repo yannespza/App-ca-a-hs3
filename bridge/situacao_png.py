@@ -119,8 +119,27 @@ def _cortar(d, texto, fonte, largura):
     return texto + "…"
 
 
+def _caber(d, texto, pasta_web, nome_fonte, tamanhos, largura, max_linhas):
+    """12/12 (usuário: "os avisos estão sendo cortados no card; faça o texto se adaptar"): o maior tamanho de letra em
+    que o texto inteiro cabe em até max_linhas; se nem o menor couber, o menor tamanho com o texto todo (o card cresce)."""
+    for px in tamanhos:
+        f = _f(pasta_web, nome_fonte, px)
+        linhas = _quebrar_tudo(d, texto, f, largura)
+        if len(linhas) <= max_linhas:
+            return f, px, linhas
+    return f, px, linhas
+
+
 def _quebrar(d, texto, fonte, largura, max_linhas=3):
     """Quebra o texto em até max_linhas que caibam na largura (a última leva … se ainda sobrar)."""
+    linhas = _quebrar_tudo(d, texto, fonte, largura)
+    if len(linhas) > max_linhas:
+        linhas = linhas[:max_linhas - 1] + [_cortar(d, " ".join(linhas[max_linhas - 1:]), fonte, largura)]
+    return [_cortar(d, l, fonte, largura) for l in linhas]
+
+
+def _quebrar_tudo(d, texto, fonte, largura):
+    """Quebra o texto inteiro em linhas que caibam na largura, sem limite de linhas."""
     palavras, linhas, atual = str(texto).split(), [], ""
     for p in palavras:
         t = (atual + " " + p).strip()
@@ -131,9 +150,7 @@ def _quebrar(d, texto, fonte, largura, max_linhas=3):
             atual = p
     if atual:
         linhas.append(atual)
-    if len(linhas) > max_linhas:
-        linhas = linhas[:max_linhas - 1] + [_cortar(d, " ".join(linhas[max_linhas - 1:]), fonte, largura)]
-    return [_cortar(d, l, fonte, largura) for l in linhas]
+    return linhas
 
 
 FUNDO_ALFA = 178    # 0 = invisível, 255 = sólido
@@ -193,8 +210,10 @@ def desenhar(s, pasta_web):
         if medida.textlength(val, font=f_val) <= espaco:
             plano.append((rot, [val], seta, False))
         else:
-            plano.append((rot, _quebrar(medida, val, f_val, _s(dir_ - x - 12)), seta, True))
-    alt_linhas = sum(PASSO + (PASSO_EXTRA * len(v) - 6 if quebrado else 0) for _, v, _, quebrado in plano)
+            # valor comprido: cabe inteiro em até 5 linhas com a letra de 21 a 16; se não, letra 16 e o card cresce
+            fv, px, vals = _caber(medida, val, pasta_web, "oswald-latin-700-normal", (21, 19, 17, 16), _s(dir_ - x - 12), 5)
+            plano.append((rot, vals, seta, (fv, round(PASSO_EXTRA * px / 21))))
+    alt_linhas = sum(PASSO + (q[1] * len(v) - 6 if q else 0) for _, v, _, q in plano)
     H = max(184, TOPO + alt_linhas + 10)
     im = Image.new("RGBA", (_s(W), _s(H)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -216,6 +235,9 @@ def desenhar(s, pasta_web):
     f_tit = _f(pasta_web, "oswald-latin-700-normal", 25)
     f_esp = _f(pasta_web, "oswald-latin-700-normal", 23)
     tit = (s.get("titulo") or "").upper()
+    # 12/12: título e nome comprido diminuem a letra antes de cortar
+    f_tit = _caber(d, tit, pasta_web, "oswald-latin-700-normal", (25, 23, 21, 19), _s(dir_ - x), 1)[0]
+    f_esp = _caber(d, s.get("especie_nome") or "", pasta_web, "oswald-latin-700-normal", (23, 21, 19, 17), _s(dir_ - x), 1)[0]
     d.text((_s(x), _s(6)), _cortar(d, tit, f_tit, _s(dir_ - x)), font=f_tit, fill=(246, 240, 216))
     d.text((_s(x), _s(42)), _cortar(d, s.get("especie_nome") or "", f_esp, _s(dir_ - x)), font=f_esp, fill=(236, 204, 110))
     d.line((_s(x), _s(TOPO - 6), _s(dir_), _s(TOPO - 6)), fill=cor + (255,), width=_s(2.5))
@@ -244,9 +266,10 @@ def desenhar(s, pasta_web):
             d.text((_s(dir_), meio), vals[0], font=f_val, fill=(250, 246, 230), anchor="rm")
             y += PASSO
         else:
+            fv, passo = quebrado
             yy = y + PASSO - 4
             for v in vals:
-                d.text((_s(x + 12), _s(yy + PASSO_EXTRA / 2)), v, font=f_val, fill=(250, 246, 230), anchor="lm")
-                yy += PASSO_EXTRA
-            y += PASSO + PASSO_EXTRA * len(vals) - 6
+                d.text((_s(x + 12), _s(yy + passo / 2)), _cortar(d, v, fv, _s(dir_ - x - 12)), font=fv, fill=(250, 246, 230), anchor="lm")
+                yy += passo
+            y += PASSO + passo * len(vals) - 6
     return im

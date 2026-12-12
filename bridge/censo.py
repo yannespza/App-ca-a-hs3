@@ -62,6 +62,34 @@ def registrar(reg, reserva, pop, dia, abates_ids):
     return ev
 
 
+RENOVACAO_MIN = 10   # animais novos numa mesma leitura do save para contar como renovação da população
+
+
+def renovacoes(r, nome, minimo=RENOVACAO_MIN, eventos=None):
+    """12/12 (usuário: "já temos avisos de quantos animais nasceram?"): o jogo não faz nascer filhote um a um. Quando
+    o ano do jogo vira, tira os velhos (morte natural) e põe animais novos já com 1, 2 ou 3 anos (cópias do save: Colorado
+    06->08/12 +275 / -258; Texas 08->10/12 +48 / -58). Agrupa os eventos do censo por leitura do save (mesmo ts) e
+    devolve as leituras com pelo menos `minimo` novos, da mais nova para a mais velha."""
+    por = {}
+    for e in (eventos if eventos is not None else (r or {}).get("eventos", [])):
+        g = por.setdefault(e.get("ts"), {"ts": e.get("ts"), "dia": e.get("dia"), "novos": {}, "naturais": {}, "abates": 0})
+        if e["tipo"] == "novo":
+            g["novos"][e["especie"]] = g["novos"].get(e["especie"], 0) + 1
+        elif e.get("causa") == "natural":
+            g["naturais"][e["especie"]] = g["naturais"].get(e["especie"], 0) + 1
+        else:
+            g["abates"] += 1
+    saida = []
+    for g in sorted(por.values(), key=lambda g: -(g["ts"] or 0)):
+        n = sum(g["novos"].values())
+        if n < minimo:
+            continue
+        lista = lambda d: [{"especie": t, "especie_nome": nome(t), "n": k} for t, k in sorted(d.items(), key=lambda x: -x[1])]
+        saida.append({"ts": g["ts"], "dia": g["dia"], "novos": n, "naturais": sum(g["naturais"].values()), "abates": g["abates"],
+                      "novos_especies": lista(g["novos"]), "naturais_especies": lista(g["naturais"])})
+    return saida
+
+
 def reclassificar(r, abates_ids):
     """Uma morte marcada como natural que depois aparece nos seus abates passa a ser abate."""
     for e in (r or {}).get("eventos", []):

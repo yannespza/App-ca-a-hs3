@@ -166,6 +166,7 @@ class CensoManejo:
             if ev:
                 mortes = sum(1 for e in ev if e["tipo"] == "morte")
                 print(f"censo {res}: {mortes} mortes, {len(ev) - mortes} novos")
+                self.avisar_renovacao(res, ev)
             # o ano de manejo começa com a população do censo (base das cotas)
             ano = (self.dados.get("ano_manejo") or {}).get(res)
             if ano and not ano.get("censo_ini"):
@@ -180,6 +181,26 @@ class CensoManejo:
         self.atualizar_fatores()
         CENSO_SUJO[0] = True
         self.salvar_pendente = True
+
+    def avisar_renovacao(self, res, ev):
+        """12/12 (usuário: "quero sim" o aviso de quantos animais nasceram): renovação da população (o ano do jogo virou:
+        entraram animais novos e os velhos morreram). Só texto, como os outros avisos (regra de 03/12)."""
+        try:
+            rv = censo.renovacoes(None, nome_especie, eventos=ev)
+            if not rv:
+                return
+            g = rv[0]
+            nomes = lambda l: ", ".join(f"{x['n']} {x['especie_nome'].lower()}" for x in l[:4]) + (
+                f" e mais {sum(x['n'] for x in l[4:])}" if len(l) > 4 else "")
+            texto = f"Chegaram {g['novos']} animais novos: {nomes(g['novos_especies'])}."
+            if g["naturais"]:
+                texto += f" Morreram de velhice {g['naturais']}: {nomes(g['naturais_especies'])}."
+            texto += " Veja em Manejo, no censo: \"Renovações da população\"."
+            reserva = extras.nome_mapa(res) or res
+            self.avisar(texto, titulo="Renovação da população", sub=reserva, icone="trilha", falar=False, tipo="renovacao")
+            print(f"renovação {res}: +{g['novos']} / -{g['naturais']}")
+        except Exception as e:
+            print("aviso de renovação:", repr(e))
 
     def _resumo_censo(self, res, pop):
         r = populacao.resumo(pop, nome_especie, lambda t: grupo_de(t)[0])
@@ -331,6 +352,7 @@ class CensoManejo:
                     if v and isinstance(v.get("x"), (int, float)):
                         t["x"], t["y"] = v["x"], v["y"]
             r["velhice"] = vel
+            r["renovacoes"] = censo.renovacoes(reg, nome_especie)[:6]   # 12/12: animais novos e mortes de velhice
             pl = censo.plano(pop, nome_especie)
             r["procurados"] = sorted(({"id": t["id"], "pot": t["pot"], "bando": t["bando"], "especie": e["especie"],
                                        "especie_nome": e["especie_nome"]} for e in pl for t in e["abater"]), key=lambda x: x["pot"])[:6]

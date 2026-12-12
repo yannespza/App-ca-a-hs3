@@ -732,6 +732,12 @@ Registro 0x43 (55 bytes), além do que já se lia:
   UplandBirds / Waterfowl); quais caças grandes são "bravas" é decidido no código do jogo. A árvore do acuar não fica
   carregada (BTTask_FindNearestTrail = 0 mesmo logo depois de acuar), então a lista bOnlyBayableAnimalSpecies não foi lida.
   O órix foi acuado pelo Coonhound em 12/12 (caça grande, tipo 4).
+- 12/12 13h (cópias do save; usuário: "já temos avisos de quantos animais nasceram?"): o jogo não faz nascer filhote um a
+  um. Quando o ano do jogo vira (populacao.ano_do_bloco: ini/fim mudam), tira os velhos (os que somem estão a 70-100% da
+  idade máxima da espécie) e põe animais novos com idade em anos cheios (365, 730, 1095 dias; às vezes 4-5 anos), com IDs
+  novos e espalhados em vários bandos. Colorado 06->08/12: +275 / -258; 08->10/12: +116 / -123. Texas 08->10/12: +48 / -58.
+  Fora disso, só um ou outro animal muda. Desde a v0.1.445 o app avisa (censo.renovacoes, 10+ novos numa leitura) e lista
+  em Manejo > censo > "Renovações da população".
 - 12/12 mapa leve (mapaleve.js): com o Texas carregado o mapa tinha 1.387 ícones (1.108 zonas, 166 bandos, 104 pontos);
   medido num Chrome de teste com essa quantidade, o trabalho do navegador por zoom caiu de ~400 ms para ~62 ms e as peças
   da página de 4.922 para 17. O estilo de cada ícone é lido da própria página (peça escondida) e copiado para o canvas.
