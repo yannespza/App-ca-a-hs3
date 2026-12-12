@@ -237,6 +237,7 @@ button, input, select { font: inherit; color: inherit; }
 .cac-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .cac-bloco { padding: 16px 18px; border-radius: 12px; background: var(--casca); border: 1px solid var(--linha); }
 .cac-bloco.largo { grid-column: 1 / -1; }
+.placar-tabelas { grid-column: 1 / -1; display: grid; gap: 14px; }   /* 12/12: tabelas do placar na largura toda (antes ficavam numa coluna só) */
 .cac-bloco h3 { margin: 0 0 10px; }
 .tele-linhas { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 14px; }
 .tele-linhas span { color: var(--liquen); }

@@ -106,7 +106,7 @@ async function renderPlacarAba() {
   placarDados = { p, tabela, nomeMes };
   if (placarRes && !(p.reservas || []).includes(placarRes)) placarRes = "";
   el.innerHTML = (p.ok === false ? `<p class="vazio">${esc(p.erro || "")}</p>` : "") + `
-    <div id="placar-tabelas"></div>
+    <div id="placar-tabelas" class="placar-tabelas"></div>
     <section class="cac-bloco largo">
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
       🌲 Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
