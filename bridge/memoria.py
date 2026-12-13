@@ -515,14 +515,36 @@ def achar_tabela_local(lt, posicoes, tol_m=100.0, parar=None):
     return None
 
 
+def _trecho_legivel(lt, a, raio):
+    """(início, bytes) das páginas legíveis seguidas em volta de `a` (até `raio` bytes para cada lado). Ler um trecho
+    que passa de uma página que não existe falha inteiro, por isso vai de página em página."""
+    pg = 0x1000
+    pa = a - a % pg
+    meio = lt.ler(pa, pg)
+    if not meio:
+        return None, None
+    antes, ini = [], pa
+    while pa - ini < raio:
+        d = lt.ler(ini - pg, pg)
+        if not d or len(d) < pg:
+            break
+        antes.append(d)
+        ini -= pg
+    depois, fim = [], pa + pg
+    while fim - pa < raio:
+        d = lt.ler(fim, pg)
+        if not d:
+            break
+        depois.append(d)
+        fim += len(d)
+        if len(d) < pg:
+            break
+    return ini, b"".join(reversed(antes)) + meio + b"".join(depois)
+
+
 def _limites_tabela(lt, a, maximo=600):
     """A partir de um registro bom em `a`, anda para trás e para frente enquanto os registros têm cara de registro."""
-    ini_lido = a - maximo * REG_LOCAL
-    d = None
-    while d is None and ini_lido < a:
-        d = lt.ler(ini_lido, (a - ini_lido) + maximo * REG_LOCAL)
-        if d is None:                                   # página antes não existe: começa mais perto
-            ini_lido += 0x1000 - (ini_lido % 0x1000) if ini_lido % 0x1000 else 0x1000
+    ini_lido, d = _trecho_legivel(lt, a, maximo * REG_LOCAL)
     if d is None:
         return None
     o = a - ini_lido
