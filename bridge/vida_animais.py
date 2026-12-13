@@ -142,7 +142,8 @@ class VidaAnimais:
                 import populacao
                 out["lider_sexo"] = {0: "macho", 1: "fêmea"}.get(b.get("sexo"))
                 cl = populacao.classe(b.get("idade_dias"), b.get("especie"), populacao._maiores(self.pop_aqui()).get(b.get("especie")))
-                out["lider_classe"] = cl.lower() if cl else None
+                from recordes_lider import classe_concorda
+                out["lider_classe"] = classe_concorda(cl, b.get("sexo")) if cl else None
         except Exception:
             pass
         return out

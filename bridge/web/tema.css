@@ -771,3 +771,16 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .cz-det { margin-top: 14px; }
 .cz-det-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 10px 20px; align-items: start; }
 .cz-lista { max-height: 420px; overflow: auto; }
+
+/* 13/12 12h08: gráficos da série do manejo */
+.cz-grafs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px 20px; margin: 6px 0 2px; }
+.cz-graf h5 { margin: 0 0 4px; font: 700 14px var(--cond); text-transform: uppercase; letter-spacing: .6px; }
+.cz-graf h5 small { font-weight: 400; text-transform: none; letter-spacing: 0; opacity: .75; margin-left: 6px; }
+.cz-graf svg { width: 100%; height: auto; display: block; }
+.cz-g-grade { stroke: var(--linha); stroke-width: 1; stroke-dasharray: 2 4; }
+.cz-g-eixo { stroke: var(--tinta-2); stroke-width: 1; }
+.cz-g-txt { fill: var(--tinta-2); font: 11px var(--cond, sans-serif); }
+.cz-g-linha { fill: none; stroke: var(--ferrugem); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cz-g-marca { fill: var(--ferrugem); stroke: var(--papel, #ece4cc); stroke-width: 2; }
+.cz-g-alvo { fill: transparent; }
+.cz-g-ponto:hover .cz-g-marca { r: 6; }

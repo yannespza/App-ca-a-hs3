@@ -65,6 +65,7 @@ from luneta import Luneta
 from progresso import Progresso
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
+from recordes_lider import RecordesLider
 import voz_cao
 from zonas_bandos import ZonasBandos
 
@@ -709,7 +710,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -1342,6 +1343,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.anotar_vida(vivos.get("animais") or [])        # 13/12: ficha de vida de cada bicho
         except Exception as e:
             print("vida dos animais:", e)
+        try:                        # 13/12 12h08 (ideia 4): quem é líder de quem; bandos que perderam o líder
+            self.anotar_lideres(vivos.get("animais") or [])
+            self.acompanhar_bandos()
+        except Exception as e:
+            print("líderes:", e)
         marcados = self.dados["marcados"]
         for a in vivos.get("animais", []):
             id_ = str(a.get("id"))
@@ -1716,6 +1722,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             cao = (self.estado or {}).get("cao") or {}
             if cao.get("nome"):
                 ab["cao"] = {"nome": cao.get("nome"), "raca": cao.get("raca")}
+            try:
+                self.lider_abatido(ab)                        # 13/12 12h08 (ideia 4): abateu o líder do bando?
+            except Exception as e:
+                print("líder abatido:", e)
             # 13/12 (lista da caçada, item 1): o clima na hora do abate (o vento de cada tiro vem do save)
             try:
                 cl = carreira.clima_info(self.estado)

@@ -132,11 +132,15 @@ O que tem em cada aba:
 - Manejo: censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
   zonas cansadas, nota e fiscal do ano de manejo e relatório anual. Na aba "Abates ×
   reserva", por mapa: seus abates comparados com os vivos, os que entraram e os que
-  morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização.
+  morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização;
+  em cada espécie, gráficos do potencial e da idade média dos vivos dia a dia; e os
+  líderes de bando que você abateu (o app avisa e acompanha o bando por 6 horas).
 - Caçadas: Resumo (com os últimos 7 dias, os recordes e a pontaria: tiros no alvo de
   quantos disparados), Histórico de abates (cada tiro como o jogo guardou: distância,
   ângulo, o que o bicho fazia, velocidade e energia da bala, se atravessou, órgãos,
-  vento, sua postura; quanto o bicho correu, galhada e tom do pelo), Troféus
+  vento, sua postura; quanto o bicho correu, galhada e tom do pelo), Recordes (com os
+  recordes de tiro: mais energia, bala que atravessou mais longe, abate limpo mais
+  longe e bicho que mais correu), Troféus
   (Sala de troféus com as fotos do F9, coleção, conquistas e o bloco Compartilhar:
   card da semana, último troféu, álbum), Dinheiro (balanço por sessão e lucro por
   espécie) e Cães. No celular, Compartilhar abre a lista do Android (WhatsApp...).

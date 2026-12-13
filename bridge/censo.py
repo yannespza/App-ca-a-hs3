@@ -3,7 +3,7 @@
 Guarda em dados["censo"][reserva]:
   ultimo     {id: [espécie, sexo, potencial, bando, lendário, chifre, idade]} do último save lido
   ultimo_ts  hora do save (mtime) já registrado
-  fotos      uma por dia do jogo: {ts, dia, especies: {tag: [total, machos, femeas, pot_medio, lendarios]}}
+  fotos      uma por dia do jogo: {ts, dia, especies: {tag: [total, machos, femeas, pot_medio, lendarios, idade_media]}}
   eventos    mortes e animais novos entre um save e outro: {ts, dia, tipo, id, especie, sexo, pot, causa}
 Daí saem: histórico e alertas, cotas pela população real, plano de abate por bando, nota de cada bando,
 efeito do manejo (potencial ao longo do tempo), troféus/lendários/promessas e o relatório do ano.
@@ -23,13 +23,15 @@ def compactar(pop):
 def _foto(pop, dia):
     por = {}
     for a in pop["animais"].values():
-        e = por.setdefault(a["especie"], [0, 0, 0, 0.0, 0])
+        e = por.setdefault(a["especie"], [0, 0, 0, 0.0, 0, 0])
         e[0] += 1
         e[1 if a["sexo"] == 0 else 2] += 1
         e[3] += a["potencial"]
         e[4] += 1 if a.get("lendario") else 0
+        e[5] += a.get("idade_dias") or 0          # 13/12: idade média (gráfico da aba Abates × reserva)
     for e in por.values():
         e[3] = round(e[3] / e[0], 4) if e[0] else None
+        e[5] = round(e[5] / e[0]) if e[0] else None
     return {"ts": pop["mtime"], "dia": dia, "especies": por}
 
 

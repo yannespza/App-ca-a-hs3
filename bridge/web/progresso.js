@@ -31,6 +31,23 @@ function renderRecordesTabela() {
         : `<p class="vazio">Os seus recordes aparecem aqui depois dos primeiros abates.</p>`);
 }
 
+// 13/12 12h08 (ideia 3): recordes de tiro, dos tiros que o jogo guarda no save
+function recordesTiroHtml(r) {
+  if (!r) return "";
+  const quandoR = x => x.antes_do_app ? "antes do app" : x.dia != null ? "dia " + x.dia : x.ts ? quando(x.ts) : "";
+  const card = (tit, x, valor, extra) => !x ? "" : `<div class="ficha-l com-extra">${silCel(x.tag, x.grupo)}
+      <div class="fl-txt"><b>${tit}</b><small>${[x.especie, x.reserva ? nomeMapa(x.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+      <div class="fl-num"><strong>${valor}</strong></div>
+      <div class="fl-extra">${extra ? `<span>${extra}</span>` : ""}<span>Quando: <b>${esc(quandoR(x))}</b></span></div></div>`;
+  const m = v => `${fmt(Math.round(v))} <small>m</small>`;
+  const html = [card("Tiro com mais energia", r.energia, `${fmt(r.energia && r.energia.valor)} <small>J</small>`, r.energia && r.energia.dist != null ? `a ${fmt(Math.round(r.energia.dist))} m` : ""),
+    card("Bala que atravessou mais longe", r.atravessou, r.atravessou ? m(r.atravessou.valor) : "", r.atravessou && r.atravessou.energia ? `chegou com ${fmt(r.atravessou.energia)} J` : ""),
+    card("Abate limpo mais longe", r.limpo, r.limpo ? m(r.limpo.valor) : "", "um tiro só, em órgão vital"),
+    card("Bicho que mais correu depois do tiro", r.correu, r.correu ? m(r.correu.valor) : "", r.correu && r.correu.tiros > 1 ? `levou ${r.correu.tiros} tiros` : "")].join("");
+  return html ? `<section class="cac-bloco largo"><h3>Recordes de tiro</h3><div class="fichas">${html}</div>
+    <p class="item-sub">Dos tiros que o jogo guarda de cada abate (inclusive os de antes do app). "Correu" só vale para abates registrados pelo app.</p></section>` : "";
+}
+
 // ---- aba Recordes: recordes por espécie, estatísticas por arma e caçadas limpas
 async function renderRecordesAba() {
   const el = $("cac-rec");
@@ -43,6 +60,7 @@ async function renderRecordesAba() {
   el.innerHTML = `
     <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="rec-tabela"></div>
       <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz). Entram também os abates de antes do app que estão no save do jogo ("antes do app": o save não guarda a data).</p></section>
+    ${recordesTiroHtml(d.recordes_tiro)}
     <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
       ${armas.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Arma</th><th class="nr">Abates</th><th class="nr">Distância média</th><th class="nr">Mais longo</th><th class="nr">Um tiro só</th><th class="nr">Órgão vital</th><th class="nr">Espécies</th><th class="nr" title="Balas gastas por animal abatido, desde que o app começou a contar (pela munição da mochila)">Balas por abate</th></tr></thead><tbody>
         ${armas.map(a => `<tr${a.confianca ? ` class="arma-confianca"` : ""}><td><b>${esc(a.arma)}</b>${a.confianca ? ` <span class="selo-confianca" title="Pelo menos 5 abates e a que mais acerta órgão vital">arma de confiança</span>` : ""}</td>

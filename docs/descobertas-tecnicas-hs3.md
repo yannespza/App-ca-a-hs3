@@ -784,3 +784,7 @@ Registro 0x43 (55 bytes), além do que já se lia:
   javalis 173229 -> 189611 e 288013 -> 49513; cão-da-pradaria 582875 -> 582879. A tabela tem só os bichos
   carregados (~20 ali). App: memoria.TabelaLocal acha o endereço por varredura (id de um bicho perto + posição dele
   12 bytes depois, tolerância 100 m), uma vez por sessão, e relê a cada 5 s; /api/lideres para conferir.
+- 13/12 12h (ideias 3, 4 e 6): bridge/recordes_lider.py. Líder abatido: o app guarda quem segue quem (TabelaLocal, a
+  cada 10 s, memória de 2 min); no abate de um líder avisa e acompanha os seguidores por 6 h (espalhamento = distância
+  mediana ao centro do grupo pela simulação, memoria.posicoes_reserva, a cada 5 min; novo líder quando eles voltam à
+  tabela perto do jogador). censo._foto ganhou a idade média (índice 5) a partir de 13/12.

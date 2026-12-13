@@ -2755,6 +2755,48 @@ function cruzIdade(dias, classe) {
   const anos = dias / 365;
   return `${classe ? esc(classe) + " · " : ""}${anos >= 1 ? num1(Math.round(anos * 10) / 10) + " ano" + (anos >= 2 ? "s" : "") : fmt(dias) + " dias"}`;
 }
+// 13/12 12h08 (ideia 6): uma série por gráfico (potencial e idade têm escalas diferentes: dois gráficos, nunca dois eixos)
+function miniSerie(pontos, titulo, fmtY, fmtTip) {
+  const W = 420, H = 150, ml = 46, mr = 12, mt = 12, mb = 26;
+  if (pontos.length < 2) return `<div class="cz-graf"><h5>${titulo}</h5><p class="vazio">O gráfico aparece com pelo menos 2 dias de censo${pontos.length ? " (por enquanto 1)" : ""}.</p></div>`;
+  const xs = pontos.map(p => p[0]), ys = pontos.map(p => p[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (x1 === x0) x1 = x0 + 1;
+  const pad = (y1 - y0) * 0.15 || Math.abs(y1) * 0.05 || 1;
+  y0 -= pad; y1 += pad;
+  const X = v => ml + (v - x0) / (x1 - x0) * (W - ml - mr), Y = v => mt + (1 - (v - y0) / (y1 - y0)) * (H - mt - mb);
+  const linha = pontos.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const grade = [y0 + (y1 - y0) * 0.1, (y0 + y1) / 2, y1 - (y1 - y0) * 0.1].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" class="cz-g-grade"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end" class="cz-g-txt">${fmtY(v)}</text>`).join("");
+  const pts = pontos.map(p => `<g class="cz-g-ponto"><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="12" class="cz-g-alvo"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" class="cz-g-marca"/><title>Dia ${p[0]}: ${fmtTip(p[1])}</title></g>`).join("");
+  const ult = pontos[pontos.length - 1];
+  return `<div class="cz-graf"><h5>${titulo} <small>agora ${fmtTip(ult[1])}</small></h5>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titulo)}">${grade}
+      <line x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}" class="cz-g-eixo"/>
+      <text x="${ml}" y="${H - 8}" class="cz-g-txt">dia ${x0}</text><text x="${W - mr}" y="${H - 8}" text-anchor="end" class="cz-g-txt">dia ${Math.max(...xs)}</text>
+      <path d="${linha}" class="cz-g-linha"/>${pts}</svg></div>`;
+}
+function serieManejoHtml(serie) {
+  if (!serie || !serie.length) return "";
+  const pot = serie.filter(p => p[1] != null).map(p => [p[0], p[1]]);
+  const idade = serie.filter(p => p[2] != null).map(p => [p[0], p[2] / 365]);
+  const anos = v => num1(Math.round(v * 10) / 10) + " anos";
+  const pc1 = v => num1(Math.round(v * 1000) / 10) + "%";
+  return `<div class="cz-grafs">${miniSerie(pot, "Potencial médio dos vivos", pc1, pc1)}
+    ${miniSerie(idade, "Idade média dos vivos", v => num1(Math.round(v * 100) / 100), anos)}</div>
+    <p class="item-sub">Um ponto por dia do jogo em que o app leu o censo. A idade média começou a ser guardada em 13/12; o potencial, desde o início do censo. Passe o mouse num ponto para ver o valor.</p>`;
+}
+// 13/12 12h08 (ideia 4): líderes de bando que você abateu e o que aconteceu com o bando
+function lideresAbatidosHtml(l) {
+  if (!l || !l.length) return "";
+  return `<h3>Líderes de bando que você abateu</h3><div class="tabela-rola"><table class="tabela"><thead><tr><th>Espécie</th><th>Quando</th><th class="nr">Seguiam</th>
+      <th class="nr" title="Distância mediana de cada bicho ao centro do bando, pela simulação do jogo">Bando espalhado</th><th>Novo líder</th></tr></thead><tbody>
+    ${l.map(x => `<tr><td><b>${esc(x.especie_nome || "Animal")}</b></td><td>${x.dia != null ? "dia " + x.dia : quando(x.ts)}</td>
+      <td class="nr">${x.seguidores}${x.vivos != null && x.vivos < x.seguidores ? `<br><small>${x.vivos} ainda vivos</small>` : ""}</td>
+      <td class="nr">${x.esp_antes != null ? `${x.esp_antes} m${x.esp_agora != null ? ` → ${x.esp_agora} m` : ""}<br><small>${x.acompanhando ? "acompanhando" : "acompanhado"} · ${num1(x.horas)} h</small>` : "–"}</td>
+      <td>${x.novo_lider ? esc(x.novo_lider) + (x.novo_lider_dia != null ? ` <small>(dia ${x.novo_lider_dia})</small>` : "") : `<small>${x.acompanhando ? "ainda não visto (precisa estar perto do bando)" : "não visto"}</small>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="item-sub">O app acompanha o bando por 6 horas de jogo aberto: a cada 5 min mede o quanto os que seguiam o líder estão espalhados (pela simulação do jogo, mesmo longe de você). O novo líder só aparece quando você está perto do bando de novo.</p>`;
+}
 async function renderCruzado() {
   const p = $("painel-manejo");
   const q = new URLSearchParams();
@@ -2793,6 +2835,7 @@ async function renderCruzado() {
     const velho = x => `<tr><td>${esc(x.sexo || "?")}</td><td>${x.idade != null ? cruzIdade(x.idade, x.classe) : "–"}</td><td class="nr">${pc(x.pot)}</td><td>${dia(x.dia)}</td></tr>`;
     const tab = (tit, cab, lst, f, vazio) => `<div><h4>${tit} (${lst.length})</h4>${lst.length ? `<div class="tabela-rola cz-lista"><table class="tabela"><thead><tr>${cab}</tr></thead><tbody>${lst.map(f).join("")}</tbody></table></div>` : `<p class="vazio">${vazio}</p>`}</div>`;
     detHtml = `<section class="cz-det"><h3>${esc(det.especie_nome)} · ${esc(NOME_RESERVA(d.reserva))}</h3>
+      ${serieManejoHtml(det.serie)}
       <div class="cz-det-grade">
         ${tab("Vivos na reserva", "<th>Sexo</th><th>Idade atual (estimada)</th><th class='nr'>Potencial</th><th>Origem</th>", det.vivos, vivo, "Nenhum vivo no censo.")}
         ${tab("Abatidos por você", "<th>Sexo</th><th>Idade no abate</th><th class='nr'>Potencial</th><th>Quando</th><th class='nr'>Troféu</th><th class='nr'>Peso</th>", det.abatidos, abat, "Nenhum abate desta espécie aqui.")}
@@ -2809,7 +2852,8 @@ async function renderCruzado() {
       <th class="nr">Entraram</th><th class="nr">Morreram<br>de velhice</th><th class="nr" title="% do total = abatidos ÷ (abatidos + vivos)">Você abateu</th><th class="nr" title="“vivos acima”: vivos com potencial maior que o melhor que você já abateu desta espécie">Potencial<br>dos abatidos</th></tr></thead>
       <tbody>${linhas}</tbody></table></div>
     <p class="item-sub">Clique numa espécie para ver os animais um a um. Idade atual: a do save do jogo, com o ano do jogo somado (estimada). "Entraram" e "morreram de velhice" contam desde que o app começou a ler o censo; o dia é o do contador do app. Abates de antes do app vêm do save, sem dia. Caça pequena (aves, coelhos) não entra no censo do jogo.</p>
-    ${detHtml}` : `<p class="vazio">${esc(d.erro || "Sem dados ainda.")}</p>`}`;
+    ${detHtml}
+    ${lideresAbatidosHtml(d.lideres_abatidos)}` : `<p class="vazio">${esc(d.erro || "Sem dados ainda.")}</p>`}`;
   p.scrollTop = rolagem;
 }
 async function renderManejo() {

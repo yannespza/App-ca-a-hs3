@@ -101,7 +101,7 @@ class Cruzado:
             if not e:
                 return dict(saida, ok=False, erro="Espécie sem dados nesta reserva.")
             ordem = lambda x: (-(x.get("pot") or 0))
-            return dict(saida, especie=especie, especie_nome=nome_especie(especie) or especie,
+            return dict(saida, especie=especie, especie_nome=nome_especie(especie) or especie, serie=self.serie_manejo(nv, especie),
                         vivos=sorted(e["vivos"], key=ordem), velhice=sorted(e["velhice"], key=lambda x: -(x.get("dia") or 0)),
                         abatidos=sorted(e["abatidos"], key=lambda x: (-(x.get("dia") or -1), -(x.get("pot") or 0))))
         lst = []
@@ -129,7 +129,7 @@ class Cruzado:
             })
         lst.sort(key=lambda x: (not x["no_censo"], -(x["vivos"] + x["abatidos"])))
         tot = {k: sum(x[k] for x in lst) for k in ("vivos", "novos", "velhice", "abatidos")}
-        return dict(saida, especies=lst, totais=tot)
+        return dict(saida, especies=lst, totais=tot, lideres_abatidos=self.lideres_abatidos_lista(nv))
 
     def _nome_mapa(self, r):
         try:

@@ -520,7 +520,7 @@ class Progresso:
         return {"recordes": self.recordes_pessoais(), "armas": armas(self.dados.get("abates") or [], nomes, self.dados.get("disparos")),
                 "diario": self.diario_lista(), "etica_seq": self.dados.get("etica_seq") or {"atual": 0, "melhor": 0},
                 "caes": self.fichas_caes(), "casarao": self.casarao(), "imersao": self.cfg.get("imersao") is True,
-                "especies_desafio": self.especies_desafio(), "metricas": METRICAS}
+                "especies_desafio": self.especies_desafio(), "metricas": METRICAS, "recordes_tiro": self.recordes_tiro()}
 
     def diario_lista(self):
         return list(reversed(self.dados.get("diario_cacadas") or []))[:60]

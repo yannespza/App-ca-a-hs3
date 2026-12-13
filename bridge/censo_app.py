@@ -42,6 +42,7 @@ class CensoManejo:
                     self._pop_chave = (arq, mt)
                     self._mb_cache = None
                     self.registrar_censo(r)
+                    self.conferir_recordes_tiro()       # 13/12: recordes de tiro (tiros do save)
                     self.avisar_velhice()
                     try:
                         self.conferir_taxidermia_save()
