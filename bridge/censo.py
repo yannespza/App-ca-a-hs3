@@ -45,7 +45,8 @@ def registrar(reg, reserva, pop, dia, abates_ids):
         for i in set(velho) - set(novo):
             v = velho[i]
             ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "morte", "id": int(i), "especie": v[0], "sexo": v[1],
-                       "pot": v[2], "causa": "abate" if int(i) in abates_ids else "natural"})
+                       "pot": v[2], "causa": "abate" if int(i) in abates_ids else "natural",
+                       "idade": v[6] if len(v) > 6 else None})       # 13/12: idade ao morrer (aba Abates × reserva)
         for i in set(novo) - set(velho):
             v = novo[i]
             ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "novo", "id": int(i), "especie": v[0], "sexo": v[1],

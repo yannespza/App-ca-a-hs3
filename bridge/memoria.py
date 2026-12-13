@@ -461,3 +461,147 @@ def iniciar(pasta_mod):
     t = threading.Thread(target=vigiar, args=(dev,), daemon=True, name="memoria")
     t.start()
     return t
+
+
+# ---------------------------------------------------------------- 13/12: líder do bando (tabela dos bichos perto)
+# Achado com o jogo aberto (pedidos lider2–lider6 de 13/12, Texas, perto de um bando de veado-mula e de javalis): além
+# do rastro, o jogo tem uma tabela dos bichos carregados perto de você, registros de 100 bytes:
+#   +0 id (i32, CreatureId; -1 = vaga livre)  +4 estado (bits do EAnimalState)  +8 id do LÍDER do bando (o próprio id
+#   = é o líder; -1 = anda sozinho)  +12/+16 posição (f32, m)  +20/+24 destino (f32, m)  +48 número do grupo.
+# Conferido: veados 16691, 16692 e 16694 -> líder 16689 (que aponta para ele mesmo; fêmea adulta); o macho 16693,
+# afastado, -1; javalis 173229 -> 189611 e 288013 -> 49513. O endereço muda a cada sessão: o app acha por varredura
+# (só leitura, uma vez, em segundo plano) procurando o id de um bicho perto com a posição dele 12 bytes depois.
+REG_LOCAL = 100
+
+
+def _reg_local(d, o):
+    """(id, estado, líder, x_m, y_m, grupo) do registro em d[o], ou None se não tem cara de registro."""
+    if o < 0 or o + REG_LOCAL > len(d):
+        return None
+    i, est, lid = struct.unpack_from("<iii", d, o)
+    x, y = struct.unpack_from("<ff", d, o + 12)
+    grupo = struct.unpack_from("<i", d, o + 48)[0]
+    if not (i == -1 or 0 < i < 100_000_000):
+        return None
+    if not (-20000 < x < 20000 and -20000 < y < 20000):         # NaN também cai aqui
+        return None
+    return i, est, lid, x, y, grupo
+
+
+def achar_tabela_local(lt, posicoes, tol_m=100.0, parar=None):
+    """posicoes: {id: (x_cm, y_cm)} de bichos perto agora. Devolve (início, n) da tabela ou None."""
+    alvos = {struct.pack("<i", int(i)): (x / 100.0, y / 100.0) for i, (x, y) in list(posicoes.items())[:10]}
+    if not alvos:
+        return None
+    for base, tam in lt.regioes():
+        off = 0
+        while off < tam:
+            if parar and parar():
+                return None
+            n = min(BLOCO, tam - off)
+            time.sleep(0.002)
+            d = lt.ler(base + off, n + REG_LOCAL) or lt.ler(base + off, n)
+            if d:
+                for p, (px, py) in alvos.items():
+                    i = d.find(p)
+                    while i != -1 and i < n:
+                        r = _reg_local(d, i)
+                        if r and abs(r[3] - px) <= tol_m and abs(r[4] - py) <= tol_m:
+                            achado = _limites_tabela(lt, base + off + i)
+                            if achado:
+                                return achado
+                        i = d.find(p, i + 4)
+            off += n
+    return None
+
+
+def _limites_tabela(lt, a, maximo=600):
+    """A partir de um registro bom em `a`, anda para trás e para frente enquanto os registros têm cara de registro."""
+    ini_lido = a - maximo * REG_LOCAL
+    d = None
+    while d is None and ini_lido < a:
+        d = lt.ler(ini_lido, (a - ini_lido) + maximo * REG_LOCAL)
+        if d is None:                                   # página antes não existe: começa mais perto
+            ini_lido += 0x1000 - (ini_lido % 0x1000) if ini_lido % 0x1000 else 0x1000
+    if d is None:
+        return None
+    o = a - ini_lido
+    ini = o
+    while _reg_local(d, ini - REG_LOCAL):
+        ini -= REG_LOCAL
+    fim = o
+    while _reg_local(d, fim + REG_LOCAL):
+        fim += REG_LOCAL
+    n = (fim - ini) // REG_LOCAL + 1
+    vivos = sum(1 for k in range(n) if (_reg_local(d, ini + k * REG_LOCAL) or (-1,))[0] > 0)
+    return (ini_lido + ini, n) if vivos >= 2 else None
+
+
+class TabelaLocal:
+    """lideres(posicoes) -> {id: {"lider": id ou -1, "grupo": n}} dos bichos perto, ou None (procurando/sem jogo)."""
+
+    def __init__(self):
+        self.trava = threading.Lock()
+        self.lt = None
+        self.tab = None
+        self.cache, self.cache_ts = None, 0.0
+        self.buscando, self.ultima_busca = False, 0.0
+        self.estado = "parado"
+
+    def _buscar(self, lt, posicoes):
+        try:
+            self.estado = "procurando"
+            t = achar_tabela_local(lt, posicoes)
+            with self.trava:
+                self.tab = t
+                self.estado = "achou" if t else "não achou"
+        except Exception as e:
+            self.estado = f"erro: {e}"
+        finally:
+            self.buscando = False
+
+    def lideres(self, posicoes, validade=5.0):
+        if sys.platform != "win32":
+            return None
+        with self.trava:
+            if self.cache is not None and time.time() - self.cache_ts < validade:
+                return self.cache
+            try:
+                if self.lt is None or self.lt.pid != Leitor._pid():
+                    if self.lt is not None:
+                        self.lt.fechar()
+                    self.lt, self.tab = Leitor(), None
+            except Exception as e:
+                self.estado, self.cache, self.lt = f"sem jogo ({e})", None, None
+                return None
+            if self.tab:
+                t = _limites_tabela(self.lt, self.tab[0])      # a tabela cresce e encolhe com os bichos em volta
+                if t:
+                    self.tab = t
+                ini, n = self.tab
+                d = self.lt.ler(ini, n * REG_LOCAL)
+                regs = [_reg_local(d, k * REG_LOCAL) for k in range(n)] if d else []
+                if regs and all(regs):
+                    out = {r[0]: {"lider": r[2], "grupo": r[5]} for r in regs if r[0] > 0}
+                    # confere com os bichos que o mod vê perto: se nenhum bate, a tabela mudou de lugar
+                    if not posicoes or any(i in out for i in posicoes):
+                        self.cache, self.cache_ts, self.estado = out, time.time(), "ao vivo"
+                        return out
+                self.tab = None
+            espera = 600 if self.estado == "não achou" else 60
+            if posicoes and not self.buscando and time.time() - self.ultima_busca > espera:
+                self.buscando, self.ultima_busca = True, time.time()
+                threading.Thread(target=self._buscar, args=(self.lt, dict(posicoes)), daemon=True, name="lider").start()
+            self.cache = None
+            return None
+
+
+TABELA_LOCAL = TabelaLocal()
+
+
+def lideres_perto(posicoes):
+    try:
+        return TABELA_LOCAL.lideres(posicoes)
+    except Exception as e:
+        TABELA_LOCAL.estado = f"erro: {e}"
+        return None

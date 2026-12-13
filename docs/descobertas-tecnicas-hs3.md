@@ -777,5 +777,10 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - Balas gastas: o jogo só guarda tiro que pega. O app conta pela munição da mochila (equipamento.json: Amount +
   Chamber + Spare por arma; cai = tiro; recarregar não muda; comprar aumenta).
 - Líder do bando: não está no save nem nos cabeçalhos (HS3AnimalsRuntime não tem leader); só na tabela de bichos
-  locais da memória (+8). Busca de 13/12 (lider1) com 4 bichos andando e tolerância 4 m não achou (eles andaram
-  durante os 2 min da varredura e cada id tinha 40+ cópias).
+  locais da memória. 13/12 11h30 (viagem rápida ao acampamento perto de um bando de veado-mula no Texas, pedidos
+  lider2–lider6, só leitura): registros de 100 bytes: +0 id (-1 = vaga), +4 estado (bits do EAnimalState), +8 id do
+  líder (o próprio id = líder; -1 = sozinho), +12/+16 posição (f32, m), +20/+24 destino, +48 número do grupo.
+  Conferido: veados 16691/16692/16694 -> 16689 (fêmea adulta, aponta para ela mesma); macho 16693 afastado -> -1;
+  javalis 173229 -> 189611 e 288013 -> 49513; cão-da-pradaria 582875 -> 582879. A tabela tem só os bichos
+  carregados (~20 ali). App: memoria.TabelaLocal acha o endereço por varredura (id de um bicho perto + posição dele
+  12 bytes depois, tolerância 100 m), uma vez por sessão, e relê a cada 5 s; /api/lideres para conferir.

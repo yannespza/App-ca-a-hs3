@@ -64,6 +64,7 @@ from voz_cao import VozCao
 from luneta import Luneta
 from progresso import Progresso
 from vida_animais import VidaAnimais
+from cruzado import Cruzado
 import voz_cao
 from zonas_bandos import ZonasBandos
 
@@ -708,7 +709,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -6056,6 +6057,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                         item["vida"] = v
                 except Exception as e:
                     print("ficha de vida:", e)
+                try:                                   # 13/12: líder do bando (lista dos animais, item 2)
+                    ld = self.lider_do(item.get("id"))
+                    if ld:
+                        item["lider"] = ld
+                except Exception as e:
+                    print("líder do bando:", e)
                 am = self.alvo_de_missao(item.get("id"), item.get("pos"))       # 05/12: alvo da tocaia/contrato
                 if am:
                     item["alvo_missao"] = am
@@ -6574,6 +6581,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.mapa_manejo())
         if caminho == "/api/manejo":
             return self.responder(200, APP.dados_manejo())
+        if caminho == "/api/lideres":              # 13/12: conferência do líder do bando (bichos perto, memória do jogo)
+            import memoria
+            vivos = (APP.cache.json(APP.caminho("animais.json"), None) or {}).get("animais") or []
+            ids = [a.get("id") for a in vivos if isinstance(a, dict)]
+            return self.responder(200, {"estado": memoria.TABELA_LOCAL.estado,
+                                        "lideres": {str(i): APP.lider_do(i) for i in ids if i is not None}})
+        if caminho == "/api/manejo_cruzado":       # 13/12: Manejo › Abates × reserva (sem localização)
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            with APP.lock:
+                return self.responder(200, APP.manejo_cruzado((q.get("reserva") or [None])[0], (q.get("especie") or [None])[0]))
         if caminho == "/api/lentidao":
             return self.responder(200, APP.lentidao())
         if caminho == "/api/espreita_opcoes":

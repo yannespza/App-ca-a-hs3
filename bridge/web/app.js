@@ -2743,7 +2743,77 @@ function manejoAoVivoHtml(v) {
     ${v.lendo ? `<h5>Predadores encostando nos bandos agora</h5>${preds || `<p class="item-sub">Nenhum predador a menos de 250 m de um bando que ele caça.</p>`}` : ""}
     <h5>Sumiram da simulação (provável morte)</h5>${mortes || `<p class="item-sub">Nenhum ainda. Quem some sem ser abate seu aparece aqui antes de o save do jogo mostrar.</p>`}</div>`;
 }
+// 13/12 (usuário): aba "Abates × reserva" dentro do Manejo: cruza os seus abates com quem ainda vive na reserva, os que
+// entraram e os que morreram de velhice (dia do jogo), com a idade atual estimada. Por mapa, sem localização.
+let manejoVista = "geral", cruzReserva = null, cruzEspecie = null, cruzAssin = "";
+const manejoVistasHtml = () => `<div class="cac-abas mj-vistas">
+    <button class="${manejoVista === "geral" ? "ativo" : ""}" onclick="trocarVistaManejo('geral')">Visão geral</button>
+    <button class="${manejoVista === "cruzado" ? "ativo" : ""}" onclick="trocarVistaManejo('cruzado')">Abates × reserva</button></div>`;
+function trocarVistaManejo(v) { manejoVista = v; manejoAssin = ""; cruzAssin = ""; $("painel-manejo").innerHTML = ""; renderManejo(); }
+function cruzIdade(dias, classe) {
+  if (dias == null) return classe ? esc(classe) : "–";
+  const anos = dias / 365;
+  return `${classe ? esc(classe) + " · " : ""}${anos >= 1 ? num1(Math.round(anos * 10) / 10) + " ano" + (anos >= 2 ? "s" : "") : fmt(dias) + " dias"}`;
+}
+async function renderCruzado() {
+  const p = $("painel-manejo");
+  const q = new URLSearchParams();
+  if (cruzReserva) q.set("reserva", cruzReserva);
+  let d, det = null;
+  try { d = await (await fetch("/api/manejo_cruzado?" + q)).json(); } catch { return; }
+  if (manejoVista !== "cruzado") return;
+  cruzReserva = d.reserva;
+  if (cruzEspecie) {
+    q.set("reserva", d.reserva); q.set("especie", cruzEspecie);
+    try { det = await (await fetch("/api/manejo_cruzado?" + q)).json(); } catch { det = null; }
+    if (!det || !det.ok) { cruzEspecie = null; det = null; }
+  }
+  const assin = JSON.stringify([d, det]);
+  if (assin === cruzAssin && p.innerHTML) return;
+  cruzAssin = assin;
+  const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const dia = v => v == null ? "–" : "dia " + v;
+  const mapas = (d.reservas || []).map(r => `<button class="${r.id === d.reserva ? "ativo" : ""}" onclick="cruzReserva='${esc(r.id)}';cruzEspecie=null;cruzAssin='';renderCruzado()">${esc(r.nome)}</button>`).join("");
+  const t = d.totais || {};
+  const linhas = (d.especies || []).map(e => `<tr class="${e.tag === cruzEspecie ? "cz-sel" : ""}${e.no_censo ? "" : " cz-fora"}" onclick="cruzEspecie=${e.tag === cruzEspecie ? "null" : `'${esc(e.tag)}'`};cruzAssin='';renderCruzado()">
+      <td class="cz-esp"><span>${silhueta(e.grupo, e.tag)}</span><b>${esc(e.nome)}</b>${e.no_censo ? "" : `<small>fora do censo do jogo</small>`}</td>
+      <td class="nr">${e.no_censo ? `<b>${fmt(e.vivos)}</b><br><small>♂ ${e.machos} · ♀ ${e.femeas}</small>` : "–"}</td>
+      <td class="nr">${e.idade_media ? cruzIdade(e.idade_media) : "–"}</td>
+      <td class="nr">${e.vivos ? `${pc(e.pot_medio)}<br><small>melhor ${pc(e.pot_max_vivo)}</small>` : "–"}</td>
+      <td class="nr">${e.novos ? fmt(e.novos) : "–"}</td>
+      <td class="nr">${e.velhice ? `${fmt(e.velhice)}<br><small>último no ${dia(e.ultimo_velhice)}</small>` : "–"}</td>
+      <td class="nr"><b>${fmt(e.abatidos)}</b>${e.abatidos ? `<br><small>${[e.machos_abatidos ? e.machos_abatidos + " ♂" : "", e.parcela_abatida != null && e.no_censo ? pc(e.parcela_abatida) + " do total" : "", e.ultimo_abate_dia != null ? "último no " + dia(e.ultimo_abate_dia) : ""].filter(Boolean).join("<br>")}</small>` : ""}</td>
+      <td class="nr">${e.abatidos ? `${pc(e.pot_medio_abatidos)}<br><small>melhor ${pc(e.melhor_abatido)}${e.no_censo && e.melhor_abatido != null ? `<br>${fmt(e.vivos_melhores)} vivo${e.vivos_melhores === 1 ? "" : "s"} acima` : ""}</small>` : "–"}</td></tr>`).join("");
+  let detHtml = "";
+  if (det) {
+    const vivo = x => `<tr><td>${esc(x.sexo || "?")}${x.lendario ? " 👑" : ""}</td><td>${cruzIdade(x.idade, x.classe)}</td><td class="nr">${pc(x.pot)}</td>
+      <td>${x.entrou_dia != null ? `entrou no ${dia(x.entrou_dia)}` : "já estava"}</td></tr>`;
+    const abat = x => `<tr><td>${esc(x.sexo || "?")}</td><td>${cruzIdade(x.idade, x.classe)}</td><td class="nr">${pc(x.pot)}</td>
+      <td>${x.dia != null ? dia(x.dia) : x.ts ? new Date(x.ts * 1000).toLocaleDateString("pt-BR") : "antes do app"}</td><td class="nr">${x.pontos ? num1(x.pontos) + " pts" : "–"}</td><td class="nr">${x.peso ? num1(x.peso) + " kg" : "–"}</td></tr>`;
+    const velho = x => `<tr><td>${esc(x.sexo || "?")}</td><td>${x.idade != null ? cruzIdade(x.idade, x.classe) : "–"}</td><td class="nr">${pc(x.pot)}</td><td>${dia(x.dia)}</td></tr>`;
+    const tab = (tit, cab, lst, f, vazio) => `<div><h4>${tit} (${lst.length})</h4>${lst.length ? `<div class="tabela-rola cz-lista"><table class="tabela"><thead><tr>${cab}</tr></thead><tbody>${lst.map(f).join("")}</tbody></table></div>` : `<p class="vazio">${vazio}</p>`}</div>`;
+    detHtml = `<section class="cz-det"><h3>${esc(det.especie_nome)} · ${esc(NOME_RESERVA(d.reserva))}</h3>
+      <div class="cz-det-grade">
+        ${tab("Vivos na reserva", "<th>Sexo</th><th>Idade atual (estimada)</th><th class='nr'>Potencial</th><th>Origem</th>", det.vivos, vivo, "Nenhum vivo no censo.")}
+        ${tab("Abatidos por você", "<th>Sexo</th><th>Idade no abate</th><th class='nr'>Potencial</th><th>Quando</th><th class='nr'>Troféu</th><th class='nr'>Peso</th>", det.abatidos, abat, "Nenhum abate desta espécie aqui.")}
+        ${tab("Morreram de velhice", "<th>Sexo</th><th>Idade ao morrer</th><th class='nr'>Potencial</th><th>Quando</th>", det.velhice, velho, "Nenhuma morte de velhice registrada desde que o app acompanha o censo.")}
+      </div></section>`;
+  }
+  const rolagem = p.scrollTop;
+  p.innerHTML = `<header class="pag-topo"><h2>Manejo · Abates × reserva</h2>
+      <p>Seus abates comparados com quem ainda vive na reserva, quem entrou na renovação da população e quem morreu de velhice. Dia ${d.dia} do jogo pelo contador do app. Sem localização: nada aqui mostra onde os animais estão.</p></header>
+    ${manejoVistasHtml()}
+    ${d.ok ? `<div class="cac-abas cz-mapas">${mapas}</div>
+    <div class="cz-totais"><span><b>${fmt(t.vivos)}</b> vivos</span><span><b>${fmt(t.novos)}</b> entraram</span><span><b>${fmt(t.velhice)}</b> morreram de velhice</span><span><b>${fmt(t.abatidos)}</b> abatidos por você</span></div>
+    <div class="tabela-rola"><table class="tabela cz-tab"><thead><tr><th>Espécie</th><th class="nr">Vivos</th><th class="nr">Idade média<br>atual</th><th class="nr">Potencial<br>dos vivos</th>
+      <th class="nr">Entraram</th><th class="nr">Morreram<br>de velhice</th><th class="nr" title="% do total = abatidos ÷ (abatidos + vivos)">Você abateu</th><th class="nr" title="“vivos acima”: vivos com potencial maior que o melhor que você já abateu desta espécie">Potencial<br>dos abatidos</th></tr></thead>
+      <tbody>${linhas}</tbody></table></div>
+    <p class="item-sub">Clique numa espécie para ver os animais um a um. Idade atual: a do save do jogo, com o ano do jogo somado (estimada). "Entraram" e "morreram de velhice" contam desde que o app começou a ler o censo; o dia é o do contador do app. Abates de antes do app vêm do save, sem dia. Caça pequena (aves, coelhos) não entra no censo do jogo.</p>
+    ${detHtml}` : `<p class="vazio">${esc(d.erro || "Sem dados ainda.")}</p>`}`;
+  p.scrollTop = rolagem;
+}
 async function renderManejo() {
+  if (manejoVista === "cruzado") return renderCruzado();
   let d;
   try { d = await (await fetch("/api/manejo")).json(); } catch { return; }
   const assin = JSON.stringify(d);
@@ -2785,6 +2855,7 @@ async function renderManejo() {
   const rolagem = p.scrollTop;
   p.innerHTML = `<header class="pag-topo"><h2>Manejo · ${esc(NOME_RESERVA(d.reserva))}</h2>
       <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${d.dia} do jogo pelo contador do app. Nada aqui mexe no jogo.</p></header>
+    ${manejoVistasHtml()}
     ${agora}
     ${manejoAoVivoHtml(d.ao_vivo)}
     ${agendaHtml()}

@@ -111,3 +111,37 @@ class VidaAnimais:
         if isinstance(r.get("i0"), int):
             out["idade_primeiro"] = r["i0"]
         return out
+
+    # 13/12 (lista dos animais, item 2): líder do bando, lido da tabela dos bichos perto na memória do jogo (só leitura,
+    # memoria.TabelaLocal). Só para os bichos carregados perto de você; Ajustes › bandos_memoria desliga.
+    def lider_do(self, id_):
+        if self.cfg.get("bandos_memoria", True) is False or not self.em_reserva():
+            return None
+        try:
+            id_ = int(id_)
+        except (TypeError, ValueError):
+            return None
+        import memoria
+        vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        pos = {int(a["id"]): (a["x"], a["y"]) for a in vivos
+               if isinstance(a, dict) and a.get("id") and a.get("x") is not None and ".Bird." not in str(a.get("especie"))}
+        tab = memoria.lideres_perto(pos)
+        r = (tab or {}).get(id_)
+        if not r:
+            return None
+        lid = r.get("lider")
+        if lid == id_:
+            return {"papel": "lider", "seguem": sum(1 for k, v in tab.items() if k != id_ and v.get("lider") == id_)}
+        if not isinstance(lid, int) or lid <= 0:
+            return {"papel": "sozinho"}
+        out = {"papel": "segue", "lider": lid}
+        try:
+            b = (self.pop_aqui() or {}).get("animais", {}).get(lid)
+            if b:
+                import populacao
+                out["lider_sexo"] = {0: "macho", 1: "fêmea"}.get(b.get("sexo"))
+                cl = populacao.classe(b.get("idade_dias"), b.get("especie"), populacao._maiores(self.pop_aqui()).get(b.get("especie")))
+                out["lider_classe"] = cl.lower() if cl else None
+        except Exception:
+            pass
+        return out

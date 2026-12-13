@@ -130,7 +130,9 @@ O que tem em cada aba:
 - Diário: cada animal tem o botão "Montar a caçada na Mochila", que abre a Mochila já
   com a espécie marcada.
 - Manejo: censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
-  zonas cansadas, nota e fiscal do ano de manejo e relatório anual.
+  zonas cansadas, nota e fiscal do ano de manejo e relatório anual. Na aba "Abates ×
+  reserva", por mapa: seus abates comparados com os vivos, os que entraram e os que
+  morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização.
 - Caçadas: Resumo (com os últimos 7 dias, os recordes e a pontaria: tiros no alvo de
   quantos disparados), Histórico de abates (cada tiro como o jogo guardou: distância,
   ângulo, o que o bicho fazia, velocidade e energia da bala, se atravessou, órgãos,
@@ -166,7 +168,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
 CARDS NO JOGO
 Os avisos do jogo (animal avistado, som, pegada, trilha de sangue, zona) ganham um card
 do app com mais informação: ficha do animal (genética, energia da sua arma, licença,
-zonas do bando, quando você o encontrou pela primeira vez e por onde ele anda), rumo da pegada com seta que gira, onde o tiro pegou e se é fatal.
+zonas do bando, quando você o encontrou pela primeira vez, por onde ele anda e, perto
+de você, se é o líder do bando), rumo da pegada com seta que gira, onde o tiro pegou e se é fatal.
 Cada tipo liga e desliga em Ajustes.
 
 

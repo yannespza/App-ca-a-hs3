@@ -753,3 +753,21 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
   .topo { padding-right: 22px; }
   .topo-acoes { position: fixed; top: 21px; right: 18px; z-index: 1001; }
 }
+
+/* 13/12: Manejo › Abates × reserva */
+.mj-vistas { margin: 4px 0 12px; }
+.cz-mapas { margin: 0 0 10px; }
+.cz-totais { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 10px; font-size: 15px; }
+.cz-tab tbody tr { cursor: pointer; }
+.cz-tab tbody tr:hover, .cz-tab tr.cz-sel { background: rgba(0, 0, 0, .06); }
+.cz-tab tr.cz-sel td:first-child { box-shadow: inset 4px 0 0 var(--blaze); }
+.cz-tab tr.cz-fora { opacity: .75; }
+.cz-tab td small { opacity: .75; }
+.cz-tab td.cz-esp { min-width: 170px; }
+.cz-tab td.cz-esp span { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.cz-tab td.cz-esp small { display: block; }
+.cz-tab th { white-space: nowrap; vertical-align: bottom; }
+.cz-tab td { vertical-align: top; }
+.cz-det { margin-top: 14px; }
+.cz-det-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 10px 20px; align-items: start; }
+.cz-lista { max-height: 420px; overflow: auto; }

@@ -291,6 +291,11 @@ def desenhar(a, pasta_web):
             if cz.get("visto"):
                 txt_v = f"{cz['visto']['vezes']}x (desde o dia {cz['visto']['primeiro_dia']})"
                 elementos.append((lambda yy=y, t=txt_v: linha("Já marcado", t, yy), 0, 0)); y += _s(27)
+        ld = a.get("lider") or {}
+        if ld.get("papel"):                             # 13/12: líder do bando (lista dos animais, item 2)
+            txt_l = ("Líder" + (f" · guia mais {ld['seguem']}" if ld.get("seguem") else "")) if ld["papel"] == "lider" else \
+                "Anda sozinho" if ld["papel"] == "sozinho" else "Segue o líder" + (f" ({ld['lider_sexo']})" if ld.get("lider_sexo") else "")
+            elementos.append((lambda yy=y, t=txt_l: linha("No bando", t, yy), 0, 0)); y += _s(27)
         vd = a.get("vida") or {}
         if vd.get("primeiro_dia") is not None:          # 13/12: ficha de vida (lista dos animais, item 1)
             txt_e = f"dia {vd['primeiro_dia']}" + (f" · {vd['vezes']} encontros" if vd.get("vezes", 1) > 1 else "")

@@ -53,6 +53,15 @@ function censoFichaHtml(c) {
   return lin.join("");
 }
 
+// 13/12 (lista dos animais, item 2): líder do bando (só bichos perto; lido da memória do jogo)
+function liderFichaHtml(l) {
+  if (!l) return "";
+  const t = l.papel === "lider" ? `Líder${l.seguem ? ` · guia mais ${l.seguem}` : ""}`
+    : l.papel === "sozinho" ? "Anda sozinho"
+    : `Segue o líder${l.lider_sexo ? ` (${esc(l.lider_sexo)}${l.lider_classe ? " " + esc(l.lider_classe) : ""})` : ""}`;
+  return `<div class="ficha-lin"><span>No bando</span><b${l.papel === "lider" ? ' class="en-fraca"' : ""}>${t}</b></div>`;
+}
+
 // 13/12 (lista dos animais, item 1): ficha de vida do bicho, dos encontros que o app guardou
 function vidaFichaHtml(v) {
   if (!v || !v.vezes) return "";
@@ -122,6 +131,7 @@ function fichaAnimal(a) {
     ${a.crescimento && a.crescimento.antes != null ? `<div class="ficha-lin"><span>Genética antes</span><b>${pct(a.crescimento.antes)}${a.crescimento.dia != null ? ` (dia ${a.crescimento.dia})` : ""} → ${pct(a.crescimento.agora)}</b></div>` : ""}
     ${a.crescimento && a.crescimento.auge ? `<div class="ficha-peso-ant">No auge: a genética já chegou ao potencial</div>` : ""}
     ${censoFichaHtml(a.censo)}
+    ${liderFichaHtml(a.lider)}
     ${vidaFichaHtml(a.vida)}
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}

@@ -712,6 +712,12 @@ class CardsJogo:
                     a["vida"] = v
             except Exception as e:
                 print("ficha de vida (jogo):", e)
+            try:                                   # 13/12: líder do bando (lista dos animais, item 2)
+                ld = self.lider_do(id_)
+                if ld:
+                    a["lider"] = ld
+            except Exception as e:
+                print("líder do bando:", e)
             alv = self.alvejados().get(id_)
             if alv:
                 abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}
