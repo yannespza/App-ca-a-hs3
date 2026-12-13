@@ -130,8 +130,9 @@ class VidaAnimais:
         if not r:
             return None
         lid = r.get("lider")
-        if lid == id_:
-            return {"papel": "lider", "seguem": sum(1 for k, v in tab.items() if k != id_ and v.get("lider") == id_)}
+        seguem = sum(1 for k, v in tab.items() if k != id_ and v.get("lider") == id_)
+        if lid == id_ or seguem:              # cão-da-pradaria: o líder às vezes tem -1 no próprio campo
+            return {"papel": "lider", "seguem": seguem}
         if not isinstance(lid, int) or lid <= 0:
             return {"papel": "sozinho"}
         out = {"papel": "segue", "lider": lid}
