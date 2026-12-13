@@ -706,6 +706,12 @@ class CardsJogo:
             if am:
                 a["alvo_missao"] = am
             self.crescimento(a, id_)
+            try:                                   # 13/12: ficha de vida (lista dos animais, item 1)
+                v = self.vida_do(id_, a.get("genetica"))
+                if v:
+                    a["vida"] = v
+            except Exception as e:
+                print("ficha de vida (jogo):", e)
             alv = self.alvejados().get(id_)
             if alv:
                 abatidos = {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]}

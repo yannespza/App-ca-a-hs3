@@ -316,6 +316,9 @@ class CensoManejo:
             info = censo.info_animal(pop, id_, esp, self.avist_do(id_))
             if info:
                 a["censo"] = info
+            tom = self.tom_pelo_vivo(pop, id_)
+            if tom:
+                a["pelo_tom"] = tom
             df = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), esp, self.dados.get("dia_jogo", 0))
             if df:
                 a["manejo"] = {"papel": "defeso", "motivo": f"espécie fechada até o dia {df['ate']}: {df['motivo']}", "fonte": "censo"}
@@ -324,6 +327,31 @@ class CensoManejo:
         except Exception as e:
             print("ficha censo:", e)
         return a
+
+    def tom_pelo_vivo(self, pop, id_):
+        """13/12 (lista dos animais, item 8): o tom do pelo do bicho comparado com os da mesma espécie na reserva
+        (saturação da cor guardada no save; é sorteada, não segue a genética)."""
+        try:
+            b = pop["animais"].get(int(id_))
+        except (TypeError, ValueError):
+            return None
+        if not b or b.get("pelo") is None:
+            return None
+        cache = getattr(self, "_pelo_vivo", None)
+        if not cache or cache[0] is not pop:
+            por = {}
+            for x in pop["animais"].values():
+                if x.get("pelo") is not None:
+                    por.setdefault(x.get("especie"), []).append(x["pelo"])
+            cache = (pop, {k: sorted(v) for k, v in por.items()})
+            self._pelo_vivo = cache
+        lista = cache[1].get(b.get("especie")) or []
+        if len(lista) < 10:
+            return None
+        import bisect
+        p = bisect.bisect_left(lista, b["pelo"]) / len(lista)
+        return ("bem mais vivo que o normal" if p >= 0.9 else "mais vivo que o normal" if p >= 0.75
+                else "bem mais apagado que o normal" if p <= 0.1 else "mais apagado que o normal" if p <= 0.25 else "comum")
 
     def censo(self, nivel=None):
         pop = self.pop_aqui(nivel)

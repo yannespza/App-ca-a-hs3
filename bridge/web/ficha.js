@@ -53,6 +53,16 @@ function censoFichaHtml(c) {
   return lin.join("");
 }
 
+// 13/12 (lista dos animais, item 1): ficha de vida do bicho, dos encontros que o app guardou
+function vidaFichaHtml(v) {
+  if (!v || !v.vezes) return "";
+  const h = v.primeiro_hora != null ? ` às ${String(Math.floor(v.primeiro_hora)).padStart(2, "0")}:${String(Math.round((v.primeiro_hora % 1) * 60) % 60).padStart(2, "0")}` : "";
+  const lin = [`<div class="ficha-lin"><span>Primeiro encontro</span><b>${v.primeiro_dia != null ? `dia ${v.primeiro_dia}${h}` : "–"}</b></div>`];
+  if (v.vezes > 1) lin.push(`<div class="ficha-lin"><span>Encontros</span><b>${v.vezes}×${v.periodo ? ` · quase sempre de ${esc(v.periodo)}` : ""}</b></div>`);
+  if (v.area_m != null) lin.push(`<div class="ficha-lin"><span>Anda por</span><b>${v.area_m < 60 ? "quase sempre no mesmo lugar" : `uma área de ~${metros(v.area_m)}`}</b></div>`);
+  return lin.join("");
+}
+
 // 68: energia da bala no animal (verde boa, amarelo fraca, vermelho não serve)
 function energiaHtml(e) {
   if (!e) return "";
@@ -105,13 +115,14 @@ function fichaAnimal(a) {
     <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
     <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
     <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>
-    <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${a.lendario ? "👑 " : ""}${esc(pelagemTexto(a.lendario))}</b></div>
+    <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${a.lendario ? "👑 " : ""}${esc(pelagemTexto(a.lendario))}${a.pelo_tom && a.pelo_tom !== "comum" ? ` · tom ${esc(a.pelo_tom)}` : ""}</b></div>
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
       return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
     ${a.crescimento && a.crescimento.antes != null ? `<div class="ficha-lin"><span>Genética antes</span><b>${pct(a.crescimento.antes)}${a.crescimento.dia != null ? ` (dia ${a.crescimento.dia})` : ""} → ${pct(a.crescimento.agora)}</b></div>` : ""}
     ${a.crescimento && a.crescimento.auge ? `<div class="ficha-peso-ant">No auge: a genética já chegou ao potencial</div>` : ""}
     ${censoFichaHtml(a.censo)}
+    ${vidaFichaHtml(a.vida)}
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}
     <div class="ficha-lin"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>

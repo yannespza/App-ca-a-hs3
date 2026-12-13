@@ -752,3 +752,30 @@ Registro 0x43 (55 bytes), além do que já se lia:
 - Achado: enquanto as zonas não gravavam, o laço relia os calibres a cada ~30 s (7 vezes entre 19:39 e 19:41). Agora
   os calibres são lidos uma vez por mapa (calibresFeito).
 
+
+## Cada tiro de cada abate está no save (13/12, por fora do jogo, save de 12/12 com 429 abates)
+- AnimalBaggingSaveData.PastBagsPerLevel (Hub 1, Colorado 295, Texas 133) guarda, por abate recolhido, InfoList: um
+  ShotUIInfo por tiro que pegou no bicho. Lido por bridge/save_props.py (leitor genérico das propriedades do UE5.4+:
+  nome, tipo com parâmetros, tamanho, flags 0x10 bool / 0x01 índice / 0x02 guid / 0x04 extensões) e tiros_save.py.
+- Por tiro: WeaponId, ProjectileId, acessórios, bWasShotFromHuntingStand, PlayerStance (Standing/Crouched/Proned),
+  altura sua e do bicho, AnimalState (bits do EAnimalState: 1 Idle, 2 Roaming, 4 Walking, 8 Fleeing, 16 Stalking,
+  32 Attacking, 64 Charging, 128 Flying, 256 Eating, 512 Sleeping, 1024 Investigating, 2048 KeptAtBay; os bits altos
+  0x2000/0x100000/0x200000/0x400000 não são conhecidos), ProjectileOrigin, WindVelocity (Vector2D em cm/s: 0 a 21 m/s).
+  "Roaming" (2) tem velocidade ~0 (média 0,04 m/s em 74 abates) e ganha os 10 pontos de "animal parado": é parado.
+- Por impacto (SingleHits; espingarda tem vários): DistanceTraveledCm, AnimalLocation, AnimalVelocity, ComponentToWorld
+  (rotação do bicho), PenetrationResolution: ResultType (Resolved = a bala ficou dentro, Unresolved = atravessou),
+  órgãos com PermanentDamage/CavityDamage/BloodDamage/bInstantDeath, DistanceTraveledInside, InitialVelocity,
+  InitialKineticEnergy (J). Raio da bala no corpo e energia por seção até a saída: só em 24 abates (os empalhados).
+- Ângulo do tiro para todos: caminho da bala (AnimalLocation - ProjectileOrigin) contra a frente do bicho (eixo +Y do
+  corpo girado pela rotação). Bate com o raio da bala nos 23 que têm (0-2°, alguns até 20°).
+- AnimalCosmeticInfo do abate: HeadgearMeshL/R (".../Adult/4P/SM_WhiteTailedDeer_4P_c" = 4 pontas daquele lado,
+  modelo c; chifres "..._L8_e" = tamanho 8), Scale e MaterialParameters "BC Saturation"/"BC Contrast" (tom do pelo).
+- Condição física NÃO existe à parte: dentro da mesma classe de idade, peso e Scale seguem a genética (correlação
+  0,98-1,0; dois veados machos adultos com genética 0,34 pesaram 83,4 e 83,8 kg). O tom do pelo é sorteado (não segue
+  genética nem idade). Bichos vivos: AnimalsCosmeticsSaveSlotChunk tem Scale em todos e BC Saturation em ~2/3
+  (Colorado 16.357 de 26.267, Texas 4.678 de 5.922), lido por populacao._cosmeticos ("pelo").
+- Balas gastas: o jogo só guarda tiro que pega. O app conta pela munição da mochila (equipamento.json: Amount +
+  Chamber + Spare por arma; cai = tiro; recarregar não muda; comprar aumenta).
+- Líder do bando: não está no save nem nos cabeçalhos (HS3AnimalsRuntime não tem leader); só na tabela de bichos
+  locais da memória (+8). Busca de 13/12 (lider1) com 4 bichos andando e tolerância 4 m não achou (eles andaram
+  durante os 2 min da varredura e cada id tinha 40+ cópias).

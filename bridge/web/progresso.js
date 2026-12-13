@@ -44,10 +44,10 @@ async function renderRecordesAba() {
     <section class="cac-bloco largo"><h3>Recordes pessoais</h3><div id="rec-tabela"></div>
       <p class="item-sub">Quando você bate um recorde, o app avisa só em texto (sem card no jogo e sem voz). Entram também os abates de antes do app que estão no save do jogo ("antes do app": o save não guarda a data).</p></section>
     <section class="cac-bloco largo"><h3>Estatísticas por arma</h3>
-      ${armas.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Arma</th><th class="nr">Abates</th><th class="nr">Distância média</th><th class="nr">Mais longo</th><th class="nr">Um tiro só</th><th class="nr">Órgão vital</th><th class="nr">Espécies</th></tr></thead><tbody>
+      ${armas.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Arma</th><th class="nr">Abates</th><th class="nr">Distância média</th><th class="nr">Mais longo</th><th class="nr">Um tiro só</th><th class="nr">Órgão vital</th><th class="nr">Espécies</th><th class="nr" title="Balas gastas por animal abatido, desde que o app começou a contar (pela munição da mochila)">Balas por abate</th></tr></thead><tbody>
         ${armas.map(a => `<tr${a.confianca ? ` class="arma-confianca"` : ""}><td><b>${esc(a.arma)}</b>${a.confianca ? ` <span class="selo-confianca" title="Pelo menos 5 abates e a que mais acerta órgão vital">arma de confiança</span>` : ""}</td>
           <td class="nr">${fmt(a.abates)}</td><td class="nr">${a.dist_media != null ? a.dist_media + " m" : "–"}</td><td class="nr">${a.dist_max != null ? a.dist_max + " m" : "–"}</td>
-          <td class="nr">${a.um_tiro_pct}%</td><td class="nr">${a.vital_pct != null ? a.vital_pct + "%" : "–"}</td><td class="nr">${fmt(a.especies)}</td></tr>`).join("")}</tbody></table></div>`
+          <td class="nr">${a.um_tiro_pct}%</td><td class="nr">${a.vital_pct != null ? a.vital_pct + "%" : "–"}</td><td class="nr">${fmt(a.especies)}</td><td class="nr" title="${a.disparos ? `${a.disparos} balas desde ${new Date(a.disparos_desde * 1000).toLocaleDateString("pt-BR")}` : "Ainda sem contagem"}">${a.balas_por_abate != null ? num1(a.balas_por_abate) : "–"}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="vazio">Sem abates ainda.</p>`}</section>
     <section class="cac-bloco largo"><h3>Ética da caçada</h3>
       <p>Caçadas limpas seguidas: <b>${fmt(seq.atual || 0)}</b> · melhor sequência: <b>${fmt(seq.melhor || 0)}</b></p>

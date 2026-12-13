@@ -132,7 +132,7 @@ def _kg(f):
 def desenhar(a, pasta_web):
     """a = dicionário do animal (o mesmo que o mapa usa). Devolve Image RGBA já recortada."""
     W = _s(LARG)
-    img = Image.new("RGBA", (W + 2, _s(900)), (0, 0, 0, 0))
+    img = Image.new("RGBA", (W + 2, _s(1100)), (0, 0, 0, 0))   # 13/12: cabe a ficha de vida
     camada = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(camada)
     P = _s(14)
@@ -164,6 +164,9 @@ def desenhar(a, pasta_web):
         tl = x1 - tx
         nome = a.get("especie_nome") or a.get("grupo_nome") or "Animal"
         pel = nome_pelagem(a.get("lendario"))
+        pel_l = pel                    # 13/12: na linha "Pelagem", o tom do pelo (lista dos animais, item 8)
+        if a.get("pelo_tom") and a["pelo_tom"] != "comum":
+            pel_l = f"{pel} · tom {a['pelo_tom'].replace(' que o normal', '')}"
         grupo = (a.get("grupo_nome") or "") + (f" · {pel}" if pel != "Comum" else "")
         linhas_nome = _quebrar(d, nome, rye, tl)
         sub = f"{a.get('sexo_nome') or '?'} · {_idade(a)}"
@@ -241,7 +244,7 @@ def desenhar(a, pasta_web):
         elementos.append((lambda yy=y: barra(yy), 0, 0)); y += _s(14)
         elementos.append((lambda yy=y: linha("Potencial genético", _pct(pot), yy), 0, 0)); y += _s(27)
         # 05/12 (usuário: "nas fichas dos animais, coloque também o tipo de pelagem")
-        elementos.append((lambda yy=y, p=pel: linha("Pelagem", p, yy, BLAZE if p != "Comum" else TINTA), 0, 0)); y += _s(27)
+        elementos.append((lambda yy=y, p=pel_l: linha("Pelagem", p, yy, BLAZE if pel != "Comum" else TINTA), 0, 0)); y += _s(27)
         if a.get("peso_faixa"):
             elementos.append((lambda yy=y: linha("Peso estimado", _kg(a["peso_faixa"]), yy), 0, 0)); y += _s(27)
             hist = a.get("peso_hist") or []
@@ -288,6 +291,13 @@ def desenhar(a, pasta_web):
             if cz.get("visto"):
                 txt_v = f"{cz['visto']['vezes']}x (desde o dia {cz['visto']['primeiro_dia']})"
                 elementos.append((lambda yy=y, t=txt_v: linha("Já marcado", t, yy), 0, 0)); y += _s(27)
+        vd = a.get("vida") or {}
+        if vd.get("primeiro_dia") is not None:          # 13/12: ficha de vida (lista dos animais, item 1)
+            txt_e = f"dia {vd['primeiro_dia']}" + (f" · {vd['vezes']} encontros" if vd.get("vezes", 1) > 1 else "")
+            elementos.append((lambda yy=y, t=txt_e: linha("1º encontro", t, yy), 0, 0)); y += _s(27)
+            if vd.get("area_m") is not None:
+                txt_ar = "sempre no mesmo lugar" if vd["area_m"] < 60 else f"área de ~{vd['area_m']} m"
+                elementos.append((lambda yy=y, t=txt_ar: linha("Anda por", t, yy), 0, 0)); y += _s(27)
         m = a.get("manejo") or {}
         if m.get("papel") in MANEJO:
             borda, fundo, cor, titulo = MANEJO[m["papel"]]

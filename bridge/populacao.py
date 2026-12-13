@@ -15,6 +15,8 @@ import re
 import struct
 import zlib
 
+import tiros_save
+
 TAG = b"\xc1\x83\x2a\x9e"
 
 # nome da espécie no EcoSim -> tag do jogo
@@ -206,7 +208,7 @@ _CID = re.compile(rb"CreatureId\x00")
 
 
 def _cosmeticos(raw):
-    """{reserva: {id: {"chifre": q, "lendario": bool}}} do AnimalsCosmeticsSaveSlotChunk."""
+    """{reserva: {id: {"chifre": q, "lendario": bool, "pelo": saturação da cor}}} do AnimalsCosmeticsSaveSlotChunk."""
     c0 = raw.find(b"AnimalsCosmeticsSaveSlotChunk")
     if c0 < 0:
         return {}
@@ -249,6 +251,13 @@ def _cosmeticos(raw):
             lend = seg.find(b"ELegendaryType::")
             ln = seg[lend + 16:lend + 40].split(b"\0")[0].decode("latin1") if lend >= 0 else "None"
             dd[cid] = {"chifre": q, "lendario": ln not in ("None", "")}
+            # 13/12 (lista dos animais, item 8): o tom do pelo (sorteado no nascimento, não segue a genética nem a
+            # idade; medido nos abates do save). "BC Saturation" ~0,75 a 1,3 = mais apagado a mais vivo.
+            b = seg.find(b"BC Saturation\x00")
+            if b >= 0:
+                f = seg.find(b"FloatProperty\x00", b)
+                if 0 <= f < b + 60:
+                    dd[cid]["pelo"] = round(struct.unpack_from("<f", seg, f + 14 + 9)[0], 3)
     return saida
 
 
@@ -260,6 +269,7 @@ SUSPEITOS = []   # reservas cujo censo veio num formato estranho (provável atua
 FAIXA_SAVE = {"Yearling": 1, "EarlyAdulthood": 2, "MiddleAdulthood": 3, "LateAdulthood": 4, "Elderly": 5}
 ABATES_SAVE = []   # o último save lido: [{"id", "especie", "sexo", "faixa_idade", "idade_dias", "peso_kg", "genetica", "potencial", "area"}]
 EMPALHADOS_SAVE = set()
+TIROS_SAVE = {}    # 13/12: {id do animal: tiros, galhada e pelo do abate} (tiros_save.ler), do último save lido
 TAXIDERMIA_SAVE = {}       # 08/12 22h08: {espécie: quantos você mandou empalhar} (o botão Taxidermia na tela do abate)   # 08/12: ids dos abates que estão num estande da Sala de troféus (último save lido)
 
 
@@ -470,6 +480,13 @@ def ler(caminho=None):
         TAXIDERMIA_SAVE.update(taxidermia_do_save(raw))
     except Exception as e:
         print("abates do save:", repr(e))
+    try:
+        novo_t = tiros_save.ler(raw)
+        if novo_t:
+            TIROS_SAVE.clear()
+            TIROS_SAVE.update(novo_t)
+    except Exception as e:
+        print("tiros do save:", repr(e))
     try:
         novo = feridos_do_save(raw)
         FERIDOS_SAVE.clear()

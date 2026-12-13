@@ -172,16 +172,21 @@ def diario(resumo, abates, reserva_nome=None, nota=None, recordes_novos=()):
 
 
 # ------------------------------------------------------------------ estatísticas por arma (C3)
-def armas(abates, nomes=None):
-    """nomes: {id da arma: nome da loja do jogo} (jogo_dados.json); sem ele, o nome técnico limpo."""
+def armas(abates, nomes=None, disparos=None):
+    """nomes: {id da arma: nome da loja do jogo} (jogo_dados.json); sem ele, o nome técnico limpo.
+    disparos: {id da arma: {"n": balas gastas, "desde": ts}} (13/12, contado pela munição da mochila)."""
     nomes = nomes or {}
+    disparos = disparos or {}
     por = {}
     for a in abates:
         if not _valido(a) or not a.get("arma"):
             continue
         k = a["arma"]                      # 09/12: pela arma (abates antigos não têm o nome bonito)
-        e = por.setdefault(k, {"arma": nomes.get(k) or a["arma"].replace("ID_", "").replace("_", " "), "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set()})
+        e = por.setdefault(k, {"arma": nomes.get(k) or a["arma"].replace("ID_", "").replace("_", " "), "abates": 0, "dist": [], "um_tiro": 0, "vital": 0, "com_vital": 0, "especies": set(), "abates_desde": 0, "id": k})
         e["abates"] += 1
+        dp = disparos.get(k)
+        if dp and (a.get("ts") or 0) >= (dp.get("desde") or 0):
+            e["abates_desde"] += 1
         if a.get("arma_nome") and not nomes.get(k):
             e["arma"] = a["arma_nome"]
         if isinstance(a.get("distancia_m"), (int, float)) and a["distancia_m"] > 0:
@@ -200,13 +205,22 @@ def armas(abates, nomes=None):
                       "dist_max": round(max(e["dist"])) if e["dist"] else None,
                       "um_tiro_pct": round(100 * e["um_tiro"] / n),
                       "vital_pct": round(100 * e["vital"] / e["com_vital"]) if e["com_vital"] else None,
-                      "especies": len([x for x in e["especies"] if x])})
+                      "especies": len([x for x in e["especies"] if x]),
+                      **_balas(disparos.get(e["id"]), e["abates_desde"])})
     saida.sort(key=lambda e: -e["abates"])
     # arma de confiança: pelo menos 5 abates, a que mais acerta órgão vital (empate: mais abates)
     cands = [e for e in saida if e["abates"] >= 5 and e["vital_pct"] is not None]
     if cands:
         max(cands, key=lambda e: (e["vital_pct"], e["um_tiro_pct"], e["abates"]))["confianca"] = True
     return saida
+
+
+def _balas(dp, abates):
+    """Balas gastas por abate desde que o app começou a contar (lista da caçada, item 5)."""
+    if not dp or not dp.get("n"):
+        return {}
+    return {"disparos": dp["n"], "disparos_desde": dp.get("desde"),
+            "balas_por_abate": round(dp["n"] / abates, 1) if abates else None}
 
 
 # ------------------------------------------------------------------ desafios (C2): regras do jogo
@@ -503,7 +517,7 @@ class Progresso:
             ch = (c.get("item") or "").split(":")[-1]
             if ch and c.get("nome"):
                 nomes[ch] = c["nome"]
-        return {"recordes": self.recordes_pessoais(), "armas": armas(self.dados.get("abates") or [], nomes),
+        return {"recordes": self.recordes_pessoais(), "armas": armas(self.dados.get("abates") or [], nomes, self.dados.get("disparos")),
                 "diario": self.diario_lista(), "etica_seq": self.dados.get("etica_seq") or {"atual": 0, "melhor": 0},
                 "caes": self.fichas_caes(), "casarao": self.casarao(), "imersao": self.cfg.get("imersao") is True,
                 "especies_desafio": self.especies_desafio(), "metricas": METRICAS}

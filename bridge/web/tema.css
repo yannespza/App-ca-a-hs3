@@ -385,6 +385,12 @@ body.vertical .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24p
 .hist-det .pt-linha { grid-column: 1 / -1; margin-top: 4px; }
 .hist-det .pt-itens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; border-bottom: 0; }
 .hist-det .pt-itens .pt-item { opacity: 1; border: 1px solid var(--tinta-2); border-radius: 4px; padding: 2px 7px; font-size: 12.5px; cursor: help; }
+/* 13/12: cada tiro do abate, lido do save */
+.hist-det div.tiro-save { grid-column: 1 / -1; display: block; border-bottom: 0; border-left: 3px solid var(--blaze); padding: 4px 0 4px 10px; margin: 6px 0 2px; }
+.hist-det div.tiro-save .tiro-tit { display: block; border: 0; padding: 0 0 4px; font-weight: 700; }
+.hist-det div.tiro-save .tiro-dados { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; border: 0; padding: 0; }
+.hist-det div.tiro-save .tiro-dados span { opacity: 1; flex: none; }
+.hist-det div.tiro-save small { opacity: .7; }
 .pt-item.ok { opacity: .8; }
 .pt-item.meio { border-color: #b8860b; color: #8a6508; font-weight: 600; }
 .pt-item.zero { border-color: #a33; color: #a33; font-weight: 600; }

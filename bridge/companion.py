@@ -63,6 +63,7 @@ from autoandar import AutoAndar
 from voz_cao import VozCao
 from luneta import Luneta
 from progresso import Progresso
+from vida_animais import VidaAnimais
 import voz_cao
 from zonas_bandos import ZonasBandos
 
@@ -115,6 +116,7 @@ def usar_carreira(pasta):
     DADOS_PATH = os.path.join(pasta, "dados_hs3.json")
     CENSO_PATH = os.path.join(pasta, "censo_hs3.json")
     Companion.PASTA_TROFEUS = os.path.join(pasta, "trofeus")
+    Companion.PASTA_CARREIRA = pasta
 
 
 
@@ -706,7 +708,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -943,6 +945,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                             print("carreira:", e)
         self._fechar_sessao()           # 04/12: a sessão de caça aberta fica na carreira de antes
         salvar_json(DADOS_PATH, self.dados)
+        self.salvar_vida()              # 13/12: a ficha de vida dos bichos também é da carreira de antes
         usar_carreira(pasta_carreira(info["pasta"]))
         existia = os.path.exists(DADOS_PATH)
         self.dados = self._abrir_dados()
@@ -1334,6 +1337,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.anotar_alturas(vivos.get("animais") or [])
         except Exception as e:
             print("alturas:", e)
+        try:
+            self.anotar_vida(vivos.get("animais") or [])        # 13/12: ficha de vida de cada bicho
+        except Exception as e:
+            print("vida dos animais:", e)
         marcados = self.dados["marcados"]
         for a in vivos.get("animais", []):
             id_ = str(a.get("id"))
@@ -1708,6 +1715,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             cao = (self.estado or {}).get("cao") or {}
             if cao.get("nome"):
                 ab["cao"] = {"nome": cao.get("nome"), "raca": cao.get("raca")}
+            # 13/12 (lista da caçada, item 1): o clima na hora do abate (o vento de cada tiro vem do save)
+            try:
+                cl = carreira.clima_info(self.estado)
+                if cl and cl.get("agora"):
+                    ab["clima"] = cl["agora"]
+            except Exception:
+                pass
             if chave in missoes.PREDADORES and isinstance(ab.get("pos"), dict):
                 try:
                     zs = [z for z in self.zonas() if z.get("descoberta") and z.get("grupo") not in missoes.PREDADORES]
@@ -3036,8 +3050,62 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             pt = self.pontuacao_abate(a.get("id"))
             if pt:
                 a["pontuacao"] = pt
+            det = self.tiros_do_abate(a, nome_item)
+            if det:
+                a.update(det)
             saida.append(a)
         return saida
+
+    # 13/12 (lista da caçada, itens 1, 4, 6, 7, 8 e 9): o save guarda cada tiro que pegou no bicho (ver tiros_save.py)
+    def tiros_do_abate(self, a, nome_item=None):
+        """Os tiros do abate lidos do save, com nomes legíveis, a distância do tiro até onde o bicho foi recolhido
+        e a galhada/chifre e o tom do pelo. {} se o save ainda não tem o abate."""
+        d = populacao.TIROS_SAVE.get(a.get("id"))
+        if not d:
+            return {}
+        nome_item = nome_item or {}
+        tiros = []
+        for i, t in enumerate(d.get("tiros") or []):
+            t = dict(t)
+            arma = str(t.get("arma") or "")
+            t["arma_nome"] = nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ") or None
+            t["calibre_nome"] = extras.nome_calibre(self.calibre_da_municao(t.get("municao"))) if t.get("municao") else None
+            org = sorted(t.get("orgaos") or [], key=lambda o: -o[1])
+            t["orgaos_nome"] = list(dict.fromkeys(missoes.nome_orgao(o[0]) for o in org))
+            t["n"] = i + 1
+            tiros.append(t)
+        out = {"tiros_save": tiros}
+        prim = tiros[0] if tiros else None
+        if prim and prim.get("local") and isinstance(a.get("pos"), dict) and a["pos"].get("x") is not None:
+            dx = a["pos"]["x"] - prim["local"][0]
+            dy = a["pos"]["y"] - prim["local"][1]
+            out["andou_m"] = round(math.hypot(dx, dy) / 100)
+        g = d.get("galhada")
+        if g:
+            out["galhada"] = g
+        if d.get("pelo"):
+            out["pelo"] = self.tom_do_pelo(a.get("especie") or d.get("especie"), d["pelo"])
+        return out
+
+    def tom_do_pelo(self, especie, pelo):
+        """O tom do pelo comparado com os outros da mesma espécie no save (saturação e contraste da cor do jogo)."""
+        sat = pelo.get("sat")
+        if sat is None:
+            return None
+        vals = getattr(self, "_pelo_cache", None)
+        if not vals or vals[0] is not populacao.TIROS_SAVE:
+            por = {}
+            for x in populacao.TIROS_SAVE.values():
+                if x.get("pelo") and x.get("especie"):
+                    por.setdefault(x["especie"], []).append(x["pelo"]["sat"])
+            vals = (populacao.TIROS_SAVE, {k: sorted(v) for k, v in por.items()})
+            self._pelo_cache = vals
+        lista = vals[1].get(especie) or []
+        if len(lista) < 5:
+            return {"sat": sat, "con": pelo.get("con")}
+        pos = sum(1 for v in lista if v < sat) / len(lista)
+        txt = "mais vivo que o normal" if pos >= 0.8 else "mais apagado que o normal" if pos <= 0.2 else "comum"
+        return {"sat": sat, "con": pelo.get("con"), "tom": txt}
 
     # 08/12 (pedido: pontuação do abate item por item): o save guarda, para cada abate recolhido, os pontos do animal
     # (peso, chifre, galhada, presas) e a nota da caçada em 7 itens. O que cada item premia foi medido nos 404 abates
@@ -3914,6 +3982,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     dif = cred - se["cred"]
                     se["ganhos" if dif > 0 else "gastos"] = se.get("ganhos" if dif > 0 else "gastos", 0) + abs(dif)
                 se["visto"], se["cred"] = agora, cred if cred is not None else se.get("cred")
+            try:
+                self.contar_disparos(self.sessao)
+            except Exception as e:
+                print("contar disparos:", repr(e))
         elif se and agora - se["visto"] > 600:       # 10 min sem jogo: a sessão acabou
             self._fechar_sessao()
         # 04/12: a sessão aberta fica guardada (a cada 1 min): se o app fechar ou reiniciar no meio, ela continua
@@ -3951,6 +4023,33 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "contratos": sum(1 for m in d["missoes"] if m["status"] == "paga") - se["pagas_ini"],
                 "avistados": len(d.get("avistamentos") or []) - se["marcados_ini"], "precisao": self.precisao_sessao(se)}
 
+    # 13/12 (lista da caçada, item 5): o jogo só guarda tiro que pega no bicho. As balas gastas o app conta pela
+    # munição de cada arma da mochila (pente + câmara + reserva, lida pelo mod a cada ~15 s): quando o total cai,
+    # foram tiros. Recarregar não muda o total; comprar ou encher a reserva aumenta (ignorado). Queda grande de uma
+    # vez (trocar de munição, tirar a arma) não conta.
+    def contar_disparos(self, se):
+        eq = self.equipamento()
+        ts = eq.get("ts")
+        if not ts or ts == getattr(self, "_disp_ts", None):
+            return
+        tot = {}
+        for r in eq.get("municao") or []:
+            if isinstance(r, dict) and r.get("arma") and r.get("Spare") is not None:
+                k = re.sub(r"_C$", "", str(r["arma"]))
+                tot[k] = tot.get(k, 0) + int(r.get("Amount") or 0) + int(r.get("Chamber") or 0) + int(r.get("Spare") or 0)
+        ant = getattr(self, "_disp_ant", None)
+        self._disp_ts, self._disp_ant = ts, tot
+        if not ant:
+            return
+        geral = self.dados.setdefault("disparos", {})
+        for k, n in tot.items():
+            gasto = ant.get(k, n) - n
+            if 0 < gasto <= 12:
+                se.setdefault("disparos", {})[k] = se.get("disparos", {}).get(k, 0) + gasto
+                g = geral.setdefault(k, {"n": 0, "desde": time.time()})
+                g["n"] += gasto
+                self.salvar_pendente = True
+
     def precisao_sessao(self, se):
         """Pontaria da sessão: acertos (o jogo só registra tiro que pega no animal), abates de um tiro só,
         acertos vitais, órgão mais atingido e animais feridos que ainda estão vivos."""
@@ -3964,7 +4063,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             for o in a.get("orgaos_nome") or []:
                 if o not in ("Carne", "Osso"):
                     orgaos[o] = orgaos.get(o, 0) + 1
-        return {"acertos": acertos, "um_tiro": sum(1 for a in abs_ if (a.get("tiros") or 1) == 1),
+        disparos = sum((se.get("disparos") or {}).values())
+        return {"acertos": acertos, "disparos": disparos or None,
+                "pontaria": round(100 * min(acertos, disparos) / disparos) if disparos else None,
+                "um_tiro": sum(1 for a in abs_ if (a.get("tiros") or 1) == 1),
                 "vitais": sum(1 for a in abs_ if a.get("vital")), "feridos_vivos": feridos,
                 "orgao_top": max(orgaos, key=orgaos.get) if orgaos else None}
 
@@ -5948,6 +6050,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 if pop:
                     self.enriquecer_censo(item, item.get("id"), item.get("especie"))
                 self.crescimento(item, item.get("id"))
+                try:
+                    v = self.vida_do(item.get("id"), item.get("genetica"))
+                    if v:
+                        item["vida"] = v
+                except Exception as e:
+                    print("ficha de vida:", e)
                 am = self.alvo_de_missao(item.get("id"), item.get("pos"))       # 05/12: alvo da tocaia/contrato
                 if am:
                     item["alvo_missao"] = am

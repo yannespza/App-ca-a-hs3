@@ -1361,7 +1361,7 @@ async function atualizar() {
   const linhaSessao = (r, titulo) => `<div class="sess"><b>${titulo}</b><span>${r.minutos} min de jogo</span><span>${r.abates} abate${r.abates === 1 ? "" : "s"}</span>
       <span>${r.avistados || 0} marcado${r.avistados === 1 ? "" : "s"} no binóculo</span><span>${r.contratos} contrato${r.contratos === 1 ? "" : "s"} pago${r.contratos === 1 ? "" : "s"}</span>
       ${r.creditos != null ? `<span class="${r.creditos >= 0 ? "pos" : "neg"}">${r.creditos >= 0 ? "+" : "−"}$${fmt(Math.abs(r.creditos))}</span>` : ""}</div>
-      ${r.precisao ? `<div class="sess prec"><b>Pontaria</b><span>${r.precisao.acertos} tiro${r.precisao.acertos === 1 ? "" : "s"} no alvo</span>
+      ${r.precisao ? `<div class="sess prec"><b>Pontaria</b><span>${r.precisao.acertos} tiro${r.precisao.acertos === 1 ? "" : "s"} no alvo${r.precisao.disparos ? ` de ${r.precisao.disparos} disparado${r.precisao.disparos === 1 ? "" : "s"} (${r.precisao.pontaria}%)` : ""}</span>
         <span>${r.precisao.um_tiro} de ${r.abates} com um tiro só</span><span>${r.precisao.vitais} em órgão vital</span>
         ${r.precisao.orgao_top ? `<span>Mais atingido: ${esc(r.precisao.orgao_top)}</span>` : ""}
         ${r.precisao.feridos_vivos ? `<span class="neg">${r.precisao.feridos_vivos} ferido${r.precisao.feridos_vivos === 1 ? "" : "s"} ainda vivo${r.precisao.feridos_vivos === 1 ? "" : "s"}</span>` : ""}</div>` : ""}`;
@@ -3026,6 +3026,39 @@ function pontuacaoResumoHtml() {
     ${(perde.length ? perde : r.itens).map(i => `<tr><td><b>${esc(i.nome)}</b></td><td>${num1(i.media)} de ${num1(i.max)}</td><td>${fmt(i.perdeu)} de ${fmt(i.abates)}</td><td><small>${esc(i.dica)}</small></td></tr>`).join("")}
     </tbody></table></details>`;
 }
+// 13/12 (lista da caçada, itens 1, 4, 6, 7, 8 e 9): cada tiro do abate como o jogo guardou no save
+function tirosSaveHtml(a) {
+  const ts = a.tiros_save || [];
+  if (!ts.length && !a.galhada && !a.pelo) return "";
+  const kmh = v => v == null ? "" : `${num1(v)} km/h`;
+  const tiro = t => {
+    const partes = [
+      t.distancia_m != null ? `<span>Distância <b>${metros(t.distancia_m)}</b></span>` : "",
+      t.lado ? `<span>Ângulo <b>${esc(t.lado)}</b> <small>(${t.angulo}°)</small></span>` : "",
+      t.estado ? `<span>O bicho estava <b>${esc(t.estado)}</b>${t.bicho_ms > 0.3 ? ` <small>a ${num1(t.bicho_ms * 3.6)} km/h</small>` : ""}</span>` : "",
+      t.velocidade_ms ? `<span>Bala chegou a <b>${fmt(t.velocidade_ms)} m/s</b></span>` : "",
+      t.energia_j ? `<span>Energia no impacto <b>${fmt(t.energia_j)} J</b></span>` : "",
+      t.bagos ? `<span>Bagos que pegaram <b>${t.bagos}</b></span>` : "",
+      t.atravessou != null ? `<span>Bala <b>${t.atravessou ? "atravessou" : "ficou dentro"}</b>${t.penetrou_cm ? ` <small>(${num1(t.penetrou_cm)} cm no corpo)</small>` : ""}${t.energia_saida_j ? ` <small>saiu com ${fmt(t.energia_saida_j)} J</small>` : ""}</span>` : "",
+      t.orgaos_nome && t.orgaos_nome.length ? `<span>Órgãos <b>${esc(t.orgaos_nome.join(", "))}</b></span>` : "",
+      t.vento ? `<span>Vento <b>${t.vento === "sem vento" ? "sem vento" : `${kmh(t.vento_kmh)} ${esc(t.vento)}`}</b></span>` : "",
+      t.postura ? `<span>Você estava <b>${esc(t.postura)}</b>${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? ` <small>${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"} do bicho</small>` : ""}</span>` : "",
+      t.arma_nome ? `<span>Arma <b>${esc(t.arma_nome)}</b>${t.calibre_nome ? ` <small>${esc(t.calibre_nome)}</small>` : ""}</span>` : "",
+    ].filter(Boolean).join("");
+    return `<div class="tiro-save"><div class="tiro-tit">${ts.length > 1 ? `${t.n}º tiro` : "O tiro"}</div><div class="tiro-dados">${partes}</div></div>`;
+  };
+  const g = a.galhada;
+  const lados = g ? [g.esq, g.dir].filter(Boolean) : [];
+  const modelos = [...new Set(lados.map(x => x.modelo).filter(Boolean).map(m => m.toUpperCase()))];
+  const ehGalhada = lados.some(x => x.pontas != null);
+  const val = x => ehGalhada ? (x.pontas != null ? `${x.pontas} pontas` : "?") : (x.tamanho != null ? `tamanho ${x.tamanho}` : "?");
+  const galhada = !lados.length ? "" : (lados.length === 2 && val(g.esq) !== val(g.dir) ? `${val(g.esq)} na esquerda, ${val(g.dir)} na direita` : val(lados[0]) + (lados.length === 2 && ehGalhada ? " de cada lado" : ""))
+    + (modelos.length ? ` · modelo${modelos.length > 1 ? "s" : ""} ${modelos.join(" e ")}` : "");
+  return `${ts.map(tiro).join("")}
+    ${a.andou_m != null && a.andou_m >= 5 ? `<div><span>Correu depois do 1º tiro</span><b>${metros(a.andou_m)}</b></div>` : ""}
+    ${galhada ? `<div><span>${ehGalhada ? "Galhada" : "Chifres"}</span><b>${galhada}</b></div>` : ""}
+    ${a.pelo && a.pelo.tom && a.pelo.tom !== "comum" ? `<div><span>Tom do pelo</span><b>${esc(a.pelo.tom)}</b></div>` : ""}`;
+}
 function renderHistorico() {
   const el = $("cac-historico");
   const especies = [...new Set(histAbates.map(a => a.especie_nome || a.grupo_nome).filter(Boolean))].sort();
@@ -3041,6 +3074,7 @@ function renderHistorico() {
       <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></summary>
     <div class="hist-det">
       ${linha("Reserva", a.reserva ? esc(nomeMapa(a.reserva)) : "")}
+      ${linha("Clima", a.clima ? esc(a.clima) : "")}
       ${linha("Hora no jogo", a.hora_jogo != null ? `${String(Math.floor(a.hora_jogo)).padStart(2, "0")}:${String(Math.round((a.hora_jogo % 1) * 60)).padStart(2, "0")}` : "")}
       ${linha("Idade", a.idade_classe ? esc(a.idade_classe) + (a.idade_dias ? ` (${fmt(a.idade_dias)} dias)` : "") : a.idade_dias ? fmt(a.idade_dias) + " dias" : "")}
       ${linha("Peso", a.peso_kg ? num1(a.peso_kg) + " kg" : "")}
@@ -3054,6 +3088,7 @@ function renderHistorico() {
       ${linha("Tiros", a.tiros)}
       ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
       ${linha("Tempo até morrer", tempoMorte(a.segundos_ate_morte))}
+      ${tirosSaveHtml(a)}
       ${pontuacaoHtml(a.pontuacao)}
       ${linha("Arma", a.arma_nome ? esc(a.arma_nome) + (a.tem_luneta ? " com luneta" : "") : "")}
       ${linha("Calibre", a.calibre_nome ? esc(a.calibre_nome) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
