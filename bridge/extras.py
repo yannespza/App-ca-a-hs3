@@ -24,6 +24,15 @@ def ler(path, padrao):
         return padrao
 
 
+def limpar_animais(d):
+    """14/12 (conferência geral): enquanto o jogo cria ou recolhe um bicho, ele aparece por uns segundos na lista do
+    mod parado no ponto (0, 0, 0) do mapa e sem peso, sexo nem genética (5 veados-mula assim logo depois de carregar a
+    reserva). Esses não contam: puxavam a posição do bando e podiam virar "encontro" na ficha de vida."""
+    if isinstance(d, dict) and isinstance(d.get("animais"), list):
+        d["animais"] = [a for a in d["animais"] if not (isinstance(a, dict) and a.get("x") == 0 and a.get("y") == 0 and a.get("z") == 0)]
+    return d
+
+
 class Cache:
     def __init__(self):
         self._c = {}
@@ -34,7 +43,10 @@ class Cache:
         except OSError:
             return padrao
         if self._c.get(path, (None,))[0] != mt:
-            self._c[path] = (mt, ler(path, padrao))
+            d = ler(path, padrao)
+            if os.path.basename(path) == "animais.json":
+                d = limpar_animais(d)
+            self._c[path] = (mt, d)
         return self._c[path][1]
 
 

@@ -34,7 +34,31 @@ class VidaAnimais:
             except Exception:
                 self._vida = {}
             self._vida_arq_atual, self._vida_mudou = arq, False
+            self._vida_limpar()
         return self._vida
+
+    def _vida_limpar(self):
+        """14/12: tira os "encontros" no ponto (0, 0) do mapa, gravados em 13–14/12 de bichos que o jogo ainda estava
+        criando (ver extras.limpar_animais). Bicho que só tinha esse encontro sai da ficha."""
+        for k in list(self._vida):
+            r = self._vida[k]
+            if not isinstance(r, dict):
+                self._vida.pop(k)
+                self._vida_mudou = True
+                continue
+            lug = [x for x in (r.get("l") or []) if not (len(x) > 1 and x[0] == 0 and x[1] == 0)]
+            p = r.get("p") or []
+            ruim_p = len(p) > 2 and p[1] == 0 and p[2] == 0
+            if len(lug) == len(r.get("l") or []) and not ruim_p:
+                continue
+            self._vida_mudou = True
+            if not lug:
+                self._vida.pop(k)
+                continue
+            r["l"] = lug
+            r["n"] = max(1, r.get("n", 1) - 1) if ruim_p else r.get("n", 1)
+            if ruim_p:
+                r["p"] = [p[0]] + lug[0]
 
     def anotar_vida(self, vivos, ts=None):
         """vivos: a lista de animais.json. Chamado a cada leitura; trabalha no máximo a cada 20 s."""
@@ -122,7 +146,8 @@ class VidaAnimais:
         except (TypeError, ValueError):
             return None
         import memoria
-        vivos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        arq = self.cache.json(self.caminho("animais.json"), None) or {}
+        vivos = (arq.get("animais") or []) if time.time() - (arq.get("ts") or 0) < 30 else []     # 14/12: só lista fresca
         pos = {int(a["id"]): (a["x"], a["y"]) for a in vivos
                if isinstance(a, dict) and a.get("id") and a.get("x") is not None and ".Bird." not in str(a.get("especie"))}
         tab = memoria.lideres_perto(pos)

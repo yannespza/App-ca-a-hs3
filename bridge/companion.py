@@ -1332,19 +1332,26 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
     def ler_animais(self):
         try:
             with open(self.caminho("animais.json"), encoding="utf-8") as f:
-                vivos = json.load(f)
+                vivos = extras.limpar_animais(json.load(f))
         except Exception:
             return
+        # 14/12 (conferência geral): com o jogo fechado, ou nos primeiros segundos depois de abrir, o arquivo ainda é o
+        # da sessão anterior. Lista velha não vale para alturas, ficha de vida nem líder: contava "encontro" com bicho
+        # de ontem ao abrir o app e a primeira procura do líder na memória saía com bichos que não estavam lá.
+        fresca = time.time() - (vivos.get("ts") or 0) < 30
         try:
-            self.anotar_alturas(vivos.get("animais") or [])
+            if fresca:
+                self.anotar_alturas(vivos.get("animais") or [])
         except Exception as e:
             print("alturas:", e)
         try:
-            self.anotar_vida(vivos.get("animais") or [])        # 13/12: ficha de vida de cada bicho
+            if fresca:
+                self.anotar_vida(vivos.get("animais") or [])        # 13/12: ficha de vida de cada bicho
         except Exception as e:
             print("vida dos animais:", e)
         try:                        # 13/12 12h08 (ideia 4): quem é líder de quem; bandos que perderam o líder
-            self.anotar_lideres(vivos.get("animais") or [])
+            if fresca:
+                self.anotar_lideres(vivos.get("animais") or [])
             self.acompanhar_bandos()
         except Exception as e:
             print("líderes:", e)

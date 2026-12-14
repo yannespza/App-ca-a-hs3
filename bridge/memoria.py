@@ -316,7 +316,8 @@ class Rastro:
                 self.x = None                       # mudou de reserva ou o jogo refez a lista: procura de novo
             # 06/12 23h46 (usuário: "o app tá muito pesado"): a busca varre a memória toda do jogo (~2 min de CPU);
             # depois de uma busca que não achou, espera 10 min (no carregamento do mapa o contêiner ainda não existe)
-            espera = 600 if self.estado == "não achou" else 60
+            # 14/12: as 3 primeiras tentativas sem achar voltam em 2 min (bichos acabando de carregar); depois, 10 min
+            espera = (120 if self.falhas <= 3 else 600) if self.estado == "não achou" else 60
             if not self.buscando and time.time() - self.ultima_busca > espera:
                 self.buscando, self.ultima_busca = True, time.time()
                 threading.Thread(target=self._buscar, args=(lt,), daemon=True, name="rastro").start()
@@ -568,7 +569,7 @@ class TabelaLocal:
         self.tab = None
         self.cache, self.cache_ts = None, 0.0
         self.buscando, self.ultima_busca = False, 0.0
-        self.estado = "parado"
+        self.estado, self.falhas = "parado", 0
 
     def _buscar(self, lt, posicoes):
         try:
@@ -577,6 +578,7 @@ class TabelaLocal:
             with self.trava:
                 self.tab = t
                 self.estado = "achou" if t else "não achou"
+                self.falhas = 0 if t else self.falhas + 1
         except Exception as e:
             self.estado = f"erro: {e}"
         finally:
@@ -610,7 +612,8 @@ class TabelaLocal:
                         self.cache, self.cache_ts, self.estado = out, time.time(), "ao vivo"
                         return out
                 self.tab = None
-            espera = 600 if self.estado == "não achou" else 60
+            # 14/12: as 3 primeiras tentativas sem achar voltam em 2 min (bichos acabando de carregar); depois, 10 min
+            espera = (120 if self.falhas <= 3 else 600) if self.estado == "não achou" else 60
             if posicoes and not self.buscando and time.time() - self.ultima_busca > espera:
                 self.buscando, self.ultima_busca = True, time.time()
                 threading.Thread(target=self._buscar, args=(self.lt, dict(posicoes)), daemon=True, name="lider").start()

@@ -451,7 +451,12 @@ class Reconhecedor:
                 self.info = {"idioma": r.get("idioma"), "jeito": r.get("jeito"), "restricoes": r.get("restricoes"),
                              "apartamento": r.get("apartamento"), "mta": self.mta, "escuta": getattr(self, "escuta", "ouvir"),
                              "tempos": r.get("tempos")}
-                self.log("voz do cão: reconhecedor pronto", r.get("idioma"), "jeito:", r.get("jeito"), "listas:", r.get("restricoes"))
+                # 14/12: a renovação a cada 20 s também responde "pronto"; só registra quando muda (eram 7 de cada 10
+                # linhas do hs3companion.log e empurravam para fora as linhas úteis)
+                resumo = (r.get("idioma"), r.get("jeito"), r.get("restricoes"))
+                if resumo != getattr(self, "_pronto_dito", None):
+                    self._pronto_dito = resumo
+                    self.log("voz do cão: reconhecedor pronto", r.get("idioma"), "jeito:", r.get("jeito"), "listas:", r.get("restricoes"))
             elif r.get("tipo") == "erro" and not r.get("id"):
                 self.pronto = False
                 self.erro = f"{r.get('etapa')}: {r.get('msg')}" + (f" (idiomas: {r.get('idiomas')})" if r.get("idiomas") else "")

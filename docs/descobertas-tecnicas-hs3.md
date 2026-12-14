@@ -788,3 +788,19 @@ Registro 0x43 (55 bytes), além do que já se lia:
   cada 10 s, memória de 2 min); no abate de um líder avisa e acompanha os seguidores por 6 h (espalhamento = distância
   mediana ao centro do grupo pela simulação, memoria.posicoes_reserva, a cada 5 min; novo líder quando eles voltam à
   tabela perto do jogador). censo._foto ganhou a idade média (índice 5) a partir de 13/12.
+
+## Conferência geral de 14/12 (jogo 5.7.4.0, app 0.1.451, autoteste 23 grupos ok)
+- O jogo fechou em 13/12 14:53 com "Engine exit requested (reason: ConsoleCtrl RequestExit)": alguém fechou a janela
+  preta do console. No PC do dono o UE4SS-settings.ini está com ConsoleEnabled = 1 (o kit vai com 0): fechar essa
+  janela fecha o jogo na hora (saída limpa, sem relatório de queda).
+- animais.json: logo depois de carregar a reserva o mod listou 5 bichos no ponto (0, 0, 0), sem sexo/peso/genética
+  (atores que o jogo ainda está criando; somem em ~1 min). O app agora descarta (extras.limpar_animais).
+- Com o jogo fechado, animais.json fica com a lista da sessão anterior: o app só usa a lista para alturas, ficha de
+  vida e líder quando o "ts" dela tem menos de 30 s. A procura da tabela do líder na memória saía com bichos de ontem,
+  não achava e só tentava de novo 10 min depois (agora 2 min nas 3 primeiras falhas).
+- hs3companion.log: 7 de cada 10 linhas eram "voz do cão: reconhecedor pronto" (a renovação a cada 20 s responde
+  "pronto"); agora só registra quando muda.
+- A busca manual "registros" da memória com ids pequenos (16xxx) bate o limite de cópias antes de chegar à tabela:
+  usar limite alto ou a procura do app (achar_tabela_local, sem limite).
+- Abrir o jogo de longe: a janela da Steam é do steamwebhelper.exe; em segundo plano dá para clicar em BIBLIOTECA,
+  no jogo e em JOGAR pelos elementos de acessibilidade. AppId 2482760.
