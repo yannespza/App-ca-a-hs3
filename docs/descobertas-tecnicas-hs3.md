@@ -893,3 +893,23 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   `IsValid()` antes; a DisabledImage da genética é vazia e voltou um objeto nulo. O exportar.lua não tem esse problema
   (confere `valid(o)`). Regra: depois de `LoadAsset_Blocking`, sempre `o ~= nil and o:IsValid()` antes de qualquer método.
   E rodar sonda só 90 s depois do "save carregado" do output.txt, não depois do clique em Continuar.
+
+## Conferência de 14/12 à tarde (jogo 5.7.4.0, app 0.1.461 → 0.1.463, autoteste 24 grupos ok)
+
+- **Viagem com altura conhecida parava dentro da água (corrigido na v0.1.463).** `ir_ate` recua 20 m "para o lado de
+  onde você vem"; na beira de lagoa esse recuo caiu dentro d'água (-454047, -196008, lago do Texas). O mod disse
+  "pousou (chão -10686)", 3,4 m abaixo da margem (-10344): **o pouso seguro mede o fundo do lago, não a água**. O jogo
+  então mandou o caçador para a cabana (5748, -195803), a 4,6 km. A checagem de água (`rotas.seco`) só valia para ponto
+  SEM altura; agora `viajar` passa todo ponto por `fora_da_agua` (ponto molhado vira o seco mais perto, até 400 m).
+  Provado no jogo às 18:36: o mesmo ponto virou (-456937, -195234) e o caçador ficou na margem.
+- **Escala do bicho não traz informação nova:** `escala = 0,90 + 0,25 × genética`, exato nos 39 pequenos lidos. A
+  "impressão digital" ficou espécie + sexo + genética (6 casas, `gen6` no `animais.json`) + idade que só sobe.
+- **Bicho pequeno quase nunca volta o mesmo.** Com a regra exata, 0 de 39 bichos da lagoa bateram com os 138 guardados
+  de sessões anteriores; e, indo 1 km e voltando na MESMA sessão (18:21–18:26), vieram 58 bichos novos, nenhum igual aos
+  39 de minutos antes (nem com folga de 0,0006 na genética). Os 4 pares do estudo das 13h foram andando a pé e voltando
+  logo. Ou seja: o jogo sorteia os pequenos de novo a cada vez que a zona é povoada; "já visto" só vale enquanto o
+  bicho continua carregado por perto. A tolerância antiga (genética ±0,002) juntava bichos diferentes.
+- **Zonas de caça pequena:** 2 das 1.658 vieram em (0, 0) (zona ainda sendo criada); o mod pula e o app limpa. Ler
+  todas (277 carregadas, 226 de caça pequena) custa 5 ms; `tocas.lua` com a gravação, 8 ms. ZoneId não se repete.
+- `cs.lend > 0` em `main.lua` quebraria se o valor não fosse número; agora confere o tipo antes.
+- Saída do jogo pelo menu, duas vezes: "LogExit: Exiting." e 38 pastas em `Crashes` (igual a antes).
