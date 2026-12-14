@@ -606,6 +606,8 @@ class TabelaLocal:
                 d = self.lt.ler(ini, n * REG_LOCAL)
                 regs = [_reg_local(d, k * REG_LOCAL) for k in range(n)] if d else []
                 if regs and all(regs):
+                    # 14/12 (caça pequena, item 5): a tabela inteira (id, x m, y m, grupo) para conferir até onde ela vai
+                    self.ultima_tabela = [[r[0], round(r[3], 1), round(r[4], 1), r[5]] for r in regs if r[0] > 0]
                     out = {r[0]: {"lider": r[2], "grupo": r[5]} for r in regs if r[0] > 0}
                     # confere com os bichos que o mod vê perto: se nenhum bate, a tabela mudou de lugar
                     if not posicoes or any(i in out for i in posicoes):

@@ -6733,8 +6733,10 @@ class Handler(BaseHTTPRequestHandler):
             import memoria
             vivos = (APP.cache.json(APP.caminho("animais.json"), None) or {}).get("animais") or []
             ids = [a.get("id") for a in vivos if isinstance(a, dict)]
-            return self.responder(200, {"estado": memoria.TABELA_LOCAL.estado,
-                                        "lideres": {str(i): APP.lider_do(i) for i in ids if i is not None}})
+            r = {"estado": memoria.TABELA_LOCAL.estado, "lideres": {str(i): APP.lider_do(i) for i in ids if i is not None}}
+            if "tudo=1" in self.path:              # 14/12: a tabela inteira (conferência do alcance, caça pequena)
+                r["tabela"] = getattr(memoria.TABELA_LOCAL, "ultima_tabela", None)
+            return self.responder(200, r)
         if caminho == "/api/manejo_cruzado":       # 13/12: Manejo › Abates × reserva (sem localização)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:
