@@ -134,11 +134,17 @@ function pqPelagens() {
   const com = esps.filter(e => e.pelagens.length), sem = esps.filter(e => !e.pelagens.length && e.pelagens_lidas);
   const naoLidas = esps.filter(e => !e.pelagens_lidas);
   const faixa = f => ({ jovem: "jovem", adulto: "adulto", maduro: "maduro" })[f] || f;
+  const quem = p => {
+    const todos = l => l.length >= 3;
+    if (todos(p.macho) && todos(p.femea)) return "machos e fêmeas de todas as idades";
+    const s = (l, n) => l.length ? (todos(l) ? `${n} de todas as idades` : `${n} (${l.map(faixa).join(", ")})`) : `sem ${n}`;
+    return `${s(p.macho, "machos")} · ${s(p.femea, "fêmeas")}`;
+  };
   return `<p class="item-sub">As pelagens raras que o próprio jogo tem para cada espécie pequena (lidas do jogo). Verde: você já abateu; amarelo: o app já viu uma.</p>
     <div class="pq-lista">${com.map(e => `<article class="pq-card">
       <div class="pq-cab">${pqEmblema(e.tag) || ""}<div><b>${esc(e.especie_nome || "")}</b><small>${esc(NOME_RESERVA(e.reserva))}</small></div></div>
       ${e.pelagens.map(p => `<div class="pq-lin"><span class="pq-pel ${p.abatida ? "abatida" : p.vista ? "vista" : ""}">${esc(p.nome)}</span>
-        <span>${p.macho.length ? `machos (${p.macho.map(faixa).join(", ")})` : "sem machos"} · ${p.femea.length ? `fêmeas (${p.femea.map(faixa).join(", ")})` : "sem fêmeas"}</span>
+        <span>${quem(p)}</span>
         <span>${p.abatida ? `${p.abatida} abatida${p.abatida > 1 ? "s" : ""}` : p.vista ? "já vista" : "ainda não vista"}</span></div>`).join("")}</article>`).join("")}</div>
     ${sem.length ? `<p class="item-sub">Sem pelagem rara no jogo: ${sem.map(e => esc(e.especie_nome || "")).join(", ")}.</p>` : ""}
     ${naoLidas.length ? `<p class="item-sub">Ainda não lidas do jogo: ${naoLidas.map(e => esc(e.especie_nome || "")).join(", ")}.</p>` : ""}`;

@@ -89,6 +89,8 @@ def anotar(reg, nivel, vivos, dia, agora):
             e["peso"] = round(d["peso"], 3)
         if e.get("esc") is None and d["esc"] is not None:
             e["esc"] = d["esc"]
+        if isinstance(a.get("lendario"), int) and a["lendario"] > 0:      # pelagem rara (aba Caça pequena › Pelagens)
+            e["lendario"] = a["lendario"]
     if len(lista) > MAX_POR_RESERVA:
         lista.sort(key=lambda e: e.get("ultimo") or 0)
         del lista[:len(lista) - MAX_POR_RESERVA]

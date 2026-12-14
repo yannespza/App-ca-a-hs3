@@ -864,6 +864,20 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   155 m, e nada perto das colônias 187 e 234 a 590 m na hora de comer (12h do jogo). Ou seja, não adianta procurar
   caça pequena pela memória antes dos ~300 m.
 
+### Pelagens raras de cada espécie (14/12 15h30–15h55, lidas pela memória)
+- O UE4SS devolve `nil` para `SpeciesDefinitionDataAsset.Male.AgeGroupData` (TMap com chave enum `EAgeGroupCoarse`):
+  não dá para ler pelo Lua (sondas pelagens1–2). `GetClassesToSpawnForDefinition` NÃO foi usado (pode carregar classe
+  por caminho, o que já fechou o jogo).
+- Lido DE FORA pelo app (memoria.pelagens_especie, pedido "pelagens"): Male em +0xC8 e Female em +0x180 da definição;
+  AgeGroupData em +0, elementos de 0x20 (faixa u8 em +0, ponteiro para os dados da faixa em +8); nos dados:
+  LegendaryBlueprints em +0x30 (elementos de 0x38, índice do nome da etiqueta em +0), MaxScale/MinScale em +0x80/+0x84.
+  Etiquetas (ConvertLegendaryTypeToGameplayTag): Animals.Legendary.Type.Albino / Melanistic / Piebald; Event = None.
+- Resultado (web/pelagens_jogo.json, 70 espécies): mamíferos grandes e coelho, lebre-de-cauda-preta e cão-da-pradaria
+  têm albino, melânico e malhado; aves (peru, faisão, codornas, patos, ganso, pomba, chukar, marreca) só albino e
+  melânico; várias espécies do Alasca e da Polônia não têm nenhuma. Igual para machos e fêmeas de todas as idades
+  (só o veado do clube, adulto macho, não tem malhado).
+- O mod passou a mandar `lendario` (LegendaryStatus) dos bichos perto no `animais.json`.
+
 ## Medalhas da tela de abate (14/12 13h54–14h03, sondas dev\sonda_medalhas1–3)
 
 - As medalhas ficam em `/Script/HS3AnimalsRuntime.Default__HS3AnimalScoreSettings` › `MedalRangeInfoList` (12 itens,
