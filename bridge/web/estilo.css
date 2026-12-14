@@ -1192,3 +1192,18 @@ body.apk .so-apk { display: inline-flex !important; }
 .ficha-cao-conq span.falta { opacity: .65; }
 /* 09/12 17h09: seletor Todas · Colorado · Texas (placar e recordes) */
 .sel-reserva { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+
+/* 14/12: ícones do próprio jogo (exportados pelo mod), pintados na cor do texto como as silhuetas */
+.ic-jogo { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -0.2em; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.img-jogo { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -0.3em; object-fit: contain; }
+.mk-poi img { width: 80%; height: 80%; object-fit: contain; }
+.mk-img { width: 30px; height: 30px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+.mk-barraca .img-jogo { width: 70%; height: 70%; vertical-align: middle; }
+.mk-cao .img-jogo { width: 18px; height: 18px; }
+.mk-trofeu b .img-jogo { width: 15px; height: 15px; }
+.ic-jogo-g { width: 60px; height: 60px; max-width: 70%; max-height: 70%; opacity: .8; }
+.fa-org-ic { width: 1.25em; height: 1.25em; margin-right: 4px; }
+.fa-moeda { width: 1.4em; height: 1.4em; margin-right: 4px; }
+.col-med .img-jogo, .conq-ic .img-jogo { width: 22px; height: 22px; }
+.mk-missao .mk-img { width: 26px; height: 26px; }

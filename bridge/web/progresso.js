@@ -185,7 +185,7 @@ async function renderDesafios() {
         <small>lançado por ${esc(d.criador_apelido || "?")}</small>
         ${d.meu && d.aberto ? `<button class="btn-papel" onclick="desafioApagar('${esc(d.id)}')">Cancelar</button>` : ""}</div>
       <small class="item-sub">Vale ${esc(d.metrica_nome || rg.metrica)}${rg.sexo ? `, só ${esc(rg.sexo)}` : ""}${rg.reserva_nome ? `, só no ${esc(rg.reserva_nome)}` : ""}; abate depois do início, com licença, calibre indicado pelo jogo e sem multa do fiscal.</small>
-      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + (PROG_MED[e.detalhe.medalha] || "") : ""} <small>${(e.detalhe || {}).raiz ? "🌲 modo raiz" : "com as ajudas do app"}</small></li>`).join("")}</ol>`
+      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + imgMedalha(e.detalhe.medalha, PROG_MED[e.detalhe.medalha] || "") : ""} <small>${(e.detalhe || {}).raiz ? "🌲 modo raiz" : "com as ajudas do app"}</small></li>`).join("")}</ol>`
         : `<p class="item-sub">Ninguém marcou ainda.</p>`}
       ${d.minha ? `<small>A sua melhor marca: ${progNum(d.minha.valor)}${unidade(rg.metrica)} (${quando(d.minha.ts)}${d.minha.raiz ? ", modo raiz" : ""}).</small>` : ""}</div>`;
   }).join("") : `<p class="vazio">Nenhum desafio aberto. Lance o primeiro aqui embaixo.</p>`);

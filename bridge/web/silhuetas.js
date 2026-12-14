@@ -25,9 +25,64 @@ function silArquivo(especie) {
   const k = Object.keys(SIL_ESP).filter(t => especie.startsWith(t + ".") || t.startsWith(especie + ".")).sort((a, b) => a.length - b.length)[0];
   return k ? SIL_ESP[k] : null;
 }
-function silhueta(grupo, especie) {
+// 14/12 (usuário: "toda imagem do app que remeta ao jogo deve usar os ícones, emblemas e silhuetas do próprio jogo"):
+// o mod exporta os ícones do jogo (jogo_dados.json: icones_tag, mapicons, medalhas; /api/icones). A silhueta do bicho
+// sai do ícone de espécie do jogo (o escudo sem a borda: /api/sil/...). Sem os ícones (mod antigo), fica a de antes.
+let ICONES_JOGO = { tags: {}, mapa: {}, medalhas: {} };
+const SIL_GRUPO_TAG = { cervo: "Animals.Types.Deer.WhiteTail.Colorado", alce: "Animals.Types.Elk", antilocapra: "Animals.Types.Pronghorn.American",
+  carneiro: "Animals.Types.Sheep.Bighorn.Colorado", bisao: "Animals.Types.Bison.American.Plains", porco: "Animals.Types.Pig.Feral",
+  pato: "Animals.Types.Bird.Duck.Black", ganso: "Animals.Types.Bird.Goose.Canada", peru: "Animals.Types.Bird.Turkey.RioGrande",
+  faisao: "Animals.Types.Bird.Pheasant", codorna: "Animals.Types.Bird.Quail", pomba: "Animals.Types.Bird.Dove.Mourning",
+  coiote: "Animals.Types.Canine.Coyote.Plains", lobo: "Animals.Types.Wolf.Gray", raposa: "Animals.Types.Fox.Red", puma: "Animals.Types.Feline.Cougar",
+  felino: "Animals.Types.Feline.Bobcat.Texas", urso: "Animals.Types.Bear.Black", coelho: "Animals.Types.Rabbit.CottonTail.Colorado",
+  antilope: "Animals.Types.Antelope.Nilgai", roedor: "Animals.Types.PrairieDog.BlackTail" };
+// arquivo do ícone do jogo para a etiqueta: a exata, senão a mais próxima acima (…Deer.Red.Poland → …Deer.Red) ou abaixo
+function iconeTagJogo(tag) {
+  const t = ICONES_JOGO.tags;
+  if (!tag) return null;
+  if (t[tag]) return t[tag];
+  let p = tag;
+  while (p.lastIndexOf(".") > 14) { p = p.slice(0, p.lastIndexOf(".")); if (t[p]) return t[p]; }
+  const k = Object.keys(t).filter(x => x.startsWith(tag + ".")).sort((a, b) => a.length - b.length)[0];
+  return k ? t[k] : null;
+}
+const imgJogo = arq => arq ? `/api/img/${arq}` : null;
+const iconeMapaJogo = id => imgJogo(ICONES_JOGO.mapa[id]);
+// ícone do jogo pintado na cor do texto (máscara): os ícones do mapa e das etiquetas são brancos com sombra
+const icJogo = (url, cls = "") => url ? `<i class="ic-jogo ${cls}" style="--ic:url('${url}')" aria-hidden="true"></i>` : "";
+function silUrl(grupo, especie) {
+  const j = (especie && especie.startsWith("Animals.Types.") && iconeTagJogo(especie)) || iconeTagJogo(SIL_GRUPO_TAG[grupo]);
+  if (j) return `/api/sil/${j}`;
   const arq = silArquivo(especie) || SIL_GRUPO_IMG[grupo];
-  if (arq) return `<i class="sil-img" style="--sil:url('/img/sil/${arq}')"></i>`;
+  return arq ? `/img/sil/${arq}` : null;
+}
+// ícone do mapa do jogo (branco com sombra) como <img>; sem ele, o texto/emoji de antes
+// cls com "ic-jogo": o ícone vira máscara pintada na cor do texto (serve em fundo claro e escuro, em qualquer visual);
+// sem: a imagem como o jogo desenha (branca, para os marcadores escuros do mapa, ou colorida, como medalhas e moedas)
+const _icOuImg = (u, cls) => cls.includes("ic-jogo") ? `<i class="${cls}" style="--ic:url('${u}')" aria-hidden="true"></i>` : `<img class="${cls}" src="${u}" alt="">`;
+const imgMapa = (id, alt = "", cls = "ic-jogo") => { const u = iconeMapaJogo(id); return u ? _icOuImg(u, cls) : alt; };
+const imgTag = (tag, alt = "", cls = "ic-jogo") => { const a = iconeTagJogo(tag); return a ? _icOuImg(`/api/img/${a}`, cls) : alt; };
+// órgão atingido -> etiqueta do ícone de órgão do jogo (Animals.Organs.Heart...)
+const orgaoTag = t => !t ? "" : t.startsWith("Animals.Organs.") ? t : "Animals.Organs." + t.split(".").pop();
+// medalha do jogo pela cor do app (bronze/prata/ouro/platina); tipo: Animal (troféu) ou Hunt (pontos da caçada)
+const MED_TIER = { bronze: "Bronze", prata: "Silver", ouro: "Gold", platina: "Platinum", diamante: "Platinum" };
+const imgMedalha = (cor, alt = "", tipo = "Animal", cls = "img-jogo") => {
+  const a = ICONES_JOGO.medalhas[`${tipo}.${MED_TIER[cor] || cor}`];
+  return a ? `<img class="${cls}" src="/api/img/${a}?p=1" alt="${cor || ""}">` : alt;
+};
+async function carregarIconesJogo() {
+  try {
+    const r = await (await fetch("/api/icones")).json();
+    if (!r || !r.tags) return;
+    const novo = JSON.stringify(r) !== JSON.stringify(ICONES_JOGO);
+    ICONES_JOGO = r;
+    if (novo) document.dispatchEvent(new Event("icones-jogo"));
+  } catch { /* app antigo ou sem resposta: fica com os desenhos do app */ }
+}
+carregarIconesJogo();
+function silhueta(grupo, especie) {
+  const url = silUrl(grupo, especie);
+  if (url) return `<i class="sil-img" style="--sil:url('${url}')"></i>`;
   const d = SILHUETAS[SIL_GRUPO[grupo] || grupo] || SILHUETAS.outro;
   return `<svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 }

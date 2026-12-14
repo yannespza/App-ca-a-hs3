@@ -710,6 +710,9 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
+DADOS_JOGO_VERSAO = 5   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
+
+
 class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
@@ -2759,8 +2762,18 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     and not compat.autoteste_pendente(c) and "imagens" not in compat.ruins(c)):
                 if self.enviar_comando(["exportar_dados"]):
                     c["releitura_pedida"] = imp
+                    self._dados_versao_pedida = True      # essa leitura já traz a versão nova
                     self.salvar_pendente = True
                     print("dados do jogo: leitura de novo pedida (jogo atualizado)")
+            # 14/12: o mod passou a exportar mais coisas do jogo (medalhas, ícones do mapa e por etiqueta). Quem tem
+            # jogo_dados.json de versão antiga lê de novo, uma vez por sessão, 3 min depois de entrar numa reserva
+            if (self.em_reserva() and not getattr(self, "_dados_versao_pedida", False)
+                    and agora - (getattr(self, "_reler_desde", None) or agora) > 180
+                    and (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("versao", 0) < DADOS_JOGO_VERSAO
+                    and not compat.autoteste_pendente(c) and "imagens" not in compat.ruins(c)):
+                if self.enviar_comando(["exportar_dados"]):
+                    self._dados_versao_pedida = True
+                    print(f"dados do jogo: leitura de novo pedida (versão {DADOS_JOGO_VERSAO} dos dados)")
             imp = c.get("impressao")
             if imp and self.em_reserva() and c.get("autoteste_impressao") != imp and agora - getattr(self, "_at_pedido", 0) > 120:
                 if self.enviar_comando(["autoteste"]):
@@ -3049,6 +3062,55 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         maior = populacao._maiores(pop).get(esp) if pop else None
         return populacao.classe(a.get("idade_dias"), esp, maior, a.get("faixa_idade"))
 
+    def silhueta_jogo_arquivo(self, grupo, especie):
+        """14/12: arquivo da silhueta tirada do ícone de espécie do jogo (mesmo critério do silhuetas.js), ou None."""
+        tags = self.icones_jogo()["tags"]
+        if not tags:
+            return None
+        if not hasattr(self, "_sil_grupo_tag"):
+            try:
+                js = open(os.path.join(WEB_DIR, "silhuetas.js"), encoding="utf-8").read()
+                m = re.search(r"SIL_GRUPO_TAG\s*=\s*\{(.*?)\};", js, re.S)
+                self._sil_grupo_tag = dict(re.findall(r'(\w+):\s*"([\w.]+)"', m.group(1))) if m else {}
+            except OSError:
+                self._sil_grupo_tag = {}
+
+        def achar(tag):
+            if not tag:
+                return None
+            if tag in tags:
+                return tags[tag]
+            p = tag
+            while p.rfind(".") > 14:
+                p = p[:p.rfind(".")]
+                if p in tags:
+                    return tags[p]
+            filhos = sorted((t for t in tags if t.startswith(tag + ".")), key=len)
+            return tags[filhos[0]] if filhos else None
+        arq = (achar(especie) if (especie or "").startswith("Animals.Types.") else None) or achar(self._sil_grupo_tag.get(grupo or ""))
+        if not arq:
+            return None
+        origem = self.caminho(os.path.join("img", arq))
+        return imagens.silhueta_jogo(origem, os.path.join(BASE_DIR, "cache", "img")) if os.path.isfile(origem) else None
+
+    def icones_jogo(self):
+        """14/12: ícones que o mod exportou do jogo: {"tags": {etiqueta: arquivo}, "mapa": {DA_...: arquivo}}."""
+        jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        pasta = self.caminho("img")
+        try:                                   # só o que existe na pasta (sem imagem quebrada no app)
+            marca = os.path.getmtime(pasta), id(jd)
+        except OSError:
+            return {"tags": {}, "mapa": {}, "medalhas": {}}
+        if getattr(self, "_icones_marca", None) == marca:
+            return self._icones
+        tem = set(os.listdir(pasta))
+        tags = {e["tag"]: e["imagem"] for e in jd.get("icones_tag") or [] if e.get("tag") and e.get("imagem") in tem}
+        mapa = {e["id"]: e["imagem"] for e in jd.get("mapicons") or [] if e.get("id") and e.get("imagem") in tem}
+        med = {f'{(e.get("tag") or "").split(".")[-1]}.{(e.get("tier") or "").split(".")[-1]}': e["imagem"]
+               for e in jd.get("medalhas") or [] if e.get("imagem") in tem}
+        self._icones_marca, self._icones = marca, {"tags": tags, "mapa": mapa, "medalhas": med}
+        return self._icones
+
     def abates_detalhados(self):
         """Todos os abates (mais novo primeiro) com nome de arma, munição e calibre legíveis, para o Histórico."""
         jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
@@ -3093,11 +3155,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             t["calibre_nome"] = extras.nome_calibre(self.calibre_da_municao(t.get("municao"))) if t.get("municao") else None
             org = sorted(t.get("orgaos") or [], key=lambda o: -o[1])
             t["orgaos_nome"] = list(dict.fromkeys(missoes.nome_orgao(o[0]) for o in org))
-            dano = {}                                  # 14/12: dano em cada órgão (o lado esquerdo e o direito somam)
+            dano, etiqueta = {}, {}                    # 14/12: dano em cada órgão (o lado esquerdo e o direito somam)
             for o in org:
                 n = missoes.nome_orgao(o[0])
                 dano[n] = dano.get(n, 0) + (o[1] or 0)
-            t["orgaos_dano"] = sorted(([n, round(v)] for n, v in dano.items() if v), key=lambda x: -x[1])
+                etiqueta.setdefault(n, o[0])
+            # [nome, dano, etiqueta do jogo]: a etiqueta acha o ícone do órgão que o próprio jogo usa
+            t["orgaos_dano"] = sorted(([n, round(v), etiqueta.get(n)] for n, v in dano.items() if v), key=lambda x: -x[1])
             t["n"] = i + 1
             tiros.append(t)
         out = {"tiros_save": tiros}
@@ -6678,6 +6742,22 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/trofeus":
             with APP.lock:
                 return self.responder(200, list(reversed(APP.dados.get("trofeus") or []))[:60])
+        if caminho == "/api/icones":                # 14/12: o que o mod exportou do jogo (ícones do mapa e por etiqueta)
+            return self.responder(200, APP.icones_jogo())
+        if caminho.startswith("/api/sil/"):          # 14/12: silhueta tirada do ícone de espécie do jogo (máscara branca)
+            nome = caminho.rsplit("/", 1)[1]
+            path = APP.caminho(os.path.join("img", nome))
+            if not re.fullmatch(r"tagicon_[\w\-]+\.png", nome) or not os.path.isfile(path):
+                return self.responder(404, {"erro": "sem imagem"})
+            try:
+                path = imagens.silhueta_jogo(path, os.path.join(BASE_DIR, "cache", "img"))
+            except Exception as e:
+                print("silhueta do jogo falhou:", nome, repr(e))
+                path = None
+            if not path:
+                return self.responder(404, {"erro": "sem imagem"})
+            with open(path, "rb") as f:
+                return self.responder(200, f.read(), "image/png", cache=True)
         if caminho.startswith("/api/img/"):
             nome = caminho.rsplit("/", 1)[1]
             path = APP.caminho(os.path.join("img", nome))
@@ -6942,6 +7022,7 @@ def main():
             aviso_porta_ocupada(cfg["porta"])
         return
     APP = Companion()
+    imagens.SIL_JOGO = APP.silhueta_jogo_arquivo      # 14/12: cards dentro do jogo com a silhueta do próprio jogo
     # 08/12: o card do troféu saiu do app (usuário: "não compensa"); apaga o recorte automático que ficou baixado
     sobra = os.path.join(BASE_DIR, "recorte")
     if os.path.isdir(sobra):

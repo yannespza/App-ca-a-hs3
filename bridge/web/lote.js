@@ -137,7 +137,7 @@ function colecaoHtml(d) {
       <div class="col-txt"><b>${esc(e.nome)}</b><small>${esc(e.reservas.join(", "))}</small>
         <span class="col-estado">${estado[e.estado]}</span>
         ${e.abates ? `<small>${e.abates} abate${e.abates === 1 ? "" : "s"}${e.melhor_pts != null ? ` · melhor ${num1(e.melhor_pts)} pts` : ""}</small>` : ""}
-        ${e.medalhas.length ? `<span class="col-med">${e.medalhas.map(m => `<span title="${m}">${MED[m] || m}</span>`).join("")}</span>` : ""}</div></div>`).join("")}</div>`;
+        ${e.medalhas.length ? `<span class="col-med">${e.medalhas.map(m => `<span title="${m}">${imgMedalha(m, MED[m] || m)}</span>`).join("")}</span>` : ""}</div></div>`).join("")}</div>`;
 }
 function lucroHtml(d) {
   const din = v => (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v || 0)));
@@ -542,7 +542,7 @@ function cartaoEmboscada(p, tag) {
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
     <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">${p.espreita ? "Tirar espreita" : "Tirar espreita"}</button>` : ""}</div>
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>${espreitaPlanoHtml(p.espreita)}
-    ${p.indo ? `<p class="toc-indo">🐾 ${esc(p.indo.texto)}</p>` : ""}
+    ${p.indo ? `<p class="toc-indo">${imgTag("Animals.Clues.Type.Footprints", "🐾")} ${esc(p.indo.texto)}</p>` : ""}
     ${horariosTocaiaHtml(p.horarios, p.espreita)}
     ${p.cruza ? `<p class="toc-cruza">⚠ A rota passa a ${p.cruza_caminho_m} m do caminho do bando até a zona: pode espantar.</p>` : ""}
     ${p.medindo ? `<p class="toc-medindo">Medindo no jogo o relevo e a visão do ponto… o plano se ajusta sozinho em alguns segundos.</p>` : ""}
@@ -627,7 +627,7 @@ function desenharEmboscada(e) {
     emboscadaLinha = L.polyline(rota.map(toLL), { color: "#e0b440", weight: 4, dashArray: "8 8", opacity: 0.95, interactive: false }).addTo(grupoEmboscada);
     L.circleMarker(toLL(e.zona), { radius: 14, color: "#7fb24a", weight: 3, fillOpacity: 0.25 }).bindTooltip(e.zona.vivo ? "Onde o bando está agora (o círculo segue ele)" : `Zona de ${esc(e.zona.tipo_nome || "")}`).addTo(grupoEmboscada);
     // (02/12: a trajetória do bando não aparece no mapa: o caçador não vê; o app só usa para planejar a rota)
-    emboscadaAlvo = L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">🎯</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
+    emboscadaAlvo = L.marker(toLL(e.espera), { icon: L.divIcon({ className: "mov", html: `<div class="emb-mk">${imgMapa("DA_ArcheryRange_MapIconData", "🎯", "img-jogo mk-img")}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) })
       .bindTooltip("").addTo(grupoEmboscada);
     if (e.previa) mapa.fitBounds(L.latLngBounds(e.rota.map(toLL).concat([toLL(e.zona)])).pad(0.3));
   } else if (emboscadaLinha) {

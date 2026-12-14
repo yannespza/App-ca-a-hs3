@@ -190,6 +190,17 @@ function mlSprite(icon) {
       fecharGrupo();
       return;
     }
+    if (el.tagName.toLowerCase() === "img") {   // 14/12: ícone do próprio jogo (imagem pronta, no tamanho da caixa)
+      const src = el.currentSrc || el.src;
+      passos.push({ img: mlImagem(src), fn: im => {
+        if (!im || !w || !h) return;
+        const k = Math.min(w / im.width, h / im.height);
+        const c = C(); c.save(); c.globalAlpha = aProprio;
+        c.drawImage(im, x + (w - im.width * k) / 2, y + (h - im.height * k) / 2, im.width * k, im.height * k); c.restore();
+      } });
+      fecharGrupo();
+      return;
+    }
     const mascara = cs.webkitMaskImage || cs.maskImage || "";
     const urlM = (mascara.match(/url\(["']?([^"')]+)["']?\)/) || [])[1];
     if (urlM) {   // silhueta (.sil-img): a imagem recorta a cor do texto

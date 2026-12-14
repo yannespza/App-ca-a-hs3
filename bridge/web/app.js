@@ -264,7 +264,7 @@ function popupZona(z, nome) {
   const bando = (z.bando_tipos || []).map(t => NOME_TIPO[t] || t);
   return `<div class="pop-zona">
     <div class="pz-cab"><span class="mk-zona ${(TIPO_ZONA[z.tipo] || [])[1] || "comer"}">${silhueta(z.grupo || "outro", z.especie)}</span>
-      <div><b>${esc(z.especie_nome || "")}</b><small>Zona de ${esc(nome.toLowerCase())}${z.raio ? ` · raio ~${Math.round(z.raio / 100)} m` : ""}</small></div></div>
+      <div><b>${esc(z.especie_nome || "")}</b><small>${imgTag("Animals.Zone.Type." + z.tipo, "", "img-jogo")} Zona de ${esc(nome.toLowerCase())}${z.raio ? ` · raio ~${Math.round(z.raio / 100)} m` : ""}</small></div></div>
     <div class="ficha-lin"><span>Bando nº</span><b>${z.bando ?? "–"}</b></div>
     <div class="ficha-lin"><span>Zonas do bando que você achou</span><b>${bando.length ? esc(bando.join(", ")) : "–"}</b></div>
     <div class="ficha-lin"><span>Animais vistos aqui</span><b>${z.vistos || 0}${z.vistos ? ` (${z.machos || 0} ♂ · ${z.femeas || 0} ♀)` : ""}</b></div>
@@ -318,11 +318,17 @@ function chaveIcone(p) {
 function iconePoi(p) {
   const k = chaveIcone(p), peq = p.categoria === "estrutura" || !p.descoberto;
   const lado = peq ? 18 : 22;
+  const jogo = p.descoberto && iconeMapaJogo(p.tipo);     // 14/12: o ícone que o próprio jogo usa no mapa
   return L.divIcon({ className: "", html: `<div class="mk-poi ${p.descoberto ? p.categoria : "oculto"} ic-${k}" style="width:${lado}px;height:${lado}px">
-      <svg viewBox="0 0 24 24">${SVG_POI[k]}</svg></div>`, iconSize: [lado, lado], iconAnchor: [lado / 2, lado / 2] });
+      ${jogo ? `<img src="${jogo}" alt="">` : `<svg viewBox="0 0 24 24">${SVG_POI[k]}</svg>`}</div>`, iconSize: [lado, lado], iconAnchor: [lado / 2, lado / 2] });
 }
 
 let poisTexto = "";
+// 14/12: quando chegam os ícones do jogo (ou mudam), redesenha o que usa eles
+document.addEventListener("icones-jogo", () => {
+  poisTexto = ""; zonasTexto = ""; barracasTexto = "";
+  try { carregarPois(); } catch { /* o ciclo normal redesenha */ }
+});
 async function carregarPois() {
   let lista = [];
   let texto = "";
@@ -666,7 +672,7 @@ function desenharBarracas(d) {
   barracasTexto = t;
   grupoBarracas.clearLayers();
   for (const b of d.barracas || []) {
-    L.marker(toLL(b), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca ${b.pendente ? "pendente" : ""}">⛺</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 })
+    L.marker(toLL(b), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca ${b.pendente ? "pendente" : ""}">${imgMapa("DA_Campsite_MapIconData", "⛺", "img-jogo")}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 })
       .bindTooltip(esc(b.nome) + (b.pendente ? " (pagando…)" : ""))
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(b.nome)}</b><br>
         <button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="barraca('ir','${esc(b.id)}')">🚶 Ir até a barraca</button><br>
@@ -796,7 +802,7 @@ function atualizarMarcadores(d) {
   desenharClima(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
-    if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: '<div class="mk-pino">📍</div>', iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
+    if (!marcPino) marcPino = L.marker(toLL(pino), { icon: L.divIcon({ className: "", html: `<div class="mk-pino">${imgMapa("DA_QuickWaypoint_MapIconData", "📍", "img-jogo mk-img")}</div>`, iconSize: [30, 30], iconAnchor: [15, 30] }), zIndexOffset: 900 }).addTo(mapa);
     marcPino.setLatLng(toLL(pino)).bindTooltip(`${esc(rot)} · ${metros(distancia(st.pos, pino))}` + (tempoRotaTxt(d) ? `<br>${tempoRotaTxt(d)}` : ""));
   } else if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
   // 04/12: andando sozinho o GPS mostra a rota que ele está fazendo
@@ -818,7 +824,7 @@ function atualizarMarcadores(d) {
       .bindTooltip(`<b>${esc(m.titulo)}</b><br>${esc(m.local.nome)}`).addTo(grupoMissoes);
   }
   for (const m of d.ativas) if (m.local) {
-    L.marker(toLL(m.local), { icon: L.divIcon({ className: "", html: '<div class="mk-missao">🚩</div>', iconSize: [24, 24], iconAnchor: [4, 24] }) })
+    L.marker(toLL(m.local), { icon: L.divIcon({ className: "", html: `<div class="mk-missao">${imgMapa("DA_ContractZone_NavigationData", "🚩", "img-jogo mk-img")}</div>`, iconSize: [24, 24], iconAnchor: [4, 24] }) })
       .bindTooltip(`<b>${esc(m.titulo)}</b><br>${esc(m.local.nome)}`).addTo(grupoMissoes);
   }
   atualizarAnimais(d.rastreados || []);
@@ -846,7 +852,7 @@ function alvoTocaia(m) {
   if (!a) return "";
   const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "pelagem rara" : ""].filter(Boolean);
   const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
-  return urg + `<div class="of-meta toc-alvo">🎯 Alvo: ${esc(partes.join(" · "))} · o ponto da espreita é sugestão: atire de onde for melhor</div>`;
+  return urg + `<div class="of-meta toc-alvo">${imgMapa("DA_ArcheryRange_MapIconData", "🎯")} Alvo: ${esc(partes.join(" · "))} · o ponto da espreita é sugestão: atire de onde for melhor</div>`;
 }
 // 03/12: a oferta de tocaia acompanha o bicho (o app confere a cada 15 s): distância e tempos de agora
 function indoTocaia(m) {
@@ -857,7 +863,7 @@ function indoTocaia(m) {
     const folga = m.indo.chega_min && m.indo.voce_min != null ? m.indo.chega_min - m.indo.voce_min : null;
     const quando = m.indo.ts ? Math.max(0, Math.round(Date.now() / 1000 - m.indo.ts)) : null;
     const nota = folga == null ? "" : folga >= 5 ? "dá tempo com folga" : folga >= 2 ? "dá tempo, mas vá já" : "não dá mais tempo";
-    h += `<div class="of-meta toc-indo">🐾 a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela agora${t}${nota ? ` · <b class="toc-folga${folga < 2 ? " ruim" : folga < 5 ? " justa" : ""}">${nota}</b>` : ""}${quando != null ? ` <small>(lido há ${quando < 60 ? quando + " s" : Math.round(quando / 60) + " min"})</small>` : ""}</div>`;
+    h += `<div class="of-meta toc-indo">${imgTag("Animals.Clues.Type.Footprints", "🐾")} a ${m.indo.dist} m da zona de ${esc(m.indo.zona)} e indo para ela agora${t}${nota ? ` · <b class="toc-folga${folga < 2 ? " ruim" : folga < 5 ? " justa" : ""}">${nota}</b>` : ""}${quando != null ? ` <small>(lido há ${quando < 60 ? quando + " s" : Math.round(quando / 60) + " min"})</small>` : ""}</div>`;
   }
   if (m.prazo_min) {
     if (m.status === "ativa" && m.aceita_em) {
@@ -872,7 +878,7 @@ function renderOfertas(d) {
   let html = of.map(m => `<div class="oferta">
       <div class="of-titulo">${esc(m.titulo)} ${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
       <div class="of-fala">“${esc(m.fala)}”</div>
-      <div class="of-meta">${esc(m.descricao)}${m.local ? ` · 🚩 ${esc(m.local.nome)}` : ""}</div>
+      <div class="of-meta">${esc(m.descricao)}${m.local ? ` · ${imgMapa("DA_ContractZone_NavigationData", "🚩")} ${esc(m.local.nome)}` : ""}</div>
       ${seloContrato(m)}
       ${alvoTocaia(m)}
       ${indoTocaia(m)}
@@ -902,7 +908,7 @@ function renderAtivas(d) {
       ${alvoTocaia(m)}${indoTocaia(m)}
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
-        ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">📍 Pino</button>` : ""}
+        ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">${imgMapa("DA_QuickWaypoint_MapIconData", "📍")} Pino</button>` : ""}
         ${m.tocaia ? `<button class="btn-papel" onclick="montarMochilaMissao('${esc(m.tocaia.especie)}','${esc((m.alvo && m.alvo.especie_nome) || "o alvo").replace(/'/g, "")}','${m.id}')">🎒 Mochila</button>
           <button class="btn-papel verde" onclick="teleporteTocaia('${m.id}')">Teleportar</button>` : ""}
         <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da espreita não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
@@ -952,10 +958,10 @@ function tocaiaAceita(t) {
   tocaiaAberta = t;
   const a = t.alvo || {};
   const quem = [t.especie_nome, a.sexo, a.idade, a.potencial != null ? `potencial ${a.potencial}%` : ""].filter(Boolean).join(" · ");
-  const ind = t.indo && t.indo.chega_min ? `<p class="of-meta toc-indo">🐾 Ele está indo para a zona de ${esc(t.indo.zona || "")} e chega em ~${t.indo.chega_min} min.</p>` : "";
+  const ind = t.indo && t.indo.chega_min ? `<p class="of-meta toc-indo">${imgTag("Animals.Clues.Type.Footprints", "🐾")} Ele está indo para a zona de ${esc(t.indo.zona || "")} e chega em ~${t.indo.chega_min} min.</p>` : "";
   moModal(`<header class="mo-jan-topo"><div><h3>Espreita aceita</h3><small>${esc(t.titulo || "")}${t.creditos ? ` · paga $${fmt(t.creditos)}` : ""}</small></div>
       <button class="mo-x" onclick="moFecharModal()">✕</button></header>
-    <div class="mo-jan-corpo"><p class="of-meta toc-alvo">🎯 Alvo: ${esc(quem)}</p>${ind}
+    <div class="mo-jan-corpo"><p class="of-meta toc-alvo">${imgMapa("DA_ArcheryRange_MapIconData", "🎯")} Alvo: ${esc(quem)}</p>${ind}
       <p class="mo-dica">O teleporte deixa você no ponto da espreita, do lado em que o vento não leva o seu cheiro até a zona.</p>
       <div id="toc-aceita-res"></div></div>
     <footer class="mo-jan-rodape"><button class="sec" onclick="moFecharModal()">Fechar</button>
@@ -2161,7 +2167,10 @@ const quando = (ts) => ts ? new Date(ts * 1000).toLocaleDateString("pt-BR") : ""
 
 function semFoto(i, cat, grande) {
   if (cat === "animais") return silhueta(i.grupo || "outro", i.tag);
-  const ic = { armas: "🎯", municao: "•", roupas: "🧥", itens: "🎒", caes: "🐕", guia: "📖" }[cat] || "?";
+  // 14/12: o ícone do próprio jogo para cada categoria; sem ele, o símbolo de antes
+  const jogo = { armas: imgTag("Inventory.Weapon.Type.Rifle.Bolt", "", "ic-jogo ic-jogo-g"), municao: imgTag("Inventory.Ammo.Bullet.308.Win", "", "ic-jogo ic-jogo-g"), roupas: imgMapa("DA_Wardrobe_MapIconData", "", "ic-jogo ic-jogo-g"),
+    itens: imgTag("Inventory.Objects.Misc", "", "ic-jogo ic-jogo-g"), caes: imgMapa("DA_Kennel_MapIconData", "", "ic-jogo ic-jogo-g") }[cat];
+  const ic = jogo || { armas: "🎯", municao: "•", roupas: "🧥", itens: "🎒", caes: "🐕", guia: "📖" }[cat] || "?";
   return `<span class="ic-vazio${grande ? " g" : ""}">${ic}</span>`;
 }
 function fotoDiario(i, cat, grande) {
@@ -2660,12 +2669,12 @@ function desenharCao(d) {
     const txt = `<b>${esc(nomeDoCao(c))}</b><br>${esc(ESTADO_CAO[c.estado] || (c.estado != null ? `estado ${c.estado}` : "em campo"))}${c.energia != null ? ` · energia ${Math.round(c.energia * 100)}%` : ""}${dist != null ? ` · ${metros(dist)}` : ""}${CAO_FERIDO[c.ferido] ? `<br>${CAO_FERIDO[c.ferido]}` : ""}`;
     let m = marcCaes.get(id);
     if (!m) {
-      m = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">🐕</div>`, iconSize: [26, 26], iconAnchor: ancora }), zIndexOffset: 1100 }).addTo(mapa);
+      m = L.marker(toLL(c), { icon: L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">${imgMapa("DA_Companion_MapIconData", "🐕", "img-jogo")}</div>`, iconSize: [26, 26], iconAnchor: ancora }), zIndexOffset: 1100 }).addTo(mapa);
       m.bindPopup(popupCao, { minWidth: 230 });
       m._chave = chave;
       marcCaes.set(id, m);
     } else if (m._chave !== chave) {
-      m.setIcon(L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">🐕</div>`, iconSize: [26, 26], iconAnchor: ancora }));
+      m.setIcon(L.divIcon({ className: "", html: `<div class="mk-cao" style="background:${cor};border-color:#1b140c">${imgMapa("DA_Companion_MapIconData", "🐕", "img-jogo")}</div>`, iconSize: [26, 26], iconAnchor: ancora }));
       m._chave = chave;
     }
     m._cao = Object.assign({}, c, { dist });
@@ -3092,7 +3101,7 @@ function renderCacExtra() {
   if (cq && d.conquistas) {
     const feitas = d.conquistas.filter(c => c.feita).length;
     cq.innerHTML = `<p class="item-sub">${feitas} de ${d.conquistas.length} conquistas.</p><div class="conq-grade">${d.conquistas.map(c => `<div class="conq ${c.feita ? "feita" : ""}">
-      <span class="conq-ic">${c.feita ? "🏅" : "○"}</span><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}</small>
+      <span class="conq-ic">${c.feita ? imgMedalha("ouro", "🏅", "Hunt") : "○"}</span><div><b>${esc(c.nome)}</b><small>${esc(c.desc)}</small>
       ${c.meta > 1 ? `<div class="conq-barra"><i style="width:${Math.round(100 * c.atual / c.meta)}%"></i></div><small>${c.atual} de ${c.meta}</small>` : ""}</div></div>`).join("")}</div>`;
   }
   if (cacAbaAtual === "dinheiro") {
@@ -3186,7 +3195,7 @@ function faTiroHtml(t, a, total) {
     </div>
     ${cond ? `<div class="fa-cond">${cond}</div>` : ""}
     ${(t.orgaos_dano || []).length ? `<div class="fa-orgaos"><div class="fa-sub">Dano em cada órgão</div>
-      ${t.orgaos_dano.map(o => `<span>${esc(o[0])}</span><div class="fa-barra"><i style="width:${Math.max(3, Math.round(100 * o[1] / maxDano))}%"></i></div><b>${fmt(o[1])}</b>`).join("")}</div>`
+      ${t.orgaos_dano.map(o => `<span>${imgTag(orgaoTag(o[2]), "", "ic-jogo fa-org-ic")}${esc(o[0])}</span><div class="fa-barra"><i style="width:${Math.max(3, Math.round(100 * o[1] / maxDano))}%"></i></div><b>${fmt(o[1])}</b>`).join("")}</div>`
       : (t.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(t.orgaos_nome.join(", "))}</b></div></div>` : ""}
   </div>`;
 }
@@ -3239,8 +3248,8 @@ function fichaAbateHtml(a) {
         ${faSelo(f.med_caca, Math.round(100 * p.total / (p.max || 1)) + "%")}
         <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${f.med_caca_nome ? esc(f.med_caca_nome) + " · " : ""}${perdas.length ? `Perdeu ${num1(perdas.reduce((s, i) => s + i.max - i.pts, 0))}: ${esc(perdas.map(i => i.nome.toLowerCase()).join(", "))}` : "Nota cheia"}</small></div></div>` : ""}
       <div class="fa-mini">
-        ${(p && p.creditos != null) || a.creditos_jogo != null ? `<div><span>Rendeu</span><b>$ ${fmt(p && p.creditos != null ? p.creditos : a.creditos_jogo)}</b></div>` : ""}
-        ${(p && p.xp != null) || a.xp_jogo != null ? `<div><span>Experiência</span><b>${fmt(p && p.xp != null ? p.xp : a.xp_jogo)} XP</b></div>` : ""}
+        ${(p && p.creditos != null) || a.creditos_jogo != null ? `<div><span>${imgTag("Currency.Credits", "", "img-jogo fa-moeda")}Rendeu</span><b>$ ${fmt(p && p.creditos != null ? p.creditos : a.creditos_jogo)}</b></div>` : ""}
+        ${(p && p.xp != null) || a.xp_jogo != null ? `<div><span>${imgTag("Currency.Experience", "", "ic-jogo fa-moeda")}Experiência</span><b>${fmt(p && p.xp != null ? p.xp : a.xp_jogo)} XP</b></div>` : ""}
         ${a.nota_manejo ? `<div><span>Manejo</span><b class="${a.nota_manejo.pontos < 0 ? "ruim" : a.nota_manejo.pontos > 0 ? "bom" : ""}">${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos} ponto${Math.abs(a.nota_manejo.pontos) === 1 ? "" : "s"}</b></div>` : ""}
       </div>
     </div>

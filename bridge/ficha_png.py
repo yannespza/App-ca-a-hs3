@@ -48,8 +48,16 @@ def _s(v):
 
 
 def _silhueta(pasta_web, grupo, especie):
-    """Mesmo critério do silhuetas.js: imagem da espécie, senão do grupo (máscara PNG)."""
+    """Mesmo critério do silhuetas.js: a silhueta do ícone do próprio jogo (14/12); sem ela, a imagem da espécie,
+    senão do grupo (máscara PNG)."""
     global _sil_mapa
+    try:
+        import imagens
+        caminho = imagens.SIL_JOGO(grupo, especie) if imagens.SIL_JOGO else None
+        if caminho:
+            return Image.open(caminho).convert("RGBA")
+    except Exception:
+        pass
     if _sil_mapa is None:
         _sil_mapa = ({}, {})
         try:

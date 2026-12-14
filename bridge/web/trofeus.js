@@ -57,7 +57,7 @@ function desenharTrofeusMapa(d) {
     if (!a.pos) continue;
     const id = String(a.id);
     vistos.add(id);
-    const icone = L.divIcon({ className: "", html: `<div class="mk-trofeu ${a.nivel}">${silhueta(a.grupo, a.especie)}<b>🏆</b></div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const icone = L.divIcon({ className: "", html: `<div class="mk-trofeu ${a.nivel}">${silhueta(a.grupo, a.especie)}<b>${imgMapa("DA_HuntHistory_MapIconData", "🏆", "img-jogo")}</b></div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
     let m = marcTrofeus[id];
     if (!m) {
       m = L.marker(toLL(a.pos), { icon: icone, zIndexOffset: 700, riseOnHover: true });

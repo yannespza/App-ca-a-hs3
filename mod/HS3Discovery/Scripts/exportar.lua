@@ -3,7 +3,7 @@
 -- Roda em lotes para não travar o jogo. Uso: local exp = dofile(DIR .. "Scripts\\exportar.lua"); exp.iniciar(ctx)
 
 local M = {}
-M.VERSAO = 4   -- 4 (14/12): medalhas do jogo (imagens da tela de abate)
+M.VERSAO = 5   -- 4 (14/12): medalhas do jogo; 5 (14/12): ícones do mapa e ícones por etiqueta (espécies etc.)
 local VERSAO_DADOS = M.VERSAO
 
 local function txt(x) local ok, s = pcall(function() return x:ToString() end); return ok and s or "" end
@@ -126,7 +126,7 @@ function M.iniciar(ctx)
     end
 
     -- fila de tarefas (cada uma processa um item)
-    local fila, saida = {}, { versao = VERSAO_DADOS, animais = {}, especies = {}, caes = {}, itens = {}, diario = {}, medalhas = {} }
+    local fila, saida = {}, { versao = VERSAO_DADOS, animais = {}, especies = {}, caes = {}, itens = {}, diario = {}, medalhas = {}, mapicons = {}, icones_tag = {} }
 
     -- 14/12: medalhas do jogo (troféu do animal, nota da caçada e genética): nome, faixa, cor e a imagem que a tela de
     -- abate mostra (HS3AnimalScoreSettings.MedalRangeInfoList). Só a imagem normal: a "apagada" é material (não desenha).
@@ -146,6 +146,35 @@ function M.iniciar(ctx)
     end
 
     local vistosDiario = {}
+    -- 14/12 (usuário: "toda imagem do app que remeta ao jogo deve usar os ícones, emblemas e silhuetas do próprio
+    -- jogo"): os ícones do mapa do jogo (NavigationIconData: acampamento, torre, cão, carro, alfinete, animal morto...)
+    -- e os ícones por etiqueta (GameplayTagToIconDataAsset: espécies, sexo, órgãos...). Uma imagem por tarefa no mapa;
+    -- os ícones por etiqueta saem todos de um conjunto na mesma tarefa (a referência não é guardada para depois).
+    local function limpo(x) return (x or ""):gsub("[^%w]+", "_") end
+    for _, id in ipairs(ids("NavigationIconData")) do
+        fila[#fila + 1] = function()
+            local o = carregar(id); if not o then return end
+            local nome = o:GetFName():ToString()
+            local e = { id = nome, tipo = txt(o.IconType) }
+            pcall(function() local c = o.BackgroundColor; e.cor = { c.R, c.G, c.B, c.A } end)
+            e.imagem = exportarImagem(o.Icon, "mapicon_" .. nome .. ".png", 128)
+            saida.mapicons[#saida.mapicons + 1] = e
+        end
+    end
+    for _, id in ipairs(ids("GameplayTagToIconDataAsset")) do
+        fila[#fila + 1] = function()
+            local o = carregar(id); if not o then return end
+            local cat = tag(o.CategoryTag)
+            local pares = {}
+            pcall(function() o.GameplayTagToIconMap:ForEach(function(k, v) pares[#pares + 1] = { tag(k:get()), v:get() } end) end)
+            for _, par in ipairs(pares) do
+                local e = { conjunto = o:GetFName():ToString(), categoria = cat, tag = par[1] }
+                e.imagem = exportarImagem(par[2], "tagicon_" .. limpo(par[1]) .. ".png", 128)
+                saida.icones_tag[#saida.icones_tag + 1] = e
+            end
+        end
+    end
+
     for _, id in ipairs(ids("AnimalFieldJournalEntryDataAsset")) do
         fila[#fila + 1] = function()
             local o = carregar(id); if not o then return end

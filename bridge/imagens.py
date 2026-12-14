@@ -10,6 +10,9 @@ except Exception:          # sem Pillow: o app usa as imagens originais
     Image = None
 
 _trava = threading.Lock()
+# 14/12: o app põe aqui uma função (grupo, especie) -> caminho da silhueta tirada do ícone do jogo (ver silhueta_jogo).
+# Os cards desenhados para dentro do jogo (ficha_png, situacao_png) usam ela antes das silhuetas próprias do app.
+SIL_JOGO = None
 
 
 def disponivel():
@@ -60,6 +63,33 @@ def icone(origem, cache_dir, lado=220):
         im.thumbnail((lado, lado), Image.LANCZOS)
         tmp = dest + ".tmp"
         im.save(tmp, "PNG", optimize=True)
+        os.replace(tmp, dest)
+    return dest
+
+
+def silhueta_jogo(origem, cache_dir):
+    """14/12 (usuário: "silhuetas do próprio jogo"): o ícone de espécie do jogo é um escudo preto com borda branca e o
+    bicho em branco. Tira a borda (o escudo encolhido 9 px de cada lado) e deixa só o bicho, em branco sobre
+    transparente, para o app pintar na cor que quiser (máscara CSS e os cards dentro do jogo). Só Pillow."""
+    if Image is None or not os.path.isfile(origem):
+        return None
+    dest = _destino(cache_dir, origem, "sil.png")
+    if os.path.isfile(dest):
+        return dest
+    from PIL import ImageChops, ImageFilter
+    with Image.open(origem) as im:
+        im = im.convert("RGBA")
+        escudo = im.getchannel("A").point(lambda a: 255 if a > 128 else 0)
+        dentro = escudo.filter(ImageFilter.MinFilter(19))           # ~9 px para dentro: some a borda branca
+        luz = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), im.getchannel("A")).convert("L")
+        alfa = ImageChops.multiply(luz.point(lambda v: max(0, min(255, (v - 60) * 255 // 140))), dentro)
+        caixa = alfa.point(lambda a: 255 if a > 20 else 0).getbbox()
+        out = Image.new("RGBA", im.size, (255, 255, 255, 0))
+        out.putalpha(alfa)
+        if caixa:
+            out = out.crop(caixa)
+        tmp = dest + ".tmp"
+        out.save(tmp, "PNG")
         os.replace(tmp, dest)
     return dest
 
