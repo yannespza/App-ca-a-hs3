@@ -32,6 +32,7 @@ let camadaImagem = null, nivelAtual = null;
 const grupoPois = L.layerGroup().addTo(mapa);
 const grupoEstr = L.layerGroup();
 const grupoZonas = L.layerGroup().addTo(mapa);
+const grupoTocas = L.layerGroup().addTo(mapa);      // 14/12: tocas e áreas de comer da caça pequena
 // zonas de necessidade descobertas (como no mapa do jogo): silhueta da espécie + cor do tipo
 const TIPO_ZONA = { Eating: ["Comer", "comer"], Drinking: ["Beber", "beber"], Sleeping: ["Descansar", "dormir"], Roaming: ["Circulação", "circular"] };
 let zonasTexto = "";
@@ -266,6 +267,7 @@ function popupZona(z, nome) {
     <div class="pz-cab"><span class="mk-zona ${(TIPO_ZONA[z.tipo] || [])[1] || "comer"}">${silhueta(z.grupo || "outro", z.especie)}</span>
       <div><b>${esc(z.especie_nome || "")}</b><small>${imgTag("Animals.Zone.Type." + z.tipo, "", "img-jogo")} Zona de ${esc(nome.toLowerCase())}${z.raio ? ` · raio ~${Math.round(z.raio / 100)} m` : ""}</small></div></div>
     <div class="ficha-lin"><span>Bando nº</span><b>${z.bando ?? "–"}</b></div>
+    ${dicasPequenoHtml(z.especie)}
     <div class="ficha-lin"><span>Zonas do bando que você achou</span><b>${bando.length ? esc(bando.join(", ")) : "–"}</b></div>
     <div class="ficha-lin"><span>Animais vistos aqui</span><b>${z.vistos || 0}${z.vistos ? ` (${z.machos || 0} ♂ · ${z.femeas || 0} ♀)` : ""}</b></div>
     <div class="ficha-lin"><span>Horários em que você viu</span><b>${esc(faixas)}</b></div>
@@ -322,6 +324,34 @@ function iconePoi(p) {
   return L.divIcon({ className: "", html: `<div class="mk-poi ${p.descoberto ? p.categoria : "oculto"} ic-${k}" style="width:${lado}px;height:${lado}px">
       ${jogo ? `<img src="${jogo}" alt="">` : `<svg viewBox="0 0 24 24">${SVG_POI[k]}</svg>`}</div>`, iconSize: [lado, lado], iconAnchor: [lado / 2, lado / 2] });
 }
+
+// 14/12 (caça pequena, item 2): tocas (pontinhos) e a área de comer de cada grupo (círculo), com a silhueta do bicho.
+// O jogo só mostra as tocas perto do caçador: a lista cresce conforme você anda (o app guarda o que já viu).
+let tocasTexto = "";
+async function carregarTocas() {
+  let t = "", d;
+  try { t = await (await fetch("/api/tocas")).text(); d = JSON.parse(t); } catch { return; }
+  if (t === tocasTexto) return;
+  tocasTexto = t;
+  grupoTocas.clearLayers();
+  const m = (r) => r * 100 / MUNDO * S;        // metros -> unidades do mapa
+  for (const g of d.grupos || []) {
+    const tit = `<b>${esc(g.especie_nome || "Caça pequena")}</b><br>${g.tocas.length ? `${g.tocas.length} toca${g.tocas.length > 1 ? "s" : ""} vista${g.tocas.length > 1 ? "s" : ""}` : ""}`;
+    for (const c of g.comer) {
+      L.circle(toLL(c), { radius: m(c.raio || 40), color: "#7a9a3a", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10, interactive: true })
+        .bindTooltip(`${tit}<br>Área de comer do grupo (~${c.raio || 40} m). Na hora de comer eles ficam a 2–15 m das tocas.`).addTo(grupoTocas);
+    }
+    for (const c of g.aves) {
+      L.circle(toLL(c), { radius: m(Math.max(c.raio || 10, 10)), color: "#3f7f9c", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10 })
+        .bindTooltip(`<b>${esc(g.especie_nome || "Aves")}</b><br>Lugar das aves (~${c.raio || 10} m)`).addTo(grupoTocas);
+    }
+    for (const p of g.tocas) {
+      L.circleMarker(toLL({ x: p[0], y: p[1] }), { radius: 3, color: "#3b2b18", weight: 1, fillColor: "#c9a23a", fillOpacity: 0.95 })
+        .bindTooltip(`${tit}<br>Toca: o cão faz o bicho sair dela`).addTo(grupoTocas);
+    }
+  }
+}
+setTimeout(carregarTocas, 1500);
 
 let poisTexto = "";
 // 14/12: quando chegam os ícones do jogo (ou mudam), redesenha o que usa eles
@@ -719,6 +749,8 @@ function centralizar() {
 mapa.on("dragstart", () => marcarSeguindo(false));
 
 $("f-pois").onchange = (e) => e.target.checked ? grupoPois.addTo(mapa) : mapa.removeLayer(grupoPois);
+try { if (localStorage.getItem("hs3_tocas") === "0") setTimeout(() => { $("f-tocas").checked = false; mapa.removeLayer(grupoTocas); }, 0); } catch {}
+$("f-tocas").onchange = (e) => { try { localStorage.setItem("hs3_tocas", e.target.checked ? "1" : "0"); } catch {} e.target.checked ? grupoTocas.addTo(mapa) : mapa.removeLayer(grupoTocas); };
 $("f-zonas").onchange = (e) => { e.target.checked ? grupoZonas.addTo(mapa) : mapa.removeLayer(grupoZonas); carregarOcupadas(); };
 $("f-ocupadas").onchange = (e) => { try { localStorage.setItem("hs3_ocupadas", e.target.checked ? "1" : "0"); } catch {} ocupadasAssin = "x"; carregarOcupadas(); };
 $("f-manejo").onchange = (e) => {
@@ -1409,6 +1441,7 @@ setInterval(() => { if (!document.hidden) atualizar(); }, 1000);
 setInterval(() => { if (!document.hidden && abaAtual === "cacadas") renderSalaTrofeus(); }, 20000);   // foto nova do F9
 setInterval(() => { if (nivelAtual && !document.hidden) carregarPois(); }, 15000);
 setInterval(() => { if (nivelAtual && !document.hidden) carregarZonas(); }, 6000);
+setInterval(() => { if (nivelAtual && !document.hidden) carregarTocas(); }, 20000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   atualizar();

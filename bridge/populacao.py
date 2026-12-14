@@ -463,6 +463,16 @@ def abates_do_save(raw):
     return out
 
 
+# 14/12 (estudo da caça pequena): o jogo não guarda caça pequena no save. Às vezes um ou outro bicho que estava perto
+# do caçador entra num save e sai no seguinte: isso virava "nascimento" e "morte natural" falsos no censo (Colorado 607,
+# Texas 62) e contagem errada. A população do save passa a ignorar esses bichos (o app conta eles pelos avistamentos).
+PEQUENOS_FORA_DO_SAVE = ("Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel")
+
+
+def pequeno_fora_do_save(especie):
+    return any(k in str(especie or "") for k in PEQUENOS_FORA_DO_SAVE)
+
+
 def ler(caminho=None):
     """{reserva: {"animais": {id: {...}}, "bandos": {idx: eco}, "mtime": t}} ou {} se não deu."""
     caminho = caminho or achar_save()
@@ -507,6 +517,8 @@ def ler(caminho=None):
         ano = ano_do_bloco(bloco)
         dic = {}
         for a in animais:
+            if pequeno_fora_do_save(a.get("especie")):
+                continue
             extra = cm.get(a["id"])
             if extra:
                 a.update(extra)

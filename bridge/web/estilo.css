@@ -1207,3 +1207,5 @@ body.apk .so-apk { display: inline-flex !important; }
 .fa-moeda { width: 1.4em; height: 1.4em; margin-right: 4px; }
 .col-med .img-jogo, .conq-ic .img-jogo { width: 22px; height: 22px; }
 .mk-missao .mk-img { width: 26px; height: 26px; }
+.ficha-dicas-peq { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #7a9a3a; background: rgba(122,154,58,.10); font-size: 12px; line-height: 1.35; }
+.ficha-dicas-peq p { margin: 2px 0; }

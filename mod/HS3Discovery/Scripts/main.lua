@@ -1083,6 +1083,7 @@ local function lerCosmeticos()
                 local g = i.WeightG
                 if id and g and g > 0 then
                     novo[id] = { peso = g / 1000, faixa = i.AgeGroup, dias = i.AgeDays, sexo = i.Sex, gen = c.GeneticScore }
+                    pcall(function() novo[id].escala = i.Scale end)   -- 14/12: "impressão digital" da caça pequena
                 end
             end)
         end
@@ -1105,6 +1106,7 @@ local function writeAnimals()
             local cs = cosmeticos[item.id]
             if cs then
                 item.peso_kg, item.faixa_idade, item.idade_dias, item.genetica = cs.peso, cs.faixa, cs.dias, cs.gen
+                item.escala = cs.escala
                 if cs.sexo == 0 or cs.sexo == 1 then item.sexo = cs.sexo end
             end
             local pequeno = false
@@ -1993,6 +1995,15 @@ local function periodic()
             marcaLeitura("carreira")
             local Cr = modulo("carreira.lua")
             if Cr then local c = ctxScripts(); c.nivel = curto; Cr.exportar(c) end
+        end)
+    end
+    -- 14/12: tocas e áreas de comer da caça pequena que estão carregadas perto (Scripts\tocas.lua, só leitura).
+    -- Junta o que vai aparecendo enquanto o caçador anda e só regrava quando aparece zona nova.
+    if curto and ticks % 60 == 53 and os.time() > calmoAte and vezDaLista() then
+        pcall(function()
+            marcaLeitura("tocas")
+            local To = modulo("tocas.lua")
+            if To then local c = ctxScripts(); c.nivel = curto; To.exportar(c) end
         end)
     end
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez

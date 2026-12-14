@@ -113,6 +113,26 @@ function alvoMissaoHtml(m) {
     <small>“${esc(m.titulo)}”${m.agente ? ` · ${esc(m.agente)}` : ""}</small>${det ? `<small>${det}</small>` : ""}</div>`;
 }
 
+// 14/12 (caça pequena, item 3): o mesmo coelho/pato/cão-da-pradaria que volta com número novo (impressão digital)
+function jaVistoHtml(v) {
+  if (!v) return "";
+  if ((v.visitas || 1) < 2) return `<div class="ficha-lin"><span>Este bicho</span><b>primeira vez que você vê${v.primeiro_dia != null ? ` (dia ${v.primeiro_dia})` : ""}</b></div>`;
+  return `<div class="ficha-lin"><span>Este bicho</span><b>já visto ${v.visitas} vezes${v.primeiro_dia != null ? ` · desde o dia ${v.primeiro_dia}` : ""}</b></div>
+    <div class="ficha-peso-ant">O jogo muda o número dele a cada vez; o app reconhece pelo sexo, genética e tamanho.</div>`;
+}
+// 14/12 (caça pequena, item 4): o que o próprio jogo diz de cada espécie pequena (EcoSim: sai da toca/moita com o cão;
+// nenhuma deixa rastro nem é acuada)
+const PEQ_FORA_SAVE = ["Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel"];
+const ehPequeno = t => PEQ_FORA_SAVE.some(k => String(t || "").includes(k));
+function dicasPequeno(t) {
+  if (!ehPequeno(t)) return [];
+  const d = [];
+  if (/Rabbit|PrairieDog/.test(t)) d.push("Vive em tocas: o cão faz ele sair da toca, e ele anda por baixo da terra (entra numa toca e sai em outra).");
+  if (/Quail/.test(t)) d.push("Fica na moita: o cão faz ela sair voando.");
+  d.push("Não deixa rastro e o cão não acua: procure pelas tocas e pela área de comer no mapa (camada Tocas).");
+  return d;
+}
+const dicasPequenoHtml = t => { const d = dicasPequeno(t); return d.length ? `<div class="ficha-dicas-peq">${d.map(x => `<p>${esc(x)}</p>`).join("")}</div>` : ""; };
 function fichaAnimal(a) {
   const pot = a.potencial ?? a.genetica;
   return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
@@ -133,6 +153,8 @@ function fichaAnimal(a) {
     ${censoFichaHtml(a.censo)}
     ${liderFichaHtml(a.lider)}
     ${vidaFichaHtml(a.vida)}
+    ${jaVistoHtml(a.ja_visto)}
+    ${dicasPequenoHtml(a.especie)}
     ${manejoHtml(a.manejo)}
     ${alvejadoHtml(a.alvejado)}
     <div class="ficha-lin"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>

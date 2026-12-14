@@ -44,6 +44,7 @@ import carreira
 import extras
 import imagens
 import painel
+import pequenos
 import simulacao
 import espreita
 import instalador
@@ -1352,6 +1353,16 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.anotar_vida(vivos.get("animais") or [])        # 13/12: ficha de vida de cada bicho
         except Exception as e:
             print("vida dos animais:", e)
+        try:                        # 14/12 (caça pequena, item 3): o mesmo coelho/pato que volta com número novo
+            if fresca and time.time() - getattr(self, "_pequenos_ts", 0) >= 10:
+                self._pequenos_ts = time.time()
+                reg = self.dados.setdefault("pequenos_vistos", {})
+                antes = len(reg.get(self.nivel()) or [])
+                if pequenos.anotar(reg, self.nivel(), vivos.get("animais") or [], self.dados.get("dia_jogo"), time.time()) \
+                        or len(reg.get(self.nivel()) or []) != antes:
+                    self.salvar_pendente = True
+        except Exception as e:
+            print("caça pequena:", e)
         try:                        # 13/12 12h08 (ideia 4): quem é líder de quem; bandos que perderam o líder
             if fresca:
                 self.anotar_lideres(vivos.get("animais") or [])
@@ -1390,6 +1401,49 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         lista = self._zonas_calc(nivel)
         self._zonas_cache = (chave, time.time(), lista)
         return lista
+
+    def tocas(self, nivel=None):
+        """14/12 (caça pequena, item 2): tocas e áreas de comer de cada grupo de caça pequena. O mod só vê as que
+        estão carregadas perto do caçador (tocas_<mapa>.json); o app junta tudo numa cópia na pasta da carreira, que
+        cresce conforme você anda e vale com o jogo fechado. Devolve um item por grupo."""
+        nivel = nivel or self.nivel()
+        if not nivel:
+            return {"nivel": None, "grupos": []}
+        copia = os.path.join(os.path.dirname(DADOS_PATH), f"tocas_{nivel}.json")
+        try:
+            mt = os.path.getmtime(self.caminho(f"tocas_{nivel}.json"))
+        except OSError:
+            mt = 0
+        c = getattr(self, "_tocas_cache", None)
+        if c and c[0] == (nivel, mt):
+            return c[1]
+        guardadas = carregar_json(copia, {}) or {}
+        if not isinstance(guardadas, dict):
+            guardadas = {}
+        d = carregar_json(self.caminho(f"tocas_{nivel}.json"), None)
+        novas = 0
+        for z in (d.get("zonas") if isinstance(d, dict) else None) or []:
+            try:
+                chave = f'{z["classe"]}:{int(z["x"]) // 100}:{int(z["y"]) // 100}'      # mesmo lugar = mesma zona
+            except (KeyError, TypeError, ValueError):
+                continue
+            if chave not in guardadas:
+                novas += 1
+            guardadas[chave] = {k: z.get(k) for k in ("grupo", "classe", "especie", "x", "y", "raio")}
+        if novas:
+            salvar_json(copia, guardadas)
+        grupos = {}
+        for z in guardadas.values():
+            g = grupos.setdefault((z.get("especie"), z.get("grupo")), {
+                "grupo": z.get("grupo"), "especie": z.get("especie"), "especie_nome": nome_especie(z.get("especie")) or "",
+                "grupo_ic": grupo_de(z.get("especie"))[0], "tocas": [], "comer": [], "aves": []})
+            if z.get("classe") == "toca":
+                g["tocas"].append([z["x"], z["y"]])
+            else:
+                g["comer" if z.get("classe") == "comer" else "aves"].append({"x": z["x"], "y": z["y"], "raio": z.get("raio") or 0})
+        r = {"nivel": nivel, "grupos": sorted(grupos.values(), key=lambda g: (g["especie"] or "", g["grupo"] or 0))}
+        self._tocas_cache = ((nivel, mt), r)
+        return r
 
     def horarios_especies(self, nivel):
         """05/12: horários de comer/dormir de cada espécie lidos do jogo pelo mod (horarios_<mapa>.json). Guarda uma
@@ -6088,6 +6142,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 item["distancia_m"] = distancia_m(pos, item.get("pos"))
                 item["direcao"] = direcao(pos, item.get("pos"), yaw)
                 item["minutos"] = round((agora - m.get("visto_em", agora)) / 60, 1)
+                if populacao.pequeno_fora_do_save(item.get("especie")):      # 14/12: já encontrou esse mesmo bicho?
+                    item["ja_visto"] = pequenos.info(self.dados.get("pequenos_vistos"), self.nivel(), id_)
                 try:      # 05/12 (usuário: "os cards no celular não mostram a idade, só os dias de vida"): classe de idade na ficha do mapa
                     item["idade_classe"] = self.classe_idade(item)
                 except Exception as e:
@@ -6614,6 +6670,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"zonas": [], "imersao": True})
             with APP.lock:
                 return self.responder(200, APP.zonas_ocupadas())
+        if caminho == "/api/tocas":                  # 14/12: tocas e áreas de comer da caça pequena
+            with APP.lock:
+                return self.responder(200, APP.tocas())
         if caminho == "/api/zonas":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1], keep_blank_values=True) if "?" in self.path else {}
             with APP.lock:

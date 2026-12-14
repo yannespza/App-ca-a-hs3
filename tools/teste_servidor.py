@@ -729,5 +729,29 @@ confere(open(os.path.join(_m, "mods.txt.antes_app"), "rb").read().decode("utf-8"
 confere(_inst.desligar_mods_exemplo(_d) == [], "mods.txt: na segunda vez não mexe em nada")
 confere(_inst.desligar_mods_exemplo(tempfile.mkdtemp()) == [], "mods.txt: sem UE4SS não faz nada")
 
+# 14/12: caça pequena não fica no save; entradas e saídas dela não são nascimento nem morte natural no censo
+import censo as _censo          # noqa: E402
+import populacao as _pop        # noqa: E402
+_r = {"eventos": [{"tipo": "novo", "especie": "Animals.Types.Rabbit.CottonTail.Colorado", "id": 1},
+                  {"tipo": "morte", "especie": "Animals.Types.Elk", "id": 2, "causa": "natural"},
+                  {"tipo": "morte", "especie": "Animals.Types.Bird.Dove.Mourning", "id": 3, "causa": "natural"}],
+      "fotos": [{"dia": 1, "especies": {"Animals.Types.Elk": [3], "Animals.Types.Hare.JackRabbit": [2]}}],
+      "ultimo": {"5": ["Animals.Types.Bird.Goose.Canada"], "6": ["Animals.Types.Elk"]}}
+confere(_censo.limpar_pequenos(_r) == 2 and [e["id"] for e in _r["eventos"]] == [2], "censo: tira eventos de caça pequena")
+confere(list(_r["fotos"][0]["especies"]) == ["Animals.Types.Elk"] and list(_r["ultimo"]) == ["6"],
+        "censo: tira caça pequena das fotos e do último save")
+confere(_pop.pequeno_fora_do_save("Animals.Types.PrairieDog.BlackTail") and not _pop.pequeno_fora_do_save("Animals.Types.Elk"),
+        "censo: cão-da-pradaria é caça pequena, alce não")
+
+# 14/12: o mesmo bicho pequeno volta com número novo (impressão digital)
+import pequenos as _peq         # noqa: E402
+_reg = {}
+_pato = dict(id=41974, especie="Animals.Types.Bird.Duck.Black", sexo=0, genetica=0.2843, escala=0.971, idade_dias=1132, x=100, y=100)
+_peq.anotar(_reg, "Texas_a", [_pato, dict(_pato, id=5, genetica=0.61)], 5, 1000)
+confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=74738, x=3000)], 6, 2000) == 1
+        and _peq.info(_reg, "Texas_a", 74738)["visitas"] == 2, "caça pequena: reconhece o pato que voltou com outro número")
+confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=77, x=900000)], 7, 3000) == 0,
+        "caça pequena: igual mas longe do grupo é outro bicho")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

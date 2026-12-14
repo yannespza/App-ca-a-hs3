@@ -35,9 +35,26 @@ def _foto(pop, dia):
     return {"ts": pop["mtime"], "dia": dia, "especies": por}
 
 
+def limpar_pequenos(r):
+    """14/12: tira do censo gravado a caça pequena (não fica no save: as entradas e saídas dela eram nascimentos e
+    mortes falsos). Devolve quantos eventos saíram."""
+    if not r:
+        return 0
+    p = populacao.pequeno_fora_do_save
+    antes = len(r.get("eventos") or [])
+    r["eventos"] = [e for e in r.get("eventos") or [] if not p(e.get("especie"))]
+    for f in r.get("fotos") or []:
+        for t in [t for t in (f.get("especies") or {}) if p(t)]:
+            del f["especies"][t]
+    if r.get("ultimo"):
+        r["ultimo"] = {i: v for i, v in r["ultimo"].items() if not p(v[0])}
+    return antes - len(r["eventos"])
+
+
 def registrar(reg, reserva, pop, dia, abates_ids):
     """Compara o save novo com o anterior. Devolve a lista de eventos novos ([] se o save é o mesmo)."""
     r = reg.setdefault(reserva, {"fotos": [], "eventos": []})
+    limpar_pequenos(r)
     if r.get("ultimo_ts") == pop["mtime"]:
         return []
     novo = compactar(pop)
