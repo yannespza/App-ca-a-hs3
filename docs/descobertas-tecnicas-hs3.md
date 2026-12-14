@@ -850,6 +850,20 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
 - Abates do usuário (14/12): 79 de caça pequena (coelho 28, peru 28, ganso 9, faisão 4, pato-preto 4,
   cão-da-pradaria 2, chukar 2, marreca 1, pomba 1). Os 28 perus são de 26–27/11, antes do app guardar peso e pontos.
 
+### Caça pequena no app (14/12 14h40–15h00, Texas, jogo aberto)
+- **Tocas no mapa:** `Scripts\tocas.lua` lê `FindAllOf("AnimalZoneBase")` (só caça pequena: BurrowAccessZone = toca,
+  FeedingZone = comer, BirdRoamZone/BirdSpawnZone = aves) e grava `tocas_<mapa>.json`. As zonas carregam bem mais longe
+  que os bichos: da lagoa (-456163, -194816) vieram 226 zonas (156 tocas de cão-da-pradaria, 25 de coelho, 18 áreas de
+  comer, 27 de aves), áreas de comer até 1,4 km. O app junta numa cópia por reserva na pasta da carreira.
+- **Fila das leituras:** a leitura a cada 60 s no tick 53 nunca rodava: `ticks % 5 == 3` (contratos) e `% 15 == 4`
+  pegam a vez da lista (4 s entre leituras). Só os ticks ≡ 2 (mod 5) fora dessas janelas ficam livres: 2, 12, 27, 32,
+  42, 57 (17 e 47 = horários, 37 = carreira). Tocas foi para o tick 27.
+- **Escala:** `ReplicatedCosmeticInfo.Scale` agora vai no `animais.json` (`escala`), para a impressão digital.
+- **Tabela da memória NÃO vê caça pequena antes do jogo criar o bicho:** a tabela local tinha os mesmos 46 bichos que
+  o `animais.json` (35 pequenos). Patos até 689 m (eles já viram ator até ~750 m); cão-da-pradaria e coelho só até
+  155 m, e nada perto das colônias 187 e 234 a 590 m na hora de comer (12h do jogo). Ou seja, não adianta procurar
+  caça pequena pela memória antes dos ~300 m.
+
 ## Medalhas da tela de abate (14/12 13h54–14h03, sondas dev\sonda_medalhas1–3)
 
 - As medalhas ficam em `/Script/HS3AnimalsRuntime.Default__HS3AnimalScoreSettings` › `MedalRangeInfoList` (12 itens,

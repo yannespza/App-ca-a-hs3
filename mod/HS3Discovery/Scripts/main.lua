@@ -1999,7 +1999,7 @@ local function periodic()
     end
     -- 14/12: tocas e áreas de comer da caça pequena que estão carregadas perto (Scripts\tocas.lua, só leitura).
     -- Junta o que vai aparecendo enquanto o caçador anda e só regrava quando aparece zona nova.
-    if curto and ticks % 60 == 53 and os.time() > calmoAte and vezDaLista() then
+    if curto and ticks % 60 == 27 and os.time() > calmoAte and vezDaLista() then   -- 27: livre da fila de leituras
         pcall(function()
             marcaLeitura("tocas")
             local To = modulo("tocas.lua")
