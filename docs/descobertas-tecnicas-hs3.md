@@ -804,3 +804,48 @@ Registro 0x43 (55 bytes), além do que já se lia:
   usar limite alto ou a procura do app (achar_tabela_local, sem limite).
 - Abrir o jogo de longe: a janela da Steam é do steamwebhelper.exe; em segundo plano dá para clicar em BIBLIOTECA,
   no jogo e em JOGAR pelos elementos de acessibilidade. AppId 2482760.
+
+## Caça pequena: aves, coelhos, lebres, cão-da-pradaria (14/12 13h05–13h21, Texas, sondas dev\sonda_pequenos1–5, só leitura)
+
+Pedido do usuário: "Quero ficar nas caças pequenas… Essa é nossa zona cinzenta no jogo ainda." Jogo aberto pela Steam,
+viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (grupo 272) perto de (-457000, -193000),
+10h48 do jogo (hora de comer dos diurnos). Jogo fechado pelo menu, saída limpa ("LogExit: Exiting.").
+
+- **Zonas (classes do jogo):** `BurrowAccessZone` = cada toca (raio 2 m, zona Animals.Zone.Type.Sleeping.Burrow;
+  Texas carregado: 167 de cão-da-pradaria, 25 de coelho), `FeedingZone` da espécie (raio 40 m, uma por grupo, junto
+  às tocas), `BirdRoamZone` (patos, raio 10 m), `BirdSpawnZone` (codorna-de-montezuma). Um grupo de cão-da-pradaria
+  tem ~8–13 tocas em volta da zona de comer. `AnimalBushBase` (moitas com ave dentro): 0 no Texas carregado.
+  `ImposterBirdSpawnZone` (com Population) é do tutorial. O `zonas_<mapa>.json` do mod traz 1 ponto por grupo (o
+  ícone do mapa), não as tocas.
+- **Bicho carregado é bicho completo do EcoSim:** ator AnimalCharacter com EcoSimCreatureId, peso, idade, sexo,
+  genética, escala e pelagem (LegendaryStatus) no AnimalCosmeticsComponent, como os grandes. `animais.json` já traz
+  esses dados quando eles estão perto (o mod só pula o "comportamento" deles).
+- **Raios:** coelho e cão-da-pradaria viram ator a ~300 m (vistos a 87–152 m); patos a até ~750 m. Pato voando
+  longe fica "estacionado" a 4,7 km com z = 0 (MovementMode 5, sem dados de cosmético).
+- **Perguntas do EcoSim por espécie** (`/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary`, funções puras):
+  coelho e cão-da-pradaria: sai da toca com o cão (FlushableFromBurrow) = sim, anda por baixo da terra = sim;
+  codorna: sai da moita (FlushableFromBush) = sim; patos: nada disso. **Nenhuma** espécie pequena deixa rastro
+  (Trackable = false) nem é acuada pelo cão (Bayable = false).
+- **Comportamento:** enum próprio por tipo (E_Rodents_BehaviourState: SitEating, Idling, InBurrow, EnteringBurrow,
+  ExitingBurrow, StandHind…; E_Waterfowl_BehaviourState: Eating, Flying, Sleeping, SwimDabbling…). O valor de
+  BehaviourStateValue não bate direto com o índice do enum (não decifrado). bInBurrow existe no componente.
+  Na hora de comer, os roedores ficam a 2–15 m da toca mais perto.
+- **Não estão no save:** o save de 13h12 (patos carregados) não tem nenhum bando (0x42) nem bicho (0x43) de caça
+  pequena; também não há nada de tocas, moitas ou população em outro bloco. Às vezes um ou outro entra num save e sai
+  no seguinte: isso gera eventos falsos de "novo"/"morte natural" no censo (Colorado: 607 eventos de pomba, coelho,
+  lebre e ganso; Texas: 62). A aba Abates × reserva já tira a caça pequena; o resto do censo ainda não.
+- **Número muda a cada vez:** saindo para 2,3 km e voltando (2×), todos os coelhos, cães-da-pradaria e patos voltaram
+  com número (CreatureId) novo; nenhum número repetiu em 3 leituras (nem nos 327 eventos do censo). Mas **o mesmo bicho
+  volta**: 4 pares com sexo igual, idade igual ou um pouco maior, escala e genética quase iguais (pato 41974 → 74738
+  idêntico: 1132 d, 0,639 kg, gen 0,284, escala 0,971; coelho 107577 → 58340: 472→474 d, 1,255→1,259 kg). Ou seja,
+  o jogo guarda um estoque de indivíduos por grupo (fora do save, na memória) e dá número novo a cada vez que cria o ator.
+  "Impressão digital" para reconhecer: espécie + sexo + escala + genética (+ idade que só sobe).
+- A cada visita o grupo de cão-da-pradaria mostrou 4–5 bichos fora da toca e o de coelho 4–5.
+- Na tabela local da memória (a do líder do bando) os bichos pequenos aparecem; cão-da-pradaria e coelho saem como
+  "sozinho" (sem líder). A tabela vai até ~1 km (LocalIngressDistance): falta medir se ela já traz os pequenos antes
+  de virarem ator (300 m).
+- O jogo tem efeitos de contrato para caça pequena (não usar sem pedir): `HS3ContractEffect_IncreaseBurrowPopulation`
+  (Server_SetBurrowPopulationFactor(grupo, fator)) e `HS3ContractEffect_TriggerBushBirdReplenishment`
+  (Server_TriggerBushBirdReplenishment(grupo)): existe população por grupo de tocas e reposição de aves nas moitas.
+- Abates do usuário (14/12): 79 de caça pequena (coelho 28, peru 28, ganso 9, faisão 4, pato-preto 4,
+  cão-da-pradaria 2, chukar 2, marreca 1, pomba 1). Os 28 perus são de 26–27/11, antes do app guardar peso e pontos.
