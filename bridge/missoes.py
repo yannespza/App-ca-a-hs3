@@ -5,6 +5,7 @@ ou ir até lugares do mapa) com até três CONDIÇÕES (distância, um tiro só,
 atraído por chamariz, sem ser percebido, calibre certo, macho/fêmea). Tudo o que vai no contrato pode ser
 conferido pelos eventos que o mod manda (abate, marcação, posição), então o progresso conta sozinho.
 """
+import math
 import random
 import time
 import uuid
@@ -411,7 +412,7 @@ def conta(m, evento, dentro, arma_tipo_de):
             return False
         feitos = set(m.get("visitados") or [])
         for i, loc in enumerate(m.get("locais") or [m.get("local")]):
-            if loc and i not in feitos and dentro(evento.get("pos"), loc):
+            if loc and i not in feitos and _chegou(evento.get("pos"), loc, dentro):
                 m.setdefault("visitados", []).append(i)
                 proximo = next((l for j, l in enumerate(m.get("locais") or []) if j not in m["visitados"]), None)
                 if proximo:
@@ -515,11 +516,14 @@ def conta(m, evento, dentro, arma_tipo_de):
             # virou o dia: recomeça (o que valia era tudo no mesmo dia do jogo)
             m["dia_ref"], m["contados"], m["grupos_feitos"] = dia, [], []
     if c.get("lagoa_nova"):
-        lg = evento.get("lagoa")
-        if not lg or (evento.get("lagoa_nova") is not True and lg not in (m.get("lagoas_novas") or [])):
+        # pela posição da lagoa (até 300 m), não pelo nome: o centro dela muda um pouco quando o app descobre mais um
+        # ponto de pato, e o segundo pato da mesma lagoa nova tem de valer
+        lg = evento.get("lagoa_xy")
+        ja = bool(lg) and any(math.hypot(lg[0] - x, lg[1] - y) <= 30000 for x, y in m.get("lagoas_novas") or [])
+        if not lg or (evento.get("lagoa_nova") is not True and not ja):
             return False
-        if lg not in (m.get("lagoas_novas") or []):
-            m.setdefault("lagoas_novas", []).append(lg)
+        if not ja:
+            m.setdefault("lagoas_novas", []).append([lg[0], lg[1]])
     if c.get("colonias_diferentes"):
         col = evento.get("colonia")
         if not col or col in (m.get("colonias_feitas") or []):
@@ -1297,6 +1301,15 @@ TITULOS_PEQUENO = {
 }
 
 
+def _chegou(pos, loc, dentro):
+    """Chegou ao lugar da visita? Lugar "plano" (colônia: o app não sabe a altura do chão ali) mede só no mapa."""
+    if loc.get("plano"):
+        if not pos:
+            return False
+        return math.hypot(pos["x"] - loc["x"], pos["y"] - loc["y"]) / 100.0 <= loc.get("raio_m", 60)
+    return dentro(pos, loc)
+
+
 def contrato_pequeno(colonias, lagoas, grupos, nome_grupo, nivel=0, tipo=None):
     """Um contrato do Earl só de caça pequena, ou None se não dá para montar nenhum com o que o app conhece."""
     nv = max(0, min(5, int(nivel or 0)))
@@ -1344,12 +1357,18 @@ def contrato_pequeno(colonias, lagoas, grupos, nome_grupo, nivel=0, tipo=None):
                   meta, 170 * meta * 1.5)
         m.update({"tipo": "combo", "grupo": None, "cond": {"pequeno": True, "janela": [5, 10], "mesmo_dia": True}})
     else:
+        # uma colônia qualquer e as vizinhas mais perto dela (a reserva tem quilômetros: sorteio solto dava uma em cada canto)
         n = min(len(colonias), random.choice([2, 3, 3]))
-        locais = random.sample(colonias, n)
-        nomes = ", ".join(f"{c.get('especie_nome')}{' perto de ' + c['lugar'] if c.get('lugar') else ''}" for c in locais)
-        m = _base(titulo, fala, f"Passe por estas {n} colônias: {nomes}.", n, 350 * n + 150)
+        base = random.choice(colonias)
+        locais = sorted(colonias, key=lambda c: math.hypot(c["x"] - base["x"], c["y"] - base["y"]))[:n]
+
+        def nome(c):
+            return f"colônia de {_g(c.get('especie_nome') or 'caça pequena')}" + (f" perto de {c['lugar']}" if c.get("lugar") else f" (grupo {c.get('grupo')})")
+        m = _base(titulo, fala, f"Passe por estes {n} lugares: {', '.join(nome(c) for c in locais)}.", n, 350 * n + 150)
+        # "plano": a visita vale chegando a 100 m no mapa (sem altura: o app não conhece o chão de cada colônia)
         m.update({"tipo": "combo", "cond": {"visitar": True},
-                  "locais": [{"x": c["x"], "y": c["y"], "z": 0, "nome": f"Colônia de {c.get('especie_nome')}", "hash": c["chave"]} for c in locais]})
+                  "locais": [{"x": c["x"], "y": c["y"], "z": 0, "nome": nome(c), "hash": c["chave"], "plano": True, "raio_m": 100}
+                             for c in locais]})
         m["local"] = m["locais"][0]
     m["creditos"] = int(round(m["creditos"] / 50) * 50)
     m["caca_pequena"] = True

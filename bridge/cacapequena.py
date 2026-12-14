@@ -67,7 +67,10 @@ def _lugar(pois, x, y):
         d = _d((p["x"], p["y"]), (x, y))
         if d <= 150000 and (melhor is None or d < melhor[0]):
             melhor = (d, nome)
-    return melhor[1] if melhor else None
+    if not melhor:
+        return None
+    m = melhor[0] / 100       # várias colônias ficam perto do mesmo lugar: a distância diz qual é qual
+    return melhor[1] if m < 150 else f"{melhor[1]} ({round(m / 50) * 50} m)" if m < 1000 else f"{melhor[1]} ({m / 1000:.1f} km)".replace(".", ",")
 
 
 def _sexo(a):
@@ -99,14 +102,43 @@ def colonias_e_lagoas(app, nivel):
         return {"comer": _faixas_texto(h.get("comer")), "comendo_agora": _agora_dentro(hora, h.get("comer")),
                 "periodo": h.get("periodo")}
 
-    def perto(centro, esp_ok, raio):
-        ab = [a for a in abates if esp_ok(a.get("especie")) and _d(_pos(a), centro) <= raio]
-        vi = [v for v in vistos if esp_ok(v.get("esp")) and _d((v.get("x") or 0, v.get("y") or 0), centro) <= raio]
+    def resumo_de(ab, vi):
         ultima = max([a.get("ts") or 0 for a in ab] + [v.get("ultimo") or 0 for v in vi], default=0) or None
         return {"abates": len(ab), "abates_ids": [[a.get("id"), a.get("ts")] for a in ab][-5:],
                 "conhecidos": len(vi), "voltaram": sum(1 for v in vi if (v.get("visitas") or 1) > 1),
                 "machos_vistos": sum(1 for v in vi if v.get("sexo") == 0), "femeas_vistas": sum(1 for v in vi if v.get("sexo") == 1),
                 "ultima_ts": ultima, "ultima_dia": max([a.get("dia_jogo") or 0 for a in ab] + [v.get("ultimo_dia") or 0 for v in vi], default=0) or None}
+
+    def repartir(lugares, esp_ok, raio):
+        """Cada abate e cada bicho reconhecido vai para o lugar MAIS PERTO dele (até o raio): sem contar duas vezes o
+        que fica entre duas lagoas, e sem comparar tudo com tudo (grade: 14/12, conferência)."""
+        grade = {}
+        for i, lg in enumerate(lugares):
+            grade.setdefault((int(lg["x"] // raio), int(lg["y"] // raio)), []).append(i)
+
+        def dono(p):
+            gx, gy = int(p[0] // raio), int(p[1] // raio)
+            melhor = None
+            for cx in (gx - 1, gx, gx + 1):
+                for cy in (gy - 1, gy, gy + 1):
+                    for i in grade.get((cx, cy), ()):
+                        d = _d(p, (lugares[i]["x"], lugares[i]["y"]))
+                        if d <= raio and (melhor is None or d < melhor[0]):
+                            melhor = (d, i)
+            return melhor[1] if melhor else None
+        ab, vi = [[] for _ in lugares], [[] for _ in lugares]
+        for a in abates:
+            if esp_ok(a.get("especie")):
+                i = dono(_pos(a))
+                if i is not None:
+                    ab[i].append(a)
+        for v in vistos:
+            if esp_ok(v.get("esp")):
+                i = dono((v.get("x") or 0, v.get("y") or 0))
+                if i is not None:
+                    vi[i].append(v)
+        for i, lg in enumerate(lugares):
+            lg.update(resumo_de(ab[i], vi[i]))
 
     colonias, zonas_pato = [], []
     for g in tc.get("grupos") or []:
@@ -120,12 +152,17 @@ def colonias_e_lagoas(app, nivel):
         if not pts:
             continue
         cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
-        tipo = "toca" if g.get("tocas") else "moita" if "Quail" in esp else "comer"      # peru e faisão: área de comer
+        tipo = "toca" if g.get("tocas") else "aves"
         c = {"chave": f"{esp}:{g.get('grupo')}", "especie": esp, "especie_nome": g.get("especie_nome"), "grupo": g.get("grupo"),
-             "grupo_ic": g.get("grupo_ic"), "tipo": tipo, "tocas": len(g.get("tocas") or []), "x": round(cx), "y": round(cy),
+             "grupo_ic": g.get("grupo_ic"), "tipo": tipo, "tocas": len(g.get("tocas") or []), "pontos": len(g.get("aves") or []),
+             "x": round(cx), "y": round(cy),
              "lugar": _lugar(pois, cx, cy), "dist_m": round(_d(eu, (cx, cy)) / 100) if eu else None, "horario": horario(esp)}
-        c.update(perto((cx, cy), lambda t, e=esp: _casa(t, e), RAIO_COLONIA_CM))
         colonias.append(c)
+    por_esp = {}
+    for c in colonias:
+        por_esp.setdefault(c["especie"], []).append(c)
+    for esp, lst in por_esp.items():
+        repartir(lst, lambda t, e=esp: _casa(t, e), RAIO_COLONIA_CM)
     # lagoas: zonas de pato juntas (até 300 m) viram uma lagoa
     grupos_l = []
     for z in zonas_pato:
@@ -143,8 +180,8 @@ def colonias_e_lagoas(app, nivel):
         lg = {"chave": f"lagoa:{round(cx / 1000)}:{round(cy / 1000)}", "x": round(cx), "y": round(cy), "zonas": len(zs),
               "lugar": _lugar(pois, cx, cy), "dist_m": round(_d(eu, (cx, cy)) / 100) if eu else None,
               "especies": [{"especie": t, "especie_nome": n, "horario": horario(t)} for t, n in sorted(esps.items(), key=lambda x: x[1] or "")]}
-        lg.update(perto((cx, cy), lambda t: any(k in str(t or "") for k in PATOS), RAIO_LAGOA_CM))
         lagoas.append(lg)
+    repartir(lagoas, lambda t: any(k in str(t or "") for k in PATOS), RAIO_LAGOA_CM)
     chave = (lambda x: (x["dist_m"] is None, x["dist_m"] or 0)) if eu else (lambda x: (x.get("especie_nome") or "", x.get("lugar") or ""))
     colonias.sort(key=chave)
     lagoas.sort(key=lambda x: (x["dist_m"] is None, x["dist_m"] or 0, x.get("lugar") or ""))
@@ -167,7 +204,7 @@ def colonia_de(app, ab):
         perto = [l for l in lag if _d(p, (l["x"], l["y"])) <= RAIO_LAGOA_CM]
         if perto:
             lg = min(perto, key=lambda l: _d(p, (l["x"], l["y"])))
-            r["lagoa"] = lg["chave"]
+            r["lagoa"], r["lagoa_xy"] = lg["chave"], [lg["x"], lg["y"]]
             antes = [a for a in app.dados.get("abates") or [] if a.get("id") != ab.get("id") and a.get("reserva") in (None, nivel)
                      and any(k in str(a.get("especie") or "") for k in PATOS) and _pos(a)
                      and _d(_pos(a), (lg["x"], lg["y"])) <= RAIO_LAGOA_CM and (a.get("ts") or 0) < (ab.get("ts") or 9e12)]

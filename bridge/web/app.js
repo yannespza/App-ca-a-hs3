@@ -327,39 +327,60 @@ function iconePoi(p) {
 
 // 14/12 (caça pequena, item 2): tocas (pontinhos) e a área de comer de cada grupo (círculo), com a silhueta do bicho.
 // O jogo só mostra as tocas perto do caçador: a lista cresce conforme você anda (o app guarda o que já viu).
-let tocasTexto = "";
+// 14/12 (conferência): o Texas inteiro tem ~1.650 formas (1.125 tocas). Para o zoom não pesar (pedido do mapa leve, 12/12):
+// tudo numa tela só (canvas próprio, abaixo dos ícones) e os pontinhos das tocas só de perto (zoom 0 em diante, quando
+// a área de comer de 40 m já tem uns 13 px de raio); de longe ficam só os círculos dos grupos.
+let tocasTexto = "", tocasRend = null;
+const grupoTocasPontos = L.layerGroup();
+function tocasPontosVisiveis() {
+  const quer = mapa.hasLayer(grupoTocas) && mapa.getZoom() >= 0;
+  if (quer && !mapa.hasLayer(grupoTocasPontos)) grupoTocasPontos.addTo(mapa);
+  else if (!quer && mapa.hasLayer(grupoTocasPontos)) mapa.removeLayer(grupoTocasPontos);
+}
+mapa.on("zoomend", tocasPontosVisiveis);
+mapa.on("layeradd layerremove", (e) => { if (e.layer === grupoTocas) tocasPontosVisiveis(); });
 async function carregarTocas() {
   let t = "", d;
   try { t = await (await fetch("/api/tocas")).text(); d = JSON.parse(t); } catch { return; }
   if (t === tocasTexto) return;
   tocasTexto = t;
-  grupoTocas.clearLayers();
+  grupoTocas.clearLayers(); grupoTocasPontos.clearLayers();
+  if (!tocasRend) {
+    if (!mapa.getPane("tocas")) mapa.createPane("tocas").style.zIndex = 450;
+    tocasRend = L.canvas({ pane: "tocas", padding: 0.3 });
+  }
+  const renderer = tocasRend, pane = "tocas";
   const m = (r) => r * 100 / MUNDO * S;        // metros -> unidades do mapa
   for (const g of d.grupos || []) {
     const tit = `<b>${esc(g.especie_nome || "Caça pequena")}</b><br>${g.tocas.length ? `${g.tocas.length} toca${g.tocas.length > 1 ? "s" : ""} vista${g.tocas.length > 1 ? "s" : ""}` : ""}`;
     for (const c of g.comer) {
-      L.circle(toLL(c), { radius: m(c.raio || 40), color: "#7a9a3a", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10, interactive: true })
+      L.circle(toLL(c), { renderer, pane, radius: m(c.raio || 40), color: "#7a9a3a", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10, interactive: true })
         .bindTooltip(`${tit}<br>Área de comer do grupo (~${c.raio || 40} m). Na hora de comer eles ficam a 2–15 m das tocas.`).addTo(grupoTocas);
     }
     for (const c of g.aves) {
-      L.circle(toLL(c), { radius: m(Math.max(c.raio || 10, 10)), color: "#3f7f9c", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10 })
+      L.circle(toLL(c), { renderer, pane, radius: m(Math.max(c.raio || 10, 10)), color: "#3f7f9c", weight: 1.5, dashArray: "4 4", fillOpacity: 0.10 })
         .bindTooltip(`<b>${esc(g.especie_nome || "Aves")}</b><br>Lugar das aves (~${c.raio || 10} m)`).addTo(grupoTocas);
     }
     for (const p of g.tocas) {
-      L.circleMarker(toLL({ x: p[0], y: p[1] }), { radius: 3, color: "#3b2b18", weight: 1, fillColor: "#c9a23a", fillOpacity: 0.95 })
-        .bindTooltip(`${tit}<br>Toca: o cão faz o bicho sair dela`).addTo(grupoTocas);
+      L.circleMarker(toLL({ x: p[0], y: p[1] }), { renderer, pane, radius: 3, color: "#3b2b18", weight: 1, fillColor: "#c9a23a", fillOpacity: 0.95 })
+        .bindTooltip(`${tit}<br>Toca: o cão faz o bicho sair dela`).addTo(grupoTocasPontos);
     }
   }
+  tocasPontosVisiveis();
 }
 setTimeout(carregarTocas, 1500);
 
 let poisTexto = "";
 // 14/12: quando chegam os ícones do jogo (ou mudam), redesenha o que usa eles
-document.addEventListener("icones-jogo", () => {
-  poisTexto = ""; zonasTexto = ""; barracasTexto = "";
-  // 14/12: o botão da aba Caça pequena com o ícone do próprio jogo (coelho da caça pequena)
+// 14/12: o botão da aba Caça pequena com o ícone do próprio jogo (coelho da caça pequena)
+function iconeAbaPequena() {
   const bp = $("aba-pequena"), ic = imgTag("Animals.HuntType.Small", "", "ic-jogo ic-aba");
   if (bp && ic && bp.querySelector("svg")) bp.querySelector("svg").outerHTML = ic;
+}
+iconeAbaPequena();          // a lista guardada da última vez já serve
+document.addEventListener("icones-jogo", () => {
+  poisTexto = ""; zonasTexto = ""; barracasTexto = ""; tocasTexto = ""; marcasTexto = "";
+  iconeAbaPequena();
   try { carregarPois(); } catch { /* o ciclo normal redesenha */ }
 });
 async function carregarPois() {

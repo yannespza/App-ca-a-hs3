@@ -28,6 +28,9 @@ function T.exportar(ctx)
             local id = numero(z.ZoneId)
             if not id or estado.zonas[id] then return end
             local l = z:K2_GetActorLocation()
+            -- zona que o jogo ainda está criando fica um instante em (0,0): espera a próxima passada (14/12, conferência:
+            -- 2 zonas tinham sido guardadas em 0,0)
+            if l.X == 0 and l.Y == 0 then return end
             estado.zonas[id] = { id = id, grupo = numero(z.GroupID), classe = tipo, especie = esp,
                                  x = math.floor(l.X), y = math.floor(l.Y), raio = math.floor((z.ZoneRadius or 0) / 100 + 0.5) }
             estado.n = estado.n + 1

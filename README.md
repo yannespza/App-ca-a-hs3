@@ -20,6 +20,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `pos.txt` | mod, 0,2 s (só quando muda) | posição e direção do caçador, para a seta do mapa |
 | `events.jsonl` | mod | `marcado`, `peso_marcado`, `abate`, `recompensa`, `compra`, `mochila`, `empalhado`, `foto_trofeu`, `tecla` |
 | `alvejados.json`, `mortos.json` | mod | animais com tiro seu (feridos/mortos) e mortos que o jogo marca no mapa |
+| `tocas_<mapa>.json` | mod | tocas, áreas de comer e pontos das aves da caça pequena carregados perto do caçador (`Scripts/tocas.lua`, a cada 60 s); o app junta tudo em `carreiras/<save>/tocas_<mapa>.json` |
 | `horarios_<mapa>.json` | mod | horários de comer e dormir de cada espécie lidos do EcoSim (o app usa no horário das zonas e da tocaia) |
 | `carreira.json` | mod | carreira guardada pelo jogo: abates por espécie e por tipo de arma, distância a pé, objetivos do diário (meta e cumpridos), contratos de história feitos (a cada 60 s) |
 | `animais.json`, `equipamento.json`, `mochila.json`, `armas.json`, `contratos_jogo.json` | mod | animais vivos, inventário/roupa, mochila, munição e acessórios das armas da mochila, contratos do jogo |

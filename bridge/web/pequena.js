@@ -69,11 +69,11 @@ function pqColonias() {
   return `<div class="hist-filtros"><select onchange="pqFiltrar(this.value)"><option value="">Todas as espécies (${tudo.length})</option>
       ${esp.map(([t, n]) => `<option value="${esc(t)}" ${t === pqFiltro ? "selected" : ""}>${esc(n || t)} (${tudo.filter(c => c.especie === t).length})</option>`).join("")}</select>
       <span class="item-sub">${pqDados.reserva && tudo[0].dist_m != null ? "da mais perto para a mais longe" : ""}</span></div>
-    <p class="item-sub">Cada toca é um buraco: o cão faz o bicho sair dela. Na hora de comer eles ficam a 2–15 m das tocas. Peru e faisão: a área onde o grupo come.</p>
+    <p class="item-sub">Cada toca é um buraco: o cão faz o bicho sair dela. Na hora de comer eles ficam a 2–15 m das tocas. Aves (codorna, faisão, peru): os pontos onde o jogo põe o grupo.</p>
     <div class="pq-lista">${l.map(c => `<article class="pq-card">
       <div class="pq-cab">${pqEmblema(c.especie) || `<span class="pq-sil">${silhueta(c.grupo_ic, c.especie)}</span>`}
         <div><b>${esc(c.especie_nome || "")}</b><small>${c.lugar ? `perto de ${esc(c.lugar)}` : "grupo " + esc(c.grupo)}${c.dist_m != null ? ` · ${pqMetros(c.dist_m)}` : ""}</small></div>
-        <span class="pq-tag">${c.tipo === "toca" ? `${c.tocas} toca${c.tocas > 1 ? "s" : ""}` : c.tipo === "moita" ? "moita" : "área de comer"}</span></div>
+        <span class="pq-tag">${c.tipo === "toca" ? `${c.tocas} toca${c.tocas > 1 ? "s" : ""}` : c.pontos > 1 ? `${c.pontos} pontos das aves` : "ponto das aves"}</span></div>
       <div class="pq-lin"><span>Come ${esc(c.horario.comer || "–")}</span>${c.horario.comendo_agora === true ? `<span class="pq-agora">comendo agora</span>` : c.horario.comendo_agora === false ? `<span>fora da hora de comer</span>` : ""}</div>
       ${pqCabLinha(c)}${pqAcoes(c)}</article>`).join("")}</div>
     ${filtradas.length > l.length ? `<p><button class="btn-papel" onclick="pqTodas=true;renderPequena(true)">Mostrar todas (${filtradas.length})</button></p>` : ""}`;

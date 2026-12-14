@@ -1211,7 +1211,13 @@ body.apk .so-apk { display: inline-flex !important; }
 .ficha-dicas-peq p { margin: 2px 0; }
 
 /* 14/12: aba Caça pequena (pequena.js) */
-.trilho button .ic-aba { width: 28px; height: 28px; }
+.trilho button .ic-aba { width: 26px; height: 26px; }
+@media (max-width: 820px) {
+  /* 14/12 (conferência): com a 9ª aba os nomes compridos cortavam ("PEQUE…", "CAÇAD…"); cada botão fica do tamanho do
+     nome dele e os curtos (Mapa, Loja, Earl) cedem espaço */
+  .trilho button { flex: 1 1 auto !important; }
+  .trilho button .ic-aba { width: 22px; height: 22px; }
+}
 .pq-earl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .pq-earl .ic-jogo { width: 22px; height: 22px; }
 .pq-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }

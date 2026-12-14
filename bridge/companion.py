@@ -1358,6 +1358,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if fresca and time.time() - getattr(self, "_pequenos_ts", 0) >= 10:
                 self._pequenos_ts = time.time()
                 reg = self.dados.setdefault("pequenos_vistos", {})
+                if pequenos.migrar(self.dados):
+                    self.salvar_pendente = True
                 antes = len(reg.get(self.nivel()) or [])
                 if pequenos.anotar(reg, self.nivel(), vivos.get("animais") or [], self.dados.get("dia_jogo"), time.time()) \
                         or len(reg.get(self.nivel()) or []) != antes:
@@ -1421,10 +1423,16 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         guardadas = carregar_json(copia, {}) or {}
         if not isinstance(guardadas, dict):
             guardadas = {}
+        # zona que o jogo ainda estava criando vinha em (0,0) (14/12, conferência: 2 guardadas assim): fora
+        lixo = [k for k, z in guardadas.items() if not isinstance(z, dict) or (not z.get("x") and not z.get("y"))]
+        for k in lixo:
+            del guardadas[k]
         d = carregar_json(self.caminho(f"tocas_{nivel}.json"), None)
-        novas = 0
+        novas = len(lixo)
         for z in (d.get("zonas") if isinstance(d, dict) else None) or []:
             try:
+                if not z["x"] and not z["y"]:
+                    continue
                 chave = f'{z["classe"]}:{int(z["x"]) // 100}:{int(z["y"]) // 100}'      # mesmo lugar = mesma zona
             except (KeyError, TypeError, ValueError):
                 continue

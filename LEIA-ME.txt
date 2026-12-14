@@ -135,6 +135,14 @@ O que tem em cada aba:
   morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização;
   em cada espécie, gráficos do potencial e da idade média dos vivos dia a dia; e os
   líderes de bando que você abateu (o app avisa e acompanha o bando por 6 horas).
+- Caça pequena (coelhos, lebres, cães-da-pradaria e aves): Colônias (cada grupo de
+  tocas e de aves, com hora de comer, sua última passagem, bichos que o app já
+  reconheceu e seus abates ali; "Viajar para perto" deixa você a uns 150 m), Lagoas
+  (patos de cada lagoa e os horários), Caderno (seus abates por espécie, armas,
+  munição, distância e recordes), Álbum (espécies de cada reserva com o emblema do
+  jogo) e Pelagens raras (as que o jogo tem para cada espécie). As tocas e lagoas
+  aparecem conforme você anda perto delas com o jogo aberto (camada "Tocas" do mapa).
+  O Earl também oferece contratos só de caça pequena; há um botão para pedir um.
 - Caçadas: Resumo (com os últimos 7 dias, os recordes e a pontaria: tiros no alvo de
   quantos disparados), Histórico de abates (cada tiro como o jogo guardou: distância,
   ângulo, o que o bicho fazia, velocidade e energia da bala, se atravessou, órgãos,

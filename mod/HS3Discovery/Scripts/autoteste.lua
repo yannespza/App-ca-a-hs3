@@ -63,6 +63,8 @@ local GRUPOS = {
     -- cards de som, zona e pegada (os blueprints só carregam com o jogo andando: ausência é aviso)
     situacoes = { obj = { "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload",
                           "/HS3Core/UI/Interaction/W_HS3InteractionPrompt.W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated" } },
+    -- 14/12: tocas e áreas de comer da caça pequena (opcional: as zonas só existem carregadas perto do caçador)
+    tocas = { opcional = true, inst = { AnimalZoneBase = { "ZoneId", "GroupID", "CreatureTag", "ZoneRadius" } } },
     -- sala de troféus (opcional: só existe depois da primeira taxidermia)
     trofeus = { opcional = true, inst = { TaxidermyStandsSaveChunk = { "PerLevelStandsSavedData" } } },
 }

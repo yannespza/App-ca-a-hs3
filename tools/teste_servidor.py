@@ -752,6 +752,14 @@ confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=74738, x=3000)], 6, 2000) =
         and _peq.info(_reg, "Texas_a", 74738)["visitas"] == 2, "caça pequena: reconhece o pato que voltou com outro número")
 confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=77, x=900000)], 7, 3000) == 0,
         "caça pequena: igual mas longe do grupo é outro bicho")
+# 14/12 (conferência): genética quase igual (0,0005) ou idade que subiu mais que os dias passados = outro bicho
+confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=78, genetica=0.2848)], 7, 3100) == 0
+        and _peq.anotar(_reg, "Texas_a", [dict(_pato, id=79, idade_dias=1190)], 7, 3200) == 0
+        and _peq.anotar(_reg, "Texas_a", [dict(_pato, id=80, idade_dias=1134)], 8, 3300) == 1,
+        "caça pequena: só reconhece com genética igual e idade coerente com os dias passados")
+_dd = {"pequenos_vistos": {"Texas_a": [{"visitas": 3, "ids": [1, 2, 3]}, {"visitas": 1, "ids": [9]}]}}
+confere(_peq.migrar(_dd) == 1 and _dd["pequenos_vistos"]["Texas_a"][0] == {"visitas": 1, "ids": [3]} and _peq.migrar(_dd) == 0,
+        "caça pequena: os 'já visto' da regra antiga voltam a 1, uma vez só")
 
 # 14/12: contratos do Earl só de caça pequena (colônias diferentes, lagoa nova, bicho conhecido)
 import missoes as _mi           # noqa: E402
@@ -765,14 +773,29 @@ _ev = {"tipo": "abate_confirmado", "grupo": "roedor", "id": 1, "colonia": "PD:0"
 confere(_m and _ok(_m, _ev) and not _ok(_m, dict(_ev, id=2)) and _ok(_m, dict(_ev, id=3, colonia="PD:1")),
         "caça pequena: contrato de colônias diferentes não conta duas vezes a mesma colônia")
 _m = _mi.contrato_pequeno(_col, _lag, ["roedor", "pato"], _ng, 0, "lagoa_nova")
-_ev = {"tipo": "abate_confirmado", "grupo": "pato", "id": 5, "lagoa": "lagoa:1:1", "lagoa_nova": True}
-confere(_m and _ok(_m, _ev) and _ok(_m, dict(_ev, id=6, lagoa_nova=False)) and not _ok(_m, dict(_ev, id=7, lagoa="lagoa:9:9", lagoa_nova=False)),
+_ev = {"tipo": "abate_confirmado", "grupo": "pato", "id": 5, "lagoa": "lagoa:1:1", "lagoa_xy": [0, 0], "lagoa_nova": True}
+confere(_m and _ok(_m, _ev) and _ok(_m, dict(_ev, id=6, lagoa_nova=False, lagoa="lagoa:1:2", lagoa_xy=[9000, 0]))
+        and not _ok(_m, dict(_ev, id=7, lagoa="lagoa:9:9", lagoa_xy=[900000, 0], lagoa_nova=False)),
         "caça pequena: lagoa nova vale para a lagoa que era nova e não para uma já usada")
 _m = _mi.contrato_pequeno(_col, _lag, ["roedor", "pato"], _ng, 0, "conhecido")
 confere(_m and not _ok(_m, {"tipo": "abate_confirmado", "grupo": "roedor", "id": 8, "visitas": 1})
         and _ok(_m, {"tipo": "abate_confirmado", "grupo": "roedor", "id": 9, "visitas": 3})
         and not _ok(_m, {"tipo": "abate_confirmado", "grupo": "cervo", "id": 10, "visitas": 3}),
         "caça pequena: bicho conhecido = pequeno já visto 2 vezes ou mais")
+
+# 14/12 (conferência): ronda pelas colônias vale chegando a 100 m no mapa, mesmo sem saber a altura do chão
+_col2 = [dict(c, grupo=i) for i, c in enumerate(_col)] + [{"chave": "PD:9", "grupo_ic": "roedor", "tipo": "toca", "x": 9000000, "y": 0,
+                                                              "especie_nome": "Cão-da-pradaria", "lugar": None, "grupo": 9}]
+_m = _mi.contrato_pequeno(_col2, _lag, ["roedor", "pato"], _ng, 0, "ronda")
+_l0 = _m["locais"][0]
+_fora = lambda *a: False            # a medida com altura diria "longe"
+confere(_mi.conta(_m, {"tipo": "posicao", "pos": {"x": _l0["x"] + 5000, "y": _l0["y"], "z": 99999}}, _fora, None)
+        and not _mi.conta(_m, {"tipo": "posicao", "pos": {"x": _l0["x"] + 5000, "y": _l0["y"], "z": 0}}, _fora, None),
+        "caça pequena: ronda conta a colônia a 50 m no mapa (uma vez só)")
+_esc = {l["hash"] for l in _m["locais"]}
+_dist = lambda c: abs(c["x"] - _l0["x"])
+confere(max(_dist(c) for c in _col2 if c["chave"] in _esc) <= min([_dist(c) for c in _col2 if c["chave"] not in _esc] or [9e12]),
+        "caça pequena: ronda escolhe colônias vizinhas")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

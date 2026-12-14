@@ -118,7 +118,7 @@ function jaVistoHtml(v) {
   if (!v) return "";
   if ((v.visitas || 1) < 2) return `<div class="ficha-lin"><span>Este bicho</span><b>primeira vez que você vê${v.primeiro_dia != null ? ` (dia ${v.primeiro_dia})` : ""}</b></div>`;
   return `<div class="ficha-lin"><span>Este bicho</span><b>já visto ${v.visitas} vezes${v.primeiro_dia != null ? ` · desde o dia ${v.primeiro_dia}` : ""}</b></div>
-    <div class="ficha-peso-ant">O jogo muda o número dele a cada vez; o app reconhece pelo sexo, genética e tamanho.</div>`;
+    <div class="ficha-peso-ant">O jogo muda o número dele a cada vez; o app reconhece pela espécie, sexo, genética e idade.</div>`;
 }
 // 14/12 (caça pequena, item 4): o que o próprio jogo diz de cada espécie pequena (EcoSim: sai da toca/moita com o cão;
 // nenhuma deixa rastro nem é acuada)

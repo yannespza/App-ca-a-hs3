@@ -1108,7 +1108,9 @@ local function writeAnimals()
             if cs then
                 item.peso_kg, item.faixa_idade, item.idade_dias, item.genetica = cs.peso, cs.faixa, cs.dias, cs.gen
                 item.escala = cs.escala
-                if cs.lend and cs.lend > 0 then item.lendario = cs.lend end
+                -- 14/12 (conferência): a genética com 6 casas (o arquivo grava 4) para reconhecer o mesmo bicho pequeno
+                if type(cs.gen) == "number" then item.gen6 = math.floor(cs.gen * 1000000 + 0.5) end
+                if type(cs.lend) == "number" and cs.lend > 0 then item.lendario = cs.lend end
                 if cs.sexo == 0 or cs.sexo == 1 then item.sexo = cs.sexo end
             end
             local pequeno = false

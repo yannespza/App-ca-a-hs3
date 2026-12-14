@@ -29,6 +29,9 @@ function silArquivo(especie) {
 // o mod exporta os ícones do jogo (jogo_dados.json: icones_tag, mapicons, medalhas; /api/icones). A silhueta do bicho
 // sai do ícone de espécie do jogo (o escudo sem a borda: /api/sil/...). Sem os ícones (mod antigo), fica a de antes.
 let ICONES_JOGO = { tags: {}, mapa: {}, medalhas: {} };
+// 14/12 (conferência): a lista da última vez fica guardada no navegador, para a página já abrir com as imagens do
+// jogo (antes abria 1 instante com os desenhos antigos e só trocava no que era redesenhado)
+try { const g = JSON.parse(localStorage.getItem("hs3_icones_jogo") || "null"); if (g && g.tags && g.mapa && g.medalhas) ICONES_JOGO = g; } catch { /* sem guardado */ }
 const SIL_GRUPO_TAG = { cervo: "Animals.Types.Deer.WhiteTail.Colorado", alce: "Animals.Types.Elk", antilocapra: "Animals.Types.Pronghorn.American",
   carneiro: "Animals.Types.Sheep.Bighorn.Colorado", bisao: "Animals.Types.Bison.American.Plains", porco: "Animals.Types.Pig.Feral",
   pato: "Animals.Types.Bird.Duck.Black", ganso: "Animals.Types.Bird.Goose.Canada", peru: "Animals.Types.Bird.Turkey.RioGrande",
@@ -76,6 +79,7 @@ async function carregarIconesJogo() {
     if (!r || !r.tags) return;
     const novo = JSON.stringify(r) !== JSON.stringify(ICONES_JOGO);
     ICONES_JOGO = r;
+    if (novo) { try { localStorage.setItem("hs3_icones_jogo", JSON.stringify(r)); } catch { /* cheio ou bloqueado */ } }
     if (novo) document.dispatchEvent(new Event("icones-jogo"));
   } catch { /* app antigo ou sem resposta: fica com os desenhos do app */ }
 }

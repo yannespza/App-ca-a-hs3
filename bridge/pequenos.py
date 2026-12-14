@@ -4,21 +4,26 @@ quando ele volta.
 Estudo de 14/12 (docs/descobertas-tecnicas-hs3.md, "Caça pequena"): o jogo dá número novo (EcoSimCreatureId) a cada
 bicho pequeno toda vez que cria o ator perto do caçador, mas o indivíduo é o mesmo (o jogo guarda um estoque por grupo,
 fora do save). Pares achados: pato 41974 -> 74738 idêntico (1132 d, 0,639 kg, gen 0,284, escala 0,971); coelho
-107577 -> 58340 (472 -> 474 d). "Impressão digital": espécie + sexo + genética + escala, a idade só sobe, e o grupo
-fica no mesmo lugar.
+107577 -> 58340 (472 -> 474 d). "Impressão digital": espécie + sexo + genética, a idade só sobe os dias que passaram,
+e o grupo fica no mesmo lugar (a escala não conta: sai da genética).
 
 Guarda em dados["pequenos_vistos"][reserva] uma lista de indivíduos:
-  {esp, sexo, gen, esc, idade, peso, x, y, ids: [últimos números], visitas, primeiro, primeiro_dia, ultimo, ultimo_dia}
+  {esp, sexo, gen, gen6, idade, peso, x, y, ids: [últimos números], visitas, primeiro, primeiro_dia, ultimo, ultimo_dia}
 """
 import math
 
 import populacao
 
 MAX_POR_RESERVA = 3000
-TOL_GEN = 0.002          # genética e escala: o jogo guarda iguais; folga para o arredondamento
-TOL_ESC = 0.003
-TOL_GEN_SEM_ESCALA = 0.0006
+# 14/12 17h50 (conferência): a escala NÃO ajuda: é só 0,90 + 0,25 x genética (conferido em 5 grupos, erro < 0,0001). E a
+# folga antiga da genética (0,002) juntava bichos diferentes: no mesmo bando havia pares a 0,0004–0,0017 um do outro.
+# Agora: genética igual (as 4 casas do arquivo; 6 casas quando o mod manda "gen6"), mesma espécie e sexo, e a idade só
+# pode ter subido os dias de jogo que passaram desde a última vez (o coelho do estudo foi de 472 para 474 dias).
+TOL_GEN = 0.00006        # igual nas 4 casas que o mod grava
+TOL_GEN6 = 1
+FOLGA_IDADE = 2
 LONGE_CM = 40000         # o grupo não muda de lugar: o mesmo bicho volta a menos de 400 m de onde foi visto
+REGRA = 2                # sobe quando a regra muda (ver migrar)
 
 
 def _numero(v):
@@ -34,24 +39,45 @@ def digital(a):
         return None
     if a.get("x") == 0 and a.get("y") == 0:
         return None
-    return {"esp": a["especie"], "sexo": sexo, "gen": gen, "esc": _numero(a.get("escala")),
+    return {"esp": a["especie"], "sexo": sexo, "gen": gen, "gen6": _numero(a.get("gen6")), "esc": _numero(a.get("escala")),
             "idade": _numero(a.get("idade_dias")), "peso": _numero(a.get("peso_kg")), "x": a["x"], "y": a.get("y") or 0}
 
 
-def _parecido(e, d):
+def _parecido(e, d, dia=None):
     if e["esp"] != d["esp"] or e["sexo"] != d["sexo"]:
         return None
-    dg = abs(e["gen"] - d["gen"])
-    if e.get("esc") is not None and d["esc"] is not None:
-        if dg > TOL_GEN or abs(e["esc"] - d["esc"]) > TOL_ESC:
+    if e.get("gen6") is not None and d.get("gen6") is not None:
+        if abs(e["gen6"] - d["gen6"]) > TOL_GEN6:
             return None
-    elif dg > TOL_GEN_SEM_ESCALA:
-        return None
-    if e.get("idade") is not None and d["idade"] is not None and d["idade"] < e["idade"] - 2:
-        return None                                   # a idade só sobe
+        dg = abs(e["gen6"] - d["gen6"]) / 1e6
+    else:
+        dg = abs(e["gen"] - d["gen"])
+        if dg > TOL_GEN:
+            return None
+    if e.get("idade") is not None and d["idade"] is not None:
+        if d["idade"] < e["idade"] - 1:
+            return None                                   # a idade só sobe
+        if isinstance(dia, (int, float)) and isinstance(e.get("ultimo_dia"), (int, float)) \
+                and d["idade"] > e["idade"] + max(0, dia - e["ultimo_dia"]) + FOLGA_IDADE:
+            return None                                   # ...e só os dias que passaram
     if math.hypot(e["x"] - d["x"], e["y"] - d["y"]) > LONGE_CM:
         return None
     return dg
+
+
+def migrar(dados):
+    """Os "já visto" contados com a regra antiga (folgada) podem ser de bichos diferentes: voltam a 1 (o número de
+    agora fica). Devolve quantos foram refeitos."""
+    if dados.get("pequenos_regra") == REGRA:
+        return 0
+    n = 0
+    for lista in (dados.get("pequenos_vistos") or {}).values():
+        for e in lista if isinstance(lista, list) else []:
+            if (e.get("visitas") or 1) > 1:
+                e["visitas"], e["ids"] = 1, (e.get("ids") or [])[-1:]
+                n += 1
+    dados["pequenos_regra"] = REGRA
+    return n
 
 
 def anotar(reg, nivel, vivos, dia, agora):
@@ -70,14 +96,14 @@ def anotar(reg, nivel, vivos, dia, agora):
         id_ = a["id"]
         e = por_id.get(id_)
         if e is None:
-            cand = [(dg, c) for c in lista if id(c) not in usados for dg in [_parecido(c, d)] if dg is not None]
+            cand = [(dg, c) for c in lista if id(c) not in usados for dg in [_parecido(c, d, dia)] if dg is not None]
             if cand:
                 e = min(cand, key=lambda x: x[0])[1]
                 e["ids"] = (e.get("ids") or [])[-9:] + [id_]
                 e["visitas"] = (e.get("visitas") or 1) + 1
                 voltaram += 1
             else:
-                e = {"esp": d["esp"], "sexo": d["sexo"], "gen": d["gen"], "esc": d["esc"], "ids": [id_], "visitas": 1,
+                e = {"esp": d["esp"], "sexo": d["sexo"], "gen": d["gen"], "ids": [id_], "visitas": 1,
                      "primeiro": agora, "primeiro_dia": dia}
                 lista.append(e)
             por_id[id_] = e
@@ -87,8 +113,8 @@ def anotar(reg, nivel, vivos, dia, agora):
             e["idade"] = d["idade"]
         if d["peso"] is not None:
             e["peso"] = round(d["peso"], 3)
-        if e.get("esc") is None and d["esc"] is not None:
-            e["esc"] = d["esc"]
+        if e.get("gen6") is None and d["gen6"] is not None:
+            e["gen6"] = d["gen6"]
         if isinstance(a.get("lendario"), int) and a["lendario"] > 0:      # pelagem rara (aba Caça pequena › Pelagens)
             e["lendario"] = a["lendario"]
     if len(lista) > MAX_POR_RESERVA:
