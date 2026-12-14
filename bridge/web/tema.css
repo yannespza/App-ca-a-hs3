@@ -791,6 +791,8 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .fa-med { display: flex; gap: 12px; align-items: center; background: var(--papel); border: 2px solid var(--liquen); border-radius: 8px; padding: 10px 12px; --cor: var(--liquen); border-color: var(--cor); }
 .fa-med.bronze { --cor: var(--med-bronze); } .fa-med.prata { --cor: var(--med-prata); } .fa-med.ouro { --cor: var(--med-ouro); } .fa-med.platina { --cor: var(--med-platina); } .fa-med.nota { --cor: var(--musgo); }
 .fa-selo { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%; background: var(--cor); color: var(--papel); border: 3px double var(--papel); outline: 2px solid var(--cor); display: grid; place-items: center; font: 700 11px var(--cond); letter-spacing: .5px; text-align: center; }
+.fa-med-img { width: 74px; height: 74px; object-fit: contain; flex: 0 0 74px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.fa-selo[hidden] { display: none; }
 .fa-med span, .fa-mini span, .fa-stat span { display: block; font: 500 11px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--liquen); }
 .fa-med b { display: block; font: 700 24px/1.1 var(--cond); }
 .fa-med small { font-size: 12px; color: var(--liquen); }

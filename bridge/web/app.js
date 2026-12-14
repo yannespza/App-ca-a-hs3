@@ -3190,6 +3190,8 @@ function faTiroHtml(t, a, total) {
       : (t.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(t.orgaos_nome.join(", "))}</b></div></div>` : ""}
   </div>`;
 }
+// medalha com a imagem do próprio jogo (tela de abate); sem a imagem, o selo desenhado pelo app
+const faSelo = (img, txt) => `${img ? `<img class="fa-med-img" src="${esc(img)}" alt="" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ""}<div class="fa-selo" aria-hidden="true"${img ? " hidden" : ""}>${esc(txt)}</div>`;
 function fichaAbateHtml(a) {
   const f = a.figuras || {};
   const p = a.pontuacao;
@@ -3231,11 +3233,11 @@ function fichaAbateHtml(a) {
     </div>
     <div class="fa-medalhas">
       ${a.pontos_trofeu ? `<div class="fa-med ${MED_CLASSE[med] || "sem"}">
-        <div class="fa-selo" aria-hidden="true">${esc((MED_NOME[med] || "–").toUpperCase())}</div>
+        ${faSelo(f.med_trofeu, (MED_NOME[med] || "–").toUpperCase())}
         <div><span>Troféu</span><b>${num1(a.pontos_trofeu)} pts</b><small>${med ? esc(MED_NOME[med]) : "Sem medalha"}${prox ? ` · ${esc(prox[0].toLowerCase())} a partir de ${num1(prox[1])}` : f.medalhas && f.medalhas.max ? ` · máximo ${num1(f.medalhas.max)}` : ""}</small></div></div>` : ""}
-      ${p ? `<div class="fa-med nota">
-        <div class="fa-selo" aria-hidden="true">${Math.round(100 * p.total / (p.max || 1))}%</div>
-        <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${perdas.length ? `Perdeu ${num1(perdas.reduce((s, i) => s + i.max - i.pts, 0))}: ${esc(perdas.map(i => i.nome.toLowerCase()).join(", "))}` : "Nota cheia"}</small></div></div>` : ""}
+      ${p ? `<div class="fa-med ${({ Bronze: "bronze", Prata: "prata", Ouro: "ouro", Platina: "platina" })[f.med_caca_nome] || "nota"}">
+        ${faSelo(f.med_caca, Math.round(100 * p.total / (p.max || 1)) + "%")}
+        <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${f.med_caca_nome ? esc(f.med_caca_nome) + " · " : ""}${perdas.length ? `Perdeu ${num1(perdas.reduce((s, i) => s + i.max - i.pts, 0))}: ${esc(perdas.map(i => i.nome.toLowerCase()).join(", "))}` : "Nota cheia"}</small></div></div>` : ""}
       <div class="fa-mini">
         ${(p && p.creditos != null) || a.creditos_jogo != null ? `<div><span>Rendeu</span><b>$ ${fmt(p && p.creditos != null ? p.creditos : a.creditos_jogo)}</b></div>` : ""}
         ${(p && p.xp != null) || a.xp_jogo != null ? `<div><span>Experiência</span><b>${fmt(p && p.xp != null ? p.xp : a.xp_jogo)} XP</b></div>` : ""}

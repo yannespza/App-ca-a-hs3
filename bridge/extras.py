@@ -1720,6 +1720,10 @@ class figuras_abate:
                 if chave:
                     self.icone[chave] = c["icone"]
         self.caes = {c.get("raca"): c for c in jd.get("caes") or [] if c.get("raca")}
+        # 14/12: faixas da nota da caçada (fração da nota máxima) de cada medalha, como o jogo exporta; sem elas, as do jogo
+        self.faixas_caca = sorted(((m.get("faixa") or [0])[0], (m.get("tier") or "").split(".")[-1])
+                                  for m in jd.get("medalhas") or [] if (m.get("tag") or "").endswith(".Hunt")) or \
+            [(0.0, "Bronze"), (0.5, "Silver"), (0.75, "Gold"), (0.9, "Platinum")]
         self._cache = {}
 
     @staticmethod
@@ -1761,6 +1765,15 @@ class figuras_abate:
         m = sorted(((MEDALHAS.get(k.split(".")[-1], k.split(".")[-1]), v) for k, v in (e.get("medalhas") or {}).items()), key=lambda x: x[1])
         return {"lista": [[n, round(v, 1)] for n, v in m], "max": e.get("medalha_max")} if m else None
 
+    MED_TIER = {1: "Bronze", 2: "Silver", 3: "Gold", 4: "Platinum"}
+
+    def medalha_caca(self, total, maximo):
+        """Medalha da nota da caçada pela fração da nota máxima (mesmas faixas da tela de abate do jogo)."""
+        if not maximo:
+            return None
+        fr = total / maximo
+        return next((t for ini, t in reversed(self.faixas_caca) if fr >= ini - 1e-6), "Bronze")
+
     def anotar(self, a):
         tag = a.get("especie") or ""
         chave = (tag, a.get("reserva"))
@@ -1773,6 +1786,15 @@ class figuras_abate:
         cao = a.get("cao") if isinstance(a.get("cao"), dict) else None
         if cao and cao.get("raca"):
             f["cao"], f["cao_raca"] = self.cao(cao["raca"])
+        # medalhas com a imagem do próprio jogo (exportada pelo mod: img/medalha_Animal_Gold.png etc.)
+        tier = self.MED_TIER.get(a.get("medalha_nivel"))
+        if tier:
+            f["med_trofeu"] = self._img(f"medalha_Animal_{tier}.png")
+        p = a.get("pontuacao") or {}
+        tc = self.medalha_caca(p.get("total") or 0, p.get("max")) if p.get("max") else None
+        if tc:
+            f["med_caca"] = self._img(f"medalha_Hunt_{tc}.png")
+            f["med_caca_nome"] = MEDALHAS.get(tc, tc)
         for t in a.get("tiros_save") or []:
             t["img_arma"] = self._img(self.icone.get(str(t.get("arma") or "")))
             t["img_municao"] = self.municao(t.get("municao"))

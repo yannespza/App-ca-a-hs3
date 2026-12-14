@@ -849,3 +849,19 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   (Server_TriggerBushBirdReplenishment(grupo)): existe população por grupo de tocas e reposição de aves nas moitas.
 - Abates do usuário (14/12): 79 de caça pequena (coelho 28, peru 28, ganso 9, faisão 4, pato-preto 4,
   cão-da-pradaria 2, chukar 2, marreca 1, pomba 1). Os 28 perus são de 26–27/11, antes do app guardar peso e pontos.
+
+## Medalhas da tela de abate (14/12 13h54–14h03, sondas dev\sonda_medalhas1–3)
+
+- As medalhas ficam em `/Script/HS3AnimalsRuntime.Default__HS3AnimalScoreSettings` › `MedalRangeInfoList` (12 itens,
+  FMedalInfo: Tag, MedalTier, Range, Name, Image, DisabledImage, Color). Tags: `Animals.Scoring.Animal` (troféu,
+  `T_UI_Medal_Animal_<Bronze|Silver|Gold|Platinium>`, escudo com cabeça de veado), `Animals.Scoring.Hunt` (nota da
+  caçada, `T_UI_Medal_Hunter_*`, escudo com caçador) e `Animals.Scoring.Genetics` (`T_Icon_Medal_*`, engrenagem com
+  taça). Faixas iguais nos três: bronze 0–0,5, prata 0,5–0,75, ouro 0,75–0,9, platina 0,9–1 (fração da nota máxima).
+  Imagem = Texture2D (desenha); DisabledImage = material `MI_UI_Medal_*_GrayScale` (não desenhar) e vazia na genética.
+- Exportadas para `img\medalha_<Animal|Hunt|Genetics>_<tier>.png` (512 px). O exportar.lua (versão 4) refaz isso
+  sozinho e grava `medalhas` no jogo_dados.json.
+- **13:54:40, o jogo FECHOU com a sonda_medalhas1** (ACCESS_VIOLATION lendo 0x10 em UObjectBase, logo depois de um
+  FlushAsyncLoading): o resolver da sonda chamava `GetClass()` no que o `LoadAsset_Blocking` devolveu SEM conferir
+  `IsValid()` antes; a DisabledImage da genética é vazia e voltou um objeto nulo. O exportar.lua não tem esse problema
+  (confere `valid(o)`). Regra: depois de `LoadAsset_Blocking`, sempre `o ~= nil and o:IsValid()` antes de qualquer método.
+  E rodar sonda só 90 s depois do "save carregado" do output.txt, não depois do clique em Continuar.

@@ -3,7 +3,7 @@
 -- Roda em lotes para não travar o jogo. Uso: local exp = dofile(DIR .. "Scripts\\exportar.lua"); exp.iniciar(ctx)
 
 local M = {}
-M.VERSAO = 3
+M.VERSAO = 4   -- 4 (14/12): medalhas do jogo (imagens da tela de abate)
 local VERSAO_DADOS = M.VERSAO
 
 local function txt(x) local ok, s = pcall(function() return x:ToString() end); return ok and s or "" end
@@ -126,7 +126,24 @@ function M.iniciar(ctx)
     end
 
     -- fila de tarefas (cada uma processa um item)
-    local fila, saida = {}, { versao = VERSAO_DADOS, animais = {}, especies = {}, caes = {}, itens = {}, diario = {} }
+    local fila, saida = {}, { versao = VERSAO_DADOS, animais = {}, especies = {}, caes = {}, itens = {}, diario = {}, medalhas = {} }
+
+    -- 14/12: medalhas do jogo (troféu do animal, nota da caçada e genética): nome, faixa, cor e a imagem que a tela de
+    -- abate mostra (HS3AnimalScoreSettings.MedalRangeInfoList). Só a imagem normal: a "apagada" é material (não desenha).
+    fila[#fila + 1] = function()
+        local st = StaticFindObject("/Script/HS3AnimalsRuntime.Default__HS3AnimalScoreSettings")
+        if not valid(st) then return end
+        local lista = {}
+        pcall(function() st.MedalRangeInfoList:ForEach(function(_, e) lista[#lista + 1] = e:get() end) end)
+        for _, m in ipairs(lista) do
+            local t, tier = tag(m.Tag), tag(m.MedalTier)
+            local e = { tag = t, tier = tier, nome = txt(m.Name) }
+            pcall(function() e.faixa = { m.Range.X, m.Range.Y } end)
+            local arq = "medalha_" .. (t:match("([^%.]+)$") or "x") .. "_" .. (tier:match("([^%.]+)$") or "x") .. ".png"
+            e.imagem = exportarImagem(m.Image, arq, 512)
+            saida.medalhas[#saida.medalhas + 1] = e
+        end
+    end
 
     local vistosDiario = {}
     for _, id in ipairs(ids("AnimalFieldJournalEntryDataAsset")) do
