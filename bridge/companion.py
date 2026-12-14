@@ -3051,12 +3051,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
 
     def abates_detalhados(self):
         """Todos os abates (mais novo primeiro) com nome de arma, munição e calibre legíveis, para o Histórico."""
-        itens = (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []
+        jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        itens = jd.get("itens") or []
         nome_item = {}
         for c in itens:
             chave = (c.get("item") or "").split(":")[-1]
             if chave and c.get("nome"):
                 nome_item[chave] = c["nome"]
+        fig = extras.figuras_abate(jd)
         saida = []
         for a in reversed(self.dados.get("abates") or []):
             a = dict(a)
@@ -3071,6 +3073,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             det = self.tiros_do_abate(a, nome_item)
             if det:
                 a.update(det)
+            fig.anotar(a)                  # 14/12: imagens do jogo e medalhas da espécie para a ficha do abate
             saida.append(a)
         return saida
 
@@ -3090,6 +3093,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             t["calibre_nome"] = extras.nome_calibre(self.calibre_da_municao(t.get("municao"))) if t.get("municao") else None
             org = sorted(t.get("orgaos") or [], key=lambda o: -o[1])
             t["orgaos_nome"] = list(dict.fromkeys(missoes.nome_orgao(o[0]) for o in org))
+            dano = {}                                  # 14/12: dano em cada órgão (o lado esquerdo e o direito somam)
+            for o in org:
+                n = missoes.nome_orgao(o[0])
+                dano[n] = dano.get(n, 0) + (o[1] or 0)
+            t["orgaos_dano"] = sorted(([n, round(v)] for n, v in dano.items() if v), key=lambda x: -x[1])
             t["n"] = i + 1
             tiros.append(t)
         out = {"tiros_save": tiros}

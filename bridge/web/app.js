@@ -3122,15 +3122,6 @@ async function carregarHistorico() {
 }
 const tempoMorte = t => t == null ? "" : t < 120 ? num1(t) + " s" : t < 3600 ? Math.round(t / 60) + " min" : t < 86400 ? Math.round(t / 3600) + " h (achado depois)" : "mais de 1 dia (achado depois)";
 const num1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString().replace(".", ",");
-// 08/12: a pontuação que o jogo deu ao abate, item por item (lida do save). ✔ = pontos cheios; a dica diz a regra.
-function pontuacaoHtml(p) {
-  if (!p) return "";
-  const an = (p.animal || []).map(i => `${esc(i.nome)} ${num1(i.pts)} pts`).join(" · ");
-  const it = (p.caca || []).map(i => `<span class="pt-item ${i.pts >= i.max ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica)}">${i.pts >= i.max ? "✔" : "✖"} ${esc(i.nome)} <b>${num1(i.pts)}/${num1(i.max)}</b></span>`).join("");
-  return `${an ? `<div><span>Pontos do animal</span><b>${an}</b></div>` : ""}
-    <div class="pt-linha"><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}${p.creditos != null ? ` · rendeu $${fmt(p.creditos)}` : ""}</b></div>
-    <div class="pt-itens">${it}</div>`;
-}
 let ptResumo = null;
 function pontuacaoResumoHtml() {
   const r = ptResumo;
@@ -3141,76 +3132,168 @@ function pontuacaoResumoHtml() {
     ${(perde.length ? perde : r.itens).map(i => `<tr><td><b>${esc(i.nome)}</b></td><td>${num1(i.media)} de ${num1(i.max)}</td><td>${fmt(i.perdeu)} de ${fmt(i.abates)}</td><td><small>${esc(i.dica)}</small></td></tr>`).join("")}
     </tbody></table></details>`;
 }
-// 13/12 (lista da caçada, itens 1, 4, 6, 7, 8 e 9): cada tiro do abate como o jogo guardou no save
-function tirosSaveHtml(a) {
-  const ts = a.tiros_save || [];
-  if (!ts.length && !a.galhada && !a.pelo) return "";
-  const kmh = v => v == null ? "" : `${num1(v)} km/h`;
-  const tiro = t => {
-    const partes = [
-      t.distancia_m != null ? `<span>Distância <b>${metros(t.distancia_m)}</b></span>` : "",
-      t.lado ? `<span>Ângulo <b>${esc(t.lado)}</b> <small>(${t.angulo}°)</small></span>` : "",
-      t.estado ? `<span>O bicho estava <b>${esc(t.estado)}</b>${t.bicho_ms > 0.3 ? ` <small>a ${num1(t.bicho_ms * 3.6)} km/h</small>` : ""}</span>` : "",
-      t.velocidade_ms ? `<span>Bala chegou a <b>${fmt(t.velocidade_ms)} m/s</b></span>` : "",
-      t.energia_j ? `<span>Energia no impacto <b>${fmt(t.energia_j)} J</b></span>` : "",
-      t.bagos ? `<span>Bagos que pegaram <b>${t.bagos}</b></span>` : "",
-      t.atravessou != null ? `<span>Bala <b>${t.atravessou ? "atravessou" : "ficou dentro"}</b>${t.penetrou_cm ? ` <small>(${num1(t.penetrou_cm)} cm no corpo)</small>` : ""}${t.energia_saida_j ? ` <small>saiu com ${fmt(t.energia_saida_j)} J</small>` : ""}</span>` : "",
-      t.orgaos_nome && t.orgaos_nome.length ? `<span>Órgãos <b>${esc(t.orgaos_nome.join(", "))}</b></span>` : "",
-      t.vento ? `<span>Vento <b>${t.vento === "sem vento" ? "sem vento" : `${kmh(t.vento_kmh)} ${esc(t.vento)}`}</b></span>` : "",
-      t.postura ? `<span>Você estava <b>${esc(t.postura)}</b>${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? ` <small>${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"} do bicho</small>` : ""}</span>` : "",
-      t.arma_nome ? `<span>Arma <b>${esc(t.arma_nome)}</b>${t.calibre_nome ? ` <small>${esc(t.calibre_nome)}</small>` : ""}</span>` : "",
-    ].filter(Boolean).join("");
-    return `<div class="tiro-save"><div class="tiro-tit">${ts.length > 1 ? `${t.n}º tiro` : "O tiro"}</div><div class="tiro-dados">${partes}</div></div>`;
-  };
-  const g = a.galhada;
+// 14/12 (usuário, com a tela do HS3 Atlas de exemplo: "quero algo parecido, não igual, com imagens e ícones do próprio
+// jogo"): cada abate do Histórico abre uma ficha própria. Imagens que o mod já exportou (emblema da espécie no Diário,
+// etiqueta de licença, arma, munição, cão: /api/abates → figuras). Sem vista de cima nem trajetória da bala (ficam
+// para quando houver um modelo 3D bom).
+const MED_NOME = { 1: "Bronze", 2: "Prata", 3: "Ouro", 4: "Platina" };
+const MED_CLASSE = { 1: "bronze", 2: "prata", 3: "ouro", 4: "platina" };
+let histFicha = null, histFichaScroll = 0;
+function abrirFichaAbate(id, ts) {
+  histFichaScroll = window.scrollY || 0;
+  histFicha = { id, ts };
+  renderHistorico();
+  window.scrollTo(0, 0);
+}
+function fecharFichaAbate() {
+  histFicha = null;
+  renderHistorico();
+  window.scrollTo(0, histFichaScroll);
+}
+const horaJogo = h => h == null ? "" : `${String(Math.floor(h)).padStart(2, "0")}h${String(Math.round((h % 1) * 60) % 60).padStart(2, "0")}`;
+function faGalhada(g) {
   const lados = g ? [g.esq, g.dir].filter(Boolean) : [];
-  const modelos = [...new Set(lados.map(x => x.modelo).filter(Boolean).map(m => m.toUpperCase()))];
+  if (!lados.length) return "";
   const ehGalhada = lados.some(x => x.pontas != null);
-  const val = x => ehGalhada ? (x.pontas != null ? `${x.pontas} pontas` : "?") : (x.tamanho != null ? `tamanho ${x.tamanho}` : "?");
-  const galhada = !lados.length ? "" : (lados.length === 2 && val(g.esq) !== val(g.dir) ? `${val(g.esq)} na esquerda, ${val(g.dir)} na direita` : val(lados[0]) + (lados.length === 2 && ehGalhada ? " de cada lado" : ""))
-    + (modelos.length ? ` · modelo${modelos.length > 1 ? "s" : ""} ${modelos.join(" e ")}` : "");
-  return `${ts.map(tiro).join("")}
-    ${a.andou_m != null && a.andou_m >= 5 ? `<div><span>Correu depois do 1º tiro</span><b>${metros(a.andou_m)}</b></div>` : ""}
-    ${galhada ? `<div><span>${ehGalhada ? "Galhada" : "Chifres"}</span><b>${galhada}</b></div>` : ""}
-    ${a.pelo && a.pelo.tom && a.pelo.tom !== "comum" ? `<div><span>Tom do pelo</span><b>${esc(a.pelo.tom)}</b></div>` : ""}`;
+  const val = x => ehGalhada ? (x.pontas != null ? x.pontas : "?") : (x.tamanho != null ? `tamanho ${x.tamanho}` : "?");
+  if (ehGalhada) return lados.length === 2 ? `${val(g.esq)} + ${val(g.dir)} pontas` : `${val(lados[0])} pontas`;
+  return `Chifres ${val(lados[0])}`;
+}
+function faTiroHtml(t, a, total) {
+  const kmh = v => v == null ? "" : `${num1(v)} km/h`;
+  const cal = t.calibre_nome || a.calibre_nome || "";
+  const stat = (rot, val, sub) => val ? `<div class="fa-stat"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ""}</div>` : "";
+  const maxDano = Math.max(1, ...(t.orgaos_dano || []).map(o => o[1]));
+  const cond = [
+    t.lado ? `<div><span>Ângulo</span> <b>${esc(t.lado)}</b>${t.angulo != null ? ` <small>(${t.angulo}°)</small>` : ""}</div>` : "",
+    t.estado ? `<div><span>O bicho estava</span> <b>${esc(t.estado)}${t.bicho_ms > 0.3 ? `, ${num1(t.bicho_ms * 3.6)} km/h` : ""}</b></div>` : "",
+    t.postura ? `<div><span>Você estava</span> <b>${esc(t.postura)}${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? `, ${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"} dele` : ""}</b></div>` : "",
+    t.vento ? `<div><span>Vento</span> <b>${t.vento === "sem vento" ? "sem vento" : `${kmh(t.vento_kmh)} ${esc(t.vento)}`}</b></div>` : "",
+  ].filter(Boolean).join("");
+  return `<div class="fa-tiro">
+    ${total > 1 ? `<div class="fa-tiro-n">${t.n}º tiro</div>` : ""}
+    <div class="fa-arma">
+      ${t.img_arma ? `<img class="fa-arma-img" src="${esc(t.img_arma)}" alt="" onerror="this.remove()">` : ""}
+      <div class="fa-arma-nome"><b>${esc(t.arma_nome || a.arma_nome || "Arma")}</b>${a.tem_luneta && total === 1 ? "<small>com luneta</small>" : ""}</div>
+      ${t.img_municao || cal ? `<div class="fa-mun">${t.img_municao ? `<img class="fa-mun-img" src="${esc(t.img_municao)}" alt="" onerror="this.remove()">` : ""}${cal ? `<div><b>${esc(cal)}</b><small>munição</small></div>` : ""}</div>` : ""}
+    </div>
+    <div class="fa-stats">
+      ${stat("Distância", t.distancia_m != null ? metros(t.distancia_m) : "")}
+      ${stat("Chegou a", t.velocidade_ms ? `${fmt(t.velocidade_ms)} m/s` : "")}
+      ${stat("Energia", t.energia_j ? `${fmt(t.energia_j)} J` : "")}
+      ${stat("A bala", t.atravessou == null ? "" : t.atravessou ? "atravessou" : "ficou dentro", [t.penetrou_cm ? `${Math.round(t.penetrou_cm)} cm no corpo` : "", t.energia_saida_j ? `saiu com ${fmt(t.energia_saida_j)} J` : ""].filter(Boolean).join(" · "))}
+      ${stat("Bagos que pegaram", t.bagos ? String(t.bagos) : "")}
+    </div>
+    ${cond ? `<div class="fa-cond">${cond}</div>` : ""}
+    ${(t.orgaos_dano || []).length ? `<div class="fa-orgaos"><div class="fa-sub">Dano em cada órgão</div>
+      ${t.orgaos_dano.map(o => `<span>${esc(o[0])}</span><div class="fa-barra"><i style="width:${Math.max(3, Math.round(100 * o[1] / maxDano))}%"></i></div><b>${fmt(o[1])}</b>`).join("")}</div>`
+      : (t.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(t.orgaos_nome.join(", "))}</b></div></div>` : ""}
+  </div>`;
+}
+function fichaAbateHtml(a) {
+  const f = a.figuras || {};
+  const p = a.pontuacao;
+  const med = a.medalha_nivel || 0;
+  const ml = (f.medalhas && f.medalhas.lista) || [];
+  const prox = a.pontos_trofeu != null ? ml.find(m => m[1] > a.pontos_trofeu) : null;
+  const perdas = p ? (p.caca || []).filter(i => i.pts < i.max) : [];
+  const licItem = p ? (p.caca || []).find(i => i.item === "License") : null;
+  const tiros = a.tiros_save || [];
+  const chips = [
+    a.rank_reserva ? `<span class="fa-chip forte">${a.rank_reserva.posicao}º melhor macho da reserva (de ${a.rank_reserva.de})</span>` : "",
+    faGalhada(a.galhada) ? `<span class="fa-chip">${esc(faGalhada(a.galhada))}</span>` : "",
+    a.lendario ? `<span class="fa-chip forte">Pelagem rara</span>` : a.pelo && a.pelo.tom && a.pelo.tom !== "comum" ? `<span class="fa-chip">Pelo ${esc(a.pelo.tom)}</span>` : "",
+    a.multa_fiscal ? `<span class="fa-chip ruim">Multa do fiscal $${fmt(a.multa_fiscal.valor)}</span>` : "",
+  ].filter(Boolean).join("");
+  const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div class="fa-linha"><span>${rot}</span><b>${v}</b></div>`;
+  const onde = ({ torre: "torre", esconderijo: "esconderijo", estrutura: "estrutura de caça" })[a.estrutura_tipo] || (a.torre === false ? "chão" : "");
+  const mesma = histAbates.filter(x => x.especie && x.especie === a.especie && x.pontos_trofeu);
+  const rec = mesma.reduce((m, x) => !m || x.pontos_trofeu > m.pontos_trofeu ? x : m, null);
+  const recHtml = !rec || !a.pontos_trofeu ? "" : rec === a
+    ? `<div class="fa-recorde">${mesma.length > 1 ? `É o seu recorde de ${esc(a.especie_nome || "espécie")}: o maior troféu entre ${mesma.length} abates com pontos.` : `Primeiro troféu de ${esc(a.especie_nome || "espécie")} com pontos: é o seu recorde.`}</div>`
+    : `<div class="fa-recorde">Seu recorde de ${esc(a.especie_nome || "espécie")}: <b>${num1(rec.pontos_trofeu)} pts</b>${rec.peso_kg ? `, ${num1(rec.peso_kg)} kg` : ""} (${quando(rec.ts)}). Este ficou a ${num1(rec.pontos_trofeu - a.pontos_trofeu)} pts.
+        <button class="btn-papel" onclick="abrirFichaAbate(${Number(rec.id || 0)}, ${Number(rec.ts || 0)})">Abrir o recorde</button></div>`;
+  return `<div class="fa">
+  <div class="fa-topo">
+    <button class="btn-papel" onclick="fecharFichaAbate()">‹ Histórico</button>
+    ${a.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.pos.x, y: a.pos.y, z: a.pos.z || 0 })})'>Ver no mapa</button>` : ""}
+  </div>
+  <section class="fa-cab">
+    <div class="fa-id">
+      ${f.emblema ? `<img class="fa-emblema" src="${esc(f.emblema)}" alt="" onerror="this.remove()">` : silhueta(a.grupo || "outro", a.especie)}
+      <div class="fa-id-txt">
+        <div class="fa-sobre">Ficha do abate${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
+        <h2 class="fa-nome">${esc(a.especie_nome || a.grupo_nome || "Animal")}</h2>
+        <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.idade_dias ? fmt(a.idade_dias) + " dias" : "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="fa-quando">${[a.dia_jogo != null ? `dia ${a.dia_jogo} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        ${chips ? `<div class="fa-chips">${chips}</div>` : ""}
+      </div>
+    </div>
+    <div class="fa-medalhas">
+      ${a.pontos_trofeu ? `<div class="fa-med ${MED_CLASSE[med] || "sem"}">
+        <div class="fa-selo" aria-hidden="true">${esc((MED_NOME[med] || "–").toUpperCase())}</div>
+        <div><span>Troféu</span><b>${num1(a.pontos_trofeu)} pts</b><small>${med ? esc(MED_NOME[med]) : "Sem medalha"}${prox ? ` · ${esc(prox[0].toLowerCase())} a partir de ${num1(prox[1])}` : f.medalhas && f.medalhas.max ? ` · máximo ${num1(f.medalhas.max)}` : ""}</small></div></div>` : ""}
+      ${p ? `<div class="fa-med nota">
+        <div class="fa-selo" aria-hidden="true">${Math.round(100 * p.total / (p.max || 1))}%</div>
+        <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${perdas.length ? `Perdeu ${num1(perdas.reduce((s, i) => s + i.max - i.pts, 0))}: ${esc(perdas.map(i => i.nome.toLowerCase()).join(", "))}` : "Nota cheia"}</small></div></div>` : ""}
+      <div class="fa-mini">
+        ${(p && p.creditos != null) || a.creditos_jogo != null ? `<div><span>Rendeu</span><b>$ ${fmt(p && p.creditos != null ? p.creditos : a.creditos_jogo)}</b></div>` : ""}
+        ${(p && p.xp != null) || a.xp_jogo != null ? `<div><span>Experiência</span><b>${fmt(p && p.xp != null ? p.xp : a.xp_jogo)} XP</b></div>` : ""}
+        ${a.nota_manejo ? `<div><span>Manejo</span><b class="${a.nota_manejo.pontos < 0 ? "ruim" : a.nota_manejo.pontos > 0 ? "bom" : ""}">${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos} ponto${Math.abs(a.nota_manejo.pontos) === 1 ? "" : "s"}</b></div>` : ""}
+      </div>
+    </div>
+  </section>
+  <div class="fa-corpo">
+    <section class="fa-caixa fa-animal">
+      <h3>O animal</h3>
+      ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
+      ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
+      ${linha("Pelagem", a.lendario ? "rara" : a.pelo && a.pelo.tom ? (a.pelo.tom === "comum" ? "comum" : "comum, " + esc(a.pelo.tom)) : "")}
+      ${linha("Bando", a.censo_info ? `${a.censo_info.n} animais (${a.censo_info.machos}♂ ${a.censo_info.femeas}♀)` : "")}
+      ${linha("Morreria de velho em", a.censo_info && a.censo_info.vida && a.censo_info.vida.dias_jogo != null ? `${num1(a.censo_info.vida.dias_jogo)} dia${a.censo_info.vida.dias_jogo === 1 ? "" : "s"} do jogo` : "")}
+      ${linha("Clima", a.clima ? esc(a.clima) : "")}
+      ${licItem || f.licenca ? `<div class="fa-card">${f.licenca ? `<img src="${esc(f.licenca)}" alt="" onerror="this.remove()">` : ""}<div><b class="${licItem && licItem.pts === 0 ? "ruim" : ""}">${licItem ? (licItem.pts > 0 ? "Com licença" : "Sem licença") : "Licença da reserva"}</b>
+        ${a.calibre_nome ? `<small>Calibre ${esc(a.calibre_nome)}${a.calibre_compativel === true ? " certo para a espécie" : a.calibre_compativel === false ? " errado para a espécie" : ""}</small>` : ""}</div></div>` : ""}
+      ${a.cao && a.cao.nome ? `<div class="fa-card">${f.cao ? `<img src="${esc(f.cao)}" alt="" onerror="this.remove()">` : ""}<div><b>${esc(a.cao.nome)}</b><small>${esc(f.cao_raca || "")}${f.cao_raca ? ", " : ""}estava com você</small></div></div>` : ""}
+      ${a.nota_manejo && (a.nota_manejo.motivos || []).length ? `<div class="fa-manejo"><b>Nota de manejo ${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos}:</b> ${esc(a.nota_manejo.motivos.join(" · "))}</div>` : ""}
+      ${a.multa_fiscal ? `<div class="fa-manejo ruim"><b>Multa do fiscal $${fmt(a.multa_fiscal.valor)}:</b> ${esc(a.multa_fiscal.motivo)}</div>` : ""}
+      ${recHtml}
+    </section>
+    <section class="fa-caixa fa-tiros">
+      <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3>
+        <small>${[a.tiros && !tiros.length ? `${a.tiros} tiro${a.tiros === 1 ? "" : "s"}` : "", a.segundos_ate_morte != null ? (a.segundos_ate_morte < 1 ? "caiu na hora" : "morreu em " + tempoMorte(a.segundos_ate_morte)) : "", a.andou_m != null && !(a.segundos_ate_morte != null && a.segundos_ate_morte < 1) ? `correu ${metros(a.andou_m)}` : "", onde ? `você no ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+      ${tiros.length ? tiros.map(t => faTiroHtml(t, a, tiros.length)).join("") : `<div class="fa-tiro">
+        <div class="fa-arma">${f.arma ? `<img class="fa-arma-img" src="${esc(f.arma)}" alt="" onerror="this.remove()">` : ""}<div class="fa-arma-nome"><b>${esc(a.arma_nome || "Arma")}</b>${a.tem_luneta ? "<small>com luneta</small>" : ""}</div>
+          ${f.municao || a.calibre_nome ? `<div class="fa-mun">${f.municao ? `<img class="fa-mun-img" src="${esc(f.municao)}" alt="" onerror="this.remove()">` : ""}${a.calibre_nome ? `<div><b>${esc(a.calibre_nome)}</b><small>munição</small></div>` : ""}</div>` : ""}</div>
+        <div class="fa-stats">${a.distancia_m != null ? `<div class="fa-stat"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>` : ""}</div>
+        ${(a.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(a.orgaos_nome.join(", "))}${a.vital ? " (vital)" : ""}</b></div></div>` : ""}
+        <p class="item-sub">Os detalhes de cada tiro aparecem quando o jogo salvar este abate.</p></div>`}
+    </section>
+  </div>
+  ${p && (p.caca || []).length ? `<section class="fa-caixa">
+    <div class="fa-h3"><h3>Nota da caçada, item por item</h3><small>${num1(p.total)} de ${num1(p.max)}</small></div>
+    <div class="fa-itens">${p.caca.map(i => `<div class="${i.pts >= i.max ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica || "")}"><span>${i.pts >= i.max ? "✔" : "✖"} ${esc(i.nome)}</span><b>${num1(i.pts)}/${num1(i.max)}</b></div>`).join("")}</div>
+    ${(p.animal || []).length ? `<p class="item-sub">Pontos do animal: ${esc(p.animal.map(i => `${i.nome} ${num1(i.pts)} pts`).join(" · "))}</p>` : ""}
+  </section>` : ""}
+</div>`;
 }
 function renderHistorico() {
   const el = $("cac-historico");
+  if (histFicha) {
+    const a = histAbates.find(x => x.ts === histFicha.ts && x.id === histFicha.id);
+    if (a) { el.innerHTML = fichaAbateHtml(a); return; }
+    histFicha = null;
+  }
   const especies = [...new Set(histAbates.map(a => a.especie_nome || a.grupo_nome).filter(Boolean))].sort();
   const reservas = [...new Set(histAbates.map(a => a.reserva).filter(Boolean))];
   const f = histFiltro, txt = f.txt.trim().toLowerCase();
   const lista = histAbates.filter(a => (!f.esp || (a.especie_nome || a.grupo_nome) === f.esp) && (!f.res || a.reserva === f.res)
     && (!txt || JSON.stringify([a.especie_nome, a.arma_nome, a.calibre_nome, a.orgaos_nome, a.sexo_nome]).toLowerCase().includes(txt)));
-  const onde = a => ({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–");
-  const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div><span>${rot}</span><b>${v}</b></div>`;
-  const card = a => `<details class="hist-i">
-    <summary>${silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
+  const card = a => `<button type="button" class="hist-i hist-btn" onclick="abrirFichaAbate(${Number(a.id || 0)}, ${Number(a.ts || 0)})">
+    ${a.figuras && a.figuras.emblema ? `<img class="hist-emb" src="${esc(a.figuras.emblema)}" alt="" loading="lazy" onerror="this.remove()">` : silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
       <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
-      <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></summary>
-    <div class="hist-det">
-      ${linha("Reserva", a.reserva ? esc(nomeMapa(a.reserva)) : "")}
-      ${linha("Clima", a.clima ? esc(a.clima) : "")}
-      ${linha("Hora no jogo", a.hora_jogo != null ? `${String(Math.floor(a.hora_jogo)).padStart(2, "0")}:${String(Math.round((a.hora_jogo % 1) * 60)).padStart(2, "0")}` : "")}
-      ${linha("Idade", a.idade_classe ? esc(a.idade_classe) + (a.idade_dias ? ` (${fmt(a.idade_dias)} dias)` : "") : a.idade_dias ? fmt(a.idade_dias) + " dias" : "")}
-      ${linha("Peso", a.peso_kg ? num1(a.peso_kg) + " kg" : "")}
-      ${linha("Troféu", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" + (a.lendario ? " · 👑 pelagem rara" : "") : "")}
-      ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
-      ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
-      ${linha("Na reserva", a.rank_reserva ? `era o ${a.rank_reserva.posicao}º melhor macho da espécie (de ${a.rank_reserva.de})` : "")}
-      ${linha("Bando", a.censo_info ? `${a.censo_info.n} animais (${a.censo_info.machos}♂ ${a.censo_info.femeas}♀)` : "")}
-      ${linha("Multa do fiscal", a.multa_fiscal ? `$${fmt(a.multa_fiscal.valor)}: ${esc(a.multa_fiscal.motivo)}` : "")}
-      ${linha("Distância", a.distancia_m != null ? metros(a.distancia_m) : "")}
-      ${linha("Tiros", a.tiros)}
-      ${linha("Órgãos", a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) + (a.vital ? " (vital)" : "") : "")}
-      ${linha("Tempo até morrer", tempoMorte(a.segundos_ate_morte))}
-      ${tirosSaveHtml(a)}
-      ${pontuacaoHtml(a.pontuacao)}
-      ${linha("Arma", a.arma_nome ? esc(a.arma_nome) + (a.tem_luneta ? " com luneta" : "") : "")}
-      ${linha("Calibre", a.calibre_nome ? esc(a.calibre_nome) + (a.calibre_compativel === true ? " ✔ certo" : a.calibre_compativel === false ? " ✖ errado" : "") : "")}
-      ${linha("De onde", onde(a))}
-      ${linha("Ação", a.acao_nome ? esc(a.acao_nome) : "")}
-      ${a.pos ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: a.pos.x, y: a.pos.y, z: a.pos.z || 0 })})'>Ver no mapa</button>` : ""}
-    </div></details>`;
+      ${a.medalha_nivel ? `<span class="med-selo ${MED_CLASSE[a.medalha_nivel] || ""}">${esc(MED_NOME[a.medalha_nivel] || "")}</span>` : ""}
+      <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></button>`;
   el.innerHTML = `${pontuacaoResumoHtml()}<div class="hist-filtros">
       <select onchange="histFiltro.esp=this.value;histVer=60;renderHistorico()"><option value="">Todas as espécies</option>${especies.map(e => `<option ${e === f.esp ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
       <select onchange="histFiltro.res=this.value;histVer=60;renderHistorico()"><option value="">Todas as reservas</option>${reservas.map(r => `<option value="${esc(r)}" ${r === f.res ? "selected" : ""}>${esc(nomeMapa(r))}</option>`).join("")}</select>

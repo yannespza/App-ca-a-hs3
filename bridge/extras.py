@@ -1691,3 +1691,89 @@ def capacidade(dados, calibres, equip, nivel, grupo_de, tipo_arma):
     tem_telemetro = any("RangeFinder" in (c.get("tipo") or "") for c in objetos)
     return {"grupos": {g: {"armas": sorted(v["armas"]), "atrair": v["atrair"]} for g, v in r.items() if v["armas"]},
             "telemetro": tem_telemetro}
+
+
+# ------------------------------------------------------------------ 14/12: ficha do abate com imagens do jogo
+MUNICAO_LOJA = [(r"^B_Pellet_(\d+G)_Bird_Medium$", "D_Ammo_BirdshotMedium_{0}_StoreItem"),
+                (r"^B_Pellet_(\d+G)_Bird$", "D_Ammo_Birdshot_{0}_StoreItem"),
+                (r"^B_(?:Pellet_)?(\d+G)_?Buck.*$", "D_Ammo_Buckshot_{0}_StoreItem"),
+                (r"^B_Pellet_(\d+G)_Buck.*$", "D_Ammo_Buckshot_{0}_StoreItem"),
+                (r"^B_(?:Pellet_|Slug_)?(\d+G)_?Slug$", "D_Ammo_Slug_{0}_StoreItem"),
+                (r"^B_Slug_(\d+G).*$", "D_Ammo_Slug_{0}_StoreItem"),
+                (r"^B_(Arrow|Bolt)_(\w+)$", "D_{0}_{1}_StoreItem"),
+                (r"^B_Ammo_(.+)$", "D_Ammo_{0}_StoreItem")]
+
+
+class figuras_abate:
+    """Imagens que o mod já exportou do jogo (jogo_dados.json) para a ficha do abate: emblema da espécie (Diário),
+    etiqueta de licença da reserva, arma, munição e cão; e as medalhas da espécie (pontos de cada uma)."""
+
+    def __init__(self, jd):
+        jd = jd or {}
+        self.animais = [(a.get("tag") or "", a.get("imagem")) for a in jd.get("animais") or [] if a.get("imagem")]
+        self.especies = jd.get("especies") or []
+        self.icone = {}
+        for c in jd.get("itens") or []:
+            if c.get("icone"):
+                self.icone[c.get("id")] = c["icone"]
+                chave = (c.get("item") or "").split(":")[-1]
+                if chave:
+                    self.icone[chave] = c["icone"]
+        self.caes = {c.get("raca"): c for c in jd.get("caes") or [] if c.get("raca")}
+        self._cache = {}
+
+    @staticmethod
+    def _img(n):
+        return f"/api/img/{n}?p=1" if n else None
+
+    def _especie(self, tag):
+        return next((e for e in self.especies if e.get("tag") == tag), None) or \
+            next((e for e in self.especies if _casa_tag(e.get("tag"), tag) and not (e.get("tag") or "").endswith(".Hub")), None) or {}
+
+    def emblema(self, tag):
+        return self._img(next((i for t, i in self.animais if t == tag), None)
+                         or next((i for t, i in self.animais if _casa_tag(t, tag)), None))
+
+    def licenca(self, tag, reserva):
+        chave = (reserva or "").split("_")[0].lower()
+        lic = [l for l in self._especie(tag).get("licencas") or [] if l.get("imagem")]
+        l = next((l for l in lic if chave and chave in (l.get("mapa") or "").lower()), None)
+        return self._img(l.get("imagem")) if l else None
+
+    def municao(self, b):
+        b = str(b or "")
+        for rx, modelo in MUNICAO_LOJA:
+            m = re.match(rx, b)
+            if m:
+                ic = self.icone.get(modelo.format(*m.groups()))
+                if ic:
+                    return self._img(ic)
+        return None
+
+    def cao(self, raca):
+        c = self.caes.get(raca) or next((v for k, v in self.caes.items() if _casa_tag(k, raca)), None)
+        if not c:
+            return None, None
+        return self._img(self.icone.get(c.get("id"))), c.get("nome")
+
+    def medalhas(self, tag):
+        e = self._especie(tag)
+        m = sorted(((MEDALHAS.get(k.split(".")[-1], k.split(".")[-1]), v) for k, v in (e.get("medalhas") or {}).items()), key=lambda x: x[1])
+        return {"lista": [[n, round(v, 1)] for n, v in m], "max": e.get("medalha_max")} if m else None
+
+    def anotar(self, a):
+        tag = a.get("especie") or ""
+        chave = (tag, a.get("reserva"))
+        if chave not in self._cache:
+            self._cache[chave] = {"emblema": self.emblema(tag), "licenca": self.licenca(tag, a.get("reserva")),
+                                  "medalhas": self.medalhas(tag)}
+        f = dict(self._cache[chave])
+        f["arma"] = self._img(self.icone.get(str(a.get("arma") or "")))
+        f["municao"] = self.municao(a.get("municao"))
+        cao = a.get("cao") if isinstance(a.get("cao"), dict) else None
+        if cao and cao.get("raca"):
+            f["cao"], f["cao_raca"] = self.cao(cao["raca"])
+        for t in a.get("tiros_save") or []:
+            t["img_arma"] = self._img(self.icone.get(str(t.get("arma") or "")))
+            t["img_municao"] = self.municao(t.get("municao"))
+        a["figuras"] = f

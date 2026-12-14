@@ -371,26 +371,15 @@ body.vertical .kit-topo .kit-montar .mo-principal-ico { width: 24px; height: 24p
 .hist-n { font-size: 13px; opacity: .8; }
 .hist-lista { display: grid; gap: 6px; }
 .hist-i { border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel); }
-.hist-i summary { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; list-style: none; }
-.hist-i summary::-webkit-details-marker { display: none; }
-.hist-i summary svg { width: 34px; height: 34px; flex: none; }
+.hist-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; cursor: pointer; text-align: left; font: inherit; color: var(--tinta); min-height: 48px; }
+.hist-btn:hover { background: var(--papel-2); }
+.hist-btn > .sil-img, .hist-btn > svg { width: 38px !important; height: 30px !important; flex: 0 0 38px; display: block; }
+.hist-emb { width: 34px; height: 40px; object-fit: contain; flex: 0 0 34px; }
 .hist-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .hist-nome small, .hist-quando small { font-size: 12px; opacity: .8; }
 .hist-quando { text-align: right; font-size: 13px; display: flex; flex-direction: column; }
-.hist-det { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; padding: 4px 14px 12px; border-top: 1px dotted var(--tinta-2); }
-.hist-det div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--tinta-2); padding: 4px 0; font-size: 13.5px; }
-.hist-det div span { opacity: .75; }
-.hist-det button { grid-column: 1 / -1; justify-self: start; margin-top: 6px; }
 /* 08/12: pontuação do abate item por item (lida do save) */
-.hist-det .pt-linha { grid-column: 1 / -1; margin-top: 4px; }
-.hist-det .pt-itens { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; border-bottom: 0; }
-.hist-det .pt-itens .pt-item { opacity: 1; border: 1px solid var(--tinta-2); border-radius: 4px; padding: 2px 7px; font-size: 12.5px; cursor: help; }
 /* 13/12: cada tiro do abate, lido do save */
-.hist-det div.tiro-save { grid-column: 1 / -1; display: block; border-bottom: 0; border-left: 3px solid var(--blaze); padding: 4px 0 4px 10px; margin: 6px 0 2px; }
-.hist-det div.tiro-save .tiro-tit { display: block; border: 0; padding: 0 0 4px; font-weight: 700; }
-.hist-det div.tiro-save .tiro-dados { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; border: 0; padding: 0; }
-.hist-det div.tiro-save .tiro-dados span { opacity: 1; flex: none; }
-.hist-det div.tiro-save small { opacity: .7; }
 .pt-item.ok { opacity: .8; }
 .pt-item.meio { border-color: #b8860b; color: #8a6508; font-weight: 600; }
 .pt-item.zero { border-color: #a33; color: #a33; font-weight: 600; }
@@ -419,14 +408,9 @@ body.noite .cac-abas button.ativo { background: var(--tinta); color: var(--papel
 .mj-trilhas { border: 2px solid var(--tinta); border-radius: 8px; padding: 8px 12px; margin: 10px 0; background: var(--papel); }
 .mj-trilhas summary { cursor: pointer; font: 700 15px var(--cond); text-transform: uppercase; letter-spacing: .8px; }
 .mj-trilhas ul { margin: 8px 0 2px; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
-.hist-i summary > .sil-img, .hist-i summary > svg { width: 38px !important; height: 30px !important; flex: 0 0 38px; display: block; }
 .hist-quando { flex: none; white-space: nowrap; }
 .hist-nome b { line-height: 1.2; }
 /* histórico: valores longos quebram linha em vez de vazar */
-.hist-det { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
-.hist-det div { min-width: 0; align-items: baseline; }
-.hist-det div span { flex: none; }
-.hist-det div b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .hist-nome b, .hist-nome small { overflow-wrap: anywhere; }
 /* kit: o painel nunca fica mais largo que a tela (os espaços da mochila quebram linha) */
 .kit-painel { grid-template-columns: minmax(0, 1fr); min-width: 0; }
@@ -784,3 +768,79 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .cz-g-marca { fill: var(--ferrugem); stroke: var(--papel, #ece4cc); stroke-width: 2; }
 .cz-g-alvo { fill: transparent; }
 .cz-g-ponto:hover .cz-g-marca { r: 6; }
+
+
+/* 14/12: ficha do abate (Histórico › um abate), com imagens do próprio jogo */
+.fa { display: flex; flex-direction: column; gap: 16px; }
+.fa-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 6px; }
+.fa h3 { margin: 0; font: 700 14px var(--cond); letter-spacing: 2px; text-transform: uppercase; }
+.fa-cab { display: flex; flex-wrap: wrap; gap: 18px; border: 3px solid var(--tinta); border-radius: 8px; background: var(--papel-2); padding: 16px; box-shadow: 0 4px 0 var(--tinta); }
+.fa-id { display: flex; gap: 16px; align-items: center; flex: 999 1 380px; min-width: 0; }
+.fa-emblema { width: 92px; height: auto; flex: 0 0 92px; }
+.fa-id > .sil-img, .fa-id > svg { width: 92px !important; height: 70px !important; flex: 0 0 92px; }
+.fa-id-txt { min-width: 0; }
+.fa-sobre { font: 500 12px var(--cond); letter-spacing: 2px; text-transform: uppercase; color: var(--liquen); }
+.fa-nome { margin: 2px 0 4px; font: 400 34px/1.1 var(--oeste); overflow-wrap: anywhere; }
+.fa-resumo { font-weight: 700; font-size: 15px; }
+.fa-quando { font-size: 13px; color: var(--liquen); margin-top: 3px; }
+.fa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fa-chip { font: 700 11.5px var(--cond); letter-spacing: 1px; text-transform: uppercase; border: 1.5px solid var(--tinta); border-radius: 12px; padding: 2px 10px; }
+.fa-chip.forte { border-color: var(--ferrugem); color: var(--ferrugem); }
+.fa-chip.ruim { border-color: var(--sangue); color: var(--sangue); }
+.fa-medalhas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; flex: 1 1 420px; min-width: 0; align-content: start; }
+.fa-med { display: flex; gap: 12px; align-items: center; background: var(--papel); border: 2px solid var(--liquen); border-radius: 8px; padding: 10px 12px; --cor: var(--liquen); border-color: var(--cor); }
+.fa-med.bronze { --cor: var(--med-bronze); } .fa-med.prata { --cor: var(--med-prata); } .fa-med.ouro { --cor: var(--med-ouro); } .fa-med.platina { --cor: var(--med-platina); } .fa-med.nota { --cor: var(--musgo); }
+.fa-selo { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%; background: var(--cor); color: var(--papel); border: 3px double var(--papel); outline: 2px solid var(--cor); display: grid; place-items: center; font: 700 11px var(--cond); letter-spacing: .5px; text-align: center; }
+.fa-med span, .fa-mini span, .fa-stat span { display: block; font: 500 11px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--liquen); }
+.fa-med b { display: block; font: 700 24px/1.1 var(--cond); }
+.fa-med small { font-size: 12px; color: var(--liquen); }
+.fa-mini { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-mini div { flex: 1 1 110px; border: 1.5px solid var(--linha); border-radius: 6px; padding: 5px 10px; }
+.fa-mini b { font: 700 17px var(--cond); }
+.fa .ruim { color: var(--sangue); } .fa .bom { color: var(--musgo); }
+.fa-corpo { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.fa-caixa { border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel-2); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fa-caixa > h3, .fa-h3 { border-bottom: 2px solid var(--tinta); padding-bottom: 6px; }
+.fa-h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fa-h3 small { font: 500 13px var(--cond); letter-spacing: .5px; color: var(--liquen); }
+.fa-animal { flex: 1 1 300px; }
+.fa-tiros { flex: 999 1 520px; }
+.fa-linha { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--linha); padding-bottom: 5px; }
+.fa-linha span { color: var(--liquen); } .fa-linha b { text-align: right; overflow-wrap: anywhere; }
+.fa-card { display: flex; gap: 12px; align-items: center; background: var(--papel); border-radius: 6px; padding: 8px 10px; }
+.fa-card img { width: 52px; height: 44px; object-fit: contain; flex: 0 0 52px; }
+.fa-card small { display: block; font-size: 13px; color: var(--liquen); }
+.fa-manejo { font-size: 13px; color: var(--liquen); border-top: 2px solid var(--tinta); padding-top: 8px; }
+.fa-manejo b { color: var(--tinta); } .fa-manejo.ruim b { color: var(--sangue); }
+.fa-recorde { font-size: 13.5px; background: var(--papel); border: 1.5px dashed var(--liquen); border-radius: 6px; padding: 8px 10px; }
+.fa-recorde button { margin-top: 6px; display: block; }
+.fa-tiro { display: flex; flex-direction: column; gap: 10px; }
+.fa-tiro + .fa-tiro { border-top: 2px dotted var(--tinta-2); padding-top: 12px; }
+.fa-tiro-n { font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--ferrugem); }
+.fa-arma { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--papel); border-radius: 6px; padding: 10px 12px; }
+.fa-arma-img { width: 230px; max-width: 100%; height: auto; }
+.fa-mun-img { width: 34px; height: 50px; object-fit: contain; }
+.fa-arma-nome { flex: 1 1 140px; min-width: 0; } .fa-arma-nome small, .fa-mun small { display: block; font-size: 12.5px; color: var(--liquen); }
+.fa-mun { display: flex; gap: 10px; align-items: center; flex: 0 0 auto; }
+.fa-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fa-stats:empty { display: none; }
+.fa-stat { border: 1.5px solid var(--linha); border-radius: 6px; padding: 7px 10px; }
+.fa-stat b { display: block; font: 700 19px var(--cond); }
+.fa-stat small { font-size: 12px; color: var(--liquen); }
+.fa-cond { display: flex; flex-direction: column; gap: 5px; }
+.fa-cond span { color: var(--liquen); }
+.fa-sub { grid-column: 1 / -1; font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; }
+.fa-orgaos { display: grid; grid-template-columns: max-content minmax(0, 1fr) 46px; gap: 6px 10px; align-items: center; font-size: 14px; }
+.fa-orgaos b { text-align: right; }
+.fa-barra { height: 12px; background: var(--papel-3); border-radius: 3px; overflow: hidden; }
+.fa-barra i { display: block; height: 100%; background: var(--sangue); border-radius: 3px; }
+.fa-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.fa-itens div { display: flex; justify-content: space-between; gap: 8px; background: var(--papel); border-radius: 6px; padding: 7px 10px; cursor: help; }
+.fa-itens .zero, .fa-itens .meio { color: var(--sangue); background: color-mix(in srgb, var(--sangue) 12%, var(--papel)); }
+@media (max-width: 600px) {
+  .fa-nome { font-size: 26px; }
+  .fa-emblema { width: 64px; flex-basis: 64px; }
+  .fa-arma-img { width: 160px; }
+  .fa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-tiros { order: -1; }
+}
