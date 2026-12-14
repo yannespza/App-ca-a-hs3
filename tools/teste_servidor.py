@@ -797,5 +797,25 @@ _dist = lambda c: abs(c["x"] - _l0["x"])
 confere(max(_dist(c) for c in _col2 if c["chave"] in _esc) <= min([_dist(c) for c in _col2 if c["chave"] not in _esc] or [9e12]),
         "caça pequena: ronda escolhe colônias vizinhas")
 
+import math                     # noqa: E402
+import rotas as _rotas          # noqa: E402
+
+# 14/12 18h30 (conferência): viagem com altura conhecida também não pode parar dentro da água (o jogo manda o caçador
+# para a cabana). O ponto do lago do Texas vira o seco mais perto; ponto seco fica como está.
+_env_v, _niv_v, _est_v, _cmd_v = k.enviar_comando, k.nivel, k.estado, []
+k.enviar_comando = lambda l: _cmd_v.extend(l) or True
+k.nivel = lambda: "Texas_a"
+k.estado = {"pos": {"x": -360940, "y": -156059, "z": -10557}}
+try:
+    k.viajar(-454047, -196008, -10300)
+    _p = [float(v) for v in _cmd_v[-1].split()[1:3]]
+    confere(_rotas.seco("Texas_a", _p[0], _p[1], folga=0) and math.hypot(_p[0] + 454047, _p[1] + 196008) < 40000,
+            "viagem: ponto com altura conhecida dentro da lagoa vai para a margem seca mais perto")
+    k.viajar(-360940, -156059, -10557)
+    confere(_cmd_v[-1] == "teleport -360940 -156059 -10557", "viagem: ponto seco com altura conhecida não muda")
+finally:
+    k.enviar_comando, k.nivel, k.estado = _env_v, _niv_v, _est_v
+    k._ponte = None
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

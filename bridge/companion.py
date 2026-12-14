@@ -4704,6 +4704,23 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             q = None
         return q or (x, y)
 
+    def fora_da_agua(self, x, y, z):
+        """14/12 18h30 (conferência: uma viagem com altura conhecida parou dentro da lagoa, 20 m "antes" do ponto, e o
+        jogo mandou o caçador para a cabana): a checagem de água só valia para ponto SEM altura. Agora vale sempre: ponto
+        dentro da água vira o seco mais perto; a altura antiga só serve se o ponto andou menos de 100 m."""
+        try:
+            if rotas.seco(self.nivel(), x, y, folga=0):
+                return x, y, z
+        except Exception:
+            return x, y, z
+        sx, sy = self.ponto_seco(x, y)
+        if (sx, sy) == (x, y):
+            return x, y, z
+        if z is not None and math.hypot(sx - x, sy - y) > 10000:
+            z = self.altura_conhecida(sx, sy)
+        print(time.strftime("%H:%M:%S"), f"teleporte: ponto {x:.0f}, {y:.0f} fica na água; usei o seco mais perto ({sx:.0f}, {sy:.0f})")
+        return sx, sy, z
+
     def _proximo_salto(self, pt, em, dest, passo):
         """07/12 23h55 (usuário: "os testes que está fazendo está teleportando pra lagoa"): o próximo ponto da viagem
         em etapas. Antes era linha reta e o salto parava dentro do lago (o jogo devolve você para onde estava). Agora
@@ -4740,6 +4757,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if z is None and not so_saltos:     # so_saltos (07/12 23h35, visita às barracas): nada de altura de outro ponto
             z = self.altura_conhecida(x, y)
         self.pausa_pos_ate = time.time() + 45
+        x, y, z = self.fora_da_agua(x, y, z)
         if z is not None:
             self.vigiar_queda(x, y, z)
             return bool(self.enviar_comando([f"teleport {x:.0f} {y:.0f} {z:.0f}"])), False
