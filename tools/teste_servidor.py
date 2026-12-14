@@ -753,5 +753,26 @@ confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=74738, x=3000)], 6, 2000) =
 confere(_peq.anotar(_reg, "Texas_a", [dict(_pato, id=77, x=900000)], 7, 3000) == 0,
         "caça pequena: igual mas longe do grupo é outro bicho")
 
+# 14/12: contratos do Earl só de caça pequena (colônias diferentes, lagoa nova, bicho conhecido)
+import missoes as _mi           # noqa: E402
+_col = [{"chave": f"PD:{i}", "grupo_ic": "roedor", "tipo": "toca", "x": i * 50000, "y": 0, "especie_nome": "Cão-da-pradaria",
+         "lugar": None} for i in range(3)]
+_lag = [{"chave": "lagoa:1:1", "x": 0, "y": 0}, {"chave": "lagoa:9:9", "x": 900000, "y": 0}]
+_ng = lambda g: {"roedor": "cão-da-pradaria", "pato": "pato"}.get(g, g)
+_m = _mi.contrato_pequeno(_col, _lag, ["roedor", "pato"], _ng, 0, "colonias")
+_ok = lambda m, ev: _mi.conta(m, dict(ev), lambda *a: True, lambda a: "rifle")
+_ev = {"tipo": "abate_confirmado", "grupo": "roedor", "id": 1, "colonia": "PD:0"}
+confere(_m and _ok(_m, _ev) and not _ok(_m, dict(_ev, id=2)) and _ok(_m, dict(_ev, id=3, colonia="PD:1")),
+        "caça pequena: contrato de colônias diferentes não conta duas vezes a mesma colônia")
+_m = _mi.contrato_pequeno(_col, _lag, ["roedor", "pato"], _ng, 0, "lagoa_nova")
+_ev = {"tipo": "abate_confirmado", "grupo": "pato", "id": 5, "lagoa": "lagoa:1:1", "lagoa_nova": True}
+confere(_m and _ok(_m, _ev) and _ok(_m, dict(_ev, id=6, lagoa_nova=False)) and not _ok(_m, dict(_ev, id=7, lagoa="lagoa:9:9", lagoa_nova=False)),
+        "caça pequena: lagoa nova vale para a lagoa que era nova e não para uma já usada")
+_m = _mi.contrato_pequeno(_col, _lag, ["roedor", "pato"], _ng, 0, "conhecido")
+confere(_m and not _ok(_m, {"tipo": "abate_confirmado", "grupo": "roedor", "id": 8, "visitas": 1})
+        and _ok(_m, {"tipo": "abate_confirmado", "grupo": "roedor", "id": 9, "visitas": 3})
+        and not _ok(_m, {"tipo": "abate_confirmado", "grupo": "cervo", "id": 10, "visitas": 3}),
+        "caça pequena: bicho conhecido = pequeno já visto 2 vezes ou mais")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

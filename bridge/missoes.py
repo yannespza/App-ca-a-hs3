@@ -426,6 +426,10 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if m.get("grupo") and evento.get("grupo") != m["grupo"]:
         return False
+    if c.get("pequeno") and evento.get("grupo") not in PEQUENOS:        # 14/12: contratos de caça pequena
+        return False
+    if c.get("conhecido") and (evento.get("visitas") or 0) < 2:
+        return False
     if c.get("especie") and evento.get("especie") != c["especie"]:
         return False
     if c.get("lendario") and (evento.get("medalha_nivel") or 0) < 4:      # 07/12: lendário = troféu acima de ouro
@@ -510,6 +514,17 @@ def conta(m, evento, dentro, arma_tipo_de):
         if m.get("dia_ref") is None or dia != m["dia_ref"]:
             # virou o dia: recomeça (o que valia era tudo no mesmo dia do jogo)
             m["dia_ref"], m["contados"], m["grupos_feitos"] = dia, [], []
+    if c.get("lagoa_nova"):
+        lg = evento.get("lagoa")
+        if not lg or (evento.get("lagoa_nova") is not True and lg not in (m.get("lagoas_novas") or [])):
+            return False
+        if lg not in (m.get("lagoas_novas") or []):
+            m.setdefault("lagoas_novas", []).append(lg)
+    if c.get("colonias_diferentes"):
+        col = evento.get("colonia")
+        if not col or col in (m.get("colonias_feitas") or []):
+            return False
+        m.setdefault("colonias_feitas", []).append(col)
     if c.get("variedade"):
         m.setdefault("grupos_feitos", []).append(evento.get("grupo"))
     return True
@@ -1256,3 +1271,86 @@ def veterano_urgente(info, nome_esp, grupo, onde, pl, dia, preco_taxidermia=None
     return m
 
 
+
+
+# ------------------------------------------------------------------ 14/12: contratos do Earl só de caça pequena
+# (lista da caça pequena, item 7). Usam as colônias e lagoas da aba "Caça pequena" (cacapequena.py): o abate traz
+# "colonia", "lagoa", "lagoa_nova" e "visitas" (quantas vezes você já tinha encontrado aquele bicho).
+FALAS_PEQUENO = {
+    "colonias": ["Os fazendeiros reclamam dos buracos no pasto. Não quero acabar com uma colônia só: tira um de cada.",
+                 "Quero saber como estão as colônias. Um de cada uma, pra eu ver o tamanho e a saúde deles."],
+    "lagoa_nova": ["Tem lagoa nessa reserva que você nunca trabalhou. Vai numa nova e me traz pato de lá.",
+                   "Pato de lagoa diferente tem gosto diferente, juro. Escolhe uma onde você ainda não caçou."],
+    "conhecido": ["Aquele bicho que você já viu e sempre escapa... hoje é o dia dele.",
+                  "Bicho pequeno também tem manha. Pega um que você já conhece de outras vezes."],
+    "manha": ["De manhã cedo o bicho pequeno está todo fora. Aproveita e enche a bolsa antes das dez.",
+              "A cozinha do clube quer caça pequena fresca pro almoço. Tudo na mesma manhã."],
+    "ronda": ["Quero um relatório das colônias. Passa por elas e me diz como estão.",
+              "O guarda pediu uma ronda pelas tocas. Vai lá dar uma olhada."],
+}
+TITULOS_PEQUENO = {
+    "colonias": ["Uma de cada colônia", "Ronda das tocas", "Controle de colônias"],
+    "lagoa_nova": ["Lagoa nova", "Água desconhecida", "Pato de outra lagoa"],
+    "conhecido": ["Velho conhecido", "Esse eu já vi", "O que sempre escapa"],
+    "manha": ["Bolsa da manhã", "Caça pequena ao amanhecer", "Almoço do clube"],
+    "ronda": ["Inspeção das tocas", "Relatório das colônias", "Volta pelas colônias"],
+}
+
+
+def contrato_pequeno(colonias, lagoas, grupos, nome_grupo, nivel=0, tipo=None):
+    """Um contrato do Earl só de caça pequena, ou None se não dá para montar nenhum com o que o app conhece."""
+    nv = max(0, min(5, int(nivel or 0)))
+    peq = [g for g in grupos if g in PEQUENOS]
+    col_por = {}
+    for c in colonias or []:
+        g = (c.get("grupo_ic") or "")
+        if g in grupos and c.get("tipo") == "toca":
+            col_por.setdefault(g, []).append(c)
+    opcoes = []
+    if any(len(v) >= 2 for v in col_por.values()):
+        opcoes.append("colonias")
+    if "pato" in grupos and len(lagoas or []) >= 2:
+        opcoes.append("lagoa_nova")
+    if peq:
+        opcoes += ["conhecido", "manha"]
+    if len(colonias or []) >= 2:
+        opcoes.append("ronda")
+    if tipo:
+        opcoes = [o for o in opcoes if o == tipo]
+    if not opcoes:
+        return None
+    t = random.choice(opcoes)
+    fala = " ".join([random.choice(FALAS_ABRE), random.choice(FALAS_PEQUENO[t]), random.choice(FALAS_FECHA)])
+    titulo = random.choice(TITULOS_PEQUENO[t])
+    if t == "colonias":
+        g = random.choice([g for g, v in col_por.items() if len(v) >= 2])
+        meta = min(len(col_por[g]), random.choice([2, 2, 3]) + (1 if nv >= 3 else 0))
+        nome = _g(nome_grupo(g))
+        m = _base(titulo, fala, f"Abata e recolha {meta} {plural(nome, meta)} de colônias diferentes (um por colônia; veja a aba Caça pequena).",
+                  meta, VALOR_GRUPO.get(g, 200) * meta * 1.4)
+        m.update({"tipo": "combo", "grupo": g, "cond": {"colonias_diferentes": True}})
+    elif t == "lagoa_nova":
+        meta = random.choice([1, 2, 2]) + (1 if nv >= 3 else 0)
+        m = _base(titulo, fala, f"Abata e recolha {meta} {plural('pato', meta)} numa lagoa onde você ainda não abateu nenhum (aba Caça pequena › Lagoas).",
+                  meta, VALOR_GRUPO["pato"] * meta * 1.5)
+        m.update({"tipo": "combo", "grupo": "pato", "cond": {"lagoa_nova": True}})
+    elif t == "conhecido":
+        m = _base(titulo, fala, "Abata e recolha 1 bicho pequeno que você já encontrou antes (a ficha dele no mapa diz \"já visto\").",
+                  1, 600 + 100 * nv)
+        m.update({"tipo": "combo", "grupo": None, "cond": {"pequeno": True, "conhecido": True}})
+    elif t == "manha":
+        meta = random.choice([3, 3, 4, 5]) + (1 if nv >= 3 else 0)
+        m = _base(titulo, fala, f"Abata e recolha {meta} bichos pequenos (aves, coelhos, lebres ou cães-da-pradaria) na mesma manhã do jogo, entre 5h e 10h.",
+                  meta, 170 * meta * 1.5)
+        m.update({"tipo": "combo", "grupo": None, "cond": {"pequeno": True, "janela": [5, 10], "mesmo_dia": True}})
+    else:
+        n = min(len(colonias), random.choice([2, 3, 3]))
+        locais = random.sample(colonias, n)
+        nomes = ", ".join(f"{c.get('especie_nome')}{' perto de ' + c['lugar'] if c.get('lugar') else ''}" for c in locais)
+        m = _base(titulo, fala, f"Passe por estas {n} colônias: {nomes}.", n, 350 * n + 150)
+        m.update({"tipo": "combo", "cond": {"visitar": True},
+                  "locais": [{"x": c["x"], "y": c["y"], "z": 0, "nome": f"Colônia de {c.get('especie_nome')}", "hash": c["chave"]} for c in locais]})
+        m["local"] = m["locais"][0]
+    m["creditos"] = int(round(m["creditos"] / 50) * 50)
+    m["caca_pequena"] = True
+    return m

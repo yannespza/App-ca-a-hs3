@@ -45,6 +45,7 @@ import extras
 import imagens
 import painel
 import pequenos
+import cacapequena
 import simulacao
 import espreita
 import instalador
@@ -2176,6 +2177,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                           if x["grupo"] in grupos and x["titulo"] not in ativos]
                     if cs and random.random() < 0.35:
                         extra.append(random.choice(cs))
+                    # 14/12 (lista da caça pequena, item 7): contrato só de caça pequena de vez em quando
+                    if any(g in missoes.PEQUENOS for g in grupos) and random.random() < 0.25:
+                        cp = self.contrato_pequeno(grupos, cap)
+                        if cp:
+                            extra.append(cp)
                     for m in extra:
                         if m and m["titulo"] not in ativos and novas:
                             novas[random.randrange(len(novas))] = m
@@ -2235,6 +2241,49 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         finally:
             self.gerando = False
 
+    def contrato_pequeno(self, grupos=None, cap=None, tipo=None):
+        if grupos is None:
+            grupos, cap = self.info_gerador()
+        col, lag = cacapequena.colonias_e_lagoas(self, self.nivel())
+        m = missoes.contrato_pequeno(col, lag, grupos, nome_grupo, (cap or {}).get("nivel") or 0, tipo)
+        for loc in (m or {}).get("locais") or []:          # a ronda mede a distância com a altura: usa a do chão
+            loc["z"] = self.altura_conhecida(loc["x"], loc["y"]) or ((self.estado or {}).get("pos") or {}).get("z") or 0
+        return m
+
+    def pedir_contrato_pequeno(self, tipo=None):
+        """14/12: botão da aba Caça pequena: o Earl põe na mesa um contrato só de caça pequena (no lugar da oferta mais
+        antiga, se a mesa já tem 4)."""
+        if not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        grupos, cap = self.info_gerador()
+        with self.lock:
+            m = self.contrato_pequeno(grupos, cap, tipo)
+            if not m:
+                return {"ok": False, "erro": "Ainda não dá: o app precisa conhecer colônias ou lagoas desta reserva, ou você "
+                                             "precisa de arma e munição para caça pequena."}
+            comuns = [x for x in self.por_status("oferta", "ativa") if not x.get("tocaia_earl") and not x.get("urgente")]
+            if len(comuns) >= min(self.cfg["ofertas"], 4):
+                velhas = sorted([x for x in comuns if x["status"] == "oferta"], key=lambda x: x.get("criada") or 0)
+                if not velhas:
+                    return {"ok": False, "erro": "A mesa do Earl está cheia de contratos aceitos. Termine ou desista de um."}
+                velhas[0]["status"], velhas[0]["motivo_fim"] = "retirada", "trocada por um contrato de caça pequena"
+            m["reserva"] = self.reserva()
+            self.dados["missoes"].append(m)
+            self.salvar_pendente = True
+        return {"ok": True, "titulo": m["titulo"], "descricao": m["descricao"]}
+
+    def caca_pequena(self, reserva=None):
+        jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        nome_item = {}
+        for c in jd.get("itens") or []:
+            k = (c.get("item") or "").split(":")[-1]
+            if k and c.get("nome"):
+                nome_item[k] = c["nome"]
+        ni = lambda a: nome_item.get(str(a)) or re.sub(r"^ID_|_C$", "", str(a or "")).replace("_", " ")
+        nm = lambda a: (extras.nome_calibre(a.get("calibre")) if a.get("calibre") not in (None, "", "None")
+                        else re.sub(r"^B_Ammo_", "", str(a.get("municao") or "")).replace("_", " "))
+        return cacapequena.montar(self, reserva or self.nivel(), ni, nm)
+
     def enriquecer_para_contratos(self, ab):
         """Medalha (pelos pontos de troféu e as faixas da espécie), altura do tiro e zona onde o animal caiu."""
         pts = ab.get("pontos_trofeu")
@@ -2255,6 +2304,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      and (distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) or 1e9) <= 80]
             if perto:
                 ab["zona_tipo"] = min(perto, key=lambda z: distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}))["tipo"]
+        # 14/12 (lista da caça pequena, item 7): colônia, lagoa e se você já conhecia o bicho (contratos de caça pequena)
+        if populacao.pequeno_fora_do_save(ab.get("especie")):
+            try:
+                ab.update(cacapequena.colonia_de(self, ab))
+                inf = pequenos.info(self.dados.get("pequenos_vistos"), ab.get("reserva") or self.nivel(), ab.get("id"))
+                if inf:
+                    ab["visitas"] = inf["visitas"]
+            except Exception as e:
+                print("caça pequena no abate:", e)
 
 
     def acao_missao(self, acao, id_):
@@ -6670,6 +6728,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"zonas": [], "imersao": True})
             with APP.lock:
                 return self.responder(200, APP.zonas_ocupadas())
+        if caminho == "/api/caca_pequena":           # 14/12: aba Caça pequena (colônias, lagoas, caderno, álbum)
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            with APP.lock:
+                return self.responder(200, APP.caca_pequena((q.get("reserva") or [None])[0]))
         if caminho == "/api/tocas":                  # 14/12: tocas e áreas de comer da caça pequena
             with APP.lock:
                 return self.responder(200, APP.tocas())
@@ -6979,6 +7041,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.desafio_apagar(str(corpo.get("id") or "")))
         if p == "/api/cao":
             return self.responder(200, APP.comando_cao(corpo))
+        if p == "/api/pedir_contrato_pequeno":
+            return self.responder(200, APP.pedir_contrato_pequeno(corpo.get("tipo")))
         if p == "/api/ir":
             return self.responder(200, APP.ir_ate(corpo))
         if p == "/api/municao":
