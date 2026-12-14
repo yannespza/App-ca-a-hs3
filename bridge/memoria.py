@@ -419,6 +419,9 @@ def atender(pedido):
                         lin[nome] = None
                 linhas.append(lin)
             r.update(linhas=linhas)
+        elif acao == "pelagens":                    # 14/12: pelagens raras de cada espécie (ver pelagens_especie)
+            r["especies"] = [dict(e, **pelagens_especie(lt, int(str(e["endereco"]), 0), pedido.get("etiquetas") or {}))
+                             for e in pedido.get("especies") or []]
         elif acao == "rastro":                      # testa a busca do contêiner e a leitura da lista
             x = achar_rastro(lt)
             tr = ler_rastro(lt, x) if x else None
@@ -430,6 +433,47 @@ def atender(pedido):
         lt.fechar()
     r["segundos"] = round(time.time() - t0, 2)
     return r
+
+
+def _mapa(lt, end, passo, maximo=16):
+    """(ponteiro, quantos) de um TMap/TSet do jogo em `end` e os bytes dos elementos (todos ocupados)."""
+    h = lt.ler(end, 0x50)
+    if not h or len(h) < 0x50:
+        return []
+    ptr, num = struct.unpack_from("<Qi", h, 0)
+    livres = struct.unpack_from("<i", h, 0x34)[0]
+    if not ptr or not (0 < num <= maximo) or livres != 0:      # com vaga livre o passo não vale: não arrisca
+        return []
+    d = lt.ler(ptr, num * passo) if num else b""
+    return [d[i * passo:(i + 1) * passo] for i in range(num)] if d and len(d) >= num * passo else []
+
+
+def pelagens_especie(lt, end, etiquetas):
+    """14/12 (lista da caça pequena, item 12): pelagens raras que o jogo tem para a espécie, lidas DE FORA (o UE4SS não
+    lê mapa com chave enum). USpeciesDefinitionDataAsset: Male em +0xC8 e Female em +0x180 (FAnimalGenderData);
+    AgeGroupData (TMap<EAgeGroupCoarse, ...>) em +0 de cada um, elementos de 0x20 bytes: faixa (u8) em +0 e um ponteiro
+    para os dados da faixa em +8; nos dados: LegendaryBlueprints (TMap<FGameplayTag, ...>) em +0x30, elementos de 0x38
+    com o índice do nome da etiqueta em +0; MaxScale/MinScale em +0x80/+0x84. Conferido com o uapiti (14/12):
+    3 faixas por sexo, albino/melânico/malhado em cada, escala 0,90–1,15."""
+    faixas = {0: "jovem", 1: "adulto", 2: "maduro"}
+    saida = {}
+    for sexo, desl in (("macho", 0xC8), ("femea", 0x180)):
+        porfaixa = {}
+        for el in _mapa(lt, end + desl, 0x20, 4):
+            faixa = el[0]
+            ptr = struct.unpack_from("<Q", el, 8)[0]
+            d = lt.ler(ptr, 0x90) if ptr else None
+            if faixa not in faixas or not d or len(d) < 0x88:
+                continue
+            esc_max, esc_min = struct.unpack_from("<ff", d, 0x80)
+            tipos = []
+            for e2 in _mapa(lt, ptr + 0x30, 0x38, 8):
+                i = struct.unpack_from("<I", e2, 0)[0]
+                tipos.append(etiquetas.get(str(i)) or etiquetas.get(i) or f"?{i}")
+            porfaixa[faixas[faixa]] = {"pelagens": sorted(tipos),
+                                       "escala": [round(esc_min, 3), round(esc_max, 3)] if 0.05 < esc_min <= esc_max < 20 else None}
+        saida[sexo] = porfaixa
+    return saida
 
 
 def vigiar(pasta_dev, intervalo=3):
