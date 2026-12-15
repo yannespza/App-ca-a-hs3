@@ -924,6 +924,21 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
 - Correção: `exportar.lua` versão 6 grava também `medalhas_femea` e `medalha_max_femea`; o app escolhe a tabela pelo
   sexo (`censo.medalhas_do_sexo`) no abate, na ficha do abate, na "possível taxidermia" e nos troféus vistos, e refaz
   uma vez a medalha das fêmeas já abatidas (`revisar_medalhas_femeas`). Sem a tabela da fêmea vale a do macho.
-- **A conferir com o jogo aberto na v0.1.464:** se `jogo_dados.json` veio com `medalhas_femea` e se o abate 16720 passa a
-  prata. Lendário, promessas e contratos do Earl continuam pela tabela do macho (`medalhas_especie`).
+- **Conferido no jogo às 22h45 (v0.1.464):** `jogo_dados.json` versão 6 veio com `medalhas_femea` em 66 das 70
+  espécies; em 24 a tabela muda com o sexo. Veado-mula fêmea: bronze 0, prata 60, ouro 90, platina 108, máximo 121
+  (69 pts = prata, igual ao jogo). Outras fêmeas: cauda-branca 0/100/150/180 (200); uapiti 0/145/217/261 (290);
+  urso-negro 0/100/150/180 (200); carneiro-selvagem 82/97/104/111 (115); aoudad 66/77/89/92 (96); órix 124/145/157/164
+  (169, MAIOR que o macho); nilgai 0/106/159/191 (213); antilocapra 0/100/150/180 (200); porco-feral 0/60/90/108 (120).
+  A revisão refez 68 abates de fêmeas. Lendário, promessas e contratos do Earl continuam pela tabela do macho
+  (`medalhas_especie`).
 - Nos abates, `ScoreMax` dos itens do animal vem 0 (`pontos_max` = 0 em todos); só os itens da caçada trazem o máximo.
+
+## Último local perdido depois de passar o tempo (14/12 22h42; corrigido na v0.1.465)
+
+- Relato: "App atualizado, jogo reaberto e não me levou pro último local." Às 22:39:53 o usuário passou o tempo
+  (`dormir` → `SkipSolarTime` + `calmoTudo(+45 s)`) e fechou o jogo uns 30 s depois; ao reabrir nasceu na cabana e o
+  app não pediu o teleporte.
+- Causa: durante `leveAte` (10 s normal; 45 s depois de passar o tempo; 90 s depois de entrar/viajar) o mod NÃO grava
+  `chao` no state.json. Com `chao` ausente, `cuidar_posicao` gravava o último local com `solo: False` por cima do local
+  bom, e na volta local com `solo` falso é descartado (regra da v0.1.39, contra local gravado em queda).
+- Correção (app): sem a informação do chão, o local confirmado (`solo: True`) fica guardado por até 3 min.

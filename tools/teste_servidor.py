@@ -851,5 +851,36 @@ finally:
     if _rev_ant is not None:
         k.dados["medalhas_femeas_revistas"] = _rev_ant
 
+# 14/12 22h42 (usuário: "jogo reaberto e não me levou pro último local"): sem o mod dizer se o caçador está no chão
+# (segundos depois de passar o tempo), o local confirmado não pode ser trocado por um não confirmado.
+_niv2, _emr2, _est2, _up2 = k.nivel, k.em_reserva, k.estado, k.dados.get("ultima_pos")
+_alt2, _pausa2, _em2 = getattr(k, "_alturas", []), getattr(k, "pausa_pos_ate", 0), k.estava_em
+k.nivel, k.em_reserva = (lambda: "Texas_a"), (lambda: True)
+k.estava_em, k.pausa_pos_ate, k.teleporte = "Texas_a", 0, None
+k._volta = k._vigia = k._ponte = None
+try:
+    k.dados["ultima_pos"] = {"Texas_a": {"x": -240000.0, "y": -332000.0, "z": -10650.0, "ts": time.time() - 20, "chao": True, "solo": True}}
+    k.estado = {"pos": {"x": -240100.0, "y": -332000.0, "z": -10650.0}}          # sem "chao": o mod ainda não disse
+    for _ in range(5):
+        k.cuidar_posicao()
+    _u = k.dados["ultima_pos"]["Texas_a"]
+    confere(_u["solo"] is True and _u["x"] == -240000.0, "último local: sem saber do chão, o local confirmado fica guardado")
+    k.estado = {"pos": {"x": -240100.0, "y": -332000.0, "z": -10650.0}, "chao": True}
+    for _ in range(5):
+        k.cuidar_posicao()
+    _u = k.dados["ultima_pos"]["Texas_a"]
+    confere(_u["solo"] is True and _u["x"] == -240100.0, "último local: com o caçador no chão, o local novo é guardado")
+    k.dados["ultima_pos"]["Texas_a"]["ts"] = time.time() - 600
+    k.estado = {"pos": {"x": -250000.0, "y": -332000.0, "z": -10650.0}}
+    k._alturas = []
+    for _ in range(5):
+        k.cuidar_posicao()
+    confere(k.dados["ultima_pos"]["Texas_a"]["x"] == -250000.0, "último local: mod que nunca informa o chão continua gravando como antes")
+finally:
+    k.nivel, k.em_reserva, k.estado, k.estava_em = _niv2, _emr2, _est2, _em2
+    k._alturas, k.pausa_pos_ate = _alt2, _pausa2
+    if _up2 is not None:
+        k.dados["ultima_pos"] = _up2
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

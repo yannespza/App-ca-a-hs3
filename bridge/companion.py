@@ -3048,6 +3048,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             alturas = (getattr(self, "_alturas", []) + [p["z"]])[-4:]
             self._alturas = alturas
             no_chao = self.estado.get("chao")
+            # 14/12 22h42 (usuário: "jogo reaberto e não me levou pro último local"): depois de passar o tempo, de entrar
+            # na reserva ou de uma viagem o mod fica até 90 s sem dizer se o caçador está no chão (leituras leves
+            # paradas). O app gravava o local nesses segundos como "não confirmado" por cima do local bom, e na volta o
+            # local não confirmado é descartado: fechou o jogo logo depois de dormir, nasceu na cabana. Agora, sem a
+            # informação do chão, o local confirmado fica guardado por até 3 min.
+            ant = self.dados["ultima_pos"].get(nivel) or {}
+            if no_chao is None and ant.get("solo") and agora - (ant.get("ts") or 0) < 180:
+                return
             if len(alturas) == 4 and max(alturas) - min(alturas) < 40 and no_chao is not False:
                 self.dados["ultima_pos"][nivel] = {"x": p["x"], "y": p["y"], "z": p["z"], "ts": agora, "chao": True,
                                                    "solo": no_chao is True}
