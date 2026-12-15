@@ -1212,24 +1212,26 @@ function licencaTocaia(m) {
     ${l.comprar_aqui ? `<button class="btn-papel verde" onclick="comprarLicencaLoja('${esc(l.tag)}','${esc(nome).replace(/'/g, "")}',${l.preco || 0},${l.max || 0})">Comprar licença · $${fmt(l.preco)}</button>` : ""}</div>`;
 }
 
-// ------------------------------------------------------------------ chat
-let chatQtd = -1;
-function renderChat(d) {
-  const msgs = d.chat || [];
-  if (msgs.length === chatQtd) return;
-  chatQtd = msgs.length;
-  const log = $("chat-log");
-  log.innerHTML = (msgs.length ? "" : `<div class="msg assistant">Pergunte sobre vento, calibre, chamador, distância, roupa ou uma espécie (veado, javali, pato, peru…) que eu te dou a dica, rapaz.</div>`)
-    + msgs.map(m => `<div class="msg ${m.role === "user" ? "user" : "assistant"}">${esc(m.content)}</div>`).join("");
-  log.scrollTop = log.scrollHeight;
+// ------------------------------------------------------------------ 15/12: Earl › Dicas para iniciantes
+// (no lugar da caixa de perguntas ao Earl). Busca ao abrir a aba; a parte "Suas armas" muda com a reserva.
+let dicasIniAbertas = new Set(["comeco"]);
+async function renderIniciantes() {
+  const el = $("dicas-ini");
+  if (!el) return;
+  let d;
+  try { d = await fetch("/api/iniciantes").then(r => r.json()); } catch (e) { return; }
+  const lista = it => `<ul class="ini-lista">${(it || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  const armas = s => (s.armas || []).map(a => `<div class="ini-arma">
+      ${a.arma ? `<div class="ini-arma-topo">${a.imagem ? `<img src="${esc(a.imagem)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+        <b>${esc(a.arma)}</b>${a.inicial ? `<span class="ini-selo">veio com o jogo</span>` : ""}${a.mochila ? `<span class="ini-selo">na mochila</span>` : ""}</div>` : ""}
+      <ul class="ini-lista ini-esp">${a.especies.map(e => `<li><b>${esc(e.nome)}</b> · ${esc(e.municao)}</li>`).join("")}</ul></div>`).join("");
+  el.innerHTML = `<h3 class="ini-titulo">Dicas para iniciantes</h3>`
+    + (d.secoes || []).map(s => `<details class="ini-sec" data-id="${esc(s.id)}" ${dicasIniAbertas.has(s.id) ? "open" : ""}>
+        <summary>${esc(s.titulo)}</summary>${armas(s)}${lista(s.itens)}</details>`).join("");
+  el.querySelectorAll("details.ini-sec").forEach(x => x.addEventListener("toggle", () => {
+    if (x.open) dicasIniAbertas.add(x.dataset.id); else dicasIniAbertas.delete(x.dataset.id);
+  }));
 }
-$("chat-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const t = $("chat-txt").value.trim();
-  if (!t) return;
-  $("chat-txt").value = "";
-  post("/api/chat", { texto: t }).then(atualizar);
-};
 
 // ------------------------------------------------------------------ atualização do programa
 let ultimaAtualizacao = null, atualizando = false, versaoAntes = null, versaoPagina = null;
@@ -1395,7 +1397,7 @@ async function atualizar() {
   $("npc-nome").textContent = npc.nome;
   $("npc-funcao").textContent = npc.funcao;
   $("npc-frase").textContent = "“" + npc.frase + "”";
-  renderOfertas(d); renderAtivas(d); renderChat(d);
+  renderOfertas(d); renderAtivas(d);
 
   // telemetria
   const prox = (d.rastreados || []).find(a => a.distancia_m !== null);
@@ -1481,7 +1483,7 @@ document.body.dataset.aba = "mapa";
 document.querySelectorAll(".segmentos button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".segmentos button").forEach(x => x.classList.toggle("ativo", x === b));
   document.querySelectorAll(".seg").forEach(s => s.classList.toggle("ativo", s.id === "seg-" + b.dataset.seg));
-  if (b.dataset.seg === "chat") { const l = $("chat-log"); l.scrollTop = l.scrollHeight; }
+  if (b.dataset.seg === "chat") renderIniciantes();
 });
 document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () => {
   abaAtual = b.dataset.aba;

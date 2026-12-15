@@ -193,7 +193,20 @@ button, input, select { font: inherit; color: inherit; }
 .cont:empty { display: none; }
 .seg { display: none; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
 .seg.ativo { display: block; flex: 1; }
-.seg.chat.ativo { display: flex; flex-direction: column; }
+/* 15/12: Earl › Dicas para iniciantes */
+.ini-titulo { margin: 4px 0 10px; font-size: 16px; }
+.ini-sec { border: 1px solid var(--linha); border-radius: 10px; background: var(--casca-2); margin-bottom: 8px; }
+.ini-sec > summary { cursor: pointer; padding: 10px 12px; font-weight: 600; list-style: none; }
+.ini-sec > summary::-webkit-details-marker { display: none; }
+.ini-sec > summary::before { content: "▸"; display: inline-block; width: 1.1em; transition: transform .15s; }
+.ini-sec[open] > summary::before { transform: rotate(90deg); }
+.ini-lista { margin: 0; padding: 0 12px 10px 30px; font-size: 13.5px; line-height: 1.45; }
+.ini-lista li { margin-bottom: 6px; }
+.ini-arma { margin: 0 12px 10px; padding: 8px 10px; border: 1px solid var(--linha); border-radius: 8px; background: var(--papel-2); }
+.ini-arma-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.ini-arma-topo img { height: 28px; width: auto; }
+.ini-selo { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--casca-2); border: 1px solid var(--linha-2); }
+.ini-lista.ini-esp { padding: 0 0 0 18px; }
 
 .oferta { padding: 14px; border-radius: var(--r); background: var(--casca); border: 1px solid var(--linha); margin-bottom: 10px; }
 .of-titulo { font: 700 20px/1.15 var(--cond); }

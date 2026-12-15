@@ -7,7 +7,7 @@ Só usa a biblioteca padrão do Python (+ certifi; Pillow só para o print do tr
 Mapa deste arquivo (procure pelos títulos "# ---"):
   caminhos, catálogo, persistência, geometria, missões, atualização automática (Atualizador)
   Companion: instalação · arquivos do mod · processamento de eventos (marcado, peso, abate) · missões
-             pinos · dicas do Earl · voltar ao último local · armário/loja/enciclopédia · contratos do jogo
+             pinos · dicas para iniciantes · voltar ao último local · armário/loja/enciclopédia · contratos do jogo
              tempo real (estruturas, munição, alvejados) · card da semana · sessão · agenda
              barracas · setups da mochila · ciclo (o laço de 1 s)
   Handler: rotas HTTP (GET /api/..., POST /api/...)
@@ -43,6 +43,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import carreira
 import extras
 import imagens
+import iniciantes
 import painel
 import pequenos
 import cacapequena
@@ -2505,24 +2506,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         self.salvar_pendente = True
         return {"ok": True}
 
-    # --- dicas do Earl (respostas prontas, sem IA)
-    def conversar(self, texto):
-        texto = (texto or "").strip()[:300]
-        if not texto:
-            return {"ok": False}
-        resposta = None
-        try:      # 02/12: o Earl olha o jogo (onde você está, a zona, o bicho indo para lá, o horário) antes da dica pronta
-            with self.lock:
-                resposta = painel.earl_responder(self, texto)
-        except Exception as e:
-            print("Earl com dados do jogo:", e)
-        resposta = painel.personalizar(self, resposta or missoes.dica(texto))
-        with self.lock:
-            agora = time.time()
-            self.dados["chat"] = (self.dados["chat"] + [{"role": "user", "content": texto, "ts": agora},
-                                                        {"role": "assistant", "content": resposta, "ts": agora}])[-40:]
-            self.salvar_pendente = True
-        return {"ok": True, "resposta": resposta}
+    # --- 15/12: a caixa de perguntas ao Earl (palavras-chave e frases prontas) virou "Dicas para iniciantes"
+    # (pedido do usuário). O histórico antigo fica em dados["chat"], sem uso.
+    def dicas_iniciantes(self):
+        return iniciantes.montar(self)
 
     # --- 02/12: a conversa por voz com o Earl saiu (pedido do usuário). Limpa o que ela instalou no PC, uma vez:
     # fecha o HS3Voz e apaga %LOCALAPPDATA%\HS3Companion\voz (programa e modelo de fala, ~630 MB).
@@ -6425,7 +6412,6 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
-                "chat": [{"role": c["role"], "content": c["content"]} for c in self.dados["chat"][-20:]],
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "carreira": self.nome_carreira(),
@@ -6783,6 +6769,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"zonas": [], "imersao": True})
             with APP.lock:
                 return self.responder(200, APP.zonas_ocupadas())
+        if caminho == "/api/iniciantes":             # 15/12: Earl › Dicas para iniciantes
+            with APP.lock:
+                return self.responder(200, APP.dicas_iniciantes())
         if caminho == "/api/caca_pequena":           # 14/12: aba Caça pequena (colônias, lagoas, caderno, álbum)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:
@@ -7158,8 +7147,6 @@ class Handler(BaseHTTPRequestHandler):
                 APP.dados["novidade_vista"] = str(corpo.get("id") or "")[:40]
                 APP.salvar_pendente = True
             return self.responder(200, {"ok": True})
-        if p == "/api/chat":
-            return self.responder(200, APP.conversar(corpo.get("texto")))
         if p == "/api/exportar_dados":
             if not APP.em_reserva():
                 return self.responder(200, {"ok": False, "erro": "Entre numa reserva no jogo primeiro."})

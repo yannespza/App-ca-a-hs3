@@ -882,5 +882,37 @@ finally:
     if _up2 is not None:
         k.dados["ultima_pos"] = _up2
 
+# 15/12 (usuário: no lugar das dicas do Earl, "DICAS PARA INICIANTES": armas iniciais, espécies, tiro, cães)
+import iniciantes as _ini      # noqa: E402
+_g = _ini.montar(k)
+_ids = [s_["id"] for s_ in _g.get("secoes") or []]
+confere(all(x in _ids for x in ("comeco", "armas", "tiro", "perto", "caes", "app"))
+        and all(isinstance(t, str) and t for s_ in _g["secoes"] for t in s_.get("itens") or []),
+        "dicas para iniciantes: todas as seções montam, mesmo sem dados do jogo")
+_d = {"itens": [{"id": "A", "nome": "Rifle", "tipo": "Inventory.Weapon.Type.Rifle.Bolt", "padrao": True, "preco": 1299,
+                 "compat": ["Inventory.Ammo.Bullet.243.Win"]},
+                {"id": "B", "nome": "Espingarda", "tipo": "Inventory.Weapon.Type.Shotgun.PumpAction", "preco": 749,
+                 "compat": ["Inventory.Ammo.Shell.12G"]},
+                {"id": "M", "nome": ".243 Win", "tipo": "Cosmetics.Weapons.Attachments.Ammo", "compat": ["Inventory.Ammo.Bullet.243.Win"]}],
+      "animais": [{"tag": "Animals.Types.Deer.WhiteTail.Texas", "titulo": "Veado-de-cauda-branca", "mapas": ["/Game/Texas_a"]},
+                  {"tag": "Animals.Types.Bird.Pheasant", "titulo": "Faisão-comum", "mapas": ["/Game/Texas_a"]}]}
+_cal = [{"animal": "Animals.Types.Deer.WhiteTail.Texas", "compativeis": ["Inventory.Ammo.Bullet.243.Win"], "incompativeis": []},
+        {"animal": "Animals.Types.Bird.Pheasant", "compativeis": ["Inventory.Ammo.Shell.12G.Bird"], "incompativeis": []}]
+_j_ant, _c_ant, _e_ant, _n_ant, _r_ant = k.cache.json, k.tabela_calibres, k.equipamento, k.nivel, k.em_reserva
+try:
+    k.cache.json = lambda caminho, padrao=None: _d if str(caminho).endswith("jogo_dados.json") else _j_ant(caminho, padrao)
+    k.tabela_calibres, k.equipamento = (lambda: _cal), (lambda: {"comprados": [], "mochila": []})
+    k.nivel, k.em_reserva = (lambda: "Texas_a"), (lambda: True)
+    _g = _ini.montar(k)
+    _s = {s_["id"]: s_ for s_ in _g["secoes"]}
+    _a = _s["armas"]["armas"]
+    confere(_g["reserva"] == "Texas" and len(_a) == 1 and _a[0]["arma"] == "Rifle" and _a[0]["inicial"]
+            and _a[0]["especies"] == [{"nome": "Veado-de-cauda-branca", "municao": ".243 Win"}],
+            "dicas para iniciantes: arma que veio com o jogo e a espécie que ela caça, com a munição")
+    confere("Espingarda" in _s["compra"]["itens"][0] and "Faisão-comum" in _s["compra"]["itens"][0],
+            "dicas para iniciantes: próxima compra é a arma que abre espécie nova")
+finally:
+    k.cache.json, k.tabela_calibres, k.equipamento, k.nivel, k.em_reserva = _j_ant, _c_ant, _e_ant, _n_ant, _r_ant
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
