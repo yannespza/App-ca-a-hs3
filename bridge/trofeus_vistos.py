@@ -44,7 +44,7 @@ def _dados_especie(c, esp):
 def medalha_estimada(c, a):
     """(pontos estimados, nome da medalha, pontos para ouro) pela genética × pontos máximos da espécie."""
     e = _dados_especie(c, a.get("especie"))
-    med, mx, gen = e.get("medalhas") or {}, e.get("medalha_max"), a.get("genetica")
+    (med, mx), gen = censo.medalhas_do_sexo(e, a.get("sexo")), a.get("genetica")
     if not isinstance(gen, (int, float)) or not isinstance(mx, (int, float)) or not med:
         return None, None, None
     est = gen * mx

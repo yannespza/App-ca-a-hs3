@@ -3,7 +3,7 @@
 -- Roda em lotes para não travar o jogo. Uso: local exp = dofile(DIR .. "Scripts\\exportar.lua"); exp.iniciar(ctx)
 
 local M = {}
-M.VERSAO = 5   -- 4 (14/12): medalhas do jogo; 5 (14/12): ícones do mapa e ícones por etiqueta (espécies etc.)
+M.VERSAO = 6   -- 4 (14/12): medalhas do jogo; 5 (14/12): ícones do mapa e por etiqueta; 6 (14/12 22h40): medalhas da fêmea
 local VERSAO_DADOS = M.VERSAO
 
 local function txt(x) local ok, s = pcall(function() return x:ToString() end); return ok and s or "" end
@@ -198,6 +198,11 @@ function M.iniciar(ctx)
                         medalhas = {}, licencas = {} }
             pcall(function() s.Male.MedalThresholds:ForEach(function(k, v) e.medalhas[tag(k:get())] = v:get() end) end)
             pcall(function() e.medalha_max = s.Male.MedalMaximumScore end)
+            -- 14/12 22h40 (usuário: fêmea de veado-mula com 69 pts deu prata no jogo e o app dizia "sem medalha"):
+            -- o jogo tem uma tabela para cada sexo (FAnimalGenderData em Male e em Female); só a do macho era lida
+            e.medalhas_femea = {}
+            pcall(function() s.Female.MedalThresholds:ForEach(function(k, v) e.medalhas_femea[tag(k:get())] = v:get() end) end)
+            pcall(function() e.medalha_max_femea = s.Female.MedalMaximumScore end)
             pcall(function()
                 s.PerLevelLicenseData:ForEach(function(k, v)
                     local mapa = k:get().PrimaryAssetName:ToString()

@@ -712,7 +712,7 @@ class Cadeado:
 
 
 # ------------------------------------------------------------------ núcleo
-DADOS_JOGO_VERSAO = 5   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
+DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
 class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider):
@@ -2301,8 +2301,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             for e in dados.get("especies", []):
                 t = e.get("tag") or ""
                 if e.get("medalhas") and (t == esp or esp.startswith(t + ".") or t.startswith(esp + ".")):
-                    ordem = {"Bronze": 1, "Silver": 2, "Gold": 3, "Diamond": 4, "Platinum": 4}
-                    ab["medalha_nivel"] = max([ordem.get(k.split(".")[-1], 0) for k, v in e["medalhas"].items() if pts >= v], default=0)
+                    ab["medalha_nivel"] = censo.nivel_medalha(censo.medalhas_do_sexo(e, ab.get("sexo"))[0], pts)
                     break
         o, p = ab.get("origem") or {}, ab.get("pos") or {}
         if isinstance(o.get("z"), (int, float)) and isinstance(p.get("z"), (int, float)):
@@ -3383,6 +3382,27 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.dados["carcacas_recolhidas"] = ((self.dados.get("carcacas_recolhidas") or []) + naturais)[-50:]
         self.dados["naturais_revistos"] = True
         self.salvar_pendente = True
+
+    def revisar_medalhas_femeas(self):
+        """14/12 22h40: quando os dados do jogo chegam com a tabela de medalhas da fêmea, refaz uma vez a medalha das
+        fêmeas já abatidas (antes saíam pela tabela do macho: a fêmea de 69 pts que deu prata ficava "sem medalha")."""
+        if self.dados.get("medalhas_femeas_revistas"):
+            return
+        jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        if not any(e.get("medalhas_femea") for e in jd.get("especies") or []):
+            return
+        n = 0
+        for ab in self.dados.get("abates") or []:
+            if ab.get("sexo") == 1 and isinstance(ab.get("pontos_trofeu"), (int, float)):
+                antes = ab.get("medalha_nivel")
+                try:
+                    self.enriquecer_para_contratos(ab)
+                except Exception:
+                    continue
+                n += ab.get("medalha_nivel") != antes
+        self.dados["medalhas_femeas_revistas"] = True
+        self.salvar_pendente = True
+        print(f"medalhas das fêmeas refeitas pela tabela da fêmea: {n} abates mudaram")
 
     def revisar_calibres(self):
         """Uma vez: completa calibre e 'calibre certo' dos abates antigos com a regra conferida no jogo (v 28/11)."""
@@ -6047,6 +6067,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("marcar_estruturas_perto", self.marcar_estruturas_perto)
             self._passo("anotar_estrutura", self.anotar_estrutura)
             self._passo("revisar_calibres", self.revisar_calibres)
+            self._passo("revisar_medalhas_femeas", self.revisar_medalhas_femeas)
             self._passo("separar_naturais", self.separar_naturais)
             if time.time() - getattr(self, "_ano_visto", 0) > 30:
                 self._ano_visto = time.time()

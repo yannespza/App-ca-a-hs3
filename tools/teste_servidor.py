@@ -817,5 +817,39 @@ finally:
     k.enviar_comando, k.nivel, k.estado = _env_v, _niv_v, _est_v
     k._ponte = None
 
+# 14/12 22h40 (usuário: fêmea de veado-mula de 69 pts deu prata no jogo e o app dizia "sem medalha"): a medalha do
+# animal sai pela tabela do sexo dele; sem a tabela da fêmea (dados antigos) vale a do macho, como antes.
+_esp_m = {"tag": "Animals.Types.Deer.DesertMule", "medalha_max": 228.0, "medalha_max_femea": 100.0,
+          "medalhas": {"Animals.Scoring.Medal.Bronze": 92.0, "Animals.Scoring.Medal.Silver": 147.0,
+                       "Animals.Scoring.Medal.Gold": 189.0, "Animals.Scoring.Medal.Platinum": 207.0},
+          "medalhas_femea": {"Animals.Scoring.Medal.Bronze": 0.0, "Animals.Scoring.Medal.Silver": 50.0,
+                             "Animals.Scoring.Medal.Gold": 75.0, "Animals.Scoring.Medal.Platinum": 90.0}}
+_velho = {k: v for k, v in _esp_m.items() if "femea" not in k}
+confere(_censo.nivel_medalha(_censo.medalhas_do_sexo(_esp_m, 1)[0], 69) == 2
+        and _censo.nivel_medalha(_censo.medalhas_do_sexo(_esp_m, 0)[0], 69) == 0
+        and _censo.medalhas_do_sexo(_esp_m, 1)[1] == 100.0 and _censo.medalhas_do_sexo(_esp_m, 0)[1] == 228.0,
+        "medalha do animal: fêmea usa a tabela da fêmea e macho a do macho")
+confere(_censo.medalhas_do_sexo(_velho, 1) == (_velho["medalhas"], 228.0) and _censo.medalhas_do_sexo(None, 1) == ({}, None),
+        "medalha do animal: sem a tabela da fêmea vale a do macho")
+_jd_ant, _ab_ant, _rev_ant = k.cache.json, k.dados.get("abates"), k.dados.pop("medalhas_femeas_revistas", None)
+_femea = {"especie": "Animals.Types.Deer.DesertMule", "sexo": 1, "pontos_trofeu": 69, "medalha_nivel": 0}
+_macho = {"especie": "Animals.Types.Deer.DesertMule", "sexo": 0, "pontos_trofeu": 150, "medalha_nivel": 2}
+k.dados["abates"] = [_femea, _macho]
+try:
+    k.cache.json = lambda caminho, padrao=None: {"especies": [_velho]} if str(caminho).endswith("jogo_dados.json") else _jd_ant(caminho, padrao)
+    k.revisar_medalhas_femeas()
+    confere(_femea["medalha_nivel"] == 0 and not k.dados.get("medalhas_femeas_revistas"),
+            "medalha do animal: com dados antigos do jogo nada muda e a revisão fica esperando")
+    k.cache.json = lambda caminho, padrao=None: {"especies": [_esp_m]} if str(caminho).endswith("jogo_dados.json") else _jd_ant(caminho, padrao)
+    k.revisar_medalhas_femeas()
+    confere(_femea["medalha_nivel"] == 2 and _macho["medalha_nivel"] == 2 and k.dados.get("medalhas_femeas_revistas") is True,
+            "medalha do animal: fêmeas já abatidas são refeitas uma vez quando chega a tabela da fêmea")
+finally:
+    k.cache.json = _jd_ant
+    k.dados["abates"] = _ab_ant if _ab_ant is not None else []
+    k.dados.pop("medalhas_femeas_revistas", None)
+    if _rev_ant is not None:
+        k.dados["medalhas_femeas_revistas"] = _rev_ant
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

@@ -174,7 +174,7 @@ class CardsJogo:
         lobo e urso; em cervos e carneiros machos a idade soma mais (sai acima disso). Por isso vale também quem
         está entre os 3 melhores machos adultos da espécie na reserva pelo censo. É estimativa, não a medalha."""
         e = self.dados_especie_jogo(esp) or {}
-        med, mx = e.get("medalhas") or {}, e.get("medalha_max")
+        med, mx = censo.medalhas_do_sexo(e, a.get("sexo"))
         ouro = next((v for k, v in med.items() if k.split(".")[-1] == "Gold"), None)
         gen = a.get("genetica")
         motivo = None

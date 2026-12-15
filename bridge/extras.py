@@ -3,6 +3,8 @@ import json
 import re
 import os
 
+import censo
+
 
 PARTES = {
     "Top": "Blusa / jaqueta", "Bottom": "Calça", "Gloves": "Luvas", "Shoes": "Calçado", "Backpack": "Mochila",
@@ -1760,10 +1762,11 @@ class figuras_abate:
             return None, None
         return self._img(self.icone.get(c.get("id"))), c.get("nome")
 
-    def medalhas(self, tag):
+    def medalhas(self, tag, sexo=None):
         e = self._especie(tag)
-        m = sorted(((MEDALHAS.get(k.split(".")[-1], k.split(".")[-1]), v) for k, v in (e.get("medalhas") or {}).items()), key=lambda x: x[1])
-        return {"lista": [[n, round(v, 1)] for n, v in m], "max": e.get("medalha_max")} if m else None
+        faixas, maximo = censo.medalhas_do_sexo(e, sexo)        # 14/12: a fêmea tem a tabela dela
+        m = sorted(((MEDALHAS.get(k.split(".")[-1], k.split(".")[-1]), v) for k, v in faixas.items()), key=lambda x: x[1])
+        return {"lista": [[n, round(v, 1)] for n, v in m], "max": maximo} if m else None
 
     MED_TIER = {1: "Bronze", 2: "Silver", 3: "Gold", 4: "Platinum"}
 
@@ -1776,10 +1779,10 @@ class figuras_abate:
 
     def anotar(self, a):
         tag = a.get("especie") or ""
-        chave = (tag, a.get("reserva"))
+        chave = (tag, a.get("reserva"), a.get("sexo") == 1)
         if chave not in self._cache:
             self._cache[chave] = {"emblema": self.emblema(tag), "licenca": self.licenca(tag, a.get("reserva")),
-                                  "medalhas": self.medalhas(tag)}
+                                  "medalhas": self.medalhas(tag, a.get("sexo"))}
         f = dict(self._cache[chave])
         f["arma"] = self._img(self.icone.get(str(a.get("arma") or "")))
         f["municao"] = self.municao(a.get("municao"))

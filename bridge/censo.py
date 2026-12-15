@@ -311,6 +311,25 @@ def plano(pop, nome):
 
 
 # ------------------------------------------------------------------ troféus, lendários e promessas
+def medalhas_do_sexo(e, sexo):
+    """(faixas, pontos máximos) da espécie `e` (item de jogo_dados.json › especies) para o sexo do bicho (1 = fêmea).
+    14/12 22h40 (usuário: "tava dando 30% de genética potencial, mas no abate deu prata"): a fêmea de veado-mula de
+    69 pts ganhou prata no jogo e o app dizia "sem medalha", porque usava para todo bicho a tabela do MACHO (bronze 92,
+    prata 147). O jogo tem uma tabela por sexo (Male e Female, FAnimalGenderData). Sem a da fêmea (dados do jogo
+    ainda na versão antiga), vale a do macho, como antes."""
+    e = e or {}
+    if sexo == 1 and e.get("medalhas_femea"):
+        return e["medalhas_femea"], e.get("medalha_max_femea") or e.get("medalha_max")
+    return e.get("medalhas") or {}, e.get("medalha_max")
+
+
+def nivel_medalha(faixas, pts):
+    """0 sem medalha, 1 bronze, 2 prata, 3 ouro, 4 platina."""
+    ordem = {"Bronze": 1, "Silver": 2, "Gold": 3, "Diamond": 4, "Platinum": 4}
+    return max([ordem.get(k.split(".")[-1], 0) for k, v in (faixas or {}).items()
+                if isinstance(v, (int, float)) and pts >= v], default=0)
+
+
 def trofeu_estimado(a, med):
     """07/12: pontos de troféu estimados = potencial × pontos máximos da espécie (nos abates, genética × máximo bate com
     o troféu do jogo; o potencial é a genética que o bicho alcança adulto). med = (ouro, acima_de_ouro, maximo)."""
