@@ -929,7 +929,7 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   (69 pts = prata, igual ao jogo). Outras fêmeas: cauda-branca 0/100/150/180 (200); uapiti 0/145/217/261 (290);
   urso-negro 0/100/150/180 (200); carneiro-selvagem 82/97/104/111 (115); aoudad 66/77/89/92 (96); órix 124/145/157/164
   (169, MAIOR que o macho); nilgai 0/106/159/191 (213); antilocapra 0/100/150/180 (200); porco-feral 0/60/90/108 (120).
-  A revisão refez 68 abates de fêmeas. Lendário, promessas e contratos do Earl continuam pela tabela do macho
+  A revisão passou por 68 abates de fêmeas e a medalha mudou em 42. Lendário, promessas e contratos do Earl continuam pela tabela do macho
   (`medalhas_especie`).
 - Nos abates, `ScoreMax` dos itens do animal vem 0 (`pontos_max` = 0 em todos); só os itens da caçada trazem o máximo.
 
