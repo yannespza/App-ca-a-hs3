@@ -913,3 +913,17 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   todas (277 carregadas, 226 de caça pequena) custa 5 ms; `tocas.lua` com a gravação, 8 ms. ZoneId não se repete.
 - `cs.lend > 0` em `main.lua` quebraria se o valor não fosse número; agora confere o tipo antes.
 - Saída do jogo pelo menu, duas vezes: "LogExit: Exiting." e 38 pastas em `Crashes` (igual a antes).
+
+## Medalha do animal: a fêmea tem tabela própria (14/12 22h30, abate 16720; v0.1.464) — FALTA conferir no jogo
+
+- Relato do usuário: fêmea de veado-mula do deserto, genética 34,7%, potencial 36,7%, 74,4 kg, **69 pts** de troféu
+  (só o item `Animals.Scoring.Animal.Weight`). No jogo deu medalha de **prata**; o app dizia "sem medalha".
+- Causa: `exportar.lua` só lia `SpeciesDefinitionDataAsset.Male.MedalThresholds` / `Male.MedalMaximumScore` (veado-mula:
+  bronze 92, prata 147, ouro 189, platina 207, máximo 228) e o app usava essa tabela para todo bicho. `Male` (+0xC8) e
+  `Female` (+0x180) são o mesmo tipo (`FAnimalGenderData`), então a fêmea tem as faixas dela.
+- Correção: `exportar.lua` versão 6 grava também `medalhas_femea` e `medalha_max_femea`; o app escolhe a tabela pelo
+  sexo (`censo.medalhas_do_sexo`) no abate, na ficha do abate, na "possível taxidermia" e nos troféus vistos, e refaz
+  uma vez a medalha das fêmeas já abatidas (`revisar_medalhas_femeas`). Sem a tabela da fêmea vale a do macho.
+- **A conferir com o jogo aberto na v0.1.464:** se `jogo_dados.json` veio com `medalhas_femea` e se o abate 16720 passa a
+  prata. Lendário, promessas e contratos do Earl continuam pela tabela do macho (`medalhas_especie`).
+- Nos abates, `ScoreMax` dos itens do animal vem 0 (`pontos_max` = 0 em todos); só os itens da caçada trazem o máximo.
