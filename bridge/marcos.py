@@ -283,20 +283,27 @@ def linha_do_tempo(c):
         if n_total % 50 == 0:
             poe(ts, "conta", f"Abate nº {n_total} da carreira", detalhe + ".", **base)
 
-    racas = [(x.get("raca") or "", x.get("nome")) for x in _jogo(c).get("caes") or [] if x.get("raca") and x.get("nome")]
+    racas = [x for x in _jogo(c).get("caes") or [] if x.get("raca") and x.get("nome")]
     for nome, f in (c.dados.get("caes_ficha") or {}).items():
         if f.get("desde"):
             r = str(f.get("raca") or "")
-            achou = sorted((x for x in racas if r == x[0] or r.startswith(x[0] + ".")), key=lambda x: -len(x[0]))
-            raca = achou[0][1] if achou else None
+            achou = sorted((x for x in racas if r == x["raca"] or r.startswith(x["raca"] + ".")), key=lambda x: -len(x["raca"]))
+            raca = achou[0]["nome"] if achou else None
+            foto = None
+            if achou:                 # 16/12 (usuário): sempre a foto oficial do cão no jogo, nunca um desenho genérico
+                try:
+                    foto = c.foto_cao_jogo(achou[0])
+                except Exception:
+                    foto = None
             poe(f["desde"], "cao", f"{nome} entrou para a matilha", "Começou a caçar com você" + (f" ({raca})." if raca else "."),
-                cao=f.get("raca"))
+                cao=f.get("raca"), cao_img=foto)
 
     feitos = sorted((x for x in c.dados.get("contratos_jogo_feitos") or [] if x.get("ts")), key=lambda x: x["ts"])
     for i, x in enumerate(feitos, 1):
         if i in (1, 10, 25, 50, 100, 200, 300, 500):
             poe(x["ts"], "contrato", "Primeiro contrato do jogo entregue" if i == 1 else f"{i} contratos do jogo entregues",
-                f"“{x.get('titulo') or 'Contrato'}” para o {extras_vendedor(x.get('vendedor'))}" + (f", no {x['reserva']}" if x.get("reserva") else "") + ".")
+                f"“{x.get('titulo') or 'Contrato'}” para o {extras_vendedor(x.get('vendedor'))}" + (f", no {x['reserva']}" if x.get("reserva") else "") + ".",
+                agente=VENDEDOR_TAG.get(str(x.get("vendedor") or "").split(".")[-1]))
 
     for m in c.dados.get("missoes") or []:
         if m.get("status") == "paga" and m.get("urgente") and (m.get("pago_em") or m.get("concluida_em")):
@@ -325,6 +332,11 @@ def linha_do_tempo(c):
 
 VENDEDOR_PT = {"Butcher": "açougueiro", "Guarda-florestal": "guarda-florestal", "Ranger": "guarda-florestal",
                "SportsShooter": "atirador esportivo", "DogHandler": "adestrador"}
+
+
+VENDEDOR_TAG = {"Butcher": "NPC.Vendor.Butcher", "Açougueiro": "NPC.Vendor.Butcher", "Guarda-florestal": "NPC.Vendor.Ranger",
+                "Ranger": "NPC.Vendor.Ranger", "SportsShooter": "NPC.Vendor.SportsShooter", "Atirador esportivo": "NPC.Vendor.SportsShooter",
+                "DogHandler": "NPC.Vendor.DogHandler", "Adestrador": "NPC.Vendor.DogHandler"}
 
 
 def extras_vendedor(v):

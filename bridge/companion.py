@@ -3208,6 +3208,26 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         origem = self.caminho(os.path.join("img", arq))
         return imagens.silhueta_jogo(origem, os.path.join(BASE_DIR, "cache", "img")) if os.path.isfile(origem) else None
 
+    def foto_cao_jogo(self, c):
+        """A foto do cão (c = entrada de jogo_dados["caes"]): a da definição; senão a do item da loja (os labradores só
+        têm essa). Só arquivo que existe na pasta img do mod."""
+        pasta_img = self.caminho("img")
+        if c.get("imagem") and os.path.isfile(os.path.join(pasta_img, c["imagem"])):
+            return c["imagem"]
+        dados = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+        loja_do_cao = {str(i.get("item") or "").split(":")[-1]: i.get("id") for i in dados.get("itens", [])
+                       if str(i.get("item") or "").startswith("HS3CompanionDefinitionDataAsset:")}
+        cid = c.get("id") or ""
+        # 09/12: o item da loja ligado à definição (o Braco malhado é DA_GermanPointerStoreItem, sem a cor no nome)
+        loja_id = loja_do_cao.get(cid)
+        if loja_id and os.path.isfile(os.path.join(pasta_img, f"item_{loja_id}.png")):
+            return f"item_{loja_id}.png"
+        for nome_arq in (f"item_{cid.replace('_Definition', '_StoreItem').replace('Definition', 'StoreItem')}.png",
+                         f"item_{cid.replace('_Definition', 'StoreItem').replace('Definition', 'StoreItem')}.png"):
+            if os.path.isfile(os.path.join(pasta_img, nome_arq)):
+                return nome_arq
+        return None
+
     def icones_jogo(self):
         """14/12: ícones que o mod exportou do jogo: {"tags": {etiqueta: arquivo}, "mapa": {DA_...: arquivo}}."""
         jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
@@ -3956,25 +3976,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         cao_atual = (self.estado or {}).get("cao") or {}
         comprados = {b.get("id") for b in (self.equipamento() or {}).get("comprados") or []}
         vistos_c = set()
-        pasta_img = self.caminho("img")
-
-        loja_do_cao = {str(i.get("item") or "").split(":")[-1]: i.get("id") for i in dados.get("itens", [])
-                       if str(i.get("item") or "").startswith("HS3CompanionDefinitionDataAsset:")}
-
-        def foto_cao(c):
-            """A foto do cão: a da definição; senão a do item da loja (os labradores só têm essa)."""
-            if c.get("imagem") and os.path.isfile(os.path.join(pasta_img, c["imagem"])):
-                return c["imagem"]
-            cid = c.get("id") or ""
-            # 09/12: o item da loja ligado à definição (o Braco malhado é DA_GermanPointerStoreItem, sem a cor no nome)
-            loja_id = loja_do_cao.get(cid)
-            if loja_id and os.path.isfile(os.path.join(pasta_img, f"item_{loja_id}.png")):
-                return f"item_{loja_id}.png"
-            for nome_arq in (f"item_{cid.replace('_Definition', '_StoreItem').replace('Definition', 'StoreItem')}.png",
-                             f"item_{cid.replace('_Definition', 'StoreItem').replace('Definition', 'StoreItem')}.png"):
-                if os.path.isfile(os.path.join(pasta_img, nome_arq)):
-                    return nome_arq
-            return None
+        foto_cao = self.foto_cao_jogo
         for c in dados.get("caes", []):
             nome = c.get("nome")
             if nome in vistos_c:

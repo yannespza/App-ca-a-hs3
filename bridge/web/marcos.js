@@ -91,11 +91,24 @@ function colecaoHtml(d) {
 // ---------------------------------------------------------------- 4. Linha do tempo da carreira
 let linhaDados = null, linhaFiltro = "", linhaNovos = false;
 const LINHA_TIPOS = {
-  especie: ["Espécies", "🎯"], medalha: ["Medalhas", "🏅"], platina: ["Medalhas", "🏅"], pelagem: ["Pelagens raras", "👑"],
-  recorde: ["Recordes", "📈"], conta: ["Marcas", "🔢"], inicio: ["Marcas", "🚩"], reserva: ["Marcas", "🗺"], antes: ["Marcas", "📜"],
-  cao: ["Cães", "🐕"], contrato: ["Contratos e missões", "📋"], urgente: ["Contratos e missões", "⭐"], etica: ["Ética", "🌿"],
-  patente: ["Patente", "🎖"],
+  especie: ["Espécies"], medalha: ["Medalhas"], platina: ["Medalhas"], pelagem: ["Pelagens raras"],
+  recorde: ["Recordes"], conta: ["Marcas"], inicio: ["Marcas"], reserva: ["Marcas"], antes: ["Marcas"],
+  cao: ["Cães"], contrato: ["Contratos e missões"], urgente: ["Contratos e missões"], etica: ["Ética"],
+  patente: ["Patente"],
 };
+// 16/12 (usuário): sempre os ícones oficiais do jogo (medalha, silhueta, foto do cão, ícones do mapa e dos agentes)
+const LINHA_IC_MAPA = { antes: "DA_HuntHistory_MapIconData", conta: "DA_HuntHistory_MapIconData", inicio: "DA_Lodge_MapIconData",
+  reserva: "DA_TravelPoint_MapIconData" };
+function linhaIcone(m) {
+  if (m.cao_img) return `<img class="lt-cao" src="/api/img/${esc(m.cao_img)}?p=1" alt="" onerror="this.remove()">`;   // o cão inteiro, recortado
+  if ((m.tipo === "medalha" || m.tipo === "platina") && m.medalha) return imgMedalha(m.medalha, "");
+  if (m.tag) return silCel(m.tag, m.grupo);                     // abate: a silhueta da espécie (do jogo)
+  if (m.agente) return imgTag(m.agente, "");
+  if (m.tipo === "urgente") return imgTag("Contract.Reward.TaxidermyDiscount", "");
+  if (m.tipo === "etica") return imgMedalha("ouro", "", "Hunt");
+  if (m.tipo === "patente") return imgTag("Currency.Experience", "");
+  return LINHA_IC_MAPA[m.tipo] ? imgMapa(LINHA_IC_MAPA[m.tipo], "") : "";
+}
 async function renderLinhaAba() {
   const el = $("cac-linha");
   if (!el) return;
@@ -117,7 +130,7 @@ function desenharLinha() {
     const dia = m.ts ? mcData(m.ts) : "Começo da carreira";
     const cab = dia !== dataAnt ? `<li class="lt-data">${esc(dia)}</li>` : "";
     dataAnt = dia;
-    const ic = m.medalha ? imgMedalha(m.medalha, "🏅") : m.tag ? silCel(m.tag, m.grupo) : `<span class="lt-emoji">${(LINHA_TIPOS[m.tipo] || ["", "•"])[1]}</span>`;
+    const ic = linhaIcone(m);
     const hora = m.ts ? new Date(m.ts * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
     return `${cab}<li class="lt-marco lt-${esc(m.tipo)}"><span class="lt-ic">${ic}</span><div><b>${esc(m.titulo)}</b>${hora ? ` <small>${hora}</small>` : ""}
       ${m.texto ? `<p>${esc(m.texto)}</p>` : ""}</div></li>`;

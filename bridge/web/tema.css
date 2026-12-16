@@ -920,3 +920,5 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .col-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .col-leg-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .col-leg-i img { width: 22px; height: 22px; object-fit: contain; }
+.lt-ic img.lt-cao { width: 44px; height: 34px; object-fit: contain; border-radius: 5px; background: var(--papel-3); padding: 2px; }
+.lt-ic .ic-jogo { width: 28px; height: 28px; }
