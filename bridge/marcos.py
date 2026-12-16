@@ -208,6 +208,10 @@ def registrar(c):
         pat = (c.estado_cache_patente() or {}).get("patente")
     except Exception:
         pat = None
+    try:
+        guardar_maes(c)                       # lista das 13h, item 1: mãe e pai de cada bicho, para a família depois
+    except Exception as e:
+        print("guardar mães:", repr(e))
     if not pat:
         return
     lst = c.dados.setdefault("marcos_patente", [])
@@ -508,3 +512,179 @@ def jornal(c, limite=40):
                         "secoes": secoes, "abates": len(abs_)})
     edicoes.sort(key=lambda e: (e["dia"], e["numero"]), reverse=True)
     return {"edicoes": edicoes[:limite], "total": len(edicoes), "cacador": cacador}
+
+
+# ================================================================== lista das 13h, item 1: árvore da família
+# 16/12 (usuário: "somente se os dados forem reais e corretos"; depois "teria como identificar o macho como pai?
+# pesquise bem a fundo"). Conferido em 8 cópias do save do usuário (1.913 animais); ver docs/descobertas-tecnicas-hs3.md:
+# - MÃE (byte 21 do registro do bicho): real. Sempre fêmea, da mesma espécie e bando, pelo menos 1 ano mais velha.
+# - "PAI" (byte 25): é o LÍDER do bando na hora do nascimento (o registro 0x42 do bando guarda o id do líder; em 59
+#   de 63 ninhadas nascidas entre dois saves o "pai" é ele). O jogo não confere o sexo: em órix e nilgó o líder é
+#   sempre fêmea. Por isso o app só mostra PAI quando esse líder é MACHO ADULTO do mesmo bando ("macho dominante");
+#   quando é fêmea, não há pai gravado em lugar nenhum e o app não mostra nada (decisão do usuário, 16/12 13h24).
+# - O potencial não é herdado de ninguém (correlação ~0 com a mãe e com o líder): nada de "dinastias".
+PAI_DIF_MIN = 365                      # o pai precisa ser pelo menos 1 ano mais velho que o filhote
+
+
+def _pai_valido(a, pai):
+    """O líder gravado no filhote vale como pai? Só macho, da mesma espécie e bando, 1 ano ou mais mais velho."""
+    return bool(pai and pai.get("sexo") == 0 and pai.get("especie") == a.get("especie")
+                and pai.get("bando") == a.get("bando")
+                and (pai.get("idade_dias") or 0) - (a.get("idade_dias") or 0) >= PAI_DIF_MIN)
+
+
+def _anotar(reg_m, reg_p, animais):
+    """Anota a mãe de cada bicho e o pai (só o que passa em _pai_valido). Devolve True se mudou algo."""
+    mudou = False
+    for a in animais.values():
+        k = str(a["id"])
+        if a.get("mae") is not None and reg_m.get(k) != a["mae"]:
+            reg_m[k] = a["mae"]
+            mudou = True
+        if a.get("pai") is not None and k not in reg_p and _pai_valido(a, animais.get(a["pai"])):
+            reg_p[k] = a["pai"]
+            mudou = True
+    return mudou
+
+
+def guardar_maes(c):
+    """Guarda quem é a mãe e o pai (macho dominante) de cada bicho já visto no save: o save só tem os vivos, e a
+    família de um bicho abatido ou morto de velho precisa disso depois. {reserva: {id: mãe}} e {reserva: {id: pai}}
+    (só ids; ~2 mil por reserva). Na 1ª vez lê também as cópias do save que o app guarda (até ~2 semanas atrás)."""
+    maes, pais = c.dados.setdefault("maes", {}), c.dados.setdefault("pais", {})
+    mudou = False
+    for nv in RESERVAS:
+        pop = c.pop_aqui(nv)
+        if pop:
+            mudou = _anotar(maes.setdefault(nv, {}), pais.setdefault(nv, {}), pop["animais"]) or mudou
+    if not c.dados.get("familia_copias") and any(c.pop_aqui(nv) for nv in RESERVAS):
+        c.dados["familia_copias"] = True
+        try:
+            mudou = _familia_das_copias(c, maes, pais) or mudou
+        except Exception as e:
+            print("família das cópias do save:", repr(e))
+        mudou = True
+    if mudou:
+        c.salvar_pendente = True
+
+
+def _familia_das_copias(c, maes, pais):
+    """Uma vez só: lê as cópias antigas do save desta carreira (copias_do_save/saveslot_N) para saber a mãe e o pai
+    dos bichos que já morreram. Só leitura; não usa populacao.ler para não trocar os abates/tiros do save atual."""
+    import glob
+    import os
+    import populacao
+    from caminhos import BASE_DIR
+    atual = next((c.pop_aqui(nv).get("arquivo") for nv in RESERVAS if c.pop_aqui(nv)), None)
+    if not atual:
+        return False
+    slot = os.path.splitext(os.path.basename(atual))[0]
+    criado = populacao.criacao(atual)
+    mudou = False
+    for arq in sorted(glob.glob(os.path.join(BASE_DIR, "copias_do_save", slot, slot + "_*.sav")))[-40:]:
+        try:
+            if criado and populacao.criacao(arq) != criado:
+                continue                                   # cópia de outro jogo (save recomeçado no mesmo slot)
+            with open(arq, "rb") as f:
+                raw = populacao.descomprimir(f.read())
+            for nv, bloco in populacao._blocos_ecosim(raw):
+                r = populacao._ler_bloco(bloco)
+                if nv not in RESERVAS or not r or r == "formato":
+                    continue
+                mudou = _anotar(maes.setdefault(nv, {}), pais.setdefault(nv, {}), {a["id"]: a for a in r[0]}) or mudou
+        except Exception as e:
+            print("cópia do save (família):", os.path.basename(arq), repr(e))
+    return mudou
+
+
+def _estado_animal(c, nv, aid, pop, abates, mortes):
+    a = (pop or {}).get("animais", {}).get(aid) if pop else None
+    if a:
+        try:
+            import populacao
+            cl = populacao.classe(a.get("idade_dias"), a["especie"], populacao._maiores(pop).get(a["especie"]))
+        except Exception:
+            cl = None
+        return {"id": aid, "estado": "vivo", "sexo": a.get("sexo"), "pot": a.get("potencial"), "classe": cl}
+    ab = abates.get(aid)
+    if ab:
+        return {"id": aid, "estado": "abatido", "sexo": _sexo(ab), "pot": ab.get("potencial"), "dia": ab.get("dia_jogo"),
+                "ts": ab.get("ts"), "antes_do_app": bool(ab.get("do_save")), "pts": ab.get("pontos_trofeu"),
+                "medalha": MED_NOME.get(medalha(c, ab))}
+    mo = mortes.get(aid)
+    if mo:
+        return {"id": aid, "estado": "velhice", "sexo": mo.get("sexo"), "pot": mo.get("pot"), "dia": mo.get("dia")}
+    return {"id": aid, "estado": "sumiu"}
+
+
+def familia(c, nv, aid):
+    """A família do bicho: mãe, avó e bisavó (linha da mãe); pai (o macho dominante do bando quando ele nasceu, só
+    quando o save aponta um macho adulto); irmãos por parte de mãe e por parte de pai; filhos e netos.
+    Cada parente: vivo (com potencial e classe), abatido por você (dia/medalha), morto de velhice (dia) ou "sumiu"
+    (saiu do save sem o app saber como: antes do app, predador ou velhice antes da 1ª leitura)."""
+    try:
+        aid = int(aid)
+    except (TypeError, ValueError):
+        return None
+    pop = c.pop_aqui(nv)
+    animais = (pop or {}).get("animais") or {}
+    maes = {int(k): v for k, v in ((c.dados.get("maes") or {}).get(nv) or {}).items()}
+    pais = {int(k): v for k, v in ((c.dados.get("pais") or {}).get(nv) or {}).items()}
+    abates = {}
+    for a in _abates(c):
+        if a.get("id") is not None and (a.get("reserva") == nv or not a.get("reserva")):
+            abates[a["id"]] = a
+    mortes = {e["id"]: e for e in (((c.dados.get("censo") or {}).get(nv) or {}).get("eventos") or [])
+              if e.get("tipo") == "morte" and e.get("causa") == "natural" and e.get("id") is not None}
+    for a in animais.values():
+        if a.get("mae") is not None:
+            maes[a["id"]] = a["mae"]
+        pid = a.get("pai")
+        if a["id"] in pais or pid is None:
+            continue
+        if _pai_valido(a, animais.get(pid)):
+            pais[a["id"]] = pid
+        elif pid not in animais:                    # líder que já morreu: vale se o app sabe que era macho da espécie
+            m = abates.get(pid) or mortes.get(pid)
+            if m and _sexo(m) == 0 and m.get("especie") == a.get("especie"):
+                pais[a["id"]] = pid
+
+    def est(i):
+        return _estado_animal(c, nv, i, pop, abates, mortes)
+    if aid not in maes and aid not in animais and aid not in abates:
+        return None
+    linha = []
+    m, vistos = maes.get(aid), {aid}
+    for _ in range(3):                              # mãe, avó, bisavó
+        if m is None or m in vistos:
+            break
+        vistos.add(m)
+        linha.append(est(m))
+        m = maes.get(m)
+    filhos_de = {}                                  # de mãe ou de pai
+    for reg in (maes, pais):
+        for f, p in reg.items():
+            filhos_de.setdefault(p, []).append(f)
+    mae, pai = maes.get(aid), pais.get(aid)
+    irmaos = [est(i) for i in filhos_de.get(mae, []) if i != aid] if mae is not None else []
+    da_mae = set(filhos_de.get(mae, [])) if mae is not None else set()
+    irmaos_pai = [est(i) for i in filhos_de.get(pai, []) if i != aid and i not in da_mae] if pai is not None else []
+    filhos = [est(i) for i in filhos_de.get(aid, [])]
+    netos = [est(n) for f in filhos_de.get(aid, []) for n in filhos_de.get(f, [])]
+
+    def conta(lst):
+        r = {"vivo": 0, "abatido": 0, "velhice": 0, "sumiu": 0}
+        for x in lst:
+            r[x["estado"]] += 1
+        return r
+    return {"id": aid, "reserva": nv, "linha_mae": linha, "pai": est(pai) if pai is not None else None,
+            "irmaos": irmaos, "irmaos_pai": irmaos_pai, "filhos": filhos, "netos": netos,
+            "contagem": {"irmaos": conta(irmaos), "irmaos_pai": conta(irmaos_pai), "filhos": conta(filhos),
+                         "netos": conta(netos)},
+            "eu": est(aid)}
+
+
+def familia_resumo(f):
+    """Para a ficha do binóculo: só o essencial (mãe, avó, pai e as contagens)."""
+    return {"mae": f["linha_mae"][0] if f["linha_mae"] else None, "avo": f["linha_mae"][1] if len(f["linha_mae"]) > 1 else None,
+            "pai": f.get("pai"), "contagem": f["contagem"], "id": f["id"]}

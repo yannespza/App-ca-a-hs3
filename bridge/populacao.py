@@ -176,7 +176,9 @@ def _ler_bloco(b):
         if t == 0x43 and len(x) >= 51:
             sp = struct.unpack_from("<I", x, 4)[0]
             nome = especies[sp] if sp < len(especies) else "?"
-            mae, pai = struct.unpack_from("<ii", x, 21)   # 1º = fêmea mais velha do bando (mãe); 2º = macho (pai)
+            # 16/12: 1º = a mãe (real: sempre fêmea do bando, mais velha); 2º = o LÍDER do bando quando o bicho nasceu,
+            # que o jogo usa como "pai" sem conferir o sexo (só vale como pai se for macho: marcos._pai_valido)
+            mae, pai = struct.unpack_from("<ii", x, 21)
             animais.append({
                 "id": struct.unpack_from("<I", x, 0)[0], "eco": nome, "especie": ESPECIES.get(nome, nome),
                 "sexo": x[8], "idade_dias": struct.unpack_from("<I", x, 9)[0],

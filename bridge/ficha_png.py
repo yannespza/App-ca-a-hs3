@@ -292,10 +292,15 @@ def desenhar(a, pasta_web):
             pc_ = lambda v: _pct(v) if v is not None else ""
             txt_b = f"{cz.get('n')} · {cz.get('machos')} M, {cz.get('femeas')} F" + (f" · melhor M {pc_(cz['melhor_macho'])}" if cz.get("melhor_macho") is not None else "")
             elementos.append((lambda yy=y, t=txt_b: linha("Bando", t, yy), 0, 0)); y += _s(27)
-            if cz.get("mae") or cz.get("pai"):
-                f_ = lambda p, viva: "–" if not p else ((("viva" if viva else "vivo") + (" " + pc_(p.get("pot")) if p.get("pot") is not None else "")) if p.get("vivo") else ("morta" if viva else "morto"))
-                txt_p = f"{f_(cz.get('mae'), True)} · {f_(cz.get('pai'), False)}"
-                elementos.append((lambda yy=y, t=txt_p: linha("Mãe · pai", t, yy), 0, 0)); y += _s(27)
+            if cz.get("mae"):                      # 16/12: só a mãe (o "pai" do save não é confiável)
+                m_ = cz["mae"]
+                txt_p = ("viva" + (" " + pc_(m_.get("pot")) if m_.get("pot") is not None else "")) if m_.get("vivo") else "morta"
+                elementos.append((lambda yy=y, t=txt_p: linha("Mãe", t, yy), 0, 0)); y += _s(27)
+            pai_ = (cz.get("familia") or {}).get("pai")     # só vem quando o save aponta um macho adulto do bando
+            if pai_:
+                txt_f = {"vivo": "vivo" + (" " + pc_(pai_.get("pot")) if pai_.get("pot") is not None else ""),
+                         "abatido": "abatido por você", "velhice": "morreu de velho"}.get(pai_.get("estado"), "fora da reserva")
+                elementos.append((lambda yy=y, t=txt_f: linha("Pai", t, yy), 0, 0)); y += _s(27)
             if cz.get("visto"):
                 txt_v = f"{cz['visto']['vezes']}x (desde o dia {cz['visto']['primeiro_dia']})"
                 elementos.append((lambda yy=y, t=txt_v: linha("Já marcado", t, yy), 0, 0)); y += _s(27)

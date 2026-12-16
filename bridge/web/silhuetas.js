@@ -83,6 +83,16 @@ async function carregarIconesJogo() {
     if (novo) document.dispatchEvent(new Event("icones-jogo"));
   } catch { /* app antigo ou sem resposta: fica com os desenhos do app */ }
 }
+// 16/12 (usuário: "sempre usar os ícones oficiais do jogo"): botões fixos da página marcados com data-ic="mapa:ID",
+// "tag:Etiqueta" ou "med:cor" trocam o emoji pelo ícone do jogo assim que a lista de ícones chega
+function iconesFixos() {
+  document.querySelectorAll("[data-ic]").forEach(el => {
+    const i = el.dataset.ic.indexOf(":"), tipo = el.dataset.ic.slice(0, i), id = el.dataset.ic.slice(i + 1);
+    const h = tipo === "tag" ? imgTag(id, "") : tipo === "med" ? imgMedalha(id, "") : imgMapa(id, "");
+    if (h) el.innerHTML = h;
+  });
+}
+document.addEventListener("icones-jogo", iconesFixos);
 carregarIconesJogo();
 function silhueta(grupo, especie) {
   const url = silUrl(grupo, especie);
@@ -97,3 +107,4 @@ const MED_NOMES = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", platina: "Pl
 const medPonto = m => m ? `<span class="med-ponto ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 const medSelo = m => m ? `<span class="med-selo ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 document.querySelectorAll("[data-sil]").forEach(el => el.innerHTML = silhueta(el.dataset.sil));
+iconesFixos();

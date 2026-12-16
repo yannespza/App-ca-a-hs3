@@ -922,3 +922,9 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .col-leg-i img { width: 22px; height: 22px; object-fit: contain; }
 .lt-ic img.lt-cao { width: 44px; height: 34px; object-fit: contain; border-radius: 5px; background: var(--papel-3); padding: 2px; }
 .lt-ic .ic-jogo { width: 28px; height: 28px; }
+.fa-familia { margin: 6px 0; }
+.fa-familia h4 { font: 700 13px var(--cond); text-transform: uppercase; letter-spacing: .5px; margin: 4px 0; }
+.fam-lista { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.fam-lista li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--linha); padding: 3px 0; }
+.fam-lista li span { color: var(--liquen); } .fam-lista li b { text-align: right; }
+.lt-total { display: inline-block; margin-left: 8px; }

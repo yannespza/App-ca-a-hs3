@@ -135,9 +135,30 @@ function desenharLinha() {
     return `${cab}<li class="lt-marco lt-${esc(m.tipo)}"><span class="lt-ic">${ic}</span><div><b>${esc(m.titulo)}</b>${hora ? ` <small>${hora}</small>` : ""}
       ${m.texto ? `<p>${esc(m.texto)}</p>` : ""}</div></li>`;
   }).join("");
-  el.innerHTML = `<section class="cac-bloco largo"><h3>Linha do tempo da carreira <small class="item-sub">· ${d.abates} abates no total</small></h3>
+  el.innerHTML = `<section class="cac-bloco largo"><h3>Linha do tempo da carreira <small class="item-sub lt-total">${d.abates} abates no total</small></h3>
       <div class="lt-filtros"><div class="segmentos">${["", ...grupos].map(g => `<button class="${g === linhaFiltro ? "ativo" : ""}" onclick="linhaFiltrar('${esc(g)}')">${g ? esc(g) : "Tudo"}</button>`).join("")}</div>
         <button class="btn-papel" onclick="linhaInverter()">${linhaNovos ? "Do começo" : "Mais novos primeiro"}</button></div>
       ${lst.length ? `<ol class="linha-tempo">${itens}</ol>` : `<p class="vazio">Nada aqui ainda.</p>`}
       <p class="item-sub">Os abates de antes do app vêm do save, que não guarda a data: ficam juntos no começo. A patente nova passa a ser anotada a partir desta versão.</p></section>`;
+}
+
+// ---------------------------------------------------------------- lista das 13h, item 1: família (ficha do abate)
+// A mãe vem do save (conferida). O "pai" do save é o líder do bando quando o bicho nasceu: o app só mostra quando
+// é um macho adulto do bando (macho dominante); quando o líder era fêmea, não há pai gravado e não aparece nada.
+async function famAbrir(reserva, id) {
+  const el = document.getElementById("fam-" + id);
+  if (!el) return;
+  el.innerHTML = `<p class="item-sub">Carregando…</p>`;
+  let f;
+  try { f = await (await fetch(`/api/familia?reserva=${encodeURIComponent(reserva)}&id=${encodeURIComponent(id)}`)).json(); } catch { f = null; }
+  if (!f || f.vazio) { el.innerHTML = `<p class="item-sub">O save não tem a família deste animal (abatido antes de o app ler o censo, ou caça pequena).</p>`; return; }
+  const nomes = ["Mãe", "Avó", "Bisavó"];
+  const lin = f.linha_mae.map((p, i) => `<li><span>${nomes[i]}</span><b>${esc(famTexto(p, "f"))}</b></li>`);
+  if (f.pai) lin.push(`<li><span>Pai</span><b>${esc(famTexto(f.pai, "m"))}</b></li>`);
+  for (const [k, nome] of FAM_GRUPOS) {
+    const t = famContagem(f.contagem[k]);
+    if (t) lin.push(`<li><span>${nome}</span><b>${esc(t)}</b></li>`);
+  }
+  el.innerHTML = `<h4>Família</h4>${lin.length ? `<ul class="fam-lista">${lin.join("")}</ul>
+    <p class="item-sub">Lida do save do jogo. O pai é o macho dominante do bando quando o animal nasceu; só aparece quando o jogo gravou um macho.</p>` : `<p class="item-sub">Nenhum parente no save.</p>`}`;
 }

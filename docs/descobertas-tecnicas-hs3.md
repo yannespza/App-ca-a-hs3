@@ -942,3 +942,22 @@ viagem do app até a lagoa com cão-da-pradaria (grupos 204 e 234) e coelhos (gr
   `chao` no state.json. Com `chao` ausente, `cuidar_posicao` gravava o último local com `solo: False` por cima do local
   bom, e na volta local com `solo` falso é descartado (regra da v0.1.39, contra local gravado em queda).
 - Correção (app): sem a informação do chão, o local confirmado (`solo: True`) fica guardado por até 3 min.
+
+## Mãe, líder do bando e "pai" no save (16/12/2026)
+
+Conferido em 8 cópias do save do usuário (08/12 a 14/12; 1.913 animais). Só leitura, fora do jogo.
+
+- O censo do save só tem caça grande e média. Raposa, urso, puma e lince estão lá sem mãe nem pai (solitários).
+- **Registro do animal (0x43), byte 21 = mãe (real):** sempre fêmea, da mesma espécie e bando, 1 ano ou mais mais velha.
+- **Byte 25 = líder do bando na hora do nascimento, não o pai.** O jogo não confere o sexo: em órix e nilgó o líder é
+  sempre fêmea. Em 59 de 63 ninhadas nascidas entre dois saves o valor é o líder; todos os filhotes da ninhada têm o mesmo.
+  O campo não muda depois, nem quando o líder morre.
+- **Byte 37 = marca de líder** (1 = líder; um por bando). **Registro do bando (0x42): byte 0 = id do líder** (109 de 109
+  no Colorado, 151 de 152 no Texas), byte 4 = índice do bando.
+- Não existe outro campo de pai: só os bytes 0, 21 e 25 do animal apontam para outro animal. Os cabeçalhos do jogo
+  (EcoSim, HS3AnimalsRuntime) não têm pai, mãe nem cria; o card do binóculo e a tela do abate não têm família.
+- O potencial não é herdado de ninguém (correlação ~0 com a mãe e com o líder).
+- Os bichos entram no save com idade salva de 182, 365 ou 730 dias (crias, com mãe e líder) ou com idade "quebrada" e sem
+  pais (adultos que o jogo cria para repor o bando). Os ids não são reaproveitados.
+- **No app** (`marcos.familia`): mãe, avó e bisavó pela linha da mãe; "pai" só quando o líder gravado é macho adulto do
+  mesmo bando, 1 ano ou mais mais velho (`marcos._pai_valido`), ou um líder já morto que o app sabe que era macho da espécie.

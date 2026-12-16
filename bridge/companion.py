@@ -6169,10 +6169,23 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if a.get("arma"):
                 por_arma[a["arma"]] = por_arma.get(a["arma"], 0) + 1
         melhor = max(ab, key=lambda a: a.get("genetica") or 0, default=None)
+        # 16/12: no Resumo, a arma com o nome que o jogo mostra (como no Histórico e na ficha do abate), não o código
+        nome_item = {}
+        try:
+            for c in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []:
+                chave = (c.get("item") or "").split(":")[-1]
+                if chave and c.get("nome"):
+                    nome_item[chave] = c["nome"]
+        except Exception:
+            pass
+        por_nome = {}
+        for arma, n in por_arma.items():
+            nome = nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ")
+            por_nome[nome] = por_nome.get(nome, 0) + n
         return {
             "total_abates": len(ab),
             "por_grupo": sorted(por_grupo.items(), key=lambda x: -x[1]),
-            "por_arma": sorted(por_arma.items(), key=lambda x: -x[1]),
+            "por_arma": sorted(por_nome.items(), key=lambda x: -x[1]),
             "distancia_media": round(sum(dist) / len(dist), 1) if dist else None,
             "distancia_maxima": round(max(dist), 1) if dist else None,
             "melhor_genetica": melhor and {"especie": melhor.get("especie_nome"), "genetica": melhor.get("genetica")},
@@ -6849,6 +6862,11 @@ class Handler(BaseHTTPRequestHandler):
             if "tudo=1" in self.path:              # 14/12: a tabela inteira (conferência do alcance, caça pequena)
                 r["tabela"] = getattr(memoria.TABELA_LOCAL, "ultima_tabela", None)
             return self.responder(200, r)
+        if caminho == "/api/familia":              # 16/12 (lista das 13h, item 1): a família do bicho pela linha da mãe
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            with APP.lock:
+                nv = (q.get("reserva") or [None])[0] or APP.nivel()
+                return self.responder(200, marcos.familia(APP, nv, (q.get("id") or [None])[0]) or {"vazio": True})
         if caminho == "/api/manejo_cruzado":       # 13/12: Manejo › Abates × reserva (sem localização)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:

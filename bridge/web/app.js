@@ -1412,7 +1412,7 @@ async function atualizar() {
   if (pesadoNovo || !document.getElementById("diario")._h) {
   poeHtml("diario", [
     ["Abates", fmt(s.total_abates)], ["Distância média", metros(s.distancia_media)], ["Tiro mais longo", metros(s.distancia_maxima)],
-    ["Melhor genética", s.melhor_genetica ? `${pct(s.melhor_genetica.genetica)} · ${esc(s.melhor_genetica.especie)}` : "–"],
+    ["Melhor genética", s.melhor_genetica ? `${pct(s.melhor_genetica.genetica)}<small>${esc(s.melhor_genetica.especie)}</small>` : "–"],
     ["Contratos concluídos", fmt(s.missoes_concluidas)], ["Créditos de contratos", fmt(s.creditos_ganhos)],
   ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(""));
   }
@@ -1521,7 +1521,7 @@ const MO_TIPOS = [
   { tipo: "Inventory.GPS", nome: "GPS", classe: "gps" },
 ];
 let moAssinatura = "", moOcupadoAte = 0;
-const moTxtIdade = (s) => s == null ? "" : s < 60 ? `há ${s} s` : `há ${Math.round(s / 60)} min`;
+const moTxtIdade = (s) => s == null ? "" : s < 60 ? `há ${s} s` : s < 5400 ? `há ${Math.round(s / 60)} min` : s < 172800 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} dias`;
 // ícones pequenos e já recortados pelo programa (?p=1): leve no celular, sem recorte no navegador
 // foto do item sem a borda vazia (o app recorta com ?p=1, como na Mochila): no Plano as armas ficavam minúsculas
 const imgRecortada = (src) => !src || !src.startsWith("/api/img/") || /[?&]p=1/.test(src) ? src : src + (src.includes("?") ? "&" : "?") + "p=1";
@@ -2671,7 +2671,7 @@ async function renderSalaTrofeus() {
   salaAssin = a;
   const origem = t => t.origem === "modo_foto" ? "modo foto" : t.origem === "f9" || t.manual ? "F9" : "foto antiga";
   $("sala-trofeus").innerHTML = (l.length ? `<div class="sala">${l.map(t => `<figure class="sala-i">
-      ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu"></a>` : `<div class="sala-sem">sem foto</div>`}
+      ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu" onerror="this.parentElement.outerHTML='<div class=&quot;sala-sem&quot;>foto apagada do PC</div>'"></a>` : `<div class="sala-sem">sem foto</div>`}
       <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
       ${t.arquivo ? `<button class="sala-partilhar" title="Imagem com os dados do troféu, para mandar" onclick="compartilharTrofeu('${esc(t.arquivo)}')">Compartilhar</button>` : ""}
       <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
@@ -3157,7 +3157,7 @@ function renderCacExtra() {
     ["Abates", fmt(s.abates)], ["Abates limpos", fmt(s.limpos)],
     ["Tiro mais longo", s.maior_distancia ? metros(s.maior_distancia) : "–"],
     ["Contratos pagos", `${s.contratos} · ${dinheiro(s.creditos_contratos)}`],
-    ["Melhor troféu", s.melhor ? `${esc(s.melhor.especie || "")} · ${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}` : "–"],
+    ["Melhor troféu", s.melhor ? `${num1(s.melhor.pontos)} pts${s.melhor.medalha ? " · " + MED[s.melhor.medalha] : ""}<small>${esc(s.melhor.especie || "")}</small>` : "–"],
   ].map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
   const cq = $("cac-conquistas");
   if (cq && d.conquistas) {
@@ -3323,6 +3323,7 @@ function fichaAbateHtml(a) {
       ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
       ${linha("Pelagem", a.lendario ? "rara" : a.pelo && a.pelo.tom ? (a.pelo.tom === "comum" ? "comum" : "comum, " + esc(a.pelo.tom)) : "")}
       ${linha("Bando", a.censo_info ? `${a.censo_info.n} animais (${a.censo_info.machos}♂ ${a.censo_info.femeas}♀)` : "")}
+      ${a.id != null && a.reserva ? `<div class="fa-familia" id="fam-${esc(String(a.id))}"><button class="btn-papel" onclick="famAbrir('${esc(a.reserva)}', '${esc(String(a.id))}')">Família</button></div>` : ""}
       ${linha("Morreria de velho em", a.censo_info && a.censo_info.vida && a.censo_info.vida.dias_jogo != null ? `${num1(a.censo_info.vida.dias_jogo)} dia${a.censo_info.vida.dias_jogo === 1 ? "" : "s"} do jogo` : "")}
       ${linha("Clima", a.clima ? esc(a.clima) : "")}
       ${licItem || f.licenca ? `<div class="fa-card">${f.licenca ? `<img src="${esc(f.licenca)}" alt="" onerror="this.remove()">` : ""}<div><b class="${licItem && licItem.pts === 0 ? "ruim" : ""}">${licItem ? (licItem.pts > 0 ? "Com licença" : "Sem licença") : "Licença da reserva"}</b>
@@ -3429,9 +3430,9 @@ function planoAbateHtml(x) {
       <p class="item-sub">Melhores bandos: ${e.melhores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ") || "–"}
       ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p>
       ${(e.lista || []).map(b => `<details class="mj-bando"><summary>Bando ${b.bando} · ${b.n} animais · nota ${b.nota} · potencial médio ${pc(b.pot)}</summary>
-        <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Nº</th><th>Sexo</th><th>Idade</th><th>Potencial</th><th>Chifre</th><th>Mãe · pai</th><th></th></tr></thead><tbody>
+        <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Nº</th><th>Sexo</th><th>Idade</th><th>Potencial</th><th>Chifre</th><th>Mãe</th><th></th></tr></thead><tbody>
         ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " 👑" : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${esc(m.classe || m.faixa)}</td><td>${pc(m.pot)}</td>
-          <td>${m.chifre != null ? pc(m.chifre) : "–"}</td><td>${m.mae || "–"} · ${m.pai || "–"}</td>
+          <td>${m.chifre != null ? pc(m.chifre) : "–"}</td><td>${m.mae || "–"}</td>
           <td>${e.abater.some(t => t.id === m.id) ? `<b class="mj-down">PROCURADO</b>` : e.proteger.some(t => t.id === m.id) ? `<b class="mj-up">PROTEGER</b>` : ""}</td></tr>`).join("")}
         </tbody></table></div></details>`).join("")}</details>`).join("")}</div>
     <p class="item-sub">Em cada bando com 2 ou mais machos adultos, o pior sai (se estiver 5 pontos abaixo do melhor) e o melhor fica. A ficha do binóculo mostra ABATER/PROTEGER nesses animais.

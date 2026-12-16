@@ -256,8 +256,9 @@ button, input, select { font: inherit; color: inherit; }
 .tele-linhas span { color: var(--liquen); }
 .tele-linhas b { text-align: right; font: 700 17px var(--cond); }
 .barras { display: flex; flex-direction: column; gap: 8px; }
-.barra-lin { display: grid; grid-template-columns: 120px 1fr 28px; align-items: center; gap: 10px; font-size: 13.5px; }
-.barra-lin span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 16/12: o nome inteiro (quebra em 2 linhas em vez de cortar com "…") */
+.barra-lin { display: grid; grid-template-columns: minmax(120px, 46%) 1fr 28px; align-items: center; gap: 10px; font-size: 13.5px; }
+.barra-lin span { overflow-wrap: break-word; line-height: 1.2; }
 .barra-lin i { height: 8px; border-radius: 5px; background: linear-gradient(90deg, var(--blaze) var(--p), var(--linha) var(--p)); }
 .barra-lin b { text-align: right; font: 700 16px var(--cond); }
 .tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -614,7 +615,10 @@ button, input, select { font: inherit; color: inherit; }
   .lado { display: none; }
   body[data-aba="contratos"] .mapa-papel { display: none; }
   body[data-aba="contratos"] .lado { display: flex; border-radius: 12px; padding: 12px; overflow-y: auto; }
-  .mapa-papel { border-radius: 12px; }
+  /* 16/12: a regra de até 1000px (75vh) valia também no celular e deixava uma faixa vazia em cima do menu */
+  .palco { grid-template-rows: minmax(0, 1fr); }
+  .mapa-papel { border-radius: 12px; height: auto; }
+  .lado { max-height: none; }
   .painel-papel { padding: 14px 12px 20px; }
 
   /* mapa */
@@ -684,7 +688,7 @@ button, input, select { font: inherit; color: inherit; }
   .medidores { grid-template-columns: minmax(0, 1fr) !important; }
   .inst-caminho input { min-width: 0; }
   .cel-grade { grid-template-columns: 1fr; }
-    .barra-lin { grid-template-columns: 96px 1fr 28px; }
+    .barra-lin { grid-template-columns: minmax(96px, 46%) 1fr 28px; }
 }
 .dp-voltar { display: none; cursor: pointer; margin-bottom: 10px; border: 1px solid var(--linha-2); background: var(--casca-2); color: var(--nevoa);
   border-radius: 9px; padding: 8px 14px; font-weight: 700; font-size: 14px; }
@@ -1260,3 +1264,5 @@ body.apk .so-apk { display: inline-flex !important; }
 .pq-pel.vista { background: #e8c75a; color: #3a2a05; border-color: #b8952a; }
 .pq-pel.abatida { background: #6d8f3a; color: #fff; border-color: #4f6b2c; }
 .pq-card a { color: inherit; text-decoration: underline dotted; }
+/* 16/12: o nome da espécie embaixo do número (antes quebrava em 3 linhas: "87% ·" / "Carneiro-" / "selvagem") */
+.tele-linhas b small { display: block; font: 400 12.5px/1.2 var(--corpo, inherit); color: var(--liquen); letter-spacing: 0; text-transform: none; }

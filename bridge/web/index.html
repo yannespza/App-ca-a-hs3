@@ -95,14 +95,14 @@
       <div class="mapa-botoes">
         <button class="btn-mapa ativo" id="btn-eu" onclick="centralizar()" title="Seguir o caçador no mapa (arrastar o mapa solta)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>Eu</button>
-        <button class="btn-mapa" id="btn-barraca" onclick="modoBarraca()" title="Montar uma barraca 10 m à sua frente no jogo. Até 15 por reserva; vira ponto de viagem.">⛺ Barraca <small id="barraca-n">0/15</small></button>
-        <button class="btn-mapa" id="btn-emboscada" onclick="abrirEmboscada()" title="Espreita: bichos das suas missões já na zona, chegada e ponto contra o vento">🎯 Espreita</button>
+        <button class="btn-mapa" id="btn-barraca" onclick="modoBarraca()" title="Montar uma barraca 10 m à sua frente no jogo. Até 15 por reserva; vira ponto de viagem."><span data-ic="mapa:DA_Campsite_MapIconData">⛺</span> Barraca <small id="barraca-n">0/15</small></button>
+        <button class="btn-mapa" id="btn-emboscada" onclick="abrirEmboscada()" title="Espreita: bichos das suas missões já na zona, chegada e ponto contra o vento"><span data-ic="mapa:DA_DeployableBlind_MapIconData">🎯</span> Espreita</button>
         <button class="btn-mapa" id="btn-emb-parar" onclick="pararEmboscada()" style="display:none" title="Tira a espreita do mapa">Tirar espreita</button>
         <button class="btn-mapa" id="btn-tempo" onclick="abrirTempo()" style="display:none" title="Passar o tempo, como dormir na cama do acampamento">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="btn-tempo-hora">Passar tempo</span></button>
         <span class="btn-mapa clima-chip" id="clima-chip" hidden title="Clima do jogo agora e o próximo da previsão"></span>
         <button class="btn-mapa" id="btn-tirar-pino" onclick="tirarPino()" style="display:none">Tirar pino</button>
-        <button class="btn-mapa" id="btn-andar" onclick="andarSozinho()" style="display:none" title="O personagem segue sozinho a rota do GPS até o pino. No jogo: F6 começa e para; Shift corre; S para.">🚶 Andar sozinho</button>
+        <button class="btn-mapa" id="btn-andar" onclick="andarSozinho()" style="display:none" title="O personagem segue sozinho a rota do GPS até o pino. No jogo: F6 começa e para; Shift corre; S para."><span data-ic="mapa:DA_Player_MapIconData">🚶</span> Andar sozinho</button>
         <label class="btn-mapa alterna" title="Ao entrar na reserva, volta para onde você estava quando saiu"><input type="checkbox" id="f-voltar"><span>Voltar ao último local ao entrar</span></label><span class="ajuda-mapa" data-ajuda="voltar"></span>
       </div>
       </div>
@@ -129,15 +129,15 @@
           <div id="cac-linha" class="cac-grade" style="display:none"></div>
           <div id="cac-placar" class="cac-grade" style="display:none"></div>
           <div class="cac-grade" id="cac-trofeus" style="display:none">
-            <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar">📖 Álbum</a></h3><div id="sala-trofeus"></div></section>
+            <section class="cac-bloco largo"><h3>Sala de troféus <a class="btn-papel cac-album" href="/album" target="_blank" title="Todas as fotos com os dados de cada abate, para salvar em PDF ou mandar"><span data-ic="mapa:DA_HuntHistory_MapIconData">📖</span> Álbum</a></h3><div id="sala-trofeus"></div></section>
             <section class="cac-bloco largo"><h3>Casarão <small class="item-sub">· sugestão: o que merece um lugar nos estandes</small></h3><div id="cac-casarao"></div></section>
             <section class="cac-bloco largo"><h3>Coleção da caça grande</h3><div id="cac-colecao"></div></section>
             <section class="cac-bloco largo"><h3>Conquistas</h3><div id="cac-conquistas"></div></section>
             <section class="cac-bloco largo cac-partilhar"><h3>Compartilhar</h3>
               <div class="partilhar-botoes">
-                <button class="btn-papel" onclick="cardSemana()">🖼 Card da semana</button>
-                <button class="btn-papel" onclick="compartilharUltimoTrofeu()">🏆 Último troféu</button>
-                <a class="btn-papel" href="/album" target="_blank">📖 Álbum de troféus</a>
+                <button class="btn-papel" onclick="cardSemana()"><span data-ic="mapa:DA_Clock_MapIconData">🖼</span> Card da semana</button>
+                <button class="btn-papel" onclick="compartilharUltimoTrofeu()"><span data-ic="med:ouro">🏆</span> Último troféu</button>
+                <a class="btn-papel" href="/album" target="_blank"><span data-ic="mapa:DA_HuntHistory_MapIconData">📖</span> Álbum de troféus</a>
               </div>
               <p class="item-sub">Imagens prontas para mandar. Cada foto da Sala de troféus (aqui em cima) também tem o botão Compartilhar. No celular, a imagem vai para a Galeria (Imagens/HS3) e abre a lista para mandar (WhatsApp, Instagram…).</p></section>
           </div>

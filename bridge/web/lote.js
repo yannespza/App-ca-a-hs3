@@ -493,15 +493,15 @@ function horariosTocaiaHtml(h, esp) {
   if (!h || !h.voce) return "";
   const v = h.voce, b = h.bando;
   // 07/12: na espreita o bando já está na zona: só a sua chegada (sem "o bando chega antes de você")
-  if (esp) return `<div class="toc-horarios"><p>🧍 <b>Você</b> chega ao ponto às <b>${esc(v.hora)}</b> (${v.min_reais < 1 ? "agora" : `em ${v.min_reais} min reais`}, ${esc(v.via)})</p>
-    <p>🦌 <b>Bando</b> já está na zona: vá agora.</p></div>`;
+  if (esp) return `<div class="toc-horarios"><p>${imgMapa("DA_Player_MapIconData", "🧍")} <b>Você</b> chega ao ponto às <b>${esc(v.hora)}</b> (${v.min_reais < 1 ? "agora" : `em ${v.min_reais} min reais`}, ${esc(v.via)})</p>
+    <p>${imgMapa("DA_AnimalTrack_MapIconData", "🦌")} <b>Bando</b> já está na zona: vá agora.</p></div>`;
   const min = m => m < 1 ? "agora" : `em ${m} min reais`;
   const folga = h.folga_min == null ? "" : h.folga_min >= 3 ? `<b class="toc-folga">você chega ${h.folga_min} min antes do bando</b>`
     : h.folga_min >= 0 ? `<b class="toc-folga justa">chegada justa: ${h.folga_min} min antes do bando</b>`
     : `<b class="toc-folga ruim">o bando chega ${-h.folga_min} min antes de você</b>`;
   return `<div class="toc-horarios">
-    <p>🧍 <b>Você</b> chega ao ponto às <b>${esc(v.hora)}</b> (${min(v.min_reais)}, ${esc(v.via)})</p>
-    <p>🦌 <b>Bando</b> ${b ? `chega à zona às <b>${esc(b.hora)}</b> (${min(b.min_reais)}): ${esc(b.texto)}` : "sem leitura do bando agora (nem à vista nem na simulação do jogo)"}</p>
+    <p>${imgMapa("DA_Player_MapIconData", "🧍")} <b>Você</b> chega ao ponto às <b>${esc(v.hora)}</b> (${min(v.min_reais)}, ${esc(v.via)})</p>
+    <p>${imgMapa("DA_AnimalTrack_MapIconData", "🦌")} <b>Bando</b> ${b ? `chega à zona às <b>${esc(b.hora)}</b> (${min(b.min_reais)}): ${esc(b.texto)}` : "sem leitura do bando agora (nem à vista nem na simulação do jogo)"}</p>
     ${folga ? `<p>${folga}</p>` : ""}</div>`;
 }
 

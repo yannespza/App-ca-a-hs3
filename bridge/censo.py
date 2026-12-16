@@ -268,12 +268,10 @@ def nota_bando(membros, maior):
 
 def membro(a, pop, maior):
     mae = pop["animais"].get(a["mae"]) if a.get("mae") is not None else None
-    pai = pop["animais"].get(a["pai"]) if a.get("pai") is not None else None
     return {"id": a["id"], "sexo": a["sexo"], "faixa": populacao.faixa(a["idade_dias"], maior),
             "classe": populacao.classe(a["idade_dias"], a["especie"], maior), "idade_dias": a["idade_dias"], "pot": a["potencial"],
             "chifre": a.get("chifre"), "lendario": bool(a.get("lendario")),
-            "mae": None if a.get("mae") is None else ("viva" if mae else "morta"),
-            "pai": None if a.get("pai") is None else ("vivo" if pai else "morto")}
+            "mae": None if a.get("mae") is None else ("viva" if mae else "morta")}
 
 
 def plano(pop, nome):
@@ -477,12 +475,12 @@ def info_animal(pop, id_, especie=None, avistamentos=None):
     machos = [b for b in membros if b["sexo"] == 0]
     r = {"bando": a["bando"], "n": len(membros), "machos": len(machos), "femeas": len(membros) - len(machos),
          "melhor_macho": round(max(b["potencial"] for b in machos), 3) if machos else None}
-    for k in ("mae", "pai"):
-        pid = a.get(k)
-        if pid is not None:
-            p = pop["animais"].get(pid)
-            r[k] = {"vivo": bool(p), "pot": p["potencial"] if p else None}
-    r["filhos"] = sum(1 for b in membros if b.get("mae") == a["id"] or b.get("pai") == a["id"])
+    # 16/12: aqui só a mãe. O "pai" do save é o líder do bando (às vezes fêmea); o pai conferido vem em marcos.familia
+    pid = a.get("mae")
+    if pid is not None:
+        p = pop["animais"].get(pid)
+        r["mae"] = {"vivo": bool(p), "pot": p["potencial"] if p else None}
+    r["filhos"] = sum(1 for b in membros if b.get("mae") == a["id"])
     v = vida_restante(a)
     if v:
         r["vida"] = v

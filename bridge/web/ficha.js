@@ -39,14 +39,42 @@ function manejoHtml(m) {
   return `<div class="ficha-manejo ${m.papel}"><b>${t}</b>${m.motivo ? `<small>${esc(m.motivo)}</small>` : ""}</div>`;
 }
 
+// 16/12: um parente da família em texto. g = "f" (mãe, avó), "m" (pai) ou nada (pelo sexo do bicho)
+function famTexto(p, g) {
+  if (!p) return "";
+  const fem = g === "f" || p.sexo === 1, o = fem ? "a" : "o";
+  if (p.estado === "vivo") return `viv${o}${p.pot != null ? `, ${pct(p.pot)}` : ""}${p.classe ? ` · ${p.classe.toLowerCase()}` : ""}`;
+  if (p.estado === "abatido") return `abatid${o} por você${p.dia != null ? ` no dia ${p.dia}` : p.antes_do_app ? " (antes do app)" : ""}${p.medalha ? ` · ${p.medalha}` : ""}`;
+  if (p.estado === "velhice") return `morreu de velh${o}${p.dia != null ? ` no dia ${p.dia}` : ""}${p.pot != null ? ` · ${pct(p.pot)}` : ""}`;
+  return "não está mais na reserva";
+}
+const FAM_GRUPOS = [["irmaos", "Irmãos"], ["irmaos_pai", "Meio-irmãos (pai)"], ["filhos", "Filhos"], ["netos", "Netos"]];
+function famContagem(c) {
+  if (!c) return "";
+  const t = [];
+  if (c.vivo) t.push(`${c.vivo} vivo${c.vivo === 1 ? "" : "s"}`);
+  if (c.abatido) t.push(`${c.abatido} abatido${c.abatido === 1 ? "" : "s"} por você`);
+  if (c.velhice) t.push(`${c.velhice} morto${c.velhice === 1 ? "" : "s"} de velho`);
+  if (c.sumiu) t.push(`${c.sumiu} não ${c.sumiu === 1 ? "está" : "estão"} mais na reserva`);
+  return t.join(" · ");
+}
 function censoFichaHtml(c) {
   if (!c) return "";
   const pa = p => !p ? "" : p.vivo ? `viva${p.pot != null ? ` ${pct(p.pot)}` : ""}` : "morta";
-  const pp = p => !p ? "" : p.vivo ? `vivo${p.pot != null ? ` ${pct(p.pot)}` : ""}` : "morto";
   const lin = [];
   lin.push(`<div class="ficha-lin"><span>Bando</span><b>${c.n} · ${c.machos}♂ ${c.femeas}♀${c.melhor_macho != null ? ` · melhor ♂ ${pct(c.melhor_macho)}` : ""}</b></div>`);
-  if (c.mae || c.pai) lin.push(`<div class="ficha-lin"><span>Mãe · pai</span><b>${pa(c.mae) || "–"} · ${pp(c.pai) || "–"}</b></div>`);
-  if (c.filhos) lin.push(`<div class="ficha-lin"><span>Filhos no bando</span><b>${c.filhos}</b></div>`);
+  // 16/12 (lista das 13h, item 1): família lida do save (mãe real; pai = macho dominante, só quando é macho)
+  const fam = c.familia;
+  if (fam && fam.mae) lin.push(`<div class="ficha-lin"><span>Mãe</span><b>${esc(famTexto(fam.mae, "f"))}</b></div>`);
+  else if (c.mae) lin.push(`<div class="ficha-lin"><span>Mãe</span><b>${pa(c.mae)}</b></div>`);
+  if (fam && fam.avo) lin.push(`<div class="ficha-lin"><span>Avó</span><b>${esc(famTexto(fam.avo, "f"))}</b></div>`);
+  // o pai só aparece quando o save aponta um macho adulto do bando (o macho dominante quando o bicho nasceu)
+  if (fam && fam.pai) lin.push(`<div class="ficha-lin"><span>Pai</span><b>${esc(famTexto(fam.pai, "m"))}</b></div>`);
+  if (fam) for (const [k, nome] of FAM_GRUPOS) {
+    const t = famContagem(fam.contagem[k]);
+    if (t) lin.push(`<div class="ficha-lin"><span>${nome}</span><b>${esc(t)}</b></div>`);
+  }
+  else if (c.filhos) lin.push(`<div class="ficha-lin"><span>Filhos no bando</span><b>${c.filhos}</b></div>`);
   if (c.visto) lin.push(`<div class="ficha-lin"><span>Já marcado</span><b>${c.visto.vezes}× (desde o dia ${c.visto.primeiro_dia})</b></div>`);
   // 08/12: o save guarda a idade em que cada bicho morre de velho
   if (c.vida && c.vida.dias_jogo <= 6) lin.push(`<div class="ficha-lin"><span>Morre de velho em</span><b${c.vida.dias_jogo <= 1 ? ' class="en-fraca"' : ""}>${c.vida.dias_jogo <= 0 ? "a qualquer momento" : c.vida.dias_jogo < 1 ? `~${Math.max(1, Math.round(c.vida.dias_jogo * 24))} h do jogo` : `~${String(c.vida.dias_jogo).replace(".", ",")} dias do jogo`}</b></div>`);

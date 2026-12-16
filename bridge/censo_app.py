@@ -316,6 +316,13 @@ class CensoManejo:
         try:
             info = censo.info_animal(pop, id_, esp, self.avist_do(id_))
             if info:
+                try:                       # 16/12 (lista das 13h, item 1): família pela linha da mãe
+                    import marcos
+                    fam = marcos.familia(self, self.nivel(), id_)
+                    if fam:
+                        info["familia"] = marcos.familia_resumo(fam)
+                except Exception as e:
+                    print("família:", repr(e))
                 a["censo"] = info
             tom = self.tom_pelo_vivo(pop, id_)
             if tom:
