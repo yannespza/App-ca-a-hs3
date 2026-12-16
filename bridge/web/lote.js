@@ -128,17 +128,7 @@ async function compartilharUltimoTrofeu() {
 }
 
 // ---------------------------------------------------------------- Caçadas: Coleção (Troféus) e Lucro (Dinheiro)
-function colecaoHtml(d) {
-  const MED = { bronze: "🥉", prata: "🥈", ouro: "🥇", platina: "🏅", diamante: "🏅" };   // 09/12: "diamante" = nome antigo da platina
-  const estado = { abatida: "Abatida", vista: "Vista, falta abater", falta: "Ainda não vista" };
-  return `<p class="item-sub">${d.abatidas} de ${d.total} espécies abatidas · ${d.vistas} já vistas · ${d.medalhas} medalhas diferentes.</p>
-    <div class="col-grade">${d.especies.map(e => `<div class="col-i ${e.estado}">
-      <div class="col-foto">${e.imagem ? `<img src="/api/img/${esc(e.imagem)}?p=1" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
-      <div class="col-txt"><b>${esc(e.nome)}</b><small>${esc(e.reservas.join(", "))}</small>
-        <span class="col-estado">${estado[e.estado]}</span>
-        ${e.abates ? `<small>${e.abates} abate${e.abates === 1 ? "" : "s"}${e.melhor_pts != null ? ` · melhor ${num1(e.melhor_pts)} pts` : ""}</small>` : ""}
-        ${e.medalhas.length ? `<span class="col-med">${e.medalhas.map(m => `<span title="${m}">${imgMedalha(m, MED[m] || m)}</span>`).join("")}</span>` : ""}</div></div>`).join("")}</div>`;
-}
+// colecaoHtml: 16/12, foi para marcos.js (grade macho/fêmea × medalha + pelagens)
 function lucroHtml(d) {
   const din = v => (v < 0 ? "−$" : "$") + fmt(Math.abs(Math.round(v || 0)));
   if (!d.especies || !d.especies.length) return `<p class="vazio">Faça abates para ver quanto cada espécie rende.</p>`;

@@ -258,6 +258,7 @@ def abate_do_save(x, nome_especie=None):
     res = "Colorado_BlockOut" if "Colorado" in area else "Texas_a" if "Texas" in area else None
     nome = (nome_especie(x.get("especie")) if nome_especie else None) or x.get("especie")
     return {"tipo": "abate", "do_save": True, "id": x.get("id"), "ts": None, "especie": x.get("especie"), "especie_nome": nome,
+            "sexo": x.get("sexo") if x.get("sexo") in (0, 1) else None,
             "sexo_nome": {0: "Macho", 1: "Fêmea"}.get(x.get("sexo")), "peso_kg": x.get("peso_kg"), "idade_dias": x.get("idade_dias"),
             "faixa_idade": x.get("faixa_idade"), "reserva": res, "potencial": x.get("potencial"),
             "pontos_trofeu": round(sum(v for _n, v in animal), 1) if animal else None,
@@ -400,17 +401,19 @@ class Progresso:
         if not esp or not isinstance(pts, (int, float)):
             return None
         tab = self.__dict__.setdefault("_med_completa", {})
-        if esp not in tab:
+        femea = a.get("sexo") == 1 or a.get("sexo_nome") == "Fêmea"     # 16/12: a fêmea tem tabela própria (14/12)
+        ch = (esp, femea)
+        if ch not in tab:
             try:
                 e = self.dados_especie_jogo(esp) or {}
-                med = {k.split(".")[-1]: v for k, v in (e.get("medalhas") or {}).items()}
+                med = {k.split(".")[-1]: v for k, v in ((femea and e.get("medalhas_femea")) or e.get("medalhas") or {}).items()}
             except Exception:
                 med = {}
-            tab[esp] = [(4, med.get("Platinum") or med.get("Diamond")), (3, med.get("Gold")), (2, med.get("Silver")), (1, med.get("Bronze"))]
-        for nivel, minimo in tab[esp]:
+            tab[ch] = [(4, med.get("Platinum") or med.get("Diamond")), (3, med.get("Gold")), (2, med.get("Silver")), (1, med.get("Bronze"))]
+        for nivel, minimo in tab[ch]:
             if isinstance(minimo, (int, float)) and pts >= minimo:
                 return nivel
-        if not any(isinstance(m, (int, float)) for _n, m in tab[esp]):      # sem a tabela completa: só ouro/platina
+        if not any(isinstance(m, (int, float)) for _n, m in tab[ch]):      # sem a tabela completa: só ouro/platina
             med = self.medalhas_especie(esp)
             if med:
                 return 4 if pts >= med[1] else 3 if pts >= med[0] else None

@@ -47,6 +47,7 @@ import iniciantes
 import painel
 import pequenos
 import cacapequena
+import marcos
 import simulacao
 import espreita
 import instalador
@@ -6063,6 +6064,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("anotar_estrutura", self.anotar_estrutura)
             self._passo("revisar_calibres", self.revisar_calibres)
             self._passo("revisar_medalhas_femeas", self.revisar_medalhas_femeas)
+            self._passo("registrar_marcos", marcos.registrar, self)      # 16/12: patente nova na Linha do tempo
             self._passo("separar_naturais", self.separar_naturais)
             if time.time() - getattr(self, "_ano_visto", 0) > 30:
                 self._ano_visto = time.time()
@@ -6688,8 +6690,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
-        if caminho in ("/api/colecao", "/api/lucro", "/api/pop_grafico", "/api/armas_comparar"):
-            fn = {"/api/colecao": painel.colecao, "/api/lucro": painel.lucro,
+        if caminho in ("/api/colecao", "/api/lucro", "/api/pop_grafico", "/api/armas_comparar", "/api/jornal", "/api/linha_tempo"):
+            # 16/12 (lista de 16/12, itens 1, 3 e 4): Jornal da reserva, Coleção da caça grande e Linha do tempo (marcos.py)
+            fn = {"/api/colecao": marcos.colecao, "/api/lucro": painel.lucro, "/api/jornal": marcos.jornal,
+                  "/api/linha_tempo": marcos.linha_do_tempo,
                   "/api/pop_grafico": painel.pop_grafico, "/api/armas_comparar": painel.comparar_armas}[caminho]
             try:
                 with APP.lock:

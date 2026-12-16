@@ -3118,13 +3118,15 @@ function cacAba(a) {
   $("cac-trofeus").style.display = a === "trofeus" ? "" : "none";
   $("cac-extra").style.display = ["dinheiro", "caes"].includes(a) ? "" : "none";
   // 09/12: Recordes (recordes, armas, ética), Diário da caçada e Placar com os amigos (progresso.js)
-  for (const [aba, id] of [["recordes", "cac-rec"], ["diario", "cac-diario"], ["placar", "cac-placar"]]) {
+  for (const [aba, id] of [["recordes", "cac-rec"], ["diario", "cac-diario"], ["placar", "cac-placar"], ["jornal", "cac-jornal"], ["linha", "cac-linha"]]) {
     const el_ = $(id);
     if (el_) el_.style.display = a === aba ? "" : "none";
   }
   if (a === "recordes") renderRecordesAba();
   if (a === "diario") renderDiarioAba();
   if (a === "placar") renderPlacarAba();
+  if (a === "jornal") renderJornalAba();             // 16/12: Jornal da reserva (marcos.js)
+  if (a === "linha") renderLinhaAba();               // 16/12: Linha do tempo da carreira (marcos.js)
   if (a === "trofeus") renderCasarao();
   // 03/12 (limpeza): 5 sub-abas. Resumo traz os últimos 7 dias; Troféus junta Sala, Coleção e Conquistas;
   // Dinheiro junta o balanço por sessão e o lucro por espécie
