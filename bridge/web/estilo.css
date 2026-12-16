@@ -1266,3 +1266,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .pq-card a { color: inherit; text-decoration: underline dotted; }
 /* 16/12: o nome da espécie embaixo do número (antes quebrava em 3 linhas: "87% ·" / "Carneiro-" / "selvagem") */
 .tele-linhas b small { display: block; font: 400 12.5px/1.2 var(--corpo, inherit); color: var(--liquen); letter-spacing: 0; text-transform: none; }
+/* 16/12: selo de pelagem rara e ponto "ao vivo" no lugar dos emojis */
+.selo-rara { display: inline-block; font: 700 10px/1 var(--cond, inherit); letter-spacing: .6px; text-transform: uppercase; padding: 2px 5px 1px; border-radius: 3px; background: var(--ouro, #b8860b); color: #fff; vertical-align: middle; }
+.ponto-vivo { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3f9a3f; margin-right: 3px; }
+.ponto-vivo.off { background: transparent; border: 2px solid currentColor; opacity: .55; }

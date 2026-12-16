@@ -373,9 +373,18 @@ setTimeout(carregarTocas, 1500);
 let poisTexto = "";
 // 14/12: quando chegam os ícones do jogo (ou mudam), redesenha o que usa eles
 // 14/12: o botão da aba Caça pequena com o ícone do próprio jogo (coelho da caça pequena)
+// 16/12 (usuário: "tudo que tiver imagens do jogo, dê preferência por usar elas"): o menu inteiro com ícones do jogo.
+// Ajustes fica com a engrenagem do app: o jogo não tem ícone de configuração.
+const ABA_ICONE = { mapa: ["mapa", "DA_QuickWaypoint_MapIconData"], armario: ["mapa", "DA_LoadoutBench_MapIconData"], loja: ["mapa", "DA_Store_MapIconData"],
+  enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
+  trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 function iconeAbaPequena() {
-  const bp = $("aba-pequena"), ic = imgTag("Animals.HuntType.Small", "", "ic-jogo ic-aba");
-  if (bp && ic && bp.querySelector("svg")) bp.querySelector("svg").outerHTML = ic;
+  for (const [aba, [tipo, id]] of Object.entries(ABA_ICONE)) {
+    const b = document.querySelector(`#abas button[data-aba="${aba}"], nav button[data-aba="${aba}"]`);
+    const ic = tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba");
+    const velho = b && (b.querySelector("svg") || b.querySelector(".ic-aba"));
+    if (b && ic && velho && velho.outerHTML !== ic) velho.outerHTML = ic;
+  }
 }
 iconeAbaPequena();          // a lista guardada da última vez já serve
 document.addEventListener("icones-jogo", () => {
@@ -521,11 +530,11 @@ function perguntarPino(ll, rotulo, destino) {
   pinoPendente = { ll, rotulo };
   destinoIr = destino || null;
   const html = `<div class="pp-caixa" style="text-align:center"><b>${esc(rotulo || "Novo pino")}</b><br>
-    <button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">📍 ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
-    ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">🚶 Ir até aqui</button>` : ""}
-    <br><button class="btn-papel" style="margin-top:6px" onclick="marcarPassagem(event)" title="Ponte ou vau que o mapa pinta como água: as rotas do app passam a usar este lugar para atravessar o rio">🌉 Ponte ou passagem aqui</button>
-    ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">🚙 Trazer o carro para cá</button>` : ""}
-    ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">🐕 Mandar o cão aqui</button>` : ""}</div>`;
+    <button class="btn-papel verde" id="pp-ok" style="margin-top:6px;padding:10px 14px" onclick="confirmarPino(event)">${imgMapa("DA_Waypoint_MapIconData", "📍")} ${temPino() ? "Mudar o pino para cá" : "Colocar pino aqui"}</button>
+    ${destino ? `<button class="btn-papel" style="margin-top:6px;padding:10px 14px" onclick="irAte(event)" title="Viagem rápida até este ponto (como no mapa do jogo)">${imgMapa("DA_TravelPoint_MapIconData", "🚶")} Ir até aqui</button>` : ""}
+    <br><button class="btn-papel" style="margin-top:6px" onclick="marcarPassagem(event)" title="Ponte ou vau que o mapa pinta como água: as rotas do app passam a usar este lugar para atravessar o rio">Ponte ou passagem aqui</button>
+    ${destino && destino.cat === "acampamento" ? `<br><button class="btn-papel" style="margin-top:6px" onclick="trazerCarro(event)" title="Traz o último carro que você usou, com o setup dele, para perto do acampamento">${imgMapa("DA_Vehicle_MapIconData", "🚙")} Trazer o carro para cá</button>` : ""}
+    ${marcCao ? `<br><button class="btn-papel" style="margin-top:6px" onclick="caoAqui(event)" title="O cão vai até este ponto (vale dentro da torre e do esconderijo)">${imgMapa("DA_Companion_MapIconData", "🐕")} Mandar o cão aqui</button>` : ""}</div>`;
   // no celular a telemetria fica no alto: o mapa se ajeita para o balão não ficar escondido atrás dela
   const celular = window.matchMedia("(max-width: 820px)").matches;
   L.popup({ autoPanPaddingTopLeft: celular ? [12, 180] : [12, 12], autoPanPaddingBottomRight: celular ? [12, 150] : [12, 12] })
@@ -572,7 +581,7 @@ function desenharParadas(d) {
   const temDestino = d.estado?.pino_jogo || d.pino_app;
   $("btn-andar").style.display = emReserva && (temDestino || rotaInfo.andando || rotaInfo.pedido) ? "" : "none";
   $("btn-andar").classList.toggle("ativo", !!(rotaInfo.andando || rotaInfo.pedido));
-  $("btn-andar").textContent = rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : "🚶 Andar sozinho";
+  poeHtml("btn-andar", rotaInfo.andando ? "■ Parar de andar" : rotaInfo.pedido ? "… começando" : `${imgTag("Animals.Zone.Type.Roaming", "🚶")} Andar sozinho`);
 }
 
 // ---- barracas (Loja do Earl): até 15 por reserva, pagas com o dinheiro do jogo, viram ponto de viagem
@@ -612,9 +621,9 @@ function desenharLicencas(d) {
   if (t === licTexto) return;
   licTexto = t;
   el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirLicencas()"
-      title="Abrir Loja › Licenças para comprar outra">📜 <b>${esc(l.especie_nome)}</b>
+      title="Abrir Loja › Licenças para comprar outra"><b>${esc(l.especie_nome)}</b>
       <span>${l.restam === 0 ? "licença acabou, compre outra na Loja › Licenças" : "resta 1 animal na licença"}</span></button>`).join("")
-    + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">🎯 <b>${esc(m.arma)}</b>
+    + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">${imgTag("Inventory.Weapon.Type.Rifle.Bolt", "🎯")} <b>${esc(m.arma)}</b>
       <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva · toque para recarregar</span></button>`).join("");
   munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
   el.style.display = lista.length || mun.length ? "" : "none";
@@ -683,7 +692,7 @@ function vigiarAvisos(d) {
   const fn = d.foto_nova;
   // 07/12 (usuário: "não tem mais aviso sonoro de confirmação da foto do F9"): o som saiu junto com os avisos da caçada
   // (03/12); a foto não é ajuda na caçada, então o som de confirmação voltou
-  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("📷 Foto enviada para a Sala de troféus.", "ok"); }
+  if (fotoVista !== undefined && fn && fn.ts !== fotoVista) { tocarAviso("foto"); moAviso("Foto enviada para a Sala de troféus.", "ok"); }
   fotoVista = fn ? fn.ts : null;
   const at = d.aviso_tecla;
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
@@ -729,12 +738,12 @@ function desenharBarracas(d) {
     L.marker(toLL(b), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca ${b.pendente ? "pendente" : ""}">${imgMapa("DA_Campsite_MapIconData", "⛺", "img-jogo")}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 2000 })
       .bindTooltip(esc(b.nome) + (b.pendente ? " (pagando…)" : ""))
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(b.nome)}</b><br>
-        <button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="barraca('ir','${esc(b.id)}')">🚶 Ir até a barraca</button><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="barraca('carro','${esc(b.id)}')" title="Traz o último carro que você usou, com o setup dele, para o lado da barraca">🚙 Trazer o carro para cá</button><br>
+        <button class="btn-papel verde" style="margin-top:6px;padding:10px 14px" onclick="barraca('ir','${esc(b.id)}')">${imgMapa("DA_TravelPoint_MapIconData", "🚶")} Ir até a barraca</button><br>
+        <button class="btn-papel" style="margin-top:6px" onclick="barraca('carro','${esc(b.id)}')" title="Traz o último carro que você usou, com o setup dele, para o lado da barraca">${imgMapa("DA_Vehicle_MapIconData", "🚙")} Trazer o carro para cá</button><br>
         <button class="btn-papel" style="margin-top:6px" onclick="barraca('desmontar','${esc(b.id)}')">Desmontar</button><br>
         <small>${b.chegada && b.chegada.z ? "chegada exata registrada ✔" : "chegada ainda não registrada"}</small><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="registrarBarracas()" title="O app leva você a cada barraca (em saltos curtos, sem cair) e guarda onde você ficou de pé">📍 Registrar a chegada de todas</button><br>
-        <button class="btn-papel" style="margin-top:6px" onclick="pararRegistroBarracas()" title="Para a visita às barracas onde ela estiver">⏹ Parar a visita</button></div>`)
+        <button class="btn-papel" style="margin-top:6px" onclick="registrarBarracas()" title="O app leva você a cada barraca (em saltos curtos, sem cair) e guarda onde você ficou de pé">${imgMapa("DA_Waypoint_MapIconData", "📍")} Registrar a chegada de todas</button><br>
+        <button class="btn-papel" style="margin-top:6px" onclick="pararRegistroBarracas()" title="Para a visita às barracas onde ela estiver">■ Parar a visita</button></div>`)
       .addTo(grupoBarracas);
   }
 }
@@ -890,7 +899,7 @@ function atualizarMarcadores(d) {
 
 // 04/12 (usuário): tempo real até o pino (ou pelas paradas) pela rota do andar automático: andando e correndo
 function minTxt(s) { if (s == null) return "–"; const m = Math.round(s / 60); return m < 1 ? "<1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`; }
-function tempoRotaTxt(d) { const t = d.rota_auto?.tempo; return t ? `🚶 ${minTxt(t.andando_s)} · 🏃 ${minTxt(t.correndo_s)}` : ""; }
+function tempoRotaTxt(d) { const t = d.rota_auto?.tempo; return t ? `andando ${minTxt(t.andando_s)} · correndo ${minTxt(t.correndo_s)}` : ""; }
 function tempoRotaHud(d, pino, st) {
   const t = d.rota_auto?.tempo;
   const paradas = d.rota_auto?.modo_rota && d.rota_auto.paradas.length;
@@ -907,7 +916,7 @@ function alvoTocaia(m) {
   const a = m.alvo;
   if (!a) return "";
   const partes = [a.sexo, a.idade, a.potencial != null && m.tocaia_earl !== "predador" ? `potencial ${a.potencial}%` : "", a.lendario ? "pelagem rara" : ""].filter(Boolean);
-  const urg = m.urgente ? `<div class="of-meta toc-urgente">⏳ Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
+  const urg = m.urgente ? `<div class="of-meta toc-urgente">${imgMapa("DA_Clock_MapIconData", "⏳")} Urgente: veterano, pode morrer de velhice. ${(m.contados || []).length ? "Abatido ✔ · falta empalhar" : "1) abater · 2) empalhar"}</div>` : "";
   return urg + `<div class="of-meta toc-alvo">${imgMapa("DA_ArcheryRange_MapIconData", "🎯")} Alvo: ${esc(partes.join(" · "))} · o ponto da espreita é sugestão: atire de onde for melhor</div>`;
 }
 // 03/12: a oferta de tocaia acompanha o bicho (o app confere a cada 15 s): distância e tempos de agora
@@ -924,8 +933,8 @@ function indoTocaia(m) {
   if (m.prazo_min) {
     if (m.status === "ativa" && m.aceita_em) {
       const falta = Math.max(0, Math.round(m.prazo_min - (Date.now() / 1000 - m.aceita_em) / 60));
-      h += `<div class="of-meta">⏱ faltam ${falta} min · desistir não tem multa</div>`;
-    } else h += `<div class="of-meta">⏱ vale ${m.prazo_min} min depois de aceitar · desistir não tem multa · sai da lista se ele mudar de ideia</div>`;
+      h += `<div class="of-meta">${imgMapa("DA_Clock_MapIconData", "⏱")} faltam ${falta} min · desistir não tem multa</div>`;
+    } else h += `<div class="of-meta">${imgMapa("DA_Clock_MapIconData", "⏱")} vale ${m.prazo_min} min depois de aceitar · desistir não tem multa · sai da lista se ele mudar de ideia</div>`;
   }
   return h;
 }
@@ -965,7 +974,7 @@ function renderAtivas(d) {
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>
       <div class="at-acoes"><span class="sub" style="margin-right:auto">${m.progresso}/${m.meta}</span>
         ${m.local ? `<button class="btn-papel" onclick="acao('focar','${m.id}')">${imgMapa("DA_QuickWaypoint_MapIconData", "📍")} Pino</button>` : ""}
-        ${m.tocaia ? `<button class="btn-papel" onclick="montarMochilaMissao('${esc(m.tocaia.especie)}','${esc((m.alvo && m.alvo.especie_nome) || "o alvo").replace(/'/g, "")}','${m.id}')">🎒 Mochila</button>
+        ${m.tocaia ? `<button class="btn-papel" onclick="montarMochilaMissao('${esc(m.tocaia.especie)}','${esc((m.alvo && m.alvo.especie_nome) || "o alvo").replace(/'/g, "")}','${m.id}')">${imgMapa("DA_LoadoutBench_MapIconData", "🎒")} Mochila</button>
           <button class="btn-papel verde" onclick="teleporteTocaia('${m.id}')">Teleportar</button>` : ""}
         <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da espreita não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
     </div>`);
@@ -973,7 +982,7 @@ function renderAtivas(d) {
       <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div></div>`);
   const jogo = (d.contratos_jogo || []).map(c => `<div class="ativa do-jogo">
       <div class="at-titulo"><span><span class="selo-jogo">JOGO</span> ${esc(c.titulo)}</span>${c.rastreado ? `<span class="selo-rastreio">Rastreando</span>` : ""}</div>
-      <div class="of-meta">${esc(c.vendedor)}${c.dificuldade ? ` · ${esc(c.dificuldade)}` : ""}${c.reputacao ? ` · <b>+${c.reputacao} de reputação</b>` : ""}${c.sequencia ? ` · +${c.sequencia} na sequência` : ""}${c.tempo_min != null ? ` · ⏱ ${c.tempo_min} min restantes` : ""}</div>
+      <div class="of-meta">${esc(c.vendedor)}${c.dificuldade ? ` · ${esc(c.dificuldade)}` : ""}${c.reputacao ? ` · <b>+${c.reputacao} de reputação</b>` : ""}${c.sequencia ? ` · +${c.sequencia} na sequência` : ""}${c.tempo_min != null ? ` · ${imgMapa("DA_Clock_MapIconData", "⏱")} ${c.tempo_min} min restantes` : ""}</div>
       ${c.objetivos.map(o => `<div class="obj-jogo ${o.feito ? "feito" : ""}"><span>${o.feito ? "✔" : "▸"} ${esc(o.texto)}</span><b>${o.progresso} / ${o.meta}</b></div>
         <div class="barra"><div style="width:${Math.min(100, 100 * o.progresso / o.meta)}%"></div></div>`).join("")}
     </div>`);
@@ -1257,9 +1266,9 @@ function avisarVersaoNova(a) {
   avisoVersaoMostrado = true;
   const r = a.resumo, jogoAberto = !!(ultimoEstado && ultimoEstado.conectado);
   const linha = (icone, titulo, texto, forte) => `<div class="av-linha${forte ? " forte" : ""}"><span>${icone}</span><div><b>${titulo}</b><small>${texto}</small></div></div>`;
-  const jogo = !r ? linha("🎮", "Jogo", "Se o jogo estiver aberto, feche e abra depois de atualizar, por garantia.", false)
-    : r.jogo ? linha("🎮", "Jogo: precisa fechar e abrir", jogoAberto ? "O jogo está aberto: atualize, feche o jogo e abra de novo para valer tudo." : "Vale na próxima vez que você abrir o jogo.", true)
-    : linha("🎮", "Jogo: não precisa fechar", "Pode atualizar com o jogo aberto.", false);
+  const jogo = !r ? linha(imgMapa("DA_Hub_MapIconData", "🎮"), "Jogo", "Se o jogo estiver aberto, feche e abra depois de atualizar, por garantia.", false)
+    : r.jogo ? linha(imgMapa("DA_Hub_MapIconData", "🎮"), "Jogo: precisa fechar e abrir", jogoAberto ? "O jogo está aberto: atualize, feche o jogo e abra de novo para valer tudo." : "Vale na próxima vez que você abrir o jogo.", true)
+    : linha(imgMapa("DA_Hub_MapIconData", "🎮"), "Jogo: não precisa fechar", "Pode atualizar com o jogo aberto.", false);
   const cel = !r ? "" : r.celular ? linha("📱", "Celular: precisa reinstalar o app", "Depois de atualizar, abra ☰ → Abrir no celular e instale de novo pelo QR code de baixo.", true)
     : linha("📱", "Celular: não precisa reinstalar", "O app do celular continua o mesmo; só recarrega a tela.", false);
   const novid = r && r.novidades.length ? `<h4 class="av-tit">O que esta versão traz</h4>` + r.novidades.map(n =>
@@ -1433,7 +1442,7 @@ async function atualizar() {
     : se.ultima ? linhaSessao(se.ultima, "Última sessão") : `<p class="vazio">O resumo aparece quando você entra numa reserva.</p>`);
   if (!pesadoNovo) return;              // abates e estatísticas não mudaram: o resto da página fica como está
   poeHtml("cac-recordes", (s.recordes || []).length ? `<div class="fichas">${s.recordes.map(r => `<div class="ficha-l">${silCel(r.tag, r.grupo)}
-      <div class="fl-txt"><b>${esc(r.especie)}${r.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}</b>
+      <div class="fl-txt"><b>${esc(r.especie)}${r.lendario ? ` ${SELO_RARA}` : ""}</b>
       <small>${[r.sexo, r.peso_kg ? Math.round(r.peso_kg) + " kg" : "", r.distancia_m ? metros(r.distancia_m) : "", quando(r.ts), r.reserva ? nomeMapa(r.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
       <div class="fl-num"><strong>${r.pontos ? `${fmt(Math.round(r.pontos * 10) / 10)} <small>pts</small>` : `${pct(r.genetica)} <small>genética</small>`}</strong></div></div>`).join("")}</div>`
     : `<p class="vazio">Seus melhores troféus por espécie aparecem aqui.</p>`);
@@ -1442,7 +1451,7 @@ async function atualizar() {
   poeHtml("ultimos", d.abates.length ? `<div class="tabela-rola"><table class="tabela"><thead><tr><th>Animal</th><th class="nr">Peso</th><th class="nr">Troféu</th><th class="nr">Genética</th><th class="nr">Distância</th><th class="nr">Morte</th><th>Órgãos</th><th>De onde</th><th>Arma</th><th>Reserva</th></tr></thead><tbody>` +
     d.abates.slice(0, 15).map(a => `<tr><td><div class="esp">${silCel(a.especie, a.grupo)}<span><b>${esc(a.especie_nome || a.grupo_nome)}</b>${a.sexo_nome && a.sexo_nome !== "?" ? `<small>${esc(a.sexo_nome)}</small>` : ""}</span></div></td>
       <td class="nr">${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
-      <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` <span title="Pelagem rara">👑</span>` : ""}` : "–"}</td>
+      <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` ${SELO_RARA}` : ""}` : "–"}</td>
       <td class="nr">${pct(a.genetica)}</td><td class="nr">${metros(a.distancia_m)}</td>
       <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
       <td class="col-orgaos ${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
@@ -1583,7 +1592,7 @@ function alternarNoite(forcar) {
   const v = forcar !== undefined ? forcar : !document.body.classList.contains("noite");
   document.body.classList.toggle("noite", v);
   try { localStorage.setItem("hs3_noite", v ? "1" : "0"); } catch {}
-  const b = $("btn-noite"); if (b) b.innerHTML = v ? '☀ Dia' : '☾ Noite';
+  const b = $("btn-noite"); if (b) b.innerHTML = v ? 'Dia' : 'Noite';
 }
 try { if (localStorage.getItem("hs3_noite") === "1") setTimeout(() => alternarNoite(true), 0); } catch {}
 const earlEmAba = () => window.innerWidth <= 1000 || document.body.classList.contains("vertical");
@@ -1795,7 +1804,7 @@ async function moPasso2(d, escolhidas) {
   }
   const abas = [...escolhidas.map(e => ({ tag: e.tag, nome: e.nome })), ...moPlanoTags.tags]
     .filter((x, i, l) => l.findIndex(y => y.tag === x.tag) === i);
-  const rotulo = `<div class="mo-rotulo">2 · O que serve ${ajuda("kit")}<button class="btn-papel mo-comparar" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">⚖ Comparar armas</button></div>`;
+  const rotulo = `<div class="mo-rotulo">2 · O que serve ${ajuda("kit")}<button class="btn-papel mo-comparar" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">Comparar armas</button></div>`;
   if (!abas.length) {
     moKitTag = null;
     if (el.dataset.assin !== "") { el.dataset.assin = ""; el.innerHTML = `${rotulo}<p class="mo-dica">Escolha uma espécie ou um contrato no passo 1: aqui aparecem a balística, as armas, a munição, a licença e os chamadores que servem.</p>`; }
@@ -1961,7 +1970,7 @@ function moEscolher(tipo, idx) {
   const alvosNomes = ((d.alvos || []).filter(a => !a.sem_dados)).map(a => a.nome);
   moModal(`<header class="mo-jan-topo"><div><h3>Escolher ${T.classe === "armas" ? "arma" : T.classe === "gps" ? "GPS" : "equipamento"}</h3>
       <small>${T.nome} · ${moOnde(tipo, idx)}${atual ? ` · hoje: ${esc(atual.nome)}` : ""}</small></div>
-      <input class="mo-busca" placeholder="Procurar…" oninput="moFiltrar(this.value)">${arma ? `<button class="btn-papel" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">⚖ Comparar</button>` : ""}<button class="mo-x" onclick="moFecharModal()">✕</button></header>
+      <input class="mo-busca" placeholder="Procurar…" oninput="moFiltrar(this.value)">${arma ? `<button class="btn-papel" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">Comparar</button>` : ""}<button class="mo-x" onclick="moFecharModal()">✕</button></header>
     ${cats.length > 1 ? `<div class="mo-cats"><button class="on" onclick="moCat(this,'')">Todos</button>${cats.map(c => `<button onclick="moCat(this,'${esc(c)}')">${esc(c)}</button>`).join("")}</div>` : ""}
     <div class="mo-jan-corpo">
       ${arma ? `${gServem.length ? `<h4>Servem${alvosNomes.length ? ` para ${esc(alvosNomes.join(", "))}` : ""} (${gServem.length})</h4><div class="mo-opcoes">${gServem.map(cartaoArma).join("")}</div>` : ""}
@@ -2230,7 +2239,7 @@ function semFoto(i, cat, grande) {
   // 14/12: o ícone do próprio jogo para cada categoria; sem ele, o símbolo de antes
   const jogo = { armas: imgTag("Inventory.Weapon.Type.Rifle.Bolt", "", "ic-jogo ic-jogo-g"), municao: imgTag("Inventory.Ammo.Bullet.308.Win", "", "ic-jogo ic-jogo-g"), roupas: imgMapa("DA_Wardrobe_MapIconData", "", "ic-jogo ic-jogo-g"),
     itens: imgTag("Inventory.Objects.Misc", "", "ic-jogo ic-jogo-g"), caes: imgMapa("DA_Kennel_MapIconData", "", "ic-jogo ic-jogo-g") }[cat];
-  const ic = jogo || { armas: "🎯", municao: "•", roupas: "🧥", itens: "🎒", caes: "🐕", guia: "📖" }[cat] || "?";
+  const ic = jogo || { guia: imgMapa("DA_HuntHistory_MapIconData", "", "ic-jogo ic-jogo-g") }[cat] || "•";
   return `<span class="ic-vazio${grande ? " g" : ""}">${ic}</span>`;
 }
 function fotoDiario(i, cat, grande) {
@@ -2419,7 +2428,8 @@ function desenharClima(d) {
   if (!el) return;
   const c = d.clima;
   if (!d.em_reserva || !c) { el.hidden = true; return; }
-  const html = `${c.icone} ${esc(c.agora)}${c.proximo ? ` <small>→ ${c.proximo.icone} ${esc(c.proximo.texto)} em ${esc(c.proximo.em_jogo)} (~${esc(c.proximo.em_real)} reais)</small>` : ""}`;
+  const icClima = (ICONES_JOGO.extras || {}).clima;
+  const html = `${icClima ? _icOuImg(`/api/img/${icClima}`, "ic-jogo") : c.icone} ${esc(c.agora)}${c.proximo ? ` <small>→ ${icClima ? "" : c.proximo.icone + " "}${esc(c.proximo.texto)} em ${esc(c.proximo.em_jogo)} (~${esc(c.proximo.em_real)} reais)</small>` : ""}`;
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = false;
 }
@@ -2897,7 +2907,7 @@ async function renderCruzado() {
       <td class="nr">${e.abatidos ? `${pc(e.pot_medio_abatidos)}<br><small>melhor ${pc(e.melhor_abatido)}${e.no_censo && e.melhor_abatido != null ? `<br>${fmt(e.vivos_melhores)} vivo${e.vivos_melhores === 1 ? "" : "s"} acima` : ""}</small>` : "–"}</td></tr>`).join("");
   let detHtml = "";
   if (det) {
-    const vivo = x => `<tr><td>${esc(x.sexo || "?")}${x.lendario ? " 👑" : ""}</td><td>${cruzIdade(x.idade, x.classe)}</td><td class="nr">${pc(x.pot)}</td>
+    const vivo = x => `<tr><td>${esc(x.sexo || "?")}${x.lendario ? " " + SELO_RARA : ""}</td><td>${cruzIdade(x.idade, x.classe)}</td><td class="nr">${pc(x.pot)}</td>
       <td>${x.entrou_dia != null ? `entrou no ${dia(x.entrou_dia)}` : "já estava"}</td></tr>`;
     const abat = x => `<tr><td>${esc(x.sexo || "?")}</td><td>${cruzIdade(x.idade, x.classe)}</td><td class="nr">${pc(x.pot)}</td>
       <td>${x.dia != null ? dia(x.dia) : x.ts ? new Date(x.ts * 1000).toLocaleDateString("pt-BR") : "antes do app"}</td><td class="nr">${x.pontos ? num1(x.pontos) + " pts" : "–"}</td><td class="nr">${x.peso ? num1(x.peso) + " kg" : "–"}</td></tr>`;
@@ -3079,7 +3089,7 @@ async function cardSemana() {
   div.innerHTML = `<div class="mo-janela card-semana"><button class="mo-x" onclick="this.closest('.mo-modal').remove()">✕</button>
     <h3>Card da semana</h3><img src="${png}" alt="Card da semana">
     <p class="item-sub">${r.ok ? `Salvo no PC em <b>${esc(r.arquivo)}</b>.` : "Não deu para salvar no PC."}</p>
-    <div class="cs-botoes"><button class="btn-papel" id="cs-partilhar">📤 Compartilhar</button>
+    <div class="cs-botoes"><button class="btn-papel" id="cs-partilhar">Compartilhar</button>
     <a class="btn-papel" href="${png}" download="${nome}.png">Baixar imagem</a></div></div>`;
   div.onclick = e => { if (e.target === div) div.remove(); };
   document.body.appendChild(div);
@@ -3167,9 +3177,12 @@ function renderCacExtra() {
       ${c.meta > 1 ? `<div class="conq-barra"><i style="width:${Math.round(100 * c.atual / c.meta)}%"></i></div><small>${c.atual} de ${c.meta}</small>` : ""}</div></div>`).join("")}</div>`;
   }
   if (cacAbaAtual === "dinheiro") {
-    const l = d.dinheiro.slice().reverse();
+    // 16/12: sessões em que não entrou nem saiu dinheiro não aparecem (eram muitas linhas "$0 · $0")
+    const todas = d.dinheiro.slice().reverse();
+    const l = todas.filter(x => x.atual || (x.ganhos || 0) || (x.gastos || 0));
+    const paradas = todas.length - l.length;
     const max = Math.max(1, ...l.map(x => Math.max(x.ganhos || 0, x.gastos || 0)));
-    el.innerHTML = l.length ? `<p class="item-sub">Cada sessão de jogo: quanto entrou e quanto saiu do seu dinheiro. Começa a contar a partir desta versão.</p>
+    el.innerHTML = l.length ? `<p class="item-sub">Cada sessão de jogo: quanto entrou e quanto saiu do seu dinheiro.${paradas ? ` Outras ${paradas} sessões sem movimento de dinheiro ficam de fora.` : ""}</p>
       <div class="din-lista">${l.map(x => `<div class="din-i ${x.atual ? "atual" : ""}"><div class="din-cab"><b>${x.atual ? "Agora" : quando(x.inicio)}</b><small>${x.minutos != null ? x.minutos + " min" : ""}</small><b class="${(x.saldo || 0) >= 0 ? "sobe" : "desce"}">${dinheiro(x.saldo)}</b></div>
         <div class="din-barras"><span class="g" style="width:${Math.round(100 * (x.ganhos || 0) / max)}%"></span><span class="p" style="width:${Math.round(100 * (x.gastos || 0) / max)}%"></span></div>
         <small>Entrou ${dinheiro(x.ganhos)} · saiu ${dinheiro(x.gastos)}${x.contratos ? ` · contratos ${dinheiro(x.contratos)}` : ""}${x.compras_app ? ` · compras pelo app ${dinheiro(x.compras_app)}` : ""}${x.multas ? ` · multas ${dinheiro(x.multas)}` : ""}</small></div>`).join("")}</div>`
@@ -3179,7 +3192,7 @@ function renderCacExtra() {
       .catch(() => { const lc = $("cac-lucro"); if (lc) lc.innerHTML = `<p class="vazio">O app não respondeu.</p>`; });
   } else if (cacAbaAtual === "caes") {
     el.innerHTML = `<div id="cac-fichas"></div><h3>Raças</h3><div class="caes-grade">${d.caes.map(c => `<div class="cao-card ${c.atual ? "atual" : c.seu ? "seu" : ""}">
-      ${c.imagem ? `<img class="cao-rosto" src="/api/img/${esc(c.imagem)}?r=1" alt="" onerror="if(!this.dataset.p){this.dataset.p=1;this.classList.remove('cao-rosto');this.src='/api/img/${esc(c.imagem)}?p=1'}else{this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'}">` : `<span class="cao-sem">🐕</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
+      ${c.imagem ? `<img class="cao-rosto" src="/api/img/${esc(c.imagem)}?r=1" alt="" onerror="if(!this.dataset.p){this.dataset.p=1;this.classList.remove('cao-rosto');this.src='/api/img/${esc(c.imagem)}?p=1'}else{this.outerHTML='<span class=&quot;cao-sem&quot;>🐕</span>'}">` : `<span class="cao-sem">${imgMapa("DA_Companion_MapIconData", "🐕")}</span>`}<div><b>${esc(c.nome_atual || c.nome || "")}</b>
       <small>${esc(c.nome || "")}${c.atual ? " · com você agora" : c.seu ? " · seu" : ""}</small>
       ${c.funcao ? `<p class="item-sub">${esc(c.funcao)}${c.especial ? ` Comando especial: <b>${esc(c.especial)}</b>` : ""}${c.voz && c.voz.length ? ` · voz: ${c.voz.map(v => `“${esc(v)}”`).join(", ")}` : ""}</p>` : ""}
       ${c.abates_junto ? `<p>${c.abates_junto} abates com ele junto${c.aves_junto ? ` (${c.aves_junto} aves)` : ""}</p><small>${esc(c.especies.join(", "))}</small>` : (c.seu || c.atual) ? `<p class="item-sub">Os abates com ele junto começam a contar a partir desta versão.</p>` : ""}</div></div>`).join("") || `<p class="item-sub">Os cães aparecem depois de ler os dados do jogo (Diário).</p>`}</div>`;
@@ -3431,7 +3444,7 @@ function planoAbateHtml(x) {
       ${e.piores.length ? `<br>Piores: ${e.piores.map(b => `nº ${b.bando} (nota ${b.nota}, ${b.n} animais)`).join(", ")}` : ""}</p>
       ${(e.lista || []).map(b => `<details class="mj-bando"><summary>Bando ${b.bando} · ${b.n} animais · nota ${b.nota} · potencial médio ${pc(b.pot)}</summary>
         <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Nº</th><th>Sexo</th><th>Idade</th><th>Potencial</th><th>Chifre</th><th>Mãe</th><th></th></tr></thead><tbody>
-        ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " 👑" : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${esc(m.classe || m.faixa)}</td><td>${pc(m.pot)}</td>
+        ${b.membros.map(m => `<tr><td>${m.id}${m.lendario ? " " + SELO_RARA : ""}</td><td>${m.sexo === 0 ? "♂ macho" : "♀ fêmea"}</td><td>${esc(m.classe || m.faixa)}</td><td>${pc(m.pot)}</td>
           <td>${m.chifre != null ? pc(m.chifre) : "–"}</td><td>${m.mae || "–"}</td>
           <td>${e.abater.some(t => t.id === m.id) ? `<b class="mj-down">PROCURADO</b>` : e.proteger.some(t => t.id === m.id) ? `<b class="mj-up">PROTEGER</b>` : ""}</td></tr>`).join("")}
         </tbody></table></div></details>`).join("")}</details>`).join("")}</div>
@@ -3455,7 +3468,7 @@ function censoHtml(c, x) {
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
   const hist = {};
   ((x || {}).historico || []).forEach(h => { hist[h.especie] = h.pontos; });
-  const linhas = c.especies.map(e => `<tr><td><div class="esp">${silCel(e.especie, e.grupo)}<span><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="com pelagem rara">${e.lendarios}👑</b>` : ""}</span></div></td>
+  const linhas = c.especies.map(e => `<tr><td><div class="esp">${silCel(e.especie, e.grupo)}<span><b>${esc(e.especie_nome || e.especie)}</b>${e.lendarios ? ` <b class="mj-lend" title="com pelagem rara">${e.lendarios} rara${e.lendarios === 1 ? "" : "s"}</b>` : ""}</span></div></td>
       <td>${e.total} ${sparkline(hist[e.especie])}</td><td>${e.machos}♂ ${e.femeas}♀</td>${idadesCenso(e)}
       <td>${pc(e.pot_medio)} <small>máx. ${pc(e.pot_max)}</small> ${e.delta_pot != null ? deltaPct(e.delta_pot) : ""}</td><td>${e.bons}</td><td>${e.bandos}</td></tr>`).join("");
   const al = c.alertas || [];
@@ -3465,7 +3478,7 @@ function censoHtml(c, x) {
   const vel = c.velhice || [];
   const quandoVel = t => t.resta_h_jogo <= 0 ? "já passou da idade: a qualquer momento" : t.resta_h_jogo < 24 ? `em ~${t.resta_h_jogo} h do jogo` : `em ~${String(t.resta_dias_jogo).replace(".", ",")} ${t.resta_dias_jogo === 1 ? "dia" : "dias"} do jogo`;
   const velHtml = vel.length ? `<div class="mj-alerta-censo"><b>Vão morrer de velho</b><ul>${vel.map(t => `<li><b>${esc(t.especie_nome)}</b> macho ${esc((t.classe || "").toLowerCase())},
-      potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · 👑 pelagem rara" : ""} · ${t.bando ? "bando " + t.bando : "sozinho"} · <b>${quandoVel(t)}</b>
+      potencial ${pc(t.pot)}${t.pontos_est ? ` (troféu estimado ${fmt(t.pontos_est)} pts)` : ""}${t.acima_ouro ? " · acima de ouro" : ""}${t.pelagem_rara ? " · pelagem rara" : ""} · ${t.bando ? "bando " + t.bando : "sozinho"} · <b>${quandoVel(t)}</b>
       ${t.x != null ? `<button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: t.x, y: t.y, txt: t.especie_nome + " (morre de velho " + quandoVel(t) + ")" })})'>Ver</button>` : ""}</li>`).join("")}</ul>
       <small>Machos adultos com potencial de 60% ou mais (ou troféu acima de ouro, ou pelagem rara) que chegam à idade máxima em até 2 dias do jogo. Depois de passar da idade, o bicho some em até 1 dia do jogo (o jogo tira os velhos de tempos em tempos e na virada do ano dos bichos) e o troféu se perde. 1 dia do jogo = 6 h de jogo seu.</small></div>` : "";
   // 12/12: renovações da população (o ano do jogo vira: entram animais novos e os velhos morrem)
@@ -3477,7 +3490,7 @@ function censoHtml(c, x) {
   return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}${rvHtml}
     <div class="tabela-rola"><table class="tabela mj-censo"><thead><tr><th>Espécie</th><th>Total</th><th>Sexo</th><th>Jovens · adultos · veteranos</th>
       <th>Potencial médio</th><th>Bons (60%+)</th><th>Bandos</th></tr></thead><tbody>${linhas}</tbody></table></div>
-    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. 👑 = pelagem rara (albino, melânico, malhado). A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
+    <p class="item-sub">Lido do save do jogo em ${hora} (o app só lê o arquivo, fora do jogo). Conta todos os animais vivos, até os que você nunca viu. O selo "rara" = pelagem rara (albino, melânico, malhado). A linha ao lado do total mostra a população nos últimos saves; ▲▼ é a variação do potencial médio em pontos.
       Aves e bichos pequenos que o jogo cria na hora não entram. Idade pelas classes do jogo (jovens = filhotes e jovens; adultos = adulto jovem, adulto e adulto maduro); passe o mouse na coluna para ver as 6 classes. Com o censo, a ficha mostra ABATER/PROTEGER pelo bando inteiro, e o Guarda-florestal oferece contratos de controle de população.</p>`;
 }
 

@@ -165,14 +165,14 @@ function fichaAnimal(a) {
   const pot = a.potencial ?? a.genetica;
   return `<div class="ficha">${a.morto ? `<div class="ficha-morto">✕ Abatido — falta recolher</div>` : ""}
     <div class="ficha-cab"><div class="ficha-sil">${silhueta(a.grupo, a.especie)}</div>
-      <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? ` · 👑 ${esc(pelagemTexto(a.lendario))}` : ""}</div>
+      <div><div class="ficha-grupo">${esc(a.grupo_nome)}${a.lendario ? ` · ${esc(pelagemTexto(a.lendario))}` : ""}</div>
       <div class="ficha-nome">${esc(a.especie_nome || a.grupo_nome)}</div>
       <div>${esc(a.sexo_nome)} · ${esc(idadeTexto(a))}</div></div></div>
     ${alvoMissaoHtml(a.alvo_missao)}
     <div class="ficha-lin"><span>Genética</span><b>${pct(a.genetica)}</b></div>
     <div class="ficha-barra"><i style="width:${(a.genetica || 0) * 100}%"></i><em style="left:${(pot || 0) * 100}%"></em></div>
     <div class="ficha-lin"><span>Potencial genético</span><b>${pct(pot)}</b></div>
-    <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${a.lendario ? "👑 " : ""}${esc(pelagemTexto(a.lendario))}${a.pelo_tom && a.pelo_tom !== "comum" ? ` · tom ${esc(a.pelo_tom)}` : ""}</b></div>
+    <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${esc(pelagemTexto(a.lendario))}${a.pelo_tom && a.pelo_tom !== "comum" ? ` · tom ${esc(a.pelo_tom)}` : ""}</b></div>
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
       return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
@@ -191,7 +191,7 @@ function fichaAnimal(a) {
     ${zonasBandoHtml(a.zonas_bando)}
     ${agendaFichaHtml(a.agenda)}
     <div class="ficha-lin"><span>Direção</span><b>${direcaoTexto(a.direcao)}</b></div>
-    <div class="ficha-lin"><span>Posição</span><b>${a.ao_vivo ? "🟢 ao vivo" : "⚪ última conhecida"}</b></div>
+    <div class="ficha-lin"><span>Posição</span><b>${a.ao_vivo ? '<i class="ponto-vivo"></i> ao vivo' : '<i class="ponto-vivo off"></i> última conhecida'}</b></div>
     <div class="ficha-lin"><span>Marcado há</span><b>${a.minutos} min</b></div>
     <div class="ficha-rod">Nº ${esc(a.id)}</div>
   </div>`;

@@ -21,7 +21,7 @@ function trofeuViagemHtml(a, aqui) {
   if (!aqui) return `<p class="item-sub">Entre nesta reserva no jogo para viajar até lá.</p>`;
   if (!a.viagem) return `<p class="item-sub">Nenhum ponto de viagem rápida descoberto nesta reserva ainda.</p>`;
   const v = a.viagem;
-  return `<button class="btn-papel verde" onclick="viajarTrofeu('${esc(String(a.id))}')" title="Viagem rápida até o ponto mais perto da zona onde o animal foi visto">🚶 Viajar para ${esc(v.nome)}</button>
+  return `<button class="btn-papel verde" onclick="viajarTrofeu('${esc(String(a.id))}')" title="Viagem rápida até o ponto mais perto da zona onde o animal foi visto">${imgMapa("DA_TravelPoint_MapIconData", "🚶")} Viajar para ${esc(v.nome)}</button>
     <small class="tv-viagem">${metros(v.metros)} da ${a.zona ? "zona" : "posição"}${v.ate_avistamento_m != null && a.zona ? ` · ${metros(v.ate_avistamento_m)} de onde foi visto` : ""}</small>`;
 }
 // 06/12 (usuário): o mapa mostra só onde você o viu; por trás, o app acompanha o troféu pela simulação do jogo
@@ -31,13 +31,13 @@ function trofeuSimHtml(a) {
   if (s.estado === "sumiu") return `<p class="tv-sim ruim">Sumiu da simulação do jogo: provavelmente morreu (predador ou natural).</p>`;
   const t = s.tocaia;
   return `<p class="tv-sim">Vivo · acompanhado pela simulação do jogo${t ? (t.indo ? ` · indo para uma zona de ${esc((t.tipo_nome || "").toLowerCase())}` : ` · numa zona de ${esc((t.tipo_nome || "").toLowerCase())}`) : ""}</p>
-    ${t ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(a.especie)}', ${t.x}, ${t.y})" title="Planeja a espreita na zona para onde ele vai (ou onde está), sem mostrar onde ele está">🎯 Espreita para ele</button>` : ""}`;
+    ${t ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(a.especie)}', ${t.x}, ${t.y})" title="Planeja a espreita na zona para onde ele vai (ou onde está), sem mostrar onde ele está">${imgMapa("DA_DeployableBlind_MapIconData", "🎯")} Espreita para ele</button>` : ""}`;
 }
 function trofeuFichaHtml(a, aqui) {
   const lin = (r, v) => v ? `<div class="ficha-lin"><span>${r}</span><b>${v}</b></div>` : "";
   return `<div class="tv-ficha">
     <div class="tv-cab">${silhueta(a.grupo, a.especie)}<div><small>${esc(nivelTrofeu[a.nivel] || "")}</small>
-      <b>${esc(a.especie_nome || a.grupo_nome)}${a.lendario ? " 👑" : ""}</b><span>${esc(a.sexo_nome)} · ${esc(trofeuIdade(a))}</span></div></div>
+      <b>${esc(a.especie_nome || a.grupo_nome)}${a.lendario ? " " + SELO_RARA : ""}</b><span>${esc(a.sexo_nome)} · ${esc(trofeuIdade(a))}</span></div></div>
     ${lin("Genética", pct(a.genetica))}${lin("Potencial genético", pct(a.potencial))}${lin("Pelagem", esc(pelagemTexto(a.lendario)))}
     ${lin("Troféu estimado", esc(trofeuMedalha(a)))}
     ${a.posicao ? lin("Na reserva", `${a.posicao}º de ${a.de} machos`) : ""}
@@ -100,10 +100,10 @@ function renderTrofeus() {
     .map(([k, t]) => `<button class="${trofeusFiltro === k ? "ativo" : ""}" onclick="trofeusFiltro='${k}';renderTrofeus()">${t}</button>`).join("");
   const cards = itens.map(a => `<div class="tv-card ${a.nivel}">
       ${trofeuFichaHtml(a, d.aqui)}
-      ${d.aqui && a.pos ? `<button class="btn-papel" onclick="verTrofeu('${esc(String(a.id))}')">🗺 Ver no mapa</button>` : ""}</div>`).join("");
+      ${d.aqui && a.pos ? `<button class="btn-papel" onclick="verTrofeu('${esc(String(a.id))}')">${imgMapa("DA_QuickWaypoint_MapIconData", "🗺")} Ver no mapa</button>` : ""}</div>`).join("");
   const rolagem = p.scrollTop;
   p.innerHTML = `<header class="pag-topo"><h2>Troféus vistos · ${esc(NOME_RESERVA(d.reserva))}</h2>
-      <p>Os possíveis troféus que você marcou no binóculo, no último lugar onde foram vistos. 🗺 mostra no mapa; Viajar leva ao ponto de viagem rápida mais perto da zona onde ele estava.</p>
+      <p>Os possíveis troféus que você marcou no binóculo, no último lugar onde foram vistos. "Ver no mapa" mostra onde foi; Viajar leva ao ponto de viagem rápida mais perto da zona onde ele estava.</p>
       <details class="tv-como"><summary>Como a lista é feita</summary><p class="item-sub">Entra quem tem pelagem rara, genética que dá ouro ou mais, é um dos 3 melhores machos da reserva pelo censo, ou é promessa (potencial genético de 75% para cima).
       Em cervos, carneiros, antílopes e bisões só os machos. Quem você já abateu ou que morreu sai da lista.
       A medalha é estimativa (genética × pontos máximos da espécie), não a do jogo.${d.censo ? "" : " O censo do save ainda não foi lido: a posição na reserva aparece quando ler."}</p></details>

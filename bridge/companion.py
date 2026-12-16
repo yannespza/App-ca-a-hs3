@@ -3243,7 +3243,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         mapa = {e["id"]: e["imagem"] for e in jd.get("mapicons") or [] if e.get("id") and e.get("imagem") in tem}
         med = {f'{(e.get("tag") or "").split(".")[-1]}.{(e.get("tier") or "").split(".")[-1]}': e["imagem"]
                for e in jd.get("medalhas") or [] if e.get("imagem") in tem}
-        self._icones_marca, self._icones = marca, {"tags": tags, "mapa": mapa, "medalhas": med}
+        # 16/12: imagens soltas do jogo que o app usa como ícone (o desenho de clima do diário de campo)
+        extras_ = {k: v for k, v in {"clima": "diario_D_FieldJournalEntry_Gameplay_Weather.png"}.items() if v in tem}
+        self._icones_marca, self._icones = marca, {"tags": tags, "mapa": mapa, "medalhas": med, "extras": extras_}
         return self._icones
 
     def abates_detalhados(self):

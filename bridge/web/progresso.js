@@ -117,7 +117,7 @@ async function renderPlacarAba() {
       <td class="nr" title="Abates no modo raiz (sem as ajudas do app) · pontos feitos no modo raiz">${fmt(x.raiz || 0)} <small>· ${fmt(x.pontos_raiz || 0)} pts</small></td>
       <td>${maiorHtml(x.maior)}</td><td class="nr">${x.tiro_max ? x.tiro_max + " m" : "–"}</td>
       ${mes ? "" : `<td class="nr">${x.etica_media != null ? x.etica_media : "–"}</td>`}</tr>`;
-  const tabela = (lst, mes) => lst.length ? `<div class="tabela-rola"><table class="relatorio"><thead><tr><th>#</th><th>Caçador</th><th class="nr">Pontos</th><th class="nr" title="Platinas">Platina</th><th class="nr" title="Ouros">Ouro</th><th class="nr">Abates</th><th class="nr" title="Abates feitos no modo raiz (modo imersão ligado: sem bichos no mapa e sem Espreita)">🌲 Raiz</th><th>Maior troféu</th><th class="nr">Tiro mais longo</th>${mes ? "" : `<th class="nr">Ética</th>`}</tr></thead>
+  const tabela = (lst, mes) => lst.length ? `<div class="tabela-rola"><table class="relatorio"><thead><tr><th>#</th><th>Caçador</th><th class="nr">Pontos</th><th class="nr" title="Platinas">Platina</th><th class="nr" title="Ouros">Ouro</th><th class="nr">Abates</th><th class="nr" title="Abates feitos no modo raiz (modo imersão ligado: sem bichos no mapa e sem Espreita)">Raiz</th><th>Maior troféu</th><th class="nr">Tiro mais longo</th>${mes ? "" : `<th class="nr">Ética</th>`}</tr></thead>
       <tbody>${lst.map((x, i) => linha(x, i, mes)).join("")}</tbody></table></div>` : `<p class="vazio">Ninguém pontuou ainda.</p>`;
   const [ano, mm] = (p.mes || "").split("-");
   const nomeMes = ano ? new Date(+ano, +mm - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "";
@@ -127,7 +127,7 @@ async function renderPlacarAba() {
     <div id="placar-tabelas" class="placar-tabelas"></div>
     <section class="cac-bloco largo">
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
-      🌲 Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
+      Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
       O ranking geral conta também os abates de antes do app que estão no save de cada um (sem data, arma e distância: ficam fora da liga do mês e do tiro mais longo).
       ${fmt(p.jogadores || 0)} ${p.jogadores === 1 ? "caçador" : "caçadores"} no placar. Os números de cada um sobem sozinhos alguns minutos depois de um abate.</p></section>
     <section class="cac-bloco largo"><h3>Desafios</h3><div id="desafios-lista"><p class="item-sub">Carregando…</p></div>
@@ -185,7 +185,7 @@ async function renderDesafios() {
         <small>lançado por ${esc(d.criador_apelido || "?")}</small>
         ${d.meu && d.aberto ? `<button class="btn-papel" onclick="desafioApagar('${esc(d.id)}')">Cancelar</button>` : ""}</div>
       <small class="item-sub">Vale ${esc(d.metrica_nome || rg.metrica)}${rg.sexo ? `, só ${esc(rg.sexo)}` : ""}${rg.reserva_nome ? `, só no ${esc(rg.reserva_nome)}` : ""}; abate depois do início, com licença, calibre indicado pelo jogo e sem multa do fiscal.</small>
-      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + imgMedalha(e.detalhe.medalha, PROG_MED[e.detalhe.medalha] || "") : ""} <small>${(e.detalhe || {}).raiz ? "🌲 modo raiz" : "com as ajudas do app"}</small></li>`).join("")}</ol>`
+      ${ents.length ? `<ol class="desafio-rank">${ents.map(e => `<li class="${e.eu ? "placar-eu" : ""}"><b>${esc(e.apelido)}</b> · ${progNum(e.valor)}${unidade(rg.metrica)}${(e.detalhe || {}).medalha ? " " + imgMedalha(e.detalhe.medalha, PROG_MED[e.detalhe.medalha] || "") : ""} <small>${(e.detalhe || {}).raiz ? "modo raiz" : "com as ajudas do app"}</small></li>`).join("")}</ol>`
         : `<p class="item-sub">Ninguém marcou ainda.</p>`}
       ${d.minha ? `<small>A sua melhor marca: ${progNum(d.minha.valor)}${unidade(rg.metrica)} (${quando(d.minha.ts)}${d.minha.raiz ? ", modo raiz" : ""}).</small>` : ""}</div>`;
   }).join("") : `<p class="vazio">Nenhum desafio aberto. Lance o primeiro aqui embaixo.</p>`);

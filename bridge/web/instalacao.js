@@ -29,7 +29,7 @@ function desenharInstalacao() {
     s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra o <b>Diário</b> e clique em “Ler dados do jogo”.</p>
                 <p>Save do jogo: ${s.save ? `<code>${esc(s.save)}</code> (o app não mexe nele)` : "não encontrado ainda (aparece depois de jogar a primeira vez)"}</p>`
              : `<p>Depois de instalar, o app guarda a pasta e não pergunta mais.</p>`);
-  const visual = `<div class="inst-passo"><span class="inst-marca">🎨</span><div><h4>Visual do app</h4>
+  const visual = `<div class="inst-passo"><span class="inst-marca">${imgMapa("DA_Customization_MapIconData", "🎨")}</span><div><h4>Visual do app</h4>
       <p>Seis visuais (Rancho, Cabana à noite, Caderno de campo, Tático, Placa de parque e Mapa em tela cheia). Troca na hora, sem fechar o app nem o jogo; cada aparelho guarda o seu.
       Em uso aqui: <b>${esc((VISUAIS.find(v => v[0] === visualAtual()) || [, "Rancho"])[1])}</b>.</p>
       <button class="kit-btn" onclick="abrirVisuais()">Escolher o visual</button></div></div>`;
@@ -93,7 +93,7 @@ function desenharInstalacao() {
   const mjJogo = `<div class="inst-passo"><span class="inst-marca">☰</span><div><h4>Manejo na caixa de objetivos do jogo</h4>
       <p>Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).</p>
       <label class="opcao-hud"><input type="checkbox" ${mjOn ? "checked" : ""} onchange="post('/api/config', { chave: 'manejo_no_jogo', valor: this.checked })"><span>Mostrar o manejo no jogo</span></label></div></div>`;
-  const fisc = `<div class="inst-passo"><span class="inst-marca">⚖</span><div><h4>Fiscal do manejo</h4>
+  const fisc = `<div class="inst-passo"><span class="inst-marca">${imgTag("NPC.Vendor.Ranger", "⚖")}</span><div><h4>Fiscal do manejo</h4>
       <p>Usa o censo da reserva para multar abates que prejudicam a população: $300 pelo melhor macho do bando (PROTEGER) e $200 por fêmea de espécie com poucas fêmeas. Só cobra se você tiver o dinheiro.</p>
       <label class="opcao-hud"><input type="checkbox" ${fiscOn ? "checked" : ""} onchange="post('/api/config', { chave: 'fiscal_manejo', valor: this.checked })"><span>Multas do fiscal</span></label></div></div>`;
   const cp = (ultimoEstado || {}).compat || {};

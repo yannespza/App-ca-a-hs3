@@ -103,6 +103,8 @@ function silhueta(grupo, especie) {
 // 09/12 (usuário): silhueta ao lado do nome da espécie nas tabelas e fichas ("cel" = caixinha de tamanho fixo)
 const silCel = (tag, grupo, cls = "") => tag || grupo ? `<span class="sil-cel ${cls}">${silhueta(grupo || "outro", tag)}</span>` : `<span class="sil-cel vazia ${cls}"></span>`;
 // medalha como ponto colorido + nome (livro de registro) ou selo (fichas)
+// 16/12: pelagem rara sem emoji (o jogo não tem ícone para ela): um selo escrito
+const SELO_RARA = `<span class="selo-rara" title="Pelagem rara">rara</span>`;
 const MED_NOMES = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", platina: "Platina", diamante: "Platina" };
 const medPonto = m => m ? `<span class="med-ponto ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 const medSelo = m => m ? `<span class="med-selo ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";

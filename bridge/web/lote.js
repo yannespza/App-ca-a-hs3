@@ -89,7 +89,7 @@ function seloContrato(m) {
     const p = Math.round((m.fator_censo.fator - 1) * 100);
     s.push(`censo ${p > 0 ? "+" : ""}${p}%${m.fator_censo.motivo ? ` (${m.fator_censo.motivo})` : ""}`);
   }
-  return s.length ? `<div class="of-meta of-ajuste">💲 Valor ajustado: ${esc(s.join(" · "))}</div>` : "";
+  return s.length ? `<div class="of-meta of-ajuste">${imgTag("Currency.Credits", "💲")} Valor ajustado: ${esc(s.join(" · "))}</div>` : "";
 }
 
 // ---------------------------------------------------------------- 58: troféu para compartilhar
@@ -345,7 +345,7 @@ async function carregarOpcoesTocaia(silencioso) {
     + ((r.sem_leitura || []).length ? `<p class="item-sub">Sem espreita para ${r.sem_leitura.map(esc).join(", ")}: o jogo só cria esses bichos perto de você, então o app não vê se estão na zona.</p>` : "");
 
   const bando = (o, b, i) => {
-    const local = b.estrutura ? `🏗 Em estrutura de caça` : `No chão`;
+    const local = b.estrutura ? `${imgMapa("DA_HuntingStructure_MapIconData", "🏗")} Em estrutura de caça` : `No chão`;
     const fim = b.estrutura ? `até a estrutura` : `até o ponto de tiro`;
     // 07/12 22h15 (usuário): o teleporte vai para o ponto de viagem rápida oficial mais perto da zona
     const vg = b.viagem;
@@ -371,9 +371,9 @@ async function carregarOpcoesTocaia(silencioso) {
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
     const ms = (o.missoes || []).map(m => `${esc(m.titulo)}${m.de ? ` <small>(${esc(m.de)})</small>` : ""}`).join(" · ");
     const lic = o.licenca && typeof licencaTocaia === "function" ? licencaTocaia({ licenca: Object.assign({ tag: o.especie }, o.licenca), alvo: { especie_nome: o.nome } }) : "";
-    const exato = o.exato ? `<div class="of-meta esp-exato">★ = quantos bichos da zona servem para a missão (sexo e idade pelo censo do save); a lista vem das zonas com mais deles.${o.peso_info ? ` <small>${esc(o.peso_info)}</small>` : o.exato_peso ? " <small>O peso o save não guarda: confira no binóculo.</small>" : ""}${o.virada_info ? `<br><small>⏳ ${esc(o.virada_info)}</small>` : ""}</div>` : "";
+    const exato = o.exato ? `<div class="of-meta esp-exato">★ = quantos bichos da zona servem para a missão (sexo e idade pelo censo do save); a lista vem das zonas com mais deles.${o.peso_info ? ` <small>${esc(o.peso_info)}</small>` : o.exato_peso ? " <small>O peso o save não guarda: confira no binóculo.</small>" : ""}${o.virada_info ? `<br><small>${imgMapa("DA_Clock_MapIconData", "⏳")} ${esc(o.virada_info)}</small>` : ""}</div>` : "";
     return `<div class="toc-missao"><b>${esc(o.nome)}</b> <small>bicho na zona agora</small>
-      <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">🎒 Montar mochila</button>
+      <button class="btn-papel esp-mochila" onclick="montarMochilaMissao('${esc(o.especie)}', '${esc(o.nome).replace(/'/g, "")}', null)">${imgMapa("DA_LoadoutBench_MapIconData", "🎒")} Montar mochila</button>
       <div class="of-meta">${ms}</div>${lic}${exato}${o.poucos ? `<div class="of-meta">Só ${o.bandos.length} bando${o.bandos.length > 1 ? "s" : ""} com bicho agora.</div>` : ""}
       ${o.bandos.map((b, i) => bando(o, b, i)).join("")}</div>`;
   };
@@ -423,7 +423,7 @@ async function usarEspreitaZona(especie, zx, zy, como, distCh, viagem) {
 // 06/12 22h43: no plano em uso da espreita: em estrutura ou no chão, quanto avançar e o outro bando sugerido
 function espreitaPlanoHtml(x) {
   if (!x) return "";
-  const local = x.estrutura ? `🏗 Em estrutura de caça (${esc(x.estrutura.nome || "")})` : "No chão";
+  const local = x.estrutura ? `${imgMapa("DA_HuntingStructure_MapIconData", "🏗")} Em estrutura de caça (${esc(x.estrutura.nome || "")})` : "No chão";
   const g = x.sugestao;
   return `<p class="of-meta"><span class="esp-local${x.estrutura ? " est" : ""}">${local}</span>${x.avancar_m ? ` · da chegada${x.dist_chegada_zona ? ` (${x.dist_chegada_zona} m da zona)` : ""}, avance ${x.avancar_m} m agachado` : ""}</p>`
     + (g ? `<p class="toc-cruza">O bando saiu da zona. <button class="btn-papel verde" onclick="usarEspreitaZona('${esc(g.especie)}', ${g.zx}, ${g.zy}, 'teleporte', ${g.dist_chegada_zona || 300})">Ir para o bando ${g.n}</button></p>` : "");
