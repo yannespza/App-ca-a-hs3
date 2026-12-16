@@ -87,5 +87,5 @@ body.v-parque {
 .v-parque .marca-app h1, .v-parque .npc-nome, .v-parque .painel-papel h2, .v-parque .pag-topo h2, .v-parque .mo-jan-topo h3 { font-family: "Alfa Slab One", Georgia, serif !important; font-weight: 400 !important; letter-spacing: .5px !important; }
 .v-parque .local h1#nome-reserva, .v-parque .num-rot, .v-parque .num b, .v-parque .hud-item b, .v-parque .of-titulo, .v-parque .at-titulo, .v-parque .recomp, .v-parque .painel-papel h3 { font-family: "Zilla Slab", Georgia, serif !important; font-weight: 700 !important; }
 .v-parque .of-dif { font-family: "Zilla Slab", serif !important; }
-@media (max-width: 820px) { .v-parque .local h1#nome-reserva { font: 400 24px/1 "Alfa Slab One", Georgia, serif !important; } }
+@media (max-width: 820px) { .v-parque .local h1#nome-reserva { font: 400 24px/1.2 "Alfa Slab One", Georgia, serif !important; } }
 @media (max-width: 820px) { .v-parque .trilho button { font-size: 11px !important; letter-spacing: .2px !important; } }

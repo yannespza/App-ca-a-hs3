@@ -6162,6 +6162,22 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             except Exception as e:
                 print("vigia:", e)
 
+    def _com_nome_arma(self, lista):
+        """16/12: cópia dos abates com "arma_nome" = o nome que o jogo mostra (Resumo › Últimos abates)."""
+        nome_item = {}
+        try:
+            for c in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []:
+                chave = (c.get("item") or "").split(":")[-1]
+                if chave and c.get("nome"):
+                    nome_item[chave] = c["nome"]
+        except Exception:
+            pass
+        saida = []
+        for a in lista:
+            arma = str(a.get("arma") or "")
+            saida.append({**a, "arma_nome": nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ") or None})
+        return saida
+
     def estatisticas(self):
         ab = self.dados["abates"]
         por_grupo, por_arma = {}, {}
@@ -6403,7 +6419,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "gerando": self.gerando,
                 "reserva": r_atual,
                 "outras_reservas": self.outras_reservas(),
-                "abates": self.dados["abates"][-30:][::-1],
+                "abates": self._com_nome_arma(self.dados["abates"][-30:][::-1]),     # 16/12: nome da arma do jogo
                 "estatisticas": self.estatisticas(),
                 "npc": missoes.NPC,
                 "patente": extras.patente(self.reputacao_guardada(st), earl["valor"], {t for t, _ in AGENTES}),

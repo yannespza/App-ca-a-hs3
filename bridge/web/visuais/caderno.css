@@ -103,3 +103,5 @@ body.v-caderno { --maq: "Special Elite", "Courier New", monospace; }
 .v-caderno .recomp { font-family: "Caveat", cursive !important; font-size: 22px; font-weight: 700; color: #2f5f8a; }
 .v-caderno .local h1#nome-reserva { font: 400 13px "Special Elite", monospace !important; letter-spacing: 3px; }
 .v-caderno .num b { line-height: 1.25 !important; margin-top: 3px; display: block; }
+/* 16/12: a aba ativa sai 8 px para fora da janela (efeito de fichário) e criava rolagem para o lado */
+html:has(body.v-caderno) { overflow-x: clip; }

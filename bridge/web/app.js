@@ -1454,7 +1454,7 @@ async function atualizar() {
       <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` ${SELO_RARA}` : ""}` : "–"}</td>
       <td class="nr">${pct(a.genetica)}</td><td class="nr">${metros(a.distancia_m)}</td>
       <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
-      <td class="col-orgaos ${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc((a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
+      <td class="col-orgaos ${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc(a.arma_nome || (a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
   renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
   const ultimoAb = (d.abates[0] || {}).ts || 0;
@@ -1667,7 +1667,7 @@ async function renderArmario(forcar) {
     : `<div class="mo-pronta">✔ A mochila já está pronta para o que você escolheu</div>`;
 
   const contratos = d.ativas.length ? d.ativas.map(m => `<button class="mo-contrato ${m.escolhida ? "on" : ""}" onclick="moMissao('${esc(m.id)}')">
-      <span class="mo-check">${m.escolhida ? "✔" : ""}</span><span class="mo-origem ${m.do_jogo ? "jogo" : "earl"}">${m.do_jogo ? "JOGO" : "EARL"}</span>${esc(m.titulo)}</button>`).join("")
+      <span class="mo-check">${m.escolhida ? "✔" : ""}</span><span class="mo-origem ${m.do_jogo ? "ori-jogo" : "ori-earl"}">${m.do_jogo ? "JOGO" : "EARL"}</span>${esc(m.titulo)}</button>`).join("")
     : `<span class="mo-dica">Nenhum contrato ativo.</span>`;
   const escolhidas = (d.especies || []).filter(e => e.escolhida);
   // o que o setup da mochila (arma + munição carregada) cobre; o que fica de fora aparece apagado
@@ -3398,7 +3398,7 @@ function renderFeitos(l) {
   const a = JSON.stringify(l); if (a === feitosAssin) return; feitosAssin = a;
   const el = $("feitos-lista"); if (!el) return;
   el.innerHTML = l.length ? l.map(c => `<div class="feito">
-      <div class="feito-t"><span class="mo-origem ${c.do_jogo ? "jogo" : "earl"}">${c.do_jogo ? "JOGO" : "EARL"}</span><b>${esc(c.titulo || "Contrato")}</b></div>
+      <div class="feito-t"><span class="mo-origem ${c.do_jogo ? "ori-jogo" : "ori-earl"}">${c.do_jogo ? "JOGO" : "EARL"}</span><b>${esc(c.titulo || "Contrato")}</b></div>
       <div class="feito-v">
         <span class="feito-din">${c.creditos != null ? "$" + fmt(c.creditos) : "$ ?"}</span>
         <span>${c.reputacao != null ? "+" + fmt(c.reputacao) + " pts" : "pts ?"}</span>

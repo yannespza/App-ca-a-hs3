@@ -367,7 +367,8 @@ button, input, select { font: inherit; color: inherit; }
 .mo-check { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--linha-2); display: grid; place-items: center; font-size: 12px; color: var(--papel); }
 .mo-contrato.on .mo-check { background: var(--blaze); border-color: var(--blaze); }
 .mo-origem { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; padding: 1px 6px; border-radius: 4px; }
-.mo-origem.jogo { background: var(--agua); color: var(--papel); } .mo-origem.earl { background: #57441c; color: var(--ambar); }
+/* 16/12: cores fixas (legíveis em todos os visuais); a classe não pode ser "earl" (é a do painel do Earl) */
+.mo-origem.ori-jogo { background: #2f6f9e; color: #fff; } .mo-origem.ori-earl { background: #6b4a1e; color: #ffe2a0; }
 .mo-precisa { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .mo-precisa span { color: var(--liquen); margin-right: 2px; }
 .mo-precisa b { background: var(--casca-2); border: 1px solid var(--linha-2); font-weight: 600; padding: 3px 11px; border-radius: 12px; font-size: 13px; }
