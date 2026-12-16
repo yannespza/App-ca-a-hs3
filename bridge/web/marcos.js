@@ -71,7 +71,7 @@ function colecaoHtml(d) {
       <div class="col-cab">${silCel(e.tag, e.grupo)}<div class="col-nome"><b>${esc(e.nome)}</b><small>${esc(e.reservas.join(", "))}${e.predador ? " · predador" : ""}${e.abates ? ` · ${e.abates} abate${e.abates === 1 ? "" : "s"}` : ""}</small></div>
         <span class="col-conta"><strong>${e.feitas}</strong>/${e.total}</span></div>
       <div class="col-barra"><i style="width:${pct}%"></i></div>
-      <table class="col-tab"><thead><tr><th></th>${COL_MED.map(m => `<th title="${m}">${imgMedalha(m, "")}<span class="col-abr m-${m}">${COL_ABR[m]}</span></th>`).join("")}</tr></thead>
+      <table class="col-tab"><thead><tr><th></th>${COL_MED.map(m => `<th title="${m}"><span class="col-abr m-${m}">${COL_ABR[m]}</span></th>`).join("")}</tr></thead>
         <tbody><tr><th title="Macho">♂</th>${[1, 2, 3, 4].map(n => celula(e, 0, n)).join("")}</tr>
         <tr><th title="Fêmea">♀</th>${[1, 2, 3, 4].map(n => celula(e, 1, n)).join("")}</tr></tbody></table>
       ${pel.length ? `<div class="col-pel">${pel.map(p => `<span class="${p.feita ? "feita" : ""}" title="${p.feita ? "Já tem" + (p.ts ? " · " + mcData(p.ts) : "") : "Falta"}">${p.feita ? "✓ " : ""}${esc(p.nome)}</span>`).join("")}</div>` : ""}
@@ -83,9 +83,8 @@ function colecaoHtml(d) {
     <div class="col-resumo"><span><strong>${feitas}</strong> de ${total}</span><span>faltam <strong>${total - feitas}</strong></span>
       <span><strong>${lst.filter(e => e.total && e.feitas === e.total).length}</strong> espécies completas</span>
       <span><strong>${lst.reduce((s, e) => s + Object.entries(e.celulas).filter(([k, v]) => k.endsWith("4") && v).length, 0)}</strong> platinas</span></div>
-    <p class="col-legenda"><b>Legenda:</b> <span class="col-abr m-bronze">Br</span> bronze · <span class="col-abr m-prata">Pr</span> prata ·
-      <span class="col-abr m-ouro">Ou</span> ouro · <span class="col-abr m-platina">Pl</span> platina · ♂ macho · ♀ fêmea ·
-      <i class="col-vazio"></i> falta · – o jogo não dá essa medalha</p>
+    <p class="col-legenda"><b>Legenda:</b> ${COL_MED.map(m => `<span class="col-leg-i">${imgMedalha(m, "")}<span class="col-abr m-${m}">${COL_ABR[m]}</span> ${m}</span>`).join(" ")}
+      <span class="col-leg-i">♂ macho · ♀ fêmea</span> <span class="col-leg-i"><i class="col-vazio"></i> falta</span> <span class="col-leg-i">– o jogo não dá essa medalha</span></p>
     <div class="col-cards">${lst.map(cartao).join("")}</div>`;
 }
 
