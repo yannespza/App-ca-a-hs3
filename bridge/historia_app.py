@@ -136,7 +136,9 @@ class HistoriaApp:
                 os.makedirs(os.path.join(base, conta), exist_ok=True)
                 for nome in sorted(os.listdir(d)):
                     if nome.lower().endswith(".sav"):
-                        shutil.copy2(os.path.join(d, nome), os.path.join(base, conta, nome))
+                        # copyfile, e não copy2: o save devolvido fica com a data de AGORA. Com a data antiga a
+                        # nuvem da Steam pode achar que a cópia dela é a mais nova e gravar por cima na próxima abertura.
+                        shutil.copyfile(os.path.join(d, nome), os.path.join(base, conta, nome))
                         if _sha(os.path.join(d, nome)) != _sha(os.path.join(base, conta, nome)):
                             raise OSError(f"{nome} não conferiu")
                         trocados.append(nome)
@@ -146,6 +148,12 @@ class HistoriaApp:
                     if os.path.isfile(copia):
                         shutil.copy2(copia, arq)
                 self.dados = self._abrir_dados()
+                # os eventos do jogo desde a cópia são da linha do tempo que ficou para trás: sem pular para o fim do
+                # arquivo o app leria todos de novo e registraria abates que o save devolvido não tem mais
+                try:
+                    self.dados["eventos_offset"] = os.path.getsize(self.caminho("events.jsonl"))
+                except OSError:
+                    pass
                 self._snap = None
                 self._hist_assin = self._hist_kit = None
                 self.salvar_pendente = False

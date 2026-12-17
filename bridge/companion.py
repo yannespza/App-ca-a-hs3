@@ -6612,6 +6612,9 @@ TIPOS = {".html": "text/html; charset=utf-8", ".js": "application/javascript", "
 
 class Servidor(ThreadingHTTPServer):
     daemon_threads = True
+    # 17/12: a fila de espera de fábrica é 5. Ao abrir a página o navegador pede dezenas de ícones de uma vez e, com o
+    # app ocupado, o Windows recusava as conexões além da fila: ícones do jogo faltando até recarregar a página.
+    request_queue_size = 128
 
     def handle_error(self, request, client_address):
         """Celular que fecha a tela no meio de uma resposta derruba a conexão: é normal, não vai para o log."""

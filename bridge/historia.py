@@ -612,7 +612,20 @@ def linha_hud(dados):
         return None
     a = dados["historia"]["ativa"]
     limpo = lambda t: str(t).replace("\t", " ").replace("\n", " ").replace("\r", " ")
-    return "O\t" + limpo("História: " + objetivo(m, a)) + "\t" + f"<Progress>{progresso(a, m)}</> / {m['meta']}" + "\t0"
+    return "O\t" + _caber(limpo("História: " + objetivo(m, a))) + "\t" + f"<Progress>{progresso(a, m)}</> / {m['meta']}" + "\t0"
+
+
+HUD_LETRAS = 60     # conferido no jogo em 17/12: a caixa de objetivos mostra ~62 letras e corta o COMEÇO da linha
+
+
+def _caber(texto, n=HUD_LETRAS):
+    """Linha que não cabe na caixa do jogo é cortada no fim, numa palavra inteira, para o começo ("História: ...") aparecer."""
+    if len(texto) <= n:
+        return texto
+    corte = texto[: n - 3]
+    if " " in corte[20:]:
+        corte = corte[: corte.rindex(" ")]
+    return corte.rstrip(" ,;:") + "..."      # três pontos comuns: a letra do jogo pode não ter o sinal de reticências
 
 
 def _faixas(lst):

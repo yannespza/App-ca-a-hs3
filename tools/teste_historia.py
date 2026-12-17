@@ -83,6 +83,11 @@ confere(historia.avaliar(d, longe) == "contou" and historia.progresso(h["ativa"]
         "o círculo é só dica: abate longe de tudo vale do mesmo jeito")
 confere(historia.avaliar(d, dict(longe)) is None and len(h["ativa"]["contados"]) == 1, "o mesmo abate não conta duas vezes")
 confere("História: " in historia.linha_hud(d) and "<Progress>1</> / 2" in historia.linha_hud(d), "caixa de objetivos do jogo: 1 / 2")
+_lh = historia.linha_hud(d).split("\t")[1]
+confere(len(_lh) <= historia.HUD_LETRAS and _lh.startswith("História: Abata 2 coelhos")
+        and len(historia._caber("História: " + "palavra " * 12)) <= historia.HUD_LETRAS and historia._caber("História: " + "palavra " * 12).startswith("História: palavra")
+        and historia._caber("História: curto") == "História: curto",
+        "caixa de objetivos do jogo: linha comprida é cortada no fim, e o começo (História: ...) sempre aparece")
 confere(historia.avaliar(d, abate(COELHO)) == "prata" and h["ativa"]["id"] == "1.2",
         "1.1 cumprida com a ajuda usada: no máximo prata; abre a 1.2")
 f = h["feitas"]["1.1"]

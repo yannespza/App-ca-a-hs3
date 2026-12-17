@@ -849,13 +849,24 @@ try:
         confere(_rv0.get("ok") is False and _rv1.get("ok") is False and "Feche o jogo" in _rv1.get("erro", "")
                 and open(os.path.join(_sv, "saveslot_0.sav"), "rb").read() == b"save depois de jogar a historia",
                 "voltar para a cópia: nome estranho ou jogo aberto não mexem em nada")
+        with open(k.caminho("events.jsonl"), "ab") as f:      # abate da linha do tempo que vai ficar para trás
+            f.write(json.dumps({"tipo": "abate", "id": 778899, "especie_jogo": "Animals.Types.Rabbit.CottonTail.Colorado", "tiros": 1, "estado_animal": 2097408,
+                                "calibre": "Inventory.Ammo.Bullet.22.LR", "arma": "ID_Winchester_Wildcat_SA_22LR"}).encode() + b"\n")
+        _antes_voltar = time.time()
         _rv = json.loads(post("/api/historia_voltar", {"id": _cs["copias"][0]["id"]})[1])
         confere(_rv.get("ok") and all(open(os.path.join(_sv, _n), "rb").read() == _b for _n, _b in _orig.items()),
                 f"voltar para a cópia: o save do jogo volta igual ao da cópia ({_rv})")
+        confere(all(os.path.getmtime(os.path.join(_sv, _n)) >= _antes_voltar - 2 for _n in _orig),
+                "voltar para a cópia: o save devolvido fica com a data de agora (a nuvem da Steam não grava por cima)")
+        k.ciclo()
+        confere(k.dados["eventos_offset"] == os.path.getsize(k.caminho("events.jsonl")) and not any(str(a.get("id")) == "778899" for a in k.dados["abates"]),
+                "voltar para a cópia: os abates feitos depois da cópia não voltam para o histórico do app")
         confere(open(os.path.join(_rv.get("guardado", "x"), "steam1", "saveslot_0.sav"), "rb").read() == b"save depois de jogar a historia"
                 if _rv.get("ok") else False, "voltar para a cópia: o save que estava em uso fica guardado antes da troca")
         confere(not (k.dados.get("historia") or {}).get("iniciada") and json.loads(get("/api/historia")[1])["iniciada"] is False,
                 "voltar para a cópia: os dados do app voltam ao ponto de antes da história")
+        for _n in _orig:                                       # o save devolvido tem a data de agora: "parado há 20 s"
+            os.utime(os.path.join(_sv, _n), (_velho, _velho))
         _rn = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
         confere(_rn.get("ok") and len(json.loads(get("/api/historia_copias")[1])["copias"]) == 2, "depois de voltar dá para iniciar de novo, com cópia nova")
         _rc = json.loads(post("/api/historia", {"acao": "recomecar"})[1])

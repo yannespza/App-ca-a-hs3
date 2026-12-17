@@ -987,3 +987,29 @@ Feito para o modo história ("A Linhagem"). Roteiro e regras: `bridge/historia*.
   Fechar e abrir resolveu. O app lê o fim desse arquivo (`compat.ue4ss_falhou`) e avisa em até 1 minuto.
 - **Devolver o save com o jogo fechado funciona** e a Steam não reclama: os 4 `.sav` voltaram, o jogo foi até o menu e saiu,
   e os arquivos continuaram idênticos byte a byte. É a base do botão Ajustes › História › Voltar para a cópia.
+
+## 17/12/2026 (tarde): teste do modo história dentro do jogo (v0.1.474 → v0.1.475)
+
+Feito no PC do dono, de longe, com o jogo aberto pela Steam. O que foi conferido de verdade:
+- Iniciar história: cópia `historia_copia_<data>` na pasta da carreira, com o mesmo sha256 do save em uso.
+- `hud.txt` e a caixa de objetivos do jogo com a linha "História: ...", e o avanço 0/2 → 1/2 → missão seguinte.
+- Pagamento da missão no jogo: `add_credits 600: OK (110446 -> 111046)` e `add_rep 20: OK (598 -> 618)`.
+- `vestir` (roupa.lua) com peças que o caçador tem: `vestir: OK`, ida e volta; `chamarizes` grava `chamarizes.json`.
+- Abate de coelho do Colorado com o caçador no Texas não conta para a missão: vai para "Pelo caminho".
+- Os abates do teste foram linhas acrescentadas ao `events.jsonl` (campo `teste_claude`), tiradas no fim.
+
+Achados que viraram correção (v0.1.475):
+- **Voltar para a cópia** copiava o save com a data antiga (`copy2`). Passou a gravar com a data de agora (`copyfile`),
+  como na devolução feita à mão de manhã, que a nuvem da Steam aceitou sem conflito.
+- **Voltar para a cópia** devolvia `eventos_offset` antigo: o app leria de novo os abates feitos depois da cópia.
+  Agora pula para o fim do `events.jsonl`.
+- **Caixa de objetivos do jogo** mostra ~62 letras e corta o começo da linha. A linha da história é cortada no fim (60).
+- **Servidor do app**: fila de conexões de fábrica (5) recusava parte dos ícones ao abrir a página (`request_queue_size = 128`).
+
+Para abrir o jogo de longe (somar ao roteiro da manhã):
+- **Nunca abrir o `HS3-Win64-Shipping.exe` direto** (nem por `computer_open_application`): ele sobe sem a Steam, com
+  outro perfil (nome do PC no canto) e para na licença. Não aceitar; fechar e abrir pela Steam (Biblioteca › JOGAR).
+- Com o jogo já aberto, `computer_open_application` em tela cheia abre uma SEGUNDA cópia. Para focar o jogo, clicar nele.
+- A janela do Chrome do Playwright na frente bloqueia teclas em tela cheia: fechar o navegador do Playwright antes.
+- Fechar o jogo sem Alt+F4: script em `dev\` com `KismetSystemLibrary:QuitGame(pc, pc, 0, false)`, chamado por `script <nome>.lua` no `cmd.txt`.
+- Trocar de reserva: Esc › Voltar à sede do clube › andar até o helicóptero (atrás do ponto de chegada) › E (Viajar) › reserva › Exploração livre › Sim.
