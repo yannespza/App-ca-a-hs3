@@ -41,3 +41,15 @@
 
 Capítulos 2 a 12; vozes gravadas (hoje o botão Ouvir usa a voz do aparelho); comando de roupa no mod; chamador e
 luneta gravados no abate; refazer missão para melhorar a medalha; recomeçar a história.
+
+## Continuação (17/12 à tarde): história completa
+
+Pedido do dono às 11h18: fazer tudo, menos refazer missão ("não precisa"); botão de voltar para a cópia: OK.
+
+- [x] Roteiro completo gerado para `bridge/historia_roteiro.py`: 74 missões + 21 variantes, 5 decisões, 12 páginas, 4 finais.
+- [x] Regras: variantes por decisão, decisão no campo, exigências novas (noite, cão, torre, luneta, roupa, chamador, chamariz,
+      peso, sexo e idade), epílogo, o que fica ao recomeçar, adiantamento do Earl.
+- [x] Mod: `Scripts/roupa.lua` (comando `vestir`) e `Scripts/chamariz.lua` (comando `chamarizes`). `main.lua` mudou: reabrir o jogo.
+- [x] Botões: roupa da missão, chamador e chamariz na mochila, recomeçar, Ajustes › História › Voltar para a cópia.
+- [x] Testes: 32 jornadas completas em `tools/teste_historia.py`; cópia, volta, roupa, adiantamento e decisão em `teste_servidor.py`.
+- [ ] Teste dentro do jogo.

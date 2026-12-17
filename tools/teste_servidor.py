@@ -801,6 +801,65 @@ try:
         except urllib.error.HTTPError as e:
             _st = e.code
         confere(_st in (200, 404), "mapa da missão: nome de reserva estranho no pedido não abre outro arquivo")
+        # botão de roupa: manda vestir as duas peças do conjunto (comando novo do mod), sem tocar na mochila
+        _hh["ativa"] = _hi._nova_ativa("6.6", time.time(), k.dados.get("dia_jogo", 0))
+        _cat = [{"id": "D_Top_Jacket_Browning_XPO_Pro_StoreItem", "nome": "XPO Pro – Camo Max 5", "parte": "Cosmetics.Character.Clothing.Top",
+                 "item": "HS3ClothingDataAsset:D_Top_Jacket_Browning_XPO_Pro", "preco": 450},
+                {"id": "D_Pants_Browning_XPO_Pro_StoreItem", "nome": "Bib XPO Pro RF Pants – Camo MAX 5", "parte": "Cosmetics.Character.Clothing.Bottom",
+                 "item": "HS3ClothingDataAsset:D_Pants_Browning_XPO_Pro", "preco": 382}]
+        _cat_ant, _eq_ant = k.catalogo, k.equipamento
+        k.catalogo = lambda: _cat
+        k.equipamento = lambda: {"comprados": [{"id": c["id"]} for c in _cat], "roupa": [], "mochila": []}
+        k.estado = dict(k.estado, moedas={"Currency.Credits": 50000})
+        k._hist_kit = None
+        del _lin_h[:]
+        _rr = k.historia_acao({"acao": "roupa"})
+        confere(_rr.get("ok") and len(_lin_h) == 1 and _lin_h[0].startswith("vestir Cosmetics.Character.Clothing.Top=HS3ClothingDataAsset:D_Top_Jacket_Browning_XPO_Pro "
+                "Cosmetics.Character.Clothing.Bottom=HS3ClothingDataAsset:D_Pants_Browning_XPO_Pro ") and not any("mochila" in l for l in _lin_h),
+                f"história: botão de roupa manda vestir a parte de cima e a calça, sem mexer na mochila ({_lin_h})")
+        k.equipamento = lambda: {"comprados": [], "roupa": [], "mochila": []}
+        k._hist_kit = None
+        del _lin_h[:]
+        _rr = k.historia_acao({"acao": "roupa"})
+        confere(_rr.get("comprou") == 2 and len(_lin_h) == 2 and all(l.startswith("comprar D_") for l in _lin_h), "história: roupa que falta é comprada antes de vestir")
+        k.estado = dict(k.estado, moedas={"Currency.Credits": 100})
+        k._hist_kit = None
+        del _lin_h[:]
+        _rr = k.historia_acao({"acao": "roupa"})
+        confere(_rr.get("adiantamento") == 732 and _hh["divida"] == 732 and len(_lin_h) == 1 and _lin_h[0].startswith("add_credits 732 adi"),
+                f"história: sem dinheiro para um item da missão, o Earl adianta a diferença ({_rr}, {_lin_h})")
+        k.catalogo, k.equipamento = _cat_ant, _eq_ant
+        # decisão pela página e recomeçar
+        _hh["ativa"], _hh["decisao_pendente"] = None, 1
+        _pd = json.loads(get("/api/historia")[1])
+        confere(_pd.get("decisao", {}).get("n") == 1 and "missao" not in _pd, "história: decisão esperando aparece na página no lugar da missão")
+        _rd = json.loads(post("/api/historia", {"acao": "decidir", "n": 1, "opcao": "B"})[1])
+        confere(_rd.get("ok") and _hi.opcao(k.dados["historia"], 1) == "B" and k.dados["historia"]["ativa"], "história: decisão escolhida pela página abre a missão seguinte")
+        # voltar para a cópia: jogo fechado, guarda o save em uso e devolve o save e os dados do app ao ponto da cópia
+        _cs = json.loads(get("/api/historia_copias")[1])
+        confere(len(_cs["copias"]) == 1 and _cs["copias"][0]["arquivos"] == 2 and _cs["jogo_aberto"] is False, "história: a cópia de segurança aparece na lista de Ajustes")
+        with open(os.path.join(_sv, "saveslot_0.sav"), "wb") as f:
+            f.write(b"save depois de jogar a historia")
+        os.utime(os.path.join(_sv, "saveslot_0.sav"), (_velho, _velho))
+        _rv0 = json.loads(post("/api/historia_voltar", {"id": "../../etc"})[1])
+        _jr = companion.compat.jogo_rodando
+        companion.compat.jogo_rodando = lambda: True
+        _rv1 = json.loads(post("/api/historia_voltar", {"id": _cs["copias"][0]["id"]})[1])
+        companion.compat.jogo_rodando = _jr
+        confere(_rv0.get("ok") is False and _rv1.get("ok") is False and "Feche o jogo" in _rv1.get("erro", "")
+                and open(os.path.join(_sv, "saveslot_0.sav"), "rb").read() == b"save depois de jogar a historia",
+                "voltar para a cópia: nome estranho ou jogo aberto não mexem em nada")
+        _rv = json.loads(post("/api/historia_voltar", {"id": _cs["copias"][0]["id"]})[1])
+        confere(_rv.get("ok") and all(open(os.path.join(_sv, _n), "rb").read() == _b for _n, _b in _orig.items()),
+                f"voltar para a cópia: o save do jogo volta igual ao da cópia ({_rv})")
+        confere(open(os.path.join(_rv.get("guardado", "x"), "steam1", "saveslot_0.sav"), "rb").read() == b"save depois de jogar a historia"
+                if _rv.get("ok") else False, "voltar para a cópia: o save que estava em uso fica guardado antes da troca")
+        confere(not (k.dados.get("historia") or {}).get("iniciada") and json.loads(get("/api/historia")[1])["iniciada"] is False,
+                "voltar para a cópia: os dados do app voltam ao ponto de antes da história")
+        _rn = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
+        confere(_rn.get("ok") and len(json.loads(get("/api/historia_copias")[1])["copias"]) == 2, "depois de voltar dá para iniciar de novo, com cópia nova")
+        _rc = json.loads(post("/api/historia", {"acao": "recomecar"})[1])
+        confere(_rc.get("ok") and not k.dados["historia"]["iniciada"], "história: recomeçar volta à capa")
         # o UE4SS falhou ao iniciar: aviso sem esperar os 5 min do "mod mudo"
         _ue = os.path.join(tmp, "Win64_historia", "ue4ss")
         _pm_ = os.path.join(_ue, "Mods", "HS3Discovery")

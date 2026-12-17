@@ -961,3 +961,29 @@ Conferido em 8 cópias do save do usuário (08/12 a 14/12; 1.913 animais). Só l
   pais (adultos que o jogo cria para repor o bando). Os ids não são reaproveitados.
 - **No app** (`marcos.familia`): mãe, avó e bisavó pela linha da mãe; "pai" só quando o líder gravado é macho adulto do
   mesmo bando, 1 ano ou mais mais velho (`marcos._pai_valido`), ou um líder já morto que o app sabe que era macho da espécie.
+
+## Roupa, chamariz e abertura sem mod (17/12 10h00–10h27, Texas, sondas dev\sonda_roupa1–5 e sonda_chamariz1–3)
+Feito para o modo história ("A Linhagem"). Roteiro e regras: `bridge/historia*.py`; projeto no claude.ai (`modo-historia-projeto-hs3.md`).
+
+- **Vestir roupa sem guarda-roupa funciona**, dentro da reserva, sem tocar na mochila. Componente
+  `HS3CharacterCosmetics_ControllerComponent` do jogador. Ordem certa (é a do `Scripts\roupa.lua`, comando `vestir`):
+  1. `RemoveCosmeticPartByTag({ TagName = FName("Cosmetics.Character.Clothing.Top") }, false)` em cada parte que vai trocar;
+  2. 2 s depois, `AddCosmeticPart(id, true)` (carga no tempo do jogo);
+  3. 5 s depois, conferir `AppliedCosmeticParts` e gravar com `SaveCosmetics(true)`.
+- **Não usar só `AddCosmeticPart(id, false)`:** os dados e o save mudam, mas o desenho do personagem continua o antigo e
+  a conta de percepção sai errada (0,35/0,37/0,43 no lugar de 0,55/0,70/0,77).
+- Feito do jeito certo, visual, som e cheiro são a média simples das 6 peças do catálogo.
+- Só testado com camisa e calça que o caçador já tinha. Falta: peça recém-comprada, gorro no lugar de boné, macacão.
+- **Chamariz no chão:** `HS3DecoyComponent` → `AnimalTag` (o grupo, ex.: `Animals.Types.Deer`), `DecoyOwner`, lugar por
+  `GetOwner():K2_GetActorLocation()`. `CallerImpactRangeMeter` veio 0. É o `Scripts\chamariz.lua` (comando `chamarizes`,
+  só leitura, grava `chamarizes.json`).
+- **Quais chamadores e chamarizes o jogo lista para cada espécie** (kit da Mochila, 17/12): Boss Buck = veado-de-cauda-branca;
+  Walking Tom = peru; Lone Howler = **coiote** (não lobo); Magnum Floater = **pato** (não ganso); chamariz de uapiti = uapiti.
+  Raposa não tem chamador. Predador (chamador): coiote, lobo, linces e puma.
+- **Chamador na mão** já sai em `arma_mao.json` (`classe` = `B_CallerInstance_Deer_C`).
+- Espaço de objeto de índice N é a tecla N+3 (índice 4 = tecla 7). Teclas de item por controle remoto precisam ficar 0,3 s apertadas.
+- **O mod pode não carregar:** numa de três aberturas o `ue4ss\UE4SS.log` terminou em
+  `Fatal Error: Post-initialization: Was unable to find 'Engine.Default__GameModeBase' ...` e o jogo abriu sem mod nenhum.
+  Fechar e abrir resolveu. O app lê o fim desse arquivo (`compat.ue4ss_falhou`) e avisa em até 1 minuto.
+- **Devolver o save com o jogo fechado funciona** e a Steam não reclama: os 4 `.sav` voltaram, o jogo foi até o menu e saiu,
+  e os arquivos continuaram idênticos byte a byte. É a base do botão Ajustes › História › Voltar para a cópia.

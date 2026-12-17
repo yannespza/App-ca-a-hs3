@@ -27,5 +27,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `mapa_*.png/json`, `pois_*.json`, `nevoa_*.bin`, `calibres.json`, `catalogo_v2.json`, `jogo_dados.json`, `img\` | mod | mapa, pontos, névoa, tabela de calibres, loja, diário de campo e imagens |
 | `cmd.txt` | app | comandos (`add_credits`, `add_rep`, `pin`, `teleport`, `comprar`, `mochila …`, `exportar_dados`, `nitido`) |
 | `hud.txt` | app | contratos do app para a caixa de objetivos do jogo |
+| `roupa_vestida.json` | mod | resultado do comando `vestir` (roupa da missão da história) |
+| `chamarizes.json` | mod | chamarizes postos no chão (comando `chamarizes`, só leitura) |
 
 Descobertas técnicas e o que já fechou o jogo: [`docs/descobertas-tecnicas-hs3.md`](docs/descobertas-tecnicas-hs3.md).

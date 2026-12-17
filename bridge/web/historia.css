@@ -86,3 +86,16 @@ button.hi-pag{cursor:pointer;padding:0;color:inherit}
 @media(min-width:821px) and (max-width:1300px){body.v-mapa .trilho button{padding:9px 10px;gap:5px}}
 @media(min-width:821px) and (max-width:1100px){body.v-mapa .trilho button:not(.ativo) span{display:none}body.v-mapa .trilho button{padding:9px 13px}}
 @media(max-width:820px){.v-mapa .trilho button{flex:0 0 60px!important;width:60px!important;min-width:60px}}
+/* ---- história completa (17/12 à tarde): decisão, final, kit com chamador/chamariz/roupa, recomeçar, Ajustes ---- */
+.hi-mini{padding:3px 9px!important;font-size:12px!important;white-space:nowrap}
+.hi-decisao .hi-etq,.hi-final .hi-etq{display:block;margin-bottom:10px}
+.hi-opcoes{gap:12px}.hi-opcoes .btn-papel{flex:1 1 240px;max-width:340px;padding:14px 16px;white-space:normal;line-height:1.25}
+.hi-opcoes .btn-papel.hi-armado{outline:3px solid var(--ferrugem);outline-offset:2px}
+.hi-decisao .hi-fala,.hi-final p{max-width:36em;margin-left:auto;margin-right:auto}
+.hi-final p{font-size:16.5px;margin-bottom:10px}.hi-final .hi-placar{justify-content:center;margin:18px 0 4px}
+.hi-recomeco{margin-top:16px}.hi-recomeco .hi-nota{margin:0 0 10px}
+.hi-pag.atual{box-shadow:0 0 0 3px var(--ferrugem)}
+.hi-copia{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px dashed var(--linha-2);border-radius:6px}.hi-copia span{flex:1 1 220px}
+.hi-kit td .hi-sub{font-weight:400}
+.hi-tro .hi-t.tem b{font-size:13.5px}
+.hi-kit td:first-child{width:1%;white-space:nowrap;padding-right:14px}.hi-kit td:last-child{width:1%;white-space:nowrap}

@@ -2340,6 +2340,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             comer = [c for c in comer if c is not None]
             if comer:
                 ab["comer_m"] = round(min(comer))
+            beber = [distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) for z in self.zonas_ro()
+                     if z.get("especie") == ab.get("especie") and z.get("tipo") == "Drinking"]
+            beber = [c for c in beber if c is not None]
+            if beber:
+                ab["beber_m"] = round(min(beber))
         # 14/12 (lista da caça pequena, item 7): colônia, lagoa e se você já conhecia o bicho (contratos de caça pequena)
         if populacao.pequeno_fora_do_save(ab.get("especie")):
             try:
@@ -6854,6 +6859,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/iniciantes":             # 15/12: Earl › Dicas para iniciantes
             with APP.lock:
                 return self.responder(200, APP.dicas_iniciantes())
+        if caminho == "/api/historia_copias":        # 17/12: cópias de segurança da história (Ajustes › Voltar para a cópia)
+            return self.responder(200, {"copias": APP.historia_copias(), "jogo_aberto": bool(compat.jogo_rodando()), "local": self.local()})
         if caminho == "/api/historia":               # 17/12: aba História ("A Linhagem")
             with APP.lock:
                 return self.responder(200, APP.historia_painel())
@@ -7086,7 +7093,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(403, {"ok": False, "erro": "Pedido de outro site recusado."})
         if not self.porteiro():
             return
-        if self.path in ("/api/sair", "/api/instalacao", "/api/celular") and not self.local():
+        if self.path in ("/api/sair", "/api/instalacao", "/api/celular", "/api/historia_voltar") and not self.local():
             return self.responder(403, {"ok": False, "erro": "Isso só pode ser feito no app do PC."})
         tam = int(self.headers.get("Content-Length") or 0)
         try:
@@ -7176,6 +7183,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.desafio_apagar(str(corpo.get("id") or "")))
         if p == "/api/cao":
             return self.responder(200, APP.comando_cao(corpo))
+        if p == "/api/historia_voltar":          # 17/12 11h18 (usuário: OK): volta o save e os dados do app à cópia; só no PC, jogo fechado
+            return self.responder(200, APP.historia_voltar(corpo.get("id")))
         if p == "/api/historia":
             if corpo.get("acao") == "iniciar" and not APP.dados.get("historia", {}).get("iniciada"):
                 copia = APP.historia_copia()           # fora do cadeado: copiar e conferir os saves leva alguns segundos

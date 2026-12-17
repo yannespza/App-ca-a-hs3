@@ -2297,6 +2297,16 @@ local function lerComandos()
                     if not ch then log("municao.lua: " .. tostring(e)); return end
                     local preco, r = line:match("^municao%s*(%d*)%s*(%S*)")
                     if not jaPago("municao", r) then ch().recarregar(ctxScripts(), tonumber(preco) or 0, r) end
+                elseif cmd == "vestir" then
+                    -- 17/12 (modo história): vestir <etiqueta>=<Tipo:Nome> ... <ref>: roupa da missão, peças que o caçador já tem
+                    local ch, e = loadfile(DIR .. "Scripts\\roupa.lua")
+                    if not ch then log("roupa.lua: " .. tostring(e)); return end
+                    ch().vestir(ctxScripts(), line)
+                elseif cmd == "chamarizes" then
+                    -- 17/12 (modo história): lê os chamarizes postos no chão (só leitura) para chamarizes.json
+                    local ch, e = loadfile(DIR .. "Scripts\\chamariz.lua")
+                    if not ch then log("chamariz.lua: " .. tostring(e)); return end
+                    ch().ler(ctxScripts())
                 elseif cmd == "cao_alcance" then
                     local okA, eA = pcall(aplicarAlcanceCao, true)
                     if not okA then log("alcance dos cães: ERRO " .. tostring(eA)) end

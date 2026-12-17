@@ -117,10 +117,13 @@ function desenharInstalacao() {
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
       <button class="kit-btn ${(ultimoEstado || {}).config?.mod_desligado ? "" : "sec"}" onclick="modLigar(${(ultimoEstado || {}).config?.mod_desligado ? "true" : "false"})">${(ultimoEstado || {}).config?.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod (emergência)"}</button></div></div>`;
+  // 17/12 (usuário, 11h18: "Botão de voltar para o save antes da história começar: OK"): só no PC e com o jogo fechado
+  const histSec = `<div class="inst-passo"><span class="inst-marca">↩</span><div><h4>História: voltar para a cópia</h4><div id="inst-hist"><p class="item-sub">Carregando…</p></div></div></div>`;
   moModal(`<header class="mo-jan-topo"><div><h3>${NO_PC ? "Instalação e ajustes" : "Ajustes"}</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
       <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${NO_PC ? jogo + mod + usar : ""}${visual}${compatSec}${relato}${card}${fisc}${mjJogo}${NO_PC ? zero : ""}</div>
+    <div class="mo-jan-corpo inst">${NO_PC ? jogo + mod + usar : ""}${visual}${compatSec}${NO_PC ? histSec : ""}${relato}${card}${fisc}${mjJogo}${NO_PC ? zero : ""}</div>
     <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+  if (typeof hiAjustes === "function") hiAjustes();
 }
 // 08/12: depois de uma atualização do jogo, relê fotos, cães, armas, roupas e itens (o botão do Diário só aparece na 1ª vez)
 async function compatReler(botao) {
