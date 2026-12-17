@@ -70,6 +70,8 @@ from progresso import Progresso
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
+import historia
+from historia_app import HistoriaApp
 import voz_cao
 from zonas_bandos import ZonasBandos
 
@@ -325,6 +327,10 @@ __ERRO__<input name="pin" inputmode="numeric" autocomplete="one-time-code" maxle
 def avaliar_missoes(dados, evento, reserva=None):
     """Atualiza o progresso das missões ativas com um evento (abate confirmado, marcação ou posição).
     Cada contrato vale só na reserva onde foi oferecido."""
+    try:                                   # 17/12: a missão da história em andamento vê os mesmos eventos
+        historia.avaliar(dados, evento)
+    except Exception as e:
+        print("história: avaliar:", repr(e))
     concluidas = []
     for m in dados["missoes"]:
         if m["status"] != "ativa" or evento.get("ts", 0) < max(m.get("aceita_em", m["criada"]), m.get("etapa_desde", 0)) - 2:
@@ -717,14 +723,16 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
     def imersao(self):
         """09/12 (usuário): modo imersão: o mapa não mostra bichos (animais, zonas com bicho, bandos, feridos) nem a
-        Espreita; ficam o GPS, o vento e os contratos. Contrato aceito e feito com ele ligado paga 25% a mais."""
-        return self.cfg.get("imersao") is True
+        Espreita; ficam o GPS, o vento e os contratos. Contrato aceito e feito com ele ligado paga 25% a mais.
+        17/12 (usuário): com uma missão da história em andamento o mapa fica assim também (a aba História tem o botão
+        "Ligar ajuda"); o bônus dos contratos continua valendo só para quem ligou o modo nos Ajustes."""
+        return self.cfg.get("imersao") is True or historia.esconde_mapa(getattr(self, "dados", None) or {})
 
     def _salvar_cfg(self):
         salvar_json(CONFIG_PATH, self.cfg)
@@ -989,6 +997,18 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         """Pedaço da referência de pagamento que muda de uma carreira (save) para outra (04/12: o mod guarda as
         referências pagas em pagos.txt, que vale para todos os saves)."""
         return re.sub(r"\W", "", str(self.cfg.get("carreira_atual") or ""))[-10:]
+
+    # --- pasta e arquivos da carreira em uso (17/12: para os módulos de fora, que não enxergam DADOS_PATH)
+    def pasta_carreira(self):
+        return os.path.dirname(DADOS_PATH)
+
+    def arquivos_carreira(self):
+        return (DADOS_PATH, CENSO_PATH)
+
+    def salvar_dados_agora(self):
+        with self.lock:
+            salvar_json(DADOS_PATH, self.dados)
+            self.salvar_pendente = False
 
     # --- arquivos do mod
     def caminho(self, nome):
@@ -1986,7 +2006,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                             b["falhou"] = True
         elif tipo == "recompensa":
             d["recompensas"] = (d["recompensas"] + [ev])[-100:]
-            for m in d["missoes"]:
+            for m in d["missoes"] + historia.pagamentos(d):        # 17/12: missões da história pagam pelo mesmo caminho
                 if m["id"] == ev.get("ref"):
                     m.setdefault("pago", {})[ev.get("recurso")] = bool(ev.get("ok"))
                     # o dinheiro é a recompensa principal; a reputação é registrada mas não trava o contrato
@@ -2000,7 +2020,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         hoje = date.today().isoformat()
         dia = self.dados["pagamentos_dia"]
         agora = time.time()
-        for m in self.dados["missoes"]:
+        for m in self.dados["missoes"] + historia.pagamentos(self.dados):
             if m["status"] != "concluida":
                 continue
             if m.get("enviado"):
@@ -2313,6 +2333,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      and (distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) or 1e9) <= 80]
             if perto:
                 ab["zona_tipo"] = min(perto, key=lambda z: distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}))["tipo"]
+            # 17/12 (história): distância até a área de alimentação da espécie mais próxima de onde o animal caiu
+            # (um bicho atingido comendo corre antes de cair: os 80 m de cima são pouco para "estava comendo")
+            comer = [distancia_m(p, {"x": z["x"], "y": z["y"], "z": p.get("z", 0)}) for z in self.zonas_ro()
+                     if z.get("especie") == ab.get("especie") and z.get("tipo") == "Eating"]
+            comer = [c for c in comer if c is not None]
+            if comer:
+                ab["comer_m"] = round(min(comer))
         # 14/12 (lista da caça pequena, item 7): colônia, lagoa e se você já conhecia o bicho (contratos de caça pequena)
         if populacao.pequeno_fora_do_save(ab.get("especie")):
             try:
@@ -2346,7 +2373,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                         return {"ok": False, "erro": "Não consegui cobrar a taxa agora. Tente de novo."}
                     m["taxa_paga"] = taxa
                 m["status"], m["aceita_em"] = "ativa", time.time()
-                m["imersao"] = self.imersao()            # 09/12: aceito com o modo imersão ligado → paga mais (se ficar ligado)
+                m["imersao"] = self.cfg.get("imersao") is True   # 09/12: aceito com o modo imersão ligado → paga mais (se ficar ligado)
                 alvo_ = (m.get("cond") or {}).get("alvo_id")
                 if m.get("tocaia") and alvo_ is not None:
                     # 08/12 06h50 (usuário: "me mandou fora do horário e para a zona errada"): a zona da oferta foi vista
@@ -2845,7 +2872,18 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     self.aviso_app = {"texto": "O jogo está aberto há alguns minutos, mas o mod não respondeu. Feche e abra o jogo; "
                                                "se continuar, reinstale o mod em Ajustes e use Enviar relatório.", "ts": agora, "tipo": "mod_mudo"}
                     print("compat: mod mudo com o jogo aberto")
-                if not self.mod_mudo:
+                # 17/12 (achado num teste): às vezes o UE4SS falha ao iniciar e o jogo abre sem mod nenhum; o aviso de cima
+                # só saía depois de 5 min. O registro do UE4SS diz na hora: avisa em até 1 min, e some quando o mod responde.
+                falhou = rodando and not self.cfg.get("mod_desligado") and compat.ue4ss_falhou(self.cfg.get("pasta_mod"), self.estado_lido_em, agora)
+                if falhou and not getattr(self, "mod_sem_carregar", False):
+                    self.aviso_app = {"texto": "O jogo abriu sem o mod: o UE4SS falhou ao iniciar. Feche o jogo e abra de novo "
+                                               "(costuma resolver na segunda vez).", "ts": agora, "tipo": "mod_sem_carregar"}
+                    self._mod_mudo_avisado = True
+                    print("compat: UE4SS falhou ao iniciar (Fatal Error no UE4SS.log)")
+                if not falhou and (getattr(self, "aviso_app", None) or {}).get("tipo") == "mod_sem_carregar":
+                    self.aviso_app = None
+                self.mod_sem_carregar = bool(falhou)
+                if not self.mod_mudo and not falhou:
                     self._mod_mudo_avisado = False
                     if (getattr(self, "aviso_app", None) or {}).get("tipo") == "mod_mudo":
                         self.aviso_app = None
@@ -5827,6 +5865,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 recente = m["status"] == "concluida" or (m["status"] == "paga" and agora - (m.get("pago_em") or 0) < 5)
                 if m["status"] == "ativa" or recente:
                     linhas.append(self.texto_hud(m))
+            try:                                       # 17/12: a missão da história em andamento
+                lh = historia.linha_hud(self.dados)
+                if lh:
+                    linhas.append(lh)
+            except Exception as e:
+                print("hud história:", e)
         if linhas and self.cfg.get("manejo_no_jogo", True) and self.em_reserva():
             try:
                 linhas += self.linhas_hud_manejo()
@@ -6102,6 +6146,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                                      "ts": time.time()}, self.reserva())):
                     mudou = True
             self._passo("corrigir_missoes_tocaia", self.corrigir_missoes_tocaia)
+            self._passo("cuidar_historia", self.cuidar_historia)
             self._passo("pagar_pendentes", self.pagar_pendentes)
             limite = time.time() - 7200
             self.dados["marcados"] = {k: v for k, v in self.dados["marcados"].items() if v.get("visto_em", 0) > limite}
@@ -6809,6 +6854,9 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/iniciantes":             # 15/12: Earl › Dicas para iniciantes
             with APP.lock:
                 return self.responder(200, APP.dicas_iniciantes())
+        if caminho == "/api/historia":               # 17/12: aba História ("A Linhagem")
+            with APP.lock:
+                return self.responder(200, APP.historia_painel())
         if caminho == "/api/caca_pequena":           # 14/12: aba Caça pequena (colônias, lagoas, caderno, álbum)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:
@@ -7004,9 +7052,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(corpo)
             return
         if caminho == "/api/mapa.jpg":
-            nivel = (APP.nivel() or "").replace("/", "")
-            origem = APP.caminho(f"mapa_{nivel}.png")
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            pedido = (q.get("nivel") or [""])[0]       # 17/12: a aba História mostra o mapa da reserva da missão
+            nivel = pedido if re.fullmatch(r"\w{1,60}", pedido) else (APP.nivel() or "").replace("/", "")
+            origem = APP.caminho(f"mapa_{nivel}.png")
             try:
                 lado = int((q.get("lado") or ["2048"])[0])
                 jpg = imagens.mapa_jpeg(origem, os.path.join(BASE_DIR, "cache")) if lado <= 2048 else \
@@ -7127,6 +7176,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.desafio_apagar(str(corpo.get("id") or "")))
         if p == "/api/cao":
             return self.responder(200, APP.comando_cao(corpo))
+        if p == "/api/historia":
+            if corpo.get("acao") == "iniciar" and not APP.dados.get("historia", {}).get("iniciada"):
+                copia = APP.historia_copia()           # fora do cadeado: copiar e conferir os saves leva alguns segundos
+                if not copia.get("ok"):
+                    return self.responder(200, copia)
+                corpo = dict(corpo, _copia=copia)
+            with APP.lock:
+                return self.responder(200, APP.historia_acao(corpo))
         if p == "/api/pedir_contrato_pequeno":
             return self.responder(200, APP.pedir_contrato_pequeno(corpo.get("tipo")))
         if p == "/api/ir":

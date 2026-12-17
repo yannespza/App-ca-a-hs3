@@ -1,0 +1,43 @@
+# Modo história "A Linhagem": capítulo 1
+
+**Objetivo:** primeira parte jogável da história (capítulo 1, 5 missões), com a aba História completa, sem mexer no mod.
+
+**Projeto aprovado:** `claude/modo-historia-projeto-hs3.md` (projeto do claude.ai). O roteiro fica em
+`bridge/historia_roteiro.py` e **não deve ser citado** em conversa, popup "O que mudou" ou documentação aberta
+(o dono do app pediu para não saber o que vem pela frente).
+
+## Regras que valem para tudo
+
+- A história é jogada no save ativo. INICIAR só guarda uma cópia de segurança; o app não troca nem devolve save.
+- O círculo da missão é só uma dica: nada confere se o abate ou o caçador está dentro dele.
+- Caça livre: outra espécie vai para "Pelo caminho"; espécie certa fora do pedido vai para "Quase valeu".
+- Missão em andamento desliga os filtros do mapa; "Ligar ajuda" devolve e limita a medalha da missão à prata.
+- Missão nova só abre ao terminar a anterior. Capítulo fechado não mostra nome; página só aparece ao fim do capítulo.
+- Nada de mudança no mod neste capítulo (não precisa reabrir o jogo nem reinstalar o app do celular).
+
+## Arquivos
+
+| Arquivo | Papel |
+|---|---|
+| `bridge/historia_roteiro.py` | Dados do capítulo (missões, agentes, página do caderno). |
+| `bridge/historia.py` | Regras e estado (`dados["historia"]`), sem jogo: `iniciar`, `pausar`, `ajuda`, `avaliar`, `avaliar_pegadas`, `esconde_mapa`, `linha_hud`, `pagamentos`, `painel`. |
+| `bridge/historia_app.py` | Mixin `HistoriaApp`: cópia de segurança, kit da missão, pegadas do jogo, avisos, dados da aba. |
+| `bridge/companion.py` | Cola: `avaliar_missoes`, `imersao()`, caixa de objetivos, pagamento, ciclo, rotas `/api/historia`, mapa de outra reserva. |
+| `bridge/compat.py` | `ue4ss_falhou`: o jogo abriu sem mod (Fatal Error no `UE4SS.log`). |
+| `bridge/web/historia.js`, `historia.css` | A aba, nos 6 visuais, PC e celular. |
+| `tools/teste_historia.py` | Regras. Roda dentro de `tools/teste_servidor.py`, que também testa a cópia, o mapa, o pagamento e o aviso do mod. |
+
+## Tarefas
+
+- [x] Roteiro do capítulo 1 e regras, com testes primeiro (`tools/teste_historia.py`).
+- [x] Cola no app: eventos do jogo, filtros do mapa, caixa de objetivos, pagamento, pegadas, rotas.
+- [x] Cópia de segurança conferida arquivo por arquivo; sem cópia a história não começa.
+- [x] Aba História (capa, Missão, Capítulos, Caderno, Agentes, Tabelas, Medalhas).
+- [x] Aviso de mod não carregado em até 1 minuto.
+- [x] Conferência: pyflakes, `checar_web.sh`, `teste_servidor.py`, `teste_tocaia.py`, `teste_autoandar.py`, prints dos 6 visuais.
+- [ ] Teste dentro do jogo pelo dono (canal de teste) antes de liberar.
+
+## Fica para depois
+
+Capítulos 2 a 12; vozes gravadas (hoje o botão Ouvir usa a voz do aparelho); comando de roupa no mod; chamador e
+luneta gravados no abate; refazer missão para melhorar a medalha; recomeçar a história.

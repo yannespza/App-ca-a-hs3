@@ -9,6 +9,7 @@
 import ctypes
 import json
 import os
+import time
 import subprocess
 
 EXE = "HS3-Win64-Shipping.exe"
@@ -102,6 +103,24 @@ def jogo_rodando():
         return EXE.lower() in (r.stdout or "").lower()
     except Exception:
         return False
+
+
+def ue4ss_falhou(pasta_mod, mod_respondeu_em, agora=None):
+    """17/12: o UE4SS falhou ao iniciar nesta abertura do jogo? O registro dele (ue4ss/UE4SS.log, refeito a cada
+    abertura) termina com "Fatal Error" e o mod não escreveu nada depois disso. Só olha o fim do arquivo."""
+    if not pasta_mod:
+        return False
+    log = os.path.normpath(os.path.join(pasta_mod, "..", "..", "UE4SS.log"))
+    try:
+        mt = os.path.getmtime(log)
+        if (mod_respondeu_em or 0) > mt or (agora or time.time()) - mt < 15:     # o mod respondeu, ou o registro ainda está sendo escrito
+            return False
+        with open(log, "rb") as f:
+            f.seek(max(0, os.path.getsize(log) - 6000))
+            fim = f.read().decode("utf-8", "ignore")
+    except OSError:
+        return False
+    return "Fatal Error" in fim
 
 
 def ler_autoteste(caminho):

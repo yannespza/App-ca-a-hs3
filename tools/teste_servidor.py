@@ -702,6 +702,126 @@ try:
     confere(mt_["status"] == "concluida", "taxidermia: escolheu Taxidermia na tela do abate, a missão fecha sem estande")
     k.dados["missoes"].remove(mt_)
     _pp.TAXIDERMIA_SAVE.clear()
+    # --- 17/12: modo história "A Linhagem" (capítulo 1): cópia de segurança, mapa sem filtros, missão, pagamento
+    import historia as _hi
+    _lad = os.environ.get("LOCALAPPDATA")
+    os.environ["LOCALAPPDATA"] = os.path.join(tmp, "local")
+    _sv = os.path.join(tmp, "local", "HS3", "Saved", "SaveGames", "steam1")
+    _env_h, _em_h, _nv_h, _lin_h = k.enviar_comando, k.em_reserva, k.nivel, []
+    try:
+        _h0 = json.loads(get("/api/historia")[1])
+        confere(_h0["iniciada"] is False and len(_h0["capitulos"]) == 12 and "missao" not in _h0 and k.imersao() is False,
+                "história: antes de iniciar, só a capa (12 capítulos fechados) e o mapa normal")
+        _r = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
+        confere(_r.get("ok") is False and "save" in _r.get("erro", "") and not k.dados["historia"]["iniciada"],
+                "história: sem save do jogo para copiar, não começa")
+        os.makedirs(_sv)
+        _orig = {"saveslot_0.sav": os.urandom(5000), "saveslotinfo.sav": b"info" * 50}
+        for _n, _b in _orig.items():
+            with open(os.path.join(_sv, _n), "wb") as f:
+                f.write(_b)
+        _r = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
+        confere(_r.get("ok") is False and "gravando" in _r.get("erro", "") and not k.dados["historia"]["iniciada"],
+                "história: save gravado agora mesmo (jogo salvando) faz esperar, não copia pela metade")
+        _velho = time.time() - 120
+        for _n in _orig:
+            os.utime(os.path.join(_sv, _n), (_velho, _velho))
+        _r = json.loads(post("/api/historia", {"acao": "iniciar", "_copia": {"ok": True, "pasta": "x", "arquivos": 0}})[1])
+        _pc = k.dados["historia"].get("copia") or ""
+        confere(_r.get("ok") is True and _r.get("arquivos") == 2 and os.path.isdir(_pc) and _pc.startswith(k.pasta_carreira()),
+                "história: INICIAR guarda a cópia de segurança na pasta da carreira (pedido forjado não pula a cópia)")
+        confere(all(open(os.path.join(_pc, "steam1", _n), "rb").read() == _b for _n, _b in _orig.items())
+                and os.path.isfile(os.path.join(_pc, "dados_hs3.json")) and os.path.isfile(os.path.join(_pc, "LEIA.txt")),
+                "história: a cópia tem os saves iguais aos do jogo e os dados do app")
+        confere(all(open(os.path.join(_sv, _n), "rb").read() == _b and abs(os.path.getmtime(os.path.join(_sv, _n)) - _velho) < 2
+                    for _n, _b in _orig.items()) and sorted(os.listdir(_sv)) == sorted(_orig),
+                "história: o save do jogo fica como estava (o app só lê)")
+        _r2 = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
+        confere(_r2.get("ok") and k.dados["historia"]["copia"] == _pc and k.dados["historia"]["ativa"]["id"] == "1.1",
+                "história: iniciar de novo não refaz nada")
+        # mapa sem filtros enquanto a missão está em andamento (sem ligar o modo raiz dos Ajustes)
+        _z = json.loads(get("/api/zonas_ocupadas")[1])
+        confere(k.imersao() is True and k.cfg.get("imersao") is not True and _z.get("zonas") == [] and _z.get("imersao"),
+                "história: missão em andamento esconde animais e zonas do mapa")
+        post("/api/historia", {"acao": "ajuda", "ligar": True})
+        confere(k.imersao() is False and k.dados["historia"]["ativa"]["ajuda_usada"], "história: Ligar ajuda devolve os filtros do mapa")
+        post("/api/historia", {"acao": "ajuda", "ligar": False})
+        post("/api/historia", {"acao": "pausar"})
+        confere(k.imersao() is False and json.loads(get("/api/historia")[1])["pausada"], "história: pausada, os filtros voltam")
+        post("/api/historia", {"acao": "retomar"})
+        confere(k.imersao() is True, "história: retomada, os filtros saem de novo")
+        # abates chegam pelo mesmo caminho dos contratos do Earl
+        _calmo = next(v for v in (1, 2, 4, 128, 256, 512) if _hi.nao_percebeu(v))
+        _ab = lambda i, **kw: dict({"tipo": "abate_confirmado", "id": i, "especie": "Animals.Types.Rabbit.CottonTail.Colorado", "especie_nome": "Coelho",
+                                    "grupo": "coelho", "reserva": "Colorado_BlockOut", "ts": time.time() + 3, "tiros": 1, "distancia_m": 41.0,
+                                    "estado_animal": _calmo, "calibre": "Inventory.Ammo.Bullet.22.LR", "arma": "ID_Wildcat", "peso_kg": 1.0,
+                                    "pos": {"x": 9e5, "y": 9e5, "z": 0}}, **kw)
+        companion.avaliar_missoes(k.dados, _ab(7001), "Colorado")
+        k.escrever_hud()
+        with open(os.path.join(mod, "hud.txt"), encoding="utf-8") as f:
+            _hud = f.read()
+        confere("História: Abata 2 coelhos" in _hud and "<Progress>1</> / 2" in _hud, "história: a missão aparece na caixa de objetivos do jogo (1 / 2)")
+        _pm = json.loads(get("/api/historia")[1])["missao"]
+        confere(_pm["id"] == "1.1" and _pm["progresso"] == 1 and _pm["circulo"]["raio_m"] >= 800 and _pm["aqui"] is True and _pm["kit"],
+                "história: painel da missão com progresso, círculo de dica e kit")
+        companion.avaliar_missoes(k.dados, _ab(7002), "Colorado")
+        _hh = k.dados["historia"]
+        confere(_hh["feitas"].get("1.1", {}).get("medalha") == "prata" and _hh["ativa"]["id"] == "1.2",
+                "história: abate longe do círculo vale; 1.1 cumprida (prata: a ajuda foi usada) e abre a 1.2")
+        # pagamento pelo mesmo caminho dos contratos (referência própria, confirmação do jogo)
+        k.enviar_comando = lambda l: _lin_h.extend(l) or True
+        k.em_reserva = lambda: True
+        k.cfg["limite_diario_creditos"] = 10 ** 7
+        k.pagar_pendentes()
+        _pg = _hh["pagamentos"][-1]
+        confere(f"add_credits 600 {_pg['id']}" in _lin_h and f"add_rep 20 {_pg['id']} NPC.Vendor.Ranger" in _lin_h,
+                f"história: missão cumprida paga créditos e reputação ({_lin_h})")
+        k.processar({"tipo": "recompensa", "ref": _pg["id"], "recurso": "creditos", "ok": True})
+        k.processar({"tipo": "recompensa", "ref": _pg["id"], "recurso": "reputacao", "ok": True})
+        _n_antes = len(_lin_h)
+        k.pagar_pendentes()
+        confere(_pg["status"] == "paga" and len(_lin_h) == _n_antes, "história: pagamento confirmado pelo jogo não é mandado de novo")
+        # 1.2: pegadas lidas do jogo (carreira.json do mod)
+        _car = lambda n: json.dump({"nivel": 1, "ts": time.time(), "mapas": {"/HS3DefaultMaps/Maps/Colorado/Colorado_BlockOut":
+                                    {"pegadas": {"Animals.Types.Deer.WhiteTail.Colorado": n, "Animals.Types.Elk": 99}}}},
+                                   open(os.path.join(mod, "carreira.json"), "w", encoding="utf-8"))
+        _car(30)
+        k.cuidar_historia()
+        confere(_hh["ativa"]["id"] == "1.2" and _hh["ativa"]["pegadas"] == 0, "história: pegadas de antes da missão não contam")
+        time.sleep(1.1)
+        _car(35)
+        os.utime(os.path.join(mod, "carreira.json"), (time.time() + 5, time.time() + 5))
+        k.cuidar_historia()
+        confere("1.2" in _hh["feitas"] and _hh["ativa"]["id"] == "1.3", "história: 5 pegadas novas cumprem a 1.2")
+        _t = get("/api/historia")[1].decode("utf-8")
+        confere(_hi.MISSAO["1.4"]["titulo"] not in _t and _hi.R.CAPITULOS[1]["pagina"]["texto"][1] not in _t,
+                "história: a página não recebe o que ainda não aconteceu (missões seguintes, página do caderno)")
+        try:
+            _st = get("/api/mapa.jpg?nivel=..%2F..%2Fconfig")[0]
+        except urllib.error.HTTPError as e:
+            _st = e.code
+        confere(_st in (200, 404), "mapa da missão: nome de reserva estranho no pedido não abre outro arquivo")
+        # o UE4SS falhou ao iniciar: aviso sem esperar os 5 min do "mod mudo"
+        _ue = os.path.join(tmp, "Win64_historia", "ue4ss")
+        _pm_ = os.path.join(_ue, "Mods", "HS3Discovery")
+        os.makedirs(_pm_)
+        with open(os.path.join(_ue, "UE4SS.log"), "w", encoding="utf-8") as f:
+            f.write("[info] UE4SS\n[error] Fatal Error: Post-initialization: Was unable to find 'Engine.Default__GameModeBase'\n")
+        _agora = time.time()
+        confere(companion.compat.ue4ss_falhou(_pm_, _agora - 600, _agora + 60) is True, "mod: Fatal Error no fim do UE4SS.log = o jogo abriu sem mod")
+        confere(companion.compat.ue4ss_falhou(_pm_, _agora + 30, _agora + 60) is False, "mod: se o mod respondeu depois, não é falha")
+        confere(companion.compat.ue4ss_falhou(_pm_, _agora - 600, _agora) is False, "mod: registro ainda sendo escrito espera")
+        with open(os.path.join(_ue, "UE4SS.log"), "w", encoding="utf-8") as f:
+            f.write("[info] UE4SS\n[info] Mod HS3Discovery started\n")
+        confere(companion.compat.ue4ss_falhou(_pm_, _agora - 600, _agora + 60) is False and companion.compat.ue4ss_falhou(None, 0) is False,
+                "mod: registro sem erro (ou sem pasta do mod) não avisa")
+    finally:
+        k.enviar_comando, k.em_reserva, k.nivel = _env_h, _em_h, _nv_h
+        k.dados.pop("historia", None)
+        if _lad is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = _lad
 finally:
     if servidor:
         servidor.shutdown()
@@ -913,6 +1033,14 @@ try:
             "dicas para iniciantes: próxima compra é a arma que abre espécie nova")
 finally:
     k.cache.json, k.tabela_calibres, k.equipamento, k.nivel, k.em_reserva = _j_ant, _c_ant, _e_ant, _n_ant, _r_ant
+
+# 17/12: regras do modo história (arquivo próprio, sem servidor), rodadas daqui para entrarem na conferência de cada versão
+import subprocess  # noqa: E402
+_rh = subprocess.run([sys.executable, os.path.join(AQUI, "teste_historia.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _rh.returncode != 0:
+    print(_rh.stdout[-3000:], _rh.stderr[-2000:])
+confere(_rh.returncode == 0, "história: regras do capítulo 1 (tools/teste_historia.py)")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

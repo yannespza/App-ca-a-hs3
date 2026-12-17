@@ -1498,8 +1498,9 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
   abaAtual = b.dataset.aba;
   document.body.dataset.aba = abaAtual;
   document.querySelectorAll("#abas button[data-aba]").forEach(x => x.classList.toggle("ativo", x === b));
-  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
+  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   if (abaAtual === "pequena" && typeof renderPequena === "function") renderPequena(true);     // 14/12: aba Caça pequena
+  if (abaAtual === "historia" && typeof renderHistoria === "function") renderHistoria(true);  // 17/12: aba História
   if (abaAtual === "trofeus" && typeof carregarTrofeus === "function") { renderTrofeus(); carregarTrofeus(true); }   // 05/12: aba Troféus
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
   if (abaAtual === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
