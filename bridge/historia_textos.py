@@ -512,8 +512,8 @@ DESCOBERTAS = {
              "escondido lá dentro naquele inverno, e que ele levou o cão embora sem dizer nada a ninguém."],
     "10.4": ["Com um lobo a menos, o bando volta a beber na margem ao entardecer. O guarda conta os animais pelo "
              "binóculo, um por um, e respira aliviado."],
-    "10.5": ["Do ponto de tiro, Earl olha o paredão do outro lado e fica em silêncio. Pede o caderno e procura uma folha "
-             "com o desenho do paredão e uma cruz marcada."],
+    "10.5": ["Do ponto de tiro, Earl olha o paredão do outro lado e fica em silêncio. Diz que, naquela tarde, daquele lado "
+             "só caçava mais uma pessoa. Não termina a frase."],
     "10.6": [{"dec": 4,
               "A": "Você baixa a arma. O herdeiro levanta a cabeça, cheira o vento e vai embora sem pressa.",
               "B": "O herdeiro cai. O bando foge para o mato, e por um tempo o lago fica em silêncio."}],
