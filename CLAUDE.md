@@ -90,6 +90,10 @@ Então escreva as mensagens de commit em português, pensando no usuário final.
   que só roda no PC, com o jogo fechado, guarda antes o save em uso e troca os arquivos inteiros pela cópia.
 - Modo história ("A Linhagem"): `bridge/historia_roteiro.py` e `bridge/historia_textos.py` (prólogo, abertura e fim de cada capítulo) contam a história inteira. Desde 17/12 13h31 o dono lê e revisa a história toda
   (pediu o texto completo), mas o amigo não: não cite o conteúdo em commit, popup "O que mudou" ou documentação do repositório.
+  Os dois arquivos são gerados fora do repositório (roteiro + conteúdo + áreas do jogo); mudança de texto ou de missão é feita na fonte e gerada de novo.
+  Regras em `bridge/historia.py` (sem jogo; testes em `tools/teste_historia.py`) e a parte que fala com o jogo em `bridge/historia_app.py`.
+  Versão 3 do roteiro (17/12): `historia.VERSAO`; jornada de versão anterior volta para a capa. Duas missões pedem um animal certo do save
+  (`historia_app.historia_lago` escolhe no censo e troca sozinho se ele morrer): nunca deixe uma missão sem saída (sem censo, vale qualquer macho).
 - `bridge/caminhos.py` resolve as pastas tanto no `.exe` (PyInstaller, `sys._MEIPASS`) quanto rodando pelo Python.
   Módulo novo importado só dentro de função pode precisar de `--hidden-import` no `build.yml`.
 - Função local em Lua usada antes de declarada vira global `nil` (já causou bugs); o luacheck pega isso.

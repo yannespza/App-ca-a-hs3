@@ -1795,9 +1795,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 del av[:-4000]
             self.registrar_grupo(chave)
             # conta para "marque N ... diferentes" mesmo se o animal já tinha sido marcado antes (o contrato não repete o mesmo id)
+            # 17/12 (história, versão 3): de onde foi marcado (dentro de estrutura de caça?) e a que distância
+            eu = (self.estado or {}).get("pos")
+            dist_marca = distancia_m(eu, ev["pos"]) if isinstance(eu, dict) and isinstance(ev.get("pos"), dict) else None
             return avaliar_missoes(d, {"tipo": "marcado", "id": ev.get("id"), "grupo": chave, "especie": ev.get("especie"),
                                        "pos": ev.get("pos"), "ts": time.time(), "dia": d.get("dia_jogo"),
-                                       "hora": (self.estado or {}).get("hora")}, self.reserva())
+                                       "hora": (self.estado or {}).get("hora"), "sexo": ev.get("sexo"),
+                                       "estrutura": bool((self.estado or {}).get("estrutura")), "distancia_m": dist_marca}, self.reserva())
         elif tipo in ("abate", "abate_final"):
             id_ = str(ev.get("id"))
             if any(str(a.get("id")) == id_ for a in d["abates"]):

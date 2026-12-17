@@ -173,14 +173,19 @@ def cumprir(d, op4="A"):
     if m["tipo"] == "rastro":
         historia.avaliar_pegadas(d, 100)
         return historia.avaliar_pegadas(d, 100 + m["meta"])
-    if m["tipo"] in ("marcar", "final") or (m["tipo"] == "escolha" and op4 == "A"):
+    # o grande do lago e o herdeiro: o app escolhe no censo do save (aqui, dois números fixos)
+    if c.get("o_grande") or c.get("o_herdeiro"):
+        h["lago"] = dict({"grande": 9001, "herdeiro": 9002}, **(h.get("lago") or {}))
+    certo = h["lago"]["grande"] if c.get("o_grande") else h["lago"]["herdeiro"] if c.get("o_herdeiro") else None
+    if m["tipo"] == "marcar" or (m["tipo"] == "escolha" and op4 == "A"):
         r = None
         for i in range(2 if c.get("casal") else m["meta"]):
             _seq[0] += 1
-            d["marcados"][str(_seq[0])] = {"sexo": i % 2 if c.get("casal") else 0, "reserva": m["nivel"], "peso_kg": 60}
-            r = historia.avaliar(d, {"tipo": "marcado", "id": _seq[0], "especie": m["especie"], "ts": time.time() + 5,
-                                     "hora": 22.0 if c.get("noite") else 18.0})
-        if m["tipo"] in ("escolha", "final"):
+            id_ = certo or _seq[0]
+            d["marcados"][str(id_)] = {"sexo": i % 2 if c.get("casal") else 0, "reserva": m["nivel"], "peso_kg": 60}
+            r = historia.avaliar(d, {"tipo": "marcado", "id": id_, "especie": m["especie"], "ts": time.time() + 5,
+                                     "hora": 22.0 if c.get("noite") else 18.0, "estrutura": bool(c.get("estrutura")), "distancia_m": 60.0})
+        if m["tipo"] == "escolha":
             assert r == "marcou", (m["id"], r)
             return "ok" if historia.fechar_campo(d) else None
         return r
@@ -191,8 +196,10 @@ def cumprir(d, op4="A"):
         r = historia.avaliar(d, abate(m["especie"], reserva=m["nivel"], calibre=m.get("calibre_kit") or m.get("calibre") or "Inventory.Ammo.Bullet.30-06.Spr",
                                       arma="ID_Winchester_Model94_Sporter" if c.get("arma") else "ID_Rifle", distancia_m=float(dist),
                                       vel_animal=8.0 if c.get("em_movimento") else 0.0, zona_tipo=(c.get("zona_tipo") or [None])[0],
-                                      hora_jogo=22.0 if c.get("noite") else 10.0, cao=cao, torre=bool(c.get("torre")), postura=2, tem_luneta=False,
-                                      sexo=0, faixa_idade=3, peso_kg=120.0, atraido=bool(c.get("chamador")), especie_nome="x", sexo_nome="Macho"))
+                                      hora_jogo=22.0 if c.get("noite") else 10.0, cao=cao, torre=bool(c.get("torre") or c.get("estrutura")),
+                                      estrutura_tipo="torre" if c.get("torre") else "esconderijo" if c.get("estrutura") else None, postura=2,
+                                      tem_luneta=False, sexo=0, faixa_idade=3, peso_kg=120.0, atraido=bool(c.get("chamador")), especie_nome="x",
+                                      sexo_nome="Macho", **({"id": certo, "pontos_trofeu": 401.0, "medalha_nivel": 4} if certo else {})))
     return r
 
 
@@ -326,9 +333,9 @@ PUMA = historia.MISSAO["11.4"]["especie"]
 dm["marcados"] = {"70": {"sexo": 0, "reserva": CO, "peso_kg": 71.0}, "71": {"sexo": 0, "reserva": CO}}
 historia.avaliar(dm, marc(70, PUMA))
 confere(hm["alvo"]["id"] == "70" and hm["ativa"]["id"] == "11.5", "11.4: o puma marcado vira o animal da jornada")
-confere(historia.avaliar(dm, marc(70, PUMA)) is None, "11.5: sem o chamador de predador, a marcação não conta")
+confere(historia.avaliar(dm, marc(70, PUMA, estrutura=True)) is None, "11.5: sem o chamador de predador, a marcação não conta")
 hm["ativa"]["chamadores"].append("B_CallerInstance_Predator_C")
-historia.avaliar(dm, marc(70, PUMA))
+historia.avaliar(dm, marc(70, PUMA, estrutura=True))
 confere("mesmo_animal" in hm["feitas"]["11.5"]["extras"], "11.5: marcar o mesmo animal dá o extra")
 hm["agora"]["roupa"] = {"top": "Aegis Jacket – Highlander", "calca": "Tactical II Pant – Highlander"}
 historia.avaliar(dm, marc(71, PUMA))
@@ -336,15 +343,65 @@ confere("11.6" in hm["feitas"] and "mesmo_animal" not in hm["feitas"]["11.6"]["e
 # escolha no campo: abater = decisão B
 hm["ativa"] = historia._nova_ativa("10.6", 100.0, 10)
 hm["escolhas"] = [e for e in hm["escolhas"] if e["n"] != 4]
+hm["lago"] = {"grande": 9001, "herdeiro": 9002}
 confere(historia.avaliar(dm, abate(UAPITI, sexo=1, calibre="Inventory.Ammo.Bullet.30-06.Spr")) == "quase", "10.6: fêmea não é o animal da escolha")
-historia.avaliar(dm, abate(UAPITI, sexo=0, calibre="Inventory.Ammo.Bullet.308.Win"))
-confere(historia.opcao(hm, 4) == "B" and "10.6" in hm["feitas"], "10.6: abater o macho, com qualquer arma, é a decisão feita no campo")
+confere(historia.avaliar(dm, abate(UAPITI, sexo=0)) == "quase" and "herdeiro" in hm["quase"][-1]["faltou"] and historia.opcao(hm, 4) is None,
+        "10.6: abater outro macho do bando não é a decisão (não era o herdeiro)")
+dm["marcados"]["9001"] = dm["marcados"]["9002"] = {"sexo": 0, "reserva": CO}
+confere(historia.avaliar(dm, marc(9001, UAPITI)) is None and "não é o herdeiro" in hm["aviso"]["texto"] and not hm["ativa"]["marcados"],
+        "10.6: marcar o grande (ou outro macho) não vale, e o app diz que não é ele")
+historia.avaliar(dm, abate(UAPITI, id=9002, sexo=0, calibre="Inventory.Ammo.Bullet.308.Win"))
+confere(historia.opcao(hm, 4) == "B" and "10.6" in hm["feitas"], "10.6: abater o herdeiro, com qualquer arma, é a decisão feita no campo")
 confere(not historia.fechar_campo(dm), "botão de deixar ir não faz nada fora da missão de escolha")
-# última missão: atirar muda só a última frase
-hm["ativa"] = historia._nova_ativa("12.8", 100.0, 10)
-confere(historia.avaliar(dm, marc(71, UAPITI, hora=11.0)) is None, "12.8: fora do fim da tarde a marcação não conta")
-historia.avaliar(dm, abate(UAPITI))
-confere(hm["final"] and hm["fim"]["atirou"] is True and "atirou" in " ".join(historia.epilogo(dm, hm)["texto"]), "12.8: atirar é permitido e aparece no epílogo")
+hm["ativa"] = historia._nova_ativa("10.6", 100.0, 10)
+hm["escolhas"] = [e for e in hm["escolhas"] if e["n"] != 4]
+hm["lago"] = None
+dm["marcados"]["55"] = {"sexo": 0, "reserva": CO}
+confere(historia.avaliar(dm, marc(55, UAPITI)) == "marcou" and hm["lago"]["herdeiro"] == "55" and historia.fechar_campo(dm) and historia.opcao(hm, 4) == "A",
+        "10.6 sem censo do save: o macho marcado passa a ser o herdeiro, e deixar ir é a decisão A")
+
+# 12.7: marcar O grande, a até 80 m (marcou de longe: vale ao chegar perto)
+hm["ativa"] = historia._nova_ativa("12.7", 100.0, 10)
+hm["lago"] = {"grande": 9001, "herdeiro": 9002}
+confere("grande do lago" in historia.objetivo(historia.missao_atual(hm), hm["ativa"]) and "80 m" in historia.objetivo(historia.missao_atual(hm), hm["ativa"]),
+        "12.7: o objetivo fala do grande do lago e dos 80 m")
+confere(historia.avaliar(dm, marc(9002, UAPITI, distancia_m=30.0)) is None and "não é o grande" in hm["aviso"]["texto"], "12.7: marcar outro macho não vale")
+confere(historia.avaliar(dm, marc(9001, UAPITI, distancia_m=210.0)) == "longe" and hm["ativa"]["longe"]["id"] == "9001" and "12.7" not in hm["feitas"]
+        and "80 m" in hm["aviso"]["texto"], "12.7: marcar o grande de longe ainda não cumpre; o app pede para chegar perto")
+pl = historia.painel(dm)["missao"]
+confere([o["ok"] for o in pl["objetivos"]] == [True, False] and pl["alvo_lago"]["marcado_longe"] and pl["alvo_lago"]["qual"] == "grande",
+        "12.7 no cartão: marcado, falta chegar perto")
+confere(historia.avaliar_perto(dm, 9002, 20.0) is None and historia.avaliar_perto(dm, 9001, 140.0) is None and "12.7" not in hm["feitas"],
+        "12.7: chegar perto de outro animal, ou ainda longe do grande, não cumpre")
+confere(historia.avaliar_perto(dm, 9001, 74.0) in historia.MEDALHAS and "12.7" in hm["feitas"] and hm["ativa"]["id"] == "12.8",
+        "12.7: chegou a menos de 80 m do grande já marcado: cumprida, abre a 12.8")
+# 12.8: abater o mesmo animal, com o rifle de Walter, um tiro
+m128 = historia.missao_atual(hm)
+confere(m128["tipo"] == "abate" and "o mesmo que você marcou" in historia.objetivo(m128, hm["ativa"]), "12.8: a última missão é abater o grande que foi marcado")
+g = dict(calibre="Inventory.Ammo.Bullet.30-30", arma="ID_Winchester_Model94_Sporter", sexo=0, peso_kg=388.4, pontos_trofeu=412.0, medalha_nivel=4)
+confere(historia.avaliar(dm, abate(UAPITI, **g)) == "quase" and "grande do lago" in hm["quase"][-1]["faltou"], "12.8: outro uapiti não é o grande")
+confere(historia.avaliar(dm, abate(UAPITI, id=9001, **dict(g, tiros=2))) == "quase", "12.8: o grande com dois tiros não cumpre o pedido")
+hm["lago"]["grande"] = 9003                     # o app escolhe o próximo maior quando o grande some do save
+confere(historia.avaliar(dm, abate(UAPITI, id=9003, **g)) in historia.MEDALHAS and hm["final"], "12.8: o grande com o rifle de Walter e um tiro fecha a história")
+ep = historia.epilogo(dm, hm)
+confere(ep["grande"] == {"peso_kg": 388.4, "pontos": 412.0, "medalha": "platina"} and "388,4 kg" in " ".join(ep["texto"]) and "platina" in " ".join(ep["texto"])
+        and "atirou" not in " ".join(ep["texto"]), "epílogo: o peso e a medalha de verdade do grande do lago")
+
+# estrutura de caça: no abate (flag do jogo) e na marcação (onde o caçador está)
+MXE = {"especie": VEADO, "nivel": CO, "meta": 1, "tipo": "abate", "calibre": "Inventory.Ammo.Bullet.30-30", "arma_txt": "Model 94", "id": "x"}
+ev_e = abate(VEADO, calibre="Inventory.Ammo.Bullet.30-30", torre=True, estrutura_tipo="esconderijo")
+confere(historia.faltas(dict(MXE, cond={"estrutura": True}), ev_e, {}, {}) == [] and "estrutura" in historia.faltas(dict(MXE, cond={"estrutura": True}), dict(ev_e, torre=False), {}, {})[0],
+        "estrutura: tiro de dentro de qualquer estrutura de caça vale; de fora não")
+confere(historia.faltas(dict(MXE, cond={"torre": True}), ev_e, {}, {}) != [] and historia.faltas(dict(MXE, cond={"torre": True}), dict(ev_e, estrutura_tipo="torre"), {}, {}) == []
+        and historia.faltas(dict(MXE, cond={"torre": True}), dict(ev_e, estrutura_tipo="estrutura"), {}, {}) == [],
+        "torre: esconderijo no chão não vale; torre vale; estrutura que o app não soube classificar também vale")
+hm2 = novo()
+he = hm2["historia"]
+he["ativa"] = historia._nova_ativa("11.5", 100.0, 10)
+he["ativa"]["chamadores"].append("B_CallerInstance_Predator_C")
+hm2["marcados"] = {"70": {"sexo": 0, "reserva": CO}}
+confere(historia.avaliar(hm2, marc(70, PUMA)) is None and "estrutura" in he["aviso"]["texto"] and historia.avaliar(hm2, marc(70, PUMA, estrutura=True)) in historia.MEDALHAS,
+        "11.5: marcar de fora da estrutura não vale (o app avisa); de dentro vale, e dá para marcar de novo")
 
 # --- adiantamento do Earl: sai aos poucos dos pagamentos seguintes
 da = novo()
@@ -452,7 +509,7 @@ def jornada_lendo(ops):
 
 _esperada = ["prologo"]
 for _c in range(1, 13):
-    _esperada += [f"abre{_c}"] + [f"desc{m['id']}" for m in R.MISSOES if m["cap"] == _c and m["id"] != "12.8"] + ([f"fecha{_c}"] if _c < 12 else [])
+    _esperada += [f"abre{_c}"] + [f"desc{m['id']}" for m in R.MISSOES if m["cap"] == _c and m["id"] in T.DESCOBERTAS] + ([f"fecha{_c}"] if _c < 12 else [])
 _erros_t = []
 for combo in itertools.product("AB", repeat=5):
     ops = dict(zip(range(1, 6), combo))
@@ -470,7 +527,7 @@ for combo in itertools.product("AB", repeat=5):
                 _erros_t.append((combo, "abre", n))
     sem_walter = ops[5] == "A" and (ops[3] == "B" or ops[4] == "B")
     for m in R.MISSOES:                          # cada missão cumprida mostra o que revelou, na versão jogada
-        if m["id"] == "12.8":
+        if m["id"] not in T.DESCOBERTAS:
             continue
         k = m["id"] + ("B" if m.get("decisao") and m.get("variantes") and ops[m["decisao"]] == "B" else "")
         esp = T.DESCOBERTAS_SEM_WALTER[m["id"]] if sem_walter and k in T.DESCOBERTAS_SEM_WALTER else T.DESCOBERTAS[k]
@@ -512,6 +569,75 @@ dm["historia"]["ativa"] = historia._nova_ativa("2.1", 100.0, 10)
 historia.estado(dm)
 confere(historia.tela_pendente(dm["historia"]) is None and "fecha1" in dm["historia"]["lidos"] and "abre2" in dm["historia"]["lidos"],
         "história começada antes da versão nova não abre de uma vez as telas do que já passou")
+
+# --- 17/12 15h (usuário: "ao fim de cada capítulo, gerar um card que fica guardado no app com um resumo do capítulo...
+# com a silhueta do animal mais em evidência"): cards de capítulo
+confere(set(T.CARTOES) == set(range(1, 13)) and all(x["animal"].startswith("Animals.Types.") and x["texto"] for x in T.CARTOES.values())
+        and all(any(historia._casa(m["especie"], x["animal"]) for m in R.MISSOES if m["cap"] == n) for n, x in T.CARTOES.items()),
+        "cards: um por capítulo, com a silhueta de um animal que aparece nas missões daquele capítulo")
+confere(all(R.DECISOES[p_["dec"]]["cap"] <= n for n, x in T.CARTOES.items() for p_ in x["texto"] if isinstance(p_, dict)),
+        "cards: o resumo só cita decisão tomada até aquele capítulo")
+dc = novo()
+hc = dc["historia"]
+confere(not any(x["tem"] for x in historia.painel(dc)["cartoes"]) and len(historia.painel(dc)["cartoes"]) == 12, "cards: nenhum no começo; 12 lugares")
+for _ in range(60):
+    tp_ = historia.tela_pendente(hc)
+    if tp_ == "fecha1":
+        break
+    if tp_:
+        historia.marcar_lido(dc, tp_)
+        continue
+    mm = historia.missao_atual(hc)
+    historia.avaliar(dc, abate(mm["especie"], calibre=mm["calibre"], zona_tipo="Eating")) if mm["id"] == "1.5" else cumprir(dc)
+confere(historia.tela_pendente(hc) == "fecha1" and not historia.painel(dc)["cartoes"][0]["tem"]
+        and T.CARTOES[1]["texto"][0] not in json.dumps(historia.painel(dc), ensure_ascii=False),
+        "cards: o do capítulo 1 não aparece antes de o fim do capítulo ser lido")
+historia.marcar_lido(dc, "fecha1")
+c1 = historia.painel(dc, {"grupo": lambda t: "cervo"})["cartoes"][0]
+confere(c1["tem"] and c1["nome"] == R.CAPITULOS[1]["nome"] and c1["animal"] == T.CARTOES[1]["animal"] and c1["texto"] == T.CARTOES[1]["texto"]
+        and sum(c1["medalhas"].values()) == 5 and c1["dia"] == 10 and c1["grupo"] == "cervo" and not historia.painel(dc)["cartoes"][1]["tem"],
+        "cards: lido o fim do capítulo 1, o card aparece com silhueta, resumo, medalhas e dia; o do 2 continua fechado")
+dfim, _ = jornada({1: "B", 2: "A", 3: "A", 4: "B", 5: "A"})
+hf = dfim["historia"]
+hf["lidos"] += [f"fecha{n}" for n in range(1, 12)]
+cf = historia.painel(dfim)["cartoes"]
+confere(all(x["tem"] for x in cf) and T.CARTOES[3]["texto"][1]["B"] in cf[2]["texto"] and T.CARTOES[3]["texto"][1]["A"] not in cf[2]["texto"]
+        and T.CARTOES[10]["texto"][1]["B"] in cf[9]["texto"], "cards: o resumo acompanha as escolhas feitas na jornada")
+confere(cf[11]["final"] == R.FINAIS[2]["titulo"] and cf[11]["grande"] == {"peso_kg": 120.0, "pontos": 401.0, "medalha": "platina"},
+        "cards: o do capítulo 12 leva o nome do final e a medalha de verdade do grande do lago")
+historia.recomecar(dfim)
+cr = historia.painel(dfim)["cartoes"]
+confere(all(x["tem"] and x["de_antes"] for x in cr) and cr[11]["final"] == R.FINAIS[2]["titulo"], "cards: continuam guardados depois de recomeçar a história")
+json.dumps(historia.painel(dfim))
+
+# --- versão 3 da história: jornada da versão antiga volta para a capa; nomes de quem pede
+dv = {"dia_jogo": 4, "historia": {"versao": 2, "iniciada": 50.0, "ativa": {"id": "4.2"}, "feitas": {"1.1": {"medalha": "ouro"}}, "lidos": ["prologo"],
+                                   "hall": {"finais": [3], "medalhas": {}, "trofeus": [1], "jornadas": 1, "especiais": []}, "divida": 120,
+                                   "pagamentos": [{"id": "h1", "status": "concluida", "creditos": 600}, {"id": "h2", "status": "paga", "creditos": 700}]}}
+pv = historia.painel(dv)
+hv = dv["historia"]
+confere(pv["iniciada"] is False and pv["reescrita"] is True and hv["versao"] == historia.VERSAO and hv["feitas"] == {} and hv["hall"]["finais"] == []
+        and [x["id"] for x in hv["pagamentos"]] == ["h1"] and hv["divida"] == 120,
+        "história reescrita: jornada da versão antiga volta para a capa, e o que o Earl devia continua a pagar")
+historia.iniciar(dv, dia=4, copia="/tmp/c")
+confere(historia.painel(dv)["reescrita"] is False and dv["historia"]["ativa"]["id"] == "1.1", "história reescrita: o aviso some ao começar de novo")
+dv2 = novo()
+historia.estado(dv2)
+confere(dv2["historia"]["iniciada"] and dv2["historia"]["versao"] == historia.VERSAO, "jornada da versão nova não é mexida")
+confere(historia.nome_agente(historia.MISSAO["9.1"]) == "Adestradora" and historia.nome_agente(historia.MISSAO["2.2"]) == "Adestrador"
+        if historia.MISSAO["9.1"]["agente"] == historia.MISSAO["2.2"]["agente"] == "adestrador" else False,
+        "no Texas quem cuida dos cães é a adestradora")
+# o círculo das missões do animal certo acompanha o território do bando dele
+dg = novo()
+dg["historia"]["lago"] = {"grande": 1, "circulo": {"x": 111.0, "y": 222.0, "raio_m": 1400}}
+confere(historia.resolver(historia.MISSAO["12.8"], dg["historia"])["circulo"] == {"x": 111.0, "y": 222.0, "raio_m": 1400}
+        and historia.resolver(historia.MISSAO["10.6"], dg["historia"])["circulo"]["raio_m"] == 1400
+        and historia.resolver(historia.MISSAO["12.6"], dg["historia"])["circulo"] == historia.MISSAO["12.6"]["circulo"],
+        "o grande e o herdeiro: o círculo da missão é o território do bando do animal escolhido")
+confere(sorted(i for i, m in historia.MISSAO.items() if m["cond"].get("estrutura") or m["cond"].get("torre")) == ["11.5", "12.5", "3.2", "5.6", "7.1", "7.5"]
+        and historia.MISSAO["12.7"]["cond"] == {"o_grande": True, "dist_max": 80} and historia.MISSAO["12.8"]["cond"].get("o_grande")
+        and historia.MISSAO["10.6"]["cond"].get("o_herdeiro") and not any(m["tipo"] == "final" for m in R.MISSOES),
+        "roteiro: missões de torre e de estrutura, o grande do lago na 12.7 e na 12.8, o herdeiro na 10.6")
 
 # 17/12 12h51 (usuário): "Ajuste o projeto para não ter voz então. Fica só texto"
 _js = open(os.path.join(os.path.dirname(AQUI), "bridge", "web", "historia.js"), encoding="utf-8").read()

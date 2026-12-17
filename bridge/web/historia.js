@@ -1,5 +1,7 @@
 // 17/12 (usuário: modo história "A Linhagem"): aba História. Dados: GET /api/historia; ações: POST /api/historia.
-// Painéis: Missão, Capítulos, Caderno, Agentes, Tabelas e Medalhas. Antes de iniciar: a capa com o botão INICIAR.
+// Painéis: Missão, Capítulos, Cards, Caderno, Agentes, Tabelas e Medalhas. Antes de iniciar: a capa com o botão INICIAR.
+// 17/12 15h (usuário: "ao fim de cada capítulo, gerar um card que fica guardado no app com um resumo do capítulo... com a
+// silhueta do animal mais em evidência"): aba Cards (hiCards) e a imagem para salvar (hiCardImagem).
 // No lugar da missão podem aparecer uma decisão (fim de capítulo) ou o final da história.
 // 17/12 13h08: e antes delas as telas de texto, na ordem da história: prólogo, fim de capítulo e abertura do capítulo.
 // O que ainda não aconteceu na história não vem do app (capítulo fechado, página que falta, decisão futura): aqui só se desenha.
@@ -37,11 +39,11 @@ async function renderHistoria(forcar) {
   hiMapa = null;
   if (!d.iniciada) { el.innerHTML = hiCapa(d); return; }
   const nomeTela = { prologo: "Prólogo", abertura: "Abertura", fechamento: "Fim do capítulo", descoberta: "Missão cumprida" };
-  const abas = [["missao", d.tela ? nomeTela[d.tela.tipo] : d.final ? "Final" : d.decisao ? "Decisão" : "Missão"], ["capitulos", "Capítulos"], ["caderno", "Caderno"], ["agentes", "Agentes"], ["tabelas", "Tabelas"], ["medalhas", "Medalhas"]];
+  const abas = [["missao", d.tela ? nomeTela[d.tela.tipo] : d.final ? "Final" : d.decisao ? "Decisão" : "Missão"], ["capitulos", "Capítulos"], ["cards", "Cards"], ["caderno", "Caderno"], ["agentes", "Agentes"], ["tabelas", "Tabelas"], ["medalhas", "Medalhas"]];
   el.innerHTML = `<header class="pag-topo hi-top"><div><h2>${esc(d.titulo)}</h2><p>Capítulo ${d.capitulo} de ${d.capitulos_total} · ${d.feitas} de ${d.total} missões${d.pausada ? " · <b>pausada</b>" : ""}</p></div>
       <div class="hi-prog" title="${d.feitas} de ${d.total} missões"><i style="width:${Math.round(d.feitas / d.total * 100)}%"></i></div></header>
     <div class="cac-abas" role="tablist">${abas.map(([k, n]) => `<button class="${hiAba === k ? "ativo" : ""}" onclick="hiTrocar('${k}')">${n}</button>`).join("")}</div>
-    ${({ missao: hiMissao, capitulos: hiCapitulos, caderno: hiCaderno, agentes: hiAgentes, tabelas: hiTabelas, medalhas: hiMedalhas })[hiAba](d)}`;
+    ${({ missao: hiMissao, capitulos: hiCapitulos, cards: hiCards, caderno: hiCaderno, agentes: hiAgentes, tabelas: hiTabelas, medalhas: hiMedalhas })[hiAba](d)}`;
   el.scrollTop = rolagem;
   if (hiAba === "missao" && !d.tela) hiDesenharMapa(d.missao);
 }
@@ -74,7 +76,8 @@ async function hiLido(chave) {
 // ------------------------------------------------------------ capa (antes de iniciar)
 function hiCapa(d) {
   const vistos = d.medalhas.finais.filter(f => f.tem).length;
-  return `<section class="cac-bloco hi-capa"><div class="hi-capa-t">${esc(d.titulo)}</div><p>${esc(d.capa)}</p>
+  return `${d.reescrita ? `<section class="cac-bloco hi-livre hi-reescrita"><b>A história foi reescrita.</b> A jornada que você tinha começado era da versão antiga e voltou para a capa. Nada mudou no save do jogo, e o que o Earl ainda devia continua a ser pago.</section>` : ""}
+    <section class="cac-bloco hi-capa"><div class="hi-capa-t">${esc(d.titulo)}</div><p>${esc(d.capa)}</p>
       <p class="hi-nota">${d.capitulos_total} capítulos · ${d.total} missões · Colorado e Texas${d.jornadas ? ` · você já viu ${vistos} de ${d.medalhas.finais.length} finais` : ""}</p>
       </section>
     ${hiConfirma ? "" : `<section class="cac-bloco hi-como"><h3>Como funciona o modo história</h3>
@@ -82,9 +85,18 @@ function hiCapa(d) {
       <div class="hi-bot hi-centro"><button class="btn-papel verde hi-ini" onclick="hiConfirma=true;hiMsg='';renderHistoria(true)">${d.jornadas ? "Começar de novo" : "Iniciar história"}</button></div></section>`}
     ${hiConfirma ? `<section class="cac-bloco hi-aviso"><h3>Antes de começar</h3>
       <p>Vou guardar uma <b>cópia de segurança</b> do seu save de hoje, com todos os animais. A história continua no seu save de sempre, com tudo o que você já tem.</p>
+      <p class="hi-onde-comeca"><b>A história começa no Colorado.</b> ${hiOndeEstou(d)}</p>
       <p class="hi-nota">Se um dia quiser voltar a este ponto: Ajustes › História › Voltar para a cópia, no PC e com o jogo fechado.</p>
       ${hiMsg ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
       <div class="hi-bot"><button class="btn-papel verde" id="hi-comecar" onclick="hiIniciar()">Guardar cópia e começar</button><button class="btn-papel" onclick="hiConfirma=false;hiMsg='';renderHistoria(true)">Agora não</button></div></section>` : ""}`;
+}
+// 17/12 15h35 (usuário: "veja se tem algum aviso antes de iniciar a história sobre estar no colorado"): onde o caçador
+// está agora, dito antes de começar. É aviso, não trava: a cópia do save pode ser feita de qualquer lugar.
+function hiOndeEstou(d) {
+  const j = d.jogo || {}, co = "Colorado_BlockOut";
+  if (j.em_reserva && j.nivel === co) return "Você está no Colorado agora: é só começar.";
+  if (j.em_reserva && j.nivel) return `Você está em ${esc(typeof NOME_RESERVA === "function" ? NOME_RESERVA(j.nivel) : "outra reserva")} agora. Pode começar daqui, mas a primeira missão só anda no Colorado: viaje para lá antes de sair para caçar.`;
+  return "O app não vê você numa reserva agora (jogo fechado ou na Sede). Pode começar assim mesmo; a primeira missão só anda quando você entrar no Colorado.";
 }
 async function hiIniciar() {
   const b = $("hi-comecar");
@@ -163,8 +175,17 @@ function hiMissao(d) {
   const estado = d.pausada ? `<span class="hi-etq">Pausada</span>` : `<span class="hi-etq v">Em andamento</span>`;
   const botRoupa = !rp ? "" : rp.vestida ? "" : `<button class="btn-papel" ${pode || d.jogo.em_reserva ? "" : "disabled"} onclick="hiAcao({acao:'roupa'})">${imgMapa("DA_Wardrobe_MapIconData")} ${rp.falta ? `Comprar a roupa (${hiDin(rp.falta)})` : "Vestir a roupa da missão"}</button>`;
   const campo = m.campo ? `<div class="hi-espacos"><b>${m.campo.marcou ? "Você marcou o animal." : "Marque o animal no binóculo."}</b>
-      <p class="hi-nota">${m.tipo === "escolha" ? "Atirar também é uma escolha. Se preferir poupar, toque no botão depois de marcar e vá embora." : "Depois de olhar para o bando, feche o caderno. Atirar ou não é com você."}</p>
+      <p class="hi-nota">Atirar também é uma escolha. Se preferir poupar, toque no botão depois de marcar e vá embora.</p>
       <button class="btn-papel verde" ${m.campo.marcou ? "" : "disabled"} onclick="hiAcao({acao:'campo'})">${esc(m.campo.botao)}</button></div>` : "";
+  const al = m.alvo_lago, quem = al && al.qual === "grande" ? "o grande do lago" : "o herdeiro";
+  const alInfo = al && al.info ? [al.info.classe ? al.info.classe.toLowerCase() : "", al.info.pontos_est ? `troféu estimado em ${al.info.pontos_est} pontos${al.info.medalha_est ? ` (${al.info.medalha_est})` : ""}` : ""].filter(Boolean).join(", ") : "";
+  const alvo = !al ? "" : `<div class="hi-espacos hi-alvo-lago"><b>${al.solto ? "Qualquer macho vale" : al.escolhido ? `O app já sabe quem é ${quem}` : `Procurando ${quem} no seu save…`}</b>
+      <p class="hi-nota">${al.solto ? "O save não tem outro macho nesse bando agora. Qualquer macho da espécie vale para esta missão."
+        : al.escolhido ? `É um animal de verdade do seu save${alInfo ? `: macho, ${esc(alInfo)}` : ""}. A estimativa vem da genética; a medalha de verdade só sai no abate. Marque os machos do bando no binóculo: o app avisa quando for ele. O círculo mostra onde o bando dele vive.`
+        : "Entre no Colorado com o jogo aberto. O app lê os animais do save e escolhe o animal em até dois minutos. Se não der para ler, o macho que você marcar passa a ser ele."}</p>
+      ${al.marcado_longe ? `<p class="hi-nota"><b>Você já marcou ${quem}${al.longe != null ? `, a ${al.longe} m` : ""}.</b> Agora chegue perto dele: a missão fecha sozinha quando a distância cair para o pedido.</p>` : ""}
+      ${al.trocou ? `<p class="hi-nota">O animal de antes não está mais vivo no save (morreu de velho ou foi abatido). O app escolheu o maior macho que ficou.</p>` : ""}</div>`;
+  const soltoMacho = m.solto.includes("macho_adulto");
   return `<div class="hi-missao">
     <section class="cac-bloco hi-m1">
       <div class="hi-mtopo"><span class="hi-etq">Capítulo ${m.cap} · missão ${m.n} de ${m.de}</span>${estado}</div>
@@ -174,9 +195,9 @@ function hiMissao(d) {
       <p class="hi-fala">“${esc(m.fala)}”</p>
       <div class="hi-alvo">${hiEsp(m.especie, m.grupo, m.especie_nome, "")}</div>
       <ul class="hi-obj">${m.objetivos.map(o => `<li class="${o.ok ? "ok" : ""}">${esc(o.txt)}${o.prog ? ` <b class="hi-pg">${o.prog}</b>` : ""}</li>`).join("")}</ul>
-      ${m.solto.length ? `<p class="hi-nota">O censo desta reserva não tem macho adulto dessa espécie agora: qualquer animal dela vale.</p>` : ""}
+      ${soltoMacho ? `<p class="hi-nota">O censo desta reserva não tem macho adulto dessa espécie agora: qualquer animal dela vale.</p>` : ""}
       ${m.recomecos ? `<p class="hi-nota">A contagem recomeçou ${m.recomecos} vez${m.recomecos === 1 ? "" : "es"}: nesta missão é para observar, sem atirar nessa espécie.</p>` : ""}
-      ${campo}${kit}${espacos}
+      ${alvo}${campo}${kit}${espacos}
       <div class="hi-extra"><b>Extras</b>${m.extras.map(e => `<span>${esc(e.txt)}</span>`).join("")}<span class="hi-regra">${hiMed("prata", false)} um deles &nbsp; ${hiMed("ouro", false)} os dois</span></div>
       ${d.divida ? `<p class="hi-nota">Adiantamento do Earl a descontar das próximas missões: ${hiDin(d.divida)}.</p>` : ""}
       ${hiMsg ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
@@ -189,11 +210,11 @@ function hiMissao(d) {
     <section class="cac-bloco hi-m2"><h3>Onde e quando</h3>
       ${m.mapa ? `<div class="hi-mapa" id="hi-mapa"></div>` : `<p class="hi-nota hi-semmapa">O mapa de ${esc(m.reserva)} aparece aqui depois que você entrar nessa reserva com o app aberto.</p>`}
       <div class="tele-linhas"><span>Reserva</span><b>${esc(m.reserva)}${m.aqui ? "" : d.jogo.em_reserva ? "<small>você está em outra reserva</small>" : ""}</b>
-        <span>Perto de</span><b>${esc(m.lugar)}</b><span>Círculo</span><b>só uma dica</b>
+        <span>Perto de</span><b>${esc(m.lugar)}</b><span>Círculo</span><b>${al && al.escolhido && !al.solto ? "onde o bando dele vive" : "só uma dica"}</b>
         ${m.janela ? `<span>Melhor hora</span><b>${esc(m.janela)}</b>` : ""}
         ${m.aqui && typeof m.hora === "number" ? `<span>Agora no jogo</span><b id="hi-agora">${hiHora(m.hora)}${m.falta_h != null ? " · " + hiFalta(m.falta_h) : ""}</b>` : ""}
         <span>Pagamento</span><b>${hiDin(m.creditos)}</b></div>
-      <p class="hi-nota">O círculo mostra onde essa espécie costuma andar. ${m.tipo === "abate" ? "O abate" : "A missão"} vale em qualquer lugar do mapa.</p>
+      <p class="hi-nota">${al && al.escolhido && !al.solto ? "O círculo mostra onde vive o bando do animal desta missão." : "O círculo mostra onde essa espécie costuma andar."} ${m.tipo === "abate" ? "O abate" : "A missão"} vale em qualquer lugar do mapa.</p>
       <p class="hi-nota">${d.pausada ? "História pausada: os filtros do mapa estão de volta." : m.ajuda ? "Ajuda ligada: os filtros do mapa estão de volta. Esta missão vai até a medalha de prata."
         : "Filtros do mapa desligados: animais, bandos, manejo e Espreita."}${m.ajuda_usada && !m.ajuda ? " A ajuda já foi usada nesta missão (máximo: prata)." : ""}
         ${d.pausada ? "" : `<button class="btn-papel" onclick="hiAcao({acao:'ajuda',ligar:${!m.ajuda}})">${m.ajuda ? "Desligar ajuda" : "Ligar ajuda (máximo: prata)"}</button>`}</p></section>
@@ -255,6 +276,106 @@ function hiCapitulos(d) {
     <p class="hi-nota">Volta à capa para viver a história de novo, com outras escolhas. Finais vistos, troféus de capítulo e especiais ficam guardados. O progresso desta jornada (missões, medalhas e caderno) é apagado. O save do jogo não muda.</p>
     ${hiRecomecar ? `<div class="hi-bot"><button class="btn-papel verde" onclick="hiRecomecar=false;hiAba='missao';hiAcao({acao:'recomecar'})">Sim, recomeçar</button><button class="btn-papel" onclick="hiRecomecar=false;renderHistoria(true)">Cancelar</button></div>`
       : `<button class="btn-papel cinza" onclick="hiRecomecar=true;renderHistoria(true)">Recomeçar a história</button>`}</section>`;
+}
+
+// ------------------------------------------------------------ cards de capítulo
+// medalhas do capítulo: o ícone do jogo com o número; sem os ícones (mod antigo), o número com o nome
+const hiCardMed = c => ["ouro", "prata", "bronze"].filter(k => c.medalhas[k]).map(k => imgMedalha(k, "", "Hunt") ? hiMed(k, false) + `<b>${c.medalhas[k]}</b>` : `<b>${c.medalhas[k]}</b>${k}`).join(" ");
+const hiCardGrande = c => !c.grande ? "" : [c.grande.peso_kg ? hiKg(c.grande.peso_kg) : "", c.grande.pontos ? Math.round(c.grande.pontos) + " pontos" : "", c.grande.medalha ? "troféu de " + c.grande.medalha : ""].filter(Boolean).join(" · ");
+function hiCards(d) {
+  const cs = d.cartoes || [], tem = cs.filter(c => c.tem).length;
+  return `<div class="hi-cards">${cs.map(c => !c.tem ? `<div class="hi-card fechado"><span>?</span><small>Capítulo ${c.n}</small></div>`
+    : `<article class="hi-card"><span class="hi-etq">Capítulo ${c.n} · ${esc(c.reserva)}</span><h3>${esc(c.nome)}</h3>
+      <div class="hi-card-sil">${silhueta(c.grupo || "outro", c.animal)}</div><small class="hi-card-esp">${esc(c.animal_nome || "")}</small>
+      <div class="hi-card-txt">${c.texto.map(t => `<p>${esc(t)}</p>`).join("")}</div>
+      ${c.final ? `<p class="hi-card-final">Final: <b>${esc(c.final)}</b>${hiCardGrande(c) ? `<small class="hi-sub">O grande do lago: ${esc(hiCardGrande(c))}</small>` : ""}</p>` : ""}
+      <div class="hi-card-pe"><span>${hiCardMed(c) || "–"}</span><span>${c.dia != null ? "Dia " + c.dia : ""}${c.de_antes ? " · jornada anterior" : ""}</span>
+        <button class="btn-papel hi-mini" onclick="hiCardImagem(${c.n})">Salvar imagem</button></div></article>`).join("")}</div>
+  <p class="hi-nota">${tem} de ${cs.length}. Um card aparece aqui depois de lido o fim de cada capítulo, com o resumo do que aconteceu na sua jornada. O resumo acompanha as suas escolhas.</p>`;
+}
+const hiImg = url => new Promise(ok => { if (!url) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+// a imagem do card, desenhada no navegador com as fontes do app (como o card da semana) e salva na pasta Divulgacao do PC
+async function hiCardImagem(n) {
+  const c = ((hiDados && hiDados.cartoes) || []).find(x => x.n === n && x.tem);
+  if (!c) return;
+  try { await Promise.all(["64px Rye", "700 34px Oswald", "500 28px Oswald", "400 34px Slab", "38px Yellowtail"].map(f => document.fonts.load(f))); } catch (e) { /* segue com a fonte que houver */ }
+  const W = 1080, H = 1350, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), papel = "#ece4cc", tinta = "#3a2316", ferrugem = "#a3441c";
+  g.fillStyle = tinta; g.fillRect(0, 0, W, H);
+  g.fillStyle = papel; g.fillRect(40, 40, W - 80, H - 80);
+  g.strokeStyle = tinta; g.lineWidth = 6; g.strokeRect(58, 58, W - 116, H - 116);
+  g.lineWidth = 2; g.strokeRect(72, 72, W - 144, H - 144);
+  g.textAlign = "center";
+  g.font = "500 28px Oswald, sans-serif"; g.fillStyle = ferrugem;
+  g.fillText(`${(hiDados.titulo || "A Linhagem").toUpperCase()} · CAPÍTULO ${c.n} DE ${hiDados.capitulos_total}`, W / 2, 128);
+  let tam = 68;
+  g.fillStyle = tinta;
+  do { g.font = `${tam}px Rye, serif`; } while (g.measureText(c.nome).width > W - 240 && (tam -= 4) >= 40);
+  g.fillText(c.nome, W / 2, 210);
+  g.strokeStyle = tinta; g.lineWidth = 3; g.beginPath(); g.moveTo(140, 244); g.lineTo(W - 140, 244); g.stroke();
+  // silhueta do animal em evidência: o ícone do jogo pintado na cor da tinta; sem ele, o desenho simples do grupo
+  const sil = await hiImg(silUrl(c.grupo, c.animal)), bx = 250, by = 276, bw = W - 500, bh = 330;
+  if (sil) {
+    const t = document.createElement("canvas"), e = Math.min(bw / sil.width, bh / sil.height);
+    t.width = Math.round(sil.width * e); t.height = Math.round(sil.height * e);
+    const tg = t.getContext("2d");
+    tg.drawImage(sil, 0, 0, t.width, t.height);
+    tg.globalCompositeOperation = "source-in"; tg.fillStyle = tinta; tg.fillRect(0, 0, t.width, t.height);
+    g.drawImage(t, bx + (bw - t.width) / 2, by + (bh - t.height) / 2);
+  } else {
+    const e = Math.min(bw / 100, bh / 70);
+    g.save(); g.translate(bx + (bw - 100 * e) / 2, by + (bh - 70 * e) / 2); g.scale(e, e); g.fillStyle = tinta;
+    g.fill(new Path2D(SILHUETAS[SIL_GRUPO[c.grupo] || c.grupo] || SILHUETAS.outro)); g.restore();
+  }
+  g.font = "500 28px Oswald, sans-serif"; g.fillStyle = ferrugem;
+  g.fillText(`${(c.animal_nome || "").toUpperCase()} · ${c.reserva.toUpperCase()}`, W / 2, 652);
+  // resumo, quebrado em linhas; a letra diminui até caber
+  const larg = W - 280, fim = c.final ? 1010 : 1090;
+  let fonte = 36, linhas = [];
+  for (; fonte >= 24; fonte -= 2) {
+    g.font = `400 ${fonte}px Slab, serif`;
+    linhas = [];
+    for (const par of c.texto) {
+      let l = "";
+      for (const pal of par.split(" ")) { if (l && g.measureText(l + " " + pal).width > larg) { linhas.push(l); l = pal; } else l = l ? l + " " + pal : pal; }
+      linhas.push(l); linhas.push("");
+    }
+    linhas.pop();
+    if (710 + linhas.length * fonte * 1.35 <= fim) break;
+  }
+  g.fillStyle = tinta; g.textAlign = "left";
+  linhas.forEach((l, i) => g.fillText(l, 140, 710 + i * fonte * 1.35));
+  g.textAlign = "center";
+  if (c.final) {
+    g.font = "700 34px Oswald, sans-serif"; g.fillStyle = ferrugem; g.fillText(`FINAL: ${c.final.toUpperCase()}`, W / 2, 1066);
+    if (hiCardGrande(c)) { g.font = "500 28px Oswald, sans-serif"; g.fillStyle = tinta; g.fillText(`O grande do lago: ${hiCardGrande(c)}`, W / 2, 1108); }
+  }
+  // medalhas do capítulo (as do jogo) e o dia
+  const meds = ["ouro", "prata", "bronze"].filter(k => c.medalhas[k]);
+  const imgs = await Promise.all(meds.map(k => { const a = ICONES_JOGO.medalhas[`Hunt.${MED_TIER[k]}`]; return hiImg(a ? `/api/img/${a}?p=1` : null); }));
+  const passo = 150, x0 = W / 2 - (meds.length - 1) * passo / 2;
+  g.font = "700 40px Oswald, sans-serif"; g.fillStyle = tinta;
+  meds.forEach((k, i) => {
+    const x = x0 + i * passo;
+    if (imgs[i]) { g.drawImage(imgs[i], x - 62, 1128, 60, 60); g.textAlign = "left"; g.fillText(String(c.medalhas[k]), x + 6, 1172); }
+    else { g.textAlign = "center"; g.fillText(`${c.medalhas[k]} ${k}`, x, 1172); }
+  });
+  g.textAlign = "center"; g.font = "500 26px Oswald, sans-serif"; g.fillStyle = ferrugem;
+  g.fillText([typeof nomeJogador !== "undefined" && nomeJogador ? "CAÇADOR: " + nomeJogador.toUpperCase() : "", c.dia != null ? "DIA " + c.dia + " DO JOGO" : ""].filter(Boolean).join(" · "), W / 2, 1228);
+  g.fillStyle = tinta; g.font = "38px Yellowtail, cursive"; g.fillText("Painel do Caçador HS3", W / 2, 1272);
+  const png = cv.toDataURL("image/png"), nome = `a-linhagem-capitulo-${c.n}`;
+  const r = await post("/api/salvar_card", { png, nome }).catch(() => ({ ok: false }));
+  const div = document.createElement("div");
+  div.className = "mo-modal";
+  div.innerHTML = `<div class="mo-janela card-semana"><button class="mo-x" onclick="this.closest('.mo-modal').remove()">✕</button>
+    <h3>Card do capítulo ${c.n}</h3><img src="${png}" alt="Card do capítulo ${c.n}">
+    <p class="item-sub">${r.ok ? `Salvo no PC em <b>${esc(r.arquivo)}</b>.` : "Não deu para salvar no PC."}</p>
+    <div class="cs-botoes"><button class="btn-papel" id="hi-card-partilhar">Compartilhar</button>
+    <a class="btn-papel" href="${png}" download="${nome}.png">Baixar imagem</a></div></div>`;
+  div.onclick = e => { if (e.target === div) div.remove(); };
+  document.body.appendChild(div);
+  div.querySelector("#hi-card-partilhar").onclick = async () => compartilharImagem(await (await fetch(png)).blob(), nome + ".png", `A Linhagem · capítulo ${c.n}`);
 }
 
 // ------------------------------------------------------------ caderno

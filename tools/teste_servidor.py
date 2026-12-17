@@ -839,6 +839,87 @@ try:
         confere(_rr.get("adiantamento") == 732 and _hh["divida"] == 732 and len(_lin_h) == 1 and _lin_h[0].startswith("add_credits 732 adi"),
                 f"história: sem dinheiro para um item da missão, o Earl adianta a diferença ({_rr}, {_lin_h})")
         k.catalogo, k.equipamento = _cat_ant, _eq_ant
+        # --- 17/12 15h18 (versão 3 da história): o grande do lago e o herdeiro saem do censo do save
+        import historia_app as _ha
+        import painel as _pn
+        import populacao as _po
+        import simulacao as _si
+        _g_ant = (_pn.centros_bandos, _si.bandos_vivos, getattr(k, "populacao", None), k.nivel, _hh.get("ativa"), _hh.get("lago"))
+        _regua = _po._REGUA.pop("Animals.Types.Elk", None)
+        _elk = lambda i, sexo, idade, pot, bando: {"id": i, "especie": "Animals.Types.Elk", "sexo": sexo, "idade_dias": idade, "potencial": pot, "bando": bando}
+        _pop = {"animais": {a["id"]: a for a in (_elk(501, 0, 2400, 0.90, 5), _elk(502, 0, 2300, 0.70, 5), _elk(503, 0, 500, 0.80, 5),
+                                                 _elk(504, 1, 2000, 0.95, 5), _elk(601, 0, 2500, 0.99, 6))}, "bandos": {}}
+        _zs = lambda x, y: [{"x": x - 30000, "y": y}, {"x": x + 30000, "y": y}]
+        _cen = {"g1": {"x": _ha.LAGO["x"] + 20000, "y": _ha.LAGO["y"], "especie": "Animals.Types.Elk", "zonas": _zs(_ha.LAGO["x"] + 20000, _ha.LAGO["y"])},
+                "g2": {"x": _ha.LAGO["x"] + 900000, "y": _ha.LAGO["y"], "especie": "Animals.Types.Elk", "zonas": _zs(_ha.LAGO["x"] + 900000, _ha.LAGO["y"])}}
+        try:
+            k.populacao = {"Colorado_BlockOut": _pop}
+            k.nivel = lambda: "Colorado_BlockOut"
+            _pn.centros_bandos = lambda c: _cen
+            _si.bandos_vivos = lambda c, pop=None, centros=None: {"g1": {"chave": "Animals.Types.Elk|5"}, "g2": {"chave": "Animals.Types.Elk|6"}}
+            _hh["lago"] = None
+            _hh["ativa"] = _hi._nova_ativa("10.6", time.time(), 3)
+            _m106 = _hi.missao_atual(_hh)
+            k.em_reserva = lambda: False
+            _si_vazio, _si_cheio = (lambda c, pop=None, centros=None: {}), _si.bandos_vivos
+            k.historia_lago(_hh, _m106, _hh["ativa"])
+            confere(not _hh.get("lago"), "história: fora da reserva, o app espera para escolher o grande do lago (não sabe onde os bandos vivem)")
+            k.em_reserva = lambda: True
+            k.historia_lago(_hh, _m106, _hh["ativa"])
+            _lg = _hh["lago"]
+            confere(_lg["grande"] == 501 and _lg["herdeiro"] == 503 and _lg["chave"] == "Animals.Types.Elk|5" and abs(_lg["circulo"]["x"] - _cen["g1"]["x"]) < 100
+                    and _lg["circulo"]["raio_m"] >= 1200 and _lg["grande_info"]["classe"] and _lg["herdeiro_info"]["classe"] == "Jovem",
+                    f"história: o grande é o melhor macho adulto do bando mais perto do lago, e o herdeiro o melhor macho novo do mesmo bando ({_lg})")
+            _pl = json.loads(get("/api/historia")[1])["missao"]
+            confere(_pl["alvo_lago"]["qual"] == "herdeiro" and _pl["alvo_lago"]["escolhido"] and abs(_pl["circulo"]["x"] - _cen["g1"]["x"]) < 100
+                    and "herdeiro" in _pl["objetivos"][0]["txt"], "história: o cartão da 10.6 mostra o herdeiro escolhido e o círculo do bando dele")
+            _antes = dict(_lg)
+            k.historia_lago(_hh, _m106, _hh["ativa"])
+            confere(_hh["lago"] == _antes, "história: com os dois vivos no save, a escolha não muda")
+            k.dados["abates"].append({"id": 501, "especie": "Animals.Types.Elk"})      # o grande foi abatido fora da missão
+            k.historia_lago(_hh, _m106, _hh["ativa"])
+            confere(_hh["lago"]["grande"] == 502 and _hh["lago"]["herdeiro"] == 503 and _hh["lago"].get("grande_trocou"),
+                    "história: o grande sumiu (abatido): o maior macho que ficou no mesmo bando passa a ser o grande")
+            del _pop["animais"][503]                                                   # o herdeiro morreu no save
+            _pop.pop("_bandos", None)
+            k.historia_lago(_hh, _m106, _hh["ativa"])
+            confere(_hh["lago"]["herdeiro"] is None and "o_herdeiro" in _hh["ativa"]["solto"] and _hi.alvo_lago(_hh, _hi.cond_de(_m106, _hh["ativa"])) == (None, None),
+                    "história: bando sem outro macho: a 10.6 aceita qualquer macho (nunca fica sem saída)")
+            # 12.7: marcado de longe, vale ao chegar a menos de 80 m (posição ao vivo do animal)
+            _hh["ativa"] = _hi._nova_ativa("12.7", time.time(), 3)
+            k.dados["marcados"]["502"] = {"sexo": 0, "reserva": "Colorado_BlockOut"}
+            _hi.avaliar(k.dados, {"tipo": "marcado", "id": 502, "especie": "Animals.Types.Elk", "ts": time.time() + 3, "hora": 10.0, "distancia_m": 300.0})
+            _eu = k.estado["pos"]
+            _viz = lambda dx: json.dump({"ts": time.time(), "animais": [{"id": 502, "especie": "Animals.Types.Elk", "x": _eu["x"] + dx, "y": _eu["y"]}]},
+                                        open(os.path.join(mod, "animais.json"), "w", encoding="utf-8"))
+            _viz(20000)
+            k.historia_perto(_hh["ativa"])
+            _longe_ok = _hh["ativa"]["id"] == "12.7" and bool(_hh["ativa"].get("longe"))
+            time.sleep(1.1)
+            _viz(6000)
+            os.utime(os.path.join(mod, "animais.json"), (time.time() + 9, time.time() + 9))
+            k.historia_perto(_hh["ativa"])
+            confere(_longe_ok and "12.7" in _hh["feitas"] and _hh["ativa"]["id"] == "12.8",
+                    "história: 12.7 marcada de longe fecha quando o caçador chega a menos de 80 m do grande")
+            # sem leitura dos bandos: espera um pouco e escolhe o melhor macho adulto da reserva
+            _si.bandos_vivos = _si_vazio
+            _hh["lago"] = None
+            _hh["ativa"] = _hi._nova_ativa("12.7", time.time(), 3)
+            _m127 = _hi.missao_atual(_hh)
+            k.historia_lago(_hh, _m127, _hh["ativa"])
+            _esperou = not _hh.get("lago")
+            _hh["ativa"]["lago_desde"] = time.time() - _ha.LAGO_ESPERA_S - 1
+            k.historia_lago(_hh, _m127, _hh["ativa"])
+            confere(_esperou and _hh["lago"]["grande"] == 601 and not _hh["lago"].get("circulo"),
+                    "história: sem saber onde os bandos vivem, espera e depois escolhe o melhor macho adulto da reserva (círculo do roteiro)")
+        finally:
+            _pn.centros_bandos, _si.bandos_vivos, k.populacao, k.nivel = _g_ant[:4]
+            _hh["ativa"], _hh["lago"] = _g_ant[4], _g_ant[5]
+            _hh["feitas"].pop("12.7", None)
+            if _regua is not None:
+                _po._REGUA["Animals.Types.Elk"] = _regua
+            k.dados["abates"] = [x for x in k.dados["abates"] if x.get("id") != 501]
+            k._hist_kit = None
         # decisão pela página e recomeçar
         _hh["ativa"], _hh["decisao_pendente"] = None, 1
         _pd = json.loads(get("/api/historia")[1])

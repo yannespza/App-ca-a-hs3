@@ -21,6 +21,14 @@ Estado em dados["historia"]:
 17/12 13h08 (usuário: "Achei que teria uma tela contando a história. Que cada capitulo teria uma história pra ambientar"):
 prólogo ao iniciar, tela de abertura antes da 1ª missão de cada capítulo e tela de fechamento ao terminar o capítulo
 (antes da decisão, quando há). Textos em historia_textos.py. A história é só texto, sem voz (17/12 12h51).
+
+17/12 15h18 (usuário: "Pode passar pro app e testar"): versão 3 da história (reescrita com o dono). O que mudou nas regras:
+- "estrutura": o tiro (ou a marcação) sai de dentro de uma estrutura de caça fixa; "torre": de uma estrutura elevada;
+- "o_grande" e "o_herdeiro": um animal certo do bando do lago (macho de uapiti), escolhido no censo do save (historia_app.historia_lago
+  grava em h["lago"]). Marcar ou abater outro macho não vale e o app diz que não é ele. Sem censo, vale qualquer macho;
+- a 12.7 é marcar o grande a até 80 m (marcou de longe: vale ao chegar perto dele) e a 12.8 é abater o mesmo animal;
+- card de capítulo: resumo com a silhueta do animal em evidência, guardado ao ler o fim do capítulo (h["hall"]["cartoes"]);
+- jornada começada na versão antiga volta para a capa (os textos e várias missões mudaram).
 """
 import time
 import uuid
@@ -30,6 +38,7 @@ import historia_textos as T
 from especies import nome_especie
 from missoes import nao_percebeu, plural
 
+VERSAO = 3             # versão do roteiro: jornada de versão anterior volta para a capa (estado)
 MISSAO = {m["id"]: m for m in R.MISSOES}
 ORDEM = [m["id"] for m in R.MISSOES]
 MEDALHAS = ("bronze", "prata", "ouro")
@@ -37,8 +46,9 @@ CONFIANCA = {"bronze": 8, "prata": 12, "ouro": 16}
 COMER_M = 250          # caiu a até 250 m de uma área de alimentação da espécie = estava comendo (o bicho corre antes de cair)
 ORGAOS_VITAIS = ("Animals.Organs.Lungs", "Animals.Organs.Heart")
 NOITE = (19.5, 5.0)    # das 19h30 às 5h (as espécies de hábito noturno comem das 19h35 às 4h23 no Colorado e das 20h10 às 4h59 no Texas)
-ENTARDECER = (15.5, 20.5)
 SEM_CHAMADOR_S = 900   # "sem chamador": nenhum chamador na mão nos últimos 15 minutos
+MEDALHA_JOGO = {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
+ALVO_LAGO = {"o_grande": ("grande", "o grande do lago"), "o_herdeiro": ("herdeiro", "o herdeiro")}
 CAES = {"Pointer": "um cão de aponte (Braco)", "Bayer": "um cão de acuar (Coonhound ou Foxhound)", "Retriever": "um cão de busca (Labrador)",
         "BloodHound": "um cão de rastro (Bávaro)"}
 ZONA_PT = {"Eating": "numa área de alimentação", "Drinking": "numa área de bebida", "Sleeping": "numa área de descanso"}
@@ -63,10 +73,16 @@ def estado(dados):
     h = dados.get("historia")
     if not isinstance(h, dict):
         h = dados["historia"] = {}
-    for k, v in (("versao", 2), ("iniciada", None), ("pausada", False), ("ativa", None), ("feitas", {}), ("quase", []),
+    if int(h.get("versao") or 0) < VERSAO and (h.get("iniciada") or h.get("hall") or h.get("feitas")):
+        # 17/12 15h18: a história foi reescrita (versão 3). Jornada da versão antiga volta para a capa; o que o Earl
+        # ainda não pagou continua a pagar. Medalhas e finais da versão antiga não valem para a história nova.
+        pend = [p for p in h.get("pagamentos") or [] if p.get("status") == "concluida"]
+        h = dados["historia"] = {"pagamentos": pend, "divida": h.get("divida") or 0, "reescrita": bool(h.get("iniciada"))}
+    h["versao"] = VERSAO
+    for k, v in (("iniciada", None), ("pausada", False), ("ativa", None), ("feitas", {}), ("quase", []),
                  ("caminho", []), ("paginas", []), ("escolhas", []), ("confianca", {}), ("pagamentos", []), ("copia", None),
-                 ("decisao_pendente", None), ("final", None), ("fim", None), ("alvo", None), ("divida", 0), ("agora", {}),
-                 ("hall", {"finais": [], "medalhas": {}, "trofeus": [], "jornadas": 0, "especiais": []})):
+                 ("decisao_pendente", None), ("final", None), ("fim", None), ("alvo", None), ("divida", 0), ("agora", {}), ("lago", None),
+                 ("hall", {"finais": [], "medalhas": {}, "trofeus": [], "jornadas": 0, "especiais": [], "cartoes": {}})):
         if k not in h:
             h[k] = v
     if "lidos" not in h:
@@ -108,9 +124,8 @@ def _tela(h, chave):
         m = resolver(MISSAO.get(i), h) if f else None     # a decisão da variante já foi tomada: resolve igual a quando foi jogada
         if not m or not m.get("descoberta"):
             return None
-        ag = R.AGENTES[m["agente"]]
         return {"chave": chave, "tipo": "descoberta", "cap": m["cap"], "id": i, "titulo": m["titulo"],
-                "sub": f"Missão {m['cap']}.{m['n']} cumprida", "agente_nome": ag["nome"],
+                "sub": f"Missão {m['cap']}.{m['n']} cumprida", "agente_nome": nome_agente(m),
                 "texto": _paragrafos(m["descoberta"], h), "medalha": f.get("medalha"),
                 "creditos": int(MISSAO[i].get("creditos") or 0) - int(f.get("desconto") or 0), "botao": "Continuar"}
     if chave == "prologo":
@@ -164,6 +179,45 @@ def marcar_lido(dados, chave):
     return True
 
 
+def nome_agente(m):
+    """Nome de quem pede a missão. No Texas, quem cuida dos cães é uma adestradora."""
+    if m.get("agente") == "adestrador" and (R.CAPITULOS.get(m.get("cap")) or {}).get("reserva") == "Texas":
+        return "Adestradora"
+    return R.AGENTES[m["agente"]]["nome"]
+
+
+def grande_abatido(h, dados=None):
+    """O grande do lago como caiu na última missão: {"peso_kg", "pontos", "medalha"} (a medalha de verdade, do jogo)."""
+    it = ((h.get("feitas") or {}).get(ORDEM[-1]) or {}).get("itens") or []
+    if not it:
+        return None
+    x = dict(it[0])
+    ab = next((b for b in reversed((dados or {}).get("abates") or []) if str(b.get("id")) == str(x.get("id"))), None)
+    for k in ("pontos_trofeu", "medalha_nivel", "peso_kg"):      # os pontos podem chegar depois, ao recolher o animal
+        if x.get(k) is None and ab:
+            x[k] = ab.get(k)
+    return {"peso_kg": x.get("peso_kg"), "pontos": x.get("pontos_trofeu"), "medalha": MEDALHA_JOGO.get(x.get("medalha_nivel"))}
+
+
+def cartao(h, n, dados=None):
+    """17/12 15h (usuário: "ao fim de cada capítulo, gerar um card que fica guardado no app com um resumo do capítulo...
+    com a silhueta do animal mais em evidência"). O card do capítulo n desta jornada, ou None se ainda não foi ganho:
+    aparece depois de lido o fim do capítulo (o do 12, com o final). O resumo acompanha as escolhas feitas."""
+    c, x = R.CAPITULOS.get(n), T.CARTOES.get(n)
+    if not c or not x or n not in (h.get("paginas") or []):
+        return None
+    if not (h.get("final") if n == len(R.TAMANHOS) else f"fecha{n}" in (h.get("lidos") or [])):
+        return None
+    fe = [f for i, f in (h.get("feitas") or {}).items() if MISSAO[i]["cap"] == n]
+    r = {"n": n, "nome": c["nome"], "reserva": c["reserva"], "animal": x["animal"], "animal_nome": nome_especie(x["animal"]) or "",
+         "texto": _paragrafos(x["texto"], h), "medalhas": {k: sum(1 for f in fe if f["medalha"] == k) for k in MEDALHAS},
+         "dia": max((f.get("dia") or 0 for f in fe), default=None)}
+    if n == len(R.TAMANHOS):
+        r["final"] = R.FINAIS[h["final"]]["titulo"]
+        r["grande"] = grande_abatido(h, dados)
+    return r
+
+
 # ------------------------------------------------------------------ decisões e variantes
 def opcao(h, n):
     """"A", "B" ou None (ainda não escolhida) para a decisão n."""
@@ -185,7 +239,20 @@ def resolver(m, h):
     if v == "A" and m["id"] in R.MOTIVO_SEM_WALTER and opcao(h, 5) == "A" and (opcao(h, 3) == "B" or opcao(h, 4) == "B"):
         r["motivo"] = T.MOTIVOS_SEM_WALTER.get(m["id"]) or R.MOTIVO_SEM_WALTER[m["id"]]
         r["descoberta"] = T.DESCOBERTAS_SEM_WALTER.get(m["id"], r["descoberta"])
+    # o grande do lago e o herdeiro: o círculo é o território do bando do animal escolhido (historia_app.historia_lago)
+    circ = ((h or {}).get("lago") or {}).get("circulo")
+    if circ and any(k in (r.get("cond") or {}) for k in ALVO_LAGO):
+        r["circulo"] = dict(circ)
     return r
+
+
+def alvo_lago(h, cond):
+    """(id do animal certo ou None, nome dele no texto) para a missão com "o_grande" ou "o_herdeiro"; (None, None) sem isso."""
+    for k, (campo, nome) in ALVO_LAGO.items():
+        if (cond or {}).get(k):
+            v = ((h or {}).get("lago") or {}).get(campo)
+            return (str(v) if v is not None else None), nome
+    return None, None
 
 
 def qual_final(h):
@@ -209,6 +276,7 @@ def iniciar(dados, agora=None, dia=0, copia=None):
         return h
     agora = agora or time.time()
     h.update(iniciada=agora, dia_inicio=dia, pausada=False, copia=copia, ativa=_nova_ativa(ORDEM[0], agora, dia))
+    h.pop("reescrita", None)
     return h
 
 
@@ -248,7 +316,13 @@ def _hall_atual(h):
     if h.get("final"):
         fin.add(h["final"])
     esp = set(hall.get("especiais") or []) | set(_especiais(h))
-    return {"finais": sorted(fin), "medalhas": med, "trofeus": sorted(tro), "jornadas": int(hall.get("jornadas") or 0), "especiais": sorted(esp)}
+    cart = {str(k): v for k, v in (hall.get("cartoes") or {}).items()}
+    for c in R.CAPITULOS:                       # o card desta jornada fica por cima do de uma jornada anterior
+        x = cartao(h, c)
+        if x:
+            cart[str(c)] = x
+    return {"finais": sorted(fin), "medalhas": med, "trofeus": sorted(tro), "jornadas": int(hall.get("jornadas") or 0), "especiais": sorted(esp),
+            "cartoes": cart}
 
 
 def recomecar(dados):
@@ -258,7 +332,7 @@ def recomecar(dados):
     hall = _hall_atual(h)
     hall["jornadas"] = int(hall.get("jornadas") or 0) + (1 if h.get("iniciada") else 0)
     pend = [p for p in h.get("pagamentos") or [] if p.get("status") == "concluida"]      # o que ainda não foi pago continua a pagar
-    dados["historia"] = {"hall": hall, "pagamentos": pend, "divida": h.get("divida") or 0}
+    dados["historia"] = {"versao": VERSAO, "hall": hall, "pagamentos": pend, "divida": h.get("divida") or 0}
     return estado(dados)
 
 
@@ -306,7 +380,7 @@ def pagamentos(dados):
 def progresso(a, m):
     if m["tipo"] == "rastro":
         return min(int(a.get("pegadas") or 0), m["meta"])
-    if m["tipo"] in ("marcar", "escolha", "final"):
+    if m["tipo"] in ("marcar", "escolha"):
         return min(len(a.get("marcados") or {}), m["meta"])
     return min(len(a.get("contados") or []), m["meta"])
 
@@ -363,8 +437,15 @@ def faltas(m, ev, a=None, h=None):
         f.append("Não foi de noite")
     if c.get("cao") and not ev.get("cao"):
         f.append("Sem cão em campo")
-    if c.get("torre") and not ev.get("torre"):
-        f.append("Não foi de uma torre")
+    # "torre" do jogo (bWasShotFromHuntingStand) = o tiro saiu de dentro de uma estrutura de caça fixa, de qualquer tipo.
+    # estrutura_tipo (companion.estrutura_do_tiro): "torre" (elevada), "esconderijo" (no chão) ou "estrutura" (não deu para saber)
+    if c.get("estrutura") and not ev.get("torre"):
+        f.append("Não foi de dentro de uma estrutura de caça")
+    if c.get("torre") and (not ev.get("torre") or ev.get("estrutura_tipo") == "esconderijo"):
+        f.append("Não foi de cima de uma torre")
+    alvo, nome_alvo = alvo_lago(h, c)
+    if alvo and str(ev.get("id")) != alvo:
+        f.append(f"Não era {nome_alvo}")
     if c.get("deitado") and ev.get("postura") not in (2, None):
         f.append("Você não estava deitado")
     if c.get("sem_luneta") and ev.get("tem_luneta") is True:
@@ -407,11 +488,15 @@ def requisitos(m, a=None):
         r.append("Com cão em campo")
     if c.get("torre"):
         r.append("De cima de uma torre de caça")
+    if c.get("estrutura"):
+        r.append("De dentro de uma estrutura de caça")
     if c.get("deitado"):
         r.append("Deitado")
     if c.get("sem_luneta"):
         r.append("Sem luneta na arma")
-    if c.get("macho_adulto"):
+    if c.get("o_grande") or c.get("o_herdeiro"):
+        pass                                   # o animal certo já está na frase do objetivo
+    elif c.get("macho_adulto"):
         r.append("Macho adulto")
     elif c.get("macho"):
         r.append("Macho")
@@ -437,6 +522,15 @@ def objetivo(m, a=None):
     nome = nome_especie(m["especie"]) or "animal"
     nome = nome[0].lower() + nome[1:]                   # "Coiote das planícies do Texas" → "coiote das planícies do Texas"
     n, req = m["meta"], requisitos(m, a)
+    c = cond_de(m, a)
+    if c.get("o_grande") and m["tipo"] == "marcar":
+        return f"Chegue a menos de {c.get('dist_max') or 80} m do grande do lago e marque ele no binóculo"
+    if c.get("o_grande"):
+        req = [x for x in req if not x.startswith("Macho")]
+        return ("Abata o grande do lago (o mesmo que você marcou)" + (f" com {m['arma_txt'][0].lower() + m['arma_txt'][1:]}" if m.get("arma_txt") else "")
+                + (": " + ", ".join(x[0].lower() + x[1:] for x in req) if req else ""))
+    if c.get("o_herdeiro"):
+        return "Ache o herdeiro no bando do lago: abata, ou marque no binóculo e deixe ir"
     extra = (": " + ", ".join(x[0].lower() + x[1:] for x in req)) if req else ""
     if m["tipo"] == "rastro":
         return f"Examine {n} pegadas de {nome}, sem atirar nele"
@@ -444,8 +538,6 @@ def objetivo(m, a=None):
         return f"Marque no binóculo {n} {plural(nome, n)}{' diferentes' if n > 1 else ''}, sem atirar{extra}"
     if m["tipo"] == "escolha":
         return f"Ache um macho de {nome}: abata, ou marque no binóculo e deixe ir"
-    if m["tipo"] == "final":
-        return f"Marque um {nome} no binóculo no fim da tarde. Atirar ou não é com você"
     return f"Abata {n} {plural(nome, n)}" + (f" com {m['arma_txt'][0].lower() + m['arma_txt'][1:]}" if m.get("arma_txt") else "") + extra
 
 
@@ -478,7 +570,7 @@ def _resumo_abate(ev):
     c = ev.get("cao") if isinstance(ev.get("cao"), dict) else {}
     partes = str(c.get("raca") or "").split(".")
     return {k: ev.get(k) for k in ("id", "especie", "especie_nome", "sexo_nome", "peso_kg", "arma", "calibre", "distancia_m", "tiros",
-                                   "estado_animal", "orgaos", "dia_jogo", "ts", "reserva")} | {
+                                   "estado_animal", "orgaos", "dia_jogo", "ts", "reserva", "pontos_trofeu", "medalha_nivel")} | {
         "cao": bool(ev.get("cao")), "cao_nome": c.get("nome"), "cao_tipo": partes[2] if len(partes) > 2 else None}
 
 
@@ -528,7 +620,7 @@ def _concluir(dados, h, m, agora, dia):
     txt = f"História: \"{m['titulo']}\" cumprida, medalha de {medalha}."
     if not prox:
         h["final"] = qual_final(h)
-        h["fim"] = {"em": agora, "dia": dia, "final": h["final"], "atirou": bool(a.get("atirou"))}
+        h["fim"] = {"em": agora, "dia": dia, "final": h["final"]}
         h["hall"] = _hall_atual(h)
         txt = "História: a última página foi escrita. Abra a aba História."
     else:
@@ -561,15 +653,14 @@ def decidir(dados, n, op, agora=None):
 
 
 def fechar_campo(dados, agora=None):
-    """Botão da missão de escolha no campo, depois de marcar o animal: "Deixar ir" (10.6) ou "Fechar o caderno" (12.8)."""
+    """Botão da missão de escolha no campo (10.6), depois de marcar o animal: "Deixar ir"."""
     h = estado(dados)
     a, m = h.get("ativa"), missao_atual(h)
-    if not a or not m or m["tipo"] not in ("escolha", "final") or not a.get("marcados"):
+    if not a or not m or m["tipo"] != "escolha" or not a.get("marcados"):
         return False
     agora, dia = agora or time.time(), dados.get("dia_jogo", 0)
-    if m["tipo"] == "escolha":
-        d = R.DECISOES[4]
-        h["escolhas"].append({"n": 4, "opcao": "A", "dia": dia, "titulo": d["titulo"], "texto": d["A"]})
+    d = R.DECISOES[4]
+    h["escolhas"].append({"n": 4, "opcao": "A", "dia": dia, "titulo": d["titulo"], "texto": d["A"]})
     _concluir(dados, h, m, agora, dia)
     return True
 
@@ -579,7 +670,7 @@ def detalhe(m, a):
     it = a.get("itens") or []
     if m["tipo"] == "rastro":
         return f"{m['meta']} pegadas"
-    if m["tipo"] in ("marcar", "final") or (m["tipo"] == "escolha" and not it):
+    if m["tipo"] == "marcar" or (m["tipo"] == "escolha" and not it):
         n = len(a.get("marcados") or {})
         return f"{n} marcado{'s' if n != 1 else ''}"
     if m["meta"] > 1:
@@ -615,11 +706,6 @@ def avaliar(dados, evento, agora=None):
             h["caminho"].append(dict(_resumo_abate(evento), missao=m["id"]))
             del h["caminho"][:-200]
             return "caminho"
-        if m["tipo"] == "final":           # a última missão: atirar é permitido e muda só a última frase
-            a["abateu_algo"] = a["atirou"] = True
-            a["itens"].append(_resumo_abate(evento))
-            a["marcados"].setdefault("x", id_)
-            return _concluir(dados, h, m, agora, dia)
         if m["tipo"] == "escolha":         # decisão feita no campo: abateu
             f = faltas(m, evento, a, h)
             if f:
@@ -649,7 +735,7 @@ def avaliar(dados, evento, agora=None):
         if len(a["contados"]) >= m["meta"]:
             return _concluir(dados, h, m, agora, dia)
         return "contou"
-    if tipo == "marcado" and m["tipo"] in ("marcar", "escolha", "final") and _casa(evento.get("especie"), m["especie"]):
+    if tipo == "marcado" and m["tipo"] in ("marcar", "escolha") and _casa(evento.get("especie"), m["especie"]):
         reg = (dados.get("marcados") or {}).get(id_) or {}
         if reg.get("reserva") and reg["reserva"] != m["nivel"]:
             return None
@@ -660,14 +746,30 @@ def avaliar(dados, evento, agora=None):
             return None
         if c.get("noite") and _noite(hora) is False:
             return None
-        if m["tipo"] == "final" and _noite(hora, ENTARDECER) is False:
-            return None
         if c.get("chamador") and not _tem(a.get("chamadores"), c["chamador"]):
             return None
         if c.get("sem_chamador") and agora - (agr.get("chamador_ts") or 0) < SEM_CHAMADOR_S:
             return None
         if c.get("roupa") and not _roupa_ok(agr.get("roupa"), c["roupa"]):
             return None
+        if c.get("estrutura") and not evento.get("estrutura"):
+            _avisar(h, f"História: \"{m['titulo']}\" pede a marcação de dentro de uma estrutura de caça. Entre nela e marque de novo.")
+            return None
+        alvo, nome_alvo = alvo_lago(h, c)
+        if nome_alvo:
+            if alvo is None:               # sem censo para escolher: o macho que você marcou passa a ser ele
+                h["lago"] = dict(h.get("lago") or {}, **{ALVO_LAGO["o_grande" if c.get("o_grande") else "o_herdeiro"][0]: id_})
+            elif id_ != alvo:
+                _avisar(h, f"História: esse não é {nome_alvo}. Continue procurando no bando.")
+                return None
+        if c.get("dist_max") and id_ not in a["marcados"]:
+            d = evento.get("distancia_m")
+            if not isinstance(d, (int, float)) or d > c["dist_max"]:
+                # marcou de longe: vale quando o caçador chegar perto dele (avaliar_perto, pela posição ao vivo)
+                a["longe"] = {"id": id_, "dist": round(d) if isinstance(d, (int, float)) else None}
+                _avisar(h, "História: é ele" + (f", a {round(d)} m" if isinstance(d, (int, float)) else "")
+                        + f". Agora chegue a menos de {c['dist_max']} m dele.")
+                return "longe"
         if c.get("casal"):
             if sexo not in (0, 1):
                 return None
@@ -679,12 +781,32 @@ def avaliar(dados, evento, agora=None):
         a["marcados"][chave] = id_
         if c.get("define_alvo"):           # o animal marcado vira "o Fantasma" desta jornada
             h["alvo"] = {"id": id_, "dia": dia, "peso_kg": reg.get("peso_kg"), "sexo": sexo, "especie": evento.get("especie")}
-        if m["tipo"] in ("escolha", "final"):
-            return "marcou"                # falta o botão: deixar ir / fechar o caderno
+        if m["tipo"] == "escolha":
+            return "marcou"                # falta o botão: deixar ir
         if len(a["marcados"]) >= m["meta"]:
             return _concluir(dados, h, m, agora, dia)
         return "contou"
     return None
+
+
+def avaliar_perto(dados, id_, dist_m, agora=None):
+    """Missão de marcar a até X m (12.7): o animal certo já foi marcado de longe e o caçador chegou a `dist_m` dele."""
+    h = dados.get("historia")
+    if not isinstance(h, dict) or not h.get("iniciada") or h.get("pausada") or not h.get("ativa"):
+        return None
+    a = h["ativa"]
+    m = resolver(MISSAO.get(a.get("id")), h)
+    longe = a.get("longe") or {}
+    c = cond_de(m, a) if m else {}
+    if not m or m["tipo"] != "marcar" or not c.get("dist_max") or str(longe.get("id")) != str(id_):
+        return None
+    if not isinstance(dist_m, (int, float)) or dist_m > c["dist_max"]:
+        return None
+    a["marcados"][str(id_)] = str(id_)
+    a.pop("longe", None)
+    if len(a["marcados"]) >= m["meta"]:
+        return _concluir(dados, h, m, agora or time.time(), dados.get("dia_jogo", 0))
+    return "contou"
 
 
 def avaliar_pegadas(dados, total, agora=None):
@@ -762,16 +884,25 @@ def epilogo(dados, h):
     cao = max(caes, key=caes.get) if caes else None
     med = {k: sum(1 for v in fe.values() if v["medalha"] == k) for k in MEDALHAS}
     linhas = list(f["texto"])
-    linhas.append(f"Foram {dias} dia{'s' if dias != 1 else ''} de caça e {len(itens)} animais abatidos nas missões"
+    linhas.append(f"O jornal do condado publicou que Walter Earnshaw não matou ninguém. Foram {dias} dia{'s' if dias != 1 else ''} de caça "
+                  f"e {len(itens)} animais abatidos nas missões"
                   + (f", com um tiro de {round(longe)} m que ainda vão comentar" if longe >= 150 else "") + ".")
     if cao:
         linhas.append(f"{cao} esteve ao seu lado em {caes[cao]} dessas caçadas.")
     linhas.append("O guarda, o açougueiro, o atirador e o adestrador guardaram cada um a sua página por décadas. "
-                  + ("Agora ninguém precisa guardar mais nada." if h["final"] in (1, 2) else "Você sabe o peso disso."))
-    linhas.append("O bando do lago atravessou o inverno." + (" O herdeiro que você poupou está entre eles." if opcao(h, 4) == "A" else ""))
-    linhas.append("No último entardecer você atirou. O lago ficou em silêncio por um bom tempo." if fim.get("atirou")
-                  else "No último entardecer você só olhou. Era o que Walter fazia.")
+                  + ("A última ficou com você." if h["final"] == 3 else "Agora ninguém precisa guardar mais nada."))
+    linhas.append("O bando do lago atravessou o inverno, com o herdeiro que você poupou à frente." if opcao(h, 4) == "A"
+                  else "Sem o grande e sem o herdeiro, a linhagem que Walter contou acaba neste inverno.")
+    g = grande_abatido(h, dados) or {}
+    kg = f"{g['peso_kg']:.1f} kg".replace(".", ",") if isinstance(g.get("peso_kg"), (int, float)) and g["peso_kg"] else None
+    pts = f"{round(g['pontos'])} pontos" if isinstance(g.get("pontos"), (int, float)) and g["pontos"] > 0 else None
+    if kg and pts:
+        linhas.append(f"O grande do lago pesava {kg} e " + (f"deu troféu de {g['medalha']}, com {pts}." if g.get("medalha") else f"fez {pts}, sem medalha.")
+                      + " Você riscou o último nome da lista de Walter.")
+    else:
+        linhas.append((f"O grande do lago pesava {kg}. " if kg else "") + "Você riscou o último nome da lista de Walter.")
     return {"n": h["final"], "titulo": f["titulo"], "texto": linhas, "medalhas": med, "dias": dias,
+            "grande": g or None,
             "escolhas": [{"titulo": e.get("titulo"), "texto": e.get("texto"), "dia": e.get("dia")} for e in h["escolhas"]]}
 
 
@@ -788,7 +919,8 @@ def painel(dados, ctx=None):
     hall = _hall_atual(h)
     saida = {"titulo": R.TITULO, "capa": R.CAPA, "como_funciona": [{"titulo": a, "texto": b} for a, b in T.COMO_FUNCIONA], "total": R.TOTAL_MISSOES, "capitulos_total": len(R.TAMANHOS),
              "iniciada": bool(h["iniciada"]), "pausada": bool(h["pausada"]), "feitas": len(feitas),
-             "esconde_mapa": esconde_mapa(dados), "jornadas": hall["jornadas"], "divida": int(h.get("divida") or 0)}
+             "esconde_mapa": esconde_mapa(dados), "jornadas": hall["jornadas"], "divida": int(h.get("divida") or 0),
+             "reescrita": bool(h.get("reescrita")) and not h["iniciada"]}
     a = h.get("ativa")
     m = missao_atual(h)
     cap_atual = m["cap"] if m else max((MISSAO[i]["cap"] for i in feitas), default=1)
@@ -816,13 +948,16 @@ def painel(dados, ctx=None):
         if c.get("casal"):
             mc = a.get("marcados") or {}
             objetivos = [{"txt": "Marcar um macho no binóculo", "ok": "0" in mc}, {"txt": "Marcar uma fêmea no binóculo", "ok": "1" in mc}]
-        elif m["tipo"] in ("escolha", "final"):
+        elif m["tipo"] == "escolha":
             objetivos = [{"txt": objetivo(m, a), "ok": bool(a.get("marcados"))}]
+        elif m["tipo"] == "marcar" and c.get("o_grande"):       # 12.7: marcar o animal certo e chegar perto dele (em qualquer ordem)
+            objetivos = [{"txt": "Marcar o grande do lago no binóculo", "ok": bool(a.get("longe") or a.get("marcados"))},
+                         {"txt": f"Chegar a menos de {c.get('dist_max') or 80} m dele", "ok": bool(a.get("marcados"))}]
         else:
             objetivos = [{"txt": objetivo(m, a), "ok": False, "prog": pg}]
         saida["missao"] = {
             "id": m["id"], "cap": m["cap"], "n": m["n"], "de": R.TAMANHOS[m["cap"] - 1], "titulo": m["titulo"],
-            "agente": m["agente"], "agente_nome": ag["nome"], "agente_icone": ag["icone"], "fala": m["fala"], "motivo": m["motivo"],
+            "agente": m["agente"], "agente_nome": nome_agente(m), "agente_icone": ag["icone"], "fala": m["fala"], "motivo": m["motivo"],
             "especie": m["especie"], "especie_nome": nome_esp(m["especie"]), "grupo": m.get("grupo") or grupo(m["especie"]), "tipo": m["tipo"],
             "objetivos": objetivos, "requisitos": requisitos(m, a), "progresso": progresso(a, m), "meta": m["meta"],
             "extras": [{"k": k, "txt": ("Com " + CAES[m["cao_tipo"]]) if k == "cao_tipo" and m.get("cao_tipo") in CAES else R.EXTRAS[k]}
@@ -833,8 +968,14 @@ def painel(dados, ctx=None):
             "ajuda": bool(a.get("ajuda")), "ajuda_usada": bool(a.get("ajuda_usada")), "recomecos": a.get("recomecos") or 0,
             "creditos": m.get("creditos"),
             "solto": list(a.get("solto") or []),
-            "campo": ({"marcou": bool(a.get("marcados")), "botao": "Deixar ir (poupar)" if m["tipo"] == "escolha" else "Fechar o caderno"}
-                      if m["tipo"] in ("escolha", "final") else None)}
+            "campo": {"marcou": bool(a.get("marcados")), "botao": "Deixar ir (poupar)"} if m["tipo"] == "escolha" else None}
+        qual = next((k for k in ALVO_LAGO if c.get(k) or (m.get("cond") or {}).get(k)), None)
+        if qual:                               # o animal certo desta missão (escolhido no censo do save)
+            lg, campo = h.get("lago") or {}, ALVO_LAGO[qual][0]
+            saida["missao"]["alvo_lago"] = {"qual": campo, "escolhido": lg.get(campo) is not None, "solto": qual in (a.get("solto") or []),
+                                            "info": lg.get(campo + "_info"), "trocou": lg.get(campo + "_trocou"),
+                                            "longe": (a.get("longe") or {}).get("dist") if a.get("longe") else None,
+                                            "marcado_longe": bool(a.get("longe"))}
     # --- capítulos
     caps = []
     for i, tam in enumerate(R.TAMANHOS, start=1):
@@ -877,6 +1018,13 @@ def painel(dados, ctx=None):
                     "frase": (ag["frases"][0 if conf < 45 else 1 if conf < 75 else 2] if fe or (m and m["agente"] == k)
                               else "Vocês ainda não trabalharam juntos.") if h["iniciada"] else None})
     saida["agentes"] = ags
+    # --- cards de capítulo: os desta jornada e, para os capítulos ainda não fechados nela, os de uma jornada anterior
+    antigos = (h.get("hall") or {}).get("cartoes") or {}
+    cart = []
+    for i in range(1, len(R.TAMANHOS) + 1):
+        x = cartao(h, i, dados) or (dict(antigos[str(i)], de_antes=True) if str(i) in antigos else None)
+        cart.append(dict(x, tem=True, grupo=grupo(x["animal"])) if x else {"n": i, "tem": False})
+    saida["cartoes"] = cart
     # --- tabelas
     livro = []
     for i in ORDEM:
@@ -884,7 +1032,7 @@ def painel(dados, ctx=None):
         if not f:
             continue
         mm = resolver(MISSAO[i], {"escolhas": [{"n": MISSAO[i].get("decisao"), "opcao": f.get("variante", "A")}]})
-        livro.append({"id": i, "titulo": mm["titulo"], "agente": mm["agente"], "agente_nome": R.AGENTES[mm["agente"]]["nome"],
+        livro.append({"id": i, "titulo": mm["titulo"], "agente": mm["agente"], "agente_nome": nome_agente(mm),
                       "agente_icone": R.AGENTES[mm["agente"]]["icone"], "especie": mm["especie"], "grupo": mm.get("grupo") or grupo(mm["especie"]),
                       "especie_nome": nome_esp(mm["especie"]), "detalhe": f.get("detalhe") or "", "arma": nome_arma(f.get("arma")) if f.get("arma") else "",
                       "distancia_m": f.get("distancia_m") if f.get("itens") else None,

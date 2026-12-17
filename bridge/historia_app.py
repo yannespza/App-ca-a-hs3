@@ -11,6 +11,7 @@ Pedidos do usuário que mandam aqui:
 """
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -18,6 +19,7 @@ import statistics
 import time
 import uuid
 
+import censo
 import compat
 import historia
 import historia_roteiro as R
@@ -27,6 +29,12 @@ from especies import grupo_de, nome_especie
 COPIA_RE = re.compile(r"^historia_copia_\d{4}-\d{2}-\d{2}_\d{6}$")
 PARTE_TOP, PARTE_CALCA = "Cosmetics.Character.Clothing.Top", "Cosmetics.Character.Clothing.Bottom"
 ADIANTAMENTO_MAX = 5000
+# 17/12 15h18 (versão 3): o grande do lago e o herdeiro são animais de verdade do save
+LAGO = {"x": -63000.0, "y": -406600.0}     # onde vive o bando de uapitis do lago (Área de Pesca do Reservatório Elk Park)
+LAGO_RAIO_M = 2500                         # os bandos com território a até 2,5 km do lago concorrem juntos: o maior macho deles é o grande
+LAGO_A_CADA_S = 20
+LAGO_ESPERA_S = 90                         # na reserva, espera a leitura dos bandos antes de escolher sem saber onde o bando vive
+MEDALHA_PT = {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
 
 
 def _sha(arq):
@@ -242,6 +250,161 @@ class HistoriaApp:
                     a["solto"] = ["macho_adulto"]
         a["preparada"] = True
 
+    # ------------------------------------------------------------ o grande do lago e o herdeiro (animais de verdade do save)
+    def _historia_machos(self, pop, especie, chave=None):
+        """Machos vivos da espécie no censo do save (só os do bando `chave`, se vier), fora os que você já abateu.
+        Cada um sai com "_classe" (0 filhote … 5 veterano; None sem régua)."""
+        import painel
+        maior = populacao._maiores(pop)
+        abatidos = {str(x.get("id")) for x in self.dados.get("abates") or []}
+        out = []
+        for b in pop["animais"].values():
+            if b.get("sexo") != 0 or not historia._casa(b.get("especie"), especie) or str(b.get("id")) in abatidos:
+                continue
+            if chave and painel._chave_bando(b) != chave:
+                continue
+            out.append(dict(b, _classe=populacao.classe_idx(b.get("idade_dias"), b.get("especie"), maior.get(b.get("especie")))))
+        return out
+
+    def _historia_bandos_lago(self, pop, especie):
+        """Bandos da espécie do mais perto do lago ao mais longe: [(chave do bando no censo, centro {x, y, zonas})].
+        Só responde com o caçador na reserva: as áreas do mapa e a leitura dos bandos são da reserva em que ele está.
+        Liga o bando do censo ao bando do mapa pelo que o app já aprendeu e pela leitura ao vivo (simulacao.bandos_vivos)."""
+        import painel
+        import simulacao
+        centros = painel.centros_bandos(self)
+        da_esp = {g: c for g, c in centros.items() if historia._casa(c.get("especie"), especie)}
+        por_g = {}
+        try:
+            for g, v in simulacao.bandos_vivos(self, pop, centros).items():
+                if g in da_esp and v.get("chave"):
+                    por_g[g] = v["chave"]
+        except Exception as e:
+            print("história: bandos ao vivo:", repr(e))
+        for chave, votos in ((self.dados.get("bando_zonas") or {}).get(self.nivel() or "") or {}).items():
+            g = painel._g_aprendido(votos)
+            if g in da_esp:
+                por_g[g] = chave                    # o que já foi aprendido vale mais que a leitura de agora
+        ordem = sorted(por_g, key=lambda g: math.hypot(da_esp[g]["x"] - LAGO["x"], da_esp[g]["y"] - LAGO["y"]))
+        return [(por_g[g], da_esp[g]) for g in ordem]
+
+    def _historia_info(self, b):
+        """O que a aba mostra do animal escolhido: classe de idade e troféu estimado (potencial × pontos máximos)."""
+        info = {"classe": populacao.CLASSES[b["_classe"]] if isinstance(b.get("_classe"), int) else None,
+                "potencial": b.get("potencial"), "pontos_est": None, "medalha_est": None}
+        try:
+            e = self.dados_especie_jogo(b.get("especie")) or {}
+            med, mx = censo.medalhas_do_sexo(e, 0)
+            if isinstance(mx, (int, float)) and isinstance(b.get("potencial"), (int, float)):
+                info["pontos_est"] = round(b["potencial"] * mx)
+                info["medalha_est"] = MEDALHA_PT.get(censo.nivel_medalha(med, b["potencial"] * mx))
+        except Exception as e:
+            print("história: troféu estimado:", repr(e))
+        return info
+
+    def historia_lago(self, h, m, a):
+        """Missões "o_grande" e "o_herdeiro": escolhe no censo do save os dois animais e confere se continuam vivos.
+        O grande = o macho adulto de maior potencial entre os bandos de uapitis que vivem a até 2,5 km do lago (17/12,
+        usuário: "se tiver um animal platina, seria lindo abater": no save dele o bando colado no lago só tinha macho de
+        prata, e a 1 km havia um de ouro); o bando dele passa a ser "o bando do lago". O herdeiro = o melhor macho novo
+        do mesmo bando. Sumiu do save ou foi abatido fora da missão: escolhe de novo, do mesmo jeito, e avisa.
+        Sem censo, não escolhe (vale qualquer macho: historia.alvo_lago devolve None). Só leitura: nada muda no jogo."""
+        pop = self.pop_aqui(m["nivel"])
+        if not pop or not pop.get("animais"):
+            return
+        esp = m["especie"]
+        lg = dict(h.get("lago") or {})
+        quer_herdeiro = bool((m.get("cond") or {}).get("o_herdeiro"))
+        vivos = {str(b["id"]): b for b in self._historia_machos(pop, esp)}
+        ok_g = lg.get("grande") is not None and str(lg["grande"]) in vivos
+        ok_h = not quer_herdeiro or (lg.get("herdeiro") is not None and str(lg["herdeiro"]) in vivos) or lg.get("sem_herdeiro")
+        if ok_g and ok_h:
+            return
+        aqui = self.em_reserva() and self.nivel() == m["nivel"]
+        adulto = lambda b: (b.get("_classe") if isinstance(b.get("_classe"), int) else 3) >= 3
+        novo_ = lambda b: (b.get("_classe") if isinstance(b.get("_classe"), int) else 3) in (1, 2)
+        forca = lambda b: (b.get("potencial") or 0, b.get("chifre") or 0)
+        chave, centro = lg.get("chave"), None
+        if not ok_g:
+            grupos = []                                      # grupos de [(chave, centro)] por ordem de escolha; no grupo ganha o maior macho
+            if aqui:                                         # os bandos perto do lago concorrem juntos; depois, um a um, do mais perto ao mais longe
+                bl = self._historia_bandos_lago(pop, esp)
+                perto = [x for x in bl if math.hypot(x[1]["x"] - LAGO["x"], x[1]["y"] - LAGO["y"]) / 100 <= LAGO_RAIO_M]
+                grupos += ([perto] if perto else []) + [[x] for x in bl if x not in perto]
+            if not grupos and chave and self._historia_machos(pop, esp, chave):
+                grupos.append([(chave, None)])               # sem saber onde os bandos vivem: o próximo maior do bando de antes
+            escolha = None
+            # o herdeiro que você poupou não vira o grande enquanto houver outro macho (na história ele segue à frente do bando)
+            poupado = str(lg.get("herdeiro")) if historia.opcao(h, 4) == "A" and lg.get("herdeiro") is not None else None
+            # adulto; senão adulto jovem; senão o que houver; por último, até o herdeiro poupado
+            for passo, sem_poupado in ((adulto, True), (lambda b: (b.get("_classe") or 0) >= 2, True), (lambda b: True, True), (lambda b: True, False)):
+                for grupo in grupos:
+                    ms = [(b, ch, ce) for ch, ce in grupo for b in self._historia_machos(pop, esp, ch)
+                          if passo(b) and not (sem_poupado and str(b["id"]) == poupado)]
+                    if ms:
+                        escolha = max(ms, key=lambda t: forca(t[0]))
+                        break
+                if escolha:
+                    break
+            if not escolha:
+                # não deu para saber onde os bandos vivem (fora da reserva, ou a leitura ainda não chegou): espera um pouco
+                # na reserva e então escolhe o melhor macho adulto da reserva inteira (o círculo fica o do roteiro)
+                if not aqui:
+                    return
+                a.setdefault("lago_desde", time.time())
+                if time.time() - a["lago_desde"] < LAGO_ESPERA_S:
+                    return
+                ms = [b for b in vivos.values() if adulto(b)] or list(vivos.values())
+                if not ms:
+                    a["solto"] = sorted(set(a.get("solto") or []) | {"o_grande", "o_herdeiro"})   # não há macho no save: vale qualquer um
+                    return
+                import painel
+                g = max(ms, key=forca)
+                escolha = (g, painel._chave_bando(g), None)
+            g, chave, centro = escolha
+            trocou = lg.get("grande") is not None
+            lg.update(grande=g["id"], grande_info=self._historia_info(g), chave=chave)
+            lg.pop("sem_herdeiro", None)
+            if centro:
+                raio = max([1200] + [math.hypot(z["x"] - centro["x"], z["y"] - centro["y"]) / 100 + 150 for z in centro.get("zonas") or []])
+                lg["circulo"] = {"x": round(centro["x"], -2), "y": round(centro["y"], -2), "raio_m": int(min(raio, 2500))}
+            if trocou:
+                lg["grande_trocou"] = time.time()
+                if (m.get("cond") or {}).get("o_grande"):
+                    a.pop("longe", None)
+                    historia._avisar(h, "História: o grande do lago não está mais vivo. O maior macho que ficou perto do lago passa a ser o grande.")
+            print(f"história: o grande do lago é o {g['id']} (bando {chave}, potencial {g.get('potencial')})")
+            if lg.get("herdeiro") is not None and str(lg["herdeiro"]) == str(g["id"]):
+                lg["herdeiro"] = None
+        if quer_herdeiro and not (lg.get("herdeiro") is not None and str(lg["herdeiro"]) in vivos and str(lg["herdeiro"]) != str(lg["grande"])):
+            outros = [b for b in self._historia_machos(pop, esp, lg.get("chave")) if str(b["id"]) != str(lg["grande"]) and (b.get("_classe") or 1) >= 1]
+            novos = [b for b in outros if novo_(b)] or outros
+            if novos:
+                hd = max(novos, key=forca)
+                if lg.get("herdeiro") is not None:
+                    lg["herdeiro_trocou"] = time.time()
+                    historia._avisar(h, "História: o herdeiro não está mais no bando. O melhor macho novo que ficou passa a ser o herdeiro.")
+                lg.update(herdeiro=hd["id"], herdeiro_info=self._historia_info(hd))
+                print(f"história: o herdeiro é o {hd['id']} (bando {lg.get('chave')}, potencial {hd.get('potencial')})")
+            else:
+                lg.update(herdeiro=None, herdeiro_info=None, sem_herdeiro=True)   # o bando só tem o grande: vale qualquer macho
+                a["solto"] = sorted(set(a.get("solto") or []) | {"o_herdeiro"})
+        h["lago"] = lg
+        self._hist_kit = None
+        self.salvar_pendente = True
+
+    def historia_perto(self, a):
+        """12.7: o grande já foi marcado de longe. Distância de agora entre o caçador e ele (pelo que o jogo mostra perto)."""
+        alvo, pos = str((a.get("longe") or {}).get("id")), (self.estado or {}).get("pos")
+        if not isinstance(pos, dict):
+            return
+        an = self.cache.json(self.caminho("animais.json"), None) or {}
+        if time.time() - (an.get("ts") or 0) > 30:
+            return
+        b = next((x for x in an.get("animais") or [] if str(x.get("id")) == alvo and isinstance(x.get("x"), (int, float))), None)
+        if b:
+            historia.avaliar_perto(self.dados, alvo, math.hypot(b["x"] - pos["x"], b["y"] - pos["y"]) / 100)
+
     def historia_kit(self, m):
         """O que a missão pede e o que o caçador já tem: arma e munição, chamador, chamariz e roupa. Guardado por 10 s."""
         c = getattr(self, "_hist_kit", None)
@@ -438,14 +601,27 @@ class HistoriaApp:
     def cuidar_historia(self):
         """Passo do ciclo: prepara a missão que abriu, anota chamador, chamariz e roupa, lê as pegadas da missão de
         rastro, solta os avisos da história e manda gravar quando algo mudou."""
-        h = self.dados.get("historia")
-        if not isinstance(h, dict) or not h.get("iniciada"):
+        if not isinstance(self.dados.get("historia"), dict):
+            return
+        h = historia.estado(self.dados)          # jornada da versão antiga da história volta para a capa aqui
+        if not h.get("iniciada"):
             return
         agora = time.time()
         m, a = historia.missao_ativa(self.dados), h.get("ativa")
         if m and a:
             if not a.get("preparada"):
                 self.historia_preparar(m, a)
+            cond = m.get("cond") or {}
+            if (cond.get("o_grande") or cond.get("o_herdeiro")) and agora - getattr(self, "_hist_lago_em", 0) > LAGO_A_CADA_S:
+                self._hist_lago_em = agora
+                try:
+                    self.historia_lago(h, m, a)
+                except Exception as e:
+                    print("história: o grande do lago:", repr(e))
+            if a.get("longe") and self.em_reserva():
+                self.historia_perto(a)
+                m, a = historia.missao_ativa(self.dados), h.get("ativa")     # chegou perto: a missão pode ter fechado
+        if m and a:
             cond = m.get("cond") or {}
             mao = self.cache.json(self.caminho("arma_mao.json"), None)
             if isinstance(mao, dict) and "Caller" in str(mao.get("classe") or "") and agora - (mao.get("ts") or 0) < 30:
@@ -482,7 +658,8 @@ class HistoriaApp:
         assin = (len(h.get("feitas") or {}), a.get("id"), len(a.get("contados") or []), a.get("pegadas"), len(a.get("marcados") or {}),
                  a.get("recomecos"), len(h.get("quase") or []), len(h.get("caminho") or []), h.get("pausada"), a.get("ajuda"),
                  len(a.get("chamadores") or []), len(a.get("chamarizes") or []), len(h.get("escolhas") or []), h.get("final"), h.get("divida"),
-                 a.get("preparada"), tuple(x.get("status") for x in h.get("pagamentos") or []), len(h.get("lidos") or []))
+                 a.get("preparada"), tuple(x.get("status") for x in h.get("pagamentos") or []), len(h.get("lidos") or []),
+                 (h.get("lago") or {}).get("grande"), (h.get("lago") or {}).get("herdeiro"), bool(a.get("longe")), tuple(a.get("solto") or []))
         if assin != getattr(self, "_hist_assin", None):
             if getattr(self, "_hist_assin", None) is not None:
                 self.salvar_pendente = True
