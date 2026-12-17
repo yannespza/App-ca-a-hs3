@@ -25,7 +25,7 @@ async function renderHistoria(forcar) {
   // a hora do jogo anda o tempo todo: fica fora da comparação e é trocada no lugar (redesenhar tudo refaz o mini-mapa)
   const agora = novo.missao ? { hora: novo.missao.hora, falta_h: novo.missao.falta_h } : null;
   const assin = JSON.stringify(novo, (k, v) => k === "hora" || k === "falta_h" || k === "creditos" && typeof v !== "object" ? undefined : v)
-    + "|" + hiAba + hiConfirma + hiMsg + JSON.stringify(hiEspaco) + hiRecomecar + (hiLer ? hiLer.chave : "");
+    + "|" + hiAba + hiConfirma + hiMsg + JSON.stringify(hiEspaco) + hiRecomecar + (hiLer ? hiLer.chave : "") + hiDiarioCap;
   hiDados = novo;
   if (!forcar && assin === hiAssin && el.innerHTML) {
     const h = $("hi-agora");
@@ -36,7 +36,7 @@ async function renderHistoria(forcar) {
   const d = hiDados, rolagem = el.scrollTop;
   hiMapa = null;
   if (!d.iniciada) { el.innerHTML = hiCapa(d); return; }
-  const nomeTela = { prologo: "Prólogo", abertura: "Abertura", fechamento: "Fim do capítulo" };
+  const nomeTela = { prologo: "Prólogo", abertura: "Abertura", fechamento: "Fim do capítulo", descoberta: "Missão cumprida" };
   const abas = [["missao", d.tela ? nomeTela[d.tela.tipo] : d.final ? "Final" : d.decisao ? "Decisão" : "Missão"], ["capitulos", "Capítulos"], ["caderno", "Caderno"], ["agentes", "Agentes"], ["tabelas", "Tabelas"], ["medalhas", "Medalhas"]];
   el.innerHTML = `<header class="pag-topo hi-top"><div><h2>${esc(d.titulo)}</h2><p>Capítulo ${d.capitulo} de ${d.capitulos_total} · ${d.feitas} de ${d.total} missões${d.pausada ? " · <b>pausada</b>" : ""}</p></div>
       <div class="hi-prog" title="${d.feitas} de ${d.total} missões"><i style="width:${Math.round(d.feitas / d.total * 100)}%"></i></div></header>
@@ -55,10 +55,12 @@ function hiTela(t, reler) {
       <p class="hi-nota hi-centro-txt">A página ficou guardada no Caderno.</p>` : "";
   const botao = reler ? `<button class="btn-papel" onclick="hiLer=null;renderHistoria(true)">Voltar aos capítulos</button>`
     : `<button class="btn-papel verde hi-ini" id="hi-lido" onclick="hiLido('${t.chave}')">${esc(t.botao)}</button>`;
+  const ganho = t.tipo === "descoberta" ? `<p class="hi-ganho">${t.medalha ? hiMed(t.medalha) : ""}${t.creditos ? ` <span>· ${hiDin(t.creditos)}</span>` : ""}</p>` : "";
   return `<section class="cac-bloco hi-capa hi-leitura hi-${t.tipo}"><span class="hi-etq">${esc(t.tipo === "prologo" ? "Prólogo" : (t.tipo === "abertura" ? "Capítulo " + t.cap : t.sub))}</span>
       <div class="hi-capa-t">${esc(t.titulo)}</div>${t.tipo === "abertura" ? `<p class="hi-onde">${esc(t.sub)}</p>` : ""}
+      ${t.tipo === "descoberta" ? `<p class="hi-onde">O que você descobriu</p>` : ""}
       <div class="hi-texto">${t.texto.map(x => `<p>${esc(x)}</p>`).join("")}</div>
-      ${pagina}${placar}
+      ${pagina}${placar}${ganho}
       ${hiMsg && !reler ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
       <div class="hi-bot hi-centro">${botao}</div></section>`;
 }
@@ -74,7 +76,10 @@ function hiCapa(d) {
   const vistos = d.medalhas.finais.filter(f => f.tem).length;
   return `<section class="cac-bloco hi-capa"><div class="hi-capa-t">${esc(d.titulo)}</div><p>${esc(d.capa)}</p>
       <p class="hi-nota">${d.capitulos_total} capítulos · ${d.total} missões · Colorado e Texas${d.jornadas ? ` · você já viu ${vistos} de ${d.medalhas.finais.length} finais` : ""}</p>
-      ${hiConfirma ? "" : `<button class="btn-papel verde hi-ini" onclick="hiConfirma=true;hiMsg='';renderHistoria(true)">${d.jornadas ? "Começar de novo" : "Iniciar história"}</button>`}</section>
+      </section>
+    ${hiConfirma ? "" : `<section class="cac-bloco hi-como"><h3>Como funciona o modo história</h3>
+      <div class="hi-como-g">${(d.como_funciona || []).map(c => `<div><b>${esc(c.titulo)}</b><p>${esc(c.texto)}</p></div>`).join("")}</div>
+      <div class="hi-bot hi-centro"><button class="btn-papel verde hi-ini" onclick="hiConfirma=true;hiMsg='';renderHistoria(true)">${d.jornadas ? "Começar de novo" : "Iniciar história"}</button></div></section>`}
     ${hiConfirma ? `<section class="cac-bloco hi-aviso"><h3>Antes de começar</h3>
       <p>Vou guardar uma <b>cópia de segurança</b> do seu save de hoje, com todos os animais. A história continua no seu save de sempre, com tudo o que você já tem.</p>
       <p class="hi-nota">Se um dia quiser voltar a este ponto: Ajustes › História › Voltar para a cópia, no PC e com o jogo fechado.</p>
@@ -164,10 +169,10 @@ function hiMissao(d) {
     <section class="cac-bloco hi-m1">
       <div class="hi-mtopo"><span class="hi-etq">Capítulo ${m.cap} · missão ${m.n} de ${m.de}</span>${estado}</div>
       <h3 class="hi-mt">${esc(m.titulo)}</h3>
-      ${m.abertura ? `<p class="hi-abre">${esc(m.abertura)}</p>` : ""}
+      <p class="hi-narra">${esc(m.motivo)}</p>
       <p class="hi-quem">${hiAg(m.agente, m.agente_nome, m.agente_icone)}</p>
       <p class="hi-fala">“${esc(m.fala)}”</p>
-      <div class="hi-alvo">${hiEsp(m.especie, m.grupo, m.especie_nome, m.motivo)}</div>
+      <div class="hi-alvo">${hiEsp(m.especie, m.grupo, m.especie_nome, "")}</div>
       <ul class="hi-obj">${m.objetivos.map(o => `<li class="${o.ok ? "ok" : ""}">${esc(o.txt)}${o.prog ? ` <b class="hi-pg">${o.prog}</b>` : ""}</li>`).join("")}</ul>
       ${m.solto.length ? `<p class="hi-nota">O censo desta reserva não tem macho adulto dessa espécie agora: qualquer animal dela vale.</p>` : ""}
       ${m.recomecos ? `<p class="hi-nota">A contagem recomeçou ${m.recomecos} vez${m.recomecos === 1 ? "" : "es"}: nesta missão é para observar, sem atirar nessa espécie.</p>` : ""}
@@ -265,7 +270,20 @@ function hiCaderno(d) {
     <section class="cac-bloco"><h3>Suas escolhas <small class="item-sub">· ${c.escolhas.length} de ${c.escolhas_total}</small></h3>
       ${c.escolhas.length ? c.escolhas.map(e => `<p><b>${esc(e.titulo || "")}</b><small class="hi-sub">${esc(e.texto || "")} · dia ${e.dia}</small></p>`).join("") : `<p class="vazio">Nenhuma ainda.</p>`}
       <p class="hi-nota">Cada escolha feita fica registrada aqui, com o dia do jogo. O app avisa que ela muda a história, mas não diz como.</p></section></div>
-    ${atual && atual.fecho ? `<section class="cac-bloco hi-livre hi-fecho">${esc(atual.fecho)}</section>` : ""}`;
+    ${atual && atual.fecho ? `<section class="cac-bloco hi-livre hi-fecho">${esc(atual.fecho)}</section>` : ""}
+    ${hiDiario(d)}`;
+}
+
+// Diário da história: o que cada missão revelou, um capítulo por vez (no fim da jornada são 73 entradas)
+let hiDiarioCap = 0;
+function hiDiario(d) {
+  const lista = d.caderno.diario || [];
+  if (!lista.length) return `<section class="cac-bloco hi-diario"><h3>Diário da história</h3><p class="vazio">O que cada missão revelar fica guardado aqui, capítulo por capítulo.</p></section>`;
+  const caps = [...new Set(lista.map(x => x.cap))];
+  const cap = caps.includes(hiDiarioCap) ? hiDiarioCap : caps[caps.length - 1];
+  return `<section class="cac-bloco hi-diario"><h3>Diário da história <small class="item-sub">· ${lista.length} de ${d.total} missões</small></h3>
+    ${caps.length > 1 ? `<div class="hi-ler">${caps.map(n => `<button class="btn-papel hi-mini ${n === cap ? "verde" : ""}" onclick="hiDiarioCap=${n};renderHistoria(true)">Capítulo ${n}</button>`).join("")}</div>` : ""}
+    ${lista.filter(x => x.cap === cap).map(x => `<div class="hi-dia"><b>${esc(x.id)} · ${esc(x.titulo)}</b><small class="hi-sub">${esc(x.agente_nome)}</small>${x.texto.map(t => `<p>${esc(t)}</p>`).join("")}</div>`).join("")}</section>`;
 }
 
 // ------------------------------------------------------------ agentes

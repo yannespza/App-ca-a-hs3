@@ -63,3 +63,13 @@ Combinado (13h08, "Blz. Combinado"): prólogo depois do Iniciar; abertura antes 
 `bridge/historia_textos.py` (conta a história: não citar). Regras em `historia.tela_pendente`, `marcar_lido` e `_tela`;
 ação `lido` em `historia_app`; decidir só depois de ler o fim do capítulo. O fim do capítulo 12 é o próprio final.
 
+**17/12 13h29 — missões dentro da história.** Usuário: "cada missão deve ter uma justificativa junto a história. Nenhuma
+missão deve ser atoa ou solta"; o motivo fica "dentro da história", sem bloco à parte. Feito: `historia_textos.MOTIVOS`
+(95, narração que abre a missão, no lugar do motivo do roteiro; o cartão mostra a narração e depois a fala),
+`DESCOBERTAS` (94: tela "Missão cumprida · O que você descobriu" depois de cada missão, guardada no Diário da história
+do Caderno, por capítulo), versões sem Walter da 12.5 e 12.6, e a tela "Como funciona o modo história" na capa.
+As 6 missões de motivo fraco (2.2, 8.2, 8.5, 7.2B, 1.4, 6.5) foram reescritas.
+
+**17/12 13h31 — o dono vai ler a história toda** para ajustar: o documento completo é entregue a ele. Continua sem
+spoiler em commit e popup (o amigo recebe as versões).
+

@@ -844,6 +844,7 @@ try:
         _pd = json.loads(get("/api/historia")[1])
         confere(_pd.get("decisao", {}).get("n") == 1 and "missao" not in _pd, "história: decisão esperando aparece na página no lugar da missão")
         _hh["paginas"] = sorted(set(_hh.get("paginas") or []) | {3})        # fim do capítulo 3 ainda não lido: decide depois
+        _hh["lidos"] = [x for x in _hi._ja_passou(_hh) if x != "fecha3"]   # o que já passou neste teste conta como lido
         _rd0 = json.loads(post("/api/historia", {"acao": "decidir", "n": 1, "opcao": "B"})[1])
         _pf = json.loads(get("/api/historia")[1])
         _rf = json.loads(post("/api/historia", {"acao": "lido", "chave": _pf.get("tela", {}).get("chave")})[1])

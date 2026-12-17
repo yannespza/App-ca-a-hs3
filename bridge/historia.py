@@ -83,7 +83,8 @@ def _ja_passou(h):
         caps_abertos = {MISSAO[i]["cap"] for i in h.get("feitas") or {}} | {m["cap"]}
     else:
         caps_abertos = {MISSAO[i]["cap"] for i in h.get("feitas") or {}}
-    return ["prologo"] + [f"abre{c}" for c in sorted(caps_abertos)] + [f"fecha{c}" for c in sorted(caps)]
+    return (["prologo"] + [f"abre{c}" for c in sorted(caps_abertos)] + [f"fecha{c}" for c in sorted(caps)]
+            + [f"desc{i}" for i in (h.get("feitas") or {})])
 
 
 def _paragrafos(lista, h):
@@ -101,6 +102,17 @@ def _paragrafos(lista, h):
 
 def _tela(h, chave):
     """Uma tela de texto pela chave ("prologo", "abre3", "fecha3"), já com as escolhas desta jornada."""
+    if chave.startswith("desc"):
+        i = chave[4:]
+        f = (h.get("feitas") or {}).get(i)
+        m = resolver(MISSAO.get(i), h) if f else None     # a decisão da variante já foi tomada: resolve igual a quando foi jogada
+        if not m or not m.get("descoberta"):
+            return None
+        ag = R.AGENTES[m["agente"]]
+        return {"chave": chave, "tipo": "descoberta", "cap": m["cap"], "id": i, "titulo": m["titulo"],
+                "sub": f"Missão {m['cap']}.{m['n']} cumprida", "agente_nome": ag["nome"],
+                "texto": _paragrafos(m["descoberta"], h), "medalha": f.get("medalha"),
+                "creditos": int(MISSAO[i].get("creditos") or 0) - int(f.get("desconto") or 0), "botao": "Continuar"}
     if chave == "prologo":
         return {"chave": chave, "tipo": "prologo", "titulo": T.PROLOGO["titulo"], "sub": "Antes do capítulo 1",
                 "texto": list(T.PROLOGO["texto"]), "botao": "Começar"}
@@ -131,6 +143,9 @@ def tela_pendente(h):
     lidos = set(h.get("lidos") or [])
     if "prologo" not in lidos:
         return "prologo"
+    for i in ORDEM:                                    # 17/12 13h29: o que a missão cumprida revelou, antes de tudo
+        if i in (h.get("feitas") or {}) and f"desc{i}" not in lidos and i in T.DESCOBERTAS:
+            return f"desc{i}"
     for c in sorted(h.get("paginas") or []):
         if c != 12 and f"fecha{c}" not in lidos:       # o fechamento do capítulo 12 é o próprio final
             return f"fecha{c}"
@@ -162,9 +177,14 @@ def resolver(m, h):
     v = "B" if m.get("decisao") and m.get("variantes") and opcao(h, m["decisao"]) == "B" else "A"
     r = dict(m, **(m["variantes"]["B"] if v == "B" else {}), variante=v)
     r.pop("variantes", None)
-    # finais em que Walter não vem (2 e 4): duas missões do capítulo 12 mudam só o motivo
+    # 17/12 13h29: o motivo é a narração da história (historia_textos.MOTIVOS), e cada missão tem o que se descobre ao cumprir
+    chave = m["id"] + ("B" if v == "B" else "")
+    r["motivo"] = T.MOTIVOS.get(chave, r["motivo"])
+    r["descoberta"] = T.DESCOBERTAS.get(chave)
+    # finais em que Walter não vem (2 e 4): duas missões do capítulo 12 mudam o motivo e o que acontece
     if v == "A" and m["id"] in R.MOTIVO_SEM_WALTER and opcao(h, 5) == "A" and (opcao(h, 3) == "B" or opcao(h, 4) == "B"):
-        r["motivo"] = R.MOTIVO_SEM_WALTER[m["id"]]
+        r["motivo"] = T.MOTIVOS_SEM_WALTER.get(m["id"]) or R.MOTIVO_SEM_WALTER[m["id"]]
+        r["descoberta"] = T.DESCOBERTAS_SEM_WALTER.get(m["id"], r["descoberta"])
     return r
 
 
@@ -766,7 +786,7 @@ def painel(dados, ctx=None):
     h = estado(dados)
     feitas = h["feitas"]
     hall = _hall_atual(h)
-    saida = {"titulo": R.TITULO, "capa": R.CAPA, "total": R.TOTAL_MISSOES, "capitulos_total": len(R.TAMANHOS),
+    saida = {"titulo": R.TITULO, "capa": R.CAPA, "como_funciona": [{"titulo": a, "texto": b} for a, b in T.COMO_FUNCIONA], "total": R.TOTAL_MISSOES, "capitulos_total": len(R.TAMANHOS),
              "iniciada": bool(h["iniciada"]), "pausada": bool(h["pausada"]), "feitas": len(feitas),
              "esconde_mapa": esconde_mapa(dados), "jornadas": hall["jornadas"], "divida": int(h.get("divida") or 0)}
     a = h.get("ativa")
@@ -811,7 +831,7 @@ def painel(dados, ctx=None):
             "chamariz": c.get("chamariz"), "lugar": m["lugar"], "nivel": m["nivel"], "reserva": cap["reserva"], "circulo": m["circulo"],
             "aqui": ctx.get("nivel") == m["nivel"], "janela": _faixas(janela), "falta_h": falta, "hora": ctx.get("hora"),
             "ajuda": bool(a.get("ajuda")), "ajuda_usada": bool(a.get("ajuda_usada")), "recomecos": a.get("recomecos") or 0,
-            "creditos": m.get("creditos"), "abertura": cap["abertura"] if m["n"] == 1 else None,
+            "creditos": m.get("creditos"),
             "solto": list(a.get("solto") or []),
             "campo": ({"marcou": bool(a.get("marcados")), "botao": "Deixar ir (poupar)" if m["tipo"] == "escolha" else "Fechar o caderno"}
                       if m["tipo"] in ("escolha", "final") else None)}
@@ -842,7 +862,10 @@ def painel(dados, ctx=None):
         tem = bool(tem and p)
         pags.append({"n": i, "tem": tem, "titulo": p["titulo"] if tem else None, "texto": p["texto"] if tem else None,
                      "fecho": (R.CAPITULOS[i].get("fecho") or None) if tem else None})
-    saida["caderno"] = {"paginas": pags, "achadas": sum(1 for p in pags if p["tem"]), "escolhas": h["escolhas"], "escolhas_total": len(R.DECISOES)}
+    lidos_set = set(h.get("lidos") or [])
+    diario = [t for t in (_tela(h, f"desc{i}") for i in ORDEM if i in feitas and f"desc{i}" in lidos_set) if t]
+    saida["caderno"] = {"paginas": pags, "achadas": sum(1 for p in pags if p["tem"]), "escolhas": h["escolhas"], "escolhas_total": len(R.DECISOES),
+                        "diario": [{"id": t["id"], "cap": t["cap"], "titulo": t["titulo"], "agente_nome": t["agente_nome"], "texto": t["texto"]} for t in diario]}
     # --- agentes
     ags = []
     for k, ag in R.AGENTES.items():

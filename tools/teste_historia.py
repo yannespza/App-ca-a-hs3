@@ -13,6 +13,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "bridge"))
 import historia  # noqa: E402
 import historia_roteiro as R  # noqa: E402
+import historia_textos as T  # noqa: E402
 from missoes import nao_percebeu  # noqa: E402
 
 falhas = []
@@ -137,7 +138,7 @@ confere(h["ativa"]["id"] == "2.1" and h["paginas"] == [1], "fim do capítulo 1: 
 confere(len(h["pagamentos"]) == 5 and len({x["id"] for x in h["pagamentos"]}) == 5, "cinco pagamentos, cada um com a sua referência")
 
 p = historia.painel(d, {"nome_arma": lambda x: "ARMA " + x, "nome_especie": lambda t: "ESP"})
-confere(p["feitas"] == 5 and p["missao"]["id"] == "2.1" and p["missao"]["abertura"] == R.CAPITULOS[2]["abertura"] and p["capitulo"] == 2,
+confere(p["feitas"] == 5 and p["missao"]["id"] == "2.1" and p["missao"]["motivo"] == T.MOTIVOS["2.1"] and p["capitulo"] == 2,
         "painel: capítulo 2 aberto, com a abertura na primeira missão")
 confere(p["capitulos"][0]["completo"] and p["capitulos"][0]["nome"] == "O caderno" and p["capitulos"][1]["nome"] == R.CAPITULOS[2]["nome"]
         and p["capitulos"][2]["nome"] is None, "painel: o capítulo 3 continua fechado e sem nome")
@@ -359,7 +360,8 @@ t = json.dumps(historia.painel(dn), ensure_ascii=False)
 confere(all(f'"{historia.MISSAO[i]["titulo"]}"' not in t and historia.MISSAO[i]["fala"] not in t for i in historia.ORDEM[1:]),
         "painel da 1.1 não entrega o nome nem a fala de nenhuma das outras 73 missões")
 confere(all(R.CAPITULOS[c]["nome"] not in t and R.CAPITULOS[c]["abertura"] not in t for c in range(2, 13)), "nem o nome ou a abertura dos capítulos fechados")
-confere(historia.painel(dn)["missao"]["abertura"] and historia.painel(dn)["missao"]["de"] == 5, "primeira missão do capítulo traz a abertura")
+confere("abertura" not in historia.painel(dn)["missao"] and historia.painel(dn)["missao"]["de"] == 5,
+        "a abertura do capítulo fica na tela própria, e não repetida no cartão da missão")
 historia.avaliar(dn, abate(COELHO))
 historia.avaliar(dn, abate(COELHO, distancia_m=12.0))
 confere(dn["historia"]["feitas"]["1.1"]["medalha"] == "prata", "1.1 sem ajuda, um coelho a 12 m: prata (só um extra)")
@@ -390,7 +392,6 @@ confere(len(abatidas) == 37, f"roteiro: as 37 espécies das duas reservas entram
 
 # --- 17/12 13h08 (usuário: "Achei que teria uma tela contando a história. Que cada capitulo teria uma história pra ambientar"):
 # prólogo, abertura de cada capítulo e fim de capítulo, na ordem da história e sem entregar o que ainda não aconteceu
-import historia_textos as T  # noqa: E402
 
 def _todos(lista):
     """Todos os parágrafos possíveis de uma lista de textos (as duas versões dos que dependem de decisão)."""
@@ -430,6 +431,9 @@ def jornada_lendo(ops):
             for n in range(1, 12):
                 if n not in h["paginas"]:
                     vaz += [("fecha", n) for x in _todos(T.FECHAMENTOS[n]) if x in js]
+            for k, v in T.DESCOBERTAS.items():            # o que uma missão revela não aparece antes de ela ser cumprida
+                if k.rstrip("B") not in h["feitas"]:
+                    vaz += [("desc", k) for x in _todos(v) if len(x) > 40 and x in js]
             ordem.append(tp)
             textos[tp] = pn["tela"]["texto"]
             assert historia.marcar_lido(d, tp)
@@ -446,7 +450,9 @@ def jornada_lendo(ops):
     return d, ordem, textos, vaz
 
 
-_esperada = ["prologo", "abre1"] + [x for n in range(1, 12) for x in (f"fecha{n}", f"abre{n + 1}")]
+_esperada = ["prologo"]
+for _c in range(1, 13):
+    _esperada += [f"abre{_c}"] + [f"desc{m['id']}" for m in R.MISSOES if m["cap"] == _c and m["id"] != "12.8"] + ([f"fecha{_c}"] if _c < 12 else [])
 _erros_t = []
 for combo in itertools.product("AB", repeat=5):
     ops = dict(zip(range(1, 6), combo))
@@ -462,14 +468,26 @@ for combo in itertools.product("AB", repeat=5):
         for p in a["texto"]:
             if isinstance(p, dict) and (p[ops[p["dec"]]] not in textos[f"abre{n}"] or p["B" if ops[p["dec"]] == "A" else "A"] in textos[f"abre{n}"]):
                 _erros_t.append((combo, "abre", n))
+    sem_walter = ops[5] == "A" and (ops[3] == "B" or ops[4] == "B")
+    for m in R.MISSOES:                          # cada missão cumprida mostra o que revelou, na versão jogada
+        if m["id"] == "12.8":
+            continue
+        k = m["id"] + ("B" if m.get("decisao") and m.get("variantes") and ops[m["decisao"]] == "B" else "")
+        esp = T.DESCOBERTAS_SEM_WALTER[m["id"]] if sem_walter and k in T.DESCOBERTAS_SEM_WALTER else T.DESCOBERTAS[k]
+        esp = [p if isinstance(p, str) else p[ops[p["dec"]]] for p in esp]
+        if textos.get(f"desc{m['id']}") != esp:
+            _erros_t.append((combo, "desc", m["id"]))
     for n, f in T.FECHAMENTOS.items():
         if R.CAPITULOS[n].get("fecho") and textos[f"fecha{n}"][0] != R.CAPITULOS[n]["fecho"]:
             _erros_t.append((combo, "fecho", n))
         for p in f:
             if isinstance(p, dict) and p[ops[p["dec"]]] not in textos[f"fecha{n}"]:
                 _erros_t.append((combo, "fecha", n))
-confere(not _erros_t, f"telas de texto nas 32 jornadas: prólogo, abertura, fim de capítulo antes da decisão, na ordem, "
-                      f"com o parágrafo da escolha feita e sem entregar capítulo futuro {_erros_t[:2]}")
+confere(not _erros_t, f"telas de texto nas 32 jornadas: prólogo, abertura, o que cada missão revelou, fim de capítulo antes da "
+                      f"decisão, na ordem, com o parágrafo da escolha feita e sem entregar o que ainda não aconteceu {_erros_t[:2]}")
+_mot = {m["id"] + ("B" if v == "B" else ""): historia.resolver(m, {"escolhas": [{"n": m.get("decisao"), "opcao": v}]})["motivo"]
+        for m in R.MISSOES for v in (["A", "B"] if m.get("variantes") else ["A"])}
+confere(len(_mot) == 95 and all(_mot[k] == T.MOTIVOS[k] for k in _mot), "as 95 missões escritas têm o motivo contado como parte da história")
 
 # a tela vem antes da missão na página, e a decisão só depois do fim do capítulo
 dt = novo()
