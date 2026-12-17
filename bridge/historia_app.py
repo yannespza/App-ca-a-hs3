@@ -393,6 +393,22 @@ class HistoriaApp:
         self._hist_kit = None
         self.salvar_pendente = True
 
+    def historia_ensaio(self):
+        """Conferência, só leitura e só no PC (/api/historia_ensaio): quem o app escolheria AGORA como o grande do lago e
+        o herdeiro, num rascunho que não toca na história em andamento; e o que o jogo diz sobre estrutura de caça."""
+        import simulacao
+        h, a = {"iniciada": 1, "escolhas": [], "lago": None}, {"solto": [], "lago_desde": 0}
+        m = historia.resolver(historia.MISSAO["10.6"], h)
+        guardado = (getattr(self, "_hist_kit", None), self.salvar_pendente)
+        try:
+            self.historia_lago(h, m, a)
+        finally:
+            self._hist_kit, self.salvar_pendente = guardado
+        pop = self.pop_aqui(m["nivel"])
+        return {"lago": h.get("lago"), "solto": a.get("solto"), "em_reserva": bool(self.em_reserva()), "nivel": self.nivel(),
+                "censo": len((pop or {}).get("animais") or {}), "bichos_ao_vivo": len(simulacao.bichos(self) or {}),
+                "estrutura": (self.estado or {}).get("estrutura"), "na_estrutura": getattr(self, "na_estrutura", None)}
+
     def historia_perto(self, a):
         """12.7: o grande já foi marcado de longe. Distância de agora entre o caçador e ele (pelo que o jogo mostra perto)."""
         alvo, pos = str((a.get("longe") or {}).get("id")), (self.estado or {}).get("pos")

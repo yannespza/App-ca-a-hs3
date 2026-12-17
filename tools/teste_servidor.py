@@ -874,6 +874,9 @@ try:
             confere(_pl["alvo_lago"]["qual"] == "herdeiro" and _pl["alvo_lago"]["escolhido"] and abs(_pl["circulo"]["x"] - _cen["g1"]["x"]) < 100
                     and "herdeiro" in _pl["objetivos"][0]["txt"], "história: o cartão da 10.6 mostra o herdeiro escolhido e o círculo do bando dele")
             _antes = dict(_lg)
+            _en = json.loads(get("/api/historia_ensaio")[1])
+            confere(_en["lago"]["grande"] == 501 and _en["lago"]["herdeiro"] == 503 and _en["censo"] == 5 and _hh["lago"] == _antes,
+                    "história: a conferência (ensaio) diz quem seria escolhido sem tocar na história em andamento")
             k.historia_lago(_hh, _m106, _hh["ativa"])
             confere(_hh["lago"] == _antes, "história: com os dois vivos no save, a escolha não muda")
             k.dados["abates"].append({"id": 501, "especie": "Animals.Types.Elk"})      # o grande foi abatido fora da missão

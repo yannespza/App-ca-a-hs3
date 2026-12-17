@@ -6868,6 +6868,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.dicas_iniciantes())
         if caminho == "/api/historia_copias":        # 17/12: cópias de segurança da história (Ajustes › Voltar para a cópia)
             return self.responder(200, {"copias": APP.historia_copias(), "jogo_aberto": bool(compat.jogo_rodando()), "local": self.local()})
+        if caminho == "/api/historia_ensaio":        # 17/12: conferência do animal certo das missões (só leitura, só no PC)
+            if not self.local():
+                return self.responder(403, {"ok": False})
+            with APP.lock:
+                return self.responder(200, APP.historia_ensaio())
         if caminho == "/api/historia":               # 17/12: aba História ("A Linhagem")
             with APP.lock:
                 return self.responder(200, APP.historia_painel())
