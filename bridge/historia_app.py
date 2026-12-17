@@ -366,11 +366,17 @@ class HistoriaApp:
             historia.pausar(self.dados, acao == "pausar")
         elif acao == "ajuda":
             historia.ajuda(self.dados, bool(corpo.get("ligar")))
+        elif acao == "lido":
+            # 17/12 13h08: botão das telas de texto (prólogo, abertura e fechamento de capítulo)
+            if not historia.marcar_lido(self.dados, str(corpo.get("chave") or "")):
+                return {"ok": False, "erro": "Essa página já foi lida."}
         elif acao == "decidir":
             try:
                 n = int(corpo.get("n"))
             except (TypeError, ValueError):
                 n = None
+            if str(historia.tela_pendente(h) or "").startswith("fecha"):
+                return {"ok": False, "erro": "Leia o fim do capítulo antes de decidir."}
             if not historia.decidir(self.dados, n, corpo.get("opcao")):
                 return {"ok": False, "erro": "Essa decisão não está aberta agora."}
         elif acao == "campo":
@@ -476,7 +482,7 @@ class HistoriaApp:
         assin = (len(h.get("feitas") or {}), a.get("id"), len(a.get("contados") or []), a.get("pegadas"), len(a.get("marcados") or {}),
                  a.get("recomecos"), len(h.get("quase") or []), len(h.get("caminho") or []), h.get("pausada"), a.get("ajuda"),
                  len(a.get("chamadores") or []), len(a.get("chamarizes") or []), len(h.get("escolhas") or []), h.get("final"), h.get("divida"),
-                 a.get("preparada"), tuple(x.get("status") for x in h.get("pagamentos") or []))
+                 a.get("preparada"), tuple(x.get("status") for x in h.get("pagamentos") or []), len(h.get("lidos") or []))
         if assin != getattr(self, "_hist_assin", None):
             if getattr(self, "_hist_assin", None) is not None:
                 self.salvar_pendente = True

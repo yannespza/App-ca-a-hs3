@@ -388,6 +388,113 @@ confere(all(historia.objetivo(m) and "None" not in historia.objetivo(m) and len(
 abatidas = {(m["nivel"], m["especie"]) for m in R.MISSOES if m["tipo"] == "abate"}
 confere(len(abatidas) == 37, f"roteiro: as 37 espécies das duas reservas entram com pelo menos um abate ({len(abatidas)})")
 
+# --- 17/12 13h08 (usuário: "Achei que teria uma tela contando a história. Que cada capitulo teria uma história pra ambientar"):
+# prólogo, abertura de cada capítulo e fim de capítulo, na ordem da história e sem entregar o que ainda não aconteceu
+import historia_textos as T  # noqa: E402
+
+def _todos(lista):
+    """Todos os parágrafos possíveis de uma lista de textos (as duas versões dos que dependem de decisão)."""
+    out = []
+    for p in lista:
+        out += [p["A"], p["B"]] if isinstance(p, dict) else [p]
+    return out
+
+
+confere(set(T.ABERTURAS) == set(range(1, 13)) and set(T.FECHAMENTOS) == set(range(1, 12)) and len(T.PROLOGO["texto"]) >= 4,
+        "telas de texto: prólogo, abertura dos 12 capítulos e fim dos capítulos 1 a 11 (o fim do 12 é o final)")
+_dec_ok = all(R.DECISOES[p["dec"]]["cap"] < n for n, a in T.ABERTURAS.items() for p in a["texto"] if isinstance(p, dict)) \
+    and all(R.DECISOES[p["dec"]]["cap"] <= n for n, f in T.FECHAMENTOS.items() for p in f if isinstance(p, dict))
+confere(_dec_ok, "telas de texto: parágrafo que depende de decisão só aparece depois de a decisão ser tomada")
+_palavras = [x for x in _todos(T.PROLOGO["texto"]) + [y for a in T.ABERTURAS.values() for y in _todos(a["texto"])]
+             + [y for f in T.FECHAMENTOS.values() for y in _todos(f)]]
+confere(not any(x.lstrip().lower().startswith("rapaz") for x in _palavras) and all(len(x) < 420 for x in _palavras),
+        "telas de texto: parágrafos curtos e sem \"Rapaz\"")
+
+
+def jornada_lendo(ops):
+    """Joga a história inteira lendo cada tela quando ela aparece. Devolve (ordem das telas, textos, vazamentos)."""
+    d = novo()
+    h = d["historia"]
+    ordem, textos, vaz = [], {}, []
+    for _ in range(400):
+        tp = historia.tela_pendente(h)
+        pn = historia.painel(d)
+        if tp:
+            assert pn.get("tela") and pn["tela"]["chave"] == tp, (tp, pn.get("tela"))
+            assert not historia.marcar_lido(d, "fecha99"), "pulou a ordem"
+            # nada de capítulo que ainda não abriu nem fim de capítulo que ainda não acabou
+            js = json.dumps(pn, ensure_ascii=False)
+            cap_aberto = max([historia.MISSAO[i]["cap"] for i in h["feitas"]] + [int(tp[4:]) if tp.startswith("abre") else 1])
+            for n in range(cap_aberto + 1, 13):
+                vaz += [("abre", n) for x in _todos(T.ABERTURAS[n]["texto"]) if x in js]
+            for n in range(1, 12):
+                if n not in h["paginas"]:
+                    vaz += [("fecha", n) for x in _todos(T.FECHAMENTOS[n]) if x in js]
+            ordem.append(tp)
+            textos[tp] = pn["tela"]["texto"]
+            assert historia.marcar_lido(d, tp)
+            continue
+        if h.get("decisao_pendente"):
+            n = h["decisao_pendente"]
+            assert historia.decidir(d, n, ops[n]), n
+            continue
+        m = historia.missao_atual(h)
+        if not m:
+            break
+        r = historia.avaliar(d, abate(m["especie"], calibre=m["calibre"], zona_tipo="Eating")) if m["id"] == "1.5" else cumprir(d, ops[4])
+        assert r in ("ouro", "prata", "bronze", "ok"), (m["id"], r)
+    return d, ordem, textos, vaz
+
+
+_esperada = ["prologo", "abre1"] + [x for n in range(1, 12) for x in (f"fecha{n}", f"abre{n + 1}")]
+_erros_t = []
+for combo in itertools.product("AB", repeat=5):
+    ops = dict(zip(range(1, 6), combo))
+    try:
+        dl, ordem, textos, vaz = jornada_lendo(ops)
+    except AssertionError as e:
+        _erros_t.append((combo, "parou", e.args))
+        continue
+    if ordem != _esperada or vaz or not dl["historia"].get("final") or historia.tela_pendente(dl["historia"]):
+        _erros_t.append((combo, ordem[:4], vaz[:3]))
+        continue
+    for n, a in T.ABERTURAS.items():           # cada parágrafo de decisão saiu na versão da escolha feita
+        for p in a["texto"]:
+            if isinstance(p, dict) and (p[ops[p["dec"]]] not in textos[f"abre{n}"] or p["B" if ops[p["dec"]] == "A" else "A"] in textos[f"abre{n}"]):
+                _erros_t.append((combo, "abre", n))
+    for n, f in T.FECHAMENTOS.items():
+        if R.CAPITULOS[n].get("fecho") and textos[f"fecha{n}"][0] != R.CAPITULOS[n]["fecho"]:
+            _erros_t.append((combo, "fecho", n))
+        for p in f:
+            if isinstance(p, dict) and p[ops[p["dec"]]] not in textos[f"fecha{n}"]:
+                _erros_t.append((combo, "fecha", n))
+confere(not _erros_t, f"telas de texto nas 32 jornadas: prólogo, abertura, fim de capítulo antes da decisão, na ordem, "
+                      f"com o parágrafo da escolha feita e sem entregar capítulo futuro {_erros_t[:2]}")
+
+# a tela vem antes da missão na página, e a decisão só depois do fim do capítulo
+dt = novo()
+pt = historia.painel(dt)
+confere(pt["tela"]["tipo"] == "prologo" and pt["tela"]["botao"] == "Começar" and pt["prologo"] is None
+        and not historia.marcar_lido(dt, "abre1") and historia.marcar_lido(dt, "prologo") and not historia.marcar_lido(dt, "prologo"),
+        "iniciar abre o prólogo; só a tela que está esperando pode ser marcada como lida")
+pt = historia.painel(dt)
+confere(pt["tela"]["chave"] == "abre1" and pt["tela"]["titulo"] == R.CAPITULOS[1]["nome"] and pt["prologo"]["titulo"] == T.PROLOGO["titulo"]
+        and pt["capitulos"][0]["abertura"] is None, "depois do prólogo vem a abertura do capítulo 1; o prólogo lido pode ser relido")
+historia.marcar_lido(dt, "abre1")
+pt = historia.painel(dt)
+confere("tela" not in pt and pt["missao"]["id"] == "1.1" and pt["capitulos"][0]["abertura"]["chave"] == "abre1"
+        and pt["capitulos"][0]["fechamento"] is None and pt["capitulos"][1]["abertura"] is None,
+        "lida a abertura, a missão aparece; na aba Capítulos dá para reler só o que já foi lido")
+# história começada antes das telas (sem "lidos"): o que já passou conta como lido
+dm = novo()
+del dm["historia"]["lidos"]
+dm["historia"]["paginas"] = [1]
+dm["historia"]["feitas"] = {i: {"medalha": "ouro"} for i in ("1.1", "1.2", "1.3", "1.4", "1.5")}
+dm["historia"]["ativa"] = historia._nova_ativa("2.1", 100.0, 10)
+historia.estado(dm)
+confere(historia.tela_pendente(dm["historia"]) is None and "fecha1" in dm["historia"]["lidos"] and "abre2" in dm["historia"]["lidos"],
+        "história começada antes da versão nova não abre de uma vez as telas do que já passou")
+
 # 17/12 12h51 (usuário): "Ajuste o projeto para não ter voz então. Fica só texto"
 _js = open(os.path.join(os.path.dirname(AQUI), "bridge", "web", "historia.js"), encoding="utf-8").read()
 confere(not any(x in _js for x in ("Ouvir", "speechSynthesis", "HS3.falar", "hiDizer")),

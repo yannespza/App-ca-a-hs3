@@ -98,3 +98,14 @@ button.hi-pag{cursor:pointer;padding:0;color:inherit}
 .hi-kit td .hi-sub{font-weight:400}
 .hi-tro .hi-t.tem b{font-size:13.5px}
 .hi-kit td:first-child{width:1%;white-space:nowrap;padding-right:14px}.hi-kit td:last-child{width:1%;white-space:nowrap}
+/* 17/12 13h08: telas de texto (prólogo, abertura e fim de capítulo) */
+.hi-leitura{max-width:820px}.hi-leitura .hi-etq{display:block;margin-bottom:10px}
+.hi-leitura .hi-onde{font:500 14px var(--cond);text-transform:uppercase;letter-spacing:.05em;opacity:.75;margin:-4px auto 18px!important}
+.hi-texto{max-width:36em;margin:0 auto;text-align:left}.hi-texto p{font-size:17px!important;line-height:1.6;margin:0 0 14px!important;max-width:none!important}
+.hi-folha-tela{max-width:34em;margin:20px auto 6px;padding:0 22px 4px;border-radius:4px;text-align:left;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.hi-folha-tela .hi-fn{display:block;padding-top:34px}
+#painel-historia .hi-capa .hi-folha-tela p{font:700 23px/34px "Caveat",cursive!important;text-align:left!important;margin:0!important;max-width:none!important;color:#3a2316!important}
+#painel-historia .hi-folha-tela .hi-fn{color:#3a2316!important;margin:0}
+.hi-centro-txt{text-align:center}
+.hi-ler{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.hi-prol{margin:0 0 10px}
+@media(max-width:820px){.hi-texto p{font-size:16px!important}.hi-folha-tela{padding:0 14px 2px}}

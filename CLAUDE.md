@@ -88,7 +88,7 @@ Então escreva as mensagens de commit em português, pensando no usuário final.
 - O app não mexe no save do jogo (`%LOCALAPPDATA%\HS3`); tudo no jogo é feito pelo mod com o jogo aberto.
   Única exceção, aprovada pelo dono em 17/12: o botão Ajustes › História › "Voltar para a cópia" (`historia_app.historia_voltar`),
   que só roda no PC, com o jogo fechado, guarda antes o save em uso e troca os arquivos inteiros pela cópia.
-- Modo história ("A Linhagem"): `bridge/historia_roteiro.py` conta a história inteira. O dono pediu para **não** saber o que
+- Modo história ("A Linhagem"): `bridge/historia_roteiro.py` e `bridge/historia_textos.py` (prólogo, abertura e fim de cada capítulo) contam a história inteira. O dono pediu para **não** saber o que
   vem pela frente: não cite o conteúdo desse arquivo em conversa, commit, popup "O que mudou" ou documentação aberta.
 - `bridge/caminhos.py` resolve as pastas tanto no `.exe` (PyInstaller, `sys._MEIPASS`) quanto rodando pelo Python.
   Módulo novo importado só dentro de função pode precisar de `--hidden-import` no `build.yml`.

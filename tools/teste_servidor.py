@@ -736,6 +736,16 @@ try:
         confere(all(open(os.path.join(_sv, _n), "rb").read() == _b and abs(os.path.getmtime(os.path.join(_sv, _n)) - _velho) < 2
                     for _n, _b in _orig.items()) and sorted(os.listdir(_sv)) == sorted(_orig),
                 "história: o save do jogo fica como estava (o app só lê)")
+        # 17/12 13h08: telas de texto pela página (prólogo e abertura antes da missão)
+        _pt = json.loads(get("/api/historia")[1])
+        _rl0 = json.loads(post("/api/historia", {"acao": "lido", "chave": "abre1"})[1])
+        _rl1 = json.loads(post("/api/historia", {"acao": "lido", "chave": "prologo"})[1])
+        _pt2 = json.loads(get("/api/historia")[1])
+        _rl2 = json.loads(post("/api/historia", {"acao": "lido", "chave": "abre1"})[1])
+        _pt3 = json.loads(get("/api/historia")[1])
+        confere(_pt.get("tela", {}).get("tipo") == "prologo" and _rl0.get("ok") is False and _rl1.get("ok") and _pt2.get("tela", {}).get("chave") == "abre1"
+                and _rl2.get("ok") and "tela" not in _pt3 and _pt3.get("missao", {}).get("id") == "1.1" and _pt3.get("prologo", {}).get("texto"),
+                "história: prólogo e abertura do capítulo aparecem na página antes da missão, na ordem, e ficam para reler")
         _r2 = json.loads(post("/api/historia", {"acao": "iniciar"})[1])
         confere(_r2.get("ok") and k.dados["historia"]["copia"] == _pc and k.dados["historia"]["ativa"]["id"] == "1.1",
                 "história: iniciar de novo não refaz nada")
@@ -833,6 +843,13 @@ try:
         _hh["ativa"], _hh["decisao_pendente"] = None, 1
         _pd = json.loads(get("/api/historia")[1])
         confere(_pd.get("decisao", {}).get("n") == 1 and "missao" not in _pd, "história: decisão esperando aparece na página no lugar da missão")
+        _hh["paginas"] = sorted(set(_hh.get("paginas") or []) | {3})        # fim do capítulo 3 ainda não lido: decide depois
+        _rd0 = json.loads(post("/api/historia", {"acao": "decidir", "n": 1, "opcao": "B"})[1])
+        _pf = json.loads(get("/api/historia")[1])
+        _rf = json.loads(post("/api/historia", {"acao": "lido", "chave": _pf.get("tela", {}).get("chave")})[1])
+        confere(_rd0.get("ok") is False and _pf.get("tela", {}).get("tipo") == "fechamento" and _pf["tela"]["botao"] == "Continuar"
+                and _pf.get("decisao", {}).get("n") == 1 and _rf.get("ok"),
+                "história: o fim do capítulo aparece antes da decisão, e só depois de lido dá para decidir")
         _rd = json.loads(post("/api/historia", {"acao": "decidir", "n": 1, "opcao": "B"})[1])
         confere(_rd.get("ok") and _hi.opcao(k.dados["historia"], 1) == "B" and k.dados["historia"]["ativa"], "história: decisão escolhida pela página abre a missão seguinte")
         # voltar para a cópia: jogo fechado, guarda o save em uso e devolve o save e os dados do app ao ponto da cópia

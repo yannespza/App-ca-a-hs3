@@ -56,3 +56,10 @@ Pedido do dono às 11h18: fazer tudo, menos refazer missão ("não precisa"); bo
 
 **17/12 12h51 — a história é só texto.** O usuário: "Ajuste o projeto para não ter voz então. Fica só texto".
 Saíram os botões Ouvir (missão, página do caderno e final) e a leitura pela voz do aparelho. Não propor vozes de novo.
+
+**17/12 13h08 — telas de texto.** O usuário sentiu falta de uma tela contando a história e de uma ambientação por capítulo.
+Combinado (13h08, "Blz. Combinado"): prólogo depois do Iniciar; abertura antes da 1ª missão de cada capítulo; fim de capítulo
+(com a página do caderno e as medalhas) antes da decisão, quando há; reler pela aba Capítulos. Textos em
+`bridge/historia_textos.py` (conta a história: não citar). Regras em `historia.tela_pendente`, `marcar_lido` e `_tela`;
+ação `lido` em `historia_app`; decidir só depois de ler o fim do capítulo. O fim do capítulo 12 é o próprio final.
+

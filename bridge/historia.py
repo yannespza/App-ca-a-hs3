@@ -15,12 +15,18 @@ Estado em dados["historia"]:
   iniciada, pausada, ativa {id, desde, dia, contados, itens, ajuda, ...}, feitas {id: {...}}, quase [], caminho [],
   paginas [capítulos], escolhas [{n, opcao, dia}], decisao_pendente, final, fim {...}, alvo {id, ...}, divida,
   confianca {agente: 0-100}, pagamentos [contratos no formato de pagar_pendentes], agora {roupa, chamador_ts},
-  hall {finais, medalhas, trofeus, jornadas} (o que fica quando a história recomeça)
+  hall {finais, medalhas, trofeus, jornadas} (o que fica quando a história recomeça),
+  lidos [telas de texto já lidas: "prologo", "abre<n>", "fecha<n>"]
+
+17/12 13h08 (usuário: "Achei que teria uma tela contando a história. Que cada capitulo teria uma história pra ambientar"):
+prólogo ao iniciar, tela de abertura antes da 1ª missão de cada capítulo e tela de fechamento ao terminar o capítulo
+(antes da decisão, quando há). Textos em historia_textos.py. A história é só texto, sem voz (17/12 12h51).
 """
 import time
 import uuid
 
 import historia_roteiro as R
+import historia_textos as T
 from especies import nome_especie
 from missoes import nao_percebeu, plural
 
@@ -63,7 +69,84 @@ def estado(dados):
                  ("hall", {"finais": [], "medalhas": {}, "trofeus": [], "jornadas": 0, "especiais": []})):
         if k not in h:
             h[k] = v
+    if "lidos" not in h:
+        # história começada antes das telas de texto: o que já passou conta como lido (não abre 10 telas seguidas)
+        h["lidos"] = _ja_passou(h) if h.get("iniciada") else []
     return h
+
+
+# ------------------------------------------------------------------ telas de texto (prólogo, abertura e fechamento)
+def _ja_passou(h):
+    caps = set(h.get("paginas") or [])
+    m = missao_atual(h)
+    if m:
+        caps_abertos = {MISSAO[i]["cap"] for i in h.get("feitas") or {}} | {m["cap"]}
+    else:
+        caps_abertos = {MISSAO[i]["cap"] for i in h.get("feitas") or {}}
+    return ["prologo"] + [f"abre{c}" for c in sorted(caps_abertos)] + [f"fecha{c}" for c in sorted(caps)]
+
+
+def _paragrafos(lista, h):
+    """Lista de parágrafos com os que dependem de decisão já resolvidos pela escolha feita (ou tirados, se ainda não há)."""
+    saida = []
+    for p in lista or []:
+        if isinstance(p, dict):
+            op = opcao(h, p.get("dec"))
+            if op in ("A", "B") and p.get(op):
+                saida.append(p[op])
+        elif p:
+            saida.append(p)
+    return saida
+
+
+def _tela(h, chave):
+    """Uma tela de texto pela chave ("prologo", "abre3", "fecha3"), já com as escolhas desta jornada."""
+    if chave == "prologo":
+        return {"chave": chave, "tipo": "prologo", "titulo": T.PROLOGO["titulo"], "sub": "Antes do capítulo 1",
+                "texto": list(T.PROLOGO["texto"]), "botao": "Começar"}
+    n = int(chave[5:]) if chave.startswith("fecha") else int(chave[4:]) if chave.startswith("abre") else 0
+    c = R.CAPITULOS.get(n)
+    if not c:
+        return None
+    if chave.startswith("abre"):
+        a = T.ABERTURAS.get(n) or {}
+        return {"chave": chave, "tipo": "abertura", "cap": n, "titulo": c["nome"], "sub": a.get("lugar") or c["reserva"],
+                "texto": _paragrafos(a.get("texto"), h) or [c["abertura"]], "botao": "Começar capítulo"}
+    texto = ([c["fecho"]] if c.get("fecho") else []) + _paragrafos(T.FECHAMENTOS.get(n), h)
+    ids = [x["id"] for x in R.MISSOES if x["cap"] == n]
+    fe = [h["feitas"][i] for i in ids if i in h.get("feitas", {})]
+    p = c.get("pagina")
+    dec = next((k for k, d in R.DECISOES.items() if d["cap"] == n and not d.get("campo")), None)
+    return {"chave": chave, "tipo": "fechamento", "cap": n, "titulo": c["nome"], "sub": f"Fim do capítulo {n}",
+            "texto": texto, "pagina": {"titulo": p["titulo"], "texto": p["texto"]} if p else None,
+            "medalhas": {k: sum(1 for f in fe if f["medalha"] == k) for k in MEDALHAS},
+            "botao": "Continuar" if dec and opcao(h, dec) is None else f"Seguir para o capítulo {n + 1}"}
+
+
+def tela_pendente(h):
+    """A próxima tela de texto a mostrar, na ordem da história: prólogo, fechamentos de capítulo ainda não lidos
+    (antes da decisão) e a abertura do capítulo da missão aberta. None = nada para ler, segue a aba normal."""
+    if not h.get("iniciada"):
+        return None
+    lidos = set(h.get("lidos") or [])
+    if "prologo" not in lidos:
+        return "prologo"
+    for c in sorted(h.get("paginas") or []):
+        if c != 12 and f"fecha{c}" not in lidos:       # o fechamento do capítulo 12 é o próprio final
+            return f"fecha{c}"
+    m = missao_atual(h)
+    if m and f"abre{m['cap']}" not in lidos:
+        return f"abre{m['cap']}"
+    return None
+
+
+def marcar_lido(dados, chave):
+    """Botão da tela de texto. Só vale para a tela que está esperando (não pula nada da ordem)."""
+    h = estado(dados)
+    if not chave or chave != tela_pendente(h):
+        return False
+    h["lidos"].append(chave)
+    return True
 
 
 # ------------------------------------------------------------------ decisões e variantes
@@ -699,6 +782,9 @@ def painel(dados, ctx=None):
                             "fecho": R.CAPITULOS[d["cap"]].get("fecho")}
     if h.get("final") and h["iniciada"]:
         saida["final"] = epilogo(dados, h)
+    tp = tela_pendente(h)
+    if tp:
+        saida["tela"] = _tela(h, tp)
     # --- missão ativa
     if m and h["iniciada"]:
         ag = R.AGENTES[m["agente"]]
@@ -737,10 +823,15 @@ def painel(dados, ctx=None):
         fe = [feitas[x] for x in ids if x in feitas]
         aberto = bool(c) and bool(h["iniciada"]) and (i <= cap_atual)
         med = {k: sum(1 for f in fe if f["medalha"] == k) for k in MEDALHAS}
+        lidos = set(h.get("lidos") or [])
         caps.append({"n": i, "tamanho": tam, "aberto": bool(aberto), "nome": c["nome"] if aberto else None,
                      "reserva": c["reserva"] if aberto else None, "feitas": len(fe), "medalhas": med,
-                     "completo": bool(ids) and len(fe) == len(ids) == tam})
+                     "completo": bool(ids) and len(fe) == len(ids) == tam,
+                     # reler: só o que já foi mostrado nesta jornada
+                     "abertura": _tela(h, f"abre{i}") if aberto and f"abre{i}" in lidos else None,
+                     "fechamento": _tela(h, f"fecha{i}") if aberto and f"fecha{i}" in lidos else None})
     saida["capitulos"] = caps
+    saida["prologo"] = _tela(h, "prologo") if "prologo" in set(h.get("lidos") or []) else None
     # --- caderno
     pags = []
     for i in range(1, len(R.TAMANHOS) + 1):

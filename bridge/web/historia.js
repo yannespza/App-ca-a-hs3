@@ -1,7 +1,9 @@
 // 17/12 (usuário: modo história "A Linhagem"): aba História. Dados: GET /api/historia; ações: POST /api/historia.
 // Painéis: Missão, Capítulos, Caderno, Agentes, Tabelas e Medalhas. Antes de iniciar: a capa com o botão INICIAR.
 // No lugar da missão podem aparecer uma decisão (fim de capítulo) ou o final da história.
+// 17/12 13h08: e antes delas as telas de texto, na ordem da história: prólogo, fim de capítulo e abertura do capítulo.
 // O que ainda não aconteceu na história não vem do app (capítulo fechado, página que falta, decisão futura): aqui só se desenha.
+let hiLer = null;            // tela de texto aberta para reler, pela aba Capítulos ({chave, ...})
 let hiAba = "missao", hiDados = null, hiAssin = "", hiConfirma = false, hiMsg = "", hiEspaco = null, hiMapa = null, hiCirculoMapa = null, hiRecomecar = false;
 
 const hiAg = (k, nome, icone) => (k === "earl" ? `<img class="hi-earl" src="/img/npc_earl.png" alt="">` : imgTag(icone)) + ` ${esc(nome)}`;
@@ -23,7 +25,7 @@ async function renderHistoria(forcar) {
   // a hora do jogo anda o tempo todo: fica fora da comparação e é trocada no lugar (redesenhar tudo refaz o mini-mapa)
   const agora = novo.missao ? { hora: novo.missao.hora, falta_h: novo.missao.falta_h } : null;
   const assin = JSON.stringify(novo, (k, v) => k === "hora" || k === "falta_h" || k === "creditos" && typeof v !== "object" ? undefined : v)
-    + "|" + hiAba + hiConfirma + hiMsg + JSON.stringify(hiEspaco) + hiRecomecar;
+    + "|" + hiAba + hiConfirma + hiMsg + JSON.stringify(hiEspaco) + hiRecomecar + (hiLer ? hiLer.chave : "");
   hiDados = novo;
   if (!forcar && assin === hiAssin && el.innerHTML) {
     const h = $("hi-agora");
@@ -34,15 +36,38 @@ async function renderHistoria(forcar) {
   const d = hiDados, rolagem = el.scrollTop;
   hiMapa = null;
   if (!d.iniciada) { el.innerHTML = hiCapa(d); return; }
-  const abas = [["missao", d.final ? "Final" : d.decisao ? "Decisão" : "Missão"], ["capitulos", "Capítulos"], ["caderno", "Caderno"], ["agentes", "Agentes"], ["tabelas", "Tabelas"], ["medalhas", "Medalhas"]];
+  const nomeTela = { prologo: "Prólogo", abertura: "Abertura", fechamento: "Fim do capítulo" };
+  const abas = [["missao", d.tela ? nomeTela[d.tela.tipo] : d.final ? "Final" : d.decisao ? "Decisão" : "Missão"], ["capitulos", "Capítulos"], ["caderno", "Caderno"], ["agentes", "Agentes"], ["tabelas", "Tabelas"], ["medalhas", "Medalhas"]];
   el.innerHTML = `<header class="pag-topo hi-top"><div><h2>${esc(d.titulo)}</h2><p>Capítulo ${d.capitulo} de ${d.capitulos_total} · ${d.feitas} de ${d.total} missões${d.pausada ? " · <b>pausada</b>" : ""}</p></div>
       <div class="hi-prog" title="${d.feitas} de ${d.total} missões"><i style="width:${Math.round(d.feitas / d.total * 100)}%"></i></div></header>
     <div class="cac-abas" role="tablist">${abas.map(([k, n]) => `<button class="${hiAba === k ? "ativo" : ""}" onclick="hiTrocar('${k}')">${n}</button>`).join("")}</div>
     ${({ missao: hiMissao, capitulos: hiCapitulos, caderno: hiCaderno, agentes: hiAgentes, tabelas: hiTabelas, medalhas: hiMedalhas })[hiAba](d)}`;
   el.scrollTop = rolagem;
-  if (hiAba === "missao") hiDesenharMapa(d.missao);
+  if (hiAba === "missao" && !d.tela) hiDesenharMapa(d.missao);
 }
-function hiTrocar(a) { hiAba = a; hiMsg = ""; hiEspaco = null; hiRecomecar = false; renderHistoria(true); }
+function hiTrocar(a) { hiAba = a; hiMsg = ""; hiEspaco = null; hiRecomecar = false; hiLer = null; renderHistoria(true); }
+
+// ------------------------------------------------------------ telas de texto: prólogo, abertura e fim de capítulo
+function hiTela(t, reler) {
+  const md = t.medalhas || {};
+  const placar = t.tipo === "fechamento" ? `<div class="hi-placar hi-centro">${["ouro", "prata", "bronze"].map(k => `<div>${hiMed(k, false)}<b>${md[k] || 0}</b></div>`).join("")}</div>` : "";
+  const pagina = t.pagina ? `<div class="hi-folha hi-folha-tela"><span class="hi-fn">${esc(t.pagina.titulo)}</span>${t.pagina.texto.map(x => `<p>${esc(x)}</p>`).join("")}</div>
+      <p class="hi-nota hi-centro-txt">A página ficou guardada no Caderno.</p>` : "";
+  const botao = reler ? `<button class="btn-papel" onclick="hiLer=null;renderHistoria(true)">Voltar aos capítulos</button>`
+    : `<button class="btn-papel verde hi-ini" id="hi-lido" onclick="hiLido('${t.chave}')">${esc(t.botao)}</button>`;
+  return `<section class="cac-bloco hi-capa hi-leitura hi-${t.tipo}"><span class="hi-etq">${esc(t.tipo === "prologo" ? "Prólogo" : (t.tipo === "abertura" ? "Capítulo " + t.cap : t.sub))}</span>
+      <div class="hi-capa-t">${esc(t.titulo)}</div>${t.tipo === "abertura" ? `<p class="hi-onde">${esc(t.sub)}</p>` : ""}
+      <div class="hi-texto">${t.texto.map(x => `<p>${esc(x)}</p>`).join("")}</div>
+      ${pagina}${placar}
+      ${hiMsg && !reler ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
+      <div class="hi-bot hi-centro">${botao}</div></section>`;
+}
+async function hiLido(chave) {
+  const b = $("hi-lido");
+  if (b) b.disabled = true;
+  const r = await hiAcao({ acao: "lido", chave });
+  if (r.ok) { const el = $("painel-historia"); if (el) el.scrollTop = 0; }
+}
 
 // ------------------------------------------------------------ capa (antes de iniciar)
 function hiCapa(d) {
@@ -108,6 +133,7 @@ function hiFinal(d) {
 
 // ------------------------------------------------------------ missão
 function hiMissao(d) {
+  if (d.tela) return hiTela(d.tela, false);
   if (d.final) return hiFinal(d);
   if (d.decisao) return hiDecisao(d);
   const m = d.missao;
@@ -202,14 +228,24 @@ async function hiPor(n) {
 }
 
 // ------------------------------------------------------------ capítulos
+function hiReler(chave) {
+  const d = hiDados;
+  if (!d) return;
+  hiLer = chave === "prologo" ? d.prologo : (() => { for (const c of d.capitulos) { if (c.abertura && c.abertura.chave === chave) return c.abertura; if (c.fechamento && c.fechamento.chave === chave) return c.fechamento; } return null; })();
+  renderHistoria(true);
+  const el = $("painel-historia");
+  if (el) el.scrollTop = 0;
+}
 function hiCapitulos(d) {
-  return `<div class="hi-caps">${d.capitulos.map(c => {
+  if (hiLer) return hiTela(hiLer, true);
+  const ler = c => (c.abertura || c.fechamento) ? `<div class="hi-ler">${c.abertura ? `<button class="btn-papel hi-mini" onclick="hiReler('${c.abertura.chave}')">Abertura</button>` : ""}${c.fechamento ? `<button class="btn-papel hi-mini" onclick="hiReler('${c.fechamento.chave}')">Fim do capítulo</button>` : ""}</div>` : "";
+  return `${d.prologo ? `<div class="hi-bot hi-prol"><button class="btn-papel hi-mini" onclick="hiReler('prologo')">Reler o prólogo</button></div>` : ""}<div class="hi-caps">${d.capitulos.map(c => {
     if (!c.aberto) return `<div class="hi-cap fechado"><span class="hi-cn">${c.n}</span><div><b>Capítulo fechado</b><small>${c.tamanho} missões</small></div></div>`;
     const meds = ["ouro", "prata", "bronze"].filter(k => c.medalhas[k]).map(k => hiMed(k, false) + c.medalhas[k]).join(" ");
     return `<div class="hi-cap ${c.completo ? "feito" : "atual"}"><span class="hi-cn">${c.n}</span><div><b>${esc(c.nome)}</b><small>${esc(c.reserva)} · ${c.completo ? "concluído" : "em andamento"}</small>
-      <div class="hi-barra"><i style="width:${Math.round(c.feitas / c.tamanho * 100)}%"></i></div></div><div class="hi-cd"><strong>${c.feitas}/${c.tamanho}</strong><span>${meds}</span></div></div>`;
+      <div class="hi-barra"><i style="width:${Math.round(c.feitas / c.tamanho * 100)}%"></i></div>${ler(c)}</div><div class="hi-cd"><strong>${c.feitas}/${c.tamanho}</strong><span>${meds}</span></div></div>`;
   }).join("")}</div>
-  <p class="hi-nota">O nome de um capítulo só aparece quando ele abre. Uma missão nova só abre ao terminar a anterior.</p>
+  <p class="hi-nota">O nome de um capítulo só aparece quando ele abre. Uma missão nova só abre ao terminar a anterior. A abertura e o fim de cada capítulo já lidos podem ser relidos aqui.</p>
   <section class="cac-bloco hi-recomeco"><h3>Recomeçar a história</h3>
     <p class="hi-nota">Volta à capa para viver a história de novo, com outras escolhas. Finais vistos, troféus de capítulo e especiais ficam guardados. O progresso desta jornada (missões, medalhas e caderno) é apagado. O save do jogo não muda.</p>
     ${hiRecomecar ? `<div class="hi-bot"><button class="btn-papel verde" onclick="hiRecomecar=false;hiAba='missao';hiAcao({acao:'recomecar'})">Sim, recomeçar</button><button class="btn-papel" onclick="hiRecomecar=false;renderHistoria(true)">Cancelar</button></div>`
