@@ -62,7 +62,6 @@ body[data-aba="historia"] .palco{grid-template-columns:minmax(0,1fr)!important}
 body .painel-papel .hi-folha{background:repeating-linear-gradient(#fbf6e6 0 33px,#d9c9a4 33px 34px)!important;color:#3a2316!important}
 body .painel-papel .hi-folha p,body .painel-papel .hi-folha .hi-fn{color:#3a2316!important}
 .hi-folha{padding-top:0!important}.hi-folha .hi-fn{padding-top:34px;margin-bottom:0}
-.v-cabana .hi-folha .btn-papel{background:#3a2316!important;color:#f0c66a!important}
 .v-cabana .hi-med .img-jogo,.v-tatico .hi-med .img-jogo{filter:brightness(1.75) saturate(1.15) drop-shadow(0 0 1px rgba(255,255,255,.55))}
 .v-caderno .trilho button[data-aba="historia"].ativo{background:#fffef8!important;color:#2b2a26!important;box-shadow:none!important}.v-caderno .trilho button[data-aba="historia"].ativo svg{stroke:#b3261e!important}.v-caderno .trilho button[data-aba="historia"].ativo span{color:#b3261e!important}
 .hi-nota .btn-papel{display:block;width:fit-content}

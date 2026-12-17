@@ -39,7 +39,7 @@
 
 ## Fica para depois
 
-Capítulos 2 a 12; vozes gravadas (hoje o botão Ouvir usa a voz do aparelho); comando de roupa no mod; chamador e
+Capítulos 2 a 12; comando de roupa no mod; chamador e
 luneta gravados no abate; refazer missão para melhorar a medalha; recomeçar a história.
 
 ## Continuação (17/12 à tarde): história completa
@@ -53,3 +53,6 @@ Pedido do dono às 11h18: fazer tudo, menos refazer missão ("não precisa"); bo
 - [x] Botões: roupa da missão, chamador e chamariz na mochila, recomeçar, Ajustes › História › Voltar para a cópia.
 - [x] Testes: 32 jornadas completas em `tools/teste_historia.py`; cópia, volta, roupa, adiantamento e decisão em `teste_servidor.py`.
 - [ ] Teste dentro do jogo.
+
+**17/12 12h51 — a história é só texto.** O usuário: "Ajuste o projeto para não ter voz então. Fica só texto".
+Saíram os botões Ouvir (missão, página do caderno e final) e a leitura pela voz do aparelho. Não propor vozes de novo.

@@ -388,5 +388,10 @@ confere(all(historia.objetivo(m) and "None" not in historia.objetivo(m) and len(
 abatidas = {(m["nivel"], m["especie"]) for m in R.MISSOES if m["tipo"] == "abate"}
 confere(len(abatidas) == 37, f"roteiro: as 37 espécies das duas reservas entram com pelo menos um abate ({len(abatidas)})")
 
+# 17/12 12h51 (usuário): "Ajuste o projeto para não ter voz então. Fica só texto"
+_js = open(os.path.join(os.path.dirname(AQUI), "bridge", "web", "historia.js"), encoding="utf-8").read()
+confere(not any(x in _js for x in ("Ouvir", "speechSynthesis", "HS3.falar", "hiDizer")),
+        "aba História só com texto: sem botão Ouvir e sem leitura em voz alta")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

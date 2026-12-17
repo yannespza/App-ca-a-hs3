@@ -101,7 +101,7 @@ function hiFinal(d) {
   return `<section class="cac-bloco hi-capa hi-final"><span class="hi-etq">Final ${f.n} de 4</span><div class="hi-capa-t">${esc(f.titulo)}</div>
       ${f.texto.map(t => `<p>${esc(t)}</p>`).join("")}
       <div class="hi-placar hi-centro"><div>${hiMed("ouro", false)}<b>${f.medalhas.ouro}</b></div><div>${hiMed("prata", false)}<b>${f.medalhas.prata}</b></div><div>${hiMed("bronze", false)}<b>${f.medalhas.bronze}</b></div></div>
-      <div class="hi-bot hi-centro"><button class="btn-papel verde" onclick="hiDizer(hiDados.final.texto.join(' '))">Ouvir</button><button class="btn-papel" onclick="hiTrocar('caderno')">Abrir o caderno</button>
+      <div class="hi-bot hi-centro"><button class="btn-papel verde" onclick="hiTrocar('caderno')">Abrir o caderno</button>
         <button class="btn-papel" onclick="hiTrocar('medalhas')">Ver as medalhas</button></div>
       <p class="hi-nota">Há outros finais. Eles dependem das suas escolhas. Para viver a história de novo, use “Recomeçar a história” em Capítulos: finais vistos, troféus e especiais ficam guardados.</p></section>`;
 }
@@ -149,7 +149,7 @@ function hiMissao(d) {
       <div class="hi-extra"><b>Extras</b>${m.extras.map(e => `<span>${esc(e.txt)}</span>`).join("")}<span class="hi-regra">${hiMed("prata", false)} um deles &nbsp; ${hiMed("ouro", false)} os dois</span></div>
       ${d.divida ? `<p class="hi-nota">Adiantamento do Earl a descontar das próximas missões: ${hiDin(d.divida)}.</p>` : ""}
       ${hiMsg ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
-      <div class="hi-bot"><button class="btn-papel verde" onclick="hiOuvir()">Ouvir</button>
+      <div class="hi-bot">
         ${k.arma ? `<button class="btn-papel" ${pode ? "" : "disabled"} onclick="hiEspaco={tipo:'arma'};hiMsg='';renderHistoria(true)">${imgMapa("DA_LoadoutBench_MapIconData")} Mochila da missão</button>` : ""}
         ${botRoupa}
         <button class="btn-papel" onclick="hiVerNoMapa()">${imgMapa("DA_QuickWaypoint_MapIconData")} Ver no mapa</button>
@@ -193,29 +193,6 @@ function hiVerNoMapa() {
     } catch (e) { /* mapa ainda não montado */ }
   }, 120);
 }
-// narração: voz do aparelho (o botão é um pedido direto, então fala mesmo com os avisos falados desligados)
-function hiDizer(texto) {
-  const t = String(texto || "").replace(/\s+/g, " ");
-  try { if (window.HS3 && HS3.falar) { HS3.falar(t); return; } } catch (e) { /* segue para a voz do navegador */ }
-  if (!("speechSynthesis" in window)) { hiMsg = "Este aparelho não tem voz para ler em voz alta."; renderHistoria(true); return; }
-  try {
-    const u = new SpeechSynthesisUtterance(t);
-    u.lang = "pt-BR";
-    const voz = speechSynthesis.getVoices().find(v => /pt[-_]BR/i.test(v.lang));
-    if (voz) u.voice = voz;
-    u.rate = 0.98;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  } catch (e) { /* sem voz */ }
-}
-function hiOuvir() {
-  const m = hiDados && hiDados.missao;
-  if (m) hiDizer(`${m.abertura ? m.abertura + " " : ""}${m.agente_nome} diz: ${m.fala} ${m.motivo}`);
-}
-function hiOuvirPagina(n) {
-  const p = hiDados && hiDados.caderno.paginas.find(x => x.n === n);
-  if (p && p.tem) hiDizer(p.texto.join(" "));
-}
 async function hiPor(n) {
   const e = hiEspaco;
   hiEspaco = null;
@@ -247,8 +224,7 @@ function hiCaderno(d) {
   return `<div class="cac-grade"><section class="cac-bloco hi-cad"><h3>Páginas achadas</h3>
       <div class="hi-pags">${c.paginas.map(p => p.tem ? `<button class="hi-pag ${atual && atual.n === p.n ? "atual" : ""}" onclick="hiPagina=${p.n};renderHistoria(true)">${p.n}</button>` : `<div class="hi-pag falta">${p.n}</div>`).join("")}</div>
       <p class="hi-nota">${c.achadas} de ${c.paginas.length}. Uma página ao fim de cada capítulo.</p></section>
-    ${atual ? `<section class="cac-bloco hi-folha"><span class="hi-fn">${esc(atual.titulo)}</span>${atual.texto.map(t => `<p>${esc(t)}</p>`).join("")}
-      <button class="btn-papel" onclick="hiOuvirPagina(${atual.n})">Ouvir</button></section>`
+    ${atual ? `<section class="cac-bloco hi-folha"><span class="hi-fn">${esc(atual.titulo)}</span>${atual.texto.map(t => `<p>${esc(t)}</p>`).join("")}</section>`
     : `<section class="cac-bloco"><h3>O caderno</h3><p class="vazio">Nenhuma página ainda. A primeira aparece ao terminar o capítulo 1.</p></section>`}
     <section class="cac-bloco"><h3>Suas escolhas <small class="item-sub">· ${c.escolhas.length} de ${c.escolhas_total}</small></h3>
       ${c.escolhas.length ? c.escolhas.map(e => `<p><b>${esc(e.titulo || "")}</b><small class="hi-sub">${esc(e.texto || "")} · dia ${e.dia}</small></p>`).join("") : `<p class="vazio">Nenhuma ainda.</p>`}
