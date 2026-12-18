@@ -6115,6 +6115,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     threading.Thread(target=self.placar_enviar, daemon=True, name="placar").start()
             self._passo("vigiar_contratos_jogo", self.vigiar_contratos_jogo)
             self._passo("vigiar_populacao", self.vigiar_populacao)
+            self._passo("avisar_virada_proxima", self.avisar_virada_proxima)   # 18/12: virada do ano dos bichos chegando
             self._passo("vigiar_compat", self.vigiar_compat)
             self._passo("limpar_restos", self.limpar_restos)
             self._passo("marcar_estruturas_perto", self.marcar_estruturas_perto)
@@ -6461,6 +6462,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "temporada": self._temporada_snap(),
                 "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
                 "dia_jogo": self.dados.get("dia_jogo"),       # 02/12: o dia do jogo aparece no botão do relógio do Mapa
+                "anos": self.anos_info(),                     # 18/12: ano dos bichos de cada reserva (Ano N · Dia N)
+                "ano_aqui": self.ano_reserva(self.nivel()) if self.em_reserva() else None,
                 "foto_nova": getattr(self, "foto_nova", None), "aviso_tecla": getattr(self, "aviso_tecla", None), "jogador": self.dados.get("jogador"),
                 "marcas": (self.dados.get("marcas") or {}).get(self.nivel()) or [],
                 "sessao": self.resumo_sessao(), "agenda": self.agenda_agora(),

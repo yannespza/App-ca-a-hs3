@@ -755,6 +755,15 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .cz-det { margin-top: 14px; }
 .cz-det-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 10px 20px; align-items: start; }
 .cz-lista { max-height: 420px; overflow: auto; }
+/* 18/12: ano dos bichos da reserva */
+.cz-ano { margin: 2px 0 12px; padding: 10px 12px; border: 1px solid rgba(127, 127, 127, .35); border-radius: 6px; }
+.cz-ano-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.cz-ano-topo b { font-size: 17px; }
+.cz-ano-topo span { opacity: .8; }
+.cz-ano-barra { height: 10px; margin: 8px 0 6px; border-radius: 5px; background: rgba(127, 127, 127, .25); overflow: hidden; }
+.cz-ano-barra span { display: block; height: 100%; background: var(--blaze); border-radius: 5px; }
+.cz-ano p { margin: 4px 0; }
+.cz-ano details summary { cursor: pointer; font-size: 13px; opacity: .8; }
 
 /* 13/12 12h08: gráficos da série do manejo */
 .cz-grafs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px 20px; margin: 6px 0 2px; }

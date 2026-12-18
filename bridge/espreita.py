@@ -332,16 +332,15 @@ def quem_na_zona(c, ids, censo=None, reqs=None):
 
 def virada_ano_h(c):
     """Horas do jogo até a virada de ano dos bichos (todos ganham 1 ano de uma vez; um ano deles = 3 dias do jogo).
-    Pelo cabeçalho do save (populacao.ano_do_bloco) e a data/hora do jogo de agora. None se não dá para saber."""
+    18/12: pelo ano da própria reserva (ano_jogo: início/fim do save + a hora ao vivo do mod). Antes usava a data do
+    clima do mod, que fica parada e não é o calendário dos bichos. None se não dá para saber."""
     try:
-        import calendar
-        ano = (c.pop_aqui() or {}).get("ano")
+        import ano_jogo
         st = c.estado or {}
-        data, h = (st.get("clima") or {}).get("data"), st.get("hora")
-        if not ano or not isinstance(h, (int, float)) or not (isinstance(data, list) and len(data) == 3):
+        i = ano_jogo.info((c.pop_aqui() or {}).get("ano"), st.get("hora"))
+        if not i or i["virou_agora"]:
             return None
-        agora = calendar.timegm((int(data[0]), int(data[1]), int(data[2]), 0, 0, 0)) * 1000 + h * 3_600_000
-        falta = (ano["fim"] - agora) / 3_600_000
+        falta = i["falta_h"]
         return falta if 0 < falta <= 96 else None
     except Exception:
         return None

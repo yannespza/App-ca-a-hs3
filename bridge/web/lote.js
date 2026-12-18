@@ -79,7 +79,16 @@ function nomeEspecieTag(tag) {
 function temporadaHtml(t) {
   if (!t) return "";
   return `<div class="earl-temporada"><div class="et-selo">TEMPORADA</div>
-    <div><b>${esc(t.nome)}</b><small>+${Math.round(t.bonus * 100)}% nos contratos desta espécie · ${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${t.fim})${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
+    <div><b>${esc(t.nome)}</b><small>+${Math.round(t.bonus * 100)}% nos contratos desta espécie · ${t.ano != null
+      ? `vale o ano ${t.ano} dos bichos desta reserva e troca na virada, ${faltaVirada(t.falta_h, t.falta_min_reais)}`
+      : `${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${t.fim})`}${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
+}
+// 18/12: quanto falta para a virada do ano dos bichos, em horas do jogo e minutos reais
+function faltaVirada(h, minReais) {
+  if (h == null) return "";
+  const jogo = h >= 1.5 ? `${Math.round(h)} h do jogo` : `${Math.max(1, Math.round(h * 60))} min do jogo`;
+  const reais = minReais >= 90 ? `~${(minReais / 60).toFixed(1).replace(".", ",")} h reais` : `~${Math.max(1, minReais)} min reais`;
+  return `em ${jogo} (${reais})`;
 }
 // 03/12 (limpeza): o que muda o valor do contrato vem numa linha clara, em vez de um selo com dica escondida
 function seloContrato(m) {

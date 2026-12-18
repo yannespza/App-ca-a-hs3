@@ -93,6 +93,14 @@ class Cruzado:
                  "dia": self.dados.get("dia_jogo", 0)}
         if not nv:
             return dict(saida, ok=False, erro="O app ainda não leu o save do jogo.")
+        try:                                             # 18/12: ano dos bichos desta reserva (sem os campos que mudam a cada segundo)
+            a = (self.anos_info() or {}).get(nv)
+            if a:
+                saida["ano"] = dict({k: a[k] for k in ("ano", "dia", "viradas_vistas", "previsao") if k in a},
+                                    fracao=round(a["fracao"], 2), falta_h=round(a["falta_h"], 1), falta_min_reais=a["falta_min_reais"] // 5 * 5,
+                                    aqui=nv == self.nivel() and self.em_reserva())
+        except Exception as e:
+            print("ano no manejo:", repr(e))
         por = self._cruzado_base(nv)
         if por is None:
             return dict(saida, ok=False, erro="Sem o censo desta reserva ainda.")

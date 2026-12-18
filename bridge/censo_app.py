@@ -5,6 +5,7 @@ import os
 import threading
 import time
 
+import ano_jogo
 import censo
 import extras
 import manejo
@@ -42,6 +43,10 @@ class CensoManejo:
                     self._pop_chave = (arq, mt)
                     self._mb_cache = None
                     self.registrar_censo(r)
+                    try:
+                        self.registrar_anos(r)              # 18/12: ano dos bichos de cada reserva
+                    except Exception as e_:
+                        print("ano das reservas:", repr(e_))
                     self.conferir_recordes_tiro()       # 13/12: recordes de tiro (tiros do save)
                     self.avisar_velhice()
                     try:
@@ -107,6 +112,93 @@ class CensoManejo:
                         titulo="Troféus no fim da vida", sub=f"{n} na reserva", icone="trilha", falar=False, tipo="velhice")
         except Exception as e:
             print("aviso de velhice:", repr(e))
+
+    # ------------------------------------------------------------ 18/12: ano dos bichos de cada reserva
+    def registrar_anos(self, pops):
+        """A cada save lido: guarda as viradas de ano de cada reserva (dados["anos_reserva"]), a previsão da próxima
+        virada (quem muda de classe) e avisa, só no app, quando uma virada acabou de acontecer na reserva em que você
+        está. Dentro do lock."""
+        reg = self.dados.setdefault("anos_reserva", {})
+        prev = getattr(self, "_previsao_virada", None)
+        if not isinstance(prev, dict):
+            prev = self._previsao_virada = {}
+        for reserva, pop in (pops or {}).items():
+            ano = (pop or {}).get("ano")
+            if not ano:
+                continue
+            novas = ano_jogo.registrar(reg, reserva, ano)
+            try:
+                populacao._maiores(pop)
+                prev[reserva] = ano_jogo.previsao_virada(pop, populacao.classe_idx)
+            except Exception as e:
+                print("previsão da virada:", repr(e))
+            if novas:
+                self.salvar_pendente = True
+                if reserva == self.nivel() and self.em_reserva():
+                    n = novas[-1]["ano"]
+                    txt = (f"Começou o ano {n} dos bichos nesta reserva: todos ficaram 1 ano mais velhos e muitos mudaram de classe de idade."
+                           if len(novas) == 1 else
+                           f"Passaram {len(novas)} anos dos bichos nesta reserva (agora é o ano {n}): todos ficaram {len(novas)} anos mais velhos.")
+                    self.avisar(txt, titulo="Virada do ano", sub=f"Ano {n}", card=False, tipo="virada")
+        if reg:
+            self.salvar_pendente = True
+
+    def avisar_virada_proxima(self):
+        """Uma vez por ano e por reserva, quando faltam 3 h do jogo ou menos (~45 min reais) para a virada na reserva
+        em que você está: quantos bichos mudam de classe e quantos machos bons viram adultos. Só no app (sem card no
+        jogo e sem voz). Dentro do lock."""
+        try:
+            nv = self.nivel()
+            if not nv or not self.em_reserva():
+                return
+            i = self.ano_reserva(nv)
+            if not i or i["virou_agora"] or i["falta_h"] > 3:
+                return
+            chave = f"{nv}:{i['ano']}"
+            if self.dados.get("virada_avisada") == chave:
+                return
+            self.dados["virada_avisada"] = chave
+            self.salvar_pendente = True
+            pv = (getattr(self, "_previsao_virada", None) or {}).get(nv) or {}
+            partes = []
+            if pv.get("mudam"):
+                partes.append(f"{pv['mudam']} bichos mudam de classe de idade")
+            if pv.get("machos_bons_adultos"):
+                partes.append(f"{pv['machos_bons_adultos']} machos de potencial 60%+ viram adultos")
+            if pv.get("viram_veteranos"):
+                partes.append(f"{pv['viram_veteranos']} viram veteranos")
+            quando = f"{i['falta_h']:.0f} h do jogo" if i["falta_h"] >= 1.5 else f"{i['falta_h'] * 60:.0f} min do jogo"
+            txt = (f"Em {quando} (~{i['falta_min_reais']} min reais) vira o ano {i['ano'] + 1} dos bichos nesta reserva"
+                   + (": " + ", ".join(partes) + "." if partes else ".") + " Veja em Manejo › Abates × reserva.")
+            self.avisar(txt, titulo="Virada do ano chegando", sub=f"Ano {i['ano'] + 1}", card=False, tipo="virada")
+        except Exception as e:
+            print("aviso da virada:", repr(e))
+
+    def ano_reserva(self, nivel):
+        """Ano N, dia N, fração e quanto falta para a virada de uma reserva (ano_jogo.info). A hora ao vivo do mod só
+        vale para a reserva em que você está."""
+        pop = (getattr(self, "populacao", None) or {}).get(nivel) or {}
+        hora = (self.estado or {}).get("hora") if nivel == self.nivel() and self.em_reserva() else None
+        import painel
+        return ano_jogo.info(pop.get("ano"), hora, painel.HORA_JOGO_S)
+
+    def anos_info(self):
+        """{reserva: ano da reserva + viradas vistas pelo app + previsão da próxima virada} para a tela."""
+        out = {}
+        reg = self.dados.get("anos_reserva") or {}
+        prev = getattr(self, "_previsao_virada", None) or {}
+        for nv in (getattr(self, "populacao", None) or {}):
+            i = self.ano_reserva(nv)
+            if not i:
+                continue
+            r = reg.get(nv) or {}
+            i["viradas_vistas"] = (r.get("viradas") or [])[-12:][::-1]
+            pv = prev.get(nv)
+            if pv:
+                i["previsao"] = {k: pv[k] for k in ("mudam", "machos_bons_adultos", "viram_veteranos")}
+                i["previsao"]["por_especie"] = [{"especie": e, "nome": nome_especie(e) or e, "n": n} for e, n in pv["por_especie"][:6]]
+            out[nv] = i
+        return out
 
     def aprender_zonas_save(self):
         """08/12 07h40 (estudo do save com o jogo fechado): cada bicho do save traz o NÚMERO da zona em que o jogo o pôs

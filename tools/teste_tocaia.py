@@ -6,6 +6,7 @@ num app de verdade (bridge/companion.py) dentro de uma pasta temporária e confe
 
 uso: python tools/teste_tocaia.py        (sai com código 1 se alguma regra quebrar)
 """
+import calendar
 import json
 import math
 import os
@@ -2713,6 +2714,93 @@ def t_bando_zona_propria(c, mod, painel, **_):
     finally:
         c.populacao = {}
         c.dados.get("bando_zonas", {}).pop(NIVEL, None)
+
+
+
+
+@regra("Ano do jogo (18/12): 3 dias do calendário de cada reserva, todo save começa em 21/09/2023 8h; Ano N, Dia N, "
+       "viradas, hora ao vivo, aviso da virada e temporada do Earl presa ao ano da reserva")
+def t_ano_do_jogo(c, mod, painel, **_):
+    import ano_jogo
+    import populacao
+    ms = lambda a, m, d, h=0: calendar.timegm((a, m, d, h, 0, 0)) * 1000
+    # números reais dos saves do usuário (17/12): Colorado e Texas do save principal e o Colorado do save novo
+    co = {"extra": 126, "ini": ms(2023, 11, 8), "fim": ms(2023, 11, 11), "agora": ms(2023, 11, 9, 1)}
+    tx = {"extra": 284, "ini": ms(2023, 10, 3), "fim": ms(2023, 10, 6), "agora": ms(2023, 10, 5, 8)}
+    novo = {"extra": 160, "ini": ms(2023, 9, 21, 8), "fim": ms(2023, 9, 24), "agora": ms(2023, 9, 22, 12)}
+    i = ano_jogo.info(co)
+    assert (i["ano"], i["dia"], i["viradas_total"], i["falta_h"]) == (17, 50, 16, 47.0), i
+    i = ano_jogo.info(tx)
+    assert (i["ano"], i["dia"], i["falta_h"], i["falta_min_reais"]) == (5, 15, 16.0, 240), i
+    i = ano_jogo.info(novo)
+    assert (i["ano"], i["dia"], i["data_jogo"]) == (1, 2, "22/09/2023"), f"o 1º ano começa às 8h de 21/09: {i}"
+    assert ano_jogo.info(None) is None and ano_jogo.info({"ini": 5, "fim": 3, "agora": 4}) is None
+    # hora ao vivo do mod: anda entre dois saves; passou da meia-noite soma um dia; passou da virada já mostra o ano novo
+    assert ano_jogo.info(tx, 9.5)["falta_h"] == 14.5
+    base = {"extra": 0, "ini": ms(2023, 10, 3), "fim": ms(2023, 10, 6), "agora": ms(2023, 10, 5, 23)}
+    i = ano_jogo.info(base, 0.5)
+    assert i["virou_agora"] and i["ano"] == 6 and i["dia"] == 16, f"23h → 0h30 passou a virada: {i}"
+    assert ano_jogo.info(base, 23.5)["falta_h"] == 0.5
+    assert ano_jogo.info(tx, 3.0)["agora"] == tx["agora"], "hora fora do razoável (antes do save) fica a do save"
+    # viradas entre leituras do save: a 1ª leitura só guarda; dormir 3 anos de uma vez = 3 viradas; save voltado não conta
+    reg = {}
+    assert ano_jogo.registrar(reg, NIVEL, {"ini": ms(2023, 10, 27), "fim": ms(2023, 10, 30), "agora": ms(2023, 10, 29, 13)}, ts=1) == []
+    nov = ano_jogo.registrar(reg, NIVEL, co, ts=2)
+    assert [v["ano"] for v in nov] == [14, 15, 16, 17] and reg[NIVEL]["ano"] == 17, nov     # 27/10 = ano 13 (save de 06/12)
+    assert ano_jogo.registrar(reg, NIVEL, co, ts=3) == []
+    assert ano_jogo.registrar(reg, NIVEL, {"ini": ms(2023, 11, 5), "fim": ms(2023, 11, 8), "agora": ms(2023, 11, 6)}, ts=4) == []
+    assert reg[NIVEL]["ano"] == 16 and len(reg[NIVEL]["viradas"]) == 4
+    # previsão da virada: quem muda de classe com +365 na idade salva
+    populacao.calibrar([])
+    pop = {"animais": {
+        1: {"id": 1, "especie": ESP, "sexo": 0, "potencial": 0.7, "idade_salva": 365, "idade_dias": 500},      # jovem → jovem
+        2: {"id": 2, "especie": ESP, "sexo": 1, "potencial": 0.3, "idade_salva": 2000, "idade_dias": 2135},    # adulto jovem → adulto maduro
+        3: {"id": 3, "especie": ESP, "sexo": 0, "potencial": 0.5, "idade_salva": 3285, "idade_dias": 3420}},   # adulto maduro → veterano
+        "_maior": {ESP: 3000}}
+    pv = ano_jogo.previsao_virada(pop, populacao.classe_idx)
+    assert pv["mudam"] == 2 and pv["machos_bons_adultos"] == 0 and pv["viram_veteranos"] == 1, pv
+    pop["animais"][1]["idade_salva"], pop["animais"][1]["idade_dias"] = 730, 900                         # jovem → adulto jovem
+    assert ano_jogo.previsao_virada(pop, populacao.classe_idx)["machos_bons_adultos"] == 1
+    # no app: Ano N por reserva, aviso só no app quando faltam 3 h ou menos, uma vez por ano; temporada vale o ano
+    avisos = []
+    av0 = c.avisar
+    c.avisar = lambda texto, **k: avisos.append((texto, k))
+    pop0, dados0 = getattr(c, "populacao", None), dict(c.dados)
+    try:
+        cenario(c, mod, hora=8.0)
+        c.populacao = {NIVEL: {"animais": {}, "bandos": {}, "ano": dict(tx)}, "Texas_a": {"animais": {}, "bandos": {}, "ano": dict(co)}}
+        c.dados.pop("anos_reserva", None), c.dados.pop("virada_avisada", None), c.dados.pop("temporada", None)
+        c.registrar_anos(c.populacao)
+        assert c.dados["anos_reserva"][NIVEL]["ano"] == 5 and not avisos, "1ª leitura não avisa virada"
+        a = c.anos_info()
+        assert a[NIVEL]["ano"] == 5 and a["Texas_a"]["ano"] == 17 and not a["Texas_a"]["ao_vivo"], "hora ao vivo só na reserva em que você está"
+        c.avisar_virada_proxima()
+        assert not avisos, "faltam 16 h: ainda não avisa"
+        cenario(c, mod, hora=21.5)
+        c.avisar_virada_proxima()
+        assert len(avisos) == 1 and "2 h do jogo" in avisos[0][0] and "ano 6" in avisos[0][0] and avisos[0][1].get("card") is False, avisos
+        c.avisar_virada_proxima()
+        assert len(avisos) == 1, "um aviso por ano"
+        t = painel.temporada(c, ["cervo", "alce"])
+        assert t and t["ano"] == 5 and t["inicio"] == "ano5" and 0 < t["falta_h"] < 3, t
+        assert painel.temporada(c, ["cervo", "alce"])["grupo"] == t["grupo"], "mesma temporada no mesmo ano"
+        c.populacao[NIVEL]["ano"] = {"extra": 0, "ini": ms(2023, 10, 6), "fim": ms(2023, 10, 9), "agora": ms(2023, 10, 6, 1)}
+        cenario(c, mod, hora=1.0)
+        c.registrar_anos(c.populacao)
+        assert any("ano 6" in x[0] and x[1].get("titulo") == "Virada do ano" for x in avisos), avisos
+        t2 = painel.temporada(c, ["cervo", "alce"])
+        assert t2["ano"] == 6 and t2["grupo"] != t["grupo"], "a temporada troca na virada da reserva"
+        assert espreita_virada(c) is not None
+    finally:
+        c.avisar = av0
+        c.populacao = pop0 or {}
+        c.dados.clear()
+        c.dados.update(dados0)
+
+
+def espreita_virada(c):
+    import espreita
+    return espreita.virada_ano_h(c)
 
 
 TESTES = [v for v in list(globals().values()) if callable(v) and hasattr(v, "_regra")]

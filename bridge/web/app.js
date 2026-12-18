@@ -863,7 +863,12 @@ function atualizarMarcadores(d) {
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
   // 07/12 10h55: a data do jogo saiu (o jogo deixa o calendário parado em 1º nov, só a hora anda): Dia N do app + hora
-  if (st.hora != null) $("btn-tempo-hora").textContent = (d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
+  // 18/12: Ano N e Dia N do calendário dos bichos DESTA reserva (save do jogo); o contador do app só sem o save lido
+  if (st.hora != null) {
+    const an = d.ano_aqui;
+    $("btn-tempo-hora").textContent = (an ? `Ano ${an.ano} · Dia ${an.dia} · ` : d.dia_jogo != null ? `Dia ${d.dia_jogo} · ` : "") + horaTexto(st.hora);
+    $("btn-tempo").title = "Passar o tempo, como dormir na cama do acampamento" + (an ? `\nAno ${an.ano} dos bichos nesta reserva (${Math.round(an.fracao * 100)}% do ano). A virada vem ${faltaVirada(an.falta_h, an.falta_min_reais)}: todos ficam 1 ano mais velhos.` : "");
+  }
   desenharClima(d);
   if (pino) {
     const rot = (d.pino_app && Math.abs(d.pino_app.x - pino.x) < 200 && Math.abs(d.pino_app.y - pino.y) < 200) ? d.pino_app.rotulo : "Ponto de rota rápido";
@@ -2877,6 +2882,24 @@ function lideresAbatidosHtml(l) {
     </tbody></table></div>
     <p class="item-sub">O app acompanha o bando por 6 horas de jogo aberto: a cada 5 min mede o quanto os que seguiam o líder estão espalhados (pela simulação do jogo, mesmo longe de você). O novo líder só aparece quando você está perto do bando de novo.</p>`;
 }
+// 18/12: ano dos bichos da reserva (save do jogo): barra do ano, quanto falta para a virada e o que ela muda
+function anoReservaHtml(a, reserva) {
+  if (!a) return "";
+  const nome = esc(NOME_RESERVA(reserva));
+  const pv = a.previsao || {};
+  const muda = [pv.mudam ? `${fmt(pv.mudam)} mudam de classe de idade` : "", pv.machos_bons_adultos ? `${fmt(pv.machos_bons_adultos)} machos de potencial 60%+ viram adultos` : "",
+    pv.viram_veteranos ? `${fmt(pv.viram_veteranos)} viram veteranos` : ""].filter(Boolean);
+  const esp = (pv.por_especie || []).map(e => `${esc(e.nome)} ${fmt(e.n)}`).join(" · ");
+  const vir = (a.viradas_vistas || []).slice(0, 4).map(v => `ano ${v.ano} em ${new Date(v.ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`).join(" · ");
+  return `<section class="cz-ano">
+    <div class="cz-ano-topo"><b>Ano ${a.ano} dos bichos</b><span>Dia ${a.dia} do calendário do ${nome}${a.aqui ? "" : " · parado enquanto você não estiver nesta reserva"}</span></div>
+    <div class="cz-ano-barra" title="${Math.round(a.fracao * 100)}% do ano"><span style="width:${Math.round(a.fracao * 100)}%"></span></div>
+    <p>A virada para o ano ${a.ano + 1} vem ${a.aqui ? faltaVirada(a.falta_h, a.falta_min_reais) : "depois de mais " + faltaVirada(a.falta_h, a.falta_min_reais).replace(/^em /, "") + " jogando aqui"}. Na virada todos ficam 1 ano mais velhos${muda.length ? ": " + muda.join(", ") : ""}.</p>
+    ${esp ? `<p class="item-sub">Quem mais muda de classe: ${esp}.</p>` : ""}
+    ${vir ? `<p class="item-sub">Viradas que o app viu: ${vir}.</p>` : ""}
+    <details><summary>Como o jogo conta o ano</summary><p class="item-sub">Cada reserva tem o seu calendário, que só anda com você nela. O ano dos bichos dura 3 dias do jogo (18 h reais jogadas na reserva) e vira sempre à meia-noite. Todo save começa no ano 1. Os números vêm do save do jogo; a hora, do relógio do jogo.</p></details>
+  </section>`;
+}
 async function renderCruzado() {
   const p = $("painel-manejo");
   const q = new URLSearchParams();
@@ -2924,9 +2947,10 @@ async function renderCruzado() {
   }
   const rolagem = p.scrollTop;
   p.innerHTML = `<header class="pag-topo"><h2>Manejo · Abates × reserva</h2>
-      <p>Seus abates comparados com quem ainda vive na reserva, quem entrou na renovação da população e quem morreu de velhice. Dia ${d.dia} do jogo pelo contador do app. Sem localização: nada aqui mostra onde os animais estão.</p></header>
+      <p>Seus abates comparados com quem ainda vive na reserva, quem entrou na renovação da população e quem morreu de velhice. Sem localização: nada aqui mostra onde os animais estão.</p></header>
     ${manejoVistasHtml()}
     ${d.ok ? `<div class="cac-abas cz-mapas">${mapas}</div>
+    ${anoReservaHtml(d.ano, d.reserva)}
     <div class="cz-totais"><span><b>${fmt(t.vivos)}</b> vivos</span><span><b>${fmt(t.novos)}</b> entraram</span><span><b>${fmt(t.velhice)}</b> morreram de velhice</span><span><b>${fmt(t.abatidos)}</b> abatidos por você</span></div>
     <div class="tabela-rola"><table class="tabela cz-tab"><thead><tr><th>Espécie</th><th class="nr">Vivos</th><th class="nr">Idade média<br>atual</th><th class="nr">Potencial<br>dos vivos</th>
       <th class="nr">Entraram</th><th class="nr">Morreram<br>de velhice</th><th class="nr" title="% do total = abatidos ÷ (abatidos + vivos)">Você abateu</th><th class="nr" title="“vivos acima”: vivos com potencial maior que o melhor que você já abateu desta espécie">Potencial<br>dos abatidos</th></tr></thead>

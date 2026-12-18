@@ -368,22 +368,38 @@ def fatores_earl(c):
     return out
 
 
-DIAS_TEMPORADA = 4      # o jogo vira o ano a cada 4 dias (idade dos animais sobe 365 de uma vez; medido no censo)
+DIAS_TEMPORADA = 4      # só sem o ano do save (censo ainda não lido): o contador do app, como antes de 18/12
 BONUS_TEMPORADA = 0.30
 
 
 def temporada(c, grupos=None):
-    """57: a espécie da temporada do Earl na reserva atual (muda a cada 4 dias do jogo). Prefere a que o censo diz que
-    está sobrando."""
+    """57: a espécie da temporada do Earl na reserva atual. Prefere a que o censo diz que está sobrando.
+    18/12 (usuário: "achar a conta correta do jogo"): a temporada dura o ano dos bichos DESTA reserva (3 dias do
+    calendário dela, ano_jogo) e troca na virada. Antes trocava a cada 4 dias do contador do app, que é um só para
+    as duas reservas e não acompanha o jogo. Sem o ano do save, cai na regra antiga."""
     nv = c.nivel()
     if not nv or not c.em_reserva():
         return None
-    dia = c.dados.get("dia_jogo", 0)
-    ini = dia - (dia - 1) % DIAS_TEMPORADA
+    try:
+        a = c.ano_reserva(nv)
+    except Exception:
+        a = None
     regs = c.dados.setdefault("temporada", {})
     t = regs.get(nv)
-    if t and t.get("inicio") == ini:
-        return dict(t, dias_restantes=t["fim"] - dia + 1)
+    if a:
+        chave = f"ano{a['ano']}"
+        import ano_jogo
+        extra = {"ano": a["ano"], "falta_h": a["falta_h"], "falta_min_reais": a["falta_min_reais"],
+                 "dias_restantes": max(1, math.ceil(a["falta_h"] / 24)), "dia_reserva": a["dia"]}
+        ini_d, fim_d = ano_jogo.numero_dia(a["inicio"]), ano_jogo.numero_dia(a["fim"] - 1)
+    else:
+        dia = c.dados.get("dia_jogo", 0)
+        ini = dia - (dia - 1) % DIAS_TEMPORADA
+        chave = ini
+        extra = {"dias_restantes": ini + DIAS_TEMPORADA - dia}
+        ini_d, fim_d = ini, ini + DIAS_TEMPORADA - 1
+    if t and t.get("inicio") == chave:
+        return dict(t, **extra)
     if grupos is None:
         try:
             grupos = list(c.info_gerador()[0])
@@ -395,12 +411,12 @@ def temporada(c, grupos=None):
     sobrando = [g for g in grupos if fe.get(g, (1, None))[0] > 1]
     anterior = (t or {}).get("grupo")
     candidatos = [g for g in (sobrando or grupos) if g != anterior] or grupos
-    g = random.Random(f"{nv}-{ini}").choice(sorted(candidatos))
-    t = {"grupo": g, "nome": nome_grupo(g) if nome_grupo else g, "inicio": ini, "fim": ini + DIAS_TEMPORADA - 1,
+    g = random.Random(f"{nv}-{chave}").choice(sorted(candidatos))
+    t = {"grupo": g, "nome": nome_grupo(g) if nome_grupo else g, "inicio": chave, "dia_ini": ini_d, "fim": fim_d,
          "bonus": BONUS_TEMPORADA, "motivo": (fe.get(g) or (None, None))[1]}
     regs[nv] = t
     c.salvar_pendente = True
-    return dict(t, dias_restantes=t["fim"] - dia + 1)
+    return dict(t, **extra)
 
 
 def quantos_temporada(na_mesa, novas, mesa_max=4):
