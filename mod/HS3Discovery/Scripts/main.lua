@@ -409,7 +409,7 @@ local function lerSlot()
                 local n = ""
                 pcall(function() n = o.SaveSlotName:ToString() end)
                 local cls = "?"
-                pcall(function() cls = o:GetClass():GetFName():ToString() end)
+                pcall(function() if o == nil or not o:IsValid() then return end; local cl0 = o:GetClass(); if cl0 == nil or not cl0:IsValid() then return end; cls = cl0:GetFName():ToString() end)
                 achados[#achados + 1] = cls .. "=" .. n
                 if n:lower():find("^saveslot_%d+$") then slotSave = n end
             end
@@ -715,7 +715,12 @@ local function readKill(info)
         t.pontos_trofeu, t.pontos_max = pts, maxp
     end)
     pcall(function() t.morte_ticks = info.TimeOfDeath.Ticks end)
-    pcall(function() t.classe = info.Animal:GetClass():GetFName():ToString() end)
+    pcall(function()
+        local an = info.Animal
+        if not valid(an) then return end
+        local cl = an:GetClass()
+        if valid(cl) then t.classe = cl:GetFName():ToString() end
+    end)
     pcall(function()
         local a = info.Animal:K2_GetActorLocation()
         t.pos = { x = a.X, y = a.Y, z = a.Z }
@@ -1073,7 +1078,9 @@ local function exportCalibres()
     local tabela = {}
     for _, dt in ipairs(FindAllOf("DataTable") or {}) do
         pcall(function()
-            local rs = dt.RowStruct:GetFName():ToString()
+            local rst = dt.RowStruct
+            if not valid(rst) then return end
+            local rs = rst:GetFName():ToString()
             if rs == "CaliberCompatibility" then
                 dt:ForEachRow(function(nome, linha)
                     local compat, incompat = {}, {}
@@ -1105,6 +1112,7 @@ local function comportamento(a)
         local v = b.BehaviourStateValue
         r.alerta = b.bIsAlerted and true or false
         local en = b.BehaviourStateEnum
+        if not valid(en) then return end
         local chave = tostring(en:GetFName():ToString()) .. "|" .. tostring(v)
         local nome = nomeEstado[chave]
         if nome == nil then
@@ -1353,12 +1361,17 @@ local function writeEquipamento()
         for i, it in ipairs(FindAllOf("HS3InventoryItemInstance") or {}) do
             if i > 40 then break end
             pcall(function()
+                -- 19/12 08h40 (queda ao viajar da Sede, ACCESS_VIOLATION 0x18 = GetFName num objeto vazio, 5 pcall):
+                -- na viagem os itens são desmontados e ItemDef fica vazio; conferir o item e o ItemDef antes do nome
+                if not valid(it) then return end
+                local def = it.ItemDef
+                if not valid(def) then return end
                 local st = it.StatTags.Stacks
                 local r = nil
                 for j = 1, math.min(#st, 12) do
                     local nome = st[j].Tag.TagName:ToString()
                     if nome:find("Ammo") then
-                        r = r or { arma = it.ItemDef:GetFName():ToString() }
+                        r = r or { arma = def:GetFName():ToString() }
                         r[nome:match("([^%.]+)$")] = st[j].StackCount
                     end
                 end

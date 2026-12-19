@@ -28,7 +28,7 @@ local function num(o, campo)
     if type(v) == "number" then return v end
     return nil
 end
-local function curto(o) local r; pcall(function() r = o:GetClass():GetFName():ToString() end); return r end
+local function curto(o) local r; pcall(function() if o == nil or not o:IsValid() then return end; local cl0 = o:GetClass(); if cl0 == nil or not cl0:IsValid() then return end; r = cl0:GetFName():ToString() end); return r end
 
 local function mapa(t, m)
     t[m] = t[m] or { abates = {}, pegadas = {}, tipos_arma = {}, objetivos_feitos = {}, historia = {} }

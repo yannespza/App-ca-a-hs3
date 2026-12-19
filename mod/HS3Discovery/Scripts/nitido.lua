@@ -34,7 +34,7 @@ function M.iniciar(ctx)
     local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
     local KRL = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
     local function valido(o) local ok, v = pcall(function() return o and o:IsValid() end); return ok and v end
-    local function classe(o) local c; pcall(function() c = o:GetClass():GetFName():ToString() end); return c end
+    local function classe(o) local c; pcall(function() if o == nil or not o:IsValid() then return end; local cl0 = o:GetClass(); if cl0 == nil or not cl0:IsValid() then return end; c = cl0:GetFName():ToString() end); return c end
     local function carregar(x)
         if x == nil then return nil end
         if classe(x) then return x end

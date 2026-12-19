@@ -44,7 +44,9 @@ function M.recarregar(ctx, precoBala, ref)
                     local mx = maximo(it)
                     local falta = mx and (mx - s.StackCount) or 0
                     if falta > 0 then
-                        faltas[#faltas + 1] = { it = it, tag = s.Tag, n = falta, nome = it.ItemDef:GetFName():ToString() }
+                        local def = it.ItemDef      -- 19/12: ItemDef vazio na viagem derruba o jogo no GetFName
+                        if def == nil or not def:IsValid() then return end
+                        faltas[#faltas + 1] = { it = it, tag = s.Tag, n = falta, nome = def:GetFName():ToString() }
                         total = total + falta
                     end
                     break

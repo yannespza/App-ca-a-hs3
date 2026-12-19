@@ -262,14 +262,16 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),
   que no menu é vazio. Regra: antes de GetFName/GetFullName/GetClass, conferir o objeto com :IsValid(); o clima só
   é lido dentro da reserva.
-- 19/12 08:40 (v0.1.483, viagem da Sede para o Colorado): a MESMA queda 0x18 (laço do jogo → 5 pcall → função de
-  UObject). Último state.json às 08:40:39 ainda na Sede; nada no output.txt depois de 08:22. O caçador tinha saído do
-  jogo dentro de uma torre e voltou dentro dela: InHuntingStructure > 0 logo no 1º segundo do mapa novo, e a procura
-  da estrutura (readState: FindAllOf("HuntingStructureActor") → a:GetClass():GetFName()) rodou com o mapa montando.
-  O readState roda ANTES do periodic, que é quem liga o período calmo ao trocar de mapa, então o leveAte ainda era o
-  da Sede (vencido). Desde a v0.1.484: o readState liga o período calmo assim que vê o mapa novo; a procura da
-  estrutura espera o mapa ficar 20 s igual; IsValid no ator e na classe antes de GetFName (estrutura, animais em volta,
-  inventário da arma na mão, teclas, reputação plano B).
+- 19/12 08:40 (v0.1.483, viagem da Sede para o Colorado): a MESMA queda 0x18 (laço do jogo → 5 pcall →
+  setup_member_functions lambda_2). No UE4SS (LuaUObject.hpp) lambda_1 = GetFullName (devolve nil em objeto vazio,
+  não cai) e lambda_2 = **GetFName** (lê o nome em +0x18 sem conferir): a queda é GetFName num objeto VAZIO, a 5 pcall
+  de fundo. GetClass num vazio cairia em 0x10. Último state.json às 08:40:39 ainda na Sede.
+  Caminho que bate (rodava a cada 15 s também na Sede, sem esperar o mapa): loopJogo → periodic → writeEquipamento →
+  eq.municao → item → `it.ItemDef:GetFName()`. Na viagem os HS3InventoryItemInstance são desmontados e ItemDef fica
+  vazio. Primeira hipótese (procura da estrutura de caça) estava ERRADA: o dono não estava em torre, e aquela linha
+  cairia em 0x10. Desde a v0.1.485: IsValid no item e no ItemDef (main e municao.lua), em RowStruct, BehaviourStateEnum,
+  info.Animal, dono do chamariz e nos ajudantes classe()/curto(). Regra: **toda propriedade que aponta para objeto
+  pode vir vazia; IsValid antes de GetFName/GetClass**, mesmo dentro de pcall e mesmo em objeto achado por FindAllOf.
 - 07/12 06:38 (v0.1.315): ACCESS_VIOLATION 0x34 dentro de TArray:ForEach chamado de dentro de outro TArray:ForEach
   (pilha: laço do jogo → 3 pcall → ForEach → ForEach). 90 s depois de um teleporte (fim do calmo) o mod fez tudo no
   mesmo segundo: 12 ícones no mapa do jogo (barracas + paradas da rota), 6 barracas 3D (1 por segundo) e as leituras de

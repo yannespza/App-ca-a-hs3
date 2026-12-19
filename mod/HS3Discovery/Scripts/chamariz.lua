@@ -13,7 +13,10 @@ function M.ler(ctx)
         pcall(function()
             if not vivo(d) or #lista >= 20 then return end
             local dono = d:GetOwner()
-            local e = { classe = dono:GetClass():GetFName():ToString(), meu = false }
+            if not ok(dono) then return end
+            local cl = dono:GetClass()
+            if not ok(cl) then return end
+            local e = { classe = cl:GetFName():ToString(), meu = false }
             pcall(function() e.especie = d.AnimalTag.TagName:ToString() end)
             pcall(function() e.meu = ok(d.DecoyOwner) end)
             pcall(function() local l = dono:K2_GetActorLocation(); e.x, e.y = l.X, l.Y end)

@@ -55,7 +55,7 @@ function M.iniciar(ctx)
     -- Só Texture2D vai para o canvas; PaperSprite usa a textura dele com o recorte (UV) certo.
     -- Qualquer outro tipo (material etc.) é ignorado: desenhar o tipo errado fecha o jogo.
     local pc = FindFirstOf("HS3PlayerController")
-    local function classe(o) local c; pcall(function() c = o:GetClass():GetFName():ToString() end); return c end
+    local function classe(o) local c; pcall(function() if o == nil or not o:IsValid() then return end; local cl0 = o:GetClass(); if cl0 == nil or not cl0:IsValid() then return end; c = cl0:GetFName():ToString() end); return c end
     local function resolver(x)
         if x == nil then return nil end
         if classe(x) then return x end

@@ -12,7 +12,7 @@ local CLASSES = { BurrowAccessZone = "toca", FeedingZone = "comer", BirdRoamZone
 local PEQ = { "Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel" }
 local function pequeno(s) for _, k in ipairs(PEQ) do if s and s:find(k) then return true end end return false end
 local function ok(o) return o ~= nil and o:IsValid() end
-local function classe(o) local n pcall(function() n = o:GetClass():GetFName():ToString() end) return n end
+local function classe(o) local n pcall(function() if o == nil or not o:IsValid() then return end; local cl0 = o:GetClass(); if cl0 == nil or not cl0:IsValid() then return end; n = cl0:GetFName():ToString() end) return n end
 local function etiqueta(t) local s pcall(function() s = t.TagName:ToString() end) return s end
 local function numero(v) local n pcall(function() n = tonumber(tostring(v)) end) return n end
 
