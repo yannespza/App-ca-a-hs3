@@ -158,7 +158,12 @@ end
 -- 10 s e guardadas como números: ler esse tipo de dado o tempo todo já fechou o jogo (ver mochila.lua).
 local lentos = { quando = 0, pontos_campo = nil, reputacao = nil }
 local caoCache = { nomes = nil, ultimo = nil, lista = nil, tick = 0 }   -- só números/texto: nunca guardar objeto do jogo entre leituras
-local estrCache = { tick = 0, dentro = nil }              -- estrutura de caça em que o caçador está (só texto/números)
+local estrCache = { tick = 0, dentro = nil, mapa = nil, mapaDesde = 0 }   -- estrutura de caça em que o caçador está (só texto/números)
+-- 19/12 08h40 (queda ao viajar da Sede para o Colorado: ACCESS_VIOLATION lendo 0x18, laço do jogo → 5 pcall →
+-- função de UObject): o caçador voltou à reserva dentro de uma torre; a procura da estrutura rodou no 1º segundo do
+-- mapa novo (o readState roda antes do periodic, que é quem liga o período calmo) e pediu GetClass/GetFName de uma
+-- estrutura que o jogo ainda montava. Agora a procura espera o mapa ficar 20 s igual, e cada objeto é conferido antes.
+local ESTR_ESPERA_S = 20
 local function readState()
     local s = { ok = false, ts = os.time() }
     local pc = FindFirstOf("HS3PlayerController")
@@ -172,6 +177,12 @@ local function readState()
         s.mapa_caminho = full:match("%s(/[^%.]+)%.")
         s.mapa = s.mapa_caminho and s.mapa_caminho:match("([^/]+)$")
     end)
+    -- 19/12: mapa novo visto aqui (o readState roda antes do periodic): as leituras leves (cão, chão, estrutura) já
+    -- esperam o período calmo neste mesmo segundo, em vez de rodar uma vez com o mapa ainda montando
+    if s.mapa and s.mapa ~= estrCache.mapaEstado then
+        if estrCache.mapaEstado ~= nil then calmoTudo(math.max(calmoAte, os.time() + 60)) end
+        estrCache.mapaEstado = s.mapa
+    end
 
     -- nome do caçador no jogo (o mesmo da tela de abate, "Atirador"): lido uma vez e guardado como texto (02/12)
     if not nomeJogador then
@@ -307,22 +318,27 @@ local function readState()
     end)
     -- dentro de estrutura de caça (torre, esconderijo): a cada 2 s; o tipo só é procurado ao entrar
     pcall(function()
-        if os.time() <= leveAte then return end
+        if s.mapa ~= estrCache.mapa then estrCache.mapa = s.mapa; estrCache.mapaDesde = os.time(); estrCache.dentro = nil end
+        if os.time() <= leveAte or not s.mapa or os.time() - estrCache.mapaDesde < ESTR_ESPERA_S then return end
         estrCache.tick = estrCache.tick + 1
         if estrCache.tick % 2 ~= 0 then if estrCache.dentro then s.estrutura = estrCache.dentro end; return end
         local d = FindFirstOf("HS3AttributeSet_Detection")
         if not valid(d) or (d.InHuntingStructure.CurrentValue or 0) <= 0 then estrCache.dentro = nil; return end
         if not estrCache.dentro then
             local pawn = FindFirstOf("HS3PlayerController").Pawn
+            if not valid(pawn) then return end
             local p = pawn:K2_GetActorLocation()
             local melhor, md, mz = nil, 1e18, 0
             local lista = FindAllOf("HuntingStructureActor") or {}
             for i, a in ipairs(lista) do
                 if i > 200 then break end
                 pcall(function()
+                    if not valid(a) then return end
+                    local cl = a:GetClass()
+                    if not valid(cl) then return end
                     local t = a:K2_GetActorLocation()
                     local dd = (t.X - p.X) ^ 2 + (t.Y - p.Y) ^ 2
-                    if dd < md then md, melhor, mz = dd, a:GetClass():GetFName():ToString(), t.Z end
+                    if dd < md then md, melhor, mz = dd, cl:GetFName():ToString(), t.Z end
                 end)
             end
             estrCache.dentro = { classe = melhor, altura_m = math.floor((p.Z - mz) / 10 + 0.5) / 10, dist_m = math.floor(math.sqrt(md) / 100) }
@@ -520,7 +536,9 @@ local function giveReputation(amount, ref, vendedor)
     if not (before and after and after ~= before) then     -- (negativo = penalidade de contrato abortado)
         -- plano B: escreve direto na reputação salva do mapa atual (o jogo grava no save normalmente)
         local okB, errB = pcall(function()
-            local mapa = FindFirstOf("HS3PlayerController").Pawn:GetFullName():match("/([^/%.]+)%.")
+            local pw = FindFirstOf("HS3PlayerController").Pawn
+            if not valid(pw) then error("sem personagem") end
+            local mapa = pw:GetFullName():match("/([^/%.]+)%.")
             local d = repSalva(mapa, vendedor)
             d.Reputation = d.Reputation + amount
         end)
@@ -1148,11 +1166,14 @@ local function writeAnimals()
     pcall(function() eu = FindFirstOf("HS3PlayerController").Pawn:K2_GetActorLocation() end)
     for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
         pcall(function()
+            if not valid(a) then return end             -- 19/12: objeto conferido antes de GetClass (queda 0x18)
+            local cl = a:GetClass()
+            if not valid(cl) then return end
             local loc = a:K2_GetActorLocation()
             local rot = a:K2_GetActorRotation()
             local esp
             pcall(function() esp = a.SpeciesTag.TagName:ToString() end)
-            local item = { id = a.EcoSimCreatureId, classe = a:GetClass():GetFName():ToString(), especie = esp,
+            local item = { id = a.EcoSimCreatureId, classe = cl:GetFName():ToString(), especie = esp,
                 x = loc.X, y = loc.Y, z = loc.Z, yaw = rot.Yaw }
             local cs = cosmeticos[item.id]
             if cs then
@@ -1514,16 +1535,20 @@ end
 local armaMao = { antes = nil }
 local function inventarioJogador()
     local im = FindFirstOf("HS3InventoryManagerComponent")
-    local okN, fn = pcall(function() return im:GetFullName() end)
-    if valid(im) and okN and not tostring(fn):find("Default__") then return im end
+    if valid(im) then                                -- 19/12: IsValid antes de GetFullName (queda 0x18)
+        local okN, fn = pcall(function() return im:GetFullName() end)
+        if okN and not tostring(fn):find("Default__") then return im end
+    end
     -- FindAllOf varre o jogo todo: no máximo a cada 30 s (o FindFirstOf costuma achar o do jogador)
     if os.time() - (armaMao.procurou or 0) < 30 then return nil end
     armaMao.procurou = os.time()
     local todos = {}
     pcall(function() todos = FindAllOf("HS3InventoryManagerComponent") or {} end)
     for _, o in ipairs(todos) do
-        local ok2, f2 = pcall(function() return o:GetFullName() end)
-        if valid(o) and ok2 and not tostring(f2):find("Default__") then return o end
+        if valid(o) then
+            local ok2, f2 = pcall(function() return o:GetFullName() end)
+            if ok2 and not tostring(f2):find("Default__") then return o end
+        end
     end
 end
 local function lerArmaMao()
@@ -1908,8 +1933,9 @@ local function exportarTeclas()
     local linhas = {}
     for _, a in ipairs(FindAllOf("InputAction") or {}) do
         pcall(function()
+            if not a:IsValid() then return end
             local nome = a:GetFName():ToString()
-            if not a:IsValid() or nome:find("Default__", 1, true) then return end
+            if nome:find("Default__", 1, true) then return end
             local arr = sub:QueryKeysMappedToAction(a)
             local teclas = {}
             if type(arr) == "table" then
