@@ -182,6 +182,19 @@ class HistoriaApp:
                 return sum(int(n or 0) for t, n in (v.get("pegadas") or {}).items() if historia._casa(t, m["especie"]))
         return 0
 
+    def historia_pegadas_rapidas(self, ligar):
+        """19/12 (usuário: "linkar com o jogo o momento em que registra a leitura da pegada"): pegadas_missao.txt = "1"
+        enquanto houver missão de pegadas da história; aí o mod lê o contador do jogo logo depois de cada aviso de
+        pegada, em vez de esperar a leitura de cada minuto. Grava só quando muda."""
+        if getattr(self, "_hist_peg", None) == ligar:
+            return
+        try:
+            with open(self.caminho("pegadas_missao.txt"), "w", encoding="utf-8") as f:
+                f.write("1" if ligar else "0")
+            self._hist_peg = ligar
+        except OSError:
+            pass
+
     def historia_ctx(self):
         nomes = {}
 
@@ -618,10 +631,10 @@ class HistoriaApp:
         """Passo do ciclo: prepara a missão que abriu, anota chamador, chamariz e roupa, lê as pegadas da missão de
         rastro, solta os avisos da história e manda gravar quando algo mudou."""
         if not isinstance(self.dados.get("historia"), dict):
-            return
+            return self.historia_pegadas_rapidas(False)
         h = historia.estado(self.dados)          # jornada da versão antiga da história volta para a capa aqui
         if not h.get("iniciada"):
-            return
+            return self.historia_pegadas_rapidas(False)
         agora = time.time()
         m, a = historia.missao_ativa(self.dados), h.get("ativa")
         if m and a:
@@ -666,6 +679,7 @@ class HistoriaApp:
                 total = self.historia_pegadas(m)
                 if total is not None:
                     historia.avaliar_pegadas(self.dados, total)
+        self.historia_pegadas_rapidas(bool(m and a and m["tipo"] == "rastro" and not h.get("pausada")))
         av = h.pop("aviso", None)
         if av and agora - (av.get("ts") or 0) < 120:
             self.avisar(av["texto"], titulo="A Linhagem" if av.get("tipo") == "historia_ok" else None, sub="História",

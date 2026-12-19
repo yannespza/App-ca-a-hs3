@@ -839,6 +839,22 @@ try:
         confere(_rr.get("adiantamento") == 732 and _hh["divida"] == 732 and len(_lin_h) == 1 and _lin_h[0].startswith("add_credits 732 adi"),
                 f"história: sem dinheiro para um item da missão, o Earl adianta a diferença ({_rr}, {_lin_h})")
         k.catalogo, k.equipamento = _cat_ant, _eq_ant
+        # --- 19/12 (pegada lida na hora): com missão de pegadas ativa, o app pede ao mod a leitura rápida do contador
+        _peg = os.path.join(mod, "pegadas_missao.txt")
+        _ant_peg = _hh.get("ativa")
+        _hh["ativa"] = _hi._nova_ativa("1.2", time.time(), 3)
+        k._hist_peg = None
+        k.cuidar_historia()
+        _lig = open(_peg, encoding="utf-8").read()
+        _hh["pausada"] = True
+        k.cuidar_historia()
+        _pau = open(_peg, encoding="utf-8").read()
+        _hh["pausada"] = False
+        _hh["ativa"] = _hi._nova_ativa("1.3", time.time(), 3)
+        k.cuidar_historia()
+        confere(_lig == "1" and _pau == "0" and open(_peg, encoding="utf-8").read() == "0",
+                "história: missão de pegadas liga a leitura rápida do contador no mod; pausada ou outra missão, desliga")
+        _hh["ativa"] = _ant_peg
         # --- 17/12 15h18 (versão 3 da história): o grande do lago e o herdeiro saem do censo do save
         import historia_app as _ha
         import painel as _pn

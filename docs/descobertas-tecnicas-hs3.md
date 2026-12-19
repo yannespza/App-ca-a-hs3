@@ -1013,3 +1013,13 @@ Para abrir o jogo de longe (somar ao roteiro da manhã):
 - A janela do Chrome do Playwright na frente bloqueia teclas em tela cheia: fechar o navegador do Playwright antes.
 - Fechar o jogo sem Alt+F4: script em `dev\` com `KismetSystemLibrary:QuitGame(pc, pc, 0, false)`, chamado por `script <nome>.lua` no `cmd.txt`.
 - Trocar de reserva: Esc › Voltar à sede do clube › andar até o helicóptero (atrás do ponto de chegada) › E (Viajar) › reserva › Exploração livre › Sim.
+
+## Pegadas lidas na hora (19/12)
+- O contador de pegadas é o do próprio jogo (HS3AnimalTracksEventDataSaveSlotChunk.AnimalTracksFoundPerMapData, o mesmo do
+  diário de campo; o jogo registra pelo UHS3GameEventHandler_FoundAnimalTrack). Em 19/12 7h40–7h48 a missão 1.2 viu 90 → 91 → 101.
+- A leitura de cada minuto (carreira.lua, `ticks % 60 == 37`) espera `listasLivres()`: 45 s depois de mexer no mapa do jogo nada
+  é lido. Em 19/12 ficou 5 min sem ler (7h43 → 7h48) e a missão parecia parada em 1/5.
+- Desde a v0.1.483: com missão de pegadas da história ativa (o app grava `pegadas_missao.txt` = "1"), o main.lua olha a área de
+  avisos (B_NotificationZoneSingle_C.SpawnedNotificationWidgets, sem gancho, como o card de rastro) e, a cada aviso de pegada
+  novo (B_AnimalTrackNotification_C; chave = nome + CreatureId + TrackType/TrackAge/Heading), lê a carreira 2, 8 e 20 s depois.
+  Gancho direto no "achou pegada" ficou de fora de propósito (ganchos já fecharam o jogo). **A conferir no jogo** na missão 3.1.

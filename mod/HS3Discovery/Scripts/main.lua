@@ -614,6 +614,56 @@ local function tryHookSpotted()
 end
 
 local ticks = 0
+-- 19/12 7h52 (usuário: "linkar com o jogo o momento em que registra a leitura da pegada e pegar no mesmo momento"):
+-- durante missão de pegadas da história (o app grava pegadas_missao.txt = "1"), o aviso de pegada do jogo na área
+-- de avisos agenda leituras do contador de pegadas (carreira.json) 2, 8 e 20 s depois, fora da leitura de cada
+-- minuto. Sem gancho novo: só olha a lista de avisos, como o card de rastro (card.lua) já faz.
+local PEG = { ligada = false, lidoEm = -99, zona = nil, zonaEm = -99, vistos = {}, agenda = {} }
+local function pegadasOlhar(agora)
+    if agora - PEG.lidoEm >= 5 then
+        PEG.lidoEm = agora
+        local f = io.open(DIR .. "pegadas_missao.txt", "rb")
+        local v = ""
+        if f then v = f:read("*a") or ""; f:close() end
+        PEG.ligada = v:find("1", 1, true) ~= nil
+        if not PEG.ligada then PEG.vistos = {}; PEG.agenda = {} end
+    end
+    if not PEG.ligada then return end
+    local z = PEG.zona
+    if not valid(z) and agora - PEG.zonaEm >= 3 then
+        z = FindFirstOf("B_NotificationZoneSingle_C"); PEG.zona = z; PEG.zonaEm = agora
+    end
+    if not valid(z) then return end
+    local agoraVistos = {}
+    pcall(function()
+        z.SpawnedNotificationWidgets:ForEach(function(_, e)
+            local w = e:get()
+            if not valid(w) then return end
+            local nome = w:GetFName():ToString()
+            if not nome:find("AnimalTrackNotification", 1, true) then return end
+            -- o mesmo aviso pode ser reaproveitado para a pegada seguinte: a chave leva também o que ele mostra
+            local chave = nome
+            pcall(function() chave = chave .. "|" .. string.format("%d", w.CreatureId) end)
+            for _, c in ipairs({ "TrackType", "TrackAge", "Heading" }) do
+                pcall(function() local o = w[c]; if o and o:IsValid() then chave = chave .. "|" .. o:GetText():ToString() end end)
+            end
+            agoraVistos[chave] = true
+            if not PEG.vistos[chave] then
+                PEG.agenda = { agora + 2, agora + 8, agora + 20 }
+            end
+        end)
+    end)
+    PEG.vistos = agoraVistos
+end
+-- hora de uma leitura agendada pela pegada? (tira da agenda as que já passaram)
+local function pegadasHora(agora)
+    local deve, resto = false, {}
+    for _, t in ipairs(PEG.agenda) do
+        if t <= agora then deve = true else resto[#resto + 1] = t end
+    end
+    if deve then PEG.agenda = resto end
+    return deve
+end
 local mortosAssinatura = nil
 local trofeusAntes = nil
 local alvejadosAssinatura = nil
@@ -1993,8 +2043,12 @@ local function periodic()
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
         end)
     end
+    -- 19/12: pegada vista durante missão de pegadas da história -> leitura da carreira logo em seguida
+    if curto and os.time() > calmoAte then pcall(pegadasOlhar, os.time()) end
     -- 07/12: carreira guardada pelo jogo (abates, armas, objetivos do diário, contratos de história) -> carreira.json
-    if curto and ticks % 60 == 37 and vezDaLista() then
+    local carreiraJa = curto and #PEG.agenda > 0 and PEG.agenda[1] <= os.time() and listasLivres()
+    if curto and (ticks % 60 == 37 or carreiraJa) and vezDaLista() then
+        if carreiraJa then pegadasHora(os.time()) end
         pcall(function()
             marcaLeitura("carreira")
             local Cr = modulo("carreira.lua")
