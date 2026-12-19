@@ -854,6 +854,20 @@ try:
         k.cuidar_historia()
         confere(_lig == "1" and _pau == "0" and open(_peg, encoding="utf-8").read() == "0",
                 "história: missão de pegadas liga a leitura rápida do contador no mod; pausada ou outra missão, desliga")
+        # --- 19/12 (melhoria 4): chamador que já estava na mão (arma_mao.json antigo) vale com o jogo numa reserva
+        _hh["ativa"] = _hi._nova_ativa("1.3", time.time(), 3)
+        with open(os.path.join(mod, "arma_mao.json"), "w", encoding="utf-8") as _f:
+            json.dump({"ts": time.time() - 600, "item": "ID_Caller_Elk", "classe": "B_CallerInstance_Elk_C"}, _f)
+        k.cache = type(k.cache)()
+        _er = k.em_reserva
+        k.em_reserva = lambda: False
+        k.cuidar_historia()
+        _fora = list(_hh["ativa"].get("chamadores") or [])
+        k.em_reserva = lambda: True
+        k.cuidar_historia()
+        k.em_reserva = _er
+        confere(_fora == [] and _hh["ativa"].get("chamadores") == ["B_CallerInstance_Elk_C"],
+                f"história: chamador já na mão conta com o jogo numa reserva; sem jogo, arquivo velho não conta ({_fora})")
         _hh["ativa"] = _ant_peg
         # --- 17/12 15h18 (versão 3 da história): o grande do lago e o herdeiro saem do censo do save
         import historia_app as _ha

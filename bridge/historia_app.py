@@ -653,7 +653,10 @@ class HistoriaApp:
         if m and a:
             cond = m.get("cond") or {}
             mao = self.cache.json(self.caminho("arma_mao.json"), None)
-            if isinstance(mao, dict) and "Caller" in str(mao.get("classe") or "") and agora - (mao.get("ts") or 0) < 30:
+            # 19/12 (melhoria 4): arma_mao.json só é gravado quando o item da mão MUDA; o chamador que já estava na mão
+            # ao abrir a missão também vale enquanto o jogo está numa reserva (antes só valia trocado nos últimos 30 s)
+            if isinstance(mao, dict) and "Caller" in str(mao.get("classe") or "") and (
+                    agora - (mao.get("ts") or 0) < 30 or self.em_reserva()):
                 h.setdefault("agora", {})["chamador_ts"] = agora
                 if mao["classe"] not in a.setdefault("chamadores", []):
                     a["chamadores"].append(mao["classe"])

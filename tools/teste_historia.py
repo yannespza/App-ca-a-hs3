@@ -83,8 +83,19 @@ longe = abate(COELHO, pos={"x": 9e6, "y": 9e6, "z": 0}, origem={"x": -9e6, "y": 
 confere(historia.avaliar(d, longe) == "contou" and historia.progresso(h["ativa"], historia.MISSAO["1.1"]) == 1,
         "o círculo é só dica: abate longe de tudo vale do mesmo jeito")
 confere(historia.avaliar(d, dict(longe)) is None and len(h["ativa"]["contados"]) == 1, "o mesmo abate não conta duas vezes")
+confere("Quase: " in historia.linha_hud(d), "o último Quase valeu aparece por alguns segundos na linha do jogo")
+h["hud"]["ts"] -= historia.HUD_MOTIVO_S + 1
 confere("História: " in historia.linha_hud(d) and "<Progress>1</> / 2" in historia.linha_hud(d), "caixa de objetivos do jogo: 1 / 2")
 _lh = historia.linha_hud(d).split("\t")[1]
+_q = historia._quebrar("História: Marque no binóculo 1 macho e 1 fêmea de uapiti, sem abater nenhum")
+confere(len(_q) == 2 and all(len(x) <= historia.HUD_LETRAS for x in _q) and " ".join(_q) == "História: Marque no binóculo 1 macho e 1 fêmea de uapiti, sem abater nenhum",
+        f"caixa do jogo: missão comprida quebra em duas linhas, sem cortar palavra nem texto ({_q})")
+_d13 = novo()
+_d13["historia"]["ativa"] = historia._nova_ativa("1.3", 100.0, 10)
+_l13 = historia.linha_hud(_d13).split("\n")
+confere(len(_l13) >= 1 and "<Progress>0</> / 2" in _l13[0] and all(x.startswith("O\t") and x.split("\t")[2] == "" for x in _l13[1:])
+        and "..." not in historia.linha_hud(_d13),
+        f"1.3 na caixa do jogo: a missão inteira aparece, progresso só na primeira linha ({_l13})")
 confere(len(_lh) <= historia.HUD_LETRAS and _lh.startswith("História: Abata 2 coelhos")
         and len(historia._caber("História: " + "palavra " * 12)) <= historia.HUD_LETRAS and historia._caber("História: " + "palavra " * 12).startswith("História: palavra")
         and historia._caber("História: curto") == "História: curto",
@@ -112,8 +123,17 @@ confere(historia.avaliar_pegadas(d, 49) == "prata" and h["ativa"]["id"] == "1.3"
 # --- 1.3: um macho e uma fêmea
 d["marcados"] = {"1": {"sexo": 0, "reserva": CO}, "2": {"sexo": 0, "reserva": CO}, "3": {"sexo": 1, "reserva": CO}, "4": {"sexo": 1, "reserva": "Texas_a"}}
 marc = lambda i, esp=UAPITI, **kw: dict({"tipo": "marcado", "id": i, "especie": esp, "ts": time.time() + 5, "hora": 10.0}, **kw)
-confere(historia.avaliar(d, marc(1)) == "contou" and historia.avaliar(d, marc(2)) is None, "1.3: dois machos contam como um")
-confere(historia.avaliar(d, marc(4)) is None, "1.3: animal marcado em outra reserva não conta")
+confere(historia.avaliar(d, marc(1)) == "contou" and historia.avaliar(d, marc(2)) == "nao_contou", "1.3: dois machos contam como um")
+confere("Já tem um macho; falta a fêmea" in h["aviso"]["texto"] and h["hud"]["texto"] == "Já tem um macho; falta a fêmea"
+        and "Já tem um macho" in historia.linha_hud(d) and "<Progress>1</> / 2" in historia.linha_hud(d),
+        "1.3: segundo macho avisa no app e mostra o motivo na linha do jogo, com o progresso")
+nq = len(h["quase"])
+confere(historia.avaliar(d, marc(1)) is None and len(h["quase"]) == nq, "1.3: remarcar o mesmo macho não avisa nem conta")
+confere(historia.avaliar(d, marc(4)) == "nao_contou" and "A missão é no Colorado" in h["aviso"]["texto"] and len(h["quase"]) == nq,
+        "1.3: animal marcado em outra reserva não conta e avisa (sem entrar no Quase valeu)")
+h["hud"]["ts"] -= historia.HUD_MOTIVO_S + 1
+confere("Já tem" not in historia.linha_hud(d) and "outra" not in historia.linha_hud(d) and "Colorado" not in historia.linha_hud(d),
+        "linha do jogo volta ao objetivo depois de 15 s")
 confere(historia.avaliar(d, marc(3, VEADO)) is None, "1.3: outra espécie marcada não conta")
 confere(historia.avaliar(d, marc(3)) == "ouro" and h["ativa"]["id"] == "1.4", "1.3 cumprida com macho e fêmea, sem abater nada: ouro")
 
@@ -326,14 +346,14 @@ hm = dm["historia"]
 hm["ativa"] = historia._nova_ativa("4.6", 100.0, 10)          # marcar 2 coiotes de noite (Texas)
 COIOTE = historia.MISSAO["4.6"]["especie"]
 dm["marcados"] = {"7": {"sexo": 0, "reserva": "Texas_a"}, "8": {"sexo": 1, "reserva": "Texas_a"}}
-confere(historia.avaliar(dm, marc(7, COIOTE, hora=12.0)) is None and historia.avaliar(dm, marc(7, COIOTE, hora=23.0)) == "contou"
+confere(historia.avaliar(dm, marc(7, COIOTE, hora=12.0)) == "nao_contou" and historia.avaliar(dm, marc(7, COIOTE, hora=23.0)) == "contou"
         and historia.avaliar(dm, marc(8, COIOTE, hora=2.0)) in historia.MEDALHAS, "4.6: marcar de dia não conta; de noite conta")
 hm["ativa"] = historia._nova_ativa("11.4", 100.0, 10)
 PUMA = historia.MISSAO["11.4"]["especie"]
 dm["marcados"] = {"70": {"sexo": 0, "reserva": CO, "peso_kg": 71.0}, "71": {"sexo": 0, "reserva": CO}}
 historia.avaliar(dm, marc(70, PUMA))
 confere(hm["alvo"]["id"] == "70" and hm["ativa"]["id"] == "11.5", "11.4: o puma marcado vira o animal da jornada")
-confere(historia.avaliar(dm, marc(70, PUMA, estrutura=True)) is None, "11.5: sem o chamador de predador, a marcação não conta")
+confere(historia.avaliar(dm, marc(70, PUMA, estrutura=True)) == "nao_contou", "11.5: sem o chamador de predador, a marcação não conta")
 hm["ativa"]["chamadores"].append("B_CallerInstance_Predator_C")
 historia.avaliar(dm, marc(70, PUMA, estrutura=True))
 confere("mesmo_animal" in hm["feitas"]["11.5"]["extras"], "11.5: marcar o mesmo animal dá o extra")
@@ -643,6 +663,25 @@ confere(sorted(i for i, m in historia.MISSAO.items() if m["cond"].get("estrutura
 _js = open(os.path.join(os.path.dirname(AQUI), "bridge", "web", "historia.js"), encoding="utf-8").read()
 confere(not any(x in _js for x in ("Ouvir", "speechSynthesis", "HS3.falar", "hiDizer")),
         "aba História só com texto: sem botão Ouvir e sem leitura em voz alta")
+
+# 19/12 (melhoria 3): missão de noite usa a hora da MORTE (ticks do jogo), não a hora em que o app recebeu o abate
+DIA_T = 86400 * 10 ** 7
+mn = next(m for m in R.MISSOES if m["tipo"] == "abate" and (m.get("cond") or {}).get("noite"))
+ev_n = {"especie": mn["especie"], "hora_jogo": 6.6, "morte_ticks": 700 * DIA_T + int(DIA_T * 4.9 / 24)}
+confere(abs(historia.hora_abate(ev_n) - 4.9) < 0.01 and "Não foi de noite" not in historia.faltas(mn, ev_n),
+        f"{mn['id']}: morreu às 4h54 e o app recebeu às 6h36: vale como noite")
+confere("Não foi de noite" in historia.faltas(mn, {"especie": mn["especie"], "hora_jogo": 22.0, "morte_ticks": 700 * DIA_T + int(DIA_T * 12 / 24)}),
+        f"{mn['id']}: morreu ao meio-dia: não vale, mesmo recebido de noite")
+confere("Não foi de noite" in historia.faltas(mn, {"especie": mn["especie"], "hora_jogo": 12.0}), "sem os ticks: usa a hora de antes")
+
+# 19/12 (melhoria 1): marcação muda virou aviso + Quase valeu
+mm = next(m for m in R.MISSOES if m["tipo"] == "marcar" and (m.get("cond") or {}).get("noite") and not (m.get("cond") or {}).get("casal"))
+dm = novo()
+dm["historia"]["ativa"] = historia._nova_ativa(mm["id"], 100.0, 10)
+dm["marcados"] = {"77": {"sexo": 0, "reserva": mm["nivel"]}}
+r = historia.avaliar(dm, {"tipo": "marcado", "id": 77, "especie": mm["especie"], "ts": time.time() + 5, "hora": 12.0})
+confere(r == "nao_contou" and dm["historia"]["quase"][-1]["faltou"] == "Não foi de noite" and "Não foi de noite" in historia.linha_hud(dm),
+        f"{mm['id']}: marcar de dia avisa, entra no Quase valeu e aparece na linha do jogo")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

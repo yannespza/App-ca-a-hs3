@@ -62,6 +62,17 @@ def _casa(t, esp):
     return bool(t and esp) and (t == esp or t.startswith(esp + ".") or esp.startswith(t + "."))
 
 
+def hora_abate(ev):
+    """Hora do jogo em que o bicho MORREU (19/12, melhoria 3): o evento traz morte_ticks/tiro_ticks (FDateTime do jogo;
+    hora = fração do dia × 24). hora_jogo é a hora em que o app recebeu o abate e atrasa até ~1 h quando o cão busca
+    ou o bicho corre. Conferido em 146 abates: bate com hora_jogo até 0,1 h quando o abate chega na hora."""
+    for k in ("morte_ticks", "tiro_ticks"):
+        v = ev.get(k)
+        if isinstance(v, (int, float)) and v > 0:
+            return ((v / 1e7 / 86400) % 1) * 24
+    return ev.get("hora_jogo")
+
+
 def _noite(h, faixa=NOITE):
     if not isinstance(h, (int, float)):
         return None
@@ -433,7 +444,7 @@ def faltas(m, ev, a=None, h=None):
         perto = {"Eating": ev.get("comer_m"), "Drinking": ev.get("beber_m")}
         if ev.get("zona_tipo") not in zt and not any(isinstance(perto.get(t), (int, float)) and perto[t] <= COMER_M for t in zt):
             f.append("Não estava " + " nem ".join(ZONA_PT.get(t, "na área pedida") for t in zt))
-    if c.get("noite") and _noite(ev.get("hora_jogo")) is False:
+    if c.get("noite") and _noite(hora_abate(ev)) is False:
         f.append("Não foi de noite")
     if c.get("cao") and not ev.get("cao"):
         f.append("Sem cão em campo")
@@ -574,8 +585,22 @@ def _resumo_abate(ev):
         "cao": bool(ev.get("cao")), "cao_nome": c.get("nome"), "cao_tipo": partes[2] if len(partes) > 2 else None}
 
 
-def _avisar(h, texto, tipo="historia"):
+def _avisar(h, texto, tipo="historia", hud=None):
     h["aviso"] = {"ts": time.time(), "texto": texto, "tipo": tipo}
+    if hud:                        # 19/12 (melhoria 2): o motivo aparece por HUD_MOTIVO_S na linha da história dentro do jogo
+        h["hud"] = {"ts": time.time(), "texto": hud}
+
+
+HUD_MOTIVO_S = 15
+
+
+def _nao_marcou(h, m, agora, dia, ev, motivo, quase=True):
+    """19/12 (melhoria 1): marcação da espécie certa que não contou — antes ficava muda. Aviso no app, motivo no jogo
+    e (quando é falta de condição) uma linha no "Quase valeu"."""
+    if quase:
+        _quase(h, m, agora, dia, ev, motivo)
+    _avisar(h, f"História: essa marcação não contou para \"{m['titulo']}\". {motivo}.", hud=motivo)
+    return "nao_contou"
 
 
 def _quase(h, m, agora, dia, ev, faltou):
@@ -710,7 +735,7 @@ def avaliar(dados, evento, agora=None):
             f = faltas(m, evento, a, h)
             if f:
                 _quase(h, m, agora, dia, evento, "; ".join(f))
-                _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {f[0]}.")
+                _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {f[0]}.", hud="Quase: " + f[0])
                 return "quase"
             d = R.DECISOES[4]
             h["escolhas"].append({"n": 4, "opcao": "B", "dia": dia, "titulo": d["titulo"], "texto": d["B"]})
@@ -723,12 +748,13 @@ def avaliar(dados, evento, agora=None):
             a["recomecos"] = (a.get("recomecos") or 0) + 1
             a["marcados"], a["pegadas"], a["pegadas_base"] = {}, 0, None
             _quase(h, m, agora, dia, evento, "Era para observar: a contagem recomeçou")
-            _avisar(h, f"História: você abateu o animal que era para observar. A contagem de \"{m['titulo']}\" recomeçou.")
+            _avisar(h, f"História: você abateu o animal que era para observar. A contagem de \"{m['titulo']}\" recomeçou.",
+                    hud="Era para observar: recomeçou")
             return "recomecou"
         f = faltas(m, evento, a, h)
         if f:
             _quase(h, m, agora, dia, evento, "; ".join(f))
-            _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {f[0]}.")
+            _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {f[0]}.", hud="Quase: " + f[0])
             return "quase"
         a["contados"].append(id_)
         a["itens"].append(_resumo_abate(evento))
@@ -738,29 +764,30 @@ def avaliar(dados, evento, agora=None):
     if tipo == "marcado" and m["tipo"] in ("marcar", "escolha") and _casa(evento.get("especie"), m["especie"]):
         reg = (dados.get("marcados") or {}).get(id_) or {}
         if reg.get("reserva") and reg["reserva"] != m["nivel"]:
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, f"A missão é no {R.CAPITULOS[m['cap']]['reserva']}", quase=False)
         c, agr = cond_de(m, a), h.get("agora") or {}
         sexo = reg.get("sexo", evento.get("sexo"))
         hora = evento.get("hora")
         if c.get("macho") and sexo not in (0, None):
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, "Era fêmea, e o pedido era macho")
         if c.get("noite") and _noite(hora) is False:
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, "Não foi de noite")
         if c.get("chamador") and not _tem(a.get("chamadores"), c["chamador"]):
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, f"Sem usar o {R.CHAMADORES[c['chamador']][1].lower()}")
         if c.get("sem_chamador") and agora - (agr.get("chamador_ts") or 0) < SEM_CHAMADOR_S:
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, "Você usou chamador há menos de 15 min")
         if c.get("roupa") and not _roupa_ok(agr.get("roupa"), c["roupa"]):
-            return None
+            return _nao_marcou(h, m, agora, dia, evento, f"Sem a roupa da missão (conjunto {c['roupa']})")
         if c.get("estrutura") and not evento.get("estrutura"):
-            _avisar(h, f"História: \"{m['titulo']}\" pede a marcação de dentro de uma estrutura de caça. Entre nela e marque de novo.")
+            _avisar(h, f"História: \"{m['titulo']}\" pede a marcação de dentro de uma estrutura de caça. Entre nela e marque de novo.",
+                    hud="Marque de dentro de uma estrutura")
             return None
         alvo, nome_alvo = alvo_lago(h, c)
         if nome_alvo:
             if alvo is None:               # sem censo para escolher: o macho que você marcou passa a ser ele
                 h["lago"] = dict(h.get("lago") or {}, **{ALVO_LAGO["o_grande" if c.get("o_grande") else "o_herdeiro"][0]: id_})
             elif id_ != alvo:
-                _avisar(h, f"História: esse não é {nome_alvo}. Continue procurando no bando.")
+                _avisar(h, f"História: esse não é {nome_alvo}. Continue procurando no bando.", hud=f"Esse não é {nome_alvo}")
                 return None
         if c.get("dist_max") and id_ not in a["marcados"]:
             d = evento.get("distancia_m")
@@ -768,16 +795,19 @@ def avaliar(dados, evento, agora=None):
                 # marcou de longe: vale quando o caçador chegar perto dele (avaliar_perto, pela posição ao vivo)
                 a["longe"] = {"id": id_, "dist": round(d) if isinstance(d, (int, float)) else None}
                 _avisar(h, "História: é ele" + (f", a {round(d)} m" if isinstance(d, (int, float)) else "")
-                        + f". Agora chegue a menos de {c['dist_max']} m dele.")
+                        + f". Agora chegue a menos de {c['dist_max']} m dele.", hud=f"É ele: chegue a menos de {c['dist_max']} m")
                 return "longe"
         if c.get("casal"):
             if sexo not in (0, 1):
-                return None
+                return _nao_marcou(h, m, agora, dia, evento, "Não deu para saber se era macho ou fêmea: marque de novo", quase=False)
             chave = str(sexo)
+            if chave in a["marcados"] and a["marcados"][chave] != id_:
+                return _nao_marcou(h, m, agora, dia, evento, "Já tem um macho; falta a fêmea" if sexo == 0 else "Já tem uma fêmea; falta o macho",
+                                   quase=False)
         else:
             chave = id_
         if chave in a["marcados"]:
-            return None
+            return None                    # o mesmo animal marcado de novo: já contou, nada a avisar
         a["marcados"][chave] = id_
         if c.get("define_alvo"):           # o animal marcado vira "o Fantasma" desta jornada
             h["alvo"] = {"id": id_, "dia": dia, "peso_kg": reg.get("peso_kg"), "sexo": sexo, "especie": evento.get("especie")}
@@ -831,13 +861,22 @@ def avaliar_pegadas(dados, total, agora=None):
 
 
 def linha_hud(dados):
-    """Linha da missão para a caixa de objetivos do jogo (mesmo formato dos contratos do Earl)."""
+    """Linha(s) da missão para a caixa de objetivos do jogo (mesmo formato dos contratos do Earl).
+    19/12 9h27 (usuário, com foto: "Tela da missão corta o texto. Deve quebrar linha e aparecer a missão toda"): a caixa
+    do jogo não quebra linha; o texto comprido vai em mais de uma linha da caixa (até HUD_LINHAS), o progresso na 1ª."""
     m = missao_ativa(dados)
     if not m:
         return None
     a = dados["historia"]["ativa"]
     limpo = lambda t: str(t).replace("\t", " ").replace("\n", " ").replace("\r", " ")
-    return "O\t" + _caber(limpo("História: " + objetivo(m, a))) + "\t" + f"<Progress>{progresso(a, m)}</> / {m['meta']}" + "\t0"
+    hud = dados["historia"].get("hud") or {}
+    if hud.get("texto") and 0 <= time.time() - (hud.get("ts") or 0) < HUD_MOTIVO_S:
+        texto = hud["texto"]
+    else:
+        texto = objetivo(m, a)
+    partes = _quebrar(limpo("História: " + texto))
+    prog = f"<Progress>{progresso(a, m)}</> / {m['meta']}"
+    return "\n".join("O\t" + t + "\t" + (prog if i == 0 else "") + "\t0" for i, t in enumerate(partes))
 
 
 HUD_LETRAS = 60     # conferido no jogo em 17/12: a caixa de objetivos mostra ~62 letras e corta o COMEÇO da linha
@@ -851,6 +890,23 @@ def _caber(texto, n=HUD_LETRAS):
     if " " in corte[20:]:
         corte = corte[: corte.rindex(" ")]
     return corte.rstrip(" ,;:") + "..."      # três pontos comuns: a letra do jogo pode não ter o sinal de reticências
+
+
+HUD_LINHAS = 3
+
+
+def _quebrar(texto, n=HUD_LETRAS, maximo=HUD_LINHAS):
+    """Quebra o texto em linhas de até n letras, sempre em palavra inteira; a última ainda pode ser cortada (_caber)."""
+    linhas, resto = [], texto.strip()
+    while resto and len(linhas) < maximo - 1 and len(resto) > n:
+        corte = resto.rfind(" ", 0, n + 1)
+        if corte < 10:
+            corte = n
+        linhas.append(resto[:corte].rstrip())
+        resto = resto[corte:].strip()
+    if resto:
+        linhas.append(_caber(resto, n))
+    return linhas
 
 
 def _faixas(lst):
