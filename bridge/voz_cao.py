@@ -543,6 +543,7 @@ for _i, _n in enumerate(("NumPadZero", "NumPadOne", "NumPadTwo", "NumPadThree", 
                          "NumPadSix", "NumPadSeven", "NumPadEight", "NumPadNine")):
     TECLAS[f"Num{_i}"] = (0x60 + _i, _n, f"{_i} do teclado numérico")
 TECLAS.update({
+    "Mouse3": (0x04, "MiddleMouseButton", "botão do meio do mouse (clique da rodinha)"),
     "Mouse4": (0x05, "ThumbMouseButton", "botão lateral do mouse (voltar)"),
     "Mouse5": (0x06, "ThumbMouseButton2", "botão lateral do mouse (avançar)"),
     "Insert": (0x2D, "Insert", "Insert"), "Home": (0x24, "Home", "Home"), "End": (0x23, "End", "End"),
@@ -592,8 +593,10 @@ def ler_teclas_jogo(caminho):
             for linha in f:
                 if " = " in linha:
                     ia, ks = linha.strip().split(" = ", 1)
-                    acoes[ia] = [k for k in ks.split(",") if k and not k.startswith("Gamepad")]
-        if acoes:
+                    # 19/12: a leitura de 19/12 09h06 veio com "nil" em todas (o jogo ainda não tinha as teclas
+                    # carregadas): "nil" não é tecla; sem nenhuma tecla de verdade, vale a lista de fábrica
+                    acoes[ia] = [k for k in ks.split(",") if k and k != "nil" and not k.startswith("Gamepad")]
+        if any(acoes.values()):
             return acoes, True
     except OSError:
         pass
