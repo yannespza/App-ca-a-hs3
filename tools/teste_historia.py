@@ -694,5 +694,20 @@ confere(_cc == {"id": "1.3", "titulo": historia.MISSAO["1.3"]["titulo"], "nivel"
 _dc["historia"]["pausada"] = True
 confere(historia.circulo_mapa(_dc) is None, "mapa principal: história pausada tira o círculo")
 
+# 19/12 22h55: distância corrigida pela bala do save sobe a medalha da 1.1 (coelhos a 33 e 57 m, gravados como 7 m)
+_dr = novo()
+_dr["historia"]["feitas"]["1.1"] = {"id": "1.1", "dia": 41, "medalha": "prata", "extras": ["sem_alerta"], "ajuda": False,
+                                    "itens": [{"id": 1, "distancia_m": 6.6}, {"id": 2, "distancia_m": 7.4}]}
+_dr["historia"].setdefault("confianca", {})["earl"] = 32
+_mr = historia.revisar_distancias(_dr, {1: 32.7, 2: 56.7})
+_f11 = _dr["historia"]["feitas"]["1.1"]
+confere(_mr == [("1.1", "prata", "ouro")] and _f11["medalha"] == "ouro" and _f11["extras"] == ["sem_alerta", "dist_30"]
+        and _f11["distancia_m"] == 56.7 and _dr["historia"]["confianca"]["earl"] == 36,
+        f"1.1: coelhos a mais de 30 m de verdade: prata vira ouro ({_mr})")
+confere(historia.revisar_distancias(_dr, {1: 32.7, 2: 56.7}) == [], "revisar de novo não muda nada")
+_dr["historia"]["feitas"]["1.1"].update({"medalha": "ouro", "extras": ["sem_alerta", "dist_30"]})
+confere(historia.revisar_distancias(_dr, {1: 5, 2: 6}) == [] and _dr["historia"]["feitas"]["1.1"]["medalha"] == "ouro",
+        "medalha ganha nunca desce")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

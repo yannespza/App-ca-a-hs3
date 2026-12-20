@@ -3323,6 +3323,40 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             saida.append(a)
         return saida
 
+    # 19/12 22h55 (usuário, com prints: "divergências nas distâncias dos abates. A tela de resumo fala uma distância e
+    # depois na detalhada outra. A real é a detalhada"): o mod media da origem do tiro até onde o corpo ESTAVA ao
+    # registrar o abate; com o cão buscando (pato: 3 m × 133 m) ou o bicho correndo, dava errado. O save guarda a
+    # distância que a bala percorreu (DistanceTraveledCm do 1º acerto, a da ficha): ela passa a valer para o abate.
+    def corrigir_distancias(self):
+        ab = self.dados.get("abates") or []
+        assin = (len(populacao.TIROS_SAVE), len(ab))
+        if getattr(self, "_dist_assin", None) == assin:
+            return 0
+        self._dist_assin = assin
+        n = 0
+        for a in ab:
+            d = populacao.TIROS_SAVE.get(a.get("id"))
+            tiros = (d or {}).get("tiros") or []
+            dm = tiros[0].get("distancia_m") if tiros and isinstance(tiros[0], dict) else None
+            if not isinstance(dm, (int, float)) or dm <= 0:
+                continue
+            if a.get("distancia_m") != dm:
+                if a.get("distancia_fonte") != "save":
+                    a["distancia_mod_m"] = a.get("distancia_m")
+                a["distancia_m"] = dm
+                a["distancia_fonte"] = "save"
+                n += 1
+        if n:
+            dist = {a.get("id"): a["distancia_m"] for a in ab if a.get("distancia_fonte") == "save"}
+            try:
+                for mid, antes, nova in historia.revisar_distancias(self.dados, dist):
+                    print(f"história {mid}: distância corrigida, medalha {antes} → {nova}")
+            except Exception as e:
+                print("história: revisar distâncias:", repr(e))
+            self.salvar_pendente = True
+            print(f"distâncias dos abates corrigidas pelo save: {n}")
+        return n
+
     # 13/12 (lista da caçada, itens 1, 4, 6, 7, 8 e 9): o save guarda cada tiro que pegou no bicho (ver tiros_save.py)
     def tiros_do_abate(self, a, nome_item=None):
         """Os tiros do abate lidos do save, com nomes legíveis, a distância do tiro até onde o bicho foi recolhido
@@ -6429,6 +6463,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                 # 07/12 (usuário): sequência (bônus do jogo, até 25) e contratos de história deste agente
                                 "sequencia": int((r or {}).get("sequencia") or 0) if r else None,
                                 "historia": carreira.historia(self.carreira_jogo(), self.nivel(), tag)})
+            self.corrigir_distancias()
             earl = self.pontos_earl()
             r_atual = self.reserva()
             lista = [m for m in self.dados["missoes"] if r_atual and m.get("reserva") == r_atual]

@@ -620,6 +620,51 @@ def _quase(h, m, agora, dia, ev, faltou):
     del h["quase"][:-100]
 
 
+EXTRAS_DISTANCIA = ("dist_30",)
+
+
+def revisar_distancias(dados, dist):
+    """19/12 22h55: a distância dos abates passou a ser a da bala (save). Os itens da história guardados com a conta
+    antiga são corrigidos, e o extra de distância que agora se cumpre sobe a medalha (nunca desce: a medalha ganha
+    fica). dist = {id do animal: metros}. Devolve [(missão, medalha antes, medalha agora)]."""
+    h = dados.get("historia") or {}
+    mud = []
+    for it in ((h.get("ativa") or {}).get("itens") or []):
+        if dist.get(it.get("id")):
+            it["distancia_m"] = dist[it["id"]]
+    for mid, f in (h.get("feitas") or {}).items():
+        it = f.get("itens") or []
+        if not any(dist.get(x.get("id")) for x in it):
+            continue
+        for x in it:
+            if dist.get(x.get("id")):
+                x["distancia_m"] = dist[x["id"]]
+        f["distancia_m"] = max((x.get("distancia_m") or 0 for x in it), default=None)
+        m = MISSAO.get(mid)
+        if not m:
+            continue
+        m = resolver(m, h)
+        feitos = list(f.get("extras") or [])
+        for k in EXTRAS_DISTANCIA:
+            if k in (m.get("extras") or []) and k not in feitos and _extra_ok(k, {"itens": it}, f.get("dia"), m, h):
+                feitos.append(k)
+        if feitos == list(f.get("extras") or []):
+            continue
+        nivel = min(len(feitos), 2)
+        if f.get("ajuda"):
+            nivel = min(nivel, 1)
+        nova = MEDALHAS[nivel]
+        antes = f.get("medalha")
+        f["extras"] = feitos
+        if MEDALHAS.index(nova) > MEDALHAS.index(antes if antes in MEDALHAS else "bronze"):
+            f["medalha"] = nova
+            ag = m["agente"]
+            h.setdefault("confianca", {})
+            h["confianca"][ag] = min(100, int(h["confianca"].get(ag, 20)) + CONFIANCA[nova] - CONFIANCA.get(antes, CONFIANCA[nova]))
+            mud.append((mid, antes, nova))
+    return mud
+
+
 def _concluir(dados, h, m, agora, dia):
     a = h["ativa"]
     feitos = [k for k in m.get("extras") or [] if _extra_ok(k, a, dia, m, h)]

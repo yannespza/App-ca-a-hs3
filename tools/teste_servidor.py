@@ -854,6 +854,20 @@ try:
         k.cuidar_historia()
         confere(_lig == "1" and _pau == "0" and open(_peg, encoding="utf-8").read() == "0",
                 "história: missão de pegadas liga a leitura rápida do contador no mod; pausada ou outra missão, desliga")
+        # --- 19/12 22h55: distância do abate = a da bala no save (a da ficha), não a do corpo depois do cão buscar
+        import populacao as _pop
+        _ab_ant, _ts_ant = list(k.dados["abates"]), dict(_pop.TIROS_SAVE)
+        k.dados["abates"] = [{"id": 991, "distancia_m": 3.2, "especie": "x"}, {"id": 992, "distancia_m": 50, "especie": "y"}]
+        _pop.TIROS_SAVE.clear()
+        _pop.TIROS_SAVE.update({991: {"tiros": [{"distancia_m": 133.4}]}, 992: {"tiros": [{"distancia_m": 0}]}})
+        _n = k.corrigir_distancias()
+        confere(_n == 1 and k.dados["abates"][0]["distancia_m"] == 133.4 and k.dados["abates"][0]["distancia_mod_m"] == 3.2
+                and k.dados["abates"][1]["distancia_m"] == 50 and k.corrigir_distancias() == 0,
+                "abate: distância corrigida pela bala do save (pato 3 m → 133 m); sem dado no save fica como estava")
+        k.dados["abates"] = _ab_ant
+        _pop.TIROS_SAVE.clear()
+        _pop.TIROS_SAVE.update(_ts_ant)
+        k._dist_assin = None
         # --- 19/12 (melhoria 4): chamador que já estava na mão (arma_mao.json antigo) vale com o jogo numa reserva
         _hh["ativa"] = _hi._nova_ativa("1.3", time.time(), 3)
         with open(os.path.join(mod, "arma_mao.json"), "w", encoding="utf-8") as _f:

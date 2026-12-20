@@ -761,6 +761,12 @@ local function readKill(info)
         pcall(function()
             local h = shot.SingleHits[1]
             t.tiro_ticks = h.TimeOfShot.Ticks
+            -- 19/12: a distância que a bala percorreu (a mesma da ficha, lida do save depois). A conta antiga
+            -- (origem do tiro até onde o corpo está agora) errava quando o cão buscava ou o bicho corria.
+            pcall(function()
+                local dd = h.DistanceTraveledCm
+                if type(dd) == "number" and dd > 0 then t.dist_bala = dd / 100 end
+            end)
             local v = h.AnimalVelocity
             t.vel_animal = math.sqrt(v.X * v.X + v.Y * v.Y) / 100
         end)
@@ -793,7 +799,9 @@ local function readKill(info)
     if t.morte_ticks and t.tiro_ticks and t.morte_ticks >= t.tiro_ticks then
         t.segundos_ate_morte = (t.morte_ticks - t.tiro_ticks) / 1e7
     end
-    if t.pos and t.origem then
+    if t.dist_bala then
+        t.distancia_m = t.dist_bala
+    elseif t.pos and t.origem then
         local dx, dy, dz = t.pos.x - t.origem.x, t.pos.y - t.origem.y, t.pos.z - t.origem.z
         t.distancia_m = math.sqrt(dx * dx + dy * dy + dz * dz) / 100
     end
