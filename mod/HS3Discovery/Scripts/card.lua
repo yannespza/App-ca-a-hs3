@@ -46,7 +46,7 @@ local function zonaOcupada()
 end
 
 -- a nossa imagem no HUD do jogo (criada uma vez)
-local function imagemHud(nomeImg)
+local function imagemHud(nomeImg, alinhH)
     nomeImg = nomeImg or "HS3CardHud"
     local hud = FindFirstOf("W_HS3DefaultHUDLayout_C"); if not ok(hud) then return nil end
     local tree = hud.WidgetTree; if not ok(tree) then return nil end
@@ -61,7 +61,7 @@ local function imagemHud(nomeImg)
     img:SetVisibility(RECOLHIDO)
     local slot = raiz:AddChildToOverlay(img)
     if ok(slot) then
-        pcall(function() slot:SetHorizontalAlignment(DIREITA) end)
+        pcall(function() slot:SetHorizontalAlignment(alinhH or DIREITA) end)
         pcall(function() slot:SetVerticalAlignment(CENTRO) end)
     end
     return img
@@ -72,8 +72,8 @@ local function esconderFicha(nomeImg)
 end
 
 
-local function pintar(arquivo, nomeImg)
-    local img = imagemHud(nomeImg); if not ok(img) then return false end
+local function pintar(arquivo, nomeImg, alinhH)
+    local img = imagemHud(nomeImg, alinhH); if not ok(img) then return false end
     local pc = FindFirstOf("HS3PlayerController"); if not ok(pc) then return false end
     local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"); if not ok(krl) then return false end
     local tex = krl:ImportFileAsTexture2D(pc, arquivo); if not ok(tex) then return false end
@@ -547,6 +547,35 @@ local function sitPasso(DIR, agora)
     if prox then S.seq = S.seq + 1; prox.seq = S.seq; S.atual = prox end
 end
 
+-- 20/12 (usuário: "colocar os cards da história dentro do jogo como faz com a ficha. Sempre que finalizar uma missão,
+-- aparece o card do app na tela do jogo. Centralizada na tela mesmo. Uns 15 s"): o app desenha o card da missão
+-- (bridge/historia_png.py) e avisa em cards\historia_pronto.txt = "<seq>\t<arquivo.png>\t<segundos>". Imagem
+-- própria (HS3HistHud), no MEIO da tela, sem mexer nas fichas da direita. Espera a tela de abate do jogo fechar.
+local HIST = { seq = nil, lidoEm = -99 }
+local MEIO = 2                        -- EHorizontalAlignment centro
+local function histPasso(DIR, agora)
+    if agora - HIST.lidoEm >= 0.5 then
+        HIST.lidoEm = agora
+        local sq, arq, seg = (ler(DIR .. "cards\\historia_pronto.txt") or ""):match("^(%d+)\t([^\t]+)\t?(%d*)")
+        if HIST.seq == nil then
+            HIST.seq = sq or ""               -- o que já estava lá ao abrir o jogo não aparece
+        elseif sq and sq ~= HIST.seq then
+            HIST.seq = sq
+            HIST.fila = { arq = arq, seg = tonumber(seg) or 15 }
+        end
+    end
+    if HIST.atual and agora - HIST.atual.desde > HIST.atual.seg then
+        esconderFicha("HS3HistHud"); HIST.atual = nil
+    end
+    if HIST.fila and not _G.HS3_TELA_ABATE then
+        local f = HIST.fila
+        HIST.fila = nil
+        if existe(DIR .. "cards\\" .. f.arq) and pintar(DIR .. "cards\\" .. f.arq, "HS3HistHud", MEIO) then
+            HIST.atual = { desde = agora, seg = f.seg }
+        end
+    end
+end
+
 function M.instalar(ctx)
     if C.instalado then return true end
     -- roda na linha do jogo (ver loopJogo no main.lua): nada de linha paralela mexendo no Lua
@@ -556,6 +585,11 @@ function M.instalar(ctx)
         if not okS then
             S.atual = nil
             if ctx.log and not S.erroLogado then S.erroLogado = true; ctx.log("card de situação: " .. tostring(eS)) end
+        end
+        local okH, eH = pcall(histPasso, ctx.DIR, C.voltas * 0.05)
+        if not okH then
+            HIST.atual = nil; HIST.fila = nil
+            if ctx.log and not HIST.erroLogado then HIST.erroLogado = true; ctx.log("card da história: " .. tostring(eH)) end
         end
         if not C.pend then return end
         local okP, e = pcall(C.passo, ctx.DIR)

@@ -1038,6 +1038,18 @@ try:
             os.environ.pop("LOCALAPPDATA", None)
         else:
             os.environ["LOCALAPPDATA"] = _lad
+    # 20/12: card da missão cumprida no meio da tela do jogo
+    import historia_png as _hp
+    from caminhos import WEB_DIR as _WD
+    _hh2 = k.dados.setdefault("historia", {})
+    _fe_ant = dict(_hh2.get("feitas") or {})
+    _hh2.setdefault("feitas", {})["1.2"] = {"id": "1.2", "em": time.time(), "medalha": "ouro", "extras": ["sem_abate", "mesmo_dia"]}
+    _cd = k.historia_card_dados()
+    _img = _hp.desenhar(_cd, _WD) if _cd else None
+    confere(_cd and _cd["id"] == "1.2" and _cd["medalha"] == "ouro" and _cd["proximo"].startswith("Próxima: 1.3")
+            and all(f for _t, f in _cd["extras"]) and _img is not None and _img.size[0] > 900,
+            f"história: card da missão cumprida para o jogo ({_cd and _cd['proximo']}, {_img and _img.size})")
+    _hh2["feitas"] = _fe_ant
 finally:
     if servidor:
         servidor.shutdown()

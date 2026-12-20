@@ -182,6 +182,72 @@ class HistoriaApp:
                 return sum(int(n or 0) for t, n in (v.get("pegadas") or {}).items() if historia._casa(t, m["especie"]))
         return 0
 
+    # 20/12 (usuário: "colocar os cards da história dentro do jogo como faz com a ficha. Sempre que finalizar uma
+    # missão, aparece o card do app na tela do jogo. Centralizada na tela mesmo. Uns 15 s pra testar")
+    HIST_CARD_S = 15
+
+    def historia_card_dados(self, mid=None):
+        """O que vai no card da missão cumprida (a última, se mid for None)."""
+        h = self.dados.get("historia") or {}
+        feitas = h.get("feitas") or {}
+        if mid is None:
+            mid = max(feitas, key=lambda k: feitas[k].get("em") or 0, default=None)
+        f, m = feitas.get(mid), historia.MISSAO.get(mid)
+        if not f or not m:
+            return None
+        m = historia.resolver(m, h)
+        cap = R.CAPITULOS.get(m["cap"]) or {}
+        cred = int(m.get("creditos") or 0) - int(f.get("desconto") or 0)
+        pag = f"$ {cred:,}".replace(",", ".") + (f" (−{f['desconto']} do adiantamento)" if f.get("desconto") else "")
+        ag = historia.nome_agente(m)
+        i = historia.ORDEM.index(mid)
+        prox = historia.MISSAO.get(historia.ORDEM[i + 1]) if i + 1 < len(historia.ORDEM) else None
+        if not prox:
+            proximo = "A última página foi escrita. Abra a aba História no app."
+        elif h.get("decisao_pendente"):
+            proximo = "Há uma decisão esperando por você na aba História do app."
+        elif prox["cap"] != m["cap"]:
+            proximo = f"Capítulo {m['cap']} completo: uma página do caderno apareceu. Leia no app."
+        else:
+            proximo = f"Próxima: {prox['id']} · {historia.resolver(prox, h)['titulo']}"
+        ext = [(R.EXTRAS.get(k, k), k in (f.get("extras") or [])) for k in (m.get("extras") or [])]
+        return {"cap": m["cap"], "cap_nome": cap.get("nome"), "id": mid, "titulo": m["titulo"],
+                "objetivo": historia.objetivo(m, {}), "medalha": f.get("medalha"), "extras": ext, "pagamento": pag,
+                "agente": f"{ag} · {int((h.get('confianca') or {}).get(m['agente'], 20))}%", "silhueta": (m.get("grupo"), m.get("especie")), "proximo": proximo}
+
+    def historia_card_jogo(self, mid=None, segundos=None):
+        """Desenha o card e avisa o mod (cards\\historia_pronto.txt). Só no PC com o mod; Ajustes pode desligar."""
+        if os.name != "nt" or not self.cfg.get("pasta_mod") or self.cfg.get("historia_card_jogo", True) is False:
+            return False
+        try:
+            c = self.historia_card_dados(mid)
+            if not c:
+                return False
+            import historia_png
+            from caminhos import WEB_DIR
+            img = historia_png.desenhar(c, WEB_DIR)
+            pasta = self.caminho("cards")
+            os.makedirs(pasta, exist_ok=True)
+            self._hcard_seq = getattr(self, "_hcard_seq", int(time.time()) % 100000) + 1
+            nome = f"historia_{self._hcard_seq}.png"
+            img.save(os.path.join(pasta, nome))
+            tmp = os.path.join(pasta, "historia_pronto.tmp")
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(f"{self._hcard_seq}\t{nome}\t{int(segundos or self.HIST_CARD_S)}")
+            os.replace(tmp, os.path.join(pasta, "historia_pronto.txt"))
+            for velho in os.listdir(pasta):
+                if velho.startswith("historia_") and velho.endswith(".png") and velho != nome:
+                    try:
+                        if time.time() - os.path.getmtime(os.path.join(pasta, velho)) > 300:
+                            os.remove(os.path.join(pasta, velho))
+                    except OSError:
+                        pass
+            print("card da história no jogo:", c["id"])
+            return True
+        except Exception as e:
+            print("card da história no jogo:", repr(e))
+            return False
+
     def historia_pegadas_rapidas(self, ligar):
         """19/12 (usuário: "linkar com o jogo o momento em que registra a leitura da pegada"): pegadas_missao.txt = "1"
         enquanto houver missão de pegadas da história; aí o mod lê o contador do jogo logo depois de cada aviso de
@@ -685,8 +751,9 @@ class HistoriaApp:
         self.historia_pegadas_rapidas(bool(m and a and m["tipo"] == "rastro" and not h.get("pausada")))
         av = h.pop("aviso", None)
         if av and agora - (av.get("ts") or 0) < 120:
+            card_meio = av.get("tipo") == "historia_ok" and self.historia_card_jogo()
             self.avisar(av["texto"], titulo="A Linhagem" if av.get("tipo") == "historia_ok" else None, sub="História",
-                        tipo="historia", card=av.get("tipo") == "historia_ok")
+                        tipo="historia", card=av.get("tipo") == "historia_ok" and not card_meio)
         a = h.get("ativa") or {}
         assin = (len(h.get("feitas") or {}), a.get("id"), len(a.get("contados") or []), a.get("pegadas"), len(a.get("marcados") or {}),
                  a.get("recomecos"), len(h.get("quase") or []), len(h.get("caminho") or []), h.get("pausada"), a.get("ajuda"),

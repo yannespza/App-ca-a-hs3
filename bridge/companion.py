@@ -6950,6 +6950,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(403, {"ok": False})
             with APP.lock:
                 return self.responder(200, APP.historia_ensaio())
+        if caminho == "/api/historia_card_teste":    # 20/12: mostra no jogo o card da última missão cumprida (só no PC)
+            if not self.local():
+                return self.responder(403, {"ok": False})
+            with APP.lock:
+                return self.responder(200, {"ok": APP.historia_card_jogo()})
         if caminho == "/api/historia":               # 17/12: aba História ("A Linhagem")
             with APP.lock:
                 return self.responder(200, APP.historia_painel())
