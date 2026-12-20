@@ -1074,6 +1074,29 @@ _r = {"eventos": [{"tipo": "novo", "especie": "Animals.Types.Rabbit.CottonTail.C
       "fotos": [{"dia": 1, "especies": {"Animals.Types.Elk": [3], "Animals.Types.Hare.JackRabbit": [2]}}],
       "ultimo": {"5": ["Animals.Types.Bird.Goose.Canada"], "6": ["Animals.Types.Elk"]}}
 confere(_censo.limpar_pequenos(_r) == 2 and [e["id"] for e in _r["eventos"]] == [2], "censo: tira eventos de caça pequena")
+# 20/12: munição que não entrou depois de pôr a arma é pedida de novo
+_env = []
+class _Tm:
+    def __init__(self, t, f): self.f = f
+    def start(self): self.f()
+_tm_ant, _env_ant, _er_ant = threading.Timer, k.enviar_comando, k.em_reserva
+threading.Timer = _Tm
+k.enviar_comando = lambda l: _env.append(list(l)) or True
+k.em_reserva = lambda: True
+os.makedirs(os.path.dirname(k.caminho("armas.json")), exist_ok=True)
+with open(k.caminho("armas.json"), "w", encoding="utf-8") as _f:
+    json.dump({"ts": time.time(), "municao": {"DA_SXPBlackShadow_StoreItem": ["D_Ammo_Buckshot_20G_StoreItem"]}}, _f)
+k._conferir_municao([("DA_SXPBlackShadow_StoreItem", "D_Ammo_Birdshot_20G_StoreItem")], 1)
+_repet = [x for x in _env if x and x[0].startswith("mochila municao")]
+with open(k.caminho("armas.json"), "w", encoding="utf-8") as _f:
+    json.dump({"ts": time.time(), "municao": {"DA_SXPBlackShadow_StoreItem": ["D_Ammo_Birdshot_20G_StoreItem"]}}, _f)
+_env.clear()
+k._conferir_municao([("DA_SXPBlackShadow_StoreItem", "D_Ammo_Birdshot_20G_StoreItem")], 1)
+threading.Timer, k.enviar_comando, k.em_reserva = _tm_ant, _env_ant, _er_ant
+confere(len(_repet) == 2 and _repet[0] == ["mochila municao DA_SXPBlackShadow_StoreItem D_Ammo_Birdshot_20G_StoreItem"]
+        and not [x for x in _env if x and x[0].startswith("mochila municao")],
+        f"mochila: munição que não entrou é pedida de novo (até 2 vezes); a que entrou não ({_repet})")
+
 # 20/12: a loja diz quais espécies cada chamador atrai, por reserva
 import extras as _ex
 _ex.ESPECIE_RESERVA.clear()

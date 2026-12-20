@@ -5630,12 +5630,44 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if not self.enviar_comando(fase1 or fase2):
             return None
         total = len(linhas) + 2
+        espera = 0
         if fase1 and fase2:
-            threading.Timer(len(fase1) + 4, lambda: self.enviar_comando(fase2)).start()
+            espera = len(fase1) + 4
+            threading.Timer(espera, lambda: self.enviar_comando(fase2)).start()
             total = len(fase1) + 4 + len(fase2)
+        pares = [tuple(l.split()[2:4]) for l in fase2 if l.split()[:2] == ["mochila", "municao"] and len(l.split()) == 4]
+        if pares:
+            threading.Timer(espera + len(fase2) + 6, lambda: self._conferir_municao(pares, 1)).start()
         self._mochila_fila_ate = time.time() + total + 3
         self._mochila_pedida = time.time() + total
         return total
+
+    def _conferir_municao(self, pares, vez):
+        """20/12 09h57 (usuário: "a missão da pomba monta a mochila com a arma mas não com a munição certa; tive que
+        aplicar depois"): o registro do mod mostra o pedido de munição chegando 5 s depois da arma (09:38:37) e não
+        valendo; o mesmo pedido feito à mão (09:39:50) valeu. Agora o app relê a munição da arma e repete o pedido
+        (até 2 vezes) quando ela não entrou."""
+        if not self.em_reserva():
+            return
+        self.enviar_comando(["mochila armas"])
+
+        def depois():
+            armas = carregar_json(self.caminho("armas.json"), {}) or {}
+            if time.time() - (armas.get("ts") or 0) > 15:
+                return
+            mun = armas.get("municao") if isinstance(armas.get("municao"), dict) else {}
+            falta = []
+            for arma, m in pares:
+                montada = mun.get(arma) or mun.get(arma.replace("_StoreItem", "_StoreAsset")) or []
+                if isinstance(montada, list) and m not in montada:
+                    falta.append((arma, m))
+            if not falta:
+                return
+            print(f"mochila: munição não entrou ({falta}); pedindo de novo ({vez})")
+            self.enviar_comando([f"mochila municao {a} {m}" for a, m in falta])
+            if vez < 2:
+                threading.Timer(6, lambda: self._conferir_municao(falta, vez + 1)).start()
+        threading.Timer(4, depois).start()
 
     def aplicar_sugestao(self, tag, sug):
         """07/12: uma sugestão confirmada da Mochila automática (ou do calibre escolhido no Diário) vai para o jogo no
