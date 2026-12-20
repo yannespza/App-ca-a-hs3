@@ -3318,7 +3318,8 @@ function fichaAbateHtml(a) {
     a.multa_fiscal ? `<span class="fa-chip ruim">Multa do fiscal $${fmt(a.multa_fiscal.valor)}</span>` : "",
   ].filter(Boolean).join("");
   const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div class="fa-linha"><span>${rot}</span><b>${v}</b></div>`;
-  const onde = ({ torre: "torre", esconderijo: "esconderijo", estrutura: "estrutura de caça" })[a.estrutura_tipo] || (a.torre === false ? "chão" : "");
+  // 19/12: "você no torre" → "você na torre" (o artigo vai junto com o lugar)
+  const onde = ({ torre: "na torre", esconderijo: "no esconderijo", estrutura: "na estrutura de caça" })[a.estrutura_tipo] || (a.torre === false ? "no chão" : "");
   const mesma = histAbates.filter(x => x.especie && x.especie === a.especie && x.pontos_trofeu);
   const rec = mesma.reduce((m, x) => !m || x.pontos_trofeu > m.pontos_trofeu ? x : m, null);
   const recHtml = !rec || !a.pontos_trofeu ? "" : rec === a
@@ -3374,7 +3375,7 @@ function fichaAbateHtml(a) {
     </section>
     <section class="fa-caixa fa-tiros">
       <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3>
-        <small>${[a.tiros && !tiros.length ? `${a.tiros} tiro${a.tiros === 1 ? "" : "s"}` : "", a.segundos_ate_morte != null ? (a.segundos_ate_morte < 1 ? "caiu na hora" : "morreu em " + tempoMorte(a.segundos_ate_morte)) : "", a.andou_m != null && !(a.segundos_ate_morte != null && a.segundos_ate_morte < 1) ? `correu ${metros(a.andou_m)}` : "", onde ? `você no ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+        <small>${[a.tiros && !tiros.length ? `${a.tiros} tiro${a.tiros === 1 ? "" : "s"}` : "", a.segundos_ate_morte != null ? (a.segundos_ate_morte < 1 ? "caiu na hora" : "morreu em " + tempoMorte(a.segundos_ate_morte)) : "", a.andou_m != null && !(a.segundos_ate_morte != null && a.segundos_ate_morte < 1) ? `correu ${metros(a.andou_m)}` : "", onde ? `você ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
       ${tiros.length ? tiros.map(t => faTiroHtml(t, a, tiros.length)).join("") : `<div class="fa-tiro">
         <div class="fa-arma">${f.arma ? `<img class="fa-arma-img" src="${esc(f.arma)}" alt="" onerror="this.remove()">` : ""}<div class="fa-arma-nome"><b>${esc(a.arma_nome || "Arma")}</b>${a.tem_luneta ? "<small>com luneta</small>" : ""}</div>
           ${f.municao || a.calibre_nome ? `<div class="fa-mun">${f.municao ? `<img class="fa-mun-img" src="${esc(f.municao)}" alt="" onerror="this.remove()">` : ""}${a.calibre_nome ? `<div><b>${esc(a.calibre_nome)}</b><small>munição</small></div>` : ""}</div>` : ""}</div>
@@ -3386,6 +3387,7 @@ function fichaAbateHtml(a) {
   ${p && (p.caca || []).length ? `<section class="fa-caixa">
     <div class="fa-h3"><h3>Nota da caçada, item por item</h3><small>${num1(p.total)} de ${num1(p.max)}</small></div>
     <div class="fa-itens">${p.caca.map(i => `<div class="${i.pts >= i.max ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica || "")}"><span>${i.pts >= i.max ? "✔" : "✖"} ${esc(i.nome)}</span><b>${num1(i.pts)}/${num1(i.max)}</b></div>`).join("")}</div>
+    ${p.caca.filter(i => i.pts < i.max && i.dica).map(i => `<p class="item-sub"><b>${esc(i.nome)}:</b> ${esc(i.dica)}</p>`).join("")}
     ${(p.animal || []).length ? `<p class="item-sub">Pontos do animal: ${esc(p.animal.map(i => `${i.nome} ${num1(i.pts)} pts`).join(" · "))}</p>` : ""}
   </section>` : ""}
 </div>`;
