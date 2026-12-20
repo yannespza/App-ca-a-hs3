@@ -194,7 +194,7 @@ def loja_equipamentos(catalogo, posse, icones=None):
         consumivel = posse.consumivel(c)
         tem = posse.tem(c) and not consumivel        # consumível sempre pode comprar mais
         saida.append({"id": c["id"], "nome": c.get("nome") or c["id"], "categoria": cat, "sub": _sub_loja(tipo),
-                      "preco": c.get("preco") or 0, "descricao": c.get("descricao") or "",
+                      "preco": c.get("preco") or 0, "descricao": _descricao_atrai(c),
                       "marca": (c.get("marca") or "").split(".")[-1].replace("None", ""),
                       "imagem": (lambda ic: f"/api/img/{ic}?p=1" if ic else None)(c.get("icone") or (icones or {}).get(c["id"])),
                       "cargas": c.get("cargas") if (c.get("cargas") or -1) > 0 else None,
@@ -543,6 +543,64 @@ ATRAI = {
     "DecoyWalkingTom": ["peru"], "DecoyMagnumFloater": ["pato"], "DecoyMasterSeriesBossBuck": ["cervo"],
     "DecoyLoneHowler": ["coiote"], "DecoyElk": ["alce"],
 }
+
+
+# 20/12: espécie do diário do jogo -> reserva (de jogo_dados.json, "animais"[].mapas); preenchido pela Loja
+ESPECIE_RESERVA = {}
+NOME_MAPA = {"Colorado_BlockOut": "Colorado", "Texas_a": "Texas", "Poland": "Polônia (DLC)"}
+
+
+def mapear_especies(jogo_dados):
+    """Lê do diário do jogo o nome e a reserva de cada espécie (só uma vez por arquivo)."""
+    for a in (jogo_dados or {}).get("animais") or []:
+        t, titulo = a.get("tag"), (a.get("titulo") or "").strip()
+        mapas = a.get("mapas") if isinstance(a.get("mapas"), list) else []
+        res = []
+        for m in mapas:
+            nm = m.rsplit("/", 1)[-1]
+            if "DEV" in nm or "Lobby" in nm or "Default" in nm or "EcoSim" in nm or nm in res:
+                continue
+            res.append(nm)
+        if t and titulo and res and not t.endswith(".Hub"):
+            ESPECIE_RESERVA[t] = (titulo, [NOME_MAPA.get(r, r) for r in res])
+
+
+def atrai_nomes(item_id):
+    """Espécies que o item atrai, [(nome, reserva)], todas as do jogo debaixo de cada tag ("Deer" vira os cervos de
+    cada reserva). Sem o diário do jogo lido, a tabela do app, sem reserva."""
+    from especies import NOMES_PT
+    fonte = dict(ESPECIE_RESERVA) or {"Animals.Types." + k: (n, [None]) for k, n in NOMES_PT.items()}
+    saida = []
+    for tag in atrai_tags(item_id):
+        for t, (n, rs) in fonte.items():
+            if t == tag or t.startswith(tag + ".") or tag.startswith(t + "."):
+                for r in rs:
+                    if (n, r) not in saida:
+                        saida.append((n, r))
+    return saida
+
+
+def _descricao_atrai(c):
+    """20/12 09h47 (usuário, com print da loja: "a ficha diz: Atrai as seguintes espécies, mas não lista quais"): no jogo
+    a lista é montada na hora; aqui ela vem da tabela ATRAI_TAGS (lida do jogo em 22/11)."""
+    d = c.get("descricao") or ""
+    nomes = atrai_nomes(c.get("id"))
+    if not nomes:
+        return d
+    ordem = ["Colorado", "Texas"]
+    por = {}
+    for n, r in nomes:
+        por.setdefault(r, [])
+        if n not in por[r]:
+            por[r].append(n)
+    chaves = sorted(por, key=lambda r: (ordem.index(r) if r in ordem else 9, r or ""))
+    if chaves == [None]:
+        lista = ", ".join(sorted(por[None]))
+    else:
+        lista = "; ".join(f"{r}: " + ", ".join(sorted(por[r])) for r in chaves)
+    if "seguintes" in d.lower():
+        return re.sub(r"\s*para sua localiza\w+ atual\.?", "", d).rstrip(" :.") + f": {lista}."
+    return (d.rstrip() + " " if d else "") + f"Atrai: {lista}."
 
 
 def atrai_tags(item_id):

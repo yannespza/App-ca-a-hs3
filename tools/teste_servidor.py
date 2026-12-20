@@ -1074,6 +1074,19 @@ _r = {"eventos": [{"tipo": "novo", "especie": "Animals.Types.Rabbit.CottonTail.C
       "fotos": [{"dia": 1, "especies": {"Animals.Types.Elk": [3], "Animals.Types.Hare.JackRabbit": [2]}}],
       "ultimo": {"5": ["Animals.Types.Bird.Goose.Canada"], "6": ["Animals.Types.Elk"]}}
 confere(_censo.limpar_pequenos(_r) == 2 and [e["id"] for e in _r["eventos"]] == [2], "censo: tira eventos de caça pequena")
+# 20/12: a loja diz quais espécies cada chamador atrai, por reserva
+import extras as _ex
+_ex.ESPECIE_RESERVA.clear()
+_ex.mapear_especies({"animais": [
+    {"tag": "Animals.Types.Elk", "titulo": "Uapiti", "mapas": ["/HS3DefaultMaps/Maps/DefaultEditor/L_DefaultLobby_DEV", "/X/Colorado_BlockOut"]},
+    {"tag": "Animals.Types.Deer.WhiteTail.Texas", "titulo": "Veado-de-cauda-branca", "mapas": ["/X/Texas_a"]},
+    {"tag": "Animals.Types.Deer.Roe.Poland", "titulo": "Corça", "mapas": ["/HS3MapDLC_Poland/Maps/Poland/Poland"]}]})
+_d1 = _ex._descricao_atrai({"id": "DA_Caller_Deer_StoreItem", "descricao": "Atrai as seguintes espécies animais para sua localização atual"})
+_d2 = _ex._descricao_atrai({"id": "DA_Caller_Elk_Terminator", "descricao": ""})
+confere(_d1 == "Atrai as seguintes espécies animais: Texas: Veado-de-cauda-branca; Polônia (DLC): Corça." and _d2 == "Atrai: Colorado: Uapiti."
+        and _ex._descricao_atrai({"id": "DA_Binoculars", "descricao": "Binóculo."}) == "Binóculo.",
+        f"loja: chamador lista as espécies por reserva ({_d1} | {_d2})")
+_ex.ESPECIE_RESERVA.clear()
 # 19/12 23h14: vida no jogo (diário) e idade ao morrer de velho (jornal)
 confere(_censo.idade_morte({"idade": 4800, "vida_max": 5040}) == 13.8 and _censo.idade_morte({"idade": 5100}) == 14.0
         and _censo.idade_morte({}) is None, "censo: idade ao morrer de velho = a maior entre a última idade lida e a idade máxima")

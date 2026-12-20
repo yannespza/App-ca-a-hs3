@@ -5805,6 +5805,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             na_mochila = {i.get("item") for i in lida.get("itens") or [] if i.get("item")}
             jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
             icones = {i.get("id"): i.get("icone") for i in jd.get("itens", []) if i.get("id") and i.get("icone")}
+            if jd and not extras.ESPECIE_RESERVA:
+                extras.mapear_especies(jd)          # 20/12: espécies que cada chamador/isca/chamariz atrai, por reserva
             r = extras.loja(self.catalogo(), self.equipamento(), na_mochila, icones)
             r["creditos"] = (self.estado.get("moedas") or {}).get("Currency.Credits")
             r["compras"] = self.dados["compras"][-5:]
