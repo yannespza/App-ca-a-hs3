@@ -7283,6 +7283,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": APP.enviar_comando(["exportar_dados"])})
         if p == "/api/luneta":        # 10/12: o mesmo da tecla da luneta (tira ou põe a da arma na mão)
             return self.responder(200, APP.luneta_alternar())
+        if p == "/api/detectar_tecla":   # 19/12: espera o jogador apertar a tecla/botão que quer usar (só no PC)
+            chave = corpo.get("chave")
+            if chave not in ("voz_cao_tecla", "luneta_tecla"):
+                return self.responder(200, {"ok": False, "erro": "Opção desconhecida."})
+            if not self.local() or os.name != "nt":
+                return self.responder(200, {"ok": False, "erro": "Isso funciona só no app aberto no PC."})
+            t = voz_cao.detectar_tecla(10.0)
+            if t is None:
+                return self.responder(200, {"ok": False, "erro": "Nenhuma tecla reconhecida em 10 s. Tente de novo ou escolha na lista."})
+            if t == "":
+                return self.responder(200, {"ok": False, "erro": "Cancelado.", "cancelado": True})
+            r = APP.configurar(chave, t)
+            return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
         if p == "/api/teclas_jogo":   # 10/12: o mod lê de novo as teclas do jogo (depois de mudar os controles)
             return self.responder(200, {"ok": APP.enviar_comando(["teclas"])})
         if p == "/api/exportar_mapa":

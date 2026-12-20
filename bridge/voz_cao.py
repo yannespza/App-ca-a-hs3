@@ -650,6 +650,42 @@ def tecla_foi_apertada(vk):
     return bool(user32.GetAsyncKeyState(int(vk)) & 0x8001)
 
 
+VK_ESC = 0x1B
+_detectando = threading.Lock()
+
+
+def detectar_tecla(segundos=10.0, apertada=None, dormir=time.sleep, relogio=time.monotonic):
+    """19/12 21h40 (usuário: "Fazer o app reconhecer o botão ao clicar, é possível?"): espera o jogador apertar uma
+    tecla ou botão do mouse da lista TECLAS e devolve o nome dela. Esc cancela (""), tempo esgotado devolve None.
+    O que já estava apertado ao começar (o clique que abriu a espera) só vale depois de solto e apertado de novo.
+    Os botões esquerdo e direito do mouse não estão na lista: clicar na página não escolhe nada."""
+    if apertada is None:
+        if os.name != "nt":
+            return None
+        apertada = tecla_apertada
+    if not _detectando.acquire(blocking=False):
+        return None
+    try:
+        presos = {n for n, (vk, _, _) in TECLAS.items() if apertada(vk)}
+        esc_preso = apertada(VK_ESC)
+        fim = relogio() + segundos
+        while relogio() < fim:
+            agora = apertada(VK_ESC)
+            if agora and not esc_preso:
+                return ""
+            esc_preso = agora
+            for n, (vk, _, _) in TECLAS.items():
+                if apertada(vk):
+                    if n not in presos:
+                        return n
+                else:
+                    presos.discard(n)
+            dormir(0.015)
+        return None
+    finally:
+        _detectando.release()
+
+
 def jogo_na_frente():
     """A janela da frente é do jogo (processo HS3*)? Assim a tecla não dispara quando você digita em outro lugar."""
     ctypes, user32, kernel32 = _win()

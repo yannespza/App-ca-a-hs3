@@ -191,6 +191,21 @@ with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf
     _tn.write("IA_Interact = nil,nil\nIA_OpenCompanionOrderMenu = nil,nil\n")
 _acn, _lidas = voz_cao.ler_teclas_jogo(_tn.name)
 confere(_lidas is False and _acn.get("IA_OpenCompanionOrderMenu") == ["C"], "19/12: leitura do mod só com nil: usa a lista de fábrica")
+# 19/12: escolher a tecla apertando
+def _simula(roteiro):
+    """roteiro: lista de conjuntos de VK apertados, um por leitura (15 ms)."""
+    passo = {"i": 0}
+    def apertada(vk):
+        return vk in roteiro[min(passo["i"], len(roteiro) - 1)]
+    def dormir(_s):
+        passo["i"] += 1
+    relogio = lambda: passo["i"] * 0.015
+    return voz_cao.detectar_tecla(1.0, apertada=apertada, dormir=dormir, relogio=relogio)
+confere(_simula([set(), set(), {0x05}]) == "Mouse4", "detectar: botão lateral do mouse")
+confere(_simula([{0x47}, {0x47}, set(), {0x47}]) == "G", "detectar: tecla já apertada no começo só vale depois de soltar")
+confere(_simula([{0x47}] * 200) is None, "detectar: tecla presa o tempo todo não escolhe; tempo esgota")
+confere(_simula([set(), {0x1B}]) == "", "detectar: Esc cancela")
+confere(_simula([{0x01}, {0x02}, set()] + [set()] * 100) is None, "detectar: clique esquerdo/direito não escolhe nada")
 confere(voz_cao.TECLAS["Mouse3"][0] == 0x04 and voz_cao.tecla_da_config("Mouse4") == "Mouse4", "botões do mouse na lista da tecla da voz")
 confere(voz_cao.tecla_da_config("Mouse4") == "Mouse4" and voz_cao.tecla_da_config("xyz") == "N", "tecla inválida volta para N")
 st = Falso(True).voz_cao_status()

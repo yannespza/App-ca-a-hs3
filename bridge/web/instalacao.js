@@ -242,7 +242,28 @@ function lunetaTeclaEscolha() {
   return `<div class="voz-tecla"><p><b>Luneta na tecla:</b> com a arma na mão, aperte ${v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.</p>
       <label>Tecla da luneta: <select onchange="post('/api/config', { chave: 'luneta_tecla', valor: this.value })">
       <option value="" ${v.tecla ? "" : "selected"}>Desligada</option>
-      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>${aviso}</div>`;
+      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
+      ${detectarBtn("luneta_tecla")}${aviso}</div>`;
+}
+
+// 19/12 21h40 (usuário: "Fazer o app reconhecer o botão ao clicar"): escolher a tecla apertando-a (teclado ou botão
+// do meio/laterais do mouse). Só no PC: quem lê a tecla é o app no Windows.
+function detectarBtn(chave) {
+  if (!NO_PC) return "";
+  return `<button class="kit-btn sec" onclick="detectarTecla('${chave}', this)">Escolher apertando</button>`;
+}
+async function detectarTecla(chave, btn) {
+  const txt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Aperte a tecla ou o botão do mouse… (Esc cancela)";
+  try {
+    const r = await post("/api/detectar_tecla", { chave });
+    if (r && r.ok) moAviso(`Tecla escolhida: ${r.rotulo}.`);
+    else if (!(r && r.cancelado)) moAviso((r && r.erro) || "Não deu para ler a tecla.", "erro");
+  } catch { moAviso("Não deu para ler a tecla.", "erro"); }
+  btn.disabled = false;
+  btn.textContent = txt;
+  if (typeof atualizar === "function") atualizar();
 }
 
 // 10/12 (usuário: "escolher teclas já sugerindo teclas livres do jogo"): a tecla da voz. As livres vêm primeiro; as que o
@@ -258,6 +279,7 @@ function vozTeclaEscolha(v) {
   const fonte = v.teclas_lidas_do_jogo ? "lidas do seu jogo" : "do jogo de fábrica (o app lê as suas ao entrar numa reserva)";
   return `<div class="voz-tecla"><label>Tecla para falar: <select onchange="post('/api/config', { chave: 'voz_cao_tecla', valor: this.value })">
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
+      ${detectarBtn("voz_cao_tecla")}
       <button class="kit-btn sec" onclick="post('/api/teclas_jogo', {}).then(r => moAviso(r && r.ok ? 'Lendo as teclas do jogo…' : 'Entre numa reserva com o jogo aberto.', r && r.ok ? '' : 'erro'))">Ler as teclas do jogo de novo</button>
       <p><small>${sugTxt} Teclas ${fonte}; as do carro não entram. Mudou os controles no jogo? Clique em "Ler as teclas do jogo de novo".</small></p>${aviso}</div>`;
 }
