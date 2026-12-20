@@ -2,6 +2,16 @@
 // Carregado antes do app.js; não depende do mapa nem do resto da página.
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("pt-BR");
+// 19/12 22h59 (usuário: "A idade também está em dias e não anos"): a idade do bicho vem em dias de vida (365 = 1 ano;
+// na virada do ano dos bichos todos ganham 365). Mostra em anos e meses.
+function idadeAnos(dias) {
+  if (dias == null || isNaN(dias)) return "";
+  if (dias < 30) return `${Math.round(dias)} ${Math.round(dias) === 1 ? "dia" : "dias"}`;
+  if (dias < 365) { const m = Math.max(1, Math.round(dias / 30.4)); return m >= 12 ? "1 ano" : `${m} ${m === 1 ? "mês" : "meses"}`; }
+  let a = Math.floor(dias / 365), m = Math.round((dias % 365) / 30.4);
+  if (m >= 12) { a += 1; m = 0; }
+  return `${a} ${a === 1 ? "ano" : "anos"}` + (m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : "");
+}
 const pct = (n) => (n === null || n === undefined) ? "–" : Math.round(n * 100) + "%";
 const metros = (n) => (n === null || n === undefined) ? "–" : (n >= 1000 ? (n / 1000).toFixed(2).replace(".", ",") + " km" : Math.round(n) + " m");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -12,8 +22,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 // 05/12: pelagem (LegendaryStatus do jogo): 0 comum, 1 albino, 2 melânico, 3 malhado
 const PELAGEM = { 0: "Comum", 1: "Albino", 2: "Melânico", 3: "Malhado" };
 const pelagemTexto = (v) => (v == null || v === false || v === 0) ? "Comum" : v === true ? "Rara" : (PELAGEM[v] || "Rara");
-const idadeTexto = (a) => a.idade_classe ? a.idade_classe + (a.idade_dias != null ? ` (${fmt(a.idade_dias)} dias)` : "")
-  : (a.idade_dias != null ? `${fmt(a.idade_dias)} dias` : "idade ?");
+const idadeTexto = (a) => a.idade_classe ? a.idade_classe + (a.idade_dias != null ? ` (${idadeAnos(a.idade_dias)})` : "")
+  : (a.idade_dias != null ? idadeAnos(a.idade_dias) : "idade ?");
 function direcaoTexto(g) {
   if (g === null || g === undefined) return "–";
   const a = Math.abs(g), lr = g > 0 ? "direita" : "esquerda";

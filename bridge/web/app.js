@@ -3336,7 +3336,7 @@ function fichaAbateHtml(a) {
       <div class="fa-id-txt">
         <div class="fa-sobre">Ficha do abate${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
         <h2 class="fa-nome">${esc(a.especie_nome || a.grupo_nome || "Animal")}</h2>
-        <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.idade_dias ? fmt(a.idade_dias) + " dias" : "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.idade_dias ? idadeAnos(a.idade_dias) : "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
         <div class="fa-quando">${[a.dia_jogo != null ? `dia ${a.dia_jogo} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
         ${chips ? `<div class="fa-chips">${chips}</div>` : ""}
       </div>

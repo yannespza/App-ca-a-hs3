@@ -8,7 +8,7 @@ let trofeusDados = null, trofeusAssin = "", trofeusFiltro = "todos";
 
 const nivelTrofeu = { forte: "Troféu provável", promessa: "Promessa" };
 function trofeuIdade(a) {
-  return a.idade_classe ? `${a.idade_classe}${a.idade_dias ? ` (${fmt(a.idade_dias)} dias)` : ""}` : (a.idade_dias ? `${fmt(a.idade_dias)} dias` : "idade ?");
+  return a.idade_classe ? `${a.idade_classe}${a.idade_dias ? ` (${idadeAnos(a.idade_dias)})` : ""}` : (a.idade_dias ? idadeAnos(a.idade_dias) : "idade ?");
 }
 function trofeuMedalha(a) {
   if (a.pontos_est == null) return "–";
