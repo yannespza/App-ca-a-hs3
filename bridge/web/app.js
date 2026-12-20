@@ -1362,6 +1362,7 @@ async function atualizar() {
   if (!d.abates) d.abates = [];
   pesadoV = d.pesado_v || null;
   ultimoEstado = d;
+  if (typeof hiCirculoPrincipal === "function") hiCirculoPrincipal(d.historia_circulo);
   mostrarAtualizacao(d.atualizacao, d.versao);
   if (novidadesChecadas) avisarVersaoNova(d.atualizacao);          // depois do "O que mudou", se houver
   const st = d.estado || {};

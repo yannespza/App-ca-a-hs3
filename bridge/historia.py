@@ -377,6 +377,17 @@ def missao_ativa(dados):
     return None if h.get("pausada") else missao_atual(h)
 
 
+def circulo_mapa(dados):
+    """19/12 21h53 (usuário: "o círculo sugestivo de onde ir deve aparecer no mapa do app também, não apenas dentro do
+    minimapa da história"): o círculo da missão aberta para o mapa principal (o mesmo do minimapa, já com o do bando do
+    lago quando é o caso). Pausada ou sem missão: nada."""
+    m = missao_ativa(dados)
+    c = (m or {}).get("circulo")
+    if not c:
+        return None
+    return {"id": m["id"], "titulo": m["titulo"], "nivel": m["nivel"], "x": c["x"], "y": c["y"], "raio_m": c["raio_m"]}
+
+
 def esconde_mapa(dados):
     """True = o mapa do app não mostra animais, bandos, manejo, feridos nem a Espreita (a base é o modo raiz)."""
     h = dados.get("historia") or {}

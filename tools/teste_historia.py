@@ -683,5 +683,16 @@ r = historia.avaliar(dm, {"tipo": "marcado", "id": 77, "especie": mm["especie"],
 confere(r == "nao_contou" and dm["historia"]["quase"][-1]["faltou"] == "Não foi de noite" and "Não foi de noite" in historia.linha_hud(dm),
         f"{mm['id']}: marcar de dia avisa, entra no Quase valeu e aparece na linha do jogo")
 
+# 19/12 21h53: círculo da missão no mapa principal
+_dc = novo()
+_dc["historia"]["ativa"] = None
+confere(historia.circulo_mapa(_dc) is None, "mapa principal: sem missão, sem círculo")
+_dc["historia"]["ativa"] = historia._nova_ativa("1.3", 100.0, 10)
+_cc = historia.circulo_mapa(_dc)
+confere(_cc == {"id": "1.3", "titulo": historia.MISSAO["1.3"]["titulo"], "nivel": "Colorado_BlockOut", "x": -74500, "y": -37000, "raio_m": 1200},
+        f"mapa principal: 1.3 manda o mesmo círculo do minimapa ({_cc})")
+_dc["historia"]["pausada"] = True
+confere(historia.circulo_mapa(_dc) is None, "mapa principal: história pausada tira o círculo")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

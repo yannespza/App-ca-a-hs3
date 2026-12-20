@@ -6444,6 +6444,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "atualizacao": ATUALIZADOR.info() if ATUALIZADOR else None,
                 "conectado": self.conectado(),
                 "em_reserva": self.em_reserva(),
+                "historia_circulo": historia.circulo_mapa(self.dados),     # 19/12: círculo da missão no mapa principal
                 "estado": st,
                 "clima": carreira.clima_info(st),     # 07/12: card do clima (agora, o próximo e quanto falta)
                 "reputacao_mapa_atual": rep, "agentes": agentes, "earl": earl, "contratos_feitos": self.contratos_feitos(),

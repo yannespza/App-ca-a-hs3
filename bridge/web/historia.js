@@ -231,6 +231,21 @@ function hiDesenharMapa(m) {
   L.circle(centro, { radius: r, color: "#b3541e", weight: 3, fillColor: "#e0a030", fillOpacity: 0.22, dashArray: "8 6", interactive: false }).addTo(hiMapa);
   hiMapa.fitBounds([[centro[0] - r * 2.6, centro[1] - r * 2.6], [centro[0] + r * 2.6, centro[1] + r * 2.6]]);
 }
+// 19/12 21h53 (usuário: "o círculo sugestivo de onde ir deve aparecer no mapa do app também"): com a missão aberta, o
+// círculo fica no mapa principal o tempo todo (só na reserva da missão), e some ao pausar ou ao cumprir. É só dica:
+// não pega clique, para não atrapalhar os ícones de dentro.
+let hiCirculoChave = "";
+function hiCirculoPrincipal(c) {
+  const chave = c && typeof mapa !== "undefined" && mapa && nivelAtual === c.nivel ? [c.id, c.nivel, c.x, c.y, c.raio_m, MUNDO].join("|") : "";
+  if (chave === hiCirculoChave) return;
+  hiCirculoChave = chave;
+  try { if (hiCirculoMapa) mapa.removeLayer(hiCirculoMapa); } catch (e) { /* sem mapa */ }
+  hiCirculoMapa = null;
+  if (!chave) return;
+  try {
+    hiCirculoMapa = L.circle(toLL(c), { radius: c.raio_m * 100 / MUNDO * S, color: "#b3541e", weight: 3, fillColor: "#e0a030", fillOpacity: 0.12, dashArray: "8 6", interactive: false }).addTo(mapa);
+  } catch (e) { hiCirculoChave = ""; hiCirculoMapa = null; }
+}
 function hiVerNoMapa() {
   const m = hiDados && hiDados.missao;
   if (!m) return;
@@ -239,9 +254,8 @@ function hiVerNoMapa() {
   if (b) b.click();
   setTimeout(() => {
     try {
-      if (hiCirculoMapa) mapa.removeLayer(hiCirculoMapa);
-      hiCirculoMapa = L.circle(toLL(m.circulo), { radius: m.circulo.raio_m * 100 / MUNDO * S, color: "#b3541e", weight: 3, fillColor: "#e0a030", fillOpacity: 0.18, dashArray: "8 6", interactive: false }).addTo(mapa);
-      mapa.fitBounds(hiCirculoMapa.getBounds().pad(0.6));
+      hiCirculoPrincipal({ id: m.id, nivel: m.nivel, x: m.circulo.x, y: m.circulo.y, raio_m: m.circulo.raio_m });
+      if (hiCirculoMapa) mapa.fitBounds(hiCirculoMapa.getBounds().pad(0.6));
     } catch (e) { /* mapa ainda não montado */ }
   }, 120);
 }
