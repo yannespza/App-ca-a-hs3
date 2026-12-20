@@ -1,7 +1,7 @@
 """Análise do censo da reserva (o save do jogo lido por populacao.py).
 
 Guarda em dados["censo"][reserva]:
-  ultimo     {id: [espécie, sexo, potencial, bando, lendário, chifre, idade]} do último save lido
+  ultimo     {id: [espécie, sexo, potencial, bando, lendário, chifre, idade, idade máxima]} do último save lido
   ultimo_ts  hora do save (mtime) já registrado
   fotos      uma por dia do jogo: {ts, dia, especies: {tag: [total, machos, femeas, pot_medio, lendarios, idade_media]}}
   eventos    mortes e animais novos entre um save e outro: {ts, dia, tipo, id, especie, sexo, pot, causa}
@@ -17,7 +17,7 @@ EVENTOS_MAX = 1500
 # ------------------------------------------------------------------ registro (um save novo)
 def compactar(pop):
     return {str(a["id"]): [a["especie"], a["sexo"], a["potencial"], a["bando"], 1 if a.get("lendario") else 0,
-                           a.get("chifre"), a["idade_dias"]] for a in pop["animais"].values()}
+                           a.get("chifre"), a["idade_dias"], a.get("vida_max")] for a in pop["animais"].values()}
 
 
 def _foto(pop, dia):
@@ -65,7 +65,8 @@ def registrar(reg, reserva, pop, dia, abates_ids):
             v = velho[i]
             ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "morte", "id": int(i), "especie": v[0], "sexo": v[1],
                        "pot": v[2], "causa": "abate" if int(i) in abates_ids else "natural",
-                       "idade": v[6] if len(v) > 6 else None})       # 13/12: idade ao morrer (aba Abates × reserva)
+                       "idade": v[6] if len(v) > 6 else None,        # 13/12: idade ao morrer (aba Abates × reserva)
+                       "vida_max": v[7] if len(v) > 7 else None})    # 19/12: idade em que morre de velho (jornal)
         for i in set(novo) - set(velho):
             v = novo[i]
             ev.append({"ts": pop["mtime"], "dia": dia, "tipo": "novo", "id": int(i), "especie": v[0], "sexo": v[1],
@@ -369,6 +370,34 @@ def trofeus(pop, nome, medalhas=None):
 # ------------------------------------------------------------------ 08/12: quem vai morrer de velho
 DIAS_POR_DIA_JOGO = 365 / 3      # um ano dos bichos = 3 dias do jogo (populacao.ano_do_bloco)
 PEQUENOS_VELHICE = ("Rabbit", "Hare", "Bird", "Dove", "Duck", "Goose", "Turkey", "Pheasant", "Quail", "Squirrel", "PrairieDog")
+
+
+def idade_morte(e):
+    """19/12: anos que o bicho tinha ao morrer de velho. O save some com ele só depois de passar da idade máxima
+    (na virada do ano dos bichos ou na limpeza dos velhos), e a última leitura pode ser de antes: vale a maior das duas.
+    Em anos do jogo (365 dias de vida = 1 ano). None sem dado."""
+    vals = [v for v in (e.get("idade"), e.get("vida_max")) if isinstance(v, (int, float)) and v > 0]
+    return round(max(vals) / 365, 1) if vals else None
+
+
+def vida_por_especie(pops):
+    """19/12 23h14 (usuário: "colocar no diário a estimativa de vida de cada animal em anos, do jogo"): a idade em que
+    cada bicho morre de velho (vida_max do save), por espécie, juntando as reservas. Em anos do jogo. Os pequenos
+    ficam de fora (o jogo cria e apaga esses perto do caçador)."""
+    por = {}
+    for pop in (pops or {}).values():
+        for a in ((pop or {}).get("animais") or {}).values():
+            vm, esp = a.get("vida_max"), a.get("especie") or ""
+            if not isinstance(vm, (int, float)) or vm <= 0 or any(p in esp for p in PEQUENOS_VELHICE):
+                continue
+            por.setdefault(esp, []).append(vm / 365)
+    out = {}
+    for esp, v in por.items():
+        v.sort()
+        n = len(v)
+        out[esp] = {"n": n, "min": round(v[int(n * 0.05)], 1), "max": round(v[min(n - 1, int(n * 0.95))], 1),
+                    "media": round(sum(v) / n, 1)}
+    return out
 
 
 def vida_restante(a):

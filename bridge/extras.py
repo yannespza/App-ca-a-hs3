@@ -344,7 +344,7 @@ def _sub_municao(cal):
     return {"Bullet": "Balas", "Shell": "Cartuchos", "Arrow": "Flechas", "Bolt": "Virotes"}.get(p[2] if len(p) > 2 else "", "Munição")
 
 
-def enciclopedia_jogo(dados, calibres, catalogo_equip, abates, vistos, nome_especie, grupo_de):
+def enciclopedia_jogo(dados, calibres, catalogo_equip, abates, vistos, nome_especie, grupo_de, vida=None):
     """Monta o diário de campo completo a partir de jogo_dados.json (exportado pelo mod)."""
     comprados = {b["id"] for b in catalogo_equip.get("comprados", [])}
     vestidos = {r.get("item") for r in catalogo_equip.get("roupa", [])}
@@ -382,7 +382,14 @@ def enciclopedia_jogo(dados, calibres, catalogo_equip, abates, vistos, nome_espe
         armas_ok.sort(key=lambda x: (not x["tem"], x["nome"] or ""))
         medalhas = [{"nome": MEDALHAS.get(k.split(".")[-1], k.split(".")[-1]), "pontos": round(v, 1)}
                     for k, v in sorted((esp.get("medalhas") or {}).items(), key=lambda kv: kv[1])]
+        vv = [v for k, v in (vida or {}).items() if _casa_tag(k, tag)]     # 19/12: vida no jogo, em anos (censo)
+        vida_txt = None
+        if vv:
+            n = sum(v["n"] for v in vv)
+            vida_txt = {"min": min(v["min"] for v in vv), "max": max(v["max"] for v in vv),
+                        "media": round(sum(v["media"] * v["n"] for v in vv) / n, 1), "n": n}
         animais.append({
+            "vida": vida_txt,
             "id": a["id"], "tag": tag, "nome": _limpo(a.get("titulo")) or nome_especie(tag), "grupo": g, "grupo_nome": gnome,
             "cabecalho": CABECALHOS.get(cab, cab or "Animais"), "imagem": img(a.get("imagem")),
             "descricao": _limpo(a.get("descricao")),

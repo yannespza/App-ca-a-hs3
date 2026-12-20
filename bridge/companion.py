@@ -5824,8 +5824,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         dados = self.cache.json(self.caminho("jogo_dados.json"), None)
         with self.lock:
             if dados:
+                try:
+                    vida = censo.vida_por_especie(getattr(self, "populacao", None))
+                except Exception:
+                    vida = None
                 return extras.enciclopedia_jogo(dados, self.tabela_calibres(), self.equipamento(), self.dados["abates"],
-                                                self.dados["especies_vistas"], nome_especie, grupo_de)
+                                                self.dados["especies_vistas"], nome_especie, grupo_de, vida)
             return {"pronto": False}
 
     def comprar(self, id_):

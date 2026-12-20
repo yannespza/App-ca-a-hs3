@@ -13,6 +13,7 @@ Funções soltas que recebem o Companion (c), como em painel.py. Chamar com c.lo
 import time
 import zlib
 
+import censo as censo_mod
 import extras
 from especies import grupo_de, nome_especie
 
@@ -359,6 +360,12 @@ def _contratos_por_dia(c):
     return out
 
 
+def _ano_txt(a):
+    """Anos do jogo, arredondados para o ano mais perto (12,4 → "12 anos")."""
+    n = int(round(a))
+    return "1 ano" if n == 1 else f"{n} anos"
+
+
 def _eventos_censo(c):
     """{(reserva, dia): {"novos": [...], "velhice": [...]}} dos eventos do censo que o app guarda a cada leitura do save."""
     ids_abate = {a.get("id") for a in c.dados.get("abates") or []}
@@ -403,6 +410,10 @@ def _frase_abate(a, n):
 def jornal(c, limite=40):
     """As edições, da mais nova para a mais velha. Uma edição = (reserva, dia do jogo) com algo para contar."""
     esp_jogo = _especies_jogo(c)
+    try:        # 19/12: mortes antigas (antes de 13/12) não guardaram a idade: vale a vida média da espécie no save
+        vida_esp = {nome_especie(k) or "?": v["media"] for k, v in censo_mod.vida_por_especie(getattr(c, "populacao", None)).items()}
+    except Exception:
+        vida_esp = {}
     ab_dia = {}
     for a in c.dados.get("abates") or []:
         if _valido(a) and a.get("reserva") in RESERVAS and a.get("dia_jogo") is not None:
@@ -483,10 +494,25 @@ def jornal(c, limite=40):
             for e in ev["velhice"]:
                 por[nome_especie(e.get("especie")) or "?"] = por.get(nome_especie(e.get("especie")) or "?", 0) + 1
             ordem = sorted(por.items(), key=lambda t: -t[1])
-            itens = [f"{n}: {q}" for n, q in ordem[:6]] + ([f"e mais {sum(q for _n, q in ordem[6:])} de outras espécies"] if len(ordem) > 6 else [])
+            # 19/12 23h14 (usuário: "no jornal, os que morrem de velhice, colocar quantos anos tinha quando morreu")
+            anos = {}
+            for e in ev["velhice"]:
+                ia = censo_mod.idade_morte(e)
+                if ia is not None:
+                    anos.setdefault(nome_especie(e.get("especie")) or "?", []).append(ia)
+
+            def _anos(n):
+                v = anos.get(n)
+                if not v:
+                    return f", cerca de {_ano_txt(vida_esp[n])}" if vida_esp.get(n) else ""
+                a, b = int(round(min(v))), int(round(max(v)))
+                return f", com {_ano_txt(a)}" if a == b else f", de {a} a {b} anos"
+            itens = [f"{n}: {q}{_anos(n)}" for n, q in ordem[:6]] + ([f"e mais {sum(q for _n, q in ordem[6:])} de outras espécies"] if len(ordem) > 6 else [])
             if velho_top and velho_top.get("pot"):
+                ia = censo_mod.idade_morte(velho_top)
                 itens.append(f"O mais promissor: {_min(nome_especie(velho_top.get('especie')))} "
-                             f"{SEXO_PT.get(velho_top.get('sexo'), '')} de {round(velho_top['pot'] * 100)}%.")
+                             f"{SEXO_PT.get(velho_top.get('sexo'), '')} de {round(velho_top['pot'] * 100)}%"
+                             + (f", com {_ano_txt(ia)}." if ia is not None else "."))
             secoes.append({"titulo": "Obituário", "itens": itens, "rodape": "Morreram de velhice (o save do jogo deixou de ter o animal sem abate)."})
         if ev["novos"]:
             por = {}

@@ -1074,6 +1074,18 @@ _r = {"eventos": [{"tipo": "novo", "especie": "Animals.Types.Rabbit.CottonTail.C
       "fotos": [{"dia": 1, "especies": {"Animals.Types.Elk": [3], "Animals.Types.Hare.JackRabbit": [2]}}],
       "ultimo": {"5": ["Animals.Types.Bird.Goose.Canada"], "6": ["Animals.Types.Elk"]}}
 confere(_censo.limpar_pequenos(_r) == 2 and [e["id"] for e in _r["eventos"]] == [2], "censo: tira eventos de caça pequena")
+# 19/12 23h14: vida no jogo (diário) e idade ao morrer de velho (jornal)
+confere(_censo.idade_morte({"idade": 4800, "vida_max": 5040}) == 13.8 and _censo.idade_morte({"idade": 5100}) == 14.0
+        and _censo.idade_morte({}) is None, "censo: idade ao morrer de velho = a maior entre a última idade lida e a idade máxima")
+_vp = _censo.vida_por_especie({"Colorado_BlockOut": {"animais": {
+    1: {"especie": "Animals.Types.Elk", "vida_max": 5000}, 2: {"especie": "Animals.Types.Elk", "vida_max": 5200},
+    3: {"especie": "Animals.Types.Rabbit.CottonTail.Colorado", "vida_max": 900}, 4: {"especie": "Animals.Types.Elk", "vida_max": 0}}}})
+confere(list(_vp) == ["Animals.Types.Elk"] and _vp["Animals.Types.Elk"]["n"] == 2 and _vp["Animals.Types.Elk"]["media"] == 14.0,
+        f"censo: vida por espécie em anos, sem os pequenos ({_vp})")
+_rv = {}
+_censo.registrar(_rv, "R", {"mtime": 1, "animais": {7: {"id": 7, "especie": "Animals.Types.Elk", "sexo": 0, "potencial": 0.5, "bando": 1, "idade_dias": 5000, "vida_max": 5040}}}, 1, set())
+_ev = _censo.registrar(_rv, "R", {"mtime": 2, "animais": {}}, 2, set())
+confere(_ev and _ev[0]["vida_max"] == 5040 and _ev[0]["idade"] == 5000, "censo: a morte guarda a idade máxima")
 confere(list(_r["fotos"][0]["especies"]) == ["Animals.Types.Elk"] and list(_r["ultimo"]) == ["6"],
         "censo: tira caça pequena das fotos e do último save")
 confere(_pop.pequeno_fora_do_save("Animals.Types.PrairieDog.BlackTail") and not _pop.pequeno_fora_do_save("Animals.Types.Elk"),

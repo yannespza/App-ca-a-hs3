@@ -2599,6 +2599,9 @@ function paginaAnimal(a) {
     a.taxidermia != null && ["Taxidermia", `$${fmt(a.taxidermia)}`],
     a.chamado_m && ["Chamado ouvido a", `${fmt(a.chamado_m)} m`],
     a.tipo_caca && ["Tipo de caça", esc(a.tipo_caca)],
+    // 19/12 23h14 (usuário: "estimativa de vida de cada animal em anos, do jogo"): idade em que morrem de velho, do save
+    a.vida && ["Vida no jogo", (() => { const r = x => Math.round(x), mn = r(a.vida.min), mx = r(a.vida.max), md = r(a.vida.media);
+      return `${mn === mx ? `${mn}` : `${mn} a ${mx}`} anos <small>(média ${md} ${md === 1 ? "ano" : "anos"}, ${fmt(a.vida.n)} bichos do seu save)</small>`; })()],
   ].filter(Boolean);
   const meus = [["Avistados", a.vistos], ["Abatidos", a.abates],
     a.melhor_genetica != null && ["Melhor genética", pct(a.melhor_genetica)],
