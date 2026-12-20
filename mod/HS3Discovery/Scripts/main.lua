@@ -302,12 +302,22 @@ local function readState()
     s.pontos_campo, s.reputacao = lentos.pontos_campo, lentos.reputacao
 
     pcall(function()
-        local q = FindFirstOf("NavigationPlayerStateComponent").QuickWaypoint
+        local nav = FindFirstOf("NavigationPlayerStateComponent")
+        if not valid(nav) then return end
+        local q = nav.QuickWaypoint
         local t = q.Transform.Translation
         -- sem pino o jogo deixa Hash -1 (ou 0) e a posição zerada
-        if q.Hash ~= 0 and q.Hash ~= -1 and (t.X ~= 0 or t.Y ~= 0) then
-            s.pino_jogo = { x = t.X, y = t.Y, z = t.Z }
-        end
+        if q.Hash == 0 or q.Hash == -1 or (t.X == 0 and t.Y == 0) then return end
+        -- 20/12 (usuário: "quando eu tiro o pino no jogo ele permanece no app"; sonda_pino1): tirado pelo jogo, o pino
+        -- some da tela mas o QuickWaypoint fica com o mesmo Hash e a posição. O que some é o marcador no mundo
+        -- (InWorldMarkers com o mesmo Hash). Pino de verdade = existe esse marcador.
+        local tem = false
+        pcall(function()
+            nav.InWorldMarkers:ForEach(function(_, el)
+                if not tem and el:get().ActorData.Hash == q.Hash then tem = true end
+            end)
+        end)
+        if tem then s.pino_jogo = { x = t.X, y = t.Y, z = t.Z } end
     end)
     pcall(function()
         -- 1 = andando no chão (MOVE_Walking); 3 = caindo. O app só guarda "último local" com o caçador no chão
