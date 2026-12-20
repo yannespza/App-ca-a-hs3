@@ -725,5 +725,9 @@ confere(historia._extra_ok("cao", {}, 1, _m12, {"agora": {"cao": True}}) and not
 confere(historia._extra_ok("dist_100", {"itens": [{"distancia_m": 120}]}, 1) and not historia._extra_ok("dist_100", {"itens": [{"distancia_m": 80}]}, 1),
         "extra: a 100 m ou mais")
 
+# 20/12: extra no singular quando a missão pede um animal só
+confere(historia.extra_txt("um_tiro", historia.MISSAO["2.5"]) == "Um tiro só" and historia.extra_txt("um_tiro", historia.MISSAO["1.4"]) == "Um tiro só em cada animal",
+        "extra: 'Um tiro só' na missão de 1 animal; 'em cada animal' na de 2")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

@@ -37,6 +37,22 @@ LAGO_ESPERA_S = 90                         # na reserva, espera a leitura dos ba
 MEDALHA_PT = {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
 
 
+def _tipo_ok(arma_txt, subtipo):
+    """A arma do kit é do tipo que a missão pede? ("Rifle de ferrolho .270 Win" só aceita ferrolho; "Espingarda
+    calibre 12" aceita qualquer espingarda; "Rifle .22 LR" qualquer rifle)."""
+    t, s = (arma_txt or "").lower(), (subtipo or "").lower()
+    if not t or not s:
+        return True
+    for chave in ("rifle de ferrolho", "rifle semiautomático", "rifle de alavanca", "arco recurvo", "arco composto", "besta"):
+        if t.startswith(chave) or (chave == "rifle de alavanca" and "rifle de alavanca" in t):
+            return s.startswith(chave)
+    if t.startswith("espingarda"):
+        return s.startswith("espingarda")
+    if t.startswith("rifle"):
+        return s.startswith("rifle")
+    return True
+
+
 def _sha(arq):
     h = hashlib.sha256()
     with open(arq, "rb") as f:
@@ -499,6 +515,37 @@ class HistoriaApp:
         if b:
             historia.avaliar_perto(self.dados, alvo, math.hypot(b["x"] - pos["x"], b["y"] - pos["y"]) / 100)
 
+    def _historia_arma_escolhida(self, m, serve, cal):
+        """20/12 (usuário: "a sugestão de armas da missão, dê o modelo exato da arma e munição e vá alternando entre elas.
+        Assim faz com que o jogador conheça a maioria das armas do jogo, sempre de acordo com a espécie e dentro da
+        permissão da arma e munição"). Entre as armas do tipo e do calibre da missão: primeiro as que você ainda não
+        usou na história, e entre elas uma diferente a cada missão (pelo número da missão); a munição também varia.
+        A escolha fica guardada na missão aberta e não muda depois (nem ao comprar ou trocar de arma)."""
+        if not serve:
+            return None
+        h = self.dados.get("historia") or {}
+        a_atv = h.get("ativa") or {}
+        aberta = a_atv.get("id") == m["id"]
+        guard = a_atv.get("kit_escolha") if aberta else None
+        if guard:
+            for a, mus in serve:
+                if a["id"] == guard.get("arma"):
+                    mu = next((x for x in mus if x["id"] == guard.get("municao")), None)
+                    if mu:
+                        return a, mu
+        usadas = {str(f.get("arma") or "") for f in (h.get("feitas") or {}).values() if f.get("arma")}
+        giro = int(hashlib.md5(m["id"].encode()).hexdigest()[:6], 16)
+        novas = [p for p in serve if str(p[0].get("item") or "") not in usadas]
+        grupo = sorted(novas or serve, key=lambda p: p[0].get("nome") or "")
+        a, mus = grupo[giro % len(grupo)]
+        certas = [x for x in mus if x.get("calibre") == cal] or mus
+        certas = sorted(certas, key=lambda x: x.get("nome") or "")
+        mu = certas[(giro // 7) % len(certas)]
+        if aberta:
+            a_atv["kit_escolha"] = {"arma": a["id"], "municao": mu["id"]}
+            self.salvar_pendente = True
+        return a, mu
+
     def historia_kit(self, m):
         """O que a missão pede e o que o caçador já tem: arma e munição, chamador, chamariz e roupa. Guardado por 10 s."""
         c = getattr(self, "_hist_kit", None)
@@ -519,13 +566,14 @@ class HistoriaApp:
                     for a in kit.get("armas") or []:
                         if cond.get("arma") and cond["arma"].lower() not in str(a.get("item") or "").replace("_", "").lower():
                             continue
+                        if not _tipo_ok(m.get("arma_txt"), a.get("subtipo")) or (a.get("dlc") and not a.get("tem")):
+                            continue
                         mu = [x for x in a.get("municoes") or [] if str(x.get("calibre") or "").startswith(m.get("calibre") or cal)]
                         if mu:
-                            serve.append((a, sorted(mu, key=lambda x: (x.get("calibre") != cal, not x.get("tem")))[0]))
-                    # a que já está na mochila; depois a que você tem; depois a mais barata da loja
-                    serve.sort(key=lambda p: (p[0].get("slot") is None, not p[0].get("tem"), p[0].get("preco") or 0))
-                    if serve:
-                        a, mu = serve[0]
+                            serve.append((a, mu))
+                    esc = self._historia_arma_escolhida(m, serve, cal)
+                    if esc:
+                        a, mu = esc
                         r["arma"] = {"id": a["id"], "nome": a["nome"], "tem": bool(a.get("tem")), "slot": a.get("slot"), "preco": a.get("preco")}
                         r["municao"] = {"id": mu["id"], "nome": mu["nome"], "tem": bool(mu.get("tem"))}
                 objs = {o.get("id"): o for o in kit.get("objetos") or []}

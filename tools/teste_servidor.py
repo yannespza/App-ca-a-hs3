@@ -1050,6 +1050,22 @@ try:
     _imgs = [{"descoberta": _hp.desenhar_descoberta, "missao": _hp.desenhar_missao, "decisao": _hp.desenhar_decisao}[t](dd, _WD) for t, dd in _cds]
     confere([t for t, _ in _cds][:1] == ["descoberta"] and _cds[0][1]["titulo"] == "Ler o chão" and all(i.size[0] > 900 for i in _imgs),
             f"história: cards do fim da missão para o jogo ({[t for t, _ in _cds]}, {[i.size for i in _imgs]})")
+    # 20/12: arma da missão exata, do tipo certo, variando e guardada na missão aberta
+    import historia_app as _ha
+    import historia
+    confere(_ha._tipo_ok("Rifle semiautomático .308 Win", "Rifle semiautomático") and not _ha._tipo_ok("Rifle semiautomático .308 Win", "Rifle de ferrolho")
+            and _ha._tipo_ok("Espingarda calibre 12", "Espingarda de bomba") and _ha._tipo_ok("Rifle .22 LR", "Rifle semiautomático")
+            and not _ha._tipo_ok("Arco recurvo", "Arco composto"), "história: arma do kit do tipo que a missão pede")
+    _sv = [({"id": f"A{i}", "item": f"ID_A{i}", "nome": f"Arma {i}"}, [{"id": f"M{i}a", "nome": "m a", "calibre": "X"}, {"id": f"M{i}b", "nome": "m b", "calibre": "X"}]) for i in range(4)]
+    _hh2 = k.dados["historia"]
+    _hh2["ativa"] = {"id": "2.5"}
+    _e1 = k._historia_arma_escolhida(historia.MISSAO["2.5"], _sv, "X")
+    _e2 = k._historia_arma_escolhida(historia.MISSAO["2.5"], list(reversed(_sv)), "X")
+    _hh2.setdefault("feitas", {})["2.4"] = {"arma": _e1[0]["item"]}
+    _e3 = k._historia_arma_escolhida(historia.MISSAO["2.6"], _sv, "X")
+    confere(_e1 == _e2 and _hh2["ativa"]["kit_escolha"]["arma"] == _e1[0]["id"] and _e3[0]["item"] != _e1[0]["item"],
+            "história: arma exata guardada na missão aberta; a já usada fica para depois")
+    _hh2["ativa"] = None
     _hh2["feitas"] = _fe_ant
 finally:
     if servidor:

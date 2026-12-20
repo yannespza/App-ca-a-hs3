@@ -181,6 +181,11 @@ def desenhar_missao(m, pw):
                 lx = d.textlength(o["prog"], font=f_pg)
                 d.text((_s(LARG - MARGEM) - lx, _s(y + (len(linhas) - 1) * 25)), o["prog"], font=f_pg, fill=TINTA + (255,))
         p.bloco(alt, obj)
+    k = m.get("kit") or {}
+    ar, mu = k.get("arma") or {}, k.get("municao") or {}
+    if ar.get("nome"):                       # 20/12: a arma e a munição exatas da missão (variam de missão para missão)
+        p.texto(f"Arma da missão: {ar['nome']}" + (f"  ·  munição {mu['nome']}" if mu.get("nome") else ""),
+                "oswald-latin-500-normal", 16, AMBAR, passo=24, antes=6, depois=0)
     onde = " · ".join(x for x in (m.get("reserva"), ("perto de " + m["lugar"]) if m.get("lugar") else None) if x)
     if onde:
         p.texto(onde, "roboto-slab-latin-400-normal", 14.5, LIQUEN, passo=22, antes=4, depois=2)

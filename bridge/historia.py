@@ -563,6 +563,18 @@ def objetivo(m, a=None):
     return f"Abata {n} {plural(nome, n)}" + (f" com {m['arma_txt'][0].lower() + m['arma_txt'][1:]}" if m.get("arma_txt") else "") + extra
 
 
+def extra_txt(k, m):
+    """Texto do extra, no número certo (20/12, usuário: "o extra pede 2 animais mas a missão só tem 1")."""
+    if k == "cao_tipo" and m.get("cao_tipo") in CAES:
+        return "Com " + CAES[m["cao_tipo"]]
+    um = int(m.get("meta") or 0) == 1
+    if um and k == "um_tiro":
+        return "Um tiro só"
+    if um and k == "vital":
+        return "No pulmão ou no coração"
+    return R.EXTRAS.get(k, k)
+
+
 def _extra_ok(k, a, dia, m=None, h=None):
     it = a.get("itens") or []
     if k == "sem_alerta":
@@ -1084,8 +1096,7 @@ def painel(dados, ctx=None):
             "agente": m["agente"], "agente_nome": nome_agente(m), "agente_icone": ag["icone"], "fala": m["fala"], "motivo": m["motivo"],
             "especie": m["especie"], "especie_nome": nome_esp(m["especie"]), "grupo": m.get("grupo") or grupo(m["especie"]), "tipo": m["tipo"],
             "objetivos": objetivos, "requisitos": requisitos(m, a), "progresso": progresso(a, m), "meta": m["meta"],
-            "extras": [{"k": k, "txt": ("Com " + CAES[m["cao_tipo"]]) if k == "cao_tipo" and m.get("cao_tipo") in CAES else R.EXTRAS[k]}
-                       for k in m.get("extras") or []],
+            "extras": [{"k": k, "txt": extra_txt(k, m)} for k in m.get("extras") or []],
             "calibre": m.get("calibre"), "arma_txt": m.get("arma_txt"), "roupa": c.get("roupa"), "chamador": c.get("chamador"),
             "chamariz": c.get("chamariz"), "lugar": m["lugar"], "nivel": m["nivel"], "reserva": cap["reserva"], "circulo": m["circulo"],
             "aqui": ctx.get("nivel") == m["nivel"], "janela": _faixas(janela), "falta_h": falta, "hora": ctx.get("hora"),

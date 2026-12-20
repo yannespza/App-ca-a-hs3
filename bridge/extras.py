@@ -1311,6 +1311,7 @@ def kit_especie(dados, calibres, equip, lida, tag, nome_especie, lic_mod=None, l
         else:
             indicada = tipo in ("Rifle", "Arco", "Besta")
         a = {"id": c["id"], "item": c.get("item"), "nome": c.get("nome") or c["id"], "imagem": img(c.get("icone")), "tipo": tipo,
+             "subtipo": _sub_loja(t),
              "calibres": [nome_calibre(x) for x in boas], "tem": tem(c), "slot": onde.get(c.get("item")), "indicada": indicada,
              "preco": c.get("preco"), "moeda": "créditos" if "Credits" in (c.get("moeda") or "") else "pontos de campo", "dlc": DLC.get(c["id"]),
              "municoes": [{"id": m["id"], "nome": m["nome"], "tem": m["tem"], "atual": m["id"] == atual_mun, "calibre": m["calibre"],
