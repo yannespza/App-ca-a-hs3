@@ -1044,11 +1044,12 @@ try:
     _hh2 = k.dados.setdefault("historia", {})
     _fe_ant = dict(_hh2.get("feitas") or {})
     _hh2.setdefault("feitas", {})["1.2"] = {"id": "1.2", "em": time.time(), "medalha": "ouro", "extras": ["sem_abate", "mesmo_dia"]}
-    _cd = k.historia_card_dados()
-    _img = _hp.desenhar(_cd, _WD) if _cd else None
-    confere(_cd and _cd["id"] == "1.2" and _cd["medalha"] == "ouro" and _cd["proximo"].startswith("Próxima: 1.3")
-            and all(f for _t, f in _cd["extras"]) and _img is not None and _img.size[0] > 900,
-            f"história: card da missão cumprida para o jogo ({_cd and _cd['proximo']}, {_img and _img.size})")
+    _hh2.setdefault("feitas", {})
+    _hh2["iniciada"] = _hh2.get("iniciada") or time.time()
+    _cds = k.historia_cards_jogo("1.2")
+    _imgs = [{"descoberta": _hp.desenhar_descoberta, "missao": _hp.desenhar_missao, "decisao": _hp.desenhar_decisao}[t](dd, _WD) for t, dd in _cds]
+    confere([t for t, _ in _cds][:1] == ["descoberta"] and _cds[0][1]["titulo"] == "Ler o chão" and all(i.size[0] > 900 for i in _imgs),
+            f"história: cards do fim da missão para o jogo ({[t for t, _ in _cds]}, {[i.size for i in _imgs]})")
     _hh2["feitas"] = _fe_ant
 finally:
     if servidor:

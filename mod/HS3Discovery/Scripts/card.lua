@@ -549,27 +549,34 @@ end
 
 -- 20/12 (usuário: "colocar os cards da história dentro do jogo como faz com a ficha. Sempre que finalizar uma missão,
 -- aparece o card do app na tela do jogo. Centralizada na tela mesmo. Uns 15 s"): o app desenha o card da missão
--- (bridge/historia_png.py) e avisa em cards\historia_pronto.txt = "<seq>\t<arquivo.png>\t<segundos>". Imagem
--- própria (HS3HistHud), no MEIO da tela, sem mexer nas fichas da direita. Espera a tela de abate do jogo fechar.
-local HIST = { seq = nil, lidoEm = -99 }
+-- (bridge/historia_png.py) e avisa em cards\historia_pronto.txt = "<seq>\t<arq1>\t<seg1>\t<arq2>\t<seg2>...": os cards
+-- vêm um atrás do outro (a tela "Missão cumprida" e depois a missão nova). Imagem própria (HS3HistHud), no MEIO da
+-- tela, sem mexer nas fichas da direita. Espera a tela de abate do jogo fechar.
+local HIST = { seq = nil, lidoEm = -99, fila = {} }
 local MEIO = 2                        -- EHorizontalAlignment centro
 local function histPasso(DIR, agora)
     if agora - HIST.lidoEm >= 0.5 then
         HIST.lidoEm = agora
-        local sq, arq, seg = (ler(DIR .. "cards\\historia_pronto.txt") or ""):match("^(%d+)\t([^\t]+)\t?(%d*)")
+        local linha = ler(DIR .. "cards\\historia_pronto.txt") or ""
+        local sq, resto = linha:match("^(%d+)\t(.*)$")
         if HIST.seq == nil then
             HIST.seq = sq or ""               -- o que já estava lá ao abrir o jogo não aparece
         elseif sq and sq ~= HIST.seq then
             HIST.seq = sq
-            HIST.fila = { arq = arq, seg = tonumber(seg) or 15 }
+            HIST.fila = {}
+            local campos = {}
+            for c in (resto .. "\t"):gmatch("([^\t]*)\t") do campos[#campos + 1] = c end
+            for i = 1, #campos - 1, 2 do
+                if campos[i] ~= "" then HIST.fila[#HIST.fila + 1] = { arq = campos[i], seg = tonumber(campos[i + 1]) or 15 } end
+            end
+            if HIST.atual then esconderFicha("HS3HistHud"); HIST.atual = nil end
         end
     end
     if HIST.atual and agora - HIST.atual.desde > HIST.atual.seg then
         esconderFicha("HS3HistHud"); HIST.atual = nil
     end
-    if HIST.fila and not _G.HS3_TELA_ABATE then
-        local f = HIST.fila
-        HIST.fila = nil
+    if not HIST.atual and #HIST.fila > 0 and not _G.HS3_TELA_ABATE then
+        local f = table.remove(HIST.fila, 1)
         if existe(DIR .. "cards\\" .. f.arq) and pintar(DIR .. "cards\\" .. f.arq, "HS3HistHud", MEIO) then
             HIST.atual = { desde = agora, seg = f.seg }
         end
@@ -588,7 +595,7 @@ function M.instalar(ctx)
         end
         local okH, eH = pcall(histPasso, ctx.DIR, C.voltas * 0.05)
         if not okH then
-            HIST.atual = nil; HIST.fila = nil
+            HIST.atual = nil; HIST.fila = {}
             if ctx.log and not HIST.erroLogado then HIST.erroLogado = true; ctx.log("card da história: " .. tostring(eH)) end
         end
         if not C.pend then return end
