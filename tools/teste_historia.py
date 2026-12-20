@@ -118,11 +118,12 @@ confere(h["ativa"]["pegadas"] == 3, "1.2: 3 pegadas novas")
 confere(historia.avaliar(d, abate(COELHO)) == "caminho" and h["ativa"]["pegadas"] == 3, "1.2: abater outra espécie não zera as pegadas")
 confere(historia.avaliar(d, abate(VEADO)) == "recomecou" and h["ativa"]["pegadas"] == 0, "1.2: atirar no veado recomeça a contagem")
 historia.avaliar_pegadas(d, 44)
-confere(historia.avaliar_pegadas(d, 49) == "prata" and h["ativa"]["id"] == "1.3", "1.2 cumprida com 5 pegadas depois do recomeço (prata: abateu algo, mas no mesmo dia)")
+h.setdefault("agora", {})["cao"] = True
+confere(historia.avaliar_pegadas(d, 49) == "prata" and h["ativa"]["id"] == "1.3", "1.2 cumprida com 5 pegadas depois do recomeço (prata: abateu algo, mas com o cão em campo)")
 
 # --- 1.3: um macho e uma fêmea
 d["marcados"] = {"1": {"sexo": 0, "reserva": CO}, "2": {"sexo": 0, "reserva": CO}, "3": {"sexo": 1, "reserva": CO}, "4": {"sexo": 1, "reserva": "Texas_a"}}
-marc = lambda i, esp=UAPITI, **kw: dict({"tipo": "marcado", "id": i, "especie": esp, "ts": time.time() + 5, "hora": 10.0}, **kw)
+marc = lambda i, esp=UAPITI, **kw: dict({"tipo": "marcado", "id": i, "especie": esp, "ts": time.time() + 5, "hora": 10.0, "distancia_m": 150.0}, **kw)
 confere(historia.avaliar(d, marc(1)) == "contou" and historia.avaliar(d, marc(2)) == "nao_contou", "1.3: dois machos contam como um")
 confere("Já tem um macho; falta a fêmea" in h["aviso"]["texto"] and h["hud"]["texto"] == "Já tem um macho; falta a fêmea"
         and "Já tem um macho" in historia.linha_hud(d) and "<Progress>1</> / 2" in historia.linha_hud(d),
@@ -708,6 +709,21 @@ confere(historia.revisar_distancias(_dr, {1: 32.7, 2: 56.7}) == [], "revisar de 
 _dr["historia"]["feitas"]["1.1"].update({"medalha": "ouro", "extras": ["sem_alerta", "dist_30"]})
 confere(historia.revisar_distancias(_dr, {1: 5, 2: 6}) == [] and _dr["historia"]["feitas"]["1.1"]["medalha"] == "ouro",
         "medalha ganha nunca desce")
+
+# 20/12 (usuário: "tire a condição de no mesmo dia do jogo em que começou"): nenhuma missão nova pede o mesmo dia
+confere(not [m["id"] for m in R.MISSOES if "mesmo_dia" in (m.get("extras") or [])]
+        and not [m["id"] for m in R.MISSOES for v in (m.get("variantes") or {}).values() if "mesmo_dia" in (v.get("extras") or [])],
+        "extras: nenhuma missão pede 'no mesmo dia do jogo'")
+confere(all(k in R.EXTRAS for m in R.MISSOES for k in (m.get("extras") or [])), "extras: todos têm texto")
+_m13 = historia.MISSAO["1.3"]
+confere(historia._extra_ok("marca_100", {"dist_marcas": [140.2, 210.0]}, 1, _m13)
+        and not historia._extra_ok("marca_100", {"dist_marcas": [140.2, 60.0]}, 1, _m13)
+        and not historia._extra_ok("marca_100", {}, 1, _m13), "extra: marcando de 100 m ou mais")
+_m12 = historia.MISSAO["1.2"]
+confere(historia._extra_ok("cao", {}, 1, _m12, {"agora": {"cao": True}}) and not historia._extra_ok("cao", {}, 1, _m12, {"agora": {}}),
+        "extra: rastro com o cão em campo ao fechar")
+confere(historia._extra_ok("dist_100", {"itens": [{"distancia_m": 120}]}, 1) and not historia._extra_ok("dist_100", {"itens": [{"distancia_m": 80}]}, 1),
+        "extra: a 100 m ou mais")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

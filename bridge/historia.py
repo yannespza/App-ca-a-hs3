@@ -571,10 +571,17 @@ def _extra_ok(k, a, dia, m=None, h=None):
         return bool(it) and all((x.get("distancia_m") or 0) >= 30 for x in it)
     if k == "sem_abate":
         return not a.get("abateu_algo")
-    if k == "mesmo_dia":
+    if k == "mesmo_dia":                  # saiu dos extras em 20/12 (pedido do usuário); fica para jornadas antigas
         return dia == a.get("dia")
     if k == "cao":
+        if not it and (m or {}).get("tipo") == "rastro":   # 20/12: no rastro, o cão em campo ao fechar a missão
+            return bool(((h or {}).get("agora") or {}).get("cao"))
         return bool(it) and all(x.get("cao") for x in it)
+    if k == "dist_100":
+        return bool(it) and all((x.get("distancia_m") or 0) >= 100 for x in it)
+    if k == "marca_100":                  # 20/12: toda marcação da missão feita de 100 m ou mais
+        dm = a.get("dist_marcas") or []
+        return bool(dm) and all(x >= 100 for x in dm)
     if k == "cao_tipo":
         return bool(it) and all((x.get("cao_tipo") or "") == (m or {}).get("cao_tipo") for x in it)
     if k == "vital":
@@ -850,6 +857,8 @@ def avaliar(dados, evento, agora=None):
             if not isinstance(d, (int, float)) or d > c["dist_max"]:
                 # marcou de longe: vale quando o caçador chegar perto dele (avaliar_perto, pela posição ao vivo)
                 a["longe"] = {"id": id_, "dist": round(d) if isinstance(d, (int, float)) else None}
+                if isinstance(d, (int, float)):
+                    a.setdefault("dist_marcas", []).append(round(d, 1))
                 _avisar(h, "História: é ele" + (f", a {round(d)} m" if isinstance(d, (int, float)) else "")
                         + f". Agora chegue a menos de {c['dist_max']} m dele.", hud=f"É ele: chegue a menos de {c['dist_max']} m")
                 return "longe"
@@ -865,6 +874,9 @@ def avaliar(dados, evento, agora=None):
         if chave in a["marcados"]:
             return None                    # o mesmo animal marcado de novo: já contou, nada a avisar
         a["marcados"][chave] = id_
+        dm = evento.get("distancia_m")
+        if isinstance(dm, (int, float)) and not (c.get("dist_max") and a.get("dist_marcas")):
+            a.setdefault("dist_marcas", []).append(round(dm, 1))      # 20/12: extra "marcando de 100 m ou mais"
         if c.get("define_alvo"):           # o animal marcado vira "o Fantasma" desta jornada
             h["alvo"] = {"id": id_, "dia": dia, "peso_kg": reg.get("peso_kg"), "sexo": sexo, "especie": evento.get("especie")}
         if m["tipo"] == "escolha":

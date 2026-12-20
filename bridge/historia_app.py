@@ -744,6 +744,8 @@ class HistoriaApp:
                 self._hist_roupa_em = agora
                 h.setdefault("agora", {})["roupa"] = self.historia_roupa_vestida()
             if m["tipo"] == "rastro" and self.em_reserva():
+                # 20/12: extra "com cão em campo" no rastro = o cão estava com você quando a missão fechou
+                h.setdefault("agora", {})["cao"] = bool((self.estado or {}).get("cao"))
                 total = self.historia_pegadas(m)
                 if total is not None:
                     historia.avaliar_pegadas(self.dados, total)
