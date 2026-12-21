@@ -410,6 +410,17 @@ class EarlLive:
             turns.append({"role": "user", "parts": [{"text": extra}]})
         return {"clientContent": {"turns": turns, "turnComplete": bool(extra)}}
 
+    # --- aviso do app dito pelo Earl (21/12)
+    def aviso(self, texto):
+        """Manda o aviso para o Earl dizer com as palavras dele. → o turno (para esperar o fim) ou None se está ocupado."""
+        with self._trava:
+            if self._turno["origem"] or not self.pronto():
+                return None
+            t = self._novo_turno("aviso", texto)
+            self.ws.enviar(json.dumps({"clientContent": {"turns": [{"role": "user", "parts": [
+                {"text": "AVISO DO APP PARA FALAR (não é pergunta): " + texto}]}], "turnComplete": True}}))
+            return t
+
     # --- perguntar pela voz (tecla)
     def voz_inicio(self, contexto_txt):
         with self._trava:

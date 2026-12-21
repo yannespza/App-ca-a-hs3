@@ -62,7 +62,10 @@ Regras:
 SISTEMA_LIVE = SISTEMA.split("\n8.")[0] + """
 8. Antes de cada pergunta chega uma mensagem "DADOS DO APP" com tudo atualizado. Não responda a ela; use os dados
    mais recentes para responder a pergunta que vem em seguida (falada ou escrita).
-9. Você está falando no rádio com o caçador, no meio da caçada: frases curtas, sem rodeio, só o que importa."""
+9. Você está falando no rádio com o caçador, no meio da caçada: frases curtas, sem rodeio, só o que importa.
+10. Quando chegar "AVISO DO APP PARA FALAR", não é pergunta: diga esse aviso ao caçador do seu jeito de Earl, em uma ou
+   duas frases curtas, mudando as palavras de uma vez para outra. Mantenha exatamente todos os números, nomes, distâncias,
+   direções e o vento; não acrescente nem tire informação e não dê dica além do aviso."""
 
 ESQUEMA = {"type": "OBJECT", "properties": {"pergunta": {"type": "STRING"}, "resposta": {"type": "STRING"}},
            "required": ["pergunta", "resposta"]}
@@ -174,6 +177,62 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
     return None, ultimo
 
 
+CAO_MODELOS = MODELOS[:2]      # os "lite": é o mais rápido que a cota grátis tem
+CAO_TOTAL_S = 5.0              # ordem ao cão que chega tarde não serve: passou disso, desiste
+
+
+def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=CAO_TOTAL_S):
+    """21/12 (usuário: "tudo que for voz" com o Gemini, com alternativa sem chave): o Windows não entendeu a ordem ao cão
+    (ex.: "pega pega" com a voz fina ou abafada). O áudio vai para o Gemini, que só escolhe uma das frases da lista.
+    → (frase | None, erro | None). Só é chamado quando o Windows falhou: não gasta a cota à toa."""
+    if not chave or not audio_wav or not frases:
+        return None, "sem chave"
+    lista = sorted(set(frases))
+    esquema = {"type": "OBJECT", "properties": {"frase": {"type": "STRING", "enum": lista + ["nenhuma"]}}, "required": ["frase"]}
+    instr = ("O áudio é uma ordem curta, em português do Brasil, que um caçador grita para o cão de caça. Diga qual destas "
+             "frases ele falou (palavras repetidas, como 'pega pega', contam como a mesma ordem). Se for só barulho, silêncio "
+             "ou outra coisa, responda 'nenhuma'. Frases: " + ", ".join(lista))
+    partes = [{"text": instr}, {"inline_data": {"mime_type": "audio/wav", "data": base64.b64encode(audio_wav).decode("ascii")}}]
+    inicio, ultimo = time.time(), "sem resposta"
+    tentativas = [(m, p) for m in CAO_MODELOS for p in (True, False)]
+    while tentativas:
+        modelo, pensar = tentativas.pop(0)
+        resta = total - (time.time() - inicio)
+        if resta < 1:
+            break
+        cfg = {"responseMimeType": "application/json", "responseSchema": esquema, "temperature": 0, "maxOutputTokens": 64}
+        if pensar:
+            cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
+        corpo = {"contents": [{"role": "user", "parts": partes}], "generationConfig": cfg}
+        req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
+                                     headers={"Content-Type": "application/json", "x-goog-api-key": chave})
+        try:
+            with abrir(req, timeout=resta) as r:
+                resp = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            ultimo = f"erro {e.code}"
+            try:
+                txt = e.read().decode("utf-8", "replace")
+            except Exception:
+                txt = ""
+            if e.code == 400 and pensar and "thinking" in txt.lower():
+                continue                                # modelo sem esse ajuste: o mesmo, sem ele
+            if e.code in (400, 401, 403):
+                return None, ultimo
+            tentativas = [t for t in tentativas if t[0] != modelo]
+            continue                                    # cheio ou sem cota: tenta o outro lite
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            return None, f"sem resposta ({e!r})"[:120]
+        texto = "".join(p.get("text") or "" for c in (resp.get("candidates") or [])[:1]
+                        for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
+        try:
+            frase = str(json.loads(texto).get("frase") or "")
+        except (ValueError, AttributeError):
+            return None, "resposta estranha"
+        return (frase if frase in lista else None), None
+    return None, ultimo
+
+
 SCRIPT_FALA = r"""
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 $t = [Console]::In.ReadToEnd()
@@ -240,6 +299,8 @@ class EarlIA:
                 "teclas": [{"k": k, "rotulo": v[2], "ocupada": ocup.get(k)} for k, v in voz_cao.TECLAS.items()],
                 "chave": bool(ch), "chave_fim": ch[-4:] if len(ch) >= 8 else "", "voz_pc": self.cfg.get("earl_voz_pc", True) is not False,
                 "ao_vivo_ligado": self.cfg.get("earl_ao_vivo", True) is not False,
+                "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
+                "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
                 "ao_vivo": self._earl_live_info(),
                 "conversa": list((self.dados.get("earl_conversa") or [])[-8:])[::-1]}
@@ -587,6 +648,9 @@ class EarlIA:
             lv.manter = self.cfg["earl_manter"]
 
     def _earl_live_respondeu(self, pergunta, resposta, origem):
+        if origem == "aviso":                    # aviso falado: não é conversa (o texto já saiu no app)
+            print("Earl ao vivo (aviso):", resposta)
+            return
         item = {"ts": time.time(), "pergunta": pergunta, "resposta": resposta, "origem": origem, "modelo": "ao vivo"}
         with self.lock:
             conv = self.dados.setdefault("earl_conversa", [])
@@ -597,6 +661,33 @@ class EarlIA:
         lv = getattr(self, "_earl_live", None)
         falou_pc = bool(lv and lv.tocar_voz)
         self.aviso_tecla = {"ts": time.time(), "texto": "Earl: " + resposta, "falar": not falou_pc}
+
+    def earl_falar_aviso(self, texto):
+        """21/12 (usuário: "tudo que for voz" pelo Gemini; o que é só escrito fica como hoje): os avisos que já saíam
+        falados (espreita, missão urgente, alvo abatido) saem com a voz do Earl, pela conexão ao vivo que já está aberta,
+        com as palavras dele. → True se o PC vai falar (aí o app não fala de novo). Sem chave, sem conexão ou com o Earl
+        respondendo uma pergunta: False, e o aviso sai como sempre saiu."""
+        if (not texto or self.cfg.get("earl_avisos_voz", True) is False or self.cfg.get("avisos_falados", True) is False
+                or self.cfg.get("earl_ia") is not True or self.cfg.get("earl_voz_pc", True) is False):
+            return False
+        lv = self._earl_live_pronto()
+        if not lv or not lv.tocar_voz or lv._turno.get("origem"):
+            return False
+
+        def vai():
+            try:
+                fim = time.time() + 15                  # o Earl ainda está terminando de falar: espera a vez
+                while lv.alto and lv.alto.tocando() and time.time() < fim:
+                    time.sleep(0.2)
+                t = lv.aviso(texto)
+                if t is None or not t["fim"].wait(20) or not t.get("som"):
+                    print("Earl ao vivo (aviso): não falou; vai a voz do Windows")
+                    falar_pc(texto)
+            except Exception as e:
+                print("Earl ao vivo (aviso):", repr(e))
+                falar_pc(texto)
+        threading.Thread(target=vai, daemon=True).start()
+        return True
 
     def _earl_live_pronto(self):
         lv = getattr(self, "_earl_live", None)

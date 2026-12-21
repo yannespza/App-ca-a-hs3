@@ -223,7 +223,15 @@ class CardsJogo:
         em: oferta da missão urgente do veterano (85%+), resumo da zona ao aceitar essa missão, resumo ao chegar no
         círculo da tocaia (vento e se o bicho ainda vai para lá ou se algo o assustou), fim da tocaia e (06/12) o aviso
         das câmeras quando o bicho chega perto da zona (lado, sem distância)."""
-        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not falar}
+        som = bool(falar)
+        if falar:
+            # 21/12: com a chave do Gemini e a conexão ao vivo, quem fala é o Earl (no PC); sem isso, como sempre foi
+            try:
+                if getattr(self, "earl_falar_aviso", None) and self.earl_falar_aviso(texto):
+                    falar = False
+            except Exception as e:
+                print("aviso na voz do Earl:", repr(e))
+        self.aviso_tecla = {"ts": time.time(), "texto": texto, "falar": bool(falar), "silencio": not som}
         self.guardar_aviso(texto, titulo, tipo)
         self._aviso_card_em = time.time()
         if titulo and card and self.situacoes_ligadas():

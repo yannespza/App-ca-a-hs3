@@ -1132,6 +1132,34 @@ try:
     confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")
     _wav, _seg = earl_ia.wav_de([earl_ia.array.array("h", [0] * 16000)])
     confere(_wav[:4] == b"RIFF" and abs(_seg - 1.0) < 0.01, "Earl: o áudio do microfone vira WAV")
+    # 21/12 (só o que é falado usa a chave; sem chave, como antes): ordem ao cão que o Windows não entendeu
+    _okc = {"candidates": [{"content": {"parts": [{"text": json.dumps({"frase": "pega pega"})}]}}]}
+    _fr, _e = earl_ia.entender_cao("CHAVE", _wav, ["pega", "pega pega", "vem"], abrir=_abre([503, _okc]))
+    _esq = _pedidos[-1]["generationConfig"]["responseSchema"]["properties"]["frase"]["enum"]
+    confere(_fr == "pega pega" and _e is None and "nenhuma" in _esq and "vem" in _esq, f"cão pelo Gemini: escolhe da lista ({_fr}, {_e})")
+    _nen = {"candidates": [{"content": {"parts": [{"text": json.dumps({"frase": "nenhuma"})}]}}]}
+    confere(earl_ia.entender_cao("CHAVE", _wav, ["vem"], abrir=_abre([_nen]))[0] is None, "cão pelo Gemini: barulho não vira ordem")
+    confere(earl_ia.entender_cao("", _wav, ["vem"])[0] is None, "cão pelo Gemini: sem chave, nada sai do PC")
+    k.cfg["gemini_chave"] = "CHAVE"
+    _ec = earl_ia.entender_cao
+    earl_ia.entender_cao = lambda *a, **kw: ("vai lá", None)
+    try:
+        _vg = k._voz_gemini([earl_ia.array.array("h", [0] * 16000)], "", None)
+        confere(_vg[0] is None, "cão pelo Gemini: mandar o cão longe continua só pelo Windows")
+        earl_ia.entender_cao = lambda *a, **kw: ("fica", None)
+        _vg = k._voz_gemini([earl_ia.array.array("h", [0] * 16000)], "", None)
+        confere(_vg[0] == "Stay" and "Gemini" in _vg[1], f"cão pelo Gemini: entendeu e manda o comando ({_vg[:2]})")
+        k.cfg["gemini_voz_cao"] = False
+        confere(k._voz_gemini([earl_ia.array.array("h", [0] * 16000)], "", None)[2] is None, "cão pelo Gemini: desligado em Ajustes")
+    finally:
+        earl_ia.entender_cao = _ec
+        k.cfg.pop("gemini_voz_cao", None)
+        k.cfg.pop("gemini_chave", None)
+    # aviso falado sem chave nem conexão: sai como sempre saiu
+    import cards_jogo as _cj
+    _avisar = lambda *a, **kw: _cj.CardsJogo.avisar(k, *a, **kw)
+    _avisar("Chegou à espreita. Vento a favor.", titulo="Chegou à espreita", falar=True, card=False)
+    confere(k.aviso_tecla["falar"] is True and k.aviso_tecla["silencio"] is False, "aviso falado sem chave: como antes")
     # 21/12 9h: Earl ao vivo (WebSocket próprio): quadros e a resposta montada
     import earl_live
     import struct as _st
@@ -1175,6 +1203,41 @@ try:
     _lv._conteudo({"outputTranscription": {"text": "No lago, a 300 m ao sul."}})
     _lv._conteudo({"turnComplete": True})
     confere(_resp == [("onde tem pato?", "No lago, a 300 m ao sul.", "tecla")], f"Earl ao vivo: monta pergunta e resposta ({_resp})")
+    class _WSf:
+        def __init__(self):
+            self.saida = []
+
+        def enviar(self, d, op=1):
+            self.saida.append(d)
+    _lv.ws, _lv._trava, _lv._pronto = _WSf(), threading.Lock(), threading.Event()
+    _lv._pronto.set()
+    _ta = _lv.aviso("Alvo abatido.")
+    confere(_ta is not None and "AVISO DO APP PARA FALAR" in _lv.ws.saida[-1] and _lv.aviso("outro") is None,
+            "Earl ao vivo: aviso falado vai como turno próprio e não atropela outro")
+    _lv._conteudo({"outputTranscription": {"text": "Pronto, o bicho caiu."}, "turnComplete": True})
+    confere(_resp[-1] == ("Alvo abatido.", "Pronto, o bicho caiu.", "aviso"), "Earl ao vivo: aviso fecha o turno")
+    _conv_n = len(k.dados.get("earl_conversa") or [])
+    k._earl_live_respondeu("Alvo abatido.", "Pronto, o bicho caiu.", "aviso")
+    confere(len(k.dados.get("earl_conversa") or []) == _conv_n, "Earl ao vivo: aviso não entra na conversa")
+    k.cfg["earl_ia"] = True
+    k._earl_live = _lv
+    _lv.tocar_voz = True
+    _lv.pronto = lambda: True
+    _fp = earl_ia.falar_pc
+    earl_ia.falar_pc = lambda t: None
+    try:
+        _avisar("Chegou à espreita.", titulo="Chegou à espreita", falar=True, card=False)
+        confere(k.aviso_tecla["falar"] is False and k.aviso_tecla["silencio"] is False,
+                "aviso falado com o Earl ao vivo: fala no PC e o app não repete")
+        k.cfg["earl_avisos_voz"] = False
+        _avisar("Chegou à espreita.", titulo="Chegou à espreita", falar=True, card=False)
+        confere(k.aviso_tecla["falar"] is True, "aviso falado: opção desligada volta ao de antes")
+    finally:
+        time.sleep(0.3)
+        earl_ia.falar_pc = _fp
+        k._earl_live = None
+        k.cfg["earl_ia"] = False
+        k.cfg.pop("earl_avisos_voz", None)
     _dd = _lv._dados("{}", "PERGUNTA DO JOGADOR: oi")["clientContent"]
     confere(_dd["turnComplete"] is True and len(_dd["turns"]) == 2 and _lv._dados("{}")["clientContent"]["turnComplete"] is False,
             "Earl ao vivo: dados antes da pergunta não pedem resposta")

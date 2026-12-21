@@ -912,6 +912,27 @@ class VozCao:
     def voz_frases(self):
         return montar_frases(self.comandos_cao_jogo(), getattr(self, "CAO_NOMES_PROVAVEIS", {}), self.voz_tipo_cao())
 
+    def _voz_gemini(self, gravado, texto, acao):
+        """21/12: o Windows não entendeu. Com a chave do Gemini (Ajustes › Pergunte ao Earl), o áudio vai para ele, que
+        escolhe uma das frases da lista. Sem chave, sem internet ou sem cota: segue como antes (bipe grave).
+        Mandar o cão para longe ("vai lá") continua pedindo o Windows ouvir claro (10/12)."""
+        chave = str(self.cfg.get("gemini_chave") or "").strip()
+        if not chave or self.cfg.get("gemini_voz_cao", True) is False:
+            return acao, texto, None
+        import earl_ia
+        wav, seg = earl_ia.wav_de(gravado, Microfone.TAXA)
+        if seg < 0.3:
+            return acao, texto, None
+        frases = self.voz_frases()
+        t0 = time.time()
+        frase, erro = earl_ia.entender_cao(chave, wav, list(frases))
+        info = {"frase": frase, "erro": erro, "segundos": round(time.time() - t0, 1)}
+        print("voz do cão (Gemini):", info)
+        a = acao_da_frase(frase, frases) if frase else None
+        if a and a not in SO_COM_CERTEZA:
+            return a, f"{frase} (Gemini)", info
+        return acao, texto, info
+
     def _voz_aviso(self, texto):
         self.aviso_tecla = {"ts": time.time(), "texto": texto}
 
@@ -960,7 +981,7 @@ class VozCao:
             bipe(1046)
         marcas["bipe_ms"] = int((time.time() - inicio) * 1000)
         pediu = bool(rec and rec.pronto and rec.ouvir(id_))
-        mic, assobio = None, Assobio()
+        mic, assobio, gravado = None, Assobio(), []
         if not sem_mic:
             try:
                 mic = Microfone()
@@ -974,11 +995,13 @@ class VozCao:
                 if mic:
                     for bloco in mic.ler():
                         assobio.alimentar(bloco)
+                        gravado.append(bloco)
                 time.sleep(0.02)
         finally:
             if mic:
                 for bloco in mic.ler():
                     assobio.alimentar(bloco)
+                    gravado.append(bloco)
                 mic.fechar()
         marcas["soltou_ms"] = int((time.time() - inicio) * 1000)
         resp = None
@@ -998,13 +1021,16 @@ class VozCao:
             acao = None   # 10/12: "vai lá" ouvido com certeza baixa não manda o cão para longe
         if not acao and assobio.achou:
             acao, texto = "Callback", "(assobio)"
+        gemini = None
+        if not acao and not segurar and gravado:
+            acao, texto, gemini = self._voz_gemini(gravado, texto, acao)
         marcas["fim_ms"] = int((time.time() - inicio) * 1000)
         if segurar:
             return {"resp": resp, "marcas": marcas, "assobio": assobio.achou}
         self.voz_cao_ultimo = {"ts": time.time(), "texto": texto or None, "acao": acao, "marcas": marcas,
                                "confianca": (resp or {}).get("confianca"), "assobio": assobio.achou,
                                "status": (resp or {}).get("status"), "msg": (resp or {}).get("msg"), "respondeu": resp is not None,
-                               "segurou_s": round(time.time() - inicio, 1)}
+                               "segurou_s": round(time.time() - inicio, 1), "gemini": gemini}
         if not acao:
             bipe(330, 120)
             motivo = ("não entendi" + motivo_voz(resp, texto, time.time() - inicio)) if pediu or assobio.achou else \
