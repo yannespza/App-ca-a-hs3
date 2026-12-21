@@ -1118,6 +1118,15 @@ try:
     confere(_r is None and "cota" in _e, f"Earl: cota do dia acabou ({_e})")
     _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([503, 429, _ok]))
     confere(_e is None and _r["modelo"] == earl_ia.MODELOS[2], "Earl: modelo fora do ar ou sem cota, tenta o seguinte")
+    def _mudo(req, timeout=None):
+        raise TimeoutError("The read operation timed out")
+    _seq_mudo = [_mudo, _ok]
+
+    def _abre_mudo(req, timeout=None):
+        x = _seq_mudo.pop(0)
+        return x(req, timeout) if callable(x) else _Resp(x)
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre_mudo)
+    confere(_e is None and _r["modelo"] == earl_ia.MODELOS[1], "Earl: modelo mudo, tenta o seguinte")
     _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([403]))
     confere(_r is None and "chave" in _e.lower(), "Earl: chave recusada")
     confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")

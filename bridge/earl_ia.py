@@ -26,7 +26,11 @@ import voz_cao
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 # 21/12: o "latest" aponta para uma prévia que vive cheia (503 "high demand"); vão primeiro os estáveis. A cota grátis é
 # por modelo: sem cota em um, tenta o seguinte.
-MODELOS = ("gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
+# 21/12 8h45: com a cota grátis os "flash" davam 503 (cheio) ou ficavam 60 s mudos; o "lite" respondia em 5 a 15 s. Ordem:
+# o estável mais novo, o lite, e os outros de reserva. Cada tentativa espera no máximo ESPERA_S, e o total TOTAL_S.
+MODELOS = ("gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest")
+ESPERA_S = 25
+TOTAL_S = 55
 MAX_FALA_S = 20
 MIN_FALA_S = 0.4
 CONTEXTO_S = 20                # o contexto é refeito no máximo a cada 20 s (pergunta seguida usa o mesmo)
@@ -86,7 +90,8 @@ def erro_amigavel(codigo, corpo):
     return f"O Gemini respondeu com erro {codigo}."
 
 
-def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=60):
+def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=ESPERA_S,
+                  total=TOTAL_S):
     """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
     if not chave:
         return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
@@ -97,18 +102,22 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
     else:
         partes.append({"text": "PERGUNTA DO JOGADOR: " + str(pergunta or "")})
     ultimo = "O Gemini não respondeu."
+    inicio = time.time()
     for modelo in modelos:
         for pensar in (True, False):
+            resta = total - (time.time() - inicio)
+            if resta < 3:
+                return None, ultimo
             cfg = {"responseMimeType": "application/json", "responseSchema": ESQUEMA, "temperature": 0.6, "maxOutputTokens": 2048}
             if pensar:
-                cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+                cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}   # resposta rápida (é voz)
             corpo = {"system_instruction": {"parts": [{"text": SISTEMA}]}, "contents": [{"role": "user", "parts": partes}],
                      "generationConfig": cfg}
             req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
                                          headers={"Content-Type": "application/json", "x-goog-api-key": chave})
             t0 = time.time()
             try:
-                with abrir(req, timeout=timeout) as r:
+                with abrir(req, timeout=min(timeout, resta)) as r:
                     resp = json.loads(r.read().decode("utf-8"))
             except urllib.error.HTTPError as e:
                 try:
@@ -128,8 +137,16 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                 else:
                     ultimo = f"O Gemini está sem resposta agora (erro {e.code})."
                 break                                           # tenta o próximo modelo
-            except (urllib.error.URLError, OSError, TimeoutError) as e:
+            except TimeoutError as e:
                 print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
+                ultimo = "O Gemini demorou demais para responder. Tente de novo."
+                break                                           # mudo: tenta o próximo modelo
+            except (urllib.error.URLError, OSError) as e:
+                if isinstance(getattr(e, "reason", None), TimeoutError) or "timed out" in str(e):
+                    print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
+                    ultimo = "O Gemini demorou demais para responder. Tente de novo."
+                    break
+                print(f"Earl: {modelo} sem conexão em {time.time() - t0:.1f} s: {e!r}")
                 return None, f"Sem conexão com o Gemini ({getattr(e, 'reason', e)})."
             except ValueError:
                 ultimo = "O Gemini mandou uma resposta que o app não entendeu."
@@ -460,7 +477,7 @@ class EarlIA:
         ctx = self.earl_contexto()
         t_ctx = time.time() - t0
         t1 = time.time()
-        r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.", timeout=60)
+        r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.")
         info = {"ok": not erro, "erro": erro, "modelo": (r or {}).get("modelo"), "resposta": (r or {}).get("resposta"),
                 "segundos": round(time.time() - t1, 1), "dados_letras": len(ctx), "dados_segundos": round(t_ctx, 2)}
         try:
