@@ -65,6 +65,7 @@ from censo_app import CensoManejo, CENSO_SUJO
 from cards_jogo import CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
+from earl_ia import EarlIA
 from luneta import Luneta
 from progresso import Progresso
 from vida_animais import VidaAnimais
@@ -723,7 +724,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3117,7 +3118,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
-                     "imersao"):
+                     "imersao", "earl_ia", "earl_voz_pc"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -3137,6 +3138,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             return {"ok": True}
         if chave == "luneta_tecla" and (valor in voz_cao.TECLAS or valor == ""):   # 10/12: tecla da luneta ("" desliga)
             self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
+            return {"ok": True}
+        if chave == "earl_tecla" and (valor in voz_cao.TECLAS or valor == ""):   # 21/12: tecla do Pergunte ao Earl ("" desliga)
+            self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
+            return {"ok": True}
+        if chave == "gemini_chave" and isinstance(valor, str) and len(valor) < 200:   # 21/12: chave do Gemini (só no config.json)
+            self.cfg[chave] = valor.strip()
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
         if chave == "voz_cao_tecla" and valor in voz_cao.TECLAS:   # 10/12: tecla da voz do cão (padrão N)
@@ -6237,6 +6246,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("voz_remover", self.voz_remover)
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
+            self._passo("cuidar_earl", self.cuidar_earl)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -6584,6 +6594,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
+                           "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
                            "aviso_camera_tocaia": self.cfg.get("aviso_camera_tocaia", True) is not False,
@@ -7382,7 +7393,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.luneta_alternar())
         if p == "/api/detectar_tecla":   # 19/12: espera o jogador apertar a tecla/botão que quer usar (só no PC)
             chave = corpo.get("chave")
-            if chave not in ("voz_cao_tecla", "luneta_tecla"):
+            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla"):
                 return self.responder(200, {"ok": False, "erro": "Opção desconhecida."})
             if not self.local() or os.name != "nt":
                 return self.responder(200, {"ok": False, "erro": "Isso funciona só no app aberto no PC."})
@@ -7393,6 +7404,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"ok": False, "erro": "Cancelado.", "cancelado": True})
             r = APP.configurar(chave, t)
             return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
+        if p == "/api/earl":   # 21/12: Pergunte ao Earl por escrito (do app no PC ou no celular)
+            return self.responder(200, APP.earl_perguntar(texto=str(corpo.get("texto") or "").strip()[:500], origem="app"))
         if p == "/api/teclas_jogo":   # 10/12: o mod lê de novo as teclas do jogo (depois de mudar os controles)
             return self.responder(200, {"ok": APP.enviar_comando(["teclas"])})
         if p == "/api/exportar_mapa":

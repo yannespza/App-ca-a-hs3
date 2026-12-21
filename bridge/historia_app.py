@@ -304,14 +304,25 @@ class HistoriaApp:
         return cards
 
     def historia_card_jogo(self, mid=None, segundos=None):
-        """Desenha os cards e avisa o mod (cards\\historia_pronto.txt = seq, depois arquivo e segundos de cada card,
-        um atrás do outro). Só no PC com o mod; Ajustes pode desligar."""
-        if os.name != "nt" or not self.cfg.get("pasta_mod") or self.cfg.get("historia_card_jogo", True) is False:
+        """Os cards do fim da missão no meio da tela do jogo. Só no PC com o mod; Ajustes pode desligar."""
+        if self.cfg.get("historia_card_jogo", True) is False:
             return False
         try:
             cards = self.historia_cards_jogo(mid)
-            if not cards:
-                return False
+        except Exception as e:
+            print("cards da história no jogo:", repr(e))
+            return False
+        ok = bool(cards) and self.card_centro_jogo(cards, segundos)
+        if ok:
+            print("cards da história no jogo:", ", ".join(t for t, _ in cards))
+        return ok
+
+    def card_centro_jogo(self, cards, segundos=None):
+        """Desenha os cards [(tipo, dados)] e avisa o mod (cards\\historia_pronto.txt = seq, depois arquivo e segundos de
+        cada card, um atrás do outro). Usado pela história e pelo Earl (21/12). Só no PC com o mod."""
+        if os.name != "nt" or not self.cfg.get("pasta_mod") or not cards:
+            return False
+        try:
             import historia_png
             from caminhos import WEB_DIR
             pasta = self.caminho("cards")
@@ -320,7 +331,7 @@ class HistoriaApp:
             partes = []
             for n, (tipo, dd) in enumerate(cards):
                 img = {"descoberta": historia_png.desenhar_descoberta, "missao": historia_png.desenhar_missao,
-                       "decisao": historia_png.desenhar_decisao}[tipo](dd, WEB_DIR)
+                       "decisao": historia_png.desenhar_decisao, "earl": historia_png.desenhar_earl}[tipo](dd, WEB_DIR)
                 fator = min(0.75, self.HIST_CARD_ALT / img.height)     # cabe na tela de 1080p, no meio, com folga
                 img = img.resize((round(img.width * fator), round(img.height * fator)), historia_png.Image.LANCZOS)
                 nome = f"historia_{self._hcard_seq}_{n}.png"
@@ -337,10 +348,9 @@ class HistoriaApp:
                             os.remove(os.path.join(pasta, velho))
                     except OSError:
                         pass
-            print("cards da história no jogo:", ", ".join(t for t, _ in cards))
             return True
         except Exception as e:
-            print("cards da história no jogo:", repr(e))
+            print("card no meio da tela do jogo:", repr(e))
             return False
 
     def historia_pegadas_rapidas(self, ligar):

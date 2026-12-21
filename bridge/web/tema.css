@@ -477,7 +477,7 @@ body.noite .mj-selo-censo .ok b { color: #9fd07f; } body.noite .mj-selo-censo .n
 .mj-bando summary { font-size: .95em; }
 
 .rel-form { display: grid; gap: 6px; margin: 6px 0 10px; }
-.rel-form textarea, .rel-form select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.6); }
+.rel-form textarea, .rel-form select, .rel-form input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(0,0,0,.25); background: rgba(255,255,255,.6); }
 body.noite .rel-form textarea, body.noite .rel-form select { background: rgba(0,0,0,.25); color: inherit; border-color: rgba(255,255,255,.2); }
 .rel-form .kit-btn { justify-self: start; }
 .rel-i { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px solid rgba(0,0,0,.12); }
@@ -939,3 +939,9 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .fam-lista li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--linha); padding: 3px 0; }
 .fam-lista li span { color: var(--liquen); } .fam-lista li b { text-align: right; }
 .lt-total { display: inline-block; margin-left: 8px; }
+
+/* 21/12: Pergunte ao Earl (Ajustes) */
+.earl-bloco h4 { margin: 10px 0 4px; }
+.earl-conversa { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.earl-conversa li { padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.06); line-height: 1.35; }
+.earl-conversa small { opacity: .7; margin-right: 4px; }

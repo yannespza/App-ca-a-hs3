@@ -76,6 +76,7 @@ function desenharInstalacao() {
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.voz_cao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'voz_cao', valor: this.checked })"><span>Comandos do cão por voz</span></label>
       ${vozCaoStatus()}
       ${lunetaTeclaEscolha()}
+      ${earlBloco()}
       <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cao_alcance_maior ? "checked" : ""} onchange="post('/api/config', { chave: 'cao_alcance_maior', valor: this.checked })"><span>Cães com alcance maior (150 m)</span></label>
       <p><small>Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m,
       visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.</small></p></div></div>`;
@@ -244,6 +245,53 @@ function lunetaTeclaEscolha() {
       <option value="" ${v.tecla ? "" : "selected"}>Desligada</option>
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
       ${detectarBtn("luneta_tecla")}${aviso}</div>`;
+}
+
+// 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
+// na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.
+function earlBloco() {
+  const e = ((ultimoEstado || {}).config || {}).earl;
+  if (!e) return "";
+  const livres = e.livres || [];
+  const ops = k => `<option value="${esc(k.k)}" ${k.k === e.tecla ? "selected" : ""}>${esc(k.rotulo)}${k.ocupada ? ` — no jogo: ${esc(k.ocupada)}` : ""}</option>`;
+  const sug = e.teclas.filter(k => livres.includes(k.k) || k.k === e.tecla).sort((a, b) => livres.indexOf(a.k) - livres.indexOf(b.k));
+  const resto = e.teclas.filter(k => !sug.includes(k));
+  const aviso = e.ocupada ? `<p style="color:#b3261e">A tecla ${esc(e.rotulo)} também faz algo no jogo (${esc(e.ocupada)}). Escolha uma das livres.</p>` : "";
+  const conv = (e.conversa || []).map(c => `<li><small>${new Date(c.ts * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>
+      ${c.pergunta ? `<b>Você:</b> ${esc(c.pergunta)}<br>` : ""}<b>Earl:</b> ${esc(c.resposta)}</li>`).join("");
+  return `<div class="voz-tecla earl-bloco"><h4>Pergunte ao Earl</h4>
+      <p>No jogo, segure <b>${e.tecla ? esc(e.rotulo) : "a tecla escolhida"}</b>, espere o bipe, pergunte e solte. O Earl responde num card no meio da tela${e.voz_pc ? " e falando" : ""}.
+      Vale qualquer coisa que o app lê: onde está um animal, qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou).
+      Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis (crie em aistudio.google.com › Get API key). Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.</p>
+      <label class="opcao-hud"><input type="checkbox" ${e.ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ia', valor: this.checked }).then(atualizar)"><span>Pergunte ao Earl</span></label>
+      <div class="rel-form"><input id="earl-chave" type="password" autocomplete="off" placeholder="${e.chave ? `Chave salva (termina em ${esc(e.chave_fim)})` : "Cole aqui a chave do Gemini"}">
+        <button class="kit-btn sec" onclick="earlChave()">Salvar chave</button></div>
+      <label>Tecla para perguntar: <select onchange="post('/api/config', { chave: 'earl_tecla', valor: this.value }).then(atualizar)">
+      <option value="" ${e.tecla ? "" : "selected"}>Nenhuma (só por escrito)</option>
+      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
+      ${detectarBtn("earl_tecla")}${aviso}
+      <label class="opcao-hud"><input type="checkbox" ${e.voz_pc ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_voz_pc', valor: this.checked })"><span>O Earl fala a resposta no PC (voz do Windows)</span></label>
+      <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
+        <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
+      ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}</div>`;
+}
+async function earlChave() {
+  const i = document.getElementById("earl-chave");
+  const v = (i.value || "").trim();
+  if (!v) return moAviso("Cole a chave primeiro.", "erro");
+  const r = await post("/api/config", { chave: "gemini_chave", valor: v });
+  i.value = "";
+  moAviso(r && r.ok ? "Chave salva." : "Não deu para salvar a chave.", r && r.ok ? "" : "erro");
+  atualizar();
+}
+async function earlPerguntar(campo) {
+  const t = (campo.value || "").trim();
+  if (!t) return;
+  moAviso("O Earl está pensando…");
+  const r = await post("/api/earl", { texto: t });
+  if (r && r.ok) { campo.value = ""; moAviso("Earl: " + r.resposta); }
+  else moAviso((r && r.erro) || "O Earl não respondeu.", "erro");
+  atualizar();
 }
 
 // 19/12 21h40 (usuário: "Fazer o app reconhecer o botão ao clicar"): escolher a tecla apertando-a (teclado ou botão

@@ -1075,6 +1075,69 @@ try:
     _r2 = dict(k.tiro_do_rastro({"CreatureId": 1}))["Fatal"]
     k.alvejados = _alv_ant
     confere(_r1.startswith("não") and _r2.startswith("sim"), f"card do rastro pelo sangramento ({_r1} / {_r2})")
+    # 21/12: Pergunte ao Earl (Gemini). Sem rede: a chamada é simulada.
+    import earl_ia
+    import io as _io
+    import urllib.error as _ue
+    _ctx = k.earl_contexto()
+    confere(isinstance(json.loads(_ctx), dict), "Earl: o contexto vira JSON")
+    _pedidos = []
+
+    class _Resp:
+        def __init__(self, d):
+            self.d = d
+
+        def read(self):
+            return json.dumps(self.d).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def _abre(seq):
+        def abrir(req, timeout=None):
+            _pedidos.append(json.loads(req.data))
+            x = seq.pop(0)
+            if isinstance(x, int):
+                raise _ue.HTTPError(req.full_url, x, "erro", {}, _io.BytesIO(_ERRO.get(x, b"")))
+            return _Resp(x)
+        return abrir
+    _ERRO = {400: b'{"error":{"message":"Unknown name thinkingConfig.thinkingLevel"}}',
+             429: b'{"error":{"message":"Quota exceeded for GenerateRequestsPerDayPerProjectPerModel-FreeTier quota"}}',
+             403: b'{"error":{"message":"API key not valid. Please pass a valid API key.","status":"PERMISSION_DENIED"}}'}
+    _ok = {"candidates": [{"content": {"parts": [{"text": "pensando", "thought": True},
+                                                 {"text": json.dumps({"pergunta": "onde tem uapiti?", "resposta": "Ao norte, a 800 m."})}]}}]}
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, audio_wav=b"RIFF", abrir=_abre([400, _ok]))
+    confere(_e is None and _r["resposta"] == "Ao norte, a 800 m." and _r["pergunta"] == "onde tem uapiti?"
+            and "thinkingConfig" not in _pedidos[-1]["generationConfig"]
+            and _pedidos[-1]["contents"][0]["parts"][-1]["inline_data"]["mime_type"] == "audio/wav",
+            "Earl: áudio vai junto, resposta lida e sem o ajuste que o modelo recusou")
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([429]))
+    confere(_r is None and "cota" in _e, f"Earl: cota do dia acabou ({_e})")
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([503, _ok]))
+    confere(_e is None and _r["modelo"] == earl_ia.MODELOS[1], "Earl: modelo fora do ar, tenta o outro")
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([403]))
+    confere(_r is None and "chave" in _e.lower(), "Earl: chave recusada")
+    confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")
+    _wav, _seg = earl_ia.wav_de([earl_ia.array.array("h", [0] * 16000)])
+    confere(_wav[:4] == b"RIFF" and abs(_seg - 1.0) < 0.01, "Earl: o áudio do microfone vira WAV")
+    _cg = earl_ia.chamar_gemini
+    earl_ia.chamar_gemini = lambda *a, **kw: ({"pergunta": "e o tiro?", "resposta": "Foi bom.", "modelo": "m"}, None)
+    try:
+        confere(not k.earl_perguntar(texto="oi").get("ok"), "Earl: desligado não pergunta")
+        k.cfg["earl_ia"] = True
+        _rp = k.earl_perguntar(texto="e o tiro?")
+        confere(_rp.get("ok") and k.dados["earl_conversa"][-1]["resposta"] == "Foi bom." and k.aviso_tecla["texto"] == "Earl: Foi bom."
+                and k.earl_status()["conversa"][0]["resposta"] == "Foi bom.", "Earl: responde, guarda a conversa e avisa o celular")
+    finally:
+        earl_ia.chamar_gemini = _cg
+        k.cfg["earl_ia"] = False
+    import historia_png as _hp
+    from caminhos import WEB_DIR as _WD
+    confere(_hp.desenhar_earl({"pergunta": "Onde tem pato?", "resposta": "No lago, a 300 m ao sul. " * 4}, _WD).height > 100,
+            "Earl: card do meio da tela desenha")
     _hh2["feitas"] = _fe_ant
 finally:
     if servidor:

@@ -1,0 +1,537 @@
+"""21/12 (usuário: "Então faça isso, só perguntas ao Earl por enquanto ... Ele deve aceitar qualquer tipo de pergunta que
+o app já lê. Onde está tal animal, qual arma me sugere, no modo história, se eu perguntar algo sobre a história, ele
+responde de acordo com o Roteiro, mas sem entregar muita coisa que não avançou ainda na história, se o tiro foi bom.
+Ele só responde se perguntado. Coloque a opção de escolher a tecla em ajustes e podendo clicar na tecla pra reconhecer
+no app. Ou botão do mouse.")
+
+Pergunte ao Earl: o caçador segura a tecla, fala, solta. O app manda o áudio e o que ele já sabe do jogo (animais,
+zonas, horários, armas, tiros, a história até onde você chegou) para o Gemini, com a chave do próprio usuário.
+O Earl responde num card no meio da tela do jogo (e falando, se ligado). Pelo app dá para perguntar por escrito.
+Nada sai sozinho: só responde quando perguntado. Sem chave, sem internet ou sem cota, o app diz o motivo e segue.
+"""
+import array
+import base64
+import io
+import json
+import os
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+import wave
+
+import voz_cao
+
+URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
+MODELOS = ("gemini-flash-latest", "gemini-flash-lite-latest")    # o segundo entra quando o primeiro está sem cota ou fora
+MAX_FALA_S = 20
+MIN_FALA_S = 0.4
+CONTEXTO_S = 20                # o contexto é refeito no máximo a cada 20 s (pergunta seguida usa o mesmo)
+HISTORICO = 30
+
+SISTEMA = """Você é Earl, um caçador velho e experiente que acompanha o jogador no jogo Hunting Simulator 3.
+Responda SEMPRE em português do Brasil, falando como Earl: direto, calmo, com jeito de quem viveu no mato.
+Regras:
+1. Use SÓ os DADOS DO APP enviados junto. Nunca invente animal, lugar, distância, número, arma ou fato da história.
+   Se o dado não estiver lá, diga com franqueza que não sabe ou que o app ainda não leu isso (por exemplo: entre na
+   reserva com o jogo aberto).
+2. Responda só o que foi perguntado, em no máximo 3 frases curtas (até uns 350 caracteres). Sem listas e sem emojis.
+3. Distâncias em metros e direções pela bússola (norte, nordeste...), do jeito que vêm nos dados. Quando a posição
+   vier marcada como estimativa, diga que é por onde o bicho deve andar, não que você o viu.
+4. Arma: indique pelo nome exato, só entre as que aparecem para a espécie, preferindo as que o jogador tem e as
+   marcadas como indicadas, com a munição certa.
+5. Tiro: julgue pelo que os dados dizem (órgãos, sangramento, se morre, distância, segundos até cair). Diga se foi bom
+   e o que melhorar.
+6. História ("A Linhagem"): fale só do que está em "historia". Isso é tudo o que o jogador já viveu. O que não está lá
+   ainda não aconteceu: não adiante, não sugira e não confirme nada sobre o que vem pela frente; se perguntarem,
+   desconverse como Earl faria ("isso a gente vê quando chegar lá").
+7. Nunca comece a resposta com "Rapaz". Pode chamar o jogador pelo primeiro nome de vez em quando.
+8. No campo "pergunta", escreva o que o jogador perguntou (transcreva o áudio, em português). Se o áudio estiver
+   vazio ou não der para entender, ponha "pergunta" vazia e peça, como Earl, para ele repetir."""
+
+ESQUEMA = {"type": "OBJECT", "properties": {"pergunta": {"type": "STRING"}, "resposta": {"type": "STRING"}},
+           "required": ["pergunta", "resposta"]}
+
+ZONA_PT = {"Eating": "comer", "Drinking": "beber", "Sleeping": "dormir", "Roaming": "passagem"}
+COMPORTAMENTO_PT = {"Eating": "comendo", "Walking": "andando", "Running": "correndo", "Resting": "descansando", "Sleeping": "dormindo",
+                    "Drinking": "bebendo", "Idle": "parado", "Fleeing": "fugindo", "Alert": "em alerta"}
+
+
+def wav_de(blocos, taxa=voz_cao.Microfone.TAXA):
+    """Blocos array('h') do microfone → arquivo WAV (16 bits, mono) em bytes."""
+    pcm = array.array("h")
+    for b in blocos:
+        pcm.extend(b)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(taxa)
+        w.writeframes(pcm.tobytes())
+    return buf.getvalue(), len(pcm) / float(taxa)
+
+
+def erro_amigavel(codigo, corpo):
+    """Erro da API → frase para o caçador. (None se dá para tentar o outro modelo.)"""
+    txt = str(corpo or "")
+    if codigo == 429:
+        return None if "quota" not in txt.lower() or "PerDay" not in txt else \
+            "A cota grátis do Gemini de hoje acabou. Ela volta às 5h (horário de Brasília)."
+    if codigo in (400, 401, 403) and ("API key" in txt or "API_KEY" in txt or "PERMISSION_DENIED" in txt):
+        return "O Gemini recusou a chave. Confira a chave em Ajustes › Pergunte ao Earl."
+    if codigo in (404, 500, 502, 503, 504):
+        return None
+    return f"O Gemini respondeu com erro {codigo}."
+
+
+def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=40):
+    """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
+    if not chave:
+        return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
+    partes = [{"text": "DADOS DO APP (JSON):\n" + contexto_txt}]
+    if audio_wav:
+        partes.append({"text": "A pergunta do jogador está no áudio a seguir."})
+        partes.append({"inline_data": {"mime_type": "audio/wav", "data": base64.b64encode(audio_wav).decode("ascii")}})
+    else:
+        partes.append({"text": "PERGUNTA DO JOGADOR: " + str(pergunta or "")})
+    ultimo = "O Gemini não respondeu."
+    for modelo in modelos:
+        for pensar in (True, False):
+            cfg = {"responseMimeType": "application/json", "responseSchema": ESQUEMA, "temperature": 0.6, "maxOutputTokens": 2048}
+            if pensar:
+                cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+            corpo = {"system_instruction": {"parts": [{"text": SISTEMA}]}, "contents": [{"role": "user", "parts": partes}],
+                     "generationConfig": cfg}
+            req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
+                                         headers={"Content-Type": "application/json", "x-goog-api-key": chave})
+            try:
+                with abrir(req, timeout=timeout) as r:
+                    resp = json.loads(r.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                try:
+                    txt = e.read().decode("utf-8", "replace")
+                except Exception:
+                    txt = ""
+                if e.code == 400 and pensar and "thinking" in txt.lower():
+                    continue                                    # modelo sem esse ajuste: tenta sem ele
+                amigo = erro_amigavel(e.code, txt)
+                if amigo:
+                    return None, amigo
+                ultimo = ("Muitas perguntas seguidas para a cota grátis do Gemini: espere um minuto." if e.code == 429
+                          else f"O Gemini está sem resposta agora (erro {e.code}).")
+                break                                           # tenta o próximo modelo
+            except (urllib.error.URLError, OSError, TimeoutError) as e:
+                return None, f"Sem conexão com o Gemini ({getattr(e, 'reason', e)})."
+            except ValueError:
+                ultimo = "O Gemini mandou uma resposta que o app não entendeu."
+                break
+            texto = "".join(p.get("text") or "" for c in (resp.get("candidates") or [])[:1]
+                            for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
+            try:
+                d = json.loads(texto)
+            except ValueError:
+                d = {"pergunta": pergunta or "", "resposta": texto.strip()}
+            if not isinstance(d, dict) or not str(d.get("resposta") or "").strip():
+                ultimo = "O Gemini não mandou resposta."
+                break
+            return {"pergunta": str(d.get("pergunta") or pergunta or "").strip(), "resposta": str(d["resposta"]).strip(),
+                    "modelo": modelo}, None
+    return None, ultimo
+
+
+SCRIPT_FALA = r"""
+[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+$t = [Console]::In.ReadToEnd()
+Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'pt-BR' } | Select-Object -First 1
+if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }
+$s.Rate = 0
+$s.Speak($t)
+"""
+
+
+def falar_pc(texto):
+    """Fala a resposta no PC pela voz do Windows (português, se instalada). Não trava o app."""
+    if os.name != "nt" or not texto:
+        return
+    try:
+        p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT_FALA],
+                             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        p.stdin.write(texto.encode("utf-8"))
+        p.stdin.close()
+    except Exception as e:
+        print("Earl (voz no PC):", e)
+
+
+def _hora(h):
+    if not isinstance(h, (int, float)):
+        return None
+    h = h % 24
+    return f"{int(h):02d}:{int(round((h % 1) * 60)) % 60:02d}"
+
+
+def _faixas(lista):
+    try:
+        return ", ".join(f"{_hora(a)}–{_hora(b)}" for a, b in lista or [])
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------- parte do app (mixin do Companion)
+class EarlIA:
+    _earl_trava = threading.Lock()
+
+    # --- ajustes
+    def earl_tecla(self):
+        t = self.cfg.get("earl_tecla")
+        if t in voz_cao.TECLAS:
+            return t
+        return None
+
+    def earl_status(self):
+        acoes, do_jogo = voz_cao.ler_teclas_jogo(self.caminho("teclas_jogo.txt"))
+        ocup = voz_cao.teclas_ocupadas(acoes)
+        if self.cfg.get("voz_cao"):
+            ocup.setdefault(voz_cao.tecla_da_config(self.cfg.get("voz_cao_tecla")), "voz do cão (app)")
+        lt = self.cfg.get("luneta_tecla")
+        if lt in voz_cao.TECLAS:
+            ocup.setdefault(lt, "luneta (app)")
+        t = self.earl_tecla()
+        ch = str(self.cfg.get("gemini_chave") or "")
+        return {"ligado": self.cfg.get("earl_ia") is True, "tecla": t or "", "rotulo": voz_cao.TECLAS[t][2] if t else "",
+                "ocupada": ocup.get(t) if t else None, "livres": voz_cao.teclas_livres(ocup), "lidas_do_jogo": do_jogo,
+                "teclas": [{"k": k, "rotulo": v[2], "ocupada": ocup.get(k)} for k, v in voz_cao.TECLAS.items()],
+                "chave": bool(ch), "chave_fim": ch[-4:] if len(ch) >= 8 else "", "voz_pc": self.cfg.get("earl_voz_pc", True) is not False,
+                "ocupado": bool(getattr(self, "_earl_pensando", False)),
+                "conversa": list((self.dados.get("earl_conversa") or [])[-8:])[::-1]}
+
+    # --- os dados que vão junto com a pergunta
+    def earl_contexto(self):
+        c = getattr(self, "_earl_ctx", None)
+        if c and time.time() - c[0] < CONTEXTO_S:
+            return c[1]
+        ctx = {}
+        for nome, fn in (("agora", self._earl_agora), ("animais_perto", self._earl_perto), ("especies", self._earl_especies),
+                         ("mochila", self._earl_mochila), ("tiros", self._earl_tiros), ("historia", self._earl_historia)):
+            try:
+                v = fn()
+                if v:
+                    ctx[nome] = v
+            except Exception as e:
+                print(f"Earl: contexto {nome}:", repr(e))
+        conv = (self.dados.get("earl_conversa") or [])[-3:]
+        if conv:
+            ctx["conversa_anterior"] = [{"pergunta": x.get("pergunta"), "resposta": x.get("resposta")} for x in conv]
+        txt = json.dumps(ctx, ensure_ascii=False, separators=(",", ":"))
+        self._earl_ctx = (time.time(), txt)
+        return txt
+
+    def _earl_eu(self):
+        return (self.estado or {}).get("pos") if self.em_reserva() else None
+
+    def _earl_agora(self):
+        import carreira
+        import extras
+        import painel
+        st = self.estado or {}
+        nv = self.nivel()
+        r = {"no_jogo": bool(self.conectado()) if hasattr(self, "conectado") else None, "na_reserva": bool(self.em_reserva()),
+             "jogador": str(st.get("jogador") or "").split("_")[0] or None}
+        if nv:
+            r["reserva"] = extras.nome_mapa(nv) if hasattr(extras, "nome_mapa") else nv
+        if self.em_reserva():
+            r["hora_do_jogo"] = _hora(st.get("hora"))
+            cl = (st.get("clima") or {}).get("atual")
+            if cl:
+                r["clima"] = carreira.nome_clima(cl)[0]
+            vp = painel._vento_para(self)
+            if vp is not None:
+                r["vento"] = {"sopra_para": painel._rumo_nome(vp), "vem_de": painel._rumo_nome(vp + 180)}
+            cao = st.get("cao") or {}
+            if cao.get("raca"):
+                r["cao"] = str(cao.get("nome") or "") or str(cao["raca"]).split(".")[-2]
+        cred = (st.get("moedas") or {}).get("Currency.Credits")
+        if cred is not None:
+            r["creditos"] = cred
+        return r
+
+    def _earl_perto(self):
+        import painel
+        from especies import nome_especie
+        eu = self._earl_eu()
+        if not eu:
+            return None
+        todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        lista = []
+        for a in painel._sem_abatidos(self, todos):
+            if not isinstance(a.get("x"), (int, float)):
+                continue
+            d = ((a["x"] - eu["x"]) ** 2 + (a["y"] - eu["y"]) ** 2) ** 0.5 / 100
+            lista.append((d, a))
+        lista.sort(key=lambda t: t[0])
+        out = []
+        for d, a in lista[:25]:
+            out.append({"especie": nome_especie(a.get("especie")) or a.get("especie"), "sexo": "macho" if a.get("sexo") == 0 else "fêmea",
+                        "peso_kg": round(a["peso_kg"]) if isinstance(a.get("peso_kg"), (int, float)) else None,
+                        "distancia_m": int(d), "direcao": painel._rumo_nome(painel._rumo_bussola(eu, a)),
+                        "fazendo": COMPORTAMENTO_PT.get(a.get("comp"), a.get("comp")), "alerta": bool(a.get("alerta")),
+                        "fonte": "visto agora pelo jogo"})
+        return out
+
+    def _earl_especies(self):
+        import painel
+        from especies import nome_especie
+        nv = self.nivel()
+        if not nv:
+            return None
+        eu = self._earl_eu()
+        zonas = self.zonas_ro() if hasattr(self, "zonas_ro") else self.zonas()
+        horarios = self.horarios_especies(nv) or {}
+        tags = sorted({z.get("especie") for z in zonas if z.get("especie")} | set(horarios))
+        try:
+            vivos = painel._vivos_tocaia(self) if eu else []
+        except Exception:
+            vivos = []
+        try:
+            cen = {e.get("especie"): e for e in (self.censo(nv) or {}).get("especies") or []}
+        except Exception:
+            cen = {}
+        out = []
+        for tag in tags:
+            e = {"especie": nome_especie(tag) or tag}
+            ce = cen.get(tag) or {}
+            for k_de, k_para in (("total", "total_na_reserva"), ("machos", "machos"), ("femeas", "femeas")):
+                if isinstance(ce.get(k_de), (int, float)):
+                    e[k_para] = ce[k_de]
+            hz = horarios.get(tag) or {}
+            if hz:
+                e["horarios_do_jogo"] = {k: _faixas(hz.get(k)) for k in ("comer", "dormir") if hz.get(k)}
+                if hz.get("periodo"):
+                    e["periodo"] = hz["periodo"]
+            if eu:
+                def dist(p):
+                    return ((p["x"] - eu["x"]) ** 2 + (p["y"] - eu["y"]) ** 2) ** 0.5 / 100
+                bichos = sorted(((dist(v), v) for v in vivos if v.get("especie") == tag and isinstance(v.get("x"), (int, float))),
+                                key=lambda t: t[0])
+                if bichos:
+                    d, v = bichos[0]
+                    e["mais_perto"] = {"distancia_m": int(d), "direcao": painel._rumo_nome(painel._rumo_bussola(eu, v)),
+                                       "fonte": "estimativa da simulação do app" if v.get("fonte") == "simulacao" else "visto agora pelo jogo"}
+                    e["ate_1km"] = sum(1 for d_, _ in bichos if d_ <= 1000)
+                zs = sorted(((dist(z), z) for z in zonas if z.get("especie") == tag), key=lambda t: t[0])
+                pz, vistos = [], set()
+                for d, z in zs:
+                    tp = ZONA_PT.get(z.get("tipo"), z.get("tipo"))
+                    if tp in vistos:
+                        continue
+                    vistos.add(tp)
+                    pz.append({"tipo": tp, "distancia_m": int(d), "direcao": painel._rumo_nome(painel._rumo_bussola(eu, z))})
+                if pz:
+                    e["zonas_mais_perto"] = pz
+            e["armas"] = self._earl_armas(tag)
+            out.append(e)
+        return out
+
+    def _earl_armas(self, tag):
+        try:
+            k = self.dados_kit(tag)
+        except Exception:
+            return None
+        if not k.get("pronto"):
+            return None
+        out = []
+        for a in k.get("armas") or []:
+            muns = [m["nome"] for m in a.get("municoes") or [] if m.get("tem")]
+            if a.get("tem") and muns:
+                out.append({"arma": a["nome"], "tipo": a.get("subtipo") or a.get("tipo"), "municoes_que_tem": muns[:3],
+                            "na_mochila": bool(a.get("slot")), "indicada": bool(a.get("indicada"))})
+        loja = [{"arma": a["nome"], "tipo": a.get("subtipo") or a.get("tipo"), "preco": a.get("preco"), "na_loja": True}
+                for a in k.get("armas") or [] if not a.get("tem") and a.get("indicada") and not a.get("dlc")][:2]
+        out.sort(key=lambda x: (not x["na_mochila"], not x["indicada"]))
+        return (out[:4] + loja) or None
+
+    def _earl_mochila(self):
+        lida = self._lida_mochila(pedir=False) if hasattr(self, "_lida_mochila") else None
+        if not lida or not lida.get("itens"):
+            return None
+        cat = {c.get("item"): c for c in self.catalogo() if isinstance(c, dict)}
+        itens = []
+        for i in lida["itens"]:
+            if i.get("tipo") not in ("Inventory.Weapon", "Inventory.Objects") or not i.get("item"):
+                continue
+            c = cat.get(i["item"]) or {}
+            itens.append(c.get("nome") or i["item"])
+        return itens or None
+
+    def _earl_tiros(self):
+        import missoes
+        from especies import nome_especie
+        r = {}
+        ab = []
+        for a in (self.dados.get("abates") or [])[-3:][::-1]:
+            ab.append({"especie": a.get("especie_nome") or nome_especie(a.get("especie")), "sexo": a.get("sexo_nome"),
+                       "distancia_m": a.get("distancia_m"), "tiros": a.get("tiros"),
+                       "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o],
+                       "segundos_ate_cair": a.get("segundos_ate_morte"), "pontos_trofeu": a.get("pontos_trofeu"),
+                       "medalha": a.get("medalha"), "arma": a.get("arma_nome") or a.get("arma"), "municao": a.get("municao_nome") or a.get("municao"),
+                       "calibre_certo": a.get("calibre_compativel"), "dia_do_jogo": a.get("dia_jogo"), "hora_do_jogo": _hora(a.get("hora_jogo"))})
+        if ab:
+            r["ultimos_abates"] = ab
+        fer = []
+        for a in sorted((self.alvejados() or {}).values(), key=lambda x: -(x.get("ts") or 0))[:3]:
+            if not a.get("vivo"):
+                continue
+            prog = self.prognostico_ferido(a.get("sangue")) if a.get("sangue") is not None else {}
+            fer.append({"especie": nome_especie(a.get("especie")) or a.get("especie"),
+                        "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o],
+                        "sangramento_pct_do_que_mata": (prog or {}).get("pct"), "morre_do_ferimento": (prog or {}).get("morre"),
+                        "segundos_ate_morrer": (prog or {}).get("segundos")})
+        if fer:
+            r["feridos_vivos"] = fer
+        return r or None
+
+    def _earl_historia(self):
+        import historia
+        h = self.dados.get("historia") or {}
+        if not h.get("iniciada"):
+            return None
+        out = {"nome": "A Linhagem"}
+        lidas = []
+        for ch in h.get("lidos") or []:
+            if ch.startswith("desc"):
+                continue
+            try:
+                t = historia._tela(h, ch)
+            except Exception:
+                t = None
+            if t:
+                lidas.append({"titulo": t.get("titulo"), "texto": " ".join(t.get("texto") or [])[:1500]})
+        if lidas:
+            out["telas_ja_lidas"] = lidas[-6:]
+        feitas = sorted((h.get("feitas") or {}).items(), key=lambda kv: kv[1].get("em") or 0)
+        cumpridas = []
+        for n, (mid, f) in enumerate(feitas):
+            m = historia.resolver(historia.MISSAO.get(mid), h)
+            if not m:
+                continue
+            item = {"missao": f"{m['cap']}.{m['n']}", "titulo": m.get("titulo"), "medalha": f.get("medalha")}
+            if n >= len(feitas) - 8:
+                item["o_que_descobriu"] = " ".join(m.get("descoberta") or [])[:900]
+            cumpridas.append(item)
+        if cumpridas:
+            out["missoes_cumpridas"] = cumpridas
+        esc = [{"decisao": e.get("titulo"), "escolheu": e.get("texto")} for e in h.get("escolhas") or []]
+        if esc:
+            out["decisoes_tomadas"] = esc
+        p = historia.painel(self.dados, self.historia_ctx())
+        ms = p.get("missao")
+        if ms:
+            out["missao_atual"] = {"capitulo": ms.get("cap"), "titulo": ms.get("titulo"), "quem_pede": ms.get("agente_nome"),
+                                   "fala": ms.get("fala"), "motivo": ms.get("motivo"), "especie": ms.get("especie_nome"),
+                                   "reserva": ms.get("reserva"), "lugar": ms.get("lugar"),
+                                   "objetivos": [o.get("txt") + (f" ({o['prog']})" if o.get("prog") else "") for o in ms.get("objetivos") or []],
+                                   "extras": [x.get("txt") for x in ms.get("extras") or []], "arma_pedida": ms.get("arma_txt")}
+            try:
+                kit = self.historia_kit(historia.missao_atual(h)) or {}
+                if kit.get("arma"):
+                    out["missao_atual"]["kit"] = {"arma": kit["arma"]["nome"], "municao": (kit.get("municao") or {}).get("nome"),
+                                                  "montar": [f"{x['nome_encaixe']}: {x['nome']}" for x in kit.get("acessorios") or []]}
+            except Exception:
+                pass
+        if p.get("decisao"):
+            out["decisao_esperando"] = {"titulo": p["decisao"].get("titulo"), "texto": p["decisao"].get("texto")}
+        out["capitulo_atual"] = p.get("capitulo")
+        return out
+
+    # --- perguntar
+    def earl_perguntar(self, texto=None, audio=None, origem="app"):
+        """Faz a pergunta (texto ou áudio WAV). Mostra no jogo, fala e guarda na conversa. → dict para a tela."""
+        if self.cfg.get("earl_ia") is not True:
+            return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."}
+        if not texto and not audio:
+            return {"ok": False, "erro": "Escreva a pergunta."}
+        if not self._earl_trava.acquire(blocking=False):
+            return {"ok": False, "erro": "O Earl ainda está respondendo a pergunta anterior."}
+        self._earl_pensando = True
+        try:
+            ctx = self.earl_contexto()
+            r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), ctx, pergunta=texto, audio_wav=audio)
+        finally:
+            self._earl_pensando = False
+            self._earl_trava.release()
+        if erro:
+            print("Earl:", erro)
+            if origem == "tecla":
+                self._earl_mostrar("", erro, erro=True)
+            return {"ok": False, "erro": erro}
+        item = {"ts": time.time(), "pergunta": r["pergunta"] or (texto or ""), "resposta": r["resposta"], "origem": origem, "modelo": r["modelo"]}
+        with self.lock:
+            conv = self.dados.setdefault("earl_conversa", [])
+            conv.append(item)
+            del conv[:-HISTORICO]
+            self.salvar_pendente = True
+        self._earl_ctx = None              # a conversa nova entra no próximo contexto
+        self._earl_mostrar(item["pergunta"], item["resposta"])
+        return {"ok": True, **item}
+
+    def _earl_mostrar(self, pergunta, resposta, erro=False):
+        """Card no meio da tela do jogo, aviso falado no celular e (se ligado) voz no PC."""
+        try:
+            self.card_centro_jogo([("earl", {"pergunta": pergunta, "resposta": resposta, "erro": erro})],
+                                  segundos=max(10, min(30, 6 + len(resposta) // 14)))
+        except Exception as e:
+            print("Earl: card no jogo:", repr(e))
+        self.aviso_tecla = {"ts": time.time(), "texto": ("Earl: " if not erro else "") + resposta, "falar": not erro}
+        if not erro and self.cfg.get("earl_voz_pc", True) is not False and self.em_reserva():
+            threading.Thread(target=falar_pc, args=(resposta,), daemon=True).start()
+
+    # --- a tecla
+    def cuidar_earl(self):
+        ligado = self.cfg.get("earl_ia") is True and bool(self.earl_tecla()) and os.name == "nt"
+        t = getattr(self, "_earl_thread", None)
+        if ligado and not (t and t.is_alive()):
+            self._earl_parar = False
+            self._earl_thread = threading.Thread(target=self._earl_laco, daemon=True)
+            self._earl_thread.start()
+        elif not ligado and t and t.is_alive():
+            self._earl_parar = True
+
+    def _earl_laco(self):
+        while not getattr(self, "_earl_parar", False):
+            tecla = self.earl_tecla()
+            if not tecla or not (voz_cao.tecla_apertada(voz_cao.TECLAS[tecla][0]) and self.em_reserva() and voz_cao.jogo_na_frente()):
+                time.sleep(0.03)
+                continue
+            try:
+                self._earl_ouvir(voz_cao.TECLAS[tecla][0])
+            except Exception as e:
+                print("Earl (tecla):", repr(e))
+            while voz_cao.tecla_apertada(voz_cao.TECLAS[tecla][0]):
+                time.sleep(0.03)
+
+    def _earl_ouvir(self, vk):
+        if getattr(self, "_earl_pensando", False):
+            voz_cao.bipe(330, 120)
+            return
+        voz_cao.bipe(880)
+        blocos, inicio = [], time.time()
+        mic = voz_cao.Microfone()
+        mic.abrir()
+        try:
+            while voz_cao.tecla_apertada(vk) and time.time() - inicio < MAX_FALA_S:
+                blocos += mic.ler()
+                time.sleep(0.02)
+            time.sleep(0.15)
+            blocos += mic.ler()
+        finally:
+            mic.fechar()
+        wav, seg = wav_de(blocos)
+        if seg < MIN_FALA_S:
+            voz_cao.bipe(330, 120)
+            return
+        voz_cao.bipe(660)
+        voz_cao.bipe(990)
+        threading.Thread(target=self.earl_perguntar, kwargs={"audio": wav, "origem": "tecla"}, daemon=True).start()
