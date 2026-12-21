@@ -1414,13 +1414,36 @@ try:
     _tc = k.earl_tiro_para_comentar()
     confere(_tc["resultado"] == "abatido" and _tc["especie"] == "Uapiti" and _tc["medalha"] == "ouro" and _tc["peso_kg"] == 312
             and _tc["onde_pegou"] == ["Costelas", "Pulmão"] and _tc["hora_do_jogo"] == "06:30", f"Earl comenta o tiro: dados do abate ({_tc})")
-    k.alvejados = lambda: {"7": {"id": 7, "ts": 200, "vivo": True, "especie": "Animals.Types.Predator.Wolf", "sexo": 1, "tiros": 1,
+    k.alvejados = lambda: {"7": {"id": 7, "hora": 200, "vivo": True, "especie": "Animals.Types.Predator.Wolf", "sexo": 1, "tiros": 1,
                                  "orgaos": ["Animals.Organs.Flesh", "Animals.Organs.Lungs"], "sangue": 20}}
     _tf = k.earl_tiro_para_comentar()
     confere(_tf["resultado"].startswith("ferido") and _tf["morre_do_ferimento"] is False and _tf["sangramento_pct_do_que_mata"] == 20
             and _tf["sexo"] == "fêmea", f"Earl comenta o tiro: o ferido mais recente vem antes do abate ({_tf})")
     confere((k._earl_tiros() or {}).get("ultimo_tiro_em_detalhe", {}).get("resultado", "").startswith("ferido"),
             "Earl: a pergunta normal já leva os dados completos do último tiro (uma tecla só)")
+    # 21/12 19h13: carneiro caído e ainda não recolhido (formato real do alvejados.json: "hora", sem "ts" e sem espécie)
+    k.dados["abates"][0].update({"id": 1, "tiro_ticks": 638352000000000000})
+    _lobo = {"id": 7, "hora": 638350594360000000, "vivo": True, "especie": "Animals.Types.Wolf.Gray", "tiros": 1, "sangue": 9,
+             "orgaos": ["Animals.Organs.Lungs"]}
+    _carn = {"id": 697781, "hora": 638352815490000000, "vivo": False, "especie": "Animals.Types.Sheep.Bighorn.Colorado", "tiros": 1,
+             "sangue": 180, "na_hora": False, "orgaos": ["Animals.Organs.Flesh", "Animals.Organs.Ribs", "Animals.Organs.Lungs"],
+             "origem": {"x": 276060.0, "y": -123163.0}, "pos": {"x": 266578.0, "y": -109487.0}}
+    k.alvejados = lambda: {"7": _lobo}
+    confere(k.earl_tiro_para_comentar()["especie"] == "Uapiti", "Earl: ferido antigo não passa na frente do abate mais novo")
+    _marca_l = k._earl_marca_tiro()
+    k.alvejados = lambda: {"7": _lobo, "697781": _carn}
+    _tm = k.earl_tiro_para_comentar()
+    confere(_tm["resultado"].startswith("caiu morto") and _tm["especie"] == "Carneiro-selvagem" and _tm["pegou_orgao_vital"]
+            and 150 <= _tm["distancia_aproximada_do_tiro_m"] <= 170, f"Earl: animal caído e não recolhido já é o último tiro ({_tm})")
+    confere(k._earl_marca_tiro() != _marca_l, "Earl: tiro novo refaz os dados na hora, sem esperar os 20 s")
+    k.alvejados = lambda: {"697781": {x: y for x, y in _carn.items() if x not in ("vivo", "especie", "pos")}}
+    confere(k.earl_tiro_para_comentar()["resultado"].startswith("acertou"), "Earl: sem saber se caiu, diz que acertou")
+    k.dados["abates"].append(dict(k.dados["abates"][0], id=697781, especie_nome="Carneiro-selvagem", tiro_ticks=638352815490000000))
+    k.alvejados = lambda: {"7": _lobo, "697781": _carn}
+    confere(k.earl_tiro_para_comentar()["resultado"] == "abatido", "Earl: depois de recolher, valem os dados completos do abate")
+    k.dados["abates"].pop()
+    _lobo2 = dict(_lobo, hora=638352900000000000, sangue=20)
+    k.alvejados = lambda: {"7": _lobo2}
     _perg = []
     _ep_ant = k.earl_perguntar
     k.earl_perguntar = lambda **kw: _perg.append(kw) or {"ok": True}

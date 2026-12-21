@@ -1110,3 +1110,9 @@ toda pergunta (`ultimo_tiro_em_detalhe`). Tecla solta antes de 0,35 s não envia
 - Pergunta escrita "Como foi o meu último tiro?" pelo ao vivo: resposta com os dados certos (26 m, pulmão e fígado, 16 s, animal jovem).
 - Tecla (trocada para Y no teste e devolvida ao Mouse4): toque de 0,15 s não gerou pergunta; segurar 3 s gerou uma.
 - Nos prints, uma janela de outro programa (mascarada) cobria o meio da tela: só a borda de baixo do card foi vista.
+
+**21/12 19h13, v0.1.526: o Earl não sabia do tiro antes de recolher.** O `alvejados.json` é relido até 4 s depois do acerto, mas:
+- não tem `ts` por animal; a ordem dos tiros é `hora` (relógio do jogo, 100 ns desde o ano 1), a mesma conta do `tiro_ticks` do abate;
+- o Earl só aceitava `vivo: true`. Animal caído e ainda no chão (`vivo: false` ou `morto`) não aparecia em lugar nenhum até recolher;
+- os dados do Earl ficavam 20 s guardados. Agora são refeitos quando há acerto novo, quando o animal cai ou é recolhido.
+Caso medido: tiro às 19:11:13, queda ~4 s depois (relógio do jogo a 4x), perguntas às 19:11, recolhido às 19:12:16.

@@ -55,7 +55,9 @@ Regras:
 4. Arma: indique pelo nome exato, só entre as que aparecem para a espécie, preferindo as que o jogador tem e as
    marcadas como indicadas, com a munição certa.
 5. Tiro: julgue pelo que os dados dizem (órgãos, sangramento, se morre, distância, segundos até cair). Diga se foi bom
-   e o que melhorar.
+   e o que melhorar. O último tiro é sempre "ultimo_tiro_em_detalhe", mesmo que o animal ainda não tenha sido recolhido.
+   Se o jogador falar de um tiro em outra espécie, que não está nos dados, diga só que esse acerto ainda não apareceu para
+   você e peça para perguntar de novo em alguns segundos; não fale de outro animal no lugar.
 6. História ("A Linhagem"): fale só do que está em "historia". Isso é tudo o que o jogador já viveu. O que não está lá
    ainda não aconteceu: não adiante, não sugira e não confirme nada sobre o que vem pela frente; se perguntarem,
    desconverse como Earl faria ("isso a gente vê quando chegar lá").
@@ -357,7 +359,8 @@ class EarlIA:
     # --- os dados que vão junto com a pergunta
     def earl_contexto(self):
         c = getattr(self, "_earl_ctx", None)
-        if c and time.time() - c[0] < CONTEXTO_S:
+        marca = self._earl_marca_tiro()
+        if c and time.time() - c[0] < CONTEXTO_S and c[2] == marca:      # 21/12 19h13: tiro novo não espera os 20 s
             return c[1]
         ctx = {}
         for nome, fn in (("agora", self._earl_agora), ("animais_perto", self._earl_perto), ("especies", self._earl_especies),
@@ -372,7 +375,9 @@ class EarlIA:
         if conv:
             ctx["conversa_anterior"] = [{"pergunta": x.get("pergunta"), "resposta": sem_radio(x.get("resposta"))} for x in conv]
         txt = json.dumps(ctx, ensure_ascii=False, separators=(",", ":"))
-        self._earl_ctx = (time.time(), txt)
+        self._earl_ctx = (time.time(), txt, marca)
+        ult = (ctx.get("tiros") or {}).get("ultimo_tiro_em_detalhe") or {}
+        print("Earl: último tiro nos dados:", ult.get("especie"), "|", ult.get("resultado"), "|", ult.get("quando") or ult.get("hora_do_jogo"))
         return txt
 
     def _earl_eu(self):
@@ -526,17 +531,9 @@ class EarlIA:
                        "calibre_certo": a.get("calibre_compativel"), "dia_do_jogo": a.get("dia_jogo"), "hora_do_jogo": _hora(a.get("hora_jogo"))})
         if ab:
             r["ultimos_abates"] = ab
-        fer = []
-        for a in sorted((self.alvejados() or {}).values(), key=lambda x: -(x.get("ts") or 0))[:3]:
-            if not a.get("vivo"):
-                continue
-            prog = self.prognostico_ferido(a.get("sangue")) if a.get("sangue") is not None else {}
-            fer.append({"especie": nome_especie(a.get("especie")) or a.get("especie"),
-                        "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o],
-                        "sangramento_pct_do_que_mata": (prog or {}).get("pct"), "morre_do_ferimento": (prog or {}).get("morre"),
-                        "segundos_ate_morrer": (prog or {}).get("segundos")})
-        if fer:
-            r["feridos_vivos"] = fer
+        abertos = [a for a in self._earl_nao_recolhidos() if a.get("vivo") or a.get("morto") or a.get("vivo") is False][:3]
+        if abertos:
+            r["acertados_e_nao_recolhidos"] = [self._earl_alvejado(a) for a in abertos]
         try:                                # 21/12 17h11: tudo do tiro mais recente, para "como foi o meu tiro?"
             ult = self.earl_tiro_para_comentar()
             if ult:
@@ -621,31 +618,88 @@ class EarlIA:
         return info
 
     # --- perguntar
-    def earl_tiro_para_comentar(self):
-        """O tiro mais recente (abate ou animal ferido ainda vivo) com tudo o que o app sabe dele. None sem tiro."""
+    # 21/12 19h13 (usuário: "perguntei ao Earl como foi o tiro e ele não tinha o registro... Só foi saber na hora de
+    # recolher"): o alvejados.json tem o tiro em segundos, mas só o animal ferido e vivo era aceito; o que já tinha caído
+    # e estava no chão ficava de fora. E o arquivo não traz "ts": quem diz a ordem dos tiros é "hora" (relógio do jogo).
+    def _earl_marca_tiro(self):
+        """Muda quando há acerto novo, quando o alvejado cai ou quando um animal é recolhido."""
+        try:
+            alv = tuple(sorted((k, a.get("tiros") or 0, a.get("vivo"), bool(a.get("morto"))) for k, a in (self.alvejados() or {}).items()))
+        except Exception:
+            alv = ()
+        ab = (self.dados.get("abates") or [])[-1:]
+        return str((alv, ab[0].get("id") if ab else None, ab[0].get("ts") if ab else None))
+
+    def _earl_ticks_agora(self):
+        """O relógio do jogo na mesma conta do alvejados.json (100 ns desde o ano 1). None fora do jogo."""
+        import datetime
+        st = self.estado or {}
+        try:
+            ano, mes, dia = st["data"][:3]
+            return ((datetime.date(int(ano), int(mes), int(dia)).toordinal() - 1) * 86400 + float(st["hora"]) * 3600) * 1e7
+        except Exception:
+            return None
+
+    def _earl_alvejado(self, a):
+        """Um animal que levou tiro e ainda não foi recolhido, com tudo o que dá para saber dele antes disso."""
         import missoes
         import painel
         from especies import nome_especie
+        id_ = str(a.get("id"))
+        pop = (self.pop_aqui() or {}).get("animais") or {}
+        censo_ = (pop.get(int(id_)) if id_.isdigit() else None) or {}
+        marc = (self.dados.get("marcados") or {}).get(id_) or {}
+        todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+        perto = next((x for x in todos if str(x.get("id")) == id_), None) or {}
+        pega = lambda c: next((f[c] for f in (a, marc, perto, censo_) if f.get(c) is not None), None)      # noqa: E731
+        esp, sexo, peso = pega("especie"), pega("sexo"), pega("peso_kg")
+        caiu = bool(a.get("morto")) or a.get("vivo") is False
+        prog = self.prognostico_ferido(a.get("sangue"), bool(a.get("na_hora"))) or {}
+        d = {"resultado": "caiu morto, ainda no chão: falta recolher" if caiu else "ferido, ainda vivo" if a.get("vivo")
+             else "acertou; o app não sabe se já caiu (longe demais para ver)",
+             "especie": (nome_especie(esp) or esp) if esp else None,
+             "sexo": "macho" if sexo == 0 else "fêmea" if sexo == 1 else None,
+             "peso_kg": round(peso) if isinstance(peso, (int, float)) else None,
+             "tiros_que_levou": a.get("tiros"),
+             "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o] or ["só carne"],
+             "pegou_orgao_vital": bool(missoes.acertou_vital(a.get("orgaos"))),
+             "atirou_de_torre": True if a.get("torre") else None}
+        if not caiu:
+            d.update({"sangramento_pct_do_que_mata": prog.get("pct"), "morre_do_ferimento": prog.get("morre"),
+                      "segundos_ate_morrer": prog.get("segundos")})
+        agora = self._earl_ticks_agora()
+        if agora and a.get("hora"):
+            h = (agora - a["hora"]) / 1e7 / 3600
+            if h >= -0.05:
+                d["quando"] = "agora há pouco" if h < 0.5 else f"há {h:.0f} h do jogo" if 1.5 <= h < 24 else \
+                    "há cerca de 1 h do jogo" if h < 1.5 else f"há {h / 24:.0f} dia(s) do jogo"
+        pos, ori = a.get("pos") or perto, a.get("origem") or {}
+        num = lambda p: isinstance(p.get("x"), (int, float)) and isinstance(p.get("y"), (int, float))      # noqa: E731
+        metros = lambda p, q: int(((p["x"] - q["x"]) ** 2 + (p["y"] - q["y"]) ** 2) ** 0.5 / 100)          # noqa: E731
+        if caiu and num(pos) and num(ori):
+            d["distancia_aproximada_do_tiro_m"] = metros(pos, ori)     # até onde caiu; a exata só vem ao recolher
+        eu = self._earl_eu()
+        # quem desligou "mostrar abatidos" quer achar pelo rastro: o Earl não entrega onde o animal caiu
+        if eu and num(pos) and (not caiu or self.cfg.get("mostrar_abatidos", True)):
+            d["onde_esta_agora"] = {"distancia_m": metros(pos, eu), "direcao": painel._rumo_nome(painel._rumo_bussola(eu, pos)),
+                                    "fazendo": None if caiu else COMPORTAMENTO_PT.get(perto.get("comp"), perto.get("comp"))}
+            d["onde_esta_agora"] = {k: v for k, v in d["onde_esta_agora"].items() if v is not None}
+        return {k: v for k, v in d.items() if v is not None}
+
+    def _earl_nao_recolhidos(self):
+        """Os alvejados ainda não recolhidos, do tiro mais novo para o mais antigo."""
+        abatidos = {str(x.get("id")): x.get("tiro_ticks") or 0 for x in (self.dados.get("abates") or [])[-400:]}
+        lista = [a for k, a in (self.alvejados() or {}).items() if k not in abatidos]
+        return sorted(lista, key=lambda x: -(x.get("hora") or 0))
+
+    def earl_tiro_para_comentar(self):
+        """O tiro mais recente (abatido, caído no chão ou ferido) com tudo o que o app sabe dele. None sem tiro."""
+        import missoes
+        from especies import nome_especie
         ab = (self.dados.get("abates") or [])[-1:]
-        fer = sorted((a for a in (self.alvejados() or {}).values() if a.get("vivo")), key=lambda x: -(x.get("ts") or 0))[:1]
-        if fer and (not ab or (fer[0].get("ts") or 0) > (ab[0].get("ts") or 0)):
-            a = fer[0]
-            prog = self.prognostico_ferido(a.get("sangue")) if a.get("sangue") is not None else {}
-            d = {"resultado": "ferido, ainda vivo", "especie": nome_especie(a.get("especie")) or a.get("especie"),
-                 "sexo": "macho" if a.get("sexo") == 0 else "fêmea" if a.get("sexo") == 1 else None,
-                 "tiros_que_levou": a.get("tiros"),
-                 "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o] or ["só carne"],
-                 "sangramento_pct_do_que_mata": (prog or {}).get("pct"), "morre_do_ferimento": (prog or {}).get("morre"),
-                 "segundos_ate_morrer": (prog or {}).get("segundos")}
-            eu = self._earl_eu()
-            if eu:
-                todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-                bicho = next((x for x in todos if str(x.get("id")) == str(a.get("id")) and isinstance(x.get("x"), (int, float))), None)
-                if bicho:
-                    d["onde_esta_agora"] = {"distancia_m": int(((bicho["x"] - eu["x"]) ** 2 + (bicho["y"] - eu["y"]) ** 2) ** 0.5 / 100),
-                                            "direcao": painel._rumo_nome(painel._rumo_bussola(eu, bicho)),
-                                            "fazendo": COMPORTAMENTO_PT.get(bicho.get("comp"), bicho.get("comp"))}
-            return {k: v for k, v in d.items() if v is not None}
+        novos = self._earl_nao_recolhidos()[:1]
+        if novos and (not ab or (novos[0].get("hora") or 0) > (ab[0].get("tiro_ticks") or 0)):
+            return self._earl_alvejado(novos[0])
         if not ab:
             return None
         a = ab[0]
