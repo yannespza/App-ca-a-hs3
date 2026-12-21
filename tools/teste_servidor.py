@@ -1134,10 +1134,6 @@ try:
     finally:
         earl_ia.chamar_gemini = _cg
         k.cfg["earl_ia"] = False
-    import historia_png as _hp
-    from caminhos import WEB_DIR as _WD
-    confere(_hp.desenhar_earl({"pergunta": "Onde tem pato?", "resposta": "No lago, a 300 m ao sul. " * 4}, _WD).height > 100,
-            "Earl: card do meio da tela desenha")
     _hh2["feitas"] = _fe_ant
 finally:
     if servidor:

@@ -6,7 +6,7 @@ no app. Ou botão do mouse.")
 
 Pergunte ao Earl: o caçador segura a tecla, fala, solta. O app manda o áudio e o que ele já sabe do jogo (animais,
 zonas, horários, armas, tiros, a história até onde você chegou) para o Gemini, com a chave do próprio usuário.
-O Earl responde num card no meio da tela do jogo (e falando, se ligado). Pelo app dá para perguntar por escrito.
+O Earl responde falando (voz do Windows no PC). Pelo app dá para perguntar por escrito.
 Nada sai sozinho: só responde quando perguntado. Sem chave, sem internet ou sem cota, o app diz o motivo e segue.
 """
 import array
@@ -465,7 +465,7 @@ class EarlIA:
         if erro:
             print("Earl:", erro)
             if origem == "tecla":
-                self._earl_mostrar("", erro, erro=True)
+                self._earl_mostrar("", erro, erro=True)     # perguntou pela tecla: ouve o motivo
             return {"ok": False, "erro": erro}
         item = {"ts": time.time(), "pergunta": r["pergunta"] or (texto or ""), "resposta": r["resposta"], "origem": origem, "modelo": r["modelo"]}
         with self.lock:
@@ -478,14 +478,10 @@ class EarlIA:
         return {"ok": True, **item}
 
     def _earl_mostrar(self, pergunta, resposta, erro=False):
-        """Card no meio da tela do jogo, aviso falado no celular e (se ligado) voz no PC."""
-        try:
-            self.card_centro_jogo([("earl", {"pergunta": pergunta, "resposta": resposta, "erro": erro})],
-                                  segundos=max(10, min(30, 6 + len(resposta) // 14)))
-        except Exception as e:
-            print("Earl: card no jogo:", repr(e))
-        self.aviso_tecla = {"ts": time.time(), "texto": ("Earl: " if not erro else "") + resposta, "falar": not erro}
-        if not erro and self.cfg.get("earl_voz_pc", True) is not False and self.em_reserva():
+        """21/12 8h25 (usuário: "não precisa de card na tela. Com a resposta.. somente a voz"): a resposta (ou o motivo de
+        não ter resposta) sai falada no PC, sem card; o celular fala também, se a fala dele estiver ligada."""
+        self.aviso_tecla = {"ts": time.time(), "texto": ("Earl: " if not erro else "") + resposta, "falar": True}
+        if self.cfg.get("earl_voz_pc", True) is not False:
             threading.Thread(target=falar_pc, args=(resposta,), daemon=True).start()
 
     # --- a tecla

@@ -217,15 +217,3 @@ def desenhar_decisao(dec, pw):
     p.texto("Escolha na aba História do app.", "oswald-latin-500-normal", 15, TINTA2, "c")
     return p.desenhar()
 
-
-def desenhar_earl(d, pw):
-    """21/12: a resposta do Earl (Pergunte ao Earl) no meio da tela do jogo: a pergunta pequena em cima, a resposta embaixo."""
-    p = _Pagina(pw)
-    p.texto("O APP NÃO ENTENDEU" if d.get("erro") else "EARL RESPONDE", "oswald-latin-700-normal", 14, FERRUGEM if d.get("erro") else LIQUEN,
-            "c", antes=4, depois=10)
-    if d.get("pergunta"):
-        p.texto("Você: " + d["pergunta"], "roboto-slab-latin-400-normal", 14.5, LIQUEN, "e", passo=22, depois=8)
-        p.linha(2, 10)
-    p.texto(d.get("resposta") or "", "roboto-slab-latin-400-normal", 18, TINTA, "e", passo=27, depois=4)
-    return p.desenhar()
-

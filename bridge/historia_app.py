@@ -319,7 +319,7 @@ class HistoriaApp:
 
     def card_centro_jogo(self, cards, segundos=None):
         """Desenha os cards [(tipo, dados)] e avisa o mod (cards\\historia_pronto.txt = seq, depois arquivo e segundos de
-        cada card, um atrás do outro). Usado pela história e pelo Earl (21/12). Só no PC com o mod."""
+        cada card, um atrás do outro). Só no PC com o mod."""
         if os.name != "nt" or not self.cfg.get("pasta_mod") or not cards:
             return False
         try:
@@ -331,7 +331,7 @@ class HistoriaApp:
             partes = []
             for n, (tipo, dd) in enumerate(cards):
                 img = {"descoberta": historia_png.desenhar_descoberta, "missao": historia_png.desenhar_missao,
-                       "decisao": historia_png.desenhar_decisao, "earl": historia_png.desenhar_earl}[tipo](dd, WEB_DIR)
+                       "decisao": historia_png.desenhar_decisao}[tipo](dd, WEB_DIR)
                 fator = min(0.75, self.HIST_CARD_ALT / img.height)     # cabe na tela de 1080p, no meio, com folga
                 img = img.resize((round(img.width * fator), round(img.height * fator)), historia_png.Image.LANCZOS)
                 nome = f"historia_{self._hcard_seq}_{n}.png"
