@@ -1050,3 +1050,10 @@ Para abrir o jogo de longe (somar ao roteiro da manhã):
 - O sandbox do Claude não alcança `generativelanguage.googleapis.com`: teste de verdade só pelo app no PC do usuário
   (`POST /api/earl`, `POST /api/earl_teste`).
 - Tecla do Earl testada de longe trocando para `Y` e segurando com `hold_key` (botão lateral do mouse não dá para apertar de longe).
+
+## Caixa de objetivos: texto em duas linhas no mesmo objetivo (21/12)
+- `W_HS3HUDObjectiveStatus_C.ObjectiveTitleRich` (CommonRichTextBlock) aceita `SetAutoWrapText(true)` e `\n` no texto: o
+  objetivo cresce para duas linhas, com um losango só e o progresso à direita. Sem `SetJustification(0)` a 2ª linha fica no meio.
+- hud.txt ganhou o 5º campo `c` (continua a linha de cima); o hud.lua junta na linha anterior. Mod antigo ignora o campo.
+- `hud.lua` (como os outros módulos de `modulo()` no main.lua) é carregado UMA vez por sessão: mudou o script, reabra o jogo.
+  Conferido no jogo às 10h41, missão das perdizes-chukar.

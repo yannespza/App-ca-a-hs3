@@ -1,5 +1,5 @@
 -- Contratos do app na caixa de objetivos do próprio jogo (W_HS3ContractObjectiveStatusList).
--- O app escreve hud.txt; este arquivo é recarregado a cada sincronização (pode ser atualizado com o jogo aberto).
+-- O app escreve hud.txt. Este arquivo é carregado uma vez por sessão do jogo (main.lua, modulo()): mudou aqui, reabra o jogo.
 -- Segurança: não guardamos objetos do jogo entre chamadas; os nossos widgets são reencontrados a cada vez.
 --
 -- hud.txt (uma linha por item, campos separados por TAB):
@@ -8,7 +8,7 @@
 -- 21/12 10h17 (usuário: "Tente arrumar o item 1": a continuação da linha da história aparecia com losango próprio, como
 -- se fosse outro objetivo): a linha marcada com "c" é juntada à de cima e o texto quebra dentro do mesmo objetivo.
 local M = {}
-local VERSAO = 3
+local VERSAO = 4
 local CLASSE = "/HS3Core/Contracts/Menu/W_HS3HUDObjectiveStatus.W_HS3HUDObjectiveStatus_C"
 local VISIVEL, RECOLHIDO, ESCONDIDO, SO_VISUAL = 0, 1, 2, 4
 
@@ -29,7 +29,7 @@ local function lerPedido(DIR)
         elseif c[1] == "O" and c[2] and c[2] ~= "" then
             local ant = itens[#itens]
             if c[5] == "c" and ant then
-                ant.texto = ant.texto .. " " .. c[2]          -- continuação: mesmo objetivo, o texto quebra sozinho
+                ant.texto = ant.texto .. "\n" .. c[2]         -- continuação: mesmo objetivo, na linha de baixo
                 ant.quebra = true
             else
                 itens[#itens + 1] = { texto = c[2], progresso = c[3] or "", feito = c[4] == "1" }
@@ -82,7 +82,10 @@ function M.sincronizar(ctx)
             local w = WBL:Create(pc, classe, pc)
             if w and w:IsValid() then
                 pcall(function() w:ApplyObjectiveFromParams(FText(""), FText(""), it.feito, nil, {}) end)
-                if it.quebra then pcall(function() w.ObjectiveTitleRich:SetAutoWrapText(true) end) end
+                if it.quebra then
+                    pcall(function() w.ObjectiveTitleRich:SetAutoWrapText(true) end)
+                    pcall(function() w.ObjectiveTitleRich:SetJustification(0) end)     -- 0 = à esquerda (a 2ª linha ficava no meio)
+                end
                 pcall(function() w.ObjectiveTitleRich:SetText(FText(it.texto)) end)
                 pcall(function()
                     local p = w.W_HS3ObjectiveStringProgressDisplay
