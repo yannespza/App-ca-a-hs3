@@ -493,8 +493,17 @@ class CardsJogo:
         else:
             onde = "só na carne"
         sit = self.situacao_alvejado(a, {str(x.get("id")) for x in (self.dados.get("abates") or [])[-400:]})
+        prog = sit.get("prognostico") or {}
         if sit["estado"] == "fatal":
             fatal = "sim: ele já morreu, siga o sangue"
+        # 20/12 22h30 (usuário: "o card avisa que ela ia morrer logo. Tá errado"): loba no pulmão e costela, com
+        # sangramento 20 de 100, seguia andando com a matilha. Quando o jogo diz quanto o bicho sangra, vale isso,
+        # não só o órgão atingido.
+        elif prog.get("morre") is False:
+            fatal = f"não: sangrando {prog.get('pct')}% do que mata, precisa de outro tiro"
+        elif prog.get("morre"):
+            seg = prog.get("segundos") or 0
+            fatal = "sim: cai em segundos" if seg <= 5 else f"sim: sangra até morrer em cerca de {seg} s"
         elif missoes.acertou_vital(orgaos):
             fatal = "sim: órgão vital, deve cair logo"
         elif any(any(k in o for k in self.LENTOS) for o in low):

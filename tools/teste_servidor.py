@@ -1066,6 +1066,15 @@ try:
     confere(_e1 == _e2 and _hh2["ativa"]["kit_escolha"]["arma"] == _e1[0]["id"] and _e3[0]["item"] != _e1[0]["item"],
             "história: arma exata guardada na missão aberta; a já usada fica para depois")
     _hh2["ativa"] = None
+    # 20/12 22h30: card do rastro segue o sangramento do jogo, não só o órgão (loba no pulmão com 20 de 100 seguia viva)
+    _lb = {"id": 1, "orgaos": ["Animals.Organs.Ribs", "Animals.Organs.Lungs"], "vivo": True, "sangue": 20, "tiros": 1, "hora": 5}
+    _alv_ant = k.alvejados
+    k.alvejados = lambda: {"1": _lb}
+    _r1 = dict(k.tiro_do_rastro({"CreatureId": 1}))["Fatal"]
+    _lb["sangue"] = 300
+    _r2 = dict(k.tiro_do_rastro({"CreatureId": 1}))["Fatal"]
+    k.alvejados = _alv_ant
+    confere(_r1.startswith("não") and _r2.startswith("sim"), f"card do rastro pelo sangramento ({_r1} / {_r2})")
     _hh2["feitas"] = _fe_ant
 finally:
     if servidor:
