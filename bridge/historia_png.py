@@ -186,6 +186,10 @@ def desenhar_missao(m, pw):
     if ar.get("nome"):                       # 20/12: a arma e a munição exatas da missão (variam de missão para missão)
         p.texto(f"Arma da missão: {ar['nome']}" + (f"  ·  munição {mu['nome']}" if mu.get("nome") else ""),
                 "oswald-latin-500-normal", 16, AMBAR, passo=24, antes=6, depois=0)
+    acs = [(f"{x['nome_encaixe']} {x['nome']}" if x.get("id") else ("sem mira" if x["nome_encaixe"] == "Mira" else "sem bipé"
+            if x["nome_encaixe"] == "Bipé" else "nada na ponta do cano")) for x in k.get("acessorios") or []]
+    if ar.get("nome") and acs:                # 20/12: mira, ponta do cano e bipé da missão
+        p.texto("Montar: " + "  ·  ".join(acs), "roboto-slab-latin-400-normal", 14.5, AMBAR, passo=22, antes=2, depois=0)
     onde = " · ".join(x for x in (m.get("reserva"), ("perto de " + m["lugar"]) if m.get("lugar") else None) if x)
     if onde:
         p.texto(onde, "roboto-slab-latin-400-normal", 14.5, LIQUEN, passo=22, antes=4, depois=2)

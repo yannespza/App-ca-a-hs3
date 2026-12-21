@@ -729,5 +729,29 @@ confere(historia._extra_ok("dist_100", {"itens": [{"distancia_m": 120}]}, 1) and
 confere(historia.extra_txt("um_tiro", historia.MISSAO["2.5"]) == "Um tiro só" and historia.extra_txt("um_tiro", historia.MISSAO["1.4"]) == "Um tiro só em cada animal",
         "extra: 'Um tiro só' na missão de 1 animal; 'em cada animal' na de 2")
 
+# 20/12 22h44: mira, ponta do cano e bipé pelo objetivo da missão
+import historia_app as _ha
+_A = "Cosmetics.Weapons.Attachments."
+_acs = [{"id": "m1", "nome": "R3 3-9x40 Riflescope", "tipo": _A + "Scope.Type.Normal", "preco": 899},
+        {"id": "m2", "nome": "R5 6-18x50 Riflescope", "tipo": _A + "Scope.Type.Normal", "preco": 1949},
+        {"id": "m3", "nome": "Elite 4500 1-4x24 Riflescope", "tipo": _A + "Scope.Type.Normal", "preco": 499},
+        {"id": "s1", "nome": "HS Silencer 1", "tipo": _A + "FrontBarrel.Suppressor", "preco": 1000},
+        {"id": "s4", "nome": "HS Silencer 4", "tipo": _A + "FrontBarrel.Suppressor", "preco": 3000},
+        {"id": "f1", "nome": "HS Muzzle Brake 1", "tipo": _A + "FrontBarrel.MuzzleBrake", "preco": 800},
+        {"id": "b1", "nome": "Bipod", "tipo": _A + "UnderBarrel.Bipod", "preco": 1300}]
+_rif = [_A + "Scope", _A + "FrontBarrel", _A + "UnderBarrel"]
+_pa = lambda m, tem=("m1", "m2", "m3", "s1", "s4", "f1", "b1"), cp=_rif, mont=None: {x["nome_encaixe"]: x["id"] for x in _ha.plano_acessorios(m, cp, _acs, set(tem), mont)}
+confere(_pa({"extras": ["dist_100", "sem_alerta"], "meta": 3, "arma_txt": "Rifle de ferrolho .22-250 Rem"}) == {"Mira": "m2", "Ponta do cano": "s4", "Bipé": "b1"},
+        "acessórios: tiro longo sem alerta = maior aumento, melhor silenciador e bipé")
+confere(_pa({"extras": ["dist_30"], "meta": 1, "arma_txt": "Rifle .22 LR"}) == {"Mira": "m3", "Ponta do cano": "", "Bipé": ""},
+        "acessórios: tiro perto = pouco aumento, sem nada no cano e sem bipé")
+confere(_pa({"extras": ["um_tiro"], "meta": 1, "arma_txt": "Rifle de ferrolho .300 Win", "calibre": "Inventory.Ammo.Bullet.300.Win"}) == {"Mira": "m1", "Ponta do cano": "f1", "Bipé": ""},
+        "acessórios: calibre forte = freio de boca; aumento médio")
+confere(_pa({"extras": ["sem_alerta"], "meta": 1, "arma_txt": "Espingarda calibre 12"}, cp=[_A + "Scope", _A + "FrontBarrel"]) == {"Mira": "", "Ponta do cano": "s4"},
+        "acessórios: espingarda sem mira")
+confere(_pa({"extras": ["sem_alerta"], "meta": 1, "arma_txt": "Rifle de ferrolho .243 Win"}, tem=("m1",)) == {"Mira": "m1", "Ponta do cano": "s4", "Bipé": ""},
+        "acessórios: o que você não tem vem da loja (o melhor)")
+confere(_pa({"extras": [], "meta": 1, "arma_txt": "Arco recurvo"}, cp=[_A + "Scope"]) == {}, "acessórios: arco fica com a mira de pinos")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

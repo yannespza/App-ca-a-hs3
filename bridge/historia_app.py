@@ -53,6 +53,86 @@ def _tipo_ok(arma_txt, subtipo):
     return True
 
 
+ACESSORIO = "Cosmetics.Weapons.Attachments."
+ENCAIXE_NOME = {"Scope": "Mira", "FrontBarrel": "Ponta do cano", "UnderBarrel": "Bipé"}
+CALIBRE_FORTE = ("300.Win", "338", "30-06", "270.WSM", "45-70", "7mm")
+
+
+def _zoom(nome):
+    z = re.search(r"(\d+(?:[.,_]\d+)?)\s*-\s*(\d+)\s*x", str(nome or ""))
+    return int(z.group(2)) if z else 1
+
+
+def plano_acessorios(m, compat_arma, acessorios, comprados, montados=None):
+    """20/12 22h44 (usuário: "sugira tbm se vai caçar de luneta, silenciador, ponta de cano... e especifique qual pra
+    montar a mochila. Pode ser o combo de tudo junto ou só 2, ou 1 deles. De acordo com o objetivo da missão").
+    Para cada encaixe que a arma aceita: o acessório exato (id da loja) ou "" (sem nada), com o motivo.
+    - Mira: espingarda e arco sem mira; tiro de 100 m ou mais com o maior aumento; rastro e tiro perto com pouco
+      aumento; o resto com aumento médio (o mais perto de 9x).
+    - Ponta do cano: silenciador quando a missão pede animal sem alerta ou mais de um animal (não espanta o grupo);
+      freio de boca nos calibres fortes; senão nada.
+    - Bipé: só para tiro (ou marcação) de 100 m ou mais.
+    Entre os que servem: primeiro os que você já tem; entre eles, o melhor (mais caro) do tipo."""
+    ex = set(m.get("extras") or [])
+    arma_txt = str(m.get("arma_txt") or "").lower()
+    espingarda = arma_txt.startswith("espingarda")
+    arco = arma_txt.startswith("arco")
+    longe = bool(ex & {"dist_100", "marca_100"})
+    perto = "dist_30" in ex or m.get("tipo") == "rastro"
+    grupo = int(m.get("meta") or 1) > 1
+    cal = str(m.get("calibre_kit") or m.get("calibre") or "")
+    montados = montados or {}
+    aceita = [t for t in compat_arma or [] if t.startswith(ACESSORIO) and not t.endswith(".Ammo")]
+    saida = []
+    for enc, nome_enc in ENCAIXE_NOME.items():
+        base = ACESSORIO + enc
+        if not any(t == base or t.startswith(base + ".") for t in aceita):
+            continue
+        quer, motivo, criterio = None, "", None
+        if enc == "Scope":
+            if arco:
+                continue                                   # mira de pinos do arco: fica a que está
+            if espingarda:
+                motivo = "espingarda é de mira aberta"
+            elif longe:
+                quer, criterio, motivo = "Scope", lambda c: (_zoom(c.get("nome")), c.get("preco") or 0), "tiro de 100 m ou mais: o maior aumento"
+            elif perto:
+                quer, criterio, motivo = "Scope", lambda c: (-_zoom(c.get("nome")), c.get("preco") or 0), "tiro perto: pouco aumento e visão larga"
+            else:
+                quer, criterio, motivo = "Scope", lambda c: (-abs(_zoom(c.get("nome")) - 9), c.get("preco") or 0), "aumento médio: serve do perto ao longe"
+        elif enc == "FrontBarrel":
+            if "sem_alerta" in ex or grupo:
+                quer, motivo = "Suppressor", ("abafa o tiro: não espanta o grupo" if grupo else "abafa o tiro: o animal não entra em alerta")
+            elif not espingarda and any(k in cal for k in CALIBRE_FORTE):
+                quer, motivo = "MuzzleBrake", "segura o coice do calibre forte: você vê o impacto"
+            else:
+                motivo = "sem nada na ponta do cano"
+        else:
+            if longe and not espingarda:
+                quer, motivo = "Bipod", "apoio firme para o tiro longo"
+            else:
+                motivo = "sem bipé: mais leve para andar"
+        if not quer:
+            atual = montados.get(base)
+            saida.append({"encaixe": base, "nome_encaixe": nome_enc, "id": "", "nome": "Nada", "tem": True, "preco": 0,
+                          "motivo": motivo, "tirar": atual or None})
+            continue
+        ops = [c for c in acessorios if str(c.get("tipo") or "").startswith(base) and (quer == "Scope" or str(c.get("tipo") or "").rsplit(".", 1)[-1] == quer)
+               and not c.get("desativado") and not str(c.get("tipo") or "").endswith(".Ammo")
+               and (c.get("id") in comprados or (c.get("preco") or 0) > 0)]
+        if quer == "Scope":
+            ops = [c for c in ops if _zoom(c.get("nome")) > 1 or "reflex" in str(c.get("nome") or "").lower()]
+        if not ops:
+            continue
+        crit = criterio or (lambda c: c.get("preco") or 0)
+        meus = [c for c in ops if c.get("id") in comprados]
+        esc = max(meus or ops, key=crit)
+        saida.append({"encaixe": base, "nome_encaixe": nome_enc, "id": esc["id"], "nome": esc.get("nome") or esc["id"],
+                      "tem": esc["id"] in comprados, "preco": esc.get("preco") or 0, "motivo": motivo,
+                      "montado": montados.get(base) == esc["id"]})
+    return saida
+
+
 def _sha(arq):
     h = hashlib.sha256()
     with open(arq, "rb") as f:
@@ -576,6 +656,14 @@ class HistoriaApp:
                         a, mu = esc
                         r["arma"] = {"id": a["id"], "nome": a["nome"], "tem": bool(a.get("tem")), "slot": a.get("slot"), "preco": a.get("preco")}
                         r["municao"] = {"id": mu["id"], "nome": mu["nome"], "tem": bool(mu.get("tem"))}
+                        try:
+                            cat = {c.get("id"): c for c in self.catalogo() if isinstance(c, dict)}
+                            comprados = {x.get("id") for x in self.equipamento().get("comprados") or []}
+                            acs = [c for c in cat.values() if str(c.get("tipo") or "").startswith(ACESSORIO)]
+                            mont = {e.get("encaixe"): e.get("atual") for e in a.get("acessorios") or [] if e.get("atual")}
+                            r["acessorios"] = plano_acessorios(m, (cat.get(a["id"]) or {}).get("compat"), acs, comprados, mont)
+                        except Exception as e:
+                            print("história: acessórios da missão:", repr(e))
                 objs = {o.get("id"): o for o in kit.get("objetos") or []}
                 for tipo, tabela, k in (("Chamador", R.CHAMADORES, cond.get("chamador")), ("Chamariz", R.CHAMARIZES, cond.get("chamariz"))):
                     if not k:
@@ -699,8 +787,28 @@ class HistoriaApp:
                     adi = self._historia_adiantar(h, kit["arma"].get("preco"), kit["arma"]["nome"])
                     if adi:
                         return adi
-                return self.aplicar_sugestao(m["especie"], {"tipo": "arma", "arma": kit["arma"]["id"], "espaco": corpo.get("espaco"),
-                                                            "municao": kit["municao"]["id"]})
+                # 20/12: mira, ponta do cano e bipé da missão vão junto. Acessório da loja só entra se o dinheiro der.
+                cred = ((self.estado or {}).get("moedas") or {}).get("Currency.Credits") or 0
+                sobra = cred - (0 if kit["arma"]["tem"] else (kit["arma"].get("preco") or 0))
+                acs, fora = {}, []
+                for x in kit.get("acessorios") or []:
+                    if x["id"] == "":
+                        if x.get("tirar"):
+                            acs[x["encaixe"]] = ""
+                        continue
+                    if x.get("montado"):
+                        continue
+                    if not x["tem"]:
+                        if x["preco"] > sobra:
+                            fora.append(x["nome"])
+                            continue
+                        sobra -= x["preco"]
+                    acs[x["encaixe"]] = x["id"]
+                res = self.aplicar_sugestao(m["especie"], {"tipo": "arma", "arma": kit["arma"]["id"], "espaco": corpo.get("espaco"),
+                                                           "municao": kit["municao"]["id"], "acessorios_missao": acs})
+                if fora and res.get("ok"):
+                    res["msg"] = "Sem créditos para " + ", ".join(fora) + ": monte depois, quando tiver o dinheiro."
+                return res
             o = next((x for x in kit["objetos"] if x["id"] == corpo.get("id")), None)
             if not o or not o.get("item"):
                 return {"ok": False, "erro": "Esse item não apareceu na lista do jogo. Compre na loja do jogo e ponha na mochila por lá."}

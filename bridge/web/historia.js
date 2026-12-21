@@ -165,7 +165,8 @@ function hiMissao(d) {
   const temKit = k.arma || (k.objetos || []).length || rp || m.arma_txt;
   const kit = !temKit ? "" : `<table class="tabela hi-kit"><thead><tr><th colspan="2">Kit da missão</th><th class="nr">Você tem</th></tr></thead><tbody>
       ${k.arma ? `<tr><td>Arma</td><td><b>${esc(k.arma.nome)}</b>${k.arma.tem ? (k.arma.slot ? `<small class="hi-sub">na mochila, espaço ${k.arma.slot}</small>` : `<small class="hi-sub">você tem, fora da mochila</small>`) : `<small class="hi-sub">na loja por ${hiDin(k.arma.preco)}</small>`}</td><td class="nr">${tem(k.arma.tem)}</td></tr>
-        <tr><td>Munição</td><td><b>${esc(k.municao.nome)}</b></td><td class="nr">${tem(k.municao.tem)}</td></tr>`
+        <tr><td>Munição</td><td><b>${esc(k.municao.nome)}</b></td><td class="nr">${tem(k.municao.tem)}</td></tr>
+        ${(k.acessorios || []).map(x => `<tr><td>${esc(x.nome_encaixe)}</td><td><b>${x.id ? esc(x.nome) : "Nada"}</b><small class="hi-sub">${esc(x.motivo)}${x.id && !x.tem ? ` · na loja por ${hiDin(x.preco)}` : ""}</small></td><td class="nr">${!x.id ? "–" : x.montado ? "Montado" : tem(x.tem)}</td></tr>`).join("")}`
       : m.arma_txt ? `<tr><td>Arma</td><td><b>${esc(m.arma_txt)}</b><small class="hi-sub">${k.pronto ? "não achei essa arma na lista do jogo" : "abra o jogo para o app ler as suas armas"}</small></td><td class="nr">–</td></tr>` : ""}
       ${(k.objetos || []).map(linhaObj).join("")}${linhasRoupa}</tbody></table>`;
   const lista = hiEspaco ? (hiEspaco.tipo === "arma" ? k.espacos : k.espacos_obj) || [] : [];

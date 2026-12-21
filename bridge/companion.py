@@ -5699,6 +5699,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 linhas, _ = extras.plano_kit(kit, {"armas": [w], "objetos": []})
                 if mun and not any(m["id"] == mun and m["tem"] for m in a["municoes"]) and mun != a.get("municao_atual"):
                     linhas.append(f"mochila municao {a['id']} {mun}")        # munição da loja: com_compras compra antes
+                linhas += self._linhas_acessorios(a, sug.get("acessorios_missao"), ok_id, tirar=True)
             else:
                 item = cat.get(a["id"]) or {}
                 preco = item.get("preco") or a.get("preco") or 0
@@ -5708,6 +5709,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 linhas = [f"mochila por {a['item']} Inventory.Weapon {dest['idx']}"]
                 if mun:
                     linhas.append(f"mochila municao {a['id']} {mun}")
+                linhas += self._linhas_acessorios(a, sug.get("acessorios_missao"), ok_id, tirar=False)
         elif sug.get("tipo") == "objeto":
             o = next((x for x in kit["objetos"] if x["item"] == sug.get("item")), None)
             dest = slots.get(n)
@@ -5747,6 +5749,22 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if total is None:
             return {"ok": False, "erro": "O jogo não está respondendo."}
         return {"ok": True, "trocas": len(linhas), "segundos": total + 2}
+
+    @staticmethod
+    def _linhas_acessorios(a, acs, ok_id, tirar):
+        """20/12: acessórios pedidos pela missão da história ({encaixe: id da loja, ou "" para tirar o montado}).
+        O da loja que você não tem é comprado antes por com_compras ("mochila acessorio")."""
+        if not isinstance(acs, dict):
+            return []
+        atual = {e.get("encaixe"): e.get("atual") for e in a.get("acessorios") or []}
+        out = []
+        for enc, quer in acs.items():
+            if quer == "":
+                if tirar and ok_id(atual.get(enc)):
+                    out.append(f"mochila tirar_acessorio {a['id']} {atual[enc]}")
+            elif ok_id(quer) and quer != atual.get(enc):
+                out.append(f"mochila acessorio {a['id']} {quer}")
+        return out
 
     def com_compras(self, linhas):
         """Munição/acessório que você ainda não comprou: compra antes de montar (o jogo não aceita item não comprado)."""
