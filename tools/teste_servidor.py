@@ -1114,10 +1114,10 @@ try:
             and "thinkingConfig" not in _pedidos[-1]["generationConfig"]
             and _pedidos[-1]["contents"][0]["parts"][-1]["inline_data"]["mime_type"] == "audio/wav",
             "Earl: áudio vai junto, resposta lida e sem o ajuste que o modelo recusou")
-    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([429]))
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([429] * len(earl_ia.MODELOS)))
     confere(_r is None and "cota" in _e, f"Earl: cota do dia acabou ({_e})")
-    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([503, _ok]))
-    confere(_e is None and _r["modelo"] == earl_ia.MODELOS[1], "Earl: modelo fora do ar, tenta o outro")
+    _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([503, 429, _ok]))
+    confere(_e is None and _r["modelo"] == earl_ia.MODELOS[2], "Earl: modelo fora do ar ou sem cota, tenta o seguinte")
     _r, _e = earl_ia.chamar_gemini("CHAVE", _ctx, pergunta="oi", abrir=_abre([403]))
     confere(_r is None and "chave" in _e.lower(), "Earl: chave recusada")
     confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")

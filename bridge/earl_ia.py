@@ -24,7 +24,9 @@ import wave
 import voz_cao
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
-MODELOS = ("gemini-flash-latest", "gemini-flash-lite-latest")    # o segundo entra quando o primeiro está sem cota ou fora
+# 21/12: o "latest" aponta para uma prévia que vive cheia (503 "high demand"); vão primeiro os estáveis. A cota grátis é
+# por modelo: sem cota em um, tenta o seguinte.
+MODELOS = ("gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest")
 MAX_FALA_S = 20
 MIN_FALA_S = 0.4
 CONTEXTO_S = 20                # o contexto é refeito no máximo a cada 20 s (pergunta seguida usa o mesmo)
@@ -76,8 +78,7 @@ def erro_amigavel(codigo, corpo):
     """Erro da API → frase para o caçador. (None se dá para tentar o outro modelo.)"""
     txt = str(corpo or "")
     if codigo == 429:
-        return None if "quota" not in txt.lower() or "PerDay" not in txt else \
-            "A cota grátis do Gemini de hoje acabou. Ela volta às 5h (horário de Brasília)."
+        return None                  # a cota é por modelo: tenta o seguinte
     if codigo in (400, 401, 403) and ("API key" in txt or "API_KEY" in txt or "PERMISSION_DENIED" in txt):
         return "O Gemini recusou a chave. Confira a chave em Ajustes › Pergunte ao Earl."
     if codigo in (404, 500, 502, 503, 504):
@@ -120,8 +121,12 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                 amigo = erro_amigavel(e.code, txt)
                 if amigo:
                     return None, amigo
-                ultimo = ("Muitas perguntas seguidas para a cota grátis do Gemini: espere um minuto." if e.code == 429
-                          else f"O Gemini está sem resposta agora (erro {e.code}).")
+                if e.code == 429 and "PerDay" in txt:
+                    ultimo = "A cota grátis do Gemini de hoje acabou. Ela volta às 5h (horário de Brasília)."
+                elif e.code == 429:
+                    ultimo = "Muitas perguntas seguidas para a cota grátis do Gemini: espere um minuto."
+                else:
+                    ultimo = f"O Gemini está sem resposta agora (erro {e.code})."
                 break                                           # tenta o próximo modelo
             except (urllib.error.URLError, OSError, TimeoutError) as e:
                 print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
