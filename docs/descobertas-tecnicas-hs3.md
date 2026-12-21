@@ -1057,3 +1057,16 @@ Para abrir o jogo de longe (somar ao roteiro da manhã):
 - hud.txt ganhou o 5º campo `c` (continua a linha de cima); o hud.lua junta na linha anterior. Mod antigo ignora o campo.
 - `hud.lua` (como os outros módulos de `modulo()` no main.lua) é carregado UMA vez por sessão: mudou o script, reabra o jogo.
   Conferido no jogo às 10h41, missão das perdizes-chukar.
+
+## Atualização do jogo de 21/12 13h03 e o Earl ao vivo (teste das 14h35)
+- Jogo atualizado (exe de 21/12 14h29). UE4SS e mod carregaram sem erro; autoteste 24/24; o app pediu sozinho a leitura dos
+  dados do jogo ("jogo atualizado"): 57 animais, 70 espécies, 14 cães, 348 itens. Caixa de contratos, barracas 3D, teclas,
+  mochila, carreira, horários, tocas e zonas (1766) lidos. "Continuar" agora nasce no ponto de viagem rápida mais perto; o
+  mod continua levando ao último local (pouso certo).
+- Regra no prompt do tipo `Quando chegar "AVISO DO APP PARA FALAR"...` fez o modelo ao vivo, numa pergunta falada sem fala
+  clara, DIZER a etiqueta em voz alta e inventar um aviso (urso a 2245 m). Corrigido: etiqueta `[RECADO DO APP]`, regra de
+  nunca ler etiqueta nem inventar recado, pedir para repetir quando não ouvir; e trava no app (`fala_proibida`): fala que
+  começa por etiqueta é cortada e não é guardada. `POST /api/earl_teste {"aviso": "..."}` faz o Earl dizer um recado de teste.
+- O microfone do PC pega falas do ambiente com a tecla apertada (a transcrição trouxe frases que ninguém disse ao Earl).
+- Janela de outro programa (não liberado) no meio da tela aparece mascarada nos prints; o clique em "Sim" do sair do jogo
+  funcionou mesmo assim. Enter não confirma o sair.
