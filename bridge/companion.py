@@ -7404,6 +7404,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, {"ok": False, "erro": "Cancelado.", "cancelado": True})
             r = APP.configurar(chave, t)
             return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
+        if p == "/api/earl_teste":   # 21/12: testa a chave do Gemini com uma pergunta curtinha
+            return self.responder(200, APP.earl_teste())
         if p == "/api/earl":   # 21/12: Pergunte ao Earl por escrito (do app no PC ou no celular)
             return self.responder(200, APP.earl_perguntar(texto=str(corpo.get("texto") or "").strip()[:500], origem="app"))
         if p == "/api/teclas_jogo":   # 10/12: o mod lê de novo as teclas do jogo (depois de mudar os controles)

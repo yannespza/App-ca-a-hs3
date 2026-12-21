@@ -265,7 +265,8 @@ function earlBloco() {
       Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis (crie em aistudio.google.com › Get API key). Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.</p>
       <label class="opcao-hud"><input type="checkbox" ${e.ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ia', valor: this.checked }).then(atualizar)"><span>Pergunte ao Earl</span></label>
       <div class="rel-form"><input id="earl-chave" type="password" autocomplete="off" placeholder="${e.chave ? `Chave salva (termina em ${esc(e.chave_fim)})` : "Cole aqui a chave do Gemini"}">
-        <button class="kit-btn sec" onclick="earlChave()">Salvar chave</button></div>
+        <button class="kit-btn sec" onclick="earlChave()">Salvar chave</button>
+        <button class="kit-btn sec" ${e.chave ? "" : "disabled"} onclick="earlTeste(this)">Testar a chave</button></div>
       <label>Tecla para perguntar: <select onchange="post('/api/config', { chave: 'earl_tecla', valor: this.value }).then(atualizar)">
       <option value="" ${e.tecla ? "" : "selected"}>Nenhuma (só por escrito)</option>
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
@@ -283,6 +284,14 @@ async function earlChave() {
   i.value = "";
   moAviso(r && r.ok ? "Chave salva." : "Não deu para salvar a chave.", r && r.ok ? "" : "erro");
   atualizar();
+}
+async function earlTeste(btn) {
+  btn.disabled = true;
+  moAviso("Testando a chave do Gemini…");
+  const r = await post("/api/earl_teste", {});
+  btn.disabled = false;
+  if (r && r.ok) moAviso(`Chave funcionando (${r.modelo}, ${String(r.segundos).replace(".", ",")} s).`);
+  else moAviso((r && r.erro) || "O teste não respondeu.", "erro");
 }
 async function earlPerguntar(campo) {
   const t = (campo.value || "").trim();

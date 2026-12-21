@@ -85,7 +85,7 @@ def erro_amigavel(codigo, corpo):
     return f"O Gemini respondeu com erro {codigo}."
 
 
-def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=40):
+def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=60):
     """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
     if not chave:
         return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
@@ -446,6 +446,18 @@ class EarlIA:
         out["capitulo_atual"] = p.get("capitulo")
         return out
 
+    def earl_teste(self):
+        """Ajustes › Pergunte ao Earl › Testar: uma pergunta curtinha, sem os dados do jogo, e o tamanho dos dados."""
+        t0 = time.time()
+        ctx = self.earl_contexto()
+        t_ctx = time.time() - t0
+        t1 = time.time()
+        r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.", timeout=60)
+        info = {"ok": not erro, "erro": erro, "modelo": (r or {}).get("modelo"), "resposta": (r or {}).get("resposta"),
+                "segundos": round(time.time() - t1, 1), "dados_letras": len(ctx), "dados_segundos": round(t_ctx, 2)}
+        print("Earl (teste):", {k: v for k, v in info.items() if k != "resposta"})
+        return info
+
     # --- perguntar
     def earl_perguntar(self, texto=None, audio=None, origem="app"):
         """Faz a pergunta (texto ou áudio WAV). Mostra no jogo, fala e guarda na conversa. → dict para a tela."""
@@ -457,8 +469,12 @@ class EarlIA:
             return {"ok": False, "erro": "O Earl ainda está respondendo a pergunta anterior."}
         self._earl_pensando = True
         try:
+            t0 = time.time()
             ctx = self.earl_contexto()
+            t1 = time.time()
             r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), ctx, pergunta=texto, audio_wav=audio)
+            print(f"Earl: dados {len(ctx)} letras em {t1 - t0:.1f} s; Gemini {time.time() - t1:.1f} s"
+                  + (f" ({r['modelo']})" if r else ""))
         finally:
             self._earl_pensando = False
             self._earl_trava.release()
