@@ -231,6 +231,8 @@ class EarlLive:
         self.ultimo_ping = time.time()
         self.conectado_em = None
         self.trocar = False
+        self.manter = True               # manda o silêncio que mantém a sessão; desliga sozinho se o servidor recusar
+        self.quedas = []                 # horas das últimas quedas (para o registro não encher e para medir)
         self.thread = threading.Thread(target=self._laco, daemon=True)
         self.thread.start()
 
@@ -261,8 +263,15 @@ class EarlLive:
                 self._ler()
             except Exception as e:
                 self.erro = str(e)
-                self.log(f"Earl ao vivo: {e}")
+                durou = time.time() - t0
+                self.quedas = (self.quedas + [time.time()])[-20:]
+                self.log(f"Earl ao vivo: {e} (durou {durou:.0f} s)")
                 txt = str(e).lower()
+                if self.manter and durou < 45 and ("invalid" in txt or "1007" in txt or "precondition" in txt):
+                    self.manter = False                 # o servidor não gostou do silêncio: volta a só religar
+                    self.log("Earl ao vivo: sem o silêncio de manutenção daqui em diante")
+                if durou > 30:
+                    espera = 0                          # caiu depois de um bom tempo ligada: religa na hora
                 if time.time() - t0 < 5 and ("model" in txt or "not found" in txt or "not supported" in txt):
                     self.modelo_i += 1                  # o modelo não aceitou: tenta o próximo
                     self.handle = None
@@ -277,8 +286,9 @@ class EarlLive:
             if self.trocar:                             # goAway: liga de novo na hora
                 self.trocar = False
                 continue
-            time.sleep(espera + random.random())
-            espera = min(espera * 2, 30)
+            if espera:
+                time.sleep(espera + random.random())
+            espera = min(max(espera, 1) * 2, 30)
 
     def _conectar(self):
         self.ws = WS(HOST, CAMINHO + self.chave)
@@ -295,13 +305,18 @@ class EarlLive:
         threading.Thread(target=self._vigia, args=(self.ws,), daemon=True).start()
 
     def _vigia(self, ws):
-        """Ping a cada 20 s: conexão morta é descoberta antes de você precisar dela."""
+        """A cada 20 s: um ping (conexão morta é descoberta antes de você precisar dela) e, parado, um instante de
+        silêncio (21/12 9h50: sem nada chegando, o Google fechava a sessão por inatividade a cada minuto e meio)."""
+        silencio = json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(bytes(3200)).decode("ascii"),
+                                                           "mimeType": "audio/pcm;rate=16000"}}})
         while not self.parar_ and self.ws is ws:
             time.sleep(20)
             if self.ws is not ws:
                 break
             try:
                 ws.enviar(b"hs3", op=9)
+                if self.manter and self._pronto.is_set() and not self._turno["origem"]:
+                    ws.enviar(silencio)
             except Exception:
                 try:
                     ws.s.close()

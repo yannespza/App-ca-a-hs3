@@ -511,6 +511,7 @@ class EarlIA:
             return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."}
         if not texto and not audio:
             return {"ok": False, "erro": "Escreva a pergunta."}
+        self._earl_uso = time.time()
         lv = self._earl_live_pronto() if texto and not audio else None
         if lv:
             t0 = time.time()
@@ -562,13 +563,16 @@ class EarlIA:
         lv = getattr(self, "_earl_live", None)
         if not lv:
             return None
-        return {"pronto": lv.pronto(), "erro": lv.erro, "modelo": lv.modelo()}
+        return {"pronto": lv.pronto(), "erro": lv.erro, "modelo": lv.modelo(), "quedas_10min": sum(1 for q in lv.quedas if time.time() - q < 600)}
 
     def _earl_live_cuidar(self):
         """Mantém a conexão ao vivo aberta (como o app do engenheiro) enquanto o Earl está ligado com chave."""
         chave = str(self.cfg.get("gemini_chave") or "").strip()
+        # 21/12 9h50: ligada com o jogo aberto (é quando a tecla vale) e por 5 min depois de uma pergunta escrita;
+        # com o PC parado o dia todo ela só ficava caindo e religando
+        em_uso = bool(self.conectado()) or time.time() - getattr(self, "_earl_uso", 0) < 300
         quer = (self.cfg.get("earl_ia") is True and bool(chave) and os.name == "nt"
-                and self.cfg.get("earl_ao_vivo", True) is not False)
+                and self.cfg.get("earl_ao_vivo", True) is not False and em_uso)
         lv = getattr(self, "_earl_live", None)
         tocar = self.cfg.get("earl_voz_pc", True) is not False
         if lv and (not quer or lv.chave != chave):
@@ -623,7 +627,12 @@ class EarlIA:
                 time.sleep(0.03)
 
     def _earl_ouvir(self, vk):
+        self._earl_uso = time.time()
         lv = self._earl_live_pronto()
+        fim = time.time() + 1.5
+        while not lv and getattr(self, "_earl_live", None) and time.time() < fim:    # religando: espera um instante
+            time.sleep(0.05)
+            lv = self._earl_live_pronto()
         if lv:
             try:
                 return self._earl_ouvir_ao_vivo(lv, vk)

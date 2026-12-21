@@ -286,7 +286,7 @@ function earlBloco() {
 function earlAoVivo(e) {
   const v = e.ao_vivo;
   const st = !e.ligado || !e.chave ? "" : !e.ao_vivo_ligado ? "desligada (cada pergunta abre uma conexão nova, mais lenta)"
-    : v && v.pronto ? `<b style="color:#2e7d32">conectada</b> (${esc(v.modelo || "")})` : v && v.erro ? `religando… <small>(${esc(String(v.erro).slice(0, 160))})</small>` : "ligando…";
+    : !v ? "liga sozinha quando o jogo abre (ou depois de uma pergunta escrita)" : v.pronto ? `<b style="color:#2e7d32">conectada</b> (${esc(v.modelo || "")})` : v && v.erro ? `religando… <small>(${esc(String(v.erro).slice(0, 160))})</small>` : "ligando…";
   return `<label class="opcao-hud"><input type="checkbox" ${e.ao_vivo_ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ao_vivo', valor: this.checked }).then(atualizar)"><span>Conexão sempre ligada (como o engenheiro do AMS2): respostas mais rápidas, com a voz do Earl; se cair, liga de novo sozinha</span></label>
       ${st ? `<p><small>Conexão ao vivo: ${st}</small></p>` : ""}`;
 }
