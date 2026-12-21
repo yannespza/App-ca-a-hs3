@@ -552,7 +552,16 @@ end
 -- (bridge/historia_png.py) e avisa em cards\historia_pronto.txt = "<seq>\t<arq1>\t<seg1>\t<arq2>\t<seg2>...": os cards
 -- vêm um atrás do outro (a tela "Missão cumprida" e depois a missão nova). Imagem própria (HS3HistHud), no MEIO da
 -- tela, sem mexer nas fichas da direita. Espera a tela de abate do jogo fechar.
+-- 21/12 19h27 (usuário: "Faça a voz do Earl vir junto com o card"): quando o card ENTRA na tela, o mod avisa em
+-- cards\historia_na_tela.txt = "<seq>\t<nº do card>\n" e o app começa a voz nessa hora. O app responde em
+-- cards\historia_tempo.txt = "<seq>\t<nº>\t<segundos>\n": até quando o card fica (o fim da voz).
 local HIST = { seq = nil, lidoEm = -99, fila = {} }
+local function histAvisa(DIR, txt)
+    pcall(function()
+        local f = io.open(DIR .. "cards\\historia_na_tela.txt", "wb")
+        if f then f:write(txt .. "\n"); f:close() end
+    end)
+end
 local MEIO = 2                        -- EHorizontalAlignment centro
 local function histPasso(DIR, agora)
     if agora - HIST.lidoEm >= 0.5 then
@@ -567,18 +576,27 @@ local function histPasso(DIR, agora)
             local campos = {}
             for c in (resto .. "\t"):gmatch("([^\t]*)\t") do campos[#campos + 1] = c end
             for i = 1, #campos - 1, 2 do
-                if campos[i] ~= "" then HIST.fila[#HIST.fila + 1] = { arq = campos[i], seg = tonumber(campos[i + 1]) or 15 } end
+                if campos[i] ~= "" then
+                    HIST.fila[#HIST.fila + 1] = { arq = campos[i], seg = tonumber(campos[i + 1]) or 15, n = (i - 1) // 2 }
+                end
             end
             if HIST.atual then esconderFicha("HS3HistHud"); HIST.atual = nil end
         end
     end
-    if HIST.atual and agora - HIST.atual.desde > HIST.atual.seg then
+    if HIST.atual and agora - (HIST.atual.tempoEm or -99) >= 0.5 then
+        HIST.atual.tempoEm = agora
+        local sq, n, seg = (ler(DIR .. "cards\\historia_tempo.txt") or ""):match("^(%d+)\t(%d+)\t(%d+)\n")
+        if sq == HIST.seq and tonumber(n) == HIST.atual.n then HIST.atual.seg = math.min(tonumber(seg), 120) end
+    end
+    -- os.time(): segundos de verdade (as voltas do laço atrasam quando o jogo está pesado, e o card passava da hora)
+    if HIST.atual and os.time() - HIST.atual.desde > HIST.atual.seg then
         esconderFicha("HS3HistHud"); HIST.atual = nil
     end
     if not HIST.atual and #HIST.fila > 0 and not _G.HS3_TELA_ABATE then
         local f = table.remove(HIST.fila, 1)
         if existe(DIR .. "cards\\" .. f.arq) and pintar(DIR .. "cards\\" .. f.arq, "HS3HistHud", MEIO) then
-            HIST.atual = { desde = agora, seg = f.seg }
+            HIST.atual = { desde = os.time(), seg = f.seg, n = f.n }
+            histAvisa(DIR, tostring(HIST.seq) .. "\t" .. f.n)
         end
     end
 end
@@ -609,6 +627,7 @@ function M.instalar(ctx)
     if _G.HS3_LOOP then _G.HS3_LOOP(50, passo)
     else LoopAsync(50, function() if C.pend then ExecuteInGameThread(passo) end; return false end) end
     C.instalado = true
+    histAvisa(ctx.DIR, "0\t0")          -- diz ao app que este mod avisa quando o card aparece
     if ctx.log then ctx.log("card do app no jogo: pronto") end
     return true
 end

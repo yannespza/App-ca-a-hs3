@@ -318,7 +318,7 @@ class HistoriaApp:
         if ok:
             print("cards da história no jogo:", ", ".join(t for t, _ in cards) + (" (com voz)" if wavs else ""))
             if wavs:
-                self.narracao_tocar(wavs, tempos)
+                self.narracao_tocar(wavs, tempos, card=self._hcard_seq if self.narracao_mod_avisa() else None)
         return ok
 
     def card_centro_jogo(self, cards, segundos=None):

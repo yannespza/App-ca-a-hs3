@@ -1342,6 +1342,63 @@ try:
     narrador.sintetizar = lambda chave, falas, **kw: (None, None, "A cota de voz do dia acabou")
     _w3, _e3 = k.narracao_wav([("narrador", "Outro texto.")])
     confere(_w3 is None and "cota" in _e3, "narração: sem cota, devolve o motivo e nada quebra")
+    # 21/12 19h27: a voz começa quando o card entra na tela do jogo (o mod avisa) e o card sai depois do fim da voz
+    import earl_live as _el
+    _pasta_c = tempfile.mkdtemp()
+    os.makedirs(os.path.join(_pasta_c, "cards"))
+    _cam_ant, _alto_ant, _nome_ant = k.caminho, _el.AltoFalante, narrador.os.name
+    _tocou = []
+
+    class _AltoN:
+        def __init__(self, taxa=24000):
+            self.fmt = type("F", (), {"nSamplesPerSec": taxa})()
+
+        def tocar(self, pcm):
+            _tocou.append(time.time())
+
+        def tocando(self):
+            return time.time() - _tocou[-1] < 0.3
+
+        def parar(self):
+            pass
+
+        fechar = parar
+
+    def _na_tela(txt):
+        with open(os.path.join(_pasta_c, "cards", "historia_na_tela.txt"), "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(txt + "\n")
+
+    def _tempo_c():
+        with open(os.path.join(_pasta_c, "cards", "historia_tempo.txt"), encoding="utf-8") as fh:
+            return fh.read().strip().split("\t")
+    try:
+        k.caminho = lambda nome: os.path.join(_pasta_c, nome)
+        _el.AltoFalante = _AltoN
+        confere(not k.narracao_mod_avisa(), "narração: mod antigo (sem aviso) é reconhecido")
+        _na_tela("0\t0")
+        confere(k.narracao_mod_avisa(), "narração: mod novo diz que avisa quando o card aparece")
+        narrador.os.name = "nt"
+        try:
+            k.narracao_tocar([_wav_n, _wav_n], [15, 15], card=77)
+        finally:
+            narrador.os.name = _nome_ant
+        time.sleep(0.6)
+        confere(not _tocou, "narração: a voz espera o card entrar na tela")
+        _t_c = time.time()
+        _na_tela("77\t0")
+        time.sleep(0.45)
+        confere(len(_tocou) == 1 and _tocou[0] - _t_c < 0.4 and _tempo_c() in (["77", "0", "3"], ["77", "0", "4"]),
+                f"narração: a voz começa junto com o card, que fica até o fim dela ({_tempo_c()})")
+        time.sleep(0.6)
+        confere(len(_tocou) == 1, "narração: a voz do 2º card espera o 2º card")
+        _na_tela("77\t1")
+        time.sleep(0.45)
+        confere(len(_tocou) == 2 and _tempo_c()[:2] == ["77", "1"], "narração: 2º card com a voz dele")
+    finally:
+        k.narracao_parar()
+        k.caminho, _el.AltoFalante, narrador.os.name = _cam_ant, _alto_ant, _nome_ant
+    _fontes = [open(os.path.join(RAIZ, "bridge", f), encoding="utf-8").read() for f in ("earl_live.py", "voz_cao.py")]
+    confere(all("windll.winmm" not in f for f in _fontes), "som: cada alto-falante e microfone tem a sua ligação com o winmm")
     narrador.sintetizar = _sint_ant
     k.cfg.pop("gemini_chave")
     del k.narracao_pasta

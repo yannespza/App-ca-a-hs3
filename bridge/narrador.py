@@ -445,9 +445,55 @@ class Narrador:
         threading.Thread(target=rodar, daemon=True).start()
 
     # --- tocar no PC
-    def narracao_tocar(self, wavs, esperas=None):
-        """Toca os WAVs em sequência no alto-falante do PC (um por card). esperas[i] = segundos do começo de um ao começo
-        do seguinte (o tempo do card). Uma narração nova interrompe a anterior."""
+    def _narra_na_tela(self):
+        """(seq, nº do card) do último card da história que o mod pôs na tela. None se este mod não avisa."""
+        try:
+            with open(os.path.join(self.caminho("cards"), "historia_na_tela.txt"), encoding="utf-8") as fh:
+                linha = fh.read()
+            if not linha.endswith("\n"):                     # ainda sendo gravado
+                return None
+            sq, n = linha.strip().split("\t")
+            return int(sq), int(n)
+        except (OSError, ValueError):
+            return None
+
+    def narracao_mod_avisa(self):
+        """O mod que está rodando avisa quando o card entra na tela? (o arquivo nasce ao abrir o jogo com o mod novo)"""
+        return self._narra_na_tela() is not None
+
+    def _narra_tempo_card(self, seq, n, segundos):
+        """Diz ao mod quantos segundos o card fica na tela, contados de quando apareceu."""
+        try:
+            arq = os.path.join(self.caminho("cards"), "historia_tempo.txt")
+            with open(arq + ".tmp", "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(f"{seq}\t{n}\t{int(segundos + 0.999)}\n")
+            os.replace(arq + ".tmp", arq)
+        except OSError as e:
+            print("narração (tempo do card):", repr(e))
+
+    def _narra_esperar_card(self, seq, n, limite, vez):
+        """Espera o card n entrar na tela. Devolve a hora em que ele foi visto, ou None (não apareceu ou foi trocado)."""
+        fim = time.time() + limite
+        while time.time() < fim and self._narra_vez == vez:
+            v = self._narra_na_tela()
+            if v and v[0] == seq:
+                if v[1] == n:
+                    return time.time()
+                if v[1] > n:                                 # já passou deste
+                    return None
+            time.sleep(0.1)
+        return None
+
+    def _narra_esperar_earl(self, vez, limite=8):
+        fim = time.time() + limite                           # o Earl avisando o abate termina primeiro
+        lv = getattr(self, "_earl_live", None)
+        while lv and self._narra_vez == vez and time.time() < fim and (lv.falando() if hasattr(lv, "falando") else False):
+            time.sleep(0.1)
+
+    def narracao_tocar(self, wavs, esperas=None, card=None):
+        """Toca os WAVs em sequência no alto-falante do PC (um por card). Uma narração nova interrompe a anterior.
+        card = número do pedido de cards: cada voz começa quando o card dela entra na tela do jogo, e o card sai 2 s
+        depois do fim da voz. Sem card, esperas[i] = segundos do começo de um ao começo do seguinte."""
         if os.name != "nt" or not any(wavs):
             return False
         self._narra_vez = vez = getattr(self, "_narra_vez", 0) + 1
@@ -456,12 +502,23 @@ class Narrador:
             import earl_live
             alto = None
             try:
-                fim = time.time() + 8                        # o Earl avisando o abate fala primeiro
-                lv = getattr(self, "_earl_live", None)
-                while lv and time.time() < fim and (lv.falando() if hasattr(lv, "falando") else False):
-                    time.sleep(0.2)
+                if card is None:
+                    self._narra_esperar_earl(vez)
                 for i, wav in enumerate(wavs):
                     inicio = time.time()
+                    if card is not None:
+                        # o 1º espera a tela de abate fechar (o mod segura até 5 min); os outros vêm logo depois do anterior
+                        visto = self._narra_esperar_card(card, i, 330 if i == 0 else 90, vez)
+                        if self._narra_vez != vez:
+                            break
+                        if visto is None:
+                            print(f"narração: o card {i + 1} não apareceu no jogo; fica sem voz")
+                            continue
+                        if wav:
+                            self._narra_tempo_card(card, i, 8 + duracao_wav(wav) + 2)      # folga até saber quando começa
+                            self._narra_esperar_earl(vez)
+                            self._narra_tempo_card(card, i, time.time() - visto + duracao_wav(wav) + 2)
+                            print(f"narração: voz do card {i + 1} começou {time.time() - visto:.1f} s depois de ele aparecer")
                     if wav and self._narra_vez == vez:
                         pcm, taxa = pcm_de_wav(wav)
                         if alto is None or alto.fmt.nSamplesPerSec != taxa:
@@ -473,7 +530,7 @@ class Narrador:
                             time.sleep(0.1)
                         if self._narra_vez != vez:
                             alto.parar()
-                    espera = (esperas[i] if esperas and i < len(esperas) else 0) - (time.time() - inicio)
+                    espera = 0 if card is not None else (esperas[i] if esperas and i < len(esperas) else 0) - (time.time() - inicio)
                     while espera > 0 and self._narra_vez == vez and i + 1 < len(wavs):
                         time.sleep(min(0.2, espera))
                         espera -= 0.2

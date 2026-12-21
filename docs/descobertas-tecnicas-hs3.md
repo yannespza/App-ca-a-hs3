@@ -1116,3 +1116,13 @@ toda pergunta (`ultimo_tiro_em_detalhe`). Tecla solta antes de 0,35 s não envia
 - o Earl só aceitava `vivo: true`. Animal caído e ainda no chão (`vivo: false` ou `morto`) não aparecia em lugar nenhum até recolher;
 - os dados do Earl ficavam 20 s guardados. Agora são refeitos quando há acerto novo, quando o animal cai ou é recolhido.
 Caso medido: tiro às 19:11:13, queda ~4 s depois (relógio do jogo a 4x), perguntas às 19:11, recolhido às 19:12:16.
+
+**21/12 19h27, v0.1.527: a voz começa junto com o card da história.** Antes o app tocava a voz ao pedir o card, mas o mod só mostra o
+card depois de a tela de abate fechar e o jogador andar 1,5 m. Agora o mod grava `cards\historia_na_tela.txt` ("seq<tab>nº") quando o card
+entra na tela, o app começa a voz e responde em `cards\historia_tempo.txt` ("seq<tab>nº<tab>segundos"): o card sai 2 s depois da voz.
+Com mod antigo (jogo não reaberto) o arquivo não existe e vale o jeito anterior. O tempo do card passou a usar `os.time()`: contar voltas
+do laço atrasa quando o jogo está pesado.
+
+**winmm: nunca usar `ctypes.windll.winmm` em mais de um lugar.** Ele é compartilhado; cada `AltoFalante` definia `argtypes` com a sua
+própria classe WAVEHDR, e abrir o 2º (narração) quebrava o 1º: "expected LP_WAVEHDR instance instead of pointer to WAVEHDR", com o Earl
+mudo até a conexão ao vivo ser refeita (2 respostas em 21/12). Cada um usa agora `ctypes.WinDLL("winmm")`.

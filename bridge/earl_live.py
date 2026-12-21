@@ -154,7 +154,9 @@ class AltoFalante:
         import ctypes
         from ctypes import wintypes
         self.ct = ctypes
-        w = self.w = ctypes.windll.winmm
+        # 21/12 19h27: ligação própria com o winmm. Com a compartilhada (ctypes.windll), abrir um 2º alto-falante (a narração)
+        # trocava os tipos do 1º, e a voz do Earl ficava muda até a conexão ser refeita.
+        w = self.w = ctypes.WinDLL("winmm")
 
         class WAVEFORMATEX(ctypes.Structure):
             _fields_ = [("wFormatTag", wintypes.WORD), ("nChannels", wintypes.WORD), ("nSamplesPerSec", wintypes.DWORD),
