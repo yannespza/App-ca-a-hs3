@@ -339,6 +339,8 @@ class EarlLive:
             self.alto.parar()
         for p in ((sc.get("modelTurn") or {}).get("parts") or []):
             d = p.get("inlineData") or {}
+            if d.get("data") and not t.get("som") and t["origem"]:
+                t["som"] = time.time() - t["inicio"]
             if d.get("data") and str(d.get("mimeType", "")).startswith("audio/") and self.tocar_voz:
                 try:
                     if self.alto is None:
@@ -360,7 +362,8 @@ class EarlLive:
         if not t["origem"]:
             return
         perg, resp, orig = t["pergunta"].strip(), t["resposta"].strip(), t["origem"]
-        self.log(f"Earl ao vivo: resposta em {time.time() - t['inicio']:.1f} s" + (" (cortada)" if cortado else ""))
+        self.log(f"Earl ao vivo: começou a falar em {t.get('som') or 0:.1f} s; terminou em {time.time() - t['inicio']:.1f} s"
+                 + (" (cortada)" if cortado else ""))
         t["origem"] = None
         t["fim"].set()
         if resp:
@@ -372,7 +375,7 @@ class EarlLive:
     def _novo_turno(self, origem, pergunta=""):
         if self.alto:
             self.alto.parar()                           # perguntou de novo: corta a fala anterior
-        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time()}
+        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None}
         return self._turno
 
     def _dados(self, contexto_txt, extra=None):
