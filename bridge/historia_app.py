@@ -713,6 +713,7 @@ class HistoriaApp:
     def historia_painel(self):
         p = historia.painel(self.dados, self.historia_ctx())
         p["narracao"] = self.narracao_ligada()
+        p["volume_narracao"] = self.voz_volume("narracao")
         ms = p.get("missao")
         if ms:
             m = historia.missao_atual(self.dados["historia"])

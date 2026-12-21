@@ -249,6 +249,18 @@ function lunetaTeclaEscolha() {
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
 // na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.
+// 21/12 19h37 (usuário: "Coloque um medidor de volume nos ajustes pra poder nivelar o som da voz. Tá muito alto")
+function volumeVoz(chave, qual, nome, dica, v) {
+  return `<div class="volume-voz"><label for="${chave}"><b>${nome}</b> <small>${dica}</small></label>
+      <input type="range" id="${chave}" min="0" max="100" step="5" value="${v}" oninput="$('${chave}-n').textContent = this.value + '%'" onchange="volumeMudou('${chave}', '${qual}', +this.value)">
+      <output id="${chave}-n">${v}%</output>
+      <button class="kit-btn sec" onclick="post('/api/earl_teste', { volume: '${qual}' })">Ouvir</button></div>`;
+}
+async function volumeMudou(chave, qual, valor) {
+  const r = await post("/api/config", { chave, valor });
+  if (!r || !r.ok) return moAviso("Não consegui guardar o volume.", "erro");
+  post("/api/earl_teste", { volume: qual });
+}
 function earlBloco() {
   const e = ((ultimoEstado || {}).config || {}).earl;
   if (!e) return "";
@@ -279,6 +291,10 @@ function earlBloco() {
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
       ${detectarBtn("earl_tecla")}${aviso}
       <label class="opcao-hud"><input type="checkbox" ${e.voz_pc ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_voz_pc', valor: this.checked })"><span>O Earl fala a resposta no PC (voz do Windows, em português)</span></label>
+      <h5>Volume da voz (no PC)</h5>
+      ${volumeVoz("volume_earl", "earl", "Voz do Earl", "respostas e avisos", e.volume)}
+      ${volumeVoz("volume_narracao", "narracao", "Narração da história", "cards no jogo e botão Ouvir", e.volume_narracao)}
+      <p><small>Ao soltar o controle, o PC toca alguns segundos de uma fala no volume novo. Não gasta a chave.</small></p>
       <h5>O que mais usa a sua chave</h5>
       <p><small>Sem chave, sem internet ou quando a cota do dia acaba, tudo isto volta sozinho a funcionar como antes.</small></p>
       <label class="opcao-hud"><input type="checkbox" ${e.avisos_voz ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_avisos_voz', valor: this.checked })"><span>Avisos falados na voz do Earl (no PC): espreita, missão urgente e alvo abatido, com as palavras dele. Precisa da conexão sempre ligada; sem ela, o aviso sai como antes</span></label>

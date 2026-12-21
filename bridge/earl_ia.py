@@ -288,16 +288,17 @@ $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'pt-BR' } | Select-Object -First 1
 if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }
 $s.Rate = 0
+$s.Volume = VOLUME
 $s.Speak($t)
 """
 
 
-def falar_pc(texto):
+def falar_pc(texto, volume=100):
     """Fala a resposta no PC pela voz do Windows (português, se instalada). Não trava o app."""
     if os.name != "nt" or not texto:
         return
     try:
-        p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT_FALA],
+        p = subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT_FALA.replace("VOLUME", str(int(volume)))],
                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         p.stdin.write(texto.encode("utf-8"))
@@ -323,6 +324,23 @@ def _faixas(lista):
 # ---------------------------------------------------------------- parte do app (mixin do Companion)
 class EarlIA:
     _earl_trava = threading.Lock()
+
+    def voz_volume(self, qual):
+        """21/12 19h37 (usuário: "Coloque um medidor de volume nos ajustes"): 0 a 100. qual: "earl" ou "narracao"."""
+        import earl_live
+        return earl_live.volume_pct(self.cfg.get("volume_narracao" if qual == "narracao" else "volume_earl"))
+
+    def voz_ouvir_volume(self, qual):
+        """Botão Ouvir dos Ajustes: toca no PC uns 5 s de uma fala já feita, no volume escolhido. Não gasta a chave."""
+        import narrador
+        qual = "narracao" if qual == "narracao" else "earl"
+        lv = getattr(self, "_earl_live", None)
+        wav = narrador.wav_de_pcm(lv.amostra) if qual == "earl" and lv and len(lv.amostra) > 24000 else self.narracao_amostra()
+        if wav:
+            self.narracao_tocar([wav], qual=qual)
+        else:
+            threading.Thread(target=falar_pc, args=("Assim está bom o volume da minha voz?", self.voz_volume(qual)), daemon=True).start()
+        return {"ok": True, "volume": self.voz_volume(qual)}
 
     # --- ajustes
     def earl_tecla(self):
@@ -351,6 +369,7 @@ class EarlIA:
                 "narracao": self.cfg.get("narracao_historia", True) is not False,
                 "contratos_gemini": self.cfg.get("gemini_contratos", True) is not False,
                 "narracao_no_jogo": self.cfg.get("narracao_no_jogo", True) is not False,
+                "volume": self.voz_volume("earl"), "volume_narracao": self.voz_volume("narracao"),
                 "uso": gemini_uso.resumo(),
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
                 "ao_vivo": self._earl_live_info(),
@@ -780,7 +799,7 @@ class EarlIA:
         não ter resposta) sai falada no PC, sem card; o celular fala também, se a fala dele estiver ligada."""
         self.aviso_tecla = {"ts": time.time(), "texto": ("Earl: " if not erro else "") + resposta, "falar": True}
         if self.cfg.get("earl_voz_pc", True) is not False:
-            threading.Thread(target=falar_pc, args=(resposta,), daemon=True).start()
+            threading.Thread(target=falar_pc, args=(resposta, self.voz_volume("earl")), daemon=True).start()
 
     # --- a tecla
     def _earl_live_info(self):
@@ -806,6 +825,7 @@ class EarlIA:
         if quer and not lv:
             self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE, self._earl_live_respondeu, tocar=tocar)
             self._earl_live.ao_cortar = self._earl_live_cortou
+            self._earl_live.volume = lambda: self.voz_volume("earl")
         elif lv:
             lv.tocar_voz = tocar
         if lv and self.cfg.get("earl_manter") in ("vazio", "audio", "nada") and lv.manter != self.cfg["earl_manter"]:
@@ -848,10 +868,10 @@ class EarlIA:
                 t = lv.aviso(texto)
                 if t is None or not t["fim"].wait(20) or not t.get("som"):
                     print("Earl ao vivo (aviso): não falou; vai a voz do Windows")
-                    falar_pc(texto)
+                    falar_pc(texto, self.voz_volume("earl"))
             except Exception as e:
                 print("Earl ao vivo (aviso):", repr(e))
-                falar_pc(texto)
+                falar_pc(texto, self.voz_volume("earl"))
         threading.Thread(target=vai, daemon=True).start()
         return True
 
@@ -861,7 +881,7 @@ class EarlIA:
         if origem == "tecla":
             self.aviso_tecla = {"ts": time.time(), "texto": "O Earl não ouviu direito. Segure a tecla e pergunte de novo.", "falar": False}
             if self.cfg.get("earl_voz_pc", True) is not False:
-                threading.Thread(target=falar_pc, args=("Não ouvi direito. Repete aí.",), daemon=True).start()
+                threading.Thread(target=falar_pc, args=("Não ouvi direito. Repete aí.", self.voz_volume("earl")), daemon=True).start()
 
     def earl_teste_aviso(self, texto):
         """Teste: o Earl diz o recado pela conexão ao vivo. → o que ele falou (transcrição), se foi cortado e os tempos."""

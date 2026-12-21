@@ -87,6 +87,8 @@ async function hiOuvir(chave, btn) {
     const r = await fetch("/api/narracao?chave=" + encodeURIComponent(chave));
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || "A voz não ficou pronta."); }
     const som = new Audio(URL.createObjectURL(await r.blob()));
+    const vol = hiDados && hiDados.volume_narracao;
+    if (typeof vol === "number") som.volume = (vol / 100) ** 2;     // a mesma curva do som no jogo (o iPhone ignora: lá vale o botão do aparelho)
     hiSom = som; hiSomChave = chave;
     som.onended = () => { if (hiSom === som) hiCalar(); };
     await som.play();

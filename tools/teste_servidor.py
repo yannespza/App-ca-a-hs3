@@ -1397,6 +1397,24 @@ try:
     finally:
         k.narracao_parar()
         k.caminho, _el.AltoFalante, narrador.os.name = _cam_ant, _alto_ant, _nome_ant
+    # 21/12 19h37: volume da voz nos Ajustes
+    import array as _arr
+    _pv = _arr.array("h", [10000, -10000, 32767, -32768]).tobytes()
+    _meio = _arr.array("h")
+    _meio.frombytes(_el.com_volume(_pv, 50))
+    confere(list(_meio) == [2500, -2500, 8191, -8192] and _el.com_volume(_pv, 100) == _pv and not any(_el.com_volume(_pv, 0))
+            and len(_el.com_volume(_pv + b"x", 50)) == len(_pv) + 1, "volume: 100 não muda, 50 baixa para um quarto da onda, 0 cala")
+    confere(_el.volume_pct(None) == _el.VOLUME_PADRAO and _el.volume_pct(500) == 100 and _el.volume_pct(-3) == 0, "volume: padrão e limites")
+    confere(k.configurar("volume_earl", 35)["ok"] and k.voz_volume("earl") == 35 and k.voz_volume("narracao") == _el.VOLUME_PADRAO
+            and k.earl_status()["volume"] == 35 and not k.configurar("volume_earl", "alto")["ok"],
+            "volume: Earl e narração têm controles separados, guardados na configuração")
+    _toc = []
+    _nt_ant = k.narracao_tocar
+    k.narracao_tocar = lambda wavs, **kw: _toc.append((wavs, kw)) or True
+    k.voz_ouvir_volume("narracao")
+    confere(_toc and narrador.duracao_wav(_toc[0][0][0]) <= 5.1 and _toc[0][1] == {"qual": "narracao"}, "volume: Ouvir toca um áudio já guardado, até 5 s")
+    del k.narracao_tocar
+    k.cfg.pop("volume_earl", None)
     _fontes = [open(os.path.join(RAIZ, "bridge", f), encoding="utf-8").read() for f in ("earl_live.py", "voz_cao.py")]
     confere(all("windll.winmm" not in f for f in _fontes), "som: cada alto-falante e microfone tem a sua ligação com o winmm")
     narrador.sintetizar = _sint_ant

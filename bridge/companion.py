@@ -3148,6 +3148,11 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
+        if chave in ("volume_earl", "volume_narracao") and isinstance(valor, (int, float)) and not isinstance(valor, bool):   # 21/12 19h37
+            self.cfg[chave] = int(max(0, min(100, valor)))
+            salvar_json(CONFIG_PATH, self.cfg)
+            self._snap = None
+            return {"ok": True, "valor": self.cfg[chave]}
         if chave == "earl_manter" and valor in ("vazio", "audio", "nada"):   # 21/12: como manter a sessão ao vivo acordada
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
@@ -7424,6 +7429,8 @@ class Handler(BaseHTTPRequestHandler):
             r = APP.configurar(chave, t)
             return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
         if p == "/api/earl_teste":   # 21/12: testa a chave do Gemini com uma pergunta curtinha
+            if corpo.get("volume"):   # 21/12 19h37: ouve no PC uma fala no volume escolhido
+                return self.responder(200, APP.voz_ouvir_volume(str(corpo["volume"])))
             if corpo.get("tiro"):     # 21/12 16h35: o mesmo que o toque curto na tecla (o Earl comenta o último tiro)
                 return self.responder(200, APP.earl_comentar_tiro(origem="app") if APP.cfg.get("earl_ia") is True
                                       else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."})

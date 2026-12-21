@@ -6,6 +6,7 @@ tecla: o áudio vai sendo enviado enquanto você fala; soltou: o Earl responde c
 voz "Charon"), que começa a tocar assim que chega. Caiu a conexão (ou o Google pediu para trocar, "goAway"): liga de
 novo sozinho, continuando a mesma conversa (sessionResumption). Só biblioteca padrão (WebSocket escrito aqui).
 """
+import array
 import base64
 import json
 import os
@@ -147,6 +148,29 @@ class WS:
             pass
 
 
+VOLUME_PADRAO = 60                 # 21/12 19h37 (usuário: "Tá muito alto"): 100 = o som como vem do Gemini
+AMOSTRA_BYTES = TAXA_SAIDA * 2 * 5  # 5 s da última fala, para o botão Ouvir dos Ajustes
+
+
+def volume_pct(v):
+    """O volume guardado na configuração → 0 a 100 (sem valor ou valor estranho = padrão)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return VOLUME_PADRAO
+    return int(max(0, min(100, v)))
+
+
+def com_volume(pcm, pct):
+    """PCM 16 bits com o volume pedido. A curva é ao quadrado: o ouvido percebe 50 % como perto da metade."""
+    pct = volume_pct(pct)
+    if pct >= 100 or not pcm:
+        return pcm
+    ganho = (pct / 100.0) ** 2
+    fim = len(pcm) // 2 * 2
+    a = array.array("h")
+    a.frombytes(pcm[:fim])
+    return array.array("h", [int(x * ganho) for x in a]).tobytes() + pcm[fim:]
+
+
 class AltoFalante:
     """Toca PCM 16 bits mono pelo winmm (waveOut), pedaço por pedaço, assim que chega."""
 
@@ -241,6 +265,8 @@ class EarlLive:
         self.modelo_i = 0
         self.erro = None
         self.alto = None
+        self.volume = lambda: VOLUME_PADRAO      # quem cria a sessão liga ao controle dos Ajustes
+        self.amostra = b""
         self._turno = {"pergunta": "", "resposta": "", "origem": None, "fim": threading.Event(), "inicio": 0}
         self._trava = threading.Lock()
         self.ultimo_ping = time.time()
@@ -390,7 +416,12 @@ class EarlLive:
                 try:
                     if self.alto is None:
                         self.alto = AltoFalante()
-                    self.alto.tocar(base64.b64decode(d["data"]))
+                    pcm = base64.b64decode(d["data"])
+                    if not t.get("amostrou"):
+                        t["amostrou"], self.amostra = True, b""
+                    if len(self.amostra) < AMOSTRA_BYTES:
+                        self.amostra += pcm
+                    self.alto.tocar(com_volume(pcm, self.volume()))
                 except Exception as e:
                     self.log(f"Earl ao vivo: som: {e}")
         if (sc.get("inputTranscription") or {}).get("text"):

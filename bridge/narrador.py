@@ -490,7 +490,7 @@ class Narrador:
         while lv and self._narra_vez == vez and time.time() < fim and (lv.falando() if hasattr(lv, "falando") else False):
             time.sleep(0.1)
 
-    def narracao_tocar(self, wavs, esperas=None, card=None):
+    def narracao_tocar(self, wavs, esperas=None, card=None, qual="narracao"):
         """Toca os WAVs em sequência no alto-falante do PC (um por card). Uma narração nova interrompe a anterior.
         card = número do pedido de cards: cada voz começa quando o card dela entra na tela do jogo, e o card sai 2 s
         depois do fim da voz. Sem card, esperas[i] = segundos do começo de um ao começo do seguinte."""
@@ -525,7 +525,7 @@ class Narrador:
                             if alto:
                                 alto.fechar()
                             alto = earl_live.AltoFalante(taxa)
-                        alto.tocar(pcm)
+                        alto.tocar(earl_live.com_volume(pcm, self.voz_volume(qual)))
                         while alto.tocando() and self._narra_vez == vez:
                             time.sleep(0.1)
                         if self._narra_vez != vez:
@@ -544,6 +544,17 @@ class Narrador:
                         pass
         threading.Thread(target=rodar, daemon=True).start()
         return True
+
+    def narracao_amostra(self, segundos=5):
+        """Os primeiros segundos do último áudio guardado (para ajustar o volume), ou None."""
+        try:
+            pasta = self.narracao_pasta()
+            arqs = sorted((os.path.join(pasta, n) for n in os.listdir(pasta) if n.endswith(".wav")), key=os.path.getmtime)
+            with open(arqs[-1], "rb") as fh:
+                pcm, taxa = pcm_de_wav(fh.read())
+            return wav_de_pcm(pcm[:int(segundos * taxa) * 2], taxa)
+        except (OSError, IndexError, ValueError, EOFError, wave.Error):
+            return None
 
     def narracao_parar(self):
         self._narra_vez = getattr(self, "_narra_vez", 0) + 1

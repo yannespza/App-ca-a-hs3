@@ -1278,3 +1278,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .earl-uso-tab { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
 .earl-uso-tab th, .earl-uso-tab td { padding: 2px 10px 2px 0; text-align: left; }
 .earl-uso-tab td:nth-child(2) { text-align: right; }
+.volume-voz { display: grid; grid-template-columns: minmax(0, 1fr) 46px auto; gap: 4px 10px; align-items: center; margin: 0 0 12px; max-width: 460px; }
+.volume-voz label { grid-column: 1 / -1; }
+.volume-voz input[type="range"] { width: 100%; min-width: 0; height: 28px; accent-color: var(--blaze); }
+.volume-voz output { font-variant-numeric: tabular-nums; text-align: right; }
