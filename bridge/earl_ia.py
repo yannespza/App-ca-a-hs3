@@ -105,6 +105,7 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                      "generationConfig": cfg}
             req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
                                          headers={"Content-Type": "application/json", "x-goog-api-key": chave})
+            t0 = time.time()
             try:
                 with abrir(req, timeout=timeout) as r:
                     resp = json.loads(r.read().decode("utf-8"))
@@ -113,6 +114,7 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                     txt = e.read().decode("utf-8", "replace")
                 except Exception:
                     txt = ""
+                print(f"Earl: {modelo}{' (pensando)' if pensar else ''} erro {e.code} em {time.time() - t0:.1f} s: {txt[:200]!r}")
                 if e.code == 400 and pensar and "thinking" in txt.lower():
                     continue                                    # modelo sem esse ajuste: tenta sem ele
                 amigo = erro_amigavel(e.code, txt)
@@ -122,6 +124,7 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                           else f"O Gemini está sem resposta agora (erro {e.code}).")
                 break                                           # tenta o próximo modelo
             except (urllib.error.URLError, OSError, TimeoutError) as e:
+                print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
                 return None, f"Sem conexão com o Gemini ({getattr(e, 'reason', e)})."
             except ValueError:
                 ultimo = "O Gemini mandou uma resposta que o app não entendeu."
@@ -455,6 +458,15 @@ class EarlIA:
         r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.", timeout=60)
         info = {"ok": not erro, "erro": erro, "modelo": (r or {}).get("modelo"), "resposta": (r or {}).get("resposta"),
                 "segundos": round(time.time() - t1, 1), "dados_letras": len(ctx), "dados_segundos": round(t_ctx, 2)}
+        try:
+            req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                                         headers={"x-goog-api-key": str(self.cfg.get("gemini_chave") or "").strip()})
+            with urllib.request.urlopen(req, timeout=20) as rr:
+                ms = json.loads(rr.read().decode("utf-8")).get("models") or []
+            info["modelos"] = [m.get("name", "").replace("models/", "") for m in ms
+                               if "flash" in m.get("name", "") and "generateContent" in (m.get("supportedGenerationMethods") or [])]
+        except Exception as e:
+            info["modelos_erro"] = repr(e)
         print("Earl (teste):", {k: v for k, v in info.items() if k != "resposta"})
         return info
 
