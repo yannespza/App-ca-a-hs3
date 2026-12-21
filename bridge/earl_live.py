@@ -375,6 +375,8 @@ class EarlLive:
             t["gerou"] = time.time() - t["inicio"]
             threading.Timer(4.0, lambda tt=t: self._fim_turno() if self._turno is tt and tt["origem"] else None).start()
         if sc.get("turnComplete"):
+            if t["origem"] and not (t.get("som") or t["resposta"] or t.get("gerou")):
+                return                                  # aviso atrasado da resposta anterior: não fecha a pergunta nova
             self._fim_turno()
             if self.trocar:
                 raise Fechado("troca de conexão (goAway)")

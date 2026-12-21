@@ -1168,6 +1168,8 @@ try:
     _lv.tocar_voz, _lv.alto, _lv.log, _lv.trocar = False, None, lambda *a: None, False
     _lv.ao_responder = lambda p, r, o: _resp.append((p, r, o))
     _lv._novo_turno("tecla")
+    _lv._conteudo({"turnComplete": True})          # aviso atrasado da resposta anterior: não fecha a pergunta nova
+    confere(_lv._turno["origem"] == "tecla" and not _resp, "Earl ao vivo: aviso atrasado não fecha a pergunta nova")
     _lv._conteudo({"inputTranscription": {"text": "onde tem "}})
     _lv._conteudo({"inputTranscription": {"text": "pato?"}, "modelTurn": {"parts": [{"inlineData": {"mimeType": "audio/pcm;rate=24000", "data": "AAAA"}}]}})
     _lv._conteudo({"outputTranscription": {"text": "No lago, a 300 m ao sul."}})

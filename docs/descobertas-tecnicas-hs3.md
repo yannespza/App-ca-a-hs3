@@ -1034,3 +1034,19 @@ Para abrir o jogo de longe (somar ao roteiro da manhã):
   avisos (B_NotificationZoneSingle_C.SpawnedNotificationWidgets, sem gancho, como o card de rastro) e, a cada aviso de pegada
   novo (B_AnimalTrackNotification_C; chave = nome + CreatureId + TrackType/TrackAge/Heading), lê a carreira 2, 8 e 20 s depois.
   Gancho direto no "achou pegada" ficou de fora de propósito (ganchos já fecharam o jogo). **A conferir no jogo** na missão 3.1.
+
+## Pergunte ao Earl com o Gemini (21/12)
+- Chave do usuário no `config.json` (`gemini_chave`, nunca no repositório). REST `generateContent` (earl_ia.py) e sessão ao
+  vivo por WebSocket próprio (earl_live.py, só biblioteca padrão), como o app do engenheiro do AMS2.
+- REST com a cota grátis: os `flash` deram 503 ("high demand") ou ficaram 60 s mudos; `gemini-flash-lite-latest` respondeu
+  em 1 a 8 s com os ~24 mil caracteres de dados. `thinkingLevel: minimal` só nos `lite` (o 3.8-flash recusa com 400).
+- Ao vivo (`gemini-3.1-flash-live-preview`, voz Charon, VAD manual com activityStart/activityEnd): o Earl começa a falar em
+  ~1 s e a resposta fica pronta em ~3,5 s. O `turnComplete` só chega no fim da fala (10 a 25 s): o turno é fechado 4 s depois
+  do `generationComplete`, e um `turnComplete` atrasado não pode fechar a pergunta seguinte.
+- Sessão parada é fechada pelo Google a cada ~1,5 min ("1008: Session closed due to client inactivity"); ping de WebSocket não
+  conta. Mandar `clientContent` com `turns: []` e `turnComplete: false` a cada 20 s manteve a sessão (0 quedas em 2,5 min).
+  Áudio de silêncio também manteve, mas a pergunta seguinte demorou 25 s para fechar: ficou só como opção (`earl_manter`).
+- A sessão liga com o jogo aberto (ou por 5 min depois de uma pergunta escrita). `sessionResumption` guarda a conversa nas religadas.
+- O sandbox do Claude não alcança `generativelanguage.googleapis.com`: teste de verdade só pelo app no PC do usuário
+  (`POST /api/earl`, `POST /api/earl_teste`).
+- Tecla do Earl testada de longe trocando para `Y` e segurando com `hold_key` (botão lateral do mouse não dá para apertar de longe).
