@@ -945,3 +945,6 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .earl-conversa { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
 .earl-conversa li { padding: 6px 8px; border-radius: 6px; background: rgba(0,0,0,.06); line-height: 1.35; }
 .earl-conversa small { opacity: .7; margin-right: 4px; }
+.earl-tutorial { margin: 6px 0 8px; }
+.earl-tutorial summary { cursor: pointer; font-weight: 600; }
+.earl-tutorial ol { margin: 6px 0 4px 18px; padding: 0; display: grid; gap: 3px; }

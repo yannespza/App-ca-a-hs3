@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 import wave
 
+import earl_live
 import voz_cao
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
@@ -57,6 +58,11 @@ Regras:
 7. Nunca comece a resposta com "Rapaz". Pode chamar o jogador pelo primeiro nome de vez em quando.
 8. No campo "pergunta", escreva o que o jogador perguntou (transcreva o áudio, em português). Se o áudio estiver
    vazio ou não der para entender, ponha "pergunta" vazia e peça, como Earl, para ele repetir."""
+
+SISTEMA_LIVE = SISTEMA.split("\n8.")[0] + """
+8. Antes de cada pergunta chega uma mensagem "DADOS DO APP" com tudo atualizado. Não responda a ela; use os dados
+   mais recentes para responder a pergunta que vem em seguida (falada ou escrita).
+9. Você está falando no rádio com o caçador, no meio da caçada: frases curtas, sem rodeio, só o que importa."""
 
 ESQUEMA = {"type": "OBJECT", "properties": {"pergunta": {"type": "STRING"}, "resposta": {"type": "STRING"}},
            "required": ["pergunta", "resposta"]}
@@ -233,7 +239,9 @@ class EarlIA:
                 "ocupada": ocup.get(t) if t else None, "livres": voz_cao.teclas_livres(ocup), "lidas_do_jogo": do_jogo,
                 "teclas": [{"k": k, "rotulo": v[2], "ocupada": ocup.get(k)} for k, v in voz_cao.TECLAS.items()],
                 "chave": bool(ch), "chave_fim": ch[-4:] if len(ch) >= 8 else "", "voz_pc": self.cfg.get("earl_voz_pc", True) is not False,
+                "ao_vivo_ligado": self.cfg.get("earl_ao_vivo", True) is not False,
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
+                "ao_vivo": self._earl_live_info(),
                 "conversa": list((self.dados.get("earl_conversa") or [])[-8:])[::-1]}
 
     # --- os dados que vão junto com a pergunta
@@ -492,6 +500,7 @@ class EarlIA:
                                if "flash" in m.get("name", "") and "generateContent" in (m.get("supportedGenerationMethods") or [])]
         except Exception as e:
             info["modelos_erro"] = repr(e)
+        info["ao_vivo"] = self._earl_live_info()
         print("Earl (teste):", {k: v for k, v in info.items() if k != "resposta"})
         return info
 
@@ -502,6 +511,17 @@ class EarlIA:
             return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."}
         if not texto and not audio:
             return {"ok": False, "erro": "Escreva a pergunta."}
+        lv = self._earl_live_pronto() if texto and not audio else None
+        if lv:
+            t0 = time.time()
+            try:
+                resp = lv.texto(self.earl_contexto(), texto)
+            except Exception as e:
+                resp = None
+                print("Earl ao vivo (texto):", repr(e))
+            if resp:
+                print(f"Earl ao vivo: pergunta escrita respondida em {time.time() - t0:.1f} s")
+                return {"ok": True, "pergunta": texto, "resposta": resp, "origem": origem, "modelo": "ao vivo", "ts": time.time()}
         if not self._earl_trava.acquire(blocking=False):
             return {"ok": False, "erro": "O Earl ainda está respondendo a pergunta anterior."}
         self._earl_pensando = True
@@ -538,7 +558,48 @@ class EarlIA:
             threading.Thread(target=falar_pc, args=(resposta,), daemon=True).start()
 
     # --- a tecla
+    def _earl_live_info(self):
+        lv = getattr(self, "_earl_live", None)
+        if not lv:
+            return None
+        return {"pronto": lv.pronto(), "erro": lv.erro, "modelo": lv.modelo()}
+
+    def _earl_live_cuidar(self):
+        """Mantém a conexão ao vivo aberta (como o app do engenheiro) enquanto o Earl está ligado com chave."""
+        chave = str(self.cfg.get("gemini_chave") or "").strip()
+        quer = (self.cfg.get("earl_ia") is True and bool(chave) and os.name == "nt"
+                and self.cfg.get("earl_ao_vivo", True) is not False)
+        lv = getattr(self, "_earl_live", None)
+        tocar = self.cfg.get("earl_voz_pc", True) is not False
+        if lv and (not quer or lv.chave != chave):
+            lv.parar()
+            self._earl_live = lv = None
+        if quer and not lv:
+            self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE, self._earl_live_respondeu, tocar=tocar)
+        elif lv:
+            lv.tocar_voz = tocar
+
+    def _earl_live_respondeu(self, pergunta, resposta, origem):
+        item = {"ts": time.time(), "pergunta": pergunta, "resposta": resposta, "origem": origem, "modelo": "ao vivo"}
+        with self.lock:
+            conv = self.dados.setdefault("earl_conversa", [])
+            conv.append(item)
+            del conv[:-HISTORICO]
+            self.salvar_pendente = True
+        self._earl_ctx = None
+        lv = getattr(self, "_earl_live", None)
+        falou_pc = bool(lv and lv.tocar_voz)
+        self.aviso_tecla = {"ts": time.time(), "texto": "Earl: " + resposta, "falar": not falou_pc}
+
+    def _earl_live_pronto(self):
+        lv = getattr(self, "_earl_live", None)
+        return lv if lv and lv.pronto() else None
+
     def cuidar_earl(self):
+        try:
+            self._earl_live_cuidar()
+        except Exception as e:
+            print("Earl ao vivo (ligar):", repr(e))
         ligado = self.cfg.get("earl_ia") is True and bool(self.earl_tecla()) and os.name == "nt"
         t = getattr(self, "_earl_thread", None)
         if ligado and not (t and t.is_alive()):
@@ -562,6 +623,13 @@ class EarlIA:
                 time.sleep(0.03)
 
     def _earl_ouvir(self, vk):
+        lv = self._earl_live_pronto()
+        if lv:
+            try:
+                return self._earl_ouvir_ao_vivo(lv, vk)
+            except Exception as e:
+                print("Earl ao vivo (tecla):", repr(e))
+                return
         if getattr(self, "_earl_pensando", False):
             voz_cao.bipe(330, 120)
             return
@@ -584,3 +652,33 @@ class EarlIA:
         voz_cao.bipe(660)
         voz_cao.bipe(990)
         threading.Thread(target=self.earl_perguntar, kwargs={"audio": wav, "origem": "tecla"}, daemon=True).start()
+
+    def _earl_ouvir_ao_vivo(self, lv, vk):
+        """Ao vivo: os dados vão na hora, a fala vai sendo enviada enquanto a tecla está apertada (de 100 em 100 ms)."""
+        voz_cao.bipe(880)
+        inicio = time.time()
+        lv.voz_inicio(self.earl_contexto())
+        mic = voz_cao.Microfone()
+        mic.abrir()
+        total, junto = 0, bytearray()
+        try:
+            while voz_cao.tecla_apertada(vk) and time.time() - inicio < MAX_FALA_S:
+                for b in mic.ler():
+                    junto += b.tobytes()
+                if len(junto) >= 3200:                     # 100 ms de áudio a 16 kHz
+                    lv.voz_audio(bytes(junto))
+                    total += len(junto)
+                    junto = bytearray()
+                time.sleep(0.02)
+            time.sleep(0.15)
+            for b in mic.ler():
+                junto += b.tobytes()
+            lv.voz_audio(bytes(junto))
+            total += len(junto)
+        finally:
+            mic.fechar()
+            lv.voz_fim()
+        if total / 32000.0 < MIN_FALA_S:
+            voz_cao.bipe(330, 120)
+            return
+        voz_cao.bipe(990)

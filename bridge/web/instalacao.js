@@ -264,6 +264,13 @@ function earlBloco() {
       Vale qualquer coisa que o app lê: onde está um animal, qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou).
       Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis (crie em aistudio.google.com › Get API key). Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.</p>
       <label class="opcao-hud"><input type="checkbox" ${e.ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ia', valor: this.checked }).then(atualizar)"><span>Pergunte ao Earl</span></label>
+      ${earlAoVivo(e)}
+      <details class="earl-tutorial"><summary>Como conseguir a chave grátis do Gemini (2 minutos)</summary><ol>
+        <li>No navegador, abra <b>aistudio.google.com/apikey</b> e entre com a sua conta Google.</li>
+        <li>Clique em <b>Create API key</b> (Criar chave de API). Se pedir, dê um nome (ex.: Earl) e escolha ou crie um projeto.</li>
+        <li>Clique em <b>Create key</b> e depois no ícone de copiar ao lado da chave.</li>
+        <li>Volte aqui, cole no campo abaixo e toque em <b>Salvar chave</b>. Depois, <b>Testar a chave</b>.</li></ol>
+        <p><small>É de graça e não pede cartão: o plano grátis tem um limite de perguntas por dia, que volta às 5h (horário de Brasília). Não passe a sua chave para ninguém. Se já usa uma chave do Gemini em outro app, pode usar a mesma; ela só divide o limite do dia.</small></p></details>
       <div class="rel-form"><input id="earl-chave" type="password" autocomplete="off" placeholder="${e.chave ? `Chave salva (termina em ${esc(e.chave_fim)})` : "Cole aqui a chave do Gemini"}">
         <button class="kit-btn sec" onclick="earlChave()">Salvar chave</button>
         <button class="kit-btn sec" ${e.chave ? "" : "disabled"} onclick="earlTeste(this)">Testar a chave</button></div>
@@ -275,6 +282,13 @@ function earlBloco() {
       <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
         <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
       ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}</div>`;
+}
+function earlAoVivo(e) {
+  const v = e.ao_vivo;
+  const st = !e.ligado || !e.chave ? "" : !e.ao_vivo_ligado ? "desligada (cada pergunta abre uma conexão nova, mais lenta)"
+    : v && v.pronto ? `<b style="color:#2e7d32">conectada</b> (${esc(v.modelo || "")})` : v && v.erro ? `religando… <small>(${esc(String(v.erro).slice(0, 160))})</small>` : "ligando…";
+  return `<label class="opcao-hud"><input type="checkbox" ${e.ao_vivo_ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ao_vivo', valor: this.checked }).then(atualizar)"><span>Conexão sempre ligada (como o engenheiro do AMS2): respostas mais rápidas, com a voz do Earl; se cair, liga de novo sozinha</span></label>
+      ${st ? `<p><small>Conexão ao vivo: ${st}</small></p>` : ""}`;
 }
 async function earlChave() {
   const i = document.getElementById("earl-chave");

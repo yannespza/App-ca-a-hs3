@@ -1132,6 +1132,50 @@ try:
     confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")
     _wav, _seg = earl_ia.wav_de([earl_ia.array.array("h", [0] * 16000)])
     confere(_wav[:4] == b"RIFF" and abs(_seg - 1.0) < 0.01, "Earl: o áudio do microfone vira WAV")
+    # 21/12 9h: Earl ao vivo (WebSocket próprio): quadros e a resposta montada
+    import earl_live
+    import struct as _st
+
+    class _Sock:
+        def __init__(self, entrada):
+            self.entrada, self.saida = bytearray(entrada), bytearray()
+
+        def recv(self, n):
+            p = bytes(self.entrada[:n])
+            del self.entrada[:n]
+            return p
+
+        def sendall(self, b):
+            self.saida += b
+    _ws = earl_live.WS.__new__(earl_live.WS)
+    _ws.sobra, _ws.trava = b"", threading.Lock()
+    _grande = json.dumps({"x": "a" * 70000}).encode()
+    _quadros = (bytes([0x89, 2]) + b"oi"                                   # ping (responde pong)
+                + bytes([0x01, 3]) + b'{"a' + bytes([0x80, 4]) + b'":1}'  # texto em dois pedaços
+                + bytes([0x82, 127]) + _st.pack(">Q", len(_grande)) + _grande)
+    _ws.s = _Sock(_quadros)
+    _m1, _m2 = json.loads(_ws.receber()), json.loads(_ws.receber())
+    _pong = bytes(_ws.s.saida)
+    confere(_m1 == {"a": 1} and len(_m2["x"]) == 70000 and _pong[0] == 0x8A, "Earl ao vivo: lê quadros (pedaços, grande, ping)")
+    _ws.s.saida = bytearray()
+    _ws.enviar('{"ola": 1}')
+    _q = bytes(_ws.s.saida)
+    _mk = _q[2:6]
+    confere(_q[0] == 0x81 and _q[1] & 0x80 and bytes(c ^ _mk[i % 4] for i, c in enumerate(_q[6:])) == b'{"ola": 1}',
+            "Earl ao vivo: envia texto mascarado")
+    _resp = []
+    _lv = earl_live.EarlLive.__new__(earl_live.EarlLive)
+    _lv.tocar_voz, _lv.alto, _lv.log, _lv.trocar = False, None, lambda *a: None, False
+    _lv.ao_responder = lambda p, r, o: _resp.append((p, r, o))
+    _lv._novo_turno("tecla")
+    _lv._conteudo({"inputTranscription": {"text": "onde tem "}})
+    _lv._conteudo({"inputTranscription": {"text": "pato?"}, "modelTurn": {"parts": [{"inlineData": {"mimeType": "audio/pcm;rate=24000", "data": "AAAA"}}]}})
+    _lv._conteudo({"outputTranscription": {"text": "No lago, a 300 m ao sul."}})
+    _lv._conteudo({"turnComplete": True})
+    confere(_resp == [("onde tem pato?", "No lago, a 300 m ao sul.", "tecla")], f"Earl ao vivo: monta pergunta e resposta ({_resp})")
+    _dd = _lv._dados("{}", "PERGUNTA DO JOGADOR: oi")["clientContent"]
+    confere(_dd["turnComplete"] is True and len(_dd["turns"]) == 2 and _lv._dados("{}")["clientContent"]["turnComplete"] is False,
+            "Earl ao vivo: dados antes da pergunta não pedem resposta")
     _cg = earl_ia.chamar_gemini
     earl_ia.chamar_gemini = lambda *a, **kw: ({"pergunta": "e o tiro?", "resposta": "Foi bom.", "modelo": "m"}, None)
     try:
