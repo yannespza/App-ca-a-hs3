@@ -1231,7 +1231,7 @@ try:
     _lv.ws, _lv._trava, _lv._pronto = _WSf(), threading.Lock(), threading.Event()
     _lv._pronto.set()
     _ta = _lv.aviso("Alvo abatido.")
-    confere(_ta is not None and "AVISO DO APP PARA FALAR" in _lv.ws.saida[-1] and _lv.aviso("outro") is None,
+    confere(_ta is not None and earl_live.MARCA_RECADO in _lv.ws.saida[-1] and _lv.aviso("outro") is None,
             "Earl ao vivo: aviso falado vai como turno próprio e não atropela outro")
     _lv._conteudo({"outputTranscription": {"text": "Pronto, o bicho caiu."}, "turnComplete": True})
     confere(_resp[-1] == ("Alvo abatido.", "Pronto, o bicho caiu.", "aviso"), "Earl ao vivo: aviso fecha o turno")
@@ -1257,6 +1257,20 @@ try:
         k._earl_live = None
         k.cfg["earl_ia"] = False
         k.cfg.pop("earl_avisos_voz", None)
+    # 21/12 14h42 (teste no jogo): pergunta sem fala e o Earl leu "AVISO DO APP PARA FALAR: ..." inventando um urso
+    _cortes = []
+    _lv.ao_cortar = lambda o: _cortes.append(o)
+    _resp.clear()
+    _lv._novo_turno("tecla")
+    _lv._conteudo({"outputTranscription": {"text": "AVISO DO APP PARA "}})
+    _lv._conteudo({"outputTranscription": {"text": "FALAR: Yannes, tem um urso-negro a 2245 metros."}})
+    confere(_lv._turno["cortada"] is True, "Earl ao vivo: fala que lê a etiqueta do app é cortada")
+    _lv._conteudo({"turnComplete": True})
+    confere(_cortes == ["tecla"] and not _resp, "Earl ao vivo: resposta cortada não é guardada e o caçador é avisado")
+    confere(earl_live.fala_proibida("[Recado do app] cuidado") and earl_live.fala_proibida("Dados do app: x")
+            and not earl_live.fala_proibida("Yannes, tem aviso de urso a leste."), "Earl ao vivo: só corta quando a fala COMEÇA pela etiqueta")
+    confere("[RECADO DO APP]" in earl_ia.SISTEMA_LIVE and "AVISO DO APP PARA FALAR" not in earl_ia.SISTEMA_LIVE
+            and "peça para repetir" in earl_ia.SISTEMA_LIVE, "Earl ao vivo: regra do recado e do áudio vazio")
     _dd = _lv._dados("{}", "PERGUNTA DO JOGADOR: oi")["clientContent"]
     confere(_dd["turnComplete"] is True and len(_dd["turns"]) == 2 and _lv._dados("{}")["clientContent"]["turnComplete"] is False,
             "Earl ao vivo: dados antes da pergunta não pedem resposta")

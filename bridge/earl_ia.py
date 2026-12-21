@@ -64,9 +64,13 @@ SISTEMA_LIVE = SISTEMA.split("\n8.")[0] + """
 8. Antes de cada pergunta chega uma mensagem "DADOS DO APP" com tudo atualizado. Não responda a ela; use os dados
    mais recentes para responder a pergunta que vem em seguida (falada ou escrita).
 9. Você está falando no rádio com o caçador, no meio da caçada: frases curtas, sem rodeio, só o que importa.
-10. Quando chegar "AVISO DO APP PARA FALAR", não é pergunta: diga esse aviso ao caçador do seu jeito de Earl, em uma ou
-   duas frases curtas, mudando as palavras de uma vez para outra. Mantenha exatamente todos os números, nomes, distâncias,
-   direções e o vento; não acrescente nem tire informação e não dê dica além do aviso."""
+10. Mensagem escrita que começa com "[RECADO DO APP]" não é pergunta: diga ao caçador a informação que vem nela, do seu
+   jeito de Earl, em uma ou duas frases curtas, mudando as palavras de uma vez para outra. Mantenha exatamente todos os
+   números, nomes, distâncias, direções e o vento; não acrescente nem tire informação e não dê dica além do recado.
+   Nunca diga em voz alta "recado do app", "aviso do app" nem nada entre colchetes.
+11. Só dê recado quando uma mensagem "[RECADO DO APP]" acabou de chegar. Numa pergunta falada, nunca invente recado, aviso
+   ou alerta por conta própria. Se o áudio vier vazio, só com barulho ou sem pergunta que dê para entender, diga apenas
+   que não ouviu direito e peça para repetir, em uma frase."""
 
 ESQUEMA = {"type": "OBJECT", "properties": {"pergunta": {"type": "STRING"}, "resposta": {"type": "STRING"}},
            "required": ["pergunta", "resposta"]}
@@ -664,6 +668,7 @@ class EarlIA:
             self._earl_live = lv = None
         if quer and not lv:
             self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE, self._earl_live_respondeu, tocar=tocar)
+            self._earl_live.ao_cortar = self._earl_live_cortou
         elif lv:
             lv.tocar_voz = tocar
         if lv and self.cfg.get("earl_manter") in ("vazio", "audio", "nada") and lv.manter != self.cfg["earl_manter"]:
@@ -710,6 +715,27 @@ class EarlIA:
                 falar_pc(texto)
         threading.Thread(target=vai, daemon=True).start()
         return True
+
+    def _earl_live_cortou(self, origem):
+        """21/12 14h42: a resposta ao vivo foi cortada (o Earl leu etiqueta do app em vez de responder). Na tecla, o caçador
+        ouve que precisa repetir; na pergunta escrita o app já cai no jeito sem conexão ao vivo."""
+        if origem == "tecla":
+            self.aviso_tecla = {"ts": time.time(), "texto": "O Earl não ouviu direito. Segure a tecla e pergunte de novo.", "falar": False}
+            if self.cfg.get("earl_voz_pc", True) is not False:
+                threading.Thread(target=falar_pc, args=("Não ouvi direito. Repete aí.",), daemon=True).start()
+
+    def earl_teste_aviso(self, texto):
+        """Teste: o Earl diz o recado pela conexão ao vivo. → o que ele falou (transcrição), se foi cortado e os tempos."""
+        self._earl_uso = time.time()
+        lv = self._earl_live_pronto()
+        if not lv:
+            return {"ok": False, "erro": "A conexão ao vivo não está ligada (abra o jogo ou faça uma pergunta escrita antes)."}
+        t = lv.aviso(texto)
+        if t is None:
+            return {"ok": False, "erro": "O Earl está ocupado com outra fala."}
+        fechou = t["fim"].wait(25)
+        return {"ok": bool(fechou and t.get("som") and not t.get("cortada")), "falou": t["resposta"].strip(),
+                "cortada": bool(t.get("cortada")), "comecou_s": t.get("som"), "pronta_s": t.get("gerou")}
 
     def _earl_live_pronto(self):
         lv = getattr(self, "_earl_live", None)

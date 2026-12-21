@@ -26,6 +26,17 @@ VOZ = "Charon"
 TAXA_SAIDA = 24000
 
 
+MARCA_RECADO = "[RECADO DO APP]"
+# 21/12 14h42 (teste no jogo): com a tecla apertada e ninguém falando, o Earl disse em voz alta "AVISO DO APP PARA FALAR:"
+# e inventou um aviso de urso. Fala que começa assim numa pergunta é cortada e não é guardada.
+FALA_PROIBIDA = ("aviso do app", "recado do app", "dados do app")
+
+
+def fala_proibida(texto):
+    t = "".join(c for c in str(texto or "").lower() if c.isalnum() or c == " ").strip()
+    return any(t.startswith(m) for m in FALA_PROIBIDA)
+
+
 class Fechado(Exception):
     pass
 
@@ -234,6 +245,7 @@ class EarlLive:
         self.conectado_em = None
         self.trocar = False
         self.manter = "vazio"            # o que mantém a sessão acordada: "vazio", "audio" ou "nada" (Ajustes avançados)
+        self.ao_cortar = lambda origem: None     # chamado quando uma resposta é cortada (o app avisa o caçador)
         self.quedas = []                 # horas das últimas quedas (para o registro não encher e para medir)
         self.thread = threading.Thread(target=self._laco, daemon=True)
         self.thread.start()
@@ -364,7 +376,7 @@ class EarlLive:
             d = p.get("inlineData") or {}
             if d.get("data") and not t.get("som") and t["origem"]:
                 t["som"] = time.time() - t["inicio"]
-            if d.get("data") and str(d.get("mimeType", "")).startswith("audio/") and self.tocar_voz:
+            if d.get("data") and str(d.get("mimeType", "")).startswith("audio/") and self.tocar_voz and not t.get("cortada"):
                 try:
                     if self.alto is None:
                         self.alto = AltoFalante()
@@ -375,6 +387,11 @@ class EarlLive:
             t["pergunta"] += sc["inputTranscription"]["text"]
         if (sc.get("outputTranscription") or {}).get("text"):
             t["resposta"] += sc["outputTranscription"]["text"]
+            if t["origem"] and not t.get("cortada") and fala_proibida(t["resposta"]):
+                t["cortada"] = True                     # leu a etiqueta em voz alta (e, na pergunta, inventou): cala
+                self.log(f"Earl ao vivo: fala cortada ({t['origem']}): {t['resposta'][:80]!r}")
+                if self.alto:
+                    self.alto.parar()
         if sc.get("generationComplete") and t["origem"] and not t.get("gerou"):
             # 21/12 10h: às vezes o "turnComplete" não vem; 4 s depois de a resposta estar pronta o turno fecha sozinho
             t["gerou"] = time.time() - t["inicio"]
@@ -394,10 +411,19 @@ class EarlLive:
         self.log(f"Earl ao vivo: começou a falar em {t.get('som') or 0:.1f} s; resposta pronta em {t.get('gerou') or 0:.1f} s; "
                  f"turno fechado em {time.time() - t['inicio']:.1f} s"
                  + (" (cortada)" if cortado else ""))
-        t["origem"] = None
-        t["fim"].set()
         if resp or t.get("som"):
             gemini_uso.registrar_ao_vivo("fala")
+        if t.get("cortada"):
+            t["som"] = None                             # para o aviso cair na voz do Windows (earl_falar_aviso)
+        t["origem"] = None
+        t["fim"].set()
+        if t.get("cortada"):
+            if orig != "aviso":
+                try:
+                    self.ao_cortar(orig)
+                except Exception as e:
+                    self.log(f"Earl ao vivo: aviso de fala cortada: {e}")
+            return
         if resp:
             try:
                 self.ao_responder(perg, resp, orig)
@@ -407,7 +433,8 @@ class EarlLive:
     def _novo_turno(self, origem, pergunta=""):
         if self.alto:
             self.alto.parar()                           # perguntou de novo: corta a fala anterior
-        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None, "gerou": None}
+        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None, "gerou": None,
+                       "cortada": False}
         return self._turno
 
     def _dados(self, contexto_txt, extra=None):
@@ -425,7 +452,7 @@ class EarlLive:
                 return None
             t = self._novo_turno("aviso", texto)
             self.ws.enviar(json.dumps({"clientContent": {"turns": [{"role": "user", "parts": [
-                {"text": "AVISO DO APP PARA FALAR (não é pergunta): " + texto}]}], "turnComplete": True}}))
+                {"text": MARCA_RECADO + " " + texto}]}], "turnComplete": True}}))
             return t
 
     # --- perguntar pela voz (tecla)
@@ -451,4 +478,4 @@ class EarlLive:
             self.ws.enviar(json.dumps(self._dados(contexto_txt, "PERGUNTA DO JOGADOR: " + pergunta)))
         if not t["fim"].wait(esperar) and self._turno is t:
             self._fim_turno(cortado=True)               # não fechou sozinho: fecha aqui para a sessão não ficar presa
-        return t["resposta"].strip() or None
+        return None if t.get("cortada") else (t["resposta"].strip() or None)

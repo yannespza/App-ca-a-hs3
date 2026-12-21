@@ -7411,6 +7411,8 @@ class Handler(BaseHTTPRequestHandler):
             r = APP.configurar(chave, t)
             return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
         if p == "/api/earl_teste":   # 21/12: testa a chave do Gemini com uma pergunta curtinha
+            if corpo.get("aviso"):    # 21/12 14h50: faz o Earl dizer um recado de teste e devolve o que ele falou
+                return self.responder(200, APP.earl_teste_aviso(str(corpo["aviso"])[:300]))
             return self.responder(200, APP.earl_teste())
         if p == "/api/earl":   # 21/12: Pergunte ao Earl por escrito (do app no PC ou no celular)
             return self.responder(200, APP.earl_perguntar(texto=str(corpo.get("texto") or "").strip()[:500], origem="app"))
