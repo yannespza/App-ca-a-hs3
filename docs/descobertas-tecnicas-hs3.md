@@ -1098,3 +1098,15 @@ em Ajustes. O app manda só os dados do último tiro (abate ou ferido vivo, o ma
 
 **Pedidos de moradores (`bridge/avulsas.py`).** O contrato é o do app; o Gemini escreve só quem pediu (lista fixa de moradores por
 reserva) e o motivo. Um pedido para até 8 ofertas. O texto é descartado se tiver número, morador de fora da lista ou nome da história.
+
+**21/12 17h11, v0.1.524: a tecla do Earl tem uma função só** (usuário: "O botão do Earl pode ser um só. Assim eu pergunto direto pra
+ele o que quero saber"). Saíram o toque curto e o botão "Comentar o último tiro". Os dados completos do último tiro vão no contexto de
+toda pergunta (`ultimo_tiro_em_detalhe`). Tecla solta antes de 0,35 s não envia nada (só o bipe grave).
+
+**Teste dentro do jogo (21/12 17h23–17h27, Colorado, jogo aberto pela Steam):**
+- Card do fim da missão com voz: registro "cards da história no jogo: descoberta, missao (com voz)". Na 1ª vez o áudio da descoberta
+  não estava guardado: o card saiu sem voz e o áudio ficou pronto em 3,8 s (lite); na 2ª vez os dois cards saíram com voz, o primeiro
+  por 21 s e o segundo por 30 s. Sem erro no alto-falante.
+- Pergunta escrita "Como foi o meu último tiro?" pelo ao vivo: resposta com os dados certos (26 m, pulmão e fígado, 16 s, animal jovem).
+- Tecla (trocada para Y no teste e devolvida ao Mouse4): toque de 0,15 s não gerou pergunta; segurar 3 s gerou uma.
+- Nos prints, uma janela de outro programa (mascarada) cobria o meio da tela: só a borda de baixo do card foi vista.
