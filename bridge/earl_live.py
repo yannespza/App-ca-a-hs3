@@ -472,9 +472,10 @@ class EarlLive:
         self.ws.enviar(json.dumps({"realtimeInput": {"activityEnd": {}}}))
 
     # --- perguntar por escrito (app)
-    def texto(self, contexto_txt, pergunta, esperar=25):
+    def texto(self, contexto_txt, pergunta, esperar=25, origem="app", mostrar=None):
+        """mostrar: o que fica guardado como pergunta na conversa (o toque de "comenta o tiro" manda um texto comprido)."""
         with self._trava:
-            t = self._novo_turno("app", pergunta)
+            t = self._novo_turno(origem, mostrar or pergunta)
             self.ws.enviar(json.dumps(self._dados(contexto_txt, "PERGUNTA DO JOGADOR: " + pergunta)))
         if not t["fim"].wait(esperar) and self._turno is t:
             self._fim_turno(cortado=True)               # não fechou sozinho: fecha aqui para a sessão não ficar presa

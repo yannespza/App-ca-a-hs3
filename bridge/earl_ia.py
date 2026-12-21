@@ -37,6 +37,8 @@ ESPERA_S = 25
 TOTAL_S = 55
 MAX_FALA_S = 20
 MIN_FALA_S = 0.4
+TOQUE_S = 0.35                 # tecla solta antes disso = toque curto: o Earl comenta o último tiro (21/12 16h35)
+PERGUNTA_TIRO = "Comenta o meu último tiro."
 CONTEXTO_S = 20                # o contexto é refeito no máximo a cada 20 s (pergunta seguida usa o mesmo)
 HISTORICO = 30
 
@@ -327,6 +329,7 @@ class EarlIA:
                 "ao_vivo_ligado": self.cfg.get("earl_ao_vivo", True) is not False,
                 "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
+                "toque_tiro": self.cfg.get("earl_toque_tiro", True) is not False,
                 "uso": gemini_uso.resumo(),
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
                 "ao_vivo": self._earl_live_info(),
@@ -593,8 +596,61 @@ class EarlIA:
         return info
 
     # --- perguntar
-    def earl_perguntar(self, texto=None, audio=None, origem="app"):
-        """Faz a pergunta (texto ou áudio WAV). Mostra no jogo, fala e guarda na conversa. → dict para a tela."""
+    def earl_tiro_para_comentar(self):
+        """O tiro mais recente (abate ou animal ferido ainda vivo) com tudo o que o app sabe dele. None sem tiro."""
+        import missoes
+        import painel
+        from especies import nome_especie
+        ab = (self.dados.get("abates") or [])[-1:]
+        fer = sorted((a for a in (self.alvejados() or {}).values() if a.get("vivo")), key=lambda x: -(x.get("ts") or 0))[:1]
+        if fer and (not ab or (fer[0].get("ts") or 0) > (ab[0].get("ts") or 0)):
+            a = fer[0]
+            prog = self.prognostico_ferido(a.get("sangue")) if a.get("sangue") is not None else {}
+            d = {"resultado": "ferido, ainda vivo", "especie": nome_especie(a.get("especie")) or a.get("especie"),
+                 "sexo": "macho" if a.get("sexo") == 0 else "fêmea" if a.get("sexo") == 1 else None,
+                 "tiros_que_levou": a.get("tiros"),
+                 "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o] or ["só carne"],
+                 "sangramento_pct_do_que_mata": (prog or {}).get("pct"), "morre_do_ferimento": (prog or {}).get("morre"),
+                 "segundos_ate_morrer": (prog or {}).get("segundos")}
+            eu = self._earl_eu()
+            if eu:
+                todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
+                bicho = next((x for x in todos if str(x.get("id")) == str(a.get("id")) and isinstance(x.get("x"), (int, float))), None)
+                if bicho:
+                    d["onde_esta_agora"] = {"distancia_m": int(((bicho["x"] - eu["x"]) ** 2 + (bicho["y"] - eu["y"]) ** 2) ** 0.5 / 100),
+                                            "direcao": painel._rumo_nome(painel._rumo_bussola(eu, bicho)),
+                                            "fazendo": COMPORTAMENTO_PT.get(bicho.get("comp"), bicho.get("comp"))}
+            return {k: v for k, v in d.items() if v is not None}
+        if not ab:
+            return None
+        a = ab[0]
+        nm = a.get("nota_manejo") or {}
+        d = {"resultado": "abatido", "especie": a.get("especie_nome") or nome_especie(a.get("especie")), "sexo": a.get("sexo_nome"),
+             "peso_kg": round(a["peso_kg"]) if isinstance(a.get("peso_kg"), (int, float)) else None,
+             "distancia_m": a.get("distancia_m"), "tiros": a.get("tiros"),
+             "onde_pegou": a.get("orgaos_nome") or [missoes.nome_orgao(o) for o in a.get("orgaos") or []],
+             "pegou_orgao_vital": a.get("vital"), "segundos_ate_cair": a.get("segundos_ate_morte"),
+             "arma": a.get("arma_nome") or a.get("arma"), "calibre_certo_para_a_especie": a.get("calibre_compativel"),
+             "com_luneta": a.get("tem_luneta"), "atirou_de": a.get("estrutura_tipo"),
+             "altura_acima_do_animal_m": a.get("de_cima_m"), "animal_veio_atraido": a.get("atraido"),
+             "pontos_de_trofeu": a.get("pontos_trofeu"), "medalha": {1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}.get(a.get("medalha_nivel")),
+             "manejo_da_reserva": nm.get("motivos"), "hora_do_jogo": _hora(a.get("hora_jogo")), "clima": a.get("clima")}
+        return {k: v for k, v in d.items() if v is not None}
+
+    def earl_comentar_tiro(self, origem="tecla"):
+        """21/12 16h35 (usuário escolheu "Earl comenta o tiro"): toque curto na tecla do Earl. Ele diz se o último tiro foi
+        bom, por quê e o que mudar. Sem tiro nenhum, o app responde sozinho (não gasta a chave)."""
+        tiro = self.earl_tiro_para_comentar()
+        if not tiro:
+            self._earl_mostrar(PERGUNTA_TIRO, "Ainda não vi nenhum tiro seu para comentar.")
+            return {"ok": True, "resposta": "Ainda não vi nenhum tiro seu para comentar.", "sem_tiro": True}
+        texto = (PERGUNTA_TIRO + " Foi bom? Por quê? O que eu faço diferente no próximo? Fale só deste tiro, em até 3 frases. "
+                 "DADOS DESTE TIRO: " + json.dumps(tiro, ensure_ascii=False, separators=(",", ":")))
+        return self.earl_perguntar(texto=texto, origem=origem, mostrar=PERGUNTA_TIRO)
+
+    def earl_perguntar(self, texto=None, audio=None, origem="app", mostrar=None):
+        """Faz a pergunta (texto ou áudio WAV). Mostra no jogo, fala e guarda na conversa. → dict para a tela.
+        mostrar: o que fica na conversa no lugar do texto mandado (o "comenta o tiro" manda os dados do tiro junto)."""
         if self.cfg.get("earl_ia") is not True:
             return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."}
         if not texto and not audio:
@@ -604,13 +660,13 @@ class EarlIA:
         if lv:
             t0 = time.time()
             try:
-                resp = lv.texto(self.earl_contexto(), texto)
+                resp = lv.texto(self.earl_contexto(), texto, origem=origem, mostrar=mostrar)
             except Exception as e:
                 resp = None
                 print("Earl ao vivo (texto):", repr(e))
             if resp:
                 print(f"Earl ao vivo: pergunta escrita respondida em {time.time() - t0:.1f} s")
-                return {"ok": True, "pergunta": texto, "resposta": resp, "origem": origem, "modelo": "ao vivo", "ts": time.time()}
+                return {"ok": True, "pergunta": mostrar or texto, "resposta": resp, "origem": origem, "modelo": "ao vivo", "ts": time.time()}
         if not self._earl_trava.acquire(blocking=False):
             return {"ok": False, "erro": "O Earl ainda está respondendo a pergunta anterior."}
         self._earl_pensando = True
@@ -629,7 +685,8 @@ class EarlIA:
             if origem == "tecla":
                 self._earl_mostrar("", erro, erro=True)     # perguntou pela tecla: ouve o motivo
             return {"ok": False, "erro": erro}
-        item = {"ts": time.time(), "pergunta": r["pergunta"] or (texto or ""), "resposta": r["resposta"], "origem": origem, "modelo": r["modelo"]}
+        item = {"ts": time.time(), "pergunta": mostrar or r["pergunta"] or (texto or ""), "resposta": r["resposta"], "origem": origem,
+                "modelo": r["modelo"]}
         with self.lock:
             conv = self.dados.setdefault("earl_conversa", [])
             conv.append(item)
@@ -769,6 +826,15 @@ class EarlIA:
             while voz_cao.tecla_apertada(voz_cao.TECLAS[tecla][0]):
                 time.sleep(0.03)
 
+    def _earl_toque(self):
+        """Toque curto na tecla: dois bipes rápidos e o Earl comenta o último tiro."""
+        if self.cfg.get("earl_toque_tiro", True) is False:
+            voz_cao.bipe(330, 120)
+            return
+        voz_cao.bipe(990, 60)
+        voz_cao.bipe(990, 60)
+        threading.Thread(target=self.earl_comentar_tiro, kwargs={"origem": "tecla"}, daemon=True).start()
+
     def _earl_ouvir(self, vk):
         self._earl_uso = time.time()
         lv = self._earl_live_pronto()
@@ -798,6 +864,8 @@ class EarlIA:
         finally:
             mic.fechar()
         wav, seg = wav_de(blocos)
+        if time.time() - inicio < TOQUE_S + 0.15:          # (0,15 s é a espera do fim da gravação)
+            return self._earl_toque()
         if seg < MIN_FALA_S:
             voz_cao.bipe(330, 120)
             return
@@ -809,27 +877,33 @@ class EarlIA:
         """Ao vivo: os dados vão na hora, a fala vai sendo enviada enquanto a tecla está apertada (de 100 em 100 ms)."""
         voz_cao.bipe(880)
         inicio = time.time()
-        lv.voz_inicio(self.earl_contexto())
         mic = voz_cao.Microfone()
-        mic.abrir()
-        total, junto = 0, bytearray()
+        mic.abrir()                                        # o microfone abre já: os dados do app são montados depois
+        total, junto, comecou = 0, bytearray(), False
         try:
             while voz_cao.tecla_apertada(vk) and time.time() - inicio < MAX_FALA_S:
                 for b in mic.ler():
                     junto += b.tobytes()
-                if len(junto) >= 3200:                     # 100 ms de áudio a 16 kHz
+                if not comecou and time.time() - inicio >= TOQUE_S:
+                    lv.voz_inicio(self.earl_contexto())    # passou do toque curto: é pergunta falada
+                    comecou = True
+                if comecou and len(junto) >= 3200:         # 100 ms de áudio a 16 kHz
                     lv.voz_audio(bytes(junto))
                     total += len(junto)
                     junto = bytearray()
                 time.sleep(0.02)
-            time.sleep(0.15)
-            for b in mic.ler():
-                junto += b.tobytes()
-            lv.voz_audio(bytes(junto))
-            total += len(junto)
+            if comecou:
+                time.sleep(0.15)
+                for b in mic.ler():
+                    junto += b.tobytes()
+                lv.voz_audio(bytes(junto))
+                total += len(junto)
         finally:
             mic.fechar()
-            lv.voz_fim()
+            if comecou:
+                lv.voz_fim()
+        if not comecou:
+            return self._earl_toque()
         if total / 32000.0 < MIN_FALA_S:
             voz_cao.bipe(330, 120)
             return

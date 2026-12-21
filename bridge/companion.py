@@ -3120,7 +3120,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "earl_toque_tiro"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -7411,6 +7411,9 @@ class Handler(BaseHTTPRequestHandler):
             r = APP.configurar(chave, t)
             return self.responder(200, {**r, "tecla": t, "rotulo": voz_cao.TECLAS[t][2]})
         if p == "/api/earl_teste":   # 21/12: testa a chave do Gemini com uma pergunta curtinha
+            if corpo.get("tiro"):     # 21/12 16h35: o mesmo que o toque curto na tecla (o Earl comenta o último tiro)
+                return self.responder(200, APP.earl_comentar_tiro(origem="app") if APP.cfg.get("earl_ia") is True
+                                      else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."})
             if corpo.get("aviso"):    # 21/12 14h50: faz o Earl dizer um recado de teste e devolve o que ele falou
                 return self.responder(200, APP.earl_teste_aviso(str(corpo["aviso"])[:300]))
             return self.responder(200, APP.earl_teste())

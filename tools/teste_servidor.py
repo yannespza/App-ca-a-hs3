@@ -1274,6 +1274,34 @@ try:
     _dd = _lv._dados("{}", "PERGUNTA DO JOGADOR: oi")["clientContent"]
     confere(_dd["turnComplete"] is True and len(_dd["turns"]) == 2 and _lv._dados("{}")["clientContent"]["turnComplete"] is False,
             "Earl ao vivo: dados antes da pergunta não pedem resposta")
+    # 21/12 16h35: toque curto na tecla = o Earl comenta o último tiro (abate ou ferido vivo, o mais recente)
+    _ab_ant, _alv_ant2 = k.dados.get("abates"), k.alvejados
+    k.dados["abates"] = []
+    k.alvejados = lambda: {}
+    _ditos = []
+    _mostrar_ant = k._earl_mostrar
+    k._earl_mostrar = lambda p, r, erro=False: _ditos.append((p, r))
+    confere(k.earl_tiro_para_comentar() is None and k.earl_comentar_tiro().get("sem_tiro") and "nenhum tiro" in _ditos[-1][1],
+            "Earl comenta o tiro: sem tiro, responde sozinho (não gasta a chave)")
+    k.dados["abates"] = [{"ts": 100, "especie_nome": "Uapiti", "sexo_nome": "Macho", "peso_kg": 312.4, "distancia_m": 143.2, "tiros": 1,
+                          "orgaos_nome": ["Costelas", "Pulmão"], "vital": True, "segundos_ate_morte": 9.0, "calibre_compativel": True,
+                          "medalha_nivel": 3, "nota_manejo": {"motivos": ["+1 abate limpo"]}, "hora_jogo": 6.5}]
+    _tc = k.earl_tiro_para_comentar()
+    confere(_tc["resultado"] == "abatido" and _tc["especie"] == "Uapiti" and _tc["medalha"] == "ouro" and _tc["peso_kg"] == 312
+            and _tc["onde_pegou"] == ["Costelas", "Pulmão"] and _tc["hora_do_jogo"] == "06:30", f"Earl comenta o tiro: dados do abate ({_tc})")
+    k.alvejados = lambda: {"7": {"id": 7, "ts": 200, "vivo": True, "especie": "Animals.Types.Predator.Wolf", "sexo": 1, "tiros": 1,
+                                 "orgaos": ["Animals.Organs.Flesh", "Animals.Organs.Lungs"], "sangue": 20}}
+    _tf = k.earl_tiro_para_comentar()
+    confere(_tf["resultado"].startswith("ferido") and _tf["morre_do_ferimento"] is False and _tf["sangramento_pct_do_que_mata"] == 20
+            and _tf["sexo"] == "fêmea", f"Earl comenta o tiro: o ferido mais recente vem antes do abate ({_tf})")
+    _perg = []
+    _ep_ant = k.earl_perguntar
+    k.earl_perguntar = lambda **kw: _perg.append(kw) or {"ok": True}
+    k.earl_comentar_tiro(origem="tecla")
+    confere(_perg and _perg[0]["mostrar"] == earl_ia.PERGUNTA_TIRO and "DADOS DESTE TIRO" in _perg[0]["texto"] and '"sangramento_pct_do_que_mata":20' in _perg[0]["texto"]
+            and _perg[0]["origem"] == "tecla", "Earl comenta o tiro: manda os dados do tiro e guarda só a pergunta curta")
+    k.earl_perguntar, k._earl_mostrar, k.alvejados = _ep_ant, _mostrar_ant, _alv_ant2
+    k.dados["abates"] = _ab_ant
     _cg = earl_ia.chamar_gemini
     earl_ia.chamar_gemini = lambda *a, **kw: ({"pergunta": "e o tiro?", "resposta": "Foi bom.", "modelo": "m"}, None)
     try:
