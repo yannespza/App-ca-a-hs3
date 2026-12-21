@@ -563,7 +563,8 @@ class EarlIA:
         lv = getattr(self, "_earl_live", None)
         if not lv:
             return None
-        return {"pronto": lv.pronto(), "erro": lv.erro, "modelo": lv.modelo(), "quedas_10min": sum(1 for q in lv.quedas if time.time() - q < 600)}
+        return {"pronto": lv.pronto(), "erro": lv.erro, "modelo": lv.modelo(), "quedas_10min": sum(1 for q in lv.quedas if time.time() - q < 600),
+                "manter": lv.manter}
 
     def _earl_live_cuidar(self):
         """Mantém a conexão ao vivo aberta (como o app do engenheiro) enquanto o Earl está ligado com chave."""
@@ -582,6 +583,8 @@ class EarlIA:
             self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE, self._earl_live_respondeu, tocar=tocar)
         elif lv:
             lv.tocar_voz = tocar
+        if lv and self.cfg.get("earl_manter") in ("vazio", "audio", "nada") and lv.manter != self.cfg["earl_manter"]:
+            lv.manter = self.cfg["earl_manter"]
 
     def _earl_live_respondeu(self, pergunta, resposta, origem):
         item = {"ts": time.time(), "pergunta": pergunta, "resposta": resposta, "origem": origem, "modelo": "ao vivo"}

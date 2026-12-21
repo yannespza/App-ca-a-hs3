@@ -3144,6 +3144,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
+        if chave == "earl_manter" and valor in ("vazio", "audio", "nada"):   # 21/12: como manter a sessão ao vivo acordada
+            self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
+            return {"ok": True}
         if chave == "gemini_chave" and isinstance(valor, str) and len(valor) < 200:   # 21/12: chave do Gemini (só no config.json)
             self.cfg[chave] = valor.strip()
             salvar_json(CONFIG_PATH, self.cfg)

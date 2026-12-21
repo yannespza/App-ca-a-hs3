@@ -231,7 +231,7 @@ class EarlLive:
         self.ultimo_ping = time.time()
         self.conectado_em = None
         self.trocar = False
-        self.manter = True               # manda o silêncio que mantém a sessão; desliga sozinho se o servidor recusar
+        self.manter = "vazio"            # o que mantém a sessão acordada: "vazio", "audio" ou "nada" (Ajustes avançados)
         self.quedas = []                 # horas das últimas quedas (para o registro não encher e para medir)
         self.thread = threading.Thread(target=self._laco, daemon=True)
         self.thread.start()
@@ -267,9 +267,9 @@ class EarlLive:
                 self.quedas = (self.quedas + [time.time()])[-20:]
                 self.log(f"Earl ao vivo: {e} (durou {durou:.0f} s)")
                 txt = str(e).lower()
-                if self.manter and durou < 45 and ("invalid" in txt or "1007" in txt or "precondition" in txt):
-                    self.manter = False                 # o servidor não gostou do silêncio: volta a só religar
-                    self.log("Earl ao vivo: sem o silêncio de manutenção daqui em diante")
+                if self.manter != "nada" and durou < 45 and ("invalid" in txt or "1007" in txt or "precondition" in txt):
+                    self.manter = "nada"                # o servidor não gostou: volta a só religar
+                    self.log("Earl ao vivo: sem manutenção da sessão daqui em diante")
                 if durou > 30:
                     espera = 0                          # caiu depois de um bom tempo ligada: religa na hora
                 if time.time() - t0 < 5 and ("model" in txt or "not found" in txt or "not supported" in txt):
@@ -307,16 +307,19 @@ class EarlLive:
     def _vigia(self, ws):
         """A cada 20 s: um ping (conexão morta é descoberta antes de você precisar dela) e, parado, um instante de
         silêncio (21/12 9h50: sem nada chegando, o Google fechava a sessão por inatividade a cada minuto e meio)."""
-        silencio = json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(bytes(3200)).decode("ascii"),
-                                                           "mimeType": "audio/pcm;rate=16000"}}})
+        jeitos = {"audio": json.dumps({"realtimeInput": {"audio": {"data": base64.b64encode(bytes(3200)).decode("ascii"),
+                                                                    "mimeType": "audio/pcm;rate=16000"}}}),
+                  "vazio": json.dumps({"clientContent": {"turns": [], "turnComplete": False}})}
         while not self.parar_ and self.ws is ws:
             time.sleep(20)
             if self.ws is not ws:
                 break
+            if self._turno["origem"] and time.time() - self._turno["inicio"] > 45:
+                self._fim_turno(cortado=True)           # turno que nunca fechou não prende a sessão
             try:
                 ws.enviar(b"hs3", op=9)
-                if self.manter and self._pronto.is_set() and not self._turno["origem"]:
-                    ws.enviar(silencio)
+                if jeitos.get(self.manter) and self._pronto.is_set() and not self._turno["origem"]:
+                    ws.enviar(jeitos[self.manter])
             except Exception:
                 try:
                     ws.s.close()
@@ -367,6 +370,10 @@ class EarlLive:
             t["pergunta"] += sc["inputTranscription"]["text"]
         if (sc.get("outputTranscription") or {}).get("text"):
             t["resposta"] += sc["outputTranscription"]["text"]
+        if sc.get("generationComplete") and t["origem"] and not t.get("gerou"):
+            # 21/12 10h: às vezes o "turnComplete" não vem; 4 s depois de a resposta estar pronta o turno fecha sozinho
+            t["gerou"] = time.time() - t["inicio"]
+            threading.Timer(4.0, lambda tt=t: self._fim_turno() if self._turno is tt and tt["origem"] else None).start()
         if sc.get("turnComplete"):
             self._fim_turno()
             if self.trocar:
@@ -377,7 +384,8 @@ class EarlLive:
         if not t["origem"]:
             return
         perg, resp, orig = t["pergunta"].strip(), t["resposta"].strip(), t["origem"]
-        self.log(f"Earl ao vivo: começou a falar em {t.get('som') or 0:.1f} s; terminou em {time.time() - t['inicio']:.1f} s"
+        self.log(f"Earl ao vivo: começou a falar em {t.get('som') or 0:.1f} s; resposta pronta em {t.get('gerou') or 0:.1f} s; "
+                 f"turno fechado em {time.time() - t['inicio']:.1f} s"
                  + (" (cortada)" if cortado else ""))
         t["origem"] = None
         t["fim"].set()
@@ -390,7 +398,7 @@ class EarlLive:
     def _novo_turno(self, origem, pergunta=""):
         if self.alto:
             self.alto.parar()                           # perguntou de novo: corta a fala anterior
-        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None}
+        self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None, "gerou": None}
         return self._turno
 
     def _dados(self, contexto_txt, extra=None):
@@ -421,5 +429,6 @@ class EarlLive:
         with self._trava:
             t = self._novo_turno("app", pergunta)
             self.ws.enviar(json.dumps(self._dados(contexto_txt, "PERGUNTA DO JOGADOR: " + pergunta)))
-        t["fim"].wait(esperar)
+        if not t["fim"].wait(esperar) and self._turno is t:
+            self._fim_turno(cortado=True)               # não fechou sozinho: fecha aqui para a sessão não ficar presa
         return t["resposta"].strip() or None
