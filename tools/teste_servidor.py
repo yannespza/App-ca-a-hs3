@@ -1409,6 +1409,8 @@ try:
     _tf = k.earl_tiro_para_comentar()
     confere(_tf["resultado"].startswith("ferido") and _tf["morre_do_ferimento"] is False and _tf["sangramento_pct_do_que_mata"] == 20
             and _tf["sexo"] == "fêmea", f"Earl comenta o tiro: o ferido mais recente vem antes do abate ({_tf})")
+    confere((k._earl_tiros() or {}).get("ultimo_tiro_em_detalhe", {}).get("resultado", "").startswith("ferido"),
+            "Earl: a pergunta normal já leva os dados completos do último tiro (uma tecla só)")
     _perg = []
     _ep_ant = k.earl_perguntar
     k.earl_perguntar = lambda **kw: _perg.append(kw) or {"ok": True}

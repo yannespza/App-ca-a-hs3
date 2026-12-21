@@ -279,7 +279,6 @@ function earlBloco() {
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
       ${detectarBtn("earl_tecla")}${aviso}
       <label class="opcao-hud"><input type="checkbox" ${e.voz_pc ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_voz_pc', valor: this.checked })"><span>O Earl fala a resposta no PC (voz do Windows, em português)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.toque_tiro ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_toque_tiro', valor: this.checked })"><span>Toque curto na tecla (aperta e solta): o Earl comenta o seu último tiro, se foi bom, por quê e o que mudar. Dois bipes rápidos avisam que ele entendeu o toque</span></label>
       <h5>O que mais usa a sua chave</h5>
       <p><small>Sem chave, sem internet ou quando a cota do dia acaba, tudo isto volta sozinho a funcionar como antes.</small></p>
       <label class="opcao-hud"><input type="checkbox" ${e.avisos_voz ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_avisos_voz', valor: this.checked })"><span>Avisos falados na voz do Earl (no PC): espreita, missão urgente e alvo abatido, com as palavras dele. Precisa da conexão sempre ligada; sem ela, o aviso sai como antes</span></label>
@@ -288,8 +287,7 @@ function earlBloco() {
       <label class="opcao-hud"><input type="checkbox" ${e.narracao_no_jogo ? "checked" : ""} ${e.narracao ? "" : "disabled"} onchange="post('/api/config', { chave: 'narracao_no_jogo', valor: this.checked })"><span>Ler também dentro do jogo, junto com os cards da história (o card fica na tela enquanto a voz lê)</span></label>
       <label class="opcao-hud"><input type="checkbox" ${e.contratos_gemini ? "checked" : ""} onchange="post('/api/config', { chave: 'gemini_contratos', valor: this.checked })"><span>Contratos com pedido de morador: cada contrato novo ganha quem da região pediu e por quê (texto do Gemini). A regra e o pagamento continuam sendo os do app. Um pedido serve para todas as ofertas novas</span></label>
       <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
-        <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button>
-        <button class="kit-btn sec" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlTiro(this)">Comentar o último tiro</button></div>
+        <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
       ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}
       ${e.chave ? earlUso(e.uso) : ""}</div>`;
 }
@@ -339,17 +337,6 @@ async function earlPerguntar(campo) {
   moAviso("O Earl está pensando…");
   const r = await post("/api/earl", { texto: t });
   if (r && r.ok) { campo.value = ""; moAviso("Earl: " + r.resposta); }
-  else moAviso((r && r.erro) || "O Earl não respondeu.", "erro");
-  atualizar();
-}
-
-// 21/12 16h35: o mesmo que o toque curto na tecla do Earl
-async function earlTiro(btn) {
-  btn.disabled = true;
-  moAviso("O Earl está olhando o tiro…");
-  const r = await post("/api/earl_teste", { tiro: true });
-  btn.disabled = false;
-  if (r && r.ok) moAviso("Earl: " + r.resposta);
   else moAviso((r && r.erro) || "O Earl não respondeu.", "erro");
   atualizar();
 }

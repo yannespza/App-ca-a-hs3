@@ -37,7 +37,7 @@ ESPERA_S = 25
 TOTAL_S = 55
 MAX_FALA_S = 20
 MIN_FALA_S = 0.4
-TOQUE_S = 0.35                 # tecla solta antes disso = toque curto: o Earl comenta o último tiro (21/12 16h35)
+TOQUE_S = 0.35                 # tecla solta antes disso não é pergunta (nem chega a ser enviada)
 PERGUNTA_TIRO = "Comenta o meu último tiro."
 CONTEXTO_S = 20                # o contexto é refeito no máximo a cada 20 s (pergunta seguida usa o mesmo)
 HISTORICO = 30
@@ -329,7 +329,6 @@ class EarlIA:
                 "ao_vivo_ligado": self.cfg.get("earl_ao_vivo", True) is not False,
                 "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
-                "toque_tiro": self.cfg.get("earl_toque_tiro", True) is not False,
                 "narracao": self.cfg.get("narracao_historia", True) is not False,
                 "contratos_gemini": self.cfg.get("gemini_contratos", True) is not False,
                 "narracao_no_jogo": self.cfg.get("narracao_no_jogo", True) is not False,
@@ -521,6 +520,12 @@ class EarlIA:
                         "segundos_ate_morrer": (prog or {}).get("segundos")})
         if fer:
             r["feridos_vivos"] = fer
+        try:                                # 21/12 17h11: tudo do tiro mais recente, para "como foi o meu tiro?"
+            ult = self.earl_tiro_para_comentar()
+            if ult:
+                r["ultimo_tiro_em_detalhe"] = ult
+        except Exception as e:
+            print("Earl (último tiro):", repr(e))
         return r or None
 
     def _earl_historia(self):
@@ -830,13 +835,9 @@ class EarlIA:
                 time.sleep(0.03)
 
     def _earl_toque(self):
-        """Toque curto na tecla: dois bipes rápidos e o Earl comenta o último tiro."""
-        if self.cfg.get("earl_toque_tiro", True) is False:
-            voz_cao.bipe(330, 120)
-            return
-        voz_cao.bipe(990, 60)
-        voz_cao.bipe(990, 60)
-        threading.Thread(target=self.earl_comentar_tiro, kwargs={"origem": "tecla"}, daemon=True).start()
+        """Tecla solta cedo demais para ser pergunta: só o bipe grave. (21/12 17h11, usuário: "O botão do Earl pode ser um
+        só. Assim eu pergunto direto pra ele o que quero saber": o toque curto deixou de comentar o tiro.)"""
+        voz_cao.bipe(330, 120)
 
     def _earl_ouvir(self, vk):
         self._earl_uso = time.time()
