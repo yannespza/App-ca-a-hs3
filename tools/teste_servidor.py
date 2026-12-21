@@ -1132,6 +1132,16 @@ try:
     confere(earl_ia.chamar_gemini("", _ctx, pergunta="oi")[1].startswith("Falta a chave"), "Earl: sem chave")
     _wav, _seg = earl_ia.wav_de([earl_ia.array.array("h", [0] * 16000)])
     confere(_wav[:4] == b"RIFF" and abs(_seg - 1.0) < 0.01, "Earl: o áudio do microfone vira WAV")
+    # 21/12: contador do uso do Gemini (dia da cota no calendário do Pacífico; zera 5h de Brasília em dezembro)
+    import gemini_uso
+    import datetime as _dt
+    _t_brt = lambda a, m, d, h, mi=0: _dt.datetime(a, m, d, h + 3, mi, tzinfo=_dt.timezone.utc).timestamp()
+    confere(gemini_uso.dia_da_cota(_t_brt(2026, 12, 21, 4, 59)) == "2026-12-20" and gemini_uso.dia_da_cota(_t_brt(2026, 12, 21, 5, 0)) == "2026-12-21",
+            "uso do Gemini: o dia da cota vira às 5h de Brasília (dezembro)")
+    confere(gemini_uso.dia_da_cota(_t_brt(2026, 7, 10, 3, 59)) == "2026-07-09" and gemini_uso.dia_da_cota(_t_brt(2026, 7, 10, 4, 0)) == "2026-07-10",
+            "uso do Gemini: no verão de lá vira às 4h de Brasília")
+    confere(abs(gemini_uso.proxima_virada(_t_brt(2026, 12, 21, 12, 39)) - _t_brt(2026, 12, 22, 5, 0)) < 1, "uso do Gemini: hora em que zera")
+    _uso_antes = gemini_uso.resumo()["total"]
     # 21/12 (só o que é falado usa a chave; sem chave, como antes): ordem ao cão que o Windows não entendeu
     _okc = {"candidates": [{"content": {"parts": [{"text": json.dumps({"frase": "pega pega"})}]}}]}
     _fr, _e = earl_ia.entender_cao("CHAVE", _wav, ["pega", "pega pega", "vem"], abrir=_abre([503, _okc]))
@@ -1155,6 +1165,15 @@ try:
         earl_ia.entender_cao = _ec
         k.cfg.pop("gemini_voz_cao", None)
         k.cfg.pop("gemini_chave", None)
+    _u = gemini_uso.resumo()
+    _uc = {x["uso"]: x for x in _u["usos"]}
+    _mc = {x["modelo"]: x for x in _u["modelos"]}
+    confere(_u["total"] == _uso_antes + 2 and _uc["cao"]["pedidos"] == 2 and _mc[earl_ia.MODELOS[0]]["falhas"] >= 1,
+            f"uso do Gemini: conta os pedidos do cão e o modelo cheio ({_u['total']}, {_uc.get('cao')})")
+    gemini_uso.registrar("pergunta", "modelo-x", "cota_dia")
+    _u = gemini_uso.resumo()
+    confere("modelo-x" in _u["esgotados"] and os.path.exists(gemini_uso.ARQUIVO) and k.earl_status()["uso"]["dia"] == _u["dia"],
+            "uso do Gemini: marca a cota do dia que acabou, grava e aparece nos Ajustes")
     # aviso falado sem chave nem conexão: sai como sempre saiu
     import cards_jogo as _cj
     _avisar = lambda *a, **kw: _cj.CardsJogo.avisar(k, *a, **kw)

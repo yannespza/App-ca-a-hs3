@@ -74,6 +74,7 @@ from recordes_lider import RecordesLider
 import historia
 from historia_app import HistoriaApp
 import voz_cao
+import gemini_uso
 from zonas_bandos import ZonasBandos
 
 
@@ -740,6 +741,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
 
     def __init__(self):
         self.cfg = carregar_config()
+        gemini_uso.ARQUIVO = os.path.join(BASE_DIR, "gemini_uso.json")   # 21/12: contador do uso do Gemini
         self.lock = Cadeado()   # 04/12: reentrante (pegar de novo dentro do ciclo travou o app em 01/12)
         self.estado = {}
         self.estado_lido_em = 0

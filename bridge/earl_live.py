@@ -16,6 +16,8 @@ import struct
 import threading
 import time
 
+import gemini_uso
+
 HOST = "generativelanguage.googleapis.com"
 CAMINHO = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="
 # o do engenheiro (já funcionando com a chave do usuário) primeiro; o estável de reserva
@@ -267,6 +269,8 @@ class EarlLive:
                 self.quedas = (self.quedas + [time.time()])[-20:]
                 self.log(f"Earl ao vivo: {e} (durou {durou:.0f} s)")
                 txt = str(e).lower()
+                if "quota" in txt or "exceeded" in txt or "resource_exhausted" in txt or "resource exhausted" in txt:
+                    gemini_uso.registrar_ao_vivo("cota")
                 if self.manter != "nada" and durou < 45 and ("invalid" in txt or "1007" in txt or "precondition" in txt):
                     self.manter = "nada"                # o servidor não gostou: volta a só religar
                     self.log("Earl ao vivo: sem manutenção da sessão daqui em diante")
@@ -338,6 +342,7 @@ class EarlLive:
                 self.erro = None
                 self.conectado_em = time.time()
                 self._pronto.set()
+                gemini_uso.registrar_ao_vivo("conexao")
                 self.log(f"Earl ao vivo: conectado ({self.modelo()})")
             sr = m.get("sessionResumptionUpdate")
             if sr and sr.get("resumable") and sr.get("newHandle"):
@@ -391,6 +396,8 @@ class EarlLive:
                  + (" (cortada)" if cortado else ""))
         t["origem"] = None
         t["fim"].set()
+        if resp or t.get("som"):
+            gemini_uso.registrar_ao_vivo("fala")
         if resp:
             try:
                 self.ao_responder(perg, resp, orig)

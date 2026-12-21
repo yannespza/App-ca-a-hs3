@@ -22,6 +22,7 @@ import urllib.request
 import wave
 
 import earl_live
+import gemini_uso
 import voz_cao
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
@@ -89,6 +90,17 @@ def wav_de(blocos, taxa=voz_cao.Microfone.TAXA):
     return buf.getvalue(), len(pcm) / float(taxa)
 
 
+def marcar_erro(uso, modelo, codigo, corpo):
+    """21/12: conta no gemini_uso o pedido que voltou com erro."""
+    txt = str(corpo or "")
+    if codigo == 429:
+        gemini_uso.registrar(uso, modelo, "cota_dia" if "PerDay" in txt else "cota_minuto")
+    elif codigo in (500, 502, 503, 504):
+        gemini_uso.registrar(uso, modelo, "cheio")
+    else:
+        gemini_uso.registrar(uso, modelo, "erro")
+
+
 def erro_amigavel(codigo, corpo):
     """Erro da API → frase para o caçador. (None se dá para tentar o outro modelo.)"""
     txt = str(corpo or "")
@@ -102,7 +114,7 @@ def erro_amigavel(codigo, corpo):
 
 
 def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=ESPERA_S,
-                  total=TOTAL_S):
+                  total=TOTAL_S, uso="pergunta"):
     """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
     if not chave:
         return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
@@ -137,6 +149,7 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                 except Exception:
                     txt = ""
                 print(f"Earl: {modelo}{' (pensando)' if pensar else ''} erro {e.code} em {time.time() - t0:.1f} s: {txt[:200]!r}")
+                marcar_erro(uso, modelo, e.code, txt)
                 if e.code == 400 and pensar and "thinking" in txt.lower():
                     continue                                    # modelo sem esse ajuste: tenta sem ele
                 amigo = erro_amigavel(e.code, txt)
@@ -151,18 +164,22 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                 break                                           # tenta o próximo modelo
             except TimeoutError as e:
                 print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
+                gemini_uso.registrar(uso, modelo, "mudo")
                 ultimo = "O Gemini demorou demais para responder. Tente de novo."
                 break                                           # mudo: tenta o próximo modelo
             except (urllib.error.URLError, OSError) as e:
                 if isinstance(getattr(e, "reason", None), TimeoutError) or "timed out" in str(e):
                     print(f"Earl: {modelo} sem resposta em {time.time() - t0:.1f} s: {e!r}")
+                    gemini_uso.registrar(uso, modelo, "mudo")
                     ultimo = "O Gemini demorou demais para responder. Tente de novo."
                     break
                 print(f"Earl: {modelo} sem conexão em {time.time() - t0:.1f} s: {e!r}")
                 return None, f"Sem conexão com o Gemini ({getattr(e, 'reason', e)})."
             except ValueError:
+                gemini_uso.registrar(uso, modelo, "erro")
                 ultimo = "O Gemini mandou uma resposta que o app não entendeu."
                 break
+            gemini_uso.registrar(uso, modelo, "ok")
             texto = "".join(p.get("text") or "" for c in (resp.get("candidates") or [])[:1]
                             for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
             try:
@@ -215,6 +232,7 @@ def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=C
                 txt = e.read().decode("utf-8", "replace")
             except Exception:
                 txt = ""
+            marcar_erro("cao", modelo, e.code, txt)
             if e.code == 400 and pensar and "thinking" in txt.lower():
                 continue                                # modelo sem esse ajuste: o mesmo, sem ele
             if e.code in (400, 401, 403):
@@ -222,7 +240,10 @@ def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=C
             tentativas = [t for t in tentativas if t[0] != modelo]
             continue                                    # cheio ou sem cota: tenta o outro lite
         except (urllib.error.URLError, OSError, ValueError) as e:
+            if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError) or "timed out" in str(e):
+                gemini_uso.registrar("cao", modelo, "mudo")
             return None, f"sem resposta ({e!r})"[:120]
+        gemini_uso.registrar("cao", modelo, "ok")
         texto = "".join(p.get("text") or "" for c in (resp.get("candidates") or [])[:1]
                         for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
         try:
@@ -301,6 +322,7 @@ class EarlIA:
                 "ao_vivo_ligado": self.cfg.get("earl_ao_vivo", True) is not False,
                 "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
+                "uso": gemini_uso.resumo(),
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
                 "ao_vivo": self._earl_live_info(),
                 "conversa": list((self.dados.get("earl_conversa") or [])[-8:])[::-1]}
@@ -549,7 +571,7 @@ class EarlIA:
         ctx = self.earl_contexto()
         t_ctx = time.time() - t0
         t1 = time.time()
-        r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.")
+        r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), "{}", pergunta="Diga só: tudo certo.", uso="teste")
         info = {"ok": not erro, "erro": erro, "modelo": (r or {}).get("modelo"), "resposta": (r or {}).get("resposta"),
                 "segundos": round(time.time() - t1, 1), "dados_letras": len(ctx), "dados_segundos": round(t_ctx, 2)}
         try:

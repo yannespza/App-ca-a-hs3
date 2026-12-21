@@ -285,7 +285,24 @@ function earlBloco() {
       <label class="opcao-hud"><input type="checkbox" ${e.voz_cao_gemini ? "checked" : ""} onchange="post('/api/config', { chave: 'gemini_voz_cao', valor: this.checked })"><span>Comandos do cão por voz: quando o Windows não entender (ex.: "pega pega"), o Gemini tenta entender. Leva 1 a 5 segundos; "vai lá" continua só pelo Windows</span></label>
       <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
         <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
-      ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}</div>`;
+      ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}
+      ${e.chave ? earlUso(e.uso) : ""}</div>`;
+}
+// 21/12: quanto deste app já foi para o Gemini hoje (o Google não informa pela API quanto falta)
+function earlUso(u) {
+  if (!u) return "";
+  const zera = new Date(u.zera_em * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const usos = (u.usos || []).map(x => `<tr><td>${esc(x.nome)}</td><td>${x.pedidos}</td></tr>`).join("");
+  const mods = (u.modelos || []).map(m => `<tr><td>${esc(m.modelo)}</td><td>${m.pedidos}</td><td>${m.cota_dia ? `<b style="color:#b3261e">acabou a cota de hoje</b>` : m.cota_minuto ? `${m.cota_minuto}× “espere um minuto”` : "ok"}</td></tr>`).join("");
+  const av = u.ao_vivo || {};
+  const sem = (u.semana || []).map(d => `${esc(d.dia.slice(8, 10) + "/" + d.dia.slice(5, 7))}: ${d.pedidos}${d.falas_ao_vivo ? ` + ${d.falas_ao_vivo} ao vivo` : ""}`).join(" · ");
+  return `<details class="earl-uso" open><summary><b>Uso do Gemini hoje</b> (deste app): ${u.total} pedido${u.total === 1 ? "" : "s"}${av.falas ? ` + ${av.falas} fala${av.falas === 1 ? "" : "s"} ao vivo` : ""}. Zera às ${zera}.</summary>
+      ${u.esgotados && u.esgotados.length ? `<p style="color:#b3261e">Cota de hoje acabou em: ${u.esgotados.map(esc).join(", ")}. O app passa sozinho para os outros modelos.</p>` : ""}
+      ${usos ? `<table class="earl-uso-tab"><tr><th>Uso</th><th>Pedidos</th></tr>${usos}</table>` : `<p><small>Nenhum pedido hoje.</small></p>`}
+      ${mods ? `<table class="earl-uso-tab"><tr><th>Modelo</th><th>Pedidos</th><th>Cota</th></tr>${mods}</table>` : ""}
+      <p><small>Conexão ao vivo hoje: ${av.conexoes || 0} conexão(ões), ${av.falas || 0} fala(s)${av.quedas_cota ? `, <b style="color:#b3261e">${av.quedas_cota} queda(s) por cota</b>` : ""}. Ela tem limites próprios do Google, à parte dos pedidos.</small></p>
+      ${sem ? `<p><small>Últimos dias: ${sem}</small></p>` : ""}
+      <p><small>O Google não informa pela API quanto falta. O limite de cada modelo e o total (inclusive o que outro app gasta com a mesma chave, como o engenheiro do AMS2) estão em <b>aistudio.google.com/rate-limit</b>. A cota é por modelo e zera à meia-noite do horário do Pacífico.</small></p></details>`;
 }
 function earlAoVivo(e) {
   const v = e.ao_vivo;
