@@ -1070,3 +1070,31 @@ Para abrir o jogo de longe (somar ao roteiro da manhã):
 - O microfone do PC pega falas do ambiente com a tecla apertada (a transcrição trouxe frases que ninguém disse ao Earl).
 - Janela de outro programa (não liberado) no meio da tela aparece mascarada nos prints; o clique em "Sim" do sair do jogo
   funcionou mesmo assim. Enter não confirma o sair.
+
+## Gemini: comentário do tiro, narração e pedidos de moradores (21/12, v0.1.521 a 523)
+
+**Earl comenta o tiro (`earl_ia.earl_comentar_tiro`).** Toque curto na tecla do Earl (solta antes de `TOQUE_S` = 0,35 s) ou o botão
+em Ajustes. O app manda só os dados do último tiro (abate ou ferido vivo, o mais recente) como pergunta escrita. No ao vivo, o
+`activityStart` só é enviado depois de 0,35 s de tecla apertada: assim o toque curto não vira pergunta vazia. Teste no PC: 2 s.
+
+**Voz do cão pelo Gemini** já existia desde a v0.1.517 (`earl_ia.entender_cao`). Conferido em 21/12 com áudio de voz sintética
+("Pega! Pega!"): devolveu "pega" em 1,9 s, com 36 frases na lista. Com microfone de verdade ainda não foi usado (0 vezes no registro).
+
+**Narração da história (`bridge/narrador.py`).**
+- Modelos de voz (TTS) pela mesma rota `generateContent`: `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`,
+  `gemini-3.1-flash-tts-preview`. No 3.8 cada fala é uma parte com `speech_metadata` (`speaker`, `style`); duas vozes vão em
+  `speechConfig.multiSpeakerVoiceConfig.speakerVoiceConfigs` (no máximo 2 por pedido); uma voz só vai em
+  `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName`. A resposta traz o áudio em `inlineData` (PCM 24 kHz, 16 bits, mono).
+- Vozes aceitas no teste: Algieba (narrador), Charon (Earl), Orus, Algenib, Puck, Umbriel, Iapetus.
+- Tempo medido: 4 a 9 s para 6 a 27 s de áudio.
+- **Cota grátis de voz é pequena:** o `gemini-3.8-flash-tts` recusou (429, cota do dia) depois de 7 pedidos; o lite atendeu em
+  seguida. Por isso: cada texto é pedido uma vez e guardado (`%LOCALAPPDATA%\HS3Companion\narracao`, até 100 MB), só os dois
+  áudios do card do jogo são preparados antes, e o modelo sem cota no dia vai para o fim da fila.
+- O card do jogo nunca espera a voz: sem áudio guardado, sai sem voz. Com áudio, o card fica na tela a duração da voz + 3 s
+  (mínimo 15 s, máximo 75 s) e a voz sai pelo `earl_live.AltoFalante`.
+- A decisão de 17/12 ("fica só texto") era sobre a voz gratuita do aparelho. Em 21/12 o dono escolheu a narração pelo Gemini.
+  A voz do aparelho continua fora (teste em `tools/teste_historia.py`).
+- Rota de conferência (só no PC): `POST /api/earl_teste {"narrar": {"falas": [[quem, texto]], "ouvir": true}}`.
+
+**Pedidos de moradores (`bridge/avulsas.py`).** O contrato é o do app; o Gemini escreve só quem pediu (lista fixa de moradores por
+reserva) e o motivo. Um pedido para até 8 ofertas. O texto é descartado se tiver número, morador de fora da lista ou nome da história.
