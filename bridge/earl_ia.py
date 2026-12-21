@@ -14,6 +14,7 @@ import base64
 import io
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -59,13 +60,16 @@ Regras:
    ainda não aconteceu: não adiante, não sugira e não confirme nada sobre o que vem pela frente; se perguntarem,
    desconverse como Earl faria ("isso a gente vê quando chegar lá").
 7. Nunca comece a resposta com "Rapaz". Pode chamar o jogador pelo primeiro nome de vez em quando.
+   Termine quando a informação acabar. Nunca use jeito de rádio nem fecho de confirmação: nada de "cópia", "copiado",
+   "câmbio", "entendido?", "na escuta", "certo?", "mantenha o foco" ou despedida no fim.
 8. No campo "pergunta", escreva o que o jogador perguntou (transcreva o áudio, em português). Se o áudio estiver
    vazio ou não der para entender, ponha "pergunta" vazia e peça, como Earl, para ele repetir."""
 
 SISTEMA_LIVE = SISTEMA.split("\n8.")[0] + """
 8. Antes de cada pergunta chega uma mensagem "DADOS DO APP" com tudo atualizado. Não responda a ela; use os dados
    mais recentes para responder a pergunta que vem em seguida (falada ou escrita).
-9. Você está falando no rádio com o caçador, no meio da caçada: frases curtas, sem rodeio, só o que importa.
+9. Você fala ao lado do caçador, no meio da caçada, em voz baixa: frases curtas, sem rodeio, só o que importa. A última
+   frase é a última informação (veja a regra 7: sem "cópia", "copiado", "câmbio" nem pergunta de confirmação).
 10. Mensagem escrita que começa com "[RECADO DO APP]" não é pergunta: diga ao caçador a informação que vem nela, do seu
    jeito de Earl, em uma ou duas frases curtas, mudando as palavras de uma vez para outra. Mantenha exatamente todos os
    números, nomes, distâncias, direções e o vento; não acrescente nem tire informação, não dê dica e não comente nem julgue (nada de "o tiro foi
@@ -74,6 +78,19 @@ SISTEMA_LIVE = SISTEMA.split("\n8.")[0] + """
 11. Só dê recado quando uma mensagem "[RECADO DO APP]" acabou de chegar. Numa pergunta falada, nunca invente recado, aviso
    ou alerta por conta própria. Se o áudio vier vazio, só com barulho ou sem pergunta que dê para entender, diga apenas
    que não ouviu direito e peça para repetir, em uma frase."""
+
+# 21/12 17h36 (usuário: "Pode tirar cópia, copiado, etc"): o que sobrar disso no texto sai antes de guardar ou mostrar
+_RADIO = re.compile(r"(?:\s*(?:c[óo]pia|copiado|copiou|c[âa]mbio|na escuta|entendido|mantenha o foco|c[âa]mbio e desligo)\s*[?.!…]*)+\s*$", re.I)
+
+
+def sem_radio(txt):
+    """Tira do fim da resposta os fechos de rádio ("Cópia?", "Copiado.", "Câmbio."). No meio da frase, nada muda."""
+    txt = str(txt or "").strip()
+    limpo = _RADIO.sub("", txt).rstrip(" ,;:-")
+    if not limpo:
+        return txt
+    return limpo if limpo[-1] in ".!?…" else limpo + "."
+
 
 ESQUEMA = {"type": "OBJECT", "properties": {"pergunta": {"type": "STRING"}, "resposta": {"type": "STRING"}},
            "required": ["pergunta", "resposta"]}
@@ -353,7 +370,7 @@ class EarlIA:
                 print(f"Earl: contexto {nome}:", repr(e))
         conv = (self.dados.get("earl_conversa") or [])[-3:]
         if conv:
-            ctx["conversa_anterior"] = [{"pergunta": x.get("pergunta"), "resposta": x.get("resposta")} for x in conv]
+            ctx["conversa_anterior"] = [{"pergunta": x.get("pergunta"), "resposta": sem_radio(x.get("resposta"))} for x in conv]
         txt = json.dumps(ctx, ensure_ascii=False, separators=(",", ":"))
         self._earl_ctx = (time.time(), txt)
         return txt
@@ -674,7 +691,7 @@ class EarlIA:
                 print("Earl ao vivo (texto):", repr(e))
             if resp:
                 print(f"Earl ao vivo: pergunta escrita respondida em {time.time() - t0:.1f} s")
-                return {"ok": True, "pergunta": mostrar or texto, "resposta": resp, "origem": origem, "modelo": "ao vivo", "ts": time.time()}
+                return {"ok": True, "pergunta": mostrar or texto, "resposta": sem_radio(resp), "origem": origem, "modelo": "ao vivo", "ts": time.time()}
         if not self._earl_trava.acquire(blocking=False):
             return {"ok": False, "erro": "O Earl ainda está respondendo a pergunta anterior."}
         self._earl_pensando = True
@@ -693,7 +710,7 @@ class EarlIA:
             if origem == "tecla":
                 self._earl_mostrar("", erro, erro=True)     # perguntou pela tecla: ouve o motivo
             return {"ok": False, "erro": erro}
-        item = {"ts": time.time(), "pergunta": mostrar or r["pergunta"] or (texto or ""), "resposta": r["resposta"], "origem": origem,
+        item = {"ts": time.time(), "pergunta": mostrar or r["pergunta"] or (texto or ""), "resposta": sem_radio(r["resposta"]), "origem": origem,
                 "modelo": r["modelo"]}
         with self.lock:
             conv = self.dados.setdefault("earl_conversa", [])
@@ -744,7 +761,9 @@ class EarlIA:
         if origem == "aviso":                    # aviso falado: não é conversa (o texto já saiu no app)
             print("Earl ao vivo (aviso):", resposta)
             return
-        item = {"ts": time.time(), "pergunta": pergunta, "resposta": resposta, "origem": origem, "modelo": "ao vivo"}
+        if sem_radio(resposta) != str(resposta or "").strip():
+            print("Earl ao vivo: ainda falou fecho de rádio:", str(resposta)[-50:])      # na voz não dá para cortar: só a regra evita
+        item = {"ts": time.time(), "pergunta": pergunta, "resposta": sem_radio(resposta), "origem": origem, "modelo": "ao vivo"}
         with self.lock:
             conv = self.dados.setdefault("earl_conversa", [])
             conv.append(item)

@@ -1346,6 +1346,16 @@ try:
     k.cfg.pop("gemini_chave")
     del k.narracao_pasta
 
+    # 21/12 17h36 (usuário: "Pode tirar cópia, copiado, etc")
+    confere(earl_ia.sem_radio("Tem uapiti a 501 metros ao norte. Cópia?") == "Tem uapiti a 501 metros ao norte."
+            and earl_ia.sem_radio("Veado a leste. Copiado. Mantenha o foco.") == "Veado a leste."
+            and earl_ia.sem_radio("Vá pelo vale, câmbio") == "Vá pelo vale."
+            and earl_ia.sem_radio("Guardei uma cópia do mapa para você.") == "Guardei uma cópia do mapa para você."
+            and earl_ia.sem_radio("Copiado.") == "Copiado.",
+            "Earl: fecho de rádio (cópia, copiado, câmbio) sai do fim da resposta; no meio da frase nada muda")
+    confere("copiado" in earl_ia.SISTEMA and "copiado" in earl_ia.SISTEMA_LIVE and "falando no rádio" not in earl_ia.SISTEMA_LIVE,
+            "Earl: as regras proíbem o jeito de rádio, por escrito e ao vivo")
+
     # 21/12 17h40: pedidos de moradores nos contratos (texto do Gemini; a regra é sempre a do app)
     import avulsas
     _lista_m = avulsas.moradores_de("Colorado")
