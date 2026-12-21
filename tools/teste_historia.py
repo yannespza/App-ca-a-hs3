@@ -753,5 +753,18 @@ confere(_pa({"extras": ["sem_alerta"], "meta": 1, "arma_txt": "Rifle de ferrolho
         "acessórios: o que você não tem vem da loja (o melhor)")
 confere(_pa({"extras": [], "meta": 1, "arma_txt": "Arco recurvo"}, cp=[_A + "Scope"]) == {}, "acessórios: arco fica com a mira de pinos")
 
+# 21/12 10h17: linha comprida da história: a continuação vai marcada com "c" (o mod junta no mesmo objetivo)
+_ql = historia._quebrar("História: Abata 2 perdizes-chukar com espingarda calibre 12: em voo")
+confere(len(_ql) == 2 and all(len(x) <= historia.HUD_LETRAS for x in _ql), f"linha do jogo quebra em palavra inteira ({_ql})")
+_dq = {"historia": {"ativa": {"id": "1.1"}, "hud": {"texto": "x" * 30 + " " + "y" * 40, "ts": time.time()}, "iniciada": 1, "feitas": {}}}
+_ma = historia.missao_ativa
+historia.missao_ativa = lambda dd: historia.MISSAO["1.1"]
+try:
+    _lq = historia.linha_hud(_dq).split("\n")
+finally:
+    historia.missao_ativa = _ma
+confere(len(_lq) == 2 and _lq[0].split("\t")[-1] == "0" and _lq[1].split("\t")[-1] == "c" and "<Progress>" in _lq[0] and "<Progress>" not in _lq[1],
+        f"linha do jogo: continuação marcada com c ({_lq})")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

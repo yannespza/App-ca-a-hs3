@@ -956,7 +956,8 @@ def linha_hud(dados):
         texto = objetivo(m, a)
     partes = _quebrar(limpo("História: " + texto))
     prog = f"<Progress>{progresso(a, m)}</> / {m['meta']}"
-    return "\n".join("O\t" + t + "\t" + (prog if i == 0 else "") + "\t0" for i, t in enumerate(partes))
+    # 21/12: da 2ª linha em diante vai a marca "c" (continua a de cima): o mod junta no mesmo objetivo
+    return "\n".join("O\t" + t + "\t" + (prog if i == 0 else "") + "\t0" + ("\tc" if i else "") for i, t in enumerate(partes))
 
 
 HUD_LETRAS = 60     # conferido no jogo em 17/12: a caixa de objetivos mostra ~62 letras e corta o COMEÇO da linha
