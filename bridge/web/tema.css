@@ -261,7 +261,7 @@ body.noite .marca-selo { background: #1a120c; }
 body.noite .marca-app h1, body.noite .local h1#nome-reserva, body.noite .num b { color: #ecdcb8; }
 body.noite .num:first-child b { color: var(--ouro); }
 body.noite .topo .num { border-color: #c9b48a; }
-body.noite .of-fala, body.noite .npc-funcao, body.noite .item-sub { color: var(--liquen); }
+body.noite .of-fala, body.noite .of-pedido, body.noite .npc-funcao, body.noite .item-sub { color: var(--liquen); }
 body.noite .topo .btn { color: #ecdcb8 !important; }
 
 /* modo noite: etiquetas verdes/vermelhas e avisos com cor fixa ficavam apagados no fundo escuro */

@@ -1346,6 +1346,49 @@ try:
     k.cfg.pop("gemini_chave")
     del k.narracao_pasta
 
+    # 21/12 17h40: pedidos de moradores nos contratos (texto do Gemini; a regra é sempre a do app)
+    import avulsas
+    _lista_m = avulsas.moradores_de("Colorado")
+    _ids_m = {"a1", "b2"}
+    confere(avulsas.conferir({"id": "a1", "morador": "Hank", "motivo": "Os coelhos roeram as caixas das colmeias e ele quer o bando longe da cerca"}, _ids_m, _lista_m)
+            == {"quem": "Hank, apicultor do vale", "motivo": "Os coelhos roeram as caixas das colmeias e ele quer o bando longe da cerca."},
+            "moradores: texto bom vira quem pediu e por quê")
+    confere(all(avulsas.conferir(x, _ids_m, _lista_m) is None for x in (
+        {"id": "a1", "morador": "Walter", "motivo": "Quer carne para o inverno que vem chegando no vale"},
+        {"id": "a1", "morador": "Hank", "motivo": "Precisa de 3 coelhos para a festa da escola do vale"},
+        {"id": "a1", "morador": "Hank", "motivo": "O velho Penway deixou a cerca aberta e os bichos entraram"},
+        {"id": "zz", "morador": "Hank", "motivo": "Os coelhos roeram as caixas das colmeias dele de novo"},
+        {"id": "a1", "morador": "Hank", "motivo": "Curto"})),
+            "moradores: nome de fora da lista, número, nome da história, contrato desconhecido ou texto curto são descartados")
+    confere(avulsas.conferir({"id": "b2", "morador": "Ruth", "motivo": "As crianças da escola querem ver de perto a coleira do cão de caça"}, _ids_m, _lista_m) is not None,
+            "moradores: palavra comum que contém nome da história (escola, coleira) não é barrada")
+
+    def _abrir_m(req, timeout=None):
+        _corpo_m = json.loads(req.data.decode("utf-8"))
+        confere("Hank" in _corpo_m["contents"][0]["parts"][0]["text"] and "Marque 10 animais" in _corpo_m["contents"][0]["parts"][0]["text"],
+                "moradores: o pedido leva a lista de moradores e o objetivo do contrato")
+        return _RespN({"candidates": [{"content": {"parts": [{"text": json.dumps([
+            {"id": "a1", "morador": "Ruth", "motivo": "Ela quer mostrar aos alunos quais bichos andam perto da escola nesta época"},
+            {"id": "b2", "morador": "Fulano", "motivo": "Texto de um morador que não existe na lista da reserva"}])}]}}]})
+    _ach_m, _err_m = avulsas.pedir_motivos("k", [{"id": "a1", "titulo": "Relatório", "objetivo": "Marque 10 animais diferentes com o binóculo.", "fala": "x", "contratante": "Earl"},
+                                                 {"id": "b2", "titulo": "Outro", "objetivo": "y", "fala": "z", "contratante": "Earl"}], "Colorado", abrir=_abrir_m)
+    confere(_err_m is None and list(_ach_m) == ["a1"] and _ach_m["a1"]["quem"] == "Ruth, professora da escola",
+            f"moradores: um pedido para várias ofertas; só fica o que passou na conferência ({_ach_m}, {_err_m})")
+    confere(k.avulsa_serve({"status": "oferta", "origem": "local"}) and not k.avulsa_serve({"status": "oferta", "origem": "local", "prazo_min": 45})
+            and not k.avulsa_serve({"status": "oferta", "origem": "local", "pedido": {"quem": "x"}}) and not k.avulsa_serve({"status": "paga", "origem": "local"})
+            , "moradores: só contrato comum em oferta ou ativo ganha pedido")
+    _ch_m = k.cfg.get("gemini_chave")
+    k.cfg["gemini_chave"] = ""
+    _sem_m = k.avulsas_ligado()
+    k.cfg["gemini_chave"] = "x"
+    k.cfg["gemini_contratos"] = False
+    confere(not _sem_m and not k.avulsas_ligado(), "moradores: sem chave ou desligado nos Ajustes, nada é pedido")
+    k.cfg.pop("gemini_contratos")
+    if _ch_m is None:
+        k.cfg.pop("gemini_chave")
+    else:
+        k.cfg["gemini_chave"] = _ch_m
+
     # 21/12 16h35: toque curto na tecla = o Earl comenta o último tiro (abate ou ferido vivo, o mais recente)
     _ab_ant, _alv_ant2 = k.dados.get("abates"), k.alvejados
     k.dados["abates"] = []

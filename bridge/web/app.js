@@ -947,6 +947,7 @@ function renderOfertas(d) {
   const of = d.ofertas;
   let html = of.map(m => `<div class="oferta">
       <div class="of-titulo">${esc(m.titulo)} ${m.dificuldade ? ` <span class="of-dif ${esc((m.dificuldade || "").normalize("NFD").replace(/[^a-z]/gi, "").toLowerCase())}">${esc(m.dificuldade)}</span>` : ""}</div>
+      ${m.pedido ? `<div class="of-pedido"><b>Pedido de ${esc(m.pedido.quem)}.</b> ${esc(m.pedido.motivo)}</div>` : ""}
       <div class="of-fala">“${esc(m.fala)}”</div>
       <div class="of-meta">${esc(m.descricao)}${m.local ? ` · ${imgMapa("DA_ContractZone_NavigationData", "🚩")} ${esc(m.local.nome)}` : ""}</div>
       ${seloContrato(m)}
@@ -974,6 +975,7 @@ function outrasReservas(d) {
 function renderAtivas(d) {
   const lista = d.ativas.map(m => `<div class="ativa">
       <div class="at-titulo"><span>${esc(m.titulo)}</span><span class="recomp">${recompensa(m)}</span></div>${seloContrato(m)}
+      ${m.pedido ? `<div class="of-pedido"><b>Pedido de ${esc(m.pedido.quem)}.</b> ${esc(m.pedido.motivo)}</div>` : ""}
       <div class="of-meta">${esc(m.descricao)}</div>
       ${alvoTocaia(m)}${indoTocaia(m)}
       <div class="barra"><div style="width:${Math.min(100, 100 * m.progresso / m.meta)}%"></div></div>

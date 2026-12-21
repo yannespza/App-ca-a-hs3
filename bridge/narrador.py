@@ -217,8 +217,9 @@ def _pedir(chave, bloco, modelos, vozes, abrir, fim, detalhe):
             except Exception:
                 txt = ""
             ultimo = f"erro {e.code}"
-            detalhe.append({"modelo": modelo, "formato": formato, "erro": e.code, "texto": txt[:400]})
+            detalhe.append({"modelo": modelo, "formato": formato, "erro": e.code, "texto": txt[:1500]})
             if e.code == 429:
+                print(f"narração: {modelo} sem cota:", " ".join(txt.split())[:700])
                 gemini_uso.registrar("narracao", modelo, "cota_dia" if "PerDay" in txt else "cota_minuto")
                 ultimo = "A cota de voz do dia acabou" if "PerDay" in txt else "Muitos pedidos de voz seguidos"
             elif e.code in (500, 502, 503, 504):
@@ -263,6 +264,11 @@ def sintetizar(chave, falas, abrir=urllib.request.urlopen, modelos=MODELOS, voze
     if not falas:
         return None, None, "sem texto"
     fim = time.time() + total
+    try:                                                     # modelo que já avisou hoje que a cota do dia acabou vai por último
+        sem_cota = set(gemini_uso.resumo().get("esgotados") or [])
+    except Exception:
+        sem_cota = set()
+    modelos = [m for m in modelos if m not in sem_cota] + [m for m in modelos if m in sem_cota]
     pcm_todo, taxa_toda, usado = b"", None, None
     for bloco in _blocos(falas):
         pcm, taxa, modelo = _pedir(chave, bloco, (usado,) if usado else modelos, vozes, abrir, fim, detalhe)
@@ -393,16 +399,15 @@ class Narrador:
         return roteiro_tela(historia._tela(h, chave))
 
     def narracao_proximas(self):
-        """O que deve ficar pronto de antemão: a missão aberta, o que ela revela quando for cumprida e a missão seguinte."""
+        """O que deve ficar pronto de antemão: o que a missão aberta revela quando for cumprida e a missão seguinte (os dois
+        cards que aparecem no jogo). A missão aberta em si fica para o botão Ouvir: a cota grátis de voz é de poucos pedidos
+        por dia em cada modelo (21/12: o melhor recusou depois de 7)."""
         import historia
         h = self.dados.get("historia") or {}
         a = (h.get("ativa") or {}).get("id")
         if not h.get("iniciada") or not a or a not in historia.MISSAO:
             return []
         saida = []
-        p = self.historia_painel() or {}
-        if p.get("missao"):
-            saida.append(roteiro_missao(p["missao"]))
         m = historia.resolver(historia.MISSAO[a], h)
         if m.get("descoberta"):
             saida.append(roteiro_tela({"tipo": "descoberta", "titulo": m["titulo"],
@@ -510,6 +515,13 @@ class Narrador:
     def narracao_teste(self, pedido):
         """Só para conferir no PC: pede a voz de um texto (sem guardar) e devolve os tempos, o volume e o que o Gemini
         respondeu em cada tentativa. pedido: {"falas": [[quem, texto]], "vozes": {...}, "modelo": "...", "tocar": bool}."""
+        if pedido.get("chave"):                              # toca o áudio já guardado de uma tela ou da missão (não gasta a chave)
+            with self.lock:
+                falas = self.narracao_falas(pedido["chave"])
+            wav = self.narracao_guardada(falas)
+            if wav and pedido.get("tocar"):
+                self.narracao_tocar([wav])
+            return {"ok": bool(wav), "falas": len(falas), "audio_s": round(duracao_wav(wav), 1) if wav else None}
         falas = [(str(q), str(x)[:1500]) for q, x in (pedido.get("falas") or [])][:6]
         detalhe = []
         modelos = (str(pedido["modelo"]),) if pedido.get("modelo") else MODELOS

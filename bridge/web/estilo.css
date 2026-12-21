@@ -211,6 +211,7 @@ button, input, select { font: inherit; color: inherit; }
 .oferta { padding: 14px; border-radius: var(--r); background: var(--casca); border: 1px solid var(--linha); margin-bottom: 10px; }
 .of-titulo { font: 700 20px/1.15 var(--cond); }
 .of-fala { font-size: 13.5px; color: var(--tinta); margin: 6px 0 8px; }
+.of-pedido { font-size: 13.5px; color: var(--tinta); margin: 6px 0 0; line-height: 1.35; }
 .of-meta { font-size: 13px; color: var(--liquen); }
 .of-rodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linha); }
 .of-rodape > span:last-child { display: flex; gap: 6px; }

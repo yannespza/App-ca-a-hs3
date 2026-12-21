@@ -67,6 +67,7 @@ from autoandar import AutoAndar
 from voz_cao import VozCao
 from earl_ia import EarlIA
 from narrador import Narrador
+from avulsas import Avulsas
 from luneta import Luneta
 from progresso import Progresso
 from vida_animais import VidaAnimais
@@ -726,7 +727,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, Narrador, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, Narrador, Avulsas, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3121,7 +3122,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "earl_toque_tiro", "narracao_historia", "narracao_no_jogo"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "earl_toque_tiro", "narracao_historia", "narracao_no_jogo", "gemini_contratos"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -6254,6 +6255,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
             self._passo("cuidar_earl", self.cuidar_earl)
+            self._passo("avulsas", self.avulsas_cuidar)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -7425,6 +7427,20 @@ class Handler(BaseHTTPRequestHandler):
             if corpo.get("tiro"):     # 21/12 16h35: o mesmo que o toque curto na tecla (o Earl comenta o último tiro)
                 return self.responder(200, APP.earl_comentar_tiro(origem="app") if APP.cfg.get("earl_ia") is True
                                       else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."})
+            if corpo.get("moradores"):    # 21/12 17h40: pede agora os pedidos de moradores e devolve o que veio (só no PC)
+                if not self.local():
+                    return self.responder(403, {"ok": False})
+                with APP.lock:
+                    for m_ in APP.dados.get("missoes") or []:
+                        m_.pop("pedido_tentou", None)
+                    APP._avulsas_espera = 0
+                    APP.avulsas_cuidar()
+                fim_ = time.time() + 35
+                while getattr(APP, "_avulsas_rodando", False) and time.time() < fim_:
+                    time.sleep(0.2)
+                return self.responder(200, {"ok": True, "ligado": APP.avulsas_ligado(), "ultimo": getattr(APP, "_avulsas_ultimo", None),
+                                            "contratos": [{"titulo": m_.get("titulo"), "objetivo": m_.get("descricao"), "pedido": m_.get("pedido")}
+                                                          for m_ in APP.dados.get("missoes") or [] if m_.get("status") in ("oferta", "ativa")]})
             if isinstance(corpo.get("narrar"), dict):    # 21/12 17h: confere a voz da narração (só no PC)
                 if not self.local():
                     return self.responder(403, {"ok": False})
