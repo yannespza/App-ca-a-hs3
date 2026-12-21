@@ -28,7 +28,9 @@ URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generate
 # por modelo: sem cota em um, tenta o seguinte.
 # 21/12 8h45: com a cota grátis os "flash" davam 503 (cheio) ou ficavam 60 s mudos; o "lite" respondia em 5 a 15 s. Ordem:
 # o estável mais novo, o lite, e os outros de reserva. Cada tentativa espera no máximo ESPERA_S, e o total TOTAL_S.
-MODELOS = ("gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest")
+# 21/12 8h53: no teste com a chave do usuário o "lite" respondeu bem e em 4 a 8 s; o 3.8-flash dava 503 ou ficava mudo 25 s.
+# Vai o lite primeiro (é resposta falada: rapidez conta mais), os flash de reserva.
+MODELOS = ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest")
 ESPERA_S = 25
 TOTAL_S = 55
 MAX_FALA_S = 20
@@ -110,7 +112,8 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                 return None, ultimo
             cfg = {"responseMimeType": "application/json", "responseSchema": ESQUEMA, "temperature": 0.6, "maxOutputTokens": 2048}
             if pensar:
-                cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}   # resposta rápida (é voz)
+                # resposta rápida (é voz); o 3.8-flash não aceita "minimal" (21/12)
+                cfg["thinkingConfig"] = {"thinkingLevel": "minimal" if "lite" in modelo else "low"}
             corpo = {"system_instruction": {"parts": [{"text": SISTEMA}]}, "contents": [{"role": "user", "parts": partes}],
                      "generationConfig": cfg}
             req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
