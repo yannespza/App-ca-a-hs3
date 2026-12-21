@@ -66,6 +66,7 @@ from cards_jogo import CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
 from earl_ia import EarlIA
+from narrador import Narrador
 from luneta import Luneta
 from progresso import Progresso
 from vida_animais import VidaAnimais
@@ -725,7 +726,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, Narrador, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3120,7 +3121,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "earl_toque_tiro"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "earl_toque_tiro", "narracao_historia", "narracao_no_jogo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -6990,6 +6991,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(403, {"ok": False})
             with APP.lock:
                 return self.responder(200, {"ok": APP.historia_card_jogo()})
+        if caminho == "/api/narracao":               # 21/12 17h: a voz de uma tela da história ou da missão aberta (WAV)
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            with APP.lock:
+                falas = APP.narracao_falas((q.get("chave") or [""])[0])
+            if not falas:
+                return self.responder(404, {"ok": False, "erro": "Não há o que ler aqui."})
+            wav, erro = APP.narracao_wav(falas)      # fora do cadeado: pode levar vários segundos na primeira vez
+            if not wav:
+                return self.responder(503, {"ok": False, "erro": erro or "A voz não ficou pronta."})
+            return self.responder(200, wav, "audio/wav")
         if caminho == "/api/historia":               # 17/12: aba História ("A Linhagem")
             with APP.lock:
                 return self.responder(200, APP.historia_painel())
@@ -7414,6 +7425,10 @@ class Handler(BaseHTTPRequestHandler):
             if corpo.get("tiro"):     # 21/12 16h35: o mesmo que o toque curto na tecla (o Earl comenta o último tiro)
                 return self.responder(200, APP.earl_comentar_tiro(origem="app") if APP.cfg.get("earl_ia") is True
                                       else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."})
+            if isinstance(corpo.get("narrar"), dict):    # 21/12 17h: confere a voz da narração (só no PC)
+                if not self.local():
+                    return self.responder(403, {"ok": False})
+                return self.responder(200, APP.narracao_teste(corpo["narrar"]))
             if corpo.get("aviso"):    # 21/12 14h50: faz o Earl dizer um recado de teste e devolve o que ele falou
                 return self.responder(200, APP.earl_teste_aviso(str(corpo["aviso"])[:300]))
             return self.responder(200, APP.earl_teste())

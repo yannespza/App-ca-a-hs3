@@ -662,8 +662,12 @@ confere(sorted(i for i, m in historia.MISSAO.items() if m["cond"].get("estrutura
 
 # 17/12 12h51 (usuário): "Ajuste o projeto para não ter voz então. Fica só texto"
 _js = open(os.path.join(os.path.dirname(AQUI), "bridge", "web", "historia.js"), encoding="utf-8").read()
-confere(not any(x in _js for x in ("Ouvir", "speechSynthesis", "HS3.falar", "hiDizer")),
-        "aba História só com texto: sem botão Ouvir e sem leitura em voz alta")
+# 21/12 16h20 (usuário escolheu "narração da história" entre os usos da chave do Gemini): volta o botão Ouvir, mas só com a
+# voz do Gemini e só quando a narração está ligada com chave. A voz do aparelho continua fora.
+confere(not any(x in _js for x in ("speechSynthesis", "HS3.falar", "hiDizer")),
+        "aba História: nada de leitura pela voz do aparelho")
+confere("if (!hiNarra || !chave) return \"\";" in _js and "/api/narracao?chave=" in _js,
+        "aba História: o botão Ouvir só aparece com a narração ligada e toca o áudio que vem do PC")
 
 # 19/12 (melhoria 3): missão de noite usa a hora da MORTE (ticks do jogo), não a hora em que o app recebeu o abate
 DIA_T = 86400 * 10 ** 7

@@ -330,6 +330,8 @@ class EarlIA:
                 "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
                 "toque_tiro": self.cfg.get("earl_toque_tiro", True) is not False,
+                "narracao": self.cfg.get("narracao_historia", True) is not False,
+                "narracao_no_jogo": self.cfg.get("narracao_no_jogo", True) is not False,
                 "uso": gemini_uso.resumo(),
                 "ocupado": bool(getattr(self, "_earl_pensando", False)),
                 "ao_vivo": self._earl_live_info(),

@@ -1274,6 +1274,78 @@ try:
     _dd = _lv._dados("{}", "PERGUNTA DO JOGADOR: oi")["clientContent"]
     confere(_dd["turnComplete"] is True and len(_dd["turns"]) == 2 and _lv._dados("{}")["clientContent"]["turnComplete"] is False,
             "Earl ao vivo: dados antes da pergunta não pedem resposta")
+    # 21/12 17h: narração da história (voz do Gemini, guardada no PC)
+    import base64 as _b64
+    import narrador
+    _tela_n = {"tipo": "fechamento", "cap": 1, "titulo": "O caderno", "texto": ["Primeiro parágrafo", "Segundo."],
+               "pagina": {"titulo": "Página 1", "texto": ["Regra do primeiro tiro."]}}
+    _fl = narrador.roteiro_tela(_tela_n)
+    confere([q for q, _ in _fl] == ["narrador", "narrador", "walter"] and _fl[0][1] == "Fim do capítulo 1. O caderno. Primeiro parágrafo. Segundo."
+            and _fl[2][1] == "Regra do primeiro tiro.", f"narração: tela → narrador e, na página do caderno, a voz do dono dele ({_fl})")
+    _fm = narrador.roteiro_missao({"cap": 2, "n": 3, "titulo": "Prato pequeno", "motivo": "Encomenda antiga", "fala": "Duas codornas.", "agente": "acougueiro"})
+    confere(_fm == [("narrador", "Capítulo 2, missão 3. Prato pequeno. Encomenda antiga."), ("acougueiro", "Duas codornas.")],
+            f"narração: missão → narrador conta o motivo e o personagem faz o pedido ({_fm})")
+    confere(len(narrador._blocos([("narrador", "a"), ("earl", "b"), ("narrador", "c"), ("guarda", "d")])) == 2,
+            "narração: no máximo 2 vozes por pedido")
+    _c2 = narrador.corpo_pedido(_fm, "gemini-3.8-flash-tts")
+    _sv = _c2["generationConfig"]["speechConfig"]["multiSpeakerVoiceConfig"]["speakerVoiceConfigs"]
+    confere([x["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"] for x in _sv] == [narrador.VOZES["narrador"], narrador.VOZES["acougueiro"]]
+            and _c2["contents"][0]["parts"][1]["speech_metadata"]["speaker"] == "Açougueiro"
+            and _c2["generationConfig"]["responseModalities"] == ["AUDIO"], "narração: pedido com duas vozes e quem fala cada parte")
+    _c1 = narrador.corpo_pedido([("narrador", "Oi.")], "gemini-3.1-flash-tts-preview")
+    confere("voiceConfig" in _c1["generationConfig"]["speechConfig"] and "speech_metadata" not in _c1["contents"][0]["parts"][0],
+            "narração: modelo anterior recebe o texto simples")
+    confere(narrador.chave_cache(_fm) == narrador.chave_cache(list(_fm)) and narrador.chave_cache(_fm) != narrador.chave_cache(_fm[:1]),
+            "narração: o mesmo texto tem sempre o mesmo arquivo guardado")
+    _pcm = (b"\x10\x20" * 24000)
+    _pedidos_n = []
+
+    class _RespN:
+        def __init__(self, corpo):
+            self.corpo = corpo
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps(self.corpo).encode("utf-8")
+
+    def _abrir_n(req, timeout=None):
+        _pedidos_n.append(req.full_url)
+        if "3.8-flash-tts" in req.full_url:
+            raise urllib.error.HTTPError(req.full_url, 429, "cota", {}, _io.BytesIO(b'{"error":{"message":"PerDay"}}'))
+        return _RespN({"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000",
+                                                                         "data": _b64.b64encode(_pcm).decode()}}]}}]})
+    _wav_n, _mod_n, _erro_n = narrador.sintetizar("k", _fm, abrir=_abrir_n)
+    confere(_wav_n and _mod_n == "gemini-3.8-flash-lite-tts" and abs(narrador.duracao_wav(_wav_n) - 1.0) < 0.01 and len(_pedidos_n) == 2,
+            f"narração: sem cota num modelo, passa para o seguinte e devolve o WAV ({_mod_n}, {_erro_n}, {len(_pedidos_n)} pedidos)")
+    _sint_ant = narrador.sintetizar
+    _chamadas_n = []
+    narrador.sintetizar = lambda chave, falas, **kw: (_chamadas_n.append(falas) or (_wav_n, "m", None))
+    _pasta_n = tempfile.mkdtemp()
+    k.narracao_pasta = lambda: _pasta_n
+    k.cfg["gemini_chave"] = "chave-de-teste"
+    _w1, _e1 = k.narracao_wav(_fm)
+    _w2, _e2 = k.narracao_wav(_fm)
+    confere(_w1 == _wav_n and _w2 == _wav_n and len(_chamadas_n) == 1 and k.narracao_guardada(_fm) == _wav_n,
+            "narração: cada texto gasta a chave uma vez só (o segundo pedido usa o áudio guardado)")
+    _wv, _tp = k.narracao_dos_cards([("missao", {"cap": 2, "n": 3, "titulo": "Prato pequeno", "motivo": "Encomenda antiga", "fala": "Duas codornas.", "agente": "acougueiro"}),
+                                     ("decisao", None)])
+    confere(_wv == [_wav_n, None] and _tp == [15, 15], f"narração: card do jogo usa só o áudio já guardado e fica pelo menos 15 s ({_tp})")
+    k.cfg["narracao_historia"] = False
+    confere(k.narracao_dos_cards([("missao", {"titulo": "x", "fala": "y"})]) == (None, None) and not k.narracao_ligada(),
+            "narração: desligada nos Ajustes, o card sai sem voz")
+    k.cfg.pop("narracao_historia")
+    narrador.sintetizar = lambda chave, falas, **kw: (None, None, "A cota de voz do dia acabou")
+    _w3, _e3 = k.narracao_wav([("narrador", "Outro texto.")])
+    confere(_w3 is None and "cota" in _e3, "narração: sem cota, devolve o motivo e nada quebra")
+    narrador.sintetizar = _sint_ant
+    k.cfg.pop("gemini_chave")
+    del k.narracao_pasta
+
     # 21/12 16h35: toque curto na tecla = o Earl comenta o último tiro (abate ou ferido vivo, o mais recente)
     _ab_ant, _alv_ant2 = k.dados.get("abates"), k.alvejados
     k.dados["abates"] = []

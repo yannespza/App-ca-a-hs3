@@ -312,9 +312,13 @@ class HistoriaApp:
         except Exception as e:
             print("cards da história no jogo:", repr(e))
             return False
-        ok = bool(cards) and self.card_centro_jogo(cards, segundos)
+        # 21/12 17h: com a narração ligada e o áudio já guardado, o card fica na tela enquanto a voz lê (nunca espera a voz)
+        wavs, tempos = (None, None) if segundos else self.narracao_dos_cards(cards)
+        ok = bool(cards) and self.card_centro_jogo(cards, tempos or segundos)
         if ok:
-            print("cards da história no jogo:", ", ".join(t for t, _ in cards))
+            print("cards da história no jogo:", ", ".join(t for t, _ in cards) + (" (com voz)" if wavs else ""))
+            if wavs:
+                self.narracao_tocar(wavs, tempos)
         return ok
 
     def card_centro_jogo(self, cards, segundos=None):
@@ -336,7 +340,8 @@ class HistoriaApp:
                 img = img.resize((round(img.width * fator), round(img.height * fator)), historia_png.Image.LANCZOS)
                 nome = f"historia_{self._hcard_seq}_{n}.png"
                 img.save(os.path.join(pasta, nome))
-                partes += [nome, str(int(segundos or self.HIST_CARD_S))]
+                seg = segundos[n] if isinstance(segundos, (list, tuple)) else segundos      # um tempo por card ou o mesmo
+                partes += [nome, str(int(seg or self.HIST_CARD_S))]
             tmp = os.path.join(pasta, "historia_pronto.tmp")
             with open(tmp, "w", encoding="utf-8") as fh:
                 fh.write("\t".join([str(self._hcard_seq)] + partes))
@@ -707,6 +712,7 @@ class HistoriaApp:
     # ------------------------------------------------------------ página
     def historia_painel(self):
         p = historia.painel(self.dados, self.historia_ctx())
+        p["narracao"] = self.narracao_ligada()
         ms = p.get("missao")
         if ms:
             m = historia.missao_atual(self.dados["historia"])
@@ -927,6 +933,7 @@ class HistoriaApp:
                  len(a.get("chamadores") or []), len(a.get("chamarizes") or []), len(h.get("escolhas") or []), h.get("final"), h.get("divida"),
                  a.get("preparada"), tuple(x.get("status") for x in h.get("pagamentos") or []), len(h.get("lidos") or []),
                  (h.get("lago") or {}).get("grande"), (h.get("lago") or {}).get("herdeiro"), bool(a.get("longe")), tuple(a.get("solto") or []))
+        self.narracao_preparar()
         if assin != getattr(self, "_hist_assin", None):
             if getattr(self, "_hist_assin", None) is not None:
                 self.salvar_pendente = True

@@ -29,6 +29,7 @@ async function renderHistoria(forcar) {
   const assin = JSON.stringify(novo, (k, v) => k === "hora" || k === "falta_h" || k === "creditos" && typeof v !== "object" ? undefined : v)
     + "|" + hiAba + hiConfirma + hiMsg + JSON.stringify(hiEspaco) + hiRecomecar + (hiLer ? hiLer.chave : "") + hiDiarioCap;
   hiDados = novo;
+  hiNarra = !!novo.narracao;
   if (!forcar && assin === hiAssin && el.innerHTML) {
     const h = $("hi-agora");
     if (h && agora && typeof agora.hora === "number") h.textContent = hiHora(agora.hora) + (agora.falta_h != null ? " · " + hiFalta(agora.falta_h) : "");
@@ -61,12 +62,43 @@ function hiTela(t, reler) {
   return `<section class="cac-bloco hi-capa hi-leitura hi-${t.tipo}"><span class="hi-etq">${esc(t.tipo === "prologo" ? "Prólogo" : (t.tipo === "abertura" ? "Capítulo " + t.cap : t.sub))}</span>
       <div class="hi-capa-t">${esc(t.titulo)}</div>${t.tipo === "abertura" ? `<p class="hi-onde">${esc(t.sub)}</p>` : ""}
       ${t.tipo === "descoberta" ? `<p class="hi-onde">O que você descobriu</p>` : ""}
+      ${hiOuvirBtn(t.chave)}
       <div class="hi-texto">${t.texto.map(x => `<p>${esc(x)}</p>`).join("")}</div>
       ${pagina}${placar}${ganho}
       ${hiMsg && !reler ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
       <div class="hi-bot hi-centro">${botao}</div></section>`;
 }
+// 21/12 17h: a voz do texto (narrador e personagens, pelo Gemini). O áudio vem do PC; na primeira vez leva alguns segundos.
+let hiSom = null, hiSomChave = null, hiNarra = false;
+function hiOuvirBtn(chave) {
+  if (!hiNarra || !chave) return "";
+  return `<p class="hi-ouvir"><button class="btn-papel" data-ouvir="${esc(chave)}" onclick="hiOuvir('${esc(chave)}', this)">${hiSomChave === chave ? "■ Parar" : "▶ Ouvir"}</button></p>`;
+}
+function hiCalar() {
+  if (hiSom) { try { hiSom.pause(); } catch (e) { /* já parou */ } }
+  hiSom = null; hiSomChave = null;
+  document.querySelectorAll("[data-ouvir]").forEach(b => { b.textContent = "▶ Ouvir"; b.disabled = false; });
+}
+async function hiOuvir(chave, btn) {
+  if (hiSomChave === chave) return hiCalar();
+  hiCalar();
+  btn.disabled = true; btn.textContent = "Preparando a voz…";
+  try {
+    const r = await fetch("/api/narracao?chave=" + encodeURIComponent(chave));
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || "A voz não ficou pronta."); }
+    const som = new Audio(URL.createObjectURL(await r.blob()));
+    hiSom = som; hiSomChave = chave;
+    som.onended = () => { if (hiSom === som) hiCalar(); };
+    await som.play();
+    document.querySelectorAll(`[data-ouvir="${chave}"]`).forEach(b => { b.textContent = "■ Parar"; b.disabled = false; });
+  } catch (e) {
+    hiCalar();
+    moAviso(e.message || "A voz não ficou pronta.", "erro");
+  }
+}
+
 async function hiLido(chave) {
+  hiCalar();
   const b = $("hi-lido");
   if (b) b.disabled = true;
   const r = await hiAcao({ acao: "lido", chave });
@@ -194,6 +226,7 @@ function hiMissao(d) {
       <p class="hi-narra">${esc(m.motivo)}</p>
       <p class="hi-quem">${hiAg(m.agente, m.agente_nome, m.agente_icone)}</p>
       <p class="hi-fala">“${esc(m.fala)}”</p>
+      ${hiOuvirBtn("missao")}
       <div class="hi-alvo">${hiEsp(m.especie, m.grupo, m.especie_nome, "")}</div>
       <ul class="hi-obj">${m.objetivos.map(o => `<li class="${o.ok ? "ok" : ""}">${esc(o.txt)}${o.prog ? ` <b class="hi-pg">${o.prog}</b>` : ""}</li>`).join("")}</ul>
       ${soltoMacho ? `<p class="hi-nota">O censo desta reserva não tem macho adulto dessa espécie agora: qualquer animal dela vale.</p>` : ""}

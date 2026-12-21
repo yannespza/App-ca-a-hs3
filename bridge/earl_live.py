@@ -257,6 +257,14 @@ class EarlLive:
     def modelo(self):
         return self.modelos[self.modelo_i % len(self.modelos)]
 
+    def falando(self):
+        """Há resposta do Earl em andamento ou ainda saindo pelo alto-falante (a narração da história espera)."""
+        t = self._turno
+        try:
+            return bool(t.get("origem") and not t["fim"].is_set()) or bool(self.alto and self.alto.tocando())
+        except Exception:
+            return False
+
     def parar(self):
         self.parar_ = True
         self._pronto.clear()

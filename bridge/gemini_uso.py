@@ -18,7 +18,7 @@ import time
 ARQUIVO = None                 # a Companion põe o caminho (gemini_uso.json, ao lado do dados_hs3.json)
 DIAS_GUARDADOS = 14
 NOMES_USO = {"pergunta": "Perguntas ao Earl", "cao": "Comando do cão", "teste": "Teste da chave",
-             "aviso": "Avisos na voz do Earl", "pergunta_ao_vivo": "Perguntas ao Earl (ao vivo)"}
+             "aviso": "Avisos na voz do Earl", "narracao": "Narração da história", "pergunta_ao_vivo": "Perguntas ao Earl (ao vivo)"}
 
 _trava = threading.Lock()
 _dados = None
