@@ -159,6 +159,12 @@ class Vigia:
 _ERRO_MOD = re.compile(r"(attempt to|stack traceback|\.lua:\d+:|FALHOU|\berro\b|\berror\b)", re.I)
 
 
+# 22/12 (revisão): cada linha da pilha de um erro virava um relato separado ("stack traceback:", "...main.lua:2459: in
+# function"), e a resposta das sondas de desenvolvimento ("script x.lua: ok ...") também. Só a linha do erro vale: ela
+# começa com a data; as de continuação, não.
+_SEM_RELATO = re.compile(r"^(?!\d{4}-\d\d-\d\d \d\d:\d\d:\d\d )|^\S+ \S+ script [\w\-]+\.lua: ok\b")
+
+
 def _assinatura(texto):
     """Mesma assinatura para o mesmo erro (sem números, que mudam: horário, ids, posições)."""
     base = re.sub(r"\d+", "#", texto)[:160]
@@ -227,7 +233,7 @@ class VigiaJogo:
                     f.seek(max(ini, tam - 200000))
                     novas = f.read().decode("utf-8", "replace").splitlines()
                 for linha in novas:
-                    if _ERRO_MOD.search(linha) and "pagamento repetido" not in linha:
+                    if _ERRO_MOD.search(linha) and "pagamento repetido" not in linha and not _SEM_RELATO.search(linha):
                         txt = re.sub(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ", "", linha.strip())[:400]
                         self._enviar("Mod: " + txt, {"origem": "mod", "log_mod": _fim_texto(saida, 40)}, _assinatura("mod" + txt))
             est["log_mod_pos"] = tam

@@ -208,7 +208,6 @@ local function readState()
             local env = FindFirstOf("EnvironmentManagerComponent")
             if env and env:IsValid() then
                 ventoCache.vento = { angulo = env.WindAngle }
-                pcall(function() ventoCache.vento.forca = env.WindSpeed end)
             end
         end)
         pcall(function()
@@ -2470,7 +2469,7 @@ loopJogo(3000, tryHookSpotted)
 -- chamado do jogo recebe o payload HS3AnimalVocalizationMessage com VocalizationActor (o bicho que chamou). O gancho
 -- só guarda o NOME do ator e a hora; card.lua procura o ator depois, fora do gancho, e lê o sexo (sonda sexo 2:
 -- CosmeticsComponent.ReplicatedCosmeticInfo.Sex, 0 macho / 1 fêmea) e o EcoSimCreatureId.
-local chamadoHooked = false
+local chamadoHooked, chamadoFalhas = false, 0
 local function tryHookChamado()
     if chamadoHooked then return true end
     local caminho = "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload"
@@ -2491,7 +2490,15 @@ local function tryHookChamado()
         end)
     end)
     chamadoHooked = ok
-    log(ok and "Hook do chamado ativo" or ("Falha no hook do chamado: " .. tostring(err)))
+    -- 22/12 (revisão): logo que o mundo abre o aviso do chamado já existe, mas o jogo ainda não ligou a função dele
+    -- ("UFunction::Func: 0x0"), e o gancho só pega na 2ª ou 3ª tentativa (visto em 3 sessões). Cada tentativa
+    -- virava um erro no registro e um relato automático; agora só avisa se continuar falhando por 30 s.
+    if ok then
+        log("Hook do chamado ativo" .. (chamadoFalhas > 0 and (" (tentativa " .. (chamadoFalhas + 1) .. ")") or ""))
+    else
+        chamadoFalhas = chamadoFalhas + 1
+        if chamadoFalhas == 6 then log("Falha no hook do chamado: " .. tostring(err)) end
+    end
     return ok
 end
 loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end)

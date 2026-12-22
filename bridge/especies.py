@@ -1,5 +1,6 @@
 """Nomes das espécies e dos grupos de animais, geometria simples e tabelas fixas usadas em todo o app.
 Saiu de companion.py em 03/12/2026 (divisão do arquivo grande, sem mudar o que o app faz)."""
+import functools
 import math
 
 
@@ -28,12 +29,19 @@ GRUPOS = [
     ("bisao", "Bisão", ["bison", "buffalo"]),
 ]
 
-def grupo_de(texto):
-    t = (texto or "").lower().replace("_", "")
+@functools.lru_cache(maxsize=4096)
+def _grupo_de(texto):
+    t = texto.lower().replace("_", "")
     for chave, nome, palavras in GRUPOS:
         if any(p in t for p in palavras):
             return chave, nome
     return "outro", "Outro animal"
+
+
+def grupo_de(texto):
+    """(chave, nome) do grupo do animal. 22/12 (revisão): o resultado fica guardado por texto; só as zonas pediam
+    isto 1.766 vezes a cada 10 s."""
+    return _grupo_de(texto or "")
 
 
 # Nomes em português do Brasil, iguais aos do próprio jogo (diário de campo). O app usa primeiro os

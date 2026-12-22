@@ -59,6 +59,8 @@ class CensoManejo:
                         print("zonas do save:", repr(e_))
                 partes = ", ".join(f"{k} {len(v['animais'])}" for k, v in r.items())
                 print(f"censo: {partes} ({time.time() - t:.1f} s)")
+            except PermissionError:
+                pass                            # 22/12: o jogo ainda estava gravando o save (relato de 14/12): relê em 20 s
             except Exception as e:
                 print("censo:", e)
                 self._pop_chave = (arq, mt)     # não tenta de novo o mesmo arquivo

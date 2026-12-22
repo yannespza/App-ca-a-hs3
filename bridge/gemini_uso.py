@@ -141,9 +141,3 @@ def resumo(agora=None):
         return {"dia": dia_da_cota(agora), "zera_em": virada, "total": sum(u["pedidos"] for u in usos),
                 "usos": usos, "modelos": modelos, "esgotados": [m["modelo"] for m in modelos if m["cota_dia"]],
                 "ao_vivo": dict(dia["ao_vivo"]), "semana": semana}
-
-
-def gravar_agora():
-    with _trava:
-        if _dados is not None:
-            _gravar(forcar=True)

@@ -531,7 +531,7 @@ def observar_zonas(c):
         r["sim" if tem else "nao"][hr] += 1
         if dia not in r["dias"]:
             r["dias"] = (r["dias"] + [dia])[-30:]
-    c.salvar_pendente = True
+    c.salvar_depois = True          # 22/12: sem pressa (ver Companion.GRAVAR_DEPOIS_S)
 
 
 def horas_aprendidas(r):
@@ -2901,21 +2901,6 @@ def primeiro_nome(c):
     n = str((c.dados or {}).get("jogador") or "").strip()
     n = re.split(r"[_\s.\-]+", n)[0] if n else ""
     return n[:1].upper() + n[1:] if n else ""
-
-
-def personalizar(c, texto):
-    """02/12 (pedido do usuário): o Earl não começa com "Rapaz". Às vezes (4 em 10) começa pelo primeiro nome do
-    caçador do save; o "rapaz" no meio das frases prontas sai."""
-    t = (texto or "").strip()
-    t = re.sub(r"^\s*(rapaz|garoto|parceiro)\s*,\s*", "", t, flags=re.I)
-    t = re.sub(r",\s*(rapaz|garoto)\b", "", t, flags=re.I)
-    t = re.sub(r"\b(rapaz|garoto)\s*,\s*", "", t, flags=re.I)
-    if t:
-        t = t[0].upper() + t[1:]
-    nome = primeiro_nome(c)
-    if nome and t and random.random() < 0.4:
-        t = f"{nome}, " + t[0].lower() + t[1:]
-    return t
 
 
 def _angulo_entre(p, z, o):

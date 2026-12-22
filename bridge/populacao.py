@@ -287,12 +287,6 @@ def _valor_float(seg, nome):
     return struct.unpack_from("<f", seg, f + 14 + 9)[0] if f >= 0 else None
 
 
-def _valor_double(seg, nome):
-    h = seg.find(nome + b"\x00")
-    f = seg.find(b"DoubleProperty\x00", h, h + 60) if h >= 0 else -1
-    return struct.unpack_from("<d", seg, f + 15 + 9)[0] if f >= 0 else None
-
-
 def _valor_byte(seg, nome):
     h = seg.find(nome + b"\x00")
     f = seg.find(b"ByteProperty\x00", h, h + 60) if h >= 0 else -1

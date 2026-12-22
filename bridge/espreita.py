@@ -21,17 +21,9 @@ MIN_BANDOS = 3
 MAX_BANDOS = 8           # 07/12 22h15: as zonas com bicho mais perto de você (a do bicho da missão entra sempre)
 TIRO_M = {"grande": 150, "medio": 100, "pequeno": 40, "ave": 30}
 PORTE_MEDIO = ("Fox", "Bobcat", "Coyote", "Lynx", "Javelina", "Turkey")
-# 07/12 00h05 (medido no jogo): predador circula; das zonas com lobo, 2 de 5 esvaziaram em ~4 min reais e as de urso,
-# todas em ~7 min. Veado, uapiti, carneiro: 0–5% no meio do horário.
-CIRCULA = ("Wolf", "Bear", "Feline", "Fox", "Coyote", "Lynx", "Bobcat", "Cougar")
-# 07/12 00h10 (usuário: "os predadores ficam mais nas zonas de descanso; se for o caso, a regra para predadores será
-# apenas zonas de descanso") — conferido no jogo (10h20–10h33, horário de descanso deles): lobo 64–66 bichos nas zonas de
-# descanso e 0 de 12 zonas esvaziaram; urso 10–11 e 0 de 10; raposa 13 e 1 de 13. Nas de comer/beber os predadores
-# esvaziam em minutos. Predador = espreita SÓ em zona de descanso, enquanto dura o horário de dormir da espécie.
-
-
-def predador(tag):
-    return any(k in (tag or "") for k in CIRCULA)
+# 07/12 (medido no jogo): predador circula (zonas de lobo e urso esvaziam em minutos fora do descanso). A regra que
+# nasceu disso (predador só em zona de descanso) foi trocada no mesmo dia, às 22h15, por "espreita só em zona que tem
+# bicho agora, de qualquer tipo e espécie".
 RAIO_NA_ZONA = 120
 PAUSA_BANDO_H = 72        # 06/12 23h00 (usuário): bando em que você já fez espreita só volta depois de 3 dias do jogo
 PAUSA_BANDO_S = PAUSA_BANDO_H * painel.HORA_JOGO_S     # sem o relógio do jogo: o mesmo em tempo real (18 h)
@@ -400,23 +392,6 @@ def servem(c, ids, reqs, censo=None):
     return n
 
 
-def tem_exato(c, ids, reqs, censo=None):
-    """Algum dos bichos (ids) atende a alguma exigência da missão?"""
-    if not reqs or not ids:
-        return False
-    animais, populacao, pop = censo or _censo_bichos(c)
-    if not animais and not ao_vivo(c):
-        return False
-    for id_ in ids:
-        a = animais.get(id_) if animais else None
-        if a is None and animais:
-            a = animais.get(str(id_)) if not isinstance(id_, str) else (animais.get(int(id_)) if str(id_).isdigit() else None)
-        a = _com_vivo(c, a, id_)
-        if a and any(_bate(a, r, populacao, pop, id_, c) for r in reqs):
-            return True
-    return False
-
-
 # ------------------------------------------------------------------ 06/12 22h43: o app aprende com cada espreita
 def _hist(c):
     return c.dados.setdefault("espreitas_hist", [])
@@ -490,48 +465,6 @@ def _anotar_recente(c, z):
 
 
 # ------------------------------------------------------------------ horário
-def _intervalos_comer(c, tag, chave="comer"):
-    try:
-        hs = c.horarios_especies(c.nivel())
-        h = painel.horario_especie(hs, tag)
-    except Exception:
-        h = None
-    iv = (h or {}).get(chave) if isinstance(h, dict) else None
-    return [tuple(x) for x in iv or [] if isinstance(x, (list, tuple)) and len(x) == 2]
-
-
-def _dentro(h, a, b):
-    return (a <= h < b) if a <= b else (h >= a or h < b)
-
-
-def janela_agora(c, tag, z, h, chave="comer"):
-    """(aberta, fecha_h, abre_em_h): a janela de comer (ou dormir) da espécie (horário do jogo); sem ele, as horas da
-    zona."""
-    iv = _intervalos_comer(c, tag, chave)
-    if iv:
-        for a, b in iv:
-            if _dentro(h, a, b):
-                return True, b % 24, 0.0
-        return False, None, min(((a - h) % 24 for a, _ in iv), default=None)
-    f = painel._falta(z, h)
-    if f == 0:
-        hs = {int(x) % 24 for x in painel.horas_da_zona(z)}
-        fim = int(h)
-        while (fim + 1) % 24 in hs and fim - int(h) < 23:
-            fim += 1
-        return True, (fim + 1) % 24, 0.0
-    return False, None, f
-
-
-def fica_ate(c, tag, z, h):
-    """Até que horas o bando costuma ficar na zona (pelas horas da zona); None se não sabe."""
-    hs = {int(x) % 24 for x in painel.horas_da_zona(z) if isinstance(x, (int, float))}
-    if int(h) % 24 not in hs:
-        return None
-    fim = int(h)
-    while (fim + 1) % 24 in hs and fim - int(h) < 23:
-        fim += 1
-    return (fim + 1) % 24
 
 
 # ------------------------------------------------------------------ pontos
@@ -899,28 +832,6 @@ def usar(c, tag, zx, zy):
     c._emb_jogo_em = 0
     pl.update(espreita=True, pontos=pt)
     return pl
-
-
-def ponto_teleporte(c, e):
-    """Onde o teleporte da espreita deixa você: o ponto de chegada refeito com o vento de AGORA (sempre contra o
-    vento, seco). Devolve (ponto, virou): virou = o vento girou e o ponto mudou de lado."""
-    z = e["zona"]
-    vp = painel._vento_para(c)
-    ant = e.get("ponto_chegada")
-    if vp is None:
-        return ant, False
-    try:
-        terr = painel.rotas.terreno(c.nivel(), c.mundo_cm()) if c.mundo_cm() else None
-    except Exception:
-        terr = None
-    d = max(CHEGADA_M, painel._dist(ant, z) if isinstance(ant, dict) else CHEGADA_M)
-    if isinstance(ant, dict) and not painel._cheiro_chega(ant, z, vp, alcance=d + 60) and not painel._na_agua(terr, ant):
-        rumo = math.degrees(math.atan2(ant["y"] - z["y"], ant["x"] - z["x"]))
-        if abs((rumo - vp + 540) % 360 - 180) <= 60:
-            return ant, False
-    pt = pontos(c, z, e.get("especie"), vp, terr)
-    e["ponto_chegada"] = pt["chegada"]
-    return pt["chegada"], True
 
 
 # ------------------------------------------------------------------ 07/12: teleporte direto para a espreita

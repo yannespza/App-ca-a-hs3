@@ -1,5 +1,4 @@
 // dica flutuante: qualquer elemento com data-dica (texto já escapado) mostra a caixa ao passar o mouse
-const dicaEspecies = (nome, l) => esc(`<b>${esc(nome)}</b> serve para ${l && l.length ? l.length + " espécie" + (l.length > 1 ? "s" : "") + ":<br>" + l.map(esc).join(", ") : "nenhuma espécie da tabela do jogo"}`);
 const dicaCaixa = document.createElement("div");
 dicaCaixa.className = "dica-flut";
 document.body.appendChild(dicaCaixa);
@@ -619,7 +618,7 @@ async function modoBarraca() {
 }
 // ---- licenças acabando: aviso no mapa (o jogo só deixa renovar quando zera; aí é pelo Diário)
 let licTexto = "";
-let munVista = undefined, cansadasTxt = "", grupoCansadas = null;
+let cansadasTxt = "", grupoCansadas = null;
 function desenharCansadas(d) {
   const lista = d.em_reserva ? (d.cansadas || []) : [];
   const t = JSON.stringify(lista);
@@ -647,7 +646,6 @@ function desenharLicencas(d) {
       <span>${l.restam === 0 ? "licença acabou, compre outra em Mochila › Loja › Licenças" : "resta 1 animal na licença"}</span></button>`).join("")
     + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">${imgTag("Inventory.Weapon.Type.Rifle.Bolt", "🎯")} <b>${esc(m.arma)}</b>
       <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva · toque para recarregar</span></button>`).join("");
-  munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
   el.style.display = lista.length || mun.length ? "" : "none";
   // 04/12: ao entrar numa reserva com munição baixa, oferece recarregar uma vez (por entrada, em cada aparelho)
   const chaveRes = d.em_reserva ? ((d.estado && d.estado.mapa) || "?") : null;
@@ -670,7 +668,7 @@ async function recarregarJa() {
   moAviso(r.ok ? "Recarga pedida ao jogo." : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
 }
 // ---- aviso sonoro (contrato de carcaça novo)
-let somCtx = null, carcacaVista = undefined, avisoVisto = undefined, boletimVisto = undefined, fotoVista = undefined, teclaVista = undefined;
+let somCtx = null, avisoVisto = undefined, boletimVisto = undefined, fotoVista = undefined, teclaVista = undefined;
 const rastreadoPorId = id => (window._rastreados || []).find(a => String(a.id) === String(id));
 document.addEventListener("pointerdown", () => { try { somCtx = somCtx || new (window.AudioContext || window.webkitAudioContext)(); somCtx.resume(); } catch (e) {} }, { passive: true });
 const SONS = { carcaca: [[660, 0], [880, 0.18], [990, 0.36]], bom: [[784, 0], [988, 0.12], [1175, 0.24], [1568, 0.36]],
@@ -708,9 +706,6 @@ async function mostrarNovidades(vista) {
 function fecharNovidades(id) { moFecharModal(); post("/api/novidade_vista", { id }); }
 function vigiarAvisos(d) {
   if ("novidade_vista" in d) mostrarNovidades(d.novidade_vista);
-  const c = d.carcaca_nova;
-  const ts = c ? c.ts : null;
-  carcacaVista = ts;         // 03/12: sem som (avisos sonoros só na tocaia do veterano)
   const fn = d.foto_nova;
   // 07/12 (usuário: "não tem mais aviso sonoro de confirmação da foto do F9"): o som saiu junto com os avisos da caçada
   // (03/12); a foto não é ajuda na caçada, então o som de confirmação voltou
@@ -1568,7 +1563,6 @@ let moAssinatura = "", moOcupadoAte = 0;
 const moTxtIdade = (s) => s == null ? "" : s < 60 ? `há ${s} s` : s < 5400 ? `há ${Math.round(s / 60)} min` : s < 172800 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86400)} dias`;
 // ícones pequenos e já recortados pelo programa (?p=1): leve no celular, sem recorte no navegador
 // foto do item sem a borda vazia (o app recorta com ?p=1, como na Mochila): no Plano as armas ficavam minúsculas
-const imgRecortada = (src) => !src || !src.startsWith("/api/img/") || /[?&]p=1/.test(src) ? src : src + (src.includes("?") ? "&" : "?") + "p=1";
 const moFoto = (i, cls) => `<div class="mo-foto ${cls || ""}">${i && i.imagem ? `<img src="${i.imagem}?p=1" alt="" loading="lazy" decoding="async" onload="this.parentElement.classList.add('tem')" onerror="this.remove()">` : ""}
   <span class="mo-foto-ini">${esc(((i && i.nome) || "?").trim()[0] || "?")}</span></div>`;
 const moSelo = (i) => i.vazio ? `<span class="mo-selo nao">vazio</span>` : i.serve ? `<span class="mo-selo sim">✔ serve</span>` : i.serve === false ? `<span class="mo-selo nao">não serve</span>` : "";
@@ -1746,8 +1740,6 @@ async function renderArmario(forcar) {
       }
       let mun = "";
       if (it.municoes) {
-        const ruim = it.municoes.some(m => m.atual && !m.serve) || !it.municoes.some(m => m.atual);
-        const carregada = it.municoes.find(m => m.atual);
         // carrossel: ◀ munição ▶ só escolhe aqui; "Mandar para o jogo" troca de verdade
         const ms = it.municoes, kAtual = ms.findIndex(m => m.atual);
         let k = moMunSel[it.id] ?? kAtual;
@@ -1817,52 +1809,9 @@ async function renderArmario(forcar) {
 `;
 }
 
-// ---- passo 2 da Mochila (03/12): o que serve para cada espécie escolhida (e as dos contratos escolhidos), com
-// balística, armas, munição, licença e chamadores (kit.js). Uma aba por espécie; Comparar armas fica aqui.
-let moKitTag = null, moPlanoTags = { chave: null, tags: [] };
-async function moPasso2(d, escolhidas) {
-  const el = $("mo-p2");
-  if (!el) return;
-  const ids = (d.ativas || []).filter(m => m.escolhida).map(m => m.id);
-  const chave = ids.join(",");
-  if (moPlanoTags.chave !== chave) {
-    moPlanoTags = { chave, tags: [] };
-    if (ids.length) {
-      try {
-        const r = await (await fetch("/api/plano?ids=" + encodeURIComponent(chave))).json();
-        const vis = new Map();
-        (r.contratos || []).forEach(c => (c.especies || []).forEach(e => vis.set(e.tag, e.nome)));
-        moPlanoTags.tags = [...vis].map(([tag, nome]) => ({ tag, nome }));
-      } catch {}
-    }
-  }
-  const abas = [...escolhidas.map(e => ({ tag: e.tag, nome: e.nome })), ...moPlanoTags.tags]
-    .filter((x, i, l) => l.findIndex(y => y.tag === x.tag) === i);
-  const rotulo = `<div class="mo-rotulo">2 · O que serve ${ajuda("kit")}<button class="btn-papel mo-comparar" onclick="abrirComparar()" title="Força das armas em joules, lado a lado">Comparar armas</button></div>`;
-  if (!abas.length) {
-    moKitTag = null;
-    if (el.dataset.assin !== "") { el.dataset.assin = ""; el.innerHTML = `${rotulo}<p class="mo-dica">Escolha uma espécie ou um contrato no passo 1: aqui aparecem a balística, as armas, a munição, a licença e os chamadores que servem.</p>`; }
-    return;
-  }
-  if (!abas.some(a => a.tag === moKitTag)) moKitTag = abas[0].tag;
-  const assin = abas.map(a => a.tag).join("|") + "#" + moKitTag;
-  if (el.dataset.assin === assin && $("kit")) return;          // o kit se atualiza sozinho: não refaz
-  el.dataset.assin = assin;
-  el.innerHTML = `${rotulo}
-    ${abas.length > 1 ? `<div class="mo-abas mo-kit-abas">${abas.map(a => `<button class="${a.tag === moKitTag ? "sel" : ""}" onclick="moKitAba('${esc(a.tag)}')">${esc(a.nome || nomeEspecieTag(a.tag))}</button>`).join("")}</div>` : ""}
-    <div id="kit" class="kit" data-tag="${esc(moKitTag)}"><div class="kit-carregando">Montando a lista do que serve…</div></div>`;
-  carregarKit(moKitTag, true);
-}
-function moKitAba(tag) {
-  moKitTag = tag;
-  const el = $("mo-p2");
-  if (el) el.dataset.assin = "x";
-  if (mochilaDados) moPasso2(mochilaDados, (mochilaDados.especies || []).filter(e => e.escolhida));
-}
 // Diário › "Montar a caçada na Mochila": marca a espécie e abre a Mochila nela
 function cacarNaMochila(tag) {
   if (!mochilaEspecies.includes(tag)) mochilaEspecies = [...mochilaEspecies, tag];
-  moKitTag = tag;
   moEspSalvar();
   irPara("armario");
 }
@@ -2256,7 +2205,7 @@ async function comprarItem(id, nome, preco) {
     if (!s.pronto) continue;
     if (s.ok) moAviso(`Comprado: ${nome}. Saldo agora $${fmt(s.saldo)}.`, "ok");
     else moAviso(`O jogo recusou a compra de ${nome}. Ele pode ser de um DLC que você não tem.`, "erro");
-    setTimeout(() => { if (abaAtual === "loja") renderLoja(); if (abaAtual === "enciclopedia" && diario) renderEnciclopedia(); if (kitTag) carregarKit(kitTag, true); }, 1500);
+    setTimeout(() => { if (abaAtual === "loja") renderLoja(); if (abaAtual === "enciclopedia" && diario) renderEnciclopedia(); }, 1500);
     return;
   }
   moAviso("O jogo não confirmou a compra. Confira na loja do jogo.", "erro");
@@ -3070,7 +3019,7 @@ async function cardSemana() {
   const W = 1080, H = 1350, c = document.createElement("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d");
-  const papel = "#ece4cc", tinta = "#3a2316", ferrugem = "#a3441c", ouro = "#c9962e";
+  const papel = "#ece4cc", tinta = "#3a2316", ferrugem = "#a3441c";
   g.fillStyle = "#3a2316"; g.fillRect(0, 0, W, H);
   g.fillStyle = papel; g.fillRect(40, 40, W - 80, H - 80);
   g.strokeStyle = tinta; g.lineWidth = 6; g.strokeRect(58, 58, W - 116, H - 116);

@@ -7,6 +7,7 @@ conferido pelos eventos que o mod manda (abate, marcação, posição), então o
 """
 import math
 import random
+import re
 import time
 import uuid
 
@@ -16,7 +17,7 @@ NPC = {
     "apelido": "Velho Earl",
     "funcao": "Guia de caça e contratador da região",
     "retrato": "/img/npc_earl.png",
-    "frase": "O vento não mente, garoto. Quem mente é caçador apressado.",
+    "frase": "O vento não mente. Quem mente é caçador apressado.",
 }
 
 # o jogo junta o estado com outras marcas (bits acima de 4096). Contam só os 12 bits de baixo:
@@ -77,10 +78,10 @@ TITULOS_VISITAR = ["Conferir o lugar", "Reconhecimento", "Volta de inspeção", 
                    "Visita de rotina", "Lugar esquecido"]
 
 FALAS_ABRE = [
-    "Escuta aqui, garoto.", "Senta aí que eu explico.", "Tenho um serviço pra você.", "Recado do posto:",
+    "Escuta aqui.", "Senta aí que eu explico.", "Tenho um serviço pra você.", "Recado do posto:",
     "Não é trabalho pra qualquer um.", "Pega o café que esse é dos bons.", "Ouvi dizer que você anda acertando os tiros.",
     "Chegou um pedido hoje cedo.", "Vou ser direto.", "Coisa rápida, mas bem paga.", "O telefone do posto não parou hoje.",
-    "Lembrei de você na hora.", "Tem dinheiro na mesa.", "Isso aqui é sério, rapaz.", "Bom dia, parceiro.",
+    "Lembrei de você na hora.", "Tem dinheiro na mesa.", "Isso aqui é sério.", "Bom dia, parceiro.",
 ]
 FALAS_GRUPO = [
     "Tem {g} demais derrubando cerca na propriedade do Miller.", "O pessoal da vila reclamou de {g} comendo a horta.",
@@ -380,8 +381,18 @@ def _visitar(pois):
     return m
 
 
+def sem_rapaz(texto):
+    """02/12 (regra do usuário): o Earl não começa a fala com "Rapaz", e o "rapaz"/"garoto" no meio da frase sai.
+    22/12 (revisão): a limpeza só existia numa função que nada mais chamava, e a carcaça saía com "Rapaz, achamos..."."""
+    t = (texto or "").strip()
+    t = re.sub(r"^\s*(rapaz|garoto)\s*,\s*", "", t, flags=re.I)
+    t = re.sub(r",\s*(rapaz|garoto)\b", "", t, flags=re.I)
+    t = re.sub(r"\b(rapaz|garoto)\s*,\s*", "", t, flags=re.I)
+    return t[:1].upper() + t[1:]
+
+
 def _base(titulo, fala, descricao, meta, creditos):
-    return {"titulo": titulo[:60], "fala": fala.strip()[:500], "descricao": descricao, "meta": max(1, int(meta)),
+    return {"titulo": titulo[:60], "fala": sem_rapaz(fala)[:500], "descricao": descricao, "meta": max(1, int(meta)),
             "creditos": int(creditos), "reputacao": max(5, min(100, int(creditos) // 30)),
             "id": uuid.uuid4().hex[:8], "status": "oferta", "progresso": 0, "contados": [], "criada": time.time(), "origem": "local"}
 
@@ -616,59 +627,11 @@ def especial(grupos, nome_grupo, cap, avistamentos=None, abatidos=()):
     return m
 
 
-# ------------------------------------------------------------------ dicas do Earl (sem IA)
-DICAS = {
-    "vento": ["O vento manda em tudo, rapaz. Ande sempre com ele batendo no rosto: o cheiro vai pra trás de você.",
-              "Use o pó indicador de vento antes de começar a aproximação. Se o pó vai na direção do bicho, dê a volta.",
-              "Vento girando no fim da tarde é comum perto de morro. Prefira esperar numa espera e deixar o bicho vir."],
-    "cheiro": ["Spray disfarçador de odor antes de sair do carro, e de novo depois de correr ou suar.",
-               "Isca de urina funciona a favor do vento: coloque de modo que o cheiro vá para onde o bicho deve vir."],
-    "calibre": ["Calibre fraco em bicho grande é crueldade. Confira no Diário de campo quais calibres cada espécie aceita.",
-                "Veado e javali: .243 pra cima com rifle, ou bala única/chumbo grosso na espingarda. Ave é chumbo fino.",
-                "Na Mochila o app já pinta de verde a munição certa para os seus contratos."],
-    "distancia": ["Tiro longo: luneta com bastante aumento, bipé, respiração presa na metade e aperta devagar.",
-                  "Até uns 200 m quase não precisa compensar a queda. Passou de 300, mire um pouco acima.",
-                  "Arco é coisa de 20 a 40 m. Chegue perto antes de pensar em atirar."],
-    "chamar": ["Chamador: chame poucas vezes e espere. Quem chama demais espanta o bicho desconfiado.",
-               "Combine o chamador com uma boa cobertura. O animal vem olhando para de onde veio o som.",
-               "Amanhecer e fim de tarde são as melhores horas pra chamar."],
-    "binoculo": ["Marque tudo no binóculo: o app guarda a posição, a genética e o sexo do bicho no mapa.",
-                 "Antes de atirar, olhe a genética no binóculo. Troféu bom vale a espera."],
-    "cervo": ["Veado gosta de borda de mata no amanhecer e no fim da tarde. Ande devagar e pare muito.",
-              "O macho maduro é o mais desconfiado. Se a manada te notar, ele é o primeiro a sumir."],
-    "porco": ["Javali anda em grupo e fuça a terra perto de água e de plantação. Procure lama revirada.",
-              "Porco tem faro muito bom e enxerga mal. Vento a favor e você chega perto."],
-    "pato": ["Pato é perto da água, com chamariz de pato e chamador. Espingarda e chumbo de ave.",
-             "Fique escondido na margem e deixe os patos pousarem antes de atirar."],
-    "peru": ["Peru responde ao chamador de acasalamento. Fique encostado numa árvore e não se mexa.",
-             "O peru enxerga muito bem. Roupa de camuflagem e nada de movimento."],
-    "som": ["Roupa barulhenta denuncia. Veja em Mochila › Loja quanto barulho a sua roupa faz.",
-            "Correr faz barulho e espanta tudo num raio grande. Ande agachado na aproximação final."],
-    "geral": ["Paciência é a melhor arma do caçador. Quem tem pressa volta de mãos vazias.",
-              "Tiro só com o bicho de lado: pulmão e coração. Tiro de frente ou de trás fere e não mata.",
-              "Depois do tiro, espere um pouco antes de seguir o rastro de sangue.",
-              "Se o bicho te notou, não insista: dê a volta e tente de outro lado.",
-              "Use o mapa do app: o pino aparece também no mapa do jogo."],
-}
-PALAVRAS_DICA = {"vento": ["vento"], "cheiro": ["cheiro", "odor", "spray", "urina", "isca"], "calibre": ["calibre", "munição", "municao", "bala", "chumbo"],
-                 "distancia": ["distância", "distancia", "longe", "longo", "luneta", "mira", "arco"],
-                 "chamar": ["chama", "apito", "atrair", "atrai", "chamariz"], "binoculo": ["binóculo", "binoculo", "marcar", "genética", "genetica", "troféu"],
-                 "cervo": ["cervo", "veado"], "porco": ["porco", "javali", "caititu"], "pato": ["pato", "marreca", "ganso"], "peru": ["peru"],
-                 "som": ["barulho", "roupa", "som", "silêncio", "silencio", "perceb"]}
-
-
-def dica(pergunta):
-    t = (pergunta or "").lower()
-    temas = [k for k, ps in PALAVRAS_DICA.items() if any(p in t for p in ps)] or ["geral"]
-    linhas = [random.choice(DICAS[k]) for k in temas[:2]]
-    return " ".join(linhas)
-
-
 def carcaca(id_animal, especie_nome, centro, raio_m=50):
     """Controle: recolher a carcaça de um animal que morreu de causa natural (missão rápida do Guarda-florestal)."""
     nome = especie_nome or "animal"
     m = _base(f"Carcaça de {nome.lower()}",
-              f"Rapaz, achamos um(a) {nome.lower()} morto(a) por causas naturais. Vá até a área marcada, ache a carcaça e recolha antes que atraia predadores.",
+              f"Achamos um(a) {nome.lower()} morto(a) por causas naturais. Vá até a área marcada, ache a carcaça e recolha antes que atraia predadores.",
               f"Recolha a carcaça de {nome.lower()} dentro da área marcada no mapa.", 1, 120)
     m.update({"tipo": "combo", "cond": {"carcaca": id_animal}, "vendedor": "NPC.Vendor.Ranger", "rapida": True,
               "local": {"x": centro[0], "y": centro[1], "z": centro[2], "nome": f"Área da carcaça (~{raio_m} m)", "raio_m": raio_m}})
@@ -890,7 +853,7 @@ def desafio_semanal(grupos, nome_grupo, nivel, dia):
     esp = min(len(grupos), 3 + (nivel >= 3))
     meta = esp + 3
     m = _base("Desafio da semana",
-              "Essa é das grandes, rapaz. Tenho clientes de fora querendo variedade. Você tem uma semana inteira do jogo: "
+              "Essa é das grandes. Tenho clientes de fora querendo variedade. Você tem uma semana inteira do jogo: "
               "traga carne e troféu de bichos diferentes. Cumpriu, eu pago dobrado.",
               f"Em até 7 dias do jogo: abata {meta} animais de pelo menos {esp} espécies diferentes.",
               meta, 4000 + 1000 * nivel)

@@ -1191,3 +1191,33 @@ o agente ou o Earl. A voz é preparada 20 s depois de aceitar, começando pelos 
 Conferência no PC: GET `/api/contrato_card_teste` (`?voz=1` pede o áudio se faltar). Testes: `tools/teste_contratos.py`.
 **Conferido em 22/12 (17h):** as 20 vozes de morador geram som com a chave do dono; o `gemini-3.8-flash-lite-tts` recusou depois de
 uns 7 pedidos seguidos e voltou a atender menos de um minuto depois. Card visto no meio da tela, no Colorado.
+
+## Revisão de 22/12 (app 0.1.538): o que o uso real mostrou
+
+Feita com o registro do app (4.331 linhas, v0.1.451 → 538), o `output.txt` do mod, os relatos automáticos de 10 dias e os
+dados reais (2,09 MB). Medida: 30 min de jogo simulados com os arquivos reais do mod.
+
+- **Gancho do chamado falha nas primeiras tentativas:** logo que o mundo abre, `W_AnimalVocalizationNotification_C:ApplyPayload`
+  já existe mas a função ainda não está ligada (`RegisterHook` devolve "Was unable to register a hook ... UFunction::Func: 0x0").
+  O laço de 5 s pega na 2ª ou 3ª vez. Não é erro: o mod agora só avisa se falhar 6 vezes seguidas (30 s).
+- **`EnvironmentManagerComponent.WindSpeed` não existe:** sempre voltava vazio (`"forca": null` no `state.json`). Leitura retirada;
+  do vento o jogo só dá o ângulo (`WindAngle`).
+- **Arquivo ainda sendo gravado (Windows):** `cards\sit_pedido.txt` (pelo mod) e o `saveslot_N.sav` (pelo jogo) dão
+  `PermissionError` de vez em quando. O app lê de novo na volta seguinte, sem registrar erro.
+- **Vigia do mod (`relatos.VigiaJogo`):** só a linha que começa com a data vira relato. As linhas da pilha do erro e a resposta
+  boa das sondas (`script x.lua: ok ...`) ficavam contando como erros separados (4 a 5 relatos por falha).
+- **Gravação do `dados_hs3.json`:** são 2 MB e a pasta do app fica dentro do OneDrive. O tempo de sessão e a presença nas zonas
+  gravavam uma vez por minuto cada (60 gravações em 30 min); agora esperam até 2 min e saem junto da próxima gravação
+  (`salvar_depois`, `GRAVAR_DEPOIS_S`), e o app grava antes de sair ou de se atualizar (`gravar_ao_sair`). Ficou em 17.
+  O que importa (abate, pagamento, contrato) continua gravando na hora (`salvar_pendente`).
+- **Zonas:** `painel.horas_jogo` era refeito 1.766 vezes a cada cálculo das zonas (100–170 ms); com memória por espécie e tipo
+  ficou em ~40 ms. `especies.grupo_de` ganhou memória (`lru_cache`). Ciclos acima de 80 ms em 30 min: de 74 para 3.
+- **Leitor do save:** `populacao.ler` leva ~0,9 s numa linha separada. Otimizar renderia só ~15%: deixado como está.
+- **Estilo da página:** uma linha solta em `tema.css` (desde a troca do menu) fazia o navegador ignorar a regra `.agenda` logo
+  abaixo. Para conferir de novo: nenhum seletor pode ter `;` e as chaves têm de fechar em cada arquivo `.css`.
+- **Lua do mod sem o jogo:** `pip install lupa` e `load(texto)` em cada arquivo acusa erro de sintaxe e o limite de 200
+  variáveis locais do `main.lua` (o luacheck do CI continua sendo a conferência completa).
+- **Reconhecimento da caça pequena (regra 2):** em 1.849 bichos guardados nenhum foi reconhecido de novo (`visitas` sempre 1).
+  Os 5 pares com a mesma genética, idade e peso estavam a quilômetros um do outro. `pequenos_vistos` ocupa 443 KB. Decisão do dono.
+- **Sobras que ficaram de propósito:** `painel.earl_responder`, `painel.ponto_teleporte_tocaia` e `espreita.candidatos_teleporte`
+  só são usados por `tools/teste_tocaia.py`; mexem em regras da Espreita e ficam até uma limpeza própria.

@@ -410,6 +410,8 @@ class CardsJogo:
                        "lendario": int(num(c[6]) or 0), "pos": {"x": num(c[7]), "y": num(c[8]), "z": num(c[9])} if num(c[7]) is not None else None}
                 self._pedido_card = (c[0], time.time())
                 self.desenhar_ficha(c[0], ped)
+            except PermissionError:
+                visto = None             # 22/12: o mod ainda estava gravando o pedido: lê de novo na próxima volta
             except Exception as e:
                 print("pedido da ficha:", e)
 
@@ -437,6 +439,8 @@ class CardsJogo:
                 if not re.fullmatch(r"\d+", c[0]) or c[1] not in ("som", "zona", "rastro"):
                     continue
                 self.desenhar_situacao(c[0], c[1], c[2].strip(), c[3].strip(), c[4].strip(), c[5].strip())
+            except PermissionError:
+                visto = None             # 22/12: o mod ainda estava gravando o pedido (relato de 20/12): lê de novo
             except Exception as e:
                 print("pedido de situação:", e)
 

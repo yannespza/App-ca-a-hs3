@@ -679,6 +679,8 @@ class Atualizador:
                 raise
             self.estado = "reiniciando"
             time.sleep(1.5)  # deixa o app receber o estado "reiniciando"
+            if APP is not None:
+                APP.gravar_ao_sair()
             iniciar_nova_instancia(exe_atual, ["--sem-navegador", "--aguardar-porta"])
             os._exit(0)
         except Exception as e:
@@ -809,6 +811,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 m["status"] = "paga"
             m.setdefault("aceita_em", m.get("criada", 0))
             m.setdefault("fala", "")
+            if m.get("status") in ("oferta", "ativa") and m.get("origem") == "local" and re.search(r"rapaz|garoto", m["fala"], re.I):
+                m["fala"] = missoes.sem_rapaz(m["fala"])       # 22/12: contratos que já estavam na mesa
         return d
 
     @staticmethod
@@ -1544,12 +1548,16 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 tipos_do_bando.setdefault((z.get("especie"), z.get("grupo")), set()).add(z.get("tipo"))
         obs = (self.dados.get("zona_presenca") or {}).get(nivel) or {}
         horarios = self.horarios_especies(nivel)
+        hj_memo = {}        # 22/12 (revisão): o horário só depende da espécie e do tipo (19 espécies, 1.766 zonas)
         for z in lista:
             z["especie_nome"] = nome_especie(z.get("especie")) or z.get("especie")
             # 05/12: horário real da espécie no jogo (comer/dormir do EcoSim) no lugar da tabela padrão
-            hj = painel.horas_jogo(horarios, z.get("especie"), z.get("tipo"))
+            et = (z.get("especie"), z.get("tipo"))
+            if et not in hj_memo:
+                hj_memo[et] = painel.horas_jogo(horarios, *et)
+            hj = hj_memo[et]
             if hj:
-                z["horas_jogo"] = hj
+                z["horas_jogo"] = list(hj)
             # 02/12: horário aprendido olhando a zona no jogo (vale para toda zona, descoberta ou não)
             try:
                 com, vazias = painel.horas_aprendidas(obs.get(f"{round(z['x'])},{round(z['y'])}"))
@@ -4350,7 +4358,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         if se and agora - se.get("_guardada", 0) > 60:
             se["_guardada"] = agora
             self.dados["sessao_aberta"] = se
-            self.salvar_pendente = True
+            self.salvar_depois = True
 
     def _fechar_sessao(self):
         se = getattr(self, "sessao", None)
@@ -4490,7 +4498,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             return
         self._zn_vista = time.time()
         nv = self.nivel()
-        zs = self.zonas()
+        zs = self.zonas_ro()                # só leitura: sem copiar as 1.766 zonas
         if not zs:
             return
         achadas = {str(z.get("hash")): z for z in zs if z.get("descoberta") and z.get("hash") is not None}
@@ -6312,11 +6320,33 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             # o estado do pagamento desses contratos muda.
             concl = tuple((m.get("id"), m.get("enviado"), m.get("tentativas"), json.dumps(m.get("pago"), sort_keys=True))
                           for m in self.dados["missoes"] if m["status"] == "concluida")
+            # 22/12 (revisão): a sessão aberta e o que o app aprende olhando as zonas pediam a gravação dos dados
+            # inteiros (2 MB, numa pasta do OneDrive) duas vezes por minuto. O que não tem pressa (salvar_depois)
+            # espera a próxima gravação, ou no máximo GRAVAR_DEPOIS_S.
+            if getattr(self, "salvar_depois", False) and time.time() - getattr(self, "_gravado_em", 0) >= self.GRAVAR_DEPOIS_S:
+                self.salvar_pendente = True
             if mudou or self.salvar_pendente or concl != getattr(self, "_concl_gravado", ()):
                 salvar_json(DADOS_PATH, self.dados)
-                self.salvar_pendente = False
+                self.salvar_pendente = self.salvar_depois = False
+                self._gravado_em = time.time()
                 self._concl_gravado = concl
         self._passo("manter_ofertas", self.manter_ofertas)
+
+    GRAVAR_DEPOIS_S = 120
+
+    def gravar_ao_sair(self):
+        """Antes de o app fechar ou reiniciar: grava o que estava esperando (sem travar a saída se o ciclo estiver preso)."""
+        try:
+            if not (self.salvar_pendente or getattr(self, "salvar_depois", False)):
+                return
+            if self.lock.acquire(timeout=2):
+                try:
+                    salvar_json(DADOS_PATH, self.dados)
+                    self.salvar_pendente = self.salvar_depois = False
+                finally:
+                    self.lock.release()
+        except Exception as e:
+            print("gravar ao sair:", repr(e))
 
     def loop(self):
         while True:
@@ -7286,7 +7316,7 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path
         if p == "/api/sair":
             self.responder(200, {"ok": True})
-            threading.Timer(0.5, lambda: os._exit(0)).start()
+            threading.Timer(0.5, lambda: (APP.gravar_ao_sair(), os._exit(0))).start()
             return
         if p == "/api/celular":
             if corpo.get("acao") == "novo_pin":
@@ -7296,8 +7326,9 @@ class Handler(BaseHTTPRequestHandler):
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
         if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
-            if self.local():
-                print(f"[tela {time.strftime('%H:%M:%S')}] {str(corpo.get('t', ''))[:200]}", flush=True)
+            if self.local() and str(corpo.get("t", ""))[:200] != getattr(APP, "_tela_txt", None):   # só quando muda
+                APP._tela_txt = str(corpo.get("t", ""))[:200]
+                print(f"[tela {time.strftime('%H:%M:%S')}] {APP._tela_txt}", flush=True)
             return self.responder(200, {"ok": True})
         if p == "/api/voz_teste":
             if not self.local():
@@ -7589,7 +7620,7 @@ def main():
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
-        pass
+        APP.gravar_ao_sair()
 
 
 if __name__ == "__main__":

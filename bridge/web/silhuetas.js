@@ -51,8 +51,6 @@ function iconeTagJogo(tag) {
 }
 const imgJogo = arq => arq ? `/api/img/${arq}` : null;
 const iconeMapaJogo = id => imgJogo(ICONES_JOGO.mapa[id]);
-// ícone do jogo pintado na cor do texto (máscara): os ícones do mapa e das etiquetas são brancos com sombra
-const icJogo = (url, cls = "") => url ? `<i class="ic-jogo ${cls}" style="--ic:url('${url}')" aria-hidden="true"></i>` : "";
 function silUrl(grupo, especie) {
   const j = (especie && especie.startsWith("Animals.Types.") && iconeTagJogo(especie)) || iconeTagJogo(SIL_GRUPO_TAG[grupo]);
   if (j) return `/api/sil/${j}`;
@@ -106,7 +104,6 @@ const silCel = (tag, grupo, cls = "") => tag || grupo ? `<span class="sil-cel ${
 // 16/12: pelagem rara sem emoji (o jogo não tem ícone para ela): um selo escrito
 const SELO_RARA = `<span class="selo-rara" title="Pelagem rara">rara</span>`;
 const MED_NOMES = { bronze: "Bronze", prata: "Prata", ouro: "Ouro", platina: "Platina", diamante: "Platina" };
-const medPonto = m => m ? `<span class="med-ponto ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 const medSelo = m => m ? `<span class="med-selo ${m === "diamante" ? "platina" : m}">${MED_NOMES[m] || m}</span>` : "";
 document.querySelectorAll("[data-sil]").forEach(el => el.innerHTML = silhueta(el.dataset.sil));
 iconesFixos();

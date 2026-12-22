@@ -12,6 +12,7 @@ import avulsas  # noqa: E402
 import contrato_card  # noqa: E402
 import missoes  # noqa: E402
 import narrador  # noqa: E402
+import relatos  # noqa: E402
 import simulacao  # noqa: E402
 from caminhos import WEB_DIR  # noqa: E402
 from especies import arma_tipo_de, dentro, nome_grupo  # noqa: E402
@@ -180,6 +181,26 @@ if len(sys.argv) > 1:
     img.save(sys.argv[1])
 app.cfg["contrato_card_jogo"] = False
 confere(app.contrato_card(fim) is False, "card: desligado nos Ajustes, não aparece")
+
+# ------------------------------------------------------------------ 22/12 (revisão): falas sem "rapaz" e relatos sem ruído
+import ast  # noqa: E402
+import re  # noqa: E402
+
+confere(missoes.sem_rapaz("Rapaz, achamos um(a) coelho morto(a).") == "Achamos um(a) coelho morto(a).", "fala: não começa com Rapaz")
+confere(missoes.sem_rapaz("Essa é das grandes, rapaz. Tenho clientes.") == "Essa é das grandes. Tenho clientes.", "fala: sem rapaz no meio")
+confere(missoes.sem_rapaz("Escuta aqui, garoto. O pessoal apostou.") == "Escuta aqui. O pessoal apostou.", "fala: sem garoto no meio")
+confere(missoes.sem_rapaz("O rapaz do posto ligou.") == "O rapaz do posto ligou.", "fala: a palavra dentro da frase, falando de outra pessoa, fica")
+confere(missoes._base("t", "Rapaz, tem serviço.", "d", 1, 100)["fala"] == "Tem serviço.", "fala: todo contrato passa pela limpeza")
+arv = ast.parse(open(os.path.join(RAIZ, "bridge", "missoes.py"), encoding="utf-8").read())
+fora = [n for n in arv.body if not (isinstance(n, ast.FunctionDef) and n.name == "sem_rapaz")]
+textos = [c.value for n in fora for c in ast.walk(n) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+confere(not [t for t in textos if re.search(r"(^|[,.!?]\s*)(rapaz|garoto)\s*[,.!?]", t, re.I)], "fala: nenhuma frase pronta chama o jogador de rapaz ou garoto")
+
+linhas = ["2026-12-21 09:25:04 Falha no hook do chamado: ...Scripts\\main.lua:2459: Was unable to register a hook",
+          "stack traceback:", "\t[C]: in function 'RegisterHook'", "\t...Scripts\\main.lua:2459: in function <...main.lua:2458>",
+          "2026-12-21 10:02:11 script roupa_pintar.lua: ok 3 materiais", "2026-12-21 10:05:00 script sonda.lua: erro attempt to index nil"]
+viram = [x for x in linhas if relatos._ERRO_MOD.search(x) and not relatos._SEM_RELATO.search(x)]
+confere(viram == [linhas[0], linhas[5]], f"relatos: um por erro, sem as linhas da pilha nem a resposta boa das sondas ({len(viram)})")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

@@ -393,7 +393,6 @@ async function carregarOpcoesTocaia(silencioso) {
     + (gerais.length ? gerais.map((o, k) => cartao(o, l.length + k)).join("") : `<p class="item-sub">Nenhum outro bicho numa zona agora.</p>`);
   el.innerHTML = sug + secMis + secGer;
 }
-function horaTxt(h) { const hh = Math.floor(h) % 24, mm = Math.round((h - Math.floor(h)) * 60) % 60; return `${hh}h${String(mm).padStart(2, "0")}`; }
 function fmtDist(m) { return m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`; }
 function verEspreita(i, k) {
   const o = espreitaLista[k], b = o && o.bandos[i];
@@ -590,19 +589,6 @@ function equipEmboscadaHtml(q, tag) {
 }
 async function montarEmboscada(tag) {
   return abrirSugestoes([{ tag }], null);       // 07/12: Mochila automática com sugestões para confirmar
-}
-async function montarEmboscadaAntigo(tag) {
-  let r;
-  try { r = await post("/api/mochila", { acao: "kit_previa", tag }); } catch { return moAviso("O app não respondeu.", "erro"); }
-  if (!r.ok) return moAviso(r.erro || "Não deu certo.", "erro");
-  if (!r.resumo.length) return moAviso("A mochila já está pronta para esta espécie.", "ok");
-  const txt = r.resumo.map(x => `${x.onde}: ${x.sai ? x.sai + " → " : ""}${x.entra}`).join("\n");
-  if (!await perguntar(`Arrumar a mochila no jogo?\n\n${txt}`, "Arrumar")) return;
-  let e;
-  try { e = await post("/api/mochila", { acao: "kit", tag, escolha: r.escolha }); } catch { return moAviso("O app não respondeu.", "erro"); }
-  if (!e.ok) return moAviso(e.erro || "Não deu certo.", "erro");
-  moAviso(e.nada ? "Nada para mudar: já está assim no jogo." : `Enviando ${e.trocas || 1} troca(s) para o jogo…`, "ok");
-  setTimeout(() => planejarEmboscada(tag), ((e.segundos || 3) + 2) * 1000);
 }
 async function usarEmboscada(tag) {
   const r = await post("/api/emboscada_usar", { especie: tag, zona: embZona });
