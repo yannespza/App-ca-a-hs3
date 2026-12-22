@@ -1126,3 +1126,14 @@ do laço atrasa quando o jogo está pesado.
 **winmm: nunca usar `ctypes.windll.winmm` em mais de um lugar.** Ele é compartilhado; cada `AltoFalante` definia `argtypes` com a sua
 própria classe WAVEHDR, e abrir o 2º (narração) quebrava o 1º: "expected LP_WAVEHDR instance instead of pointer to WAVEHDR", com o Earl
 mudo até a conexão ao vivo ser refeita (2 respostas em 21/12). Cada um usa agora `ctypes.WinDLL("winmm")`.
+
+**22/12, v0.1.530: ações por voz (`bridge/earl_acoes.py`).** O Gemini só escolhe a função e os nomes que ouviu; o app acha o item, monta o
+plano e usa os mesmos comandos dos botões da Mochila. Ao vivo: `tools.functionDeclarations` no setup, `toolCall` chega, o app faz e
+devolve `toolResponse`; o Earl só fala depois disso. Sem conexão ao vivo, a ação vem no campo `acao` da resposta em JSON. Compra e taxa
+só com um "sim" em outra fala. Depois da troca o app relê a mochila (`_ea_conferir`).
+
+**22/12 9h49, medido com o Gemini de verdade (jogo fechado: o app recusa sem mexer em nada).** A função escolhida foi a certa e uma
+pergunta comum não virou ação, mas faltaram dados que foram ditos: "rifle com munição para uapiti" veio sem o animal e com tipo
+"Rifle de ferrolho"; "no espaço 4" veio sem o espaço. O app agora completa pela própria fala (`_ea_completar`); não muda o que o Gemini
+preencheu e, com dois números ou duas ações na fala, não adivinha o espaço. "Chamariz de pato": o nome da loja não traz o animal, então o
+item é procurado entre os que servem para ele.

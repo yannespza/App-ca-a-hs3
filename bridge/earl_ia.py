@@ -800,7 +800,7 @@ class EarlIA:
         if r.get("acao"):                  # sem conexão ao vivo: a ação veio escrita na resposta; quem diz o que aconteceu é o app
             ac = dict(r["acao"])
             self._earl_vez_escrita = getattr(self, "_earl_vez_escrita", 0) + 1
-            feito = self.earl_executar(ac.pop("funcao"), ac, f"e{self._earl_vez_escrita}")
+            feito = self.earl_executar(ac.pop("funcao"), ac, f"e{self._earl_vez_escrita}", texto or r.get("pergunta") or "")
             r["resposta"] = feito.get("falar") or r["resposta"]
         item = {"ts": time.time(), "pergunta": mostrar or r["pergunta"] or (texto or ""), "resposta": sem_radio(r["resposta"]), "origem": origem,
                 "modelo": r["modelo"]}

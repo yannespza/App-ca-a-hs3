@@ -196,6 +196,33 @@ r = k.faz("marcar_no_mapa", especie="uapiti")
 confere(r["ok"] and k.pinos[-1][0] == 10000 and "100 metros" in r["falar"], f"mapa: pino no mais perto ({r['falar']})")
 k.faz("marcar_no_mapa", especie="uapiti", sexo="macho")
 confere(k.pinos[-1][0] == 30000, "mapa: pino no macho mais perto")
+# --- 22/12 9h49, medido no PC do dono: o Gemini chamou a ação certa, mas deixou de fora o animal e o espaço que foram ditos
+def dito(fala, nome, sozinha=True, app=None, **a):
+    app = app or App()
+    app.vez += 1
+    app.enviados = []
+    return app, app.earl_executar(nome, a, app.vez, fala, sozinha)
+
+
+k, r = dito("Troca a arma do espaço 2 para rifle com munição para uapiti", "trocar_arma", espaco=2, tipo="Rifle de ferrolho")
+confere(r["ok"] and k.enviados[-1] == f"mochila municao {a_('Rifle Alfa')} {a_('.270 Win')}", f"o animal dito e não preenchido vem da fala ({r['falar']})")
+k, r = dito("coloca o chamador de pato no espaço quatro", "por_item", item="chamador de pato")
+confere(r["ok"] and k.enviados == [f"mochila por {it('Chamador de pato')} Inventory.Objects 1"], f"o espaço dito e não preenchido vem da fala ({r['falar']})")
+k, r = dito("coloca o chamador de pato no 6", "por_item", item="chamador de pato")
+confere(r["ok"] and k.enviados == [f"mochila por {it('Chamador de pato')} Inventory.Objects 3"], f"\"no 6\" também vale ({r['falar']})")
+k, r = dito("põe o chamador de pato no 4 e o telêmetro no 5", "por_item", item="chamador de pato")
+confere(k.enviados == [f"mochila por {it('Chamador de pato')} Inventory.Objects 1"], "dois espaços na fala: não adivinha, usa o livre")
+k, r = dito("põe o chamador de pato no 6", "por_item", sozinha=False, item="chamador de pato")
+confere(k.enviados == [f"mochila por {it('Chamador de pato')} Inventory.Objects 1"], "duas ações na mesma fala: o espaço não é adivinhado")
+k, r = dito("troca o espaço 1 por uma espingarda", "trocar_arma", espaco=2, tipo="rifle", especie="uapiti")
+confere(k.enviados[:1] == [f"mochila por {it('Rifle Alfa')} Inventory.Weapon 1"], "o que o Gemini preencheu não é trocado pela fala")
+k, r = dito("troca a arma do 2 para um rifle", "trocar_arma", tipo="rifle")
+confere(not any("Weapon 0" in x for x in k.enviados), f"sem animal na fala: nada é inventado ({r['falar']})")
+k, r = dito("põe a isca de pato no espaço 3", "por_item", item="isca de pato")
+confere(not k.enviados and "Pato" in r["falar"], f"item com o animal no nome: procura o que serve para ele ({r['falar']})")
+k, r = dito("marca o uapiti mais perto", "marcar_no_mapa")
+confere(r["ok"] and k.pinos, f"mapa: o animal vem da fala ({r['falar']})")
+k = App()
 k.cfg["earl_acoes"] = False
 confere(not k.faz("tirar_item", espaco=1)["ok"] and not k.enviados, "desligado nos Ajustes: não faz nada")
 k = App()
@@ -224,13 +251,14 @@ def sessao(agir):
     return lv, respostas
 
 
-def lento(nome, args, vez):
+def lento(nome, args, vez, fala, sozinha):
     time.sleep(0.2)
     return {"ok": True, "falar": f"{nome} feito", "vez": vez}
 
 
 lv, resp = sessao(lento)
 t = lv._novo_turno("tecla")
+t["pergunta"] = "tira o item do 3"
 lv._conteudo({"generationComplete": True})
 lv._agir({"functionCalls": [{"id": "c1", "name": "tirar_item", "args": {"espaco": 3}}]})
 lv._conteudo({"turnComplete": True})
@@ -239,7 +267,7 @@ time.sleep(0.4)
 fr = lv.ws.saiu[-1]["toolResponse"]["functionResponses"][0]
 confere(fr["id"] == "c1" and fr["name"] == "tirar_item" and fr["response"]["ok"] is True and fr["response"]["vez"] == 1, "ao vivo: o resultado volta para o Gemini")
 lv._conteudo({"outputTranscription": {"text": "Tirei."}, "turnComplete": True})
-confere(resp == [("", "Tirei.", "tecla")] and t["fez"] == ["tirar_item feito"], "ao vivo: depois da ação o Earl fala e o turno fecha")
+confere(resp == [("tira o item do 3", "Tirei.", "tecla")] and t["fez"] == ["tirar_item feito"], "ao vivo: depois da ação o Earl fala e o turno fecha")
 feitas = []
 lv, resp = sessao(lambda *a: feitas.append(a) or {"ok": True})
 lv._novo_turno("aviso", "recado")

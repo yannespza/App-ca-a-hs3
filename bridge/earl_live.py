@@ -272,7 +272,7 @@ class EarlLive:
         self.volume = lambda: VOLUME_PADRAO      # quem cria a sessão liga ao controle dos Ajustes
         self.amostra = b""
         self.funcoes = funcoes or []             # 22/12: ações que o Earl pode fazer (earl_acoes.FUNCOES)
-        self.ao_agir = ao_agir                   # ao_agir(nome, args, vez) → dict da resposta
+        self.ao_agir = ao_agir                   # ao_agir(nome, args, vez, fala, sozinha) → dict da resposta
         self._turno = {"pergunta": "", "resposta": "", "origem": None, "fim": threading.Event(), "inicio": 0}
         self._trava = threading.Lock()
         self.ultimo_ping = time.time()
@@ -423,10 +423,13 @@ class EarlLive:
 
         def rodar():
             respostas = []
+            fim = time.time() + 0.8                      # a escrita do que foi dito às vezes chega um instante depois da ação
+            while t.get("origem") == "tecla" and not t["pergunta"].strip() and time.time() < fim:
+                time.sleep(0.05)
             for c in chamadas:
                 if t.get("origem") in ("tecla", "app") and self.ao_agir:
                     try:
-                        r = self.ao_agir(c.get("name"), c.get("args") or {}, t.get("vez"))
+                        r = self.ao_agir(c.get("name"), c.get("args") or {}, t.get("vez"), t["pergunta"], len(chamadas) == 1)
                     except Exception as e:
                         self.log(f"Earl ao vivo: ação {c.get('name')}: {e!r}")
                         r = {"ok": False, "falar": "Não consegui fazer isso agora."}

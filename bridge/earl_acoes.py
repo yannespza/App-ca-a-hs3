@@ -76,6 +76,8 @@ REGRA = """
 12. Você também FAZ coisas no jogo, com as funções. Só chame uma função quando o jogador der uma ordem clara para trocar, pôr,
    tirar, montar, vestir, aceitar, marcar ou desfazer. Pergunta ("que arma eu uso?", "o que tenho na mochila?") não é ordem: só
    responda. Se o áudio não estiver claro, peça para repetir; nunca adivinhe uma ordem.
+   Preencha TUDO o que ele disse: se falou o animal, mande "especie"; se falou o número do espaço, mande "espaco". Ex.: "troca a
+   arma do espaço 1 para rifle com munição para uapiti" = trocar_arma com espaco 1, tipo rifle, especie Uapiti.
    Mude só o que ele pediu: uma troca de arma é "trocar_arma", não monte a mochila inteira. Duas ordens na mesma fala = duas funções.
    Espaços 1 e 2 são armas; de 3 a 8 são os outros itens. Se ele não disser o espaço, não invente: deixe sem.
    Depois da função, diga só o que vier em "falar", com as suas palavras, em uma ou duas frases, sem mudar nomes nem números. Nunca
@@ -87,7 +89,7 @@ def _todas_props():
     r = {}
     for f in FUNCOES:
         for k, v in ((f.get("parameters") or {}).get("properties") or {}).items():
-            r.setdefault(k, {"type": v["type"]})
+            r.setdefault(k, {x: v[x] for x in ("type", "enum") if x in v})
     return r
 
 
@@ -144,6 +146,25 @@ def e_lista(nomes):
     return nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " ou " + nomes[-1] if nomes else ""
 
 
+NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8,
+           "primeiro": 1, "segundo": 2, "terceiro": 3, "quarto": 4, "quinto": 5, "sexto": 6, "setimo": 7, "oitavo": 8}
+_N = r"([1-8]|" + "|".join(NUMEROS) + r")\b"
+_ESPACO = re.compile(r"\b(?:espaco|slot|lugar|posicao|numero) (?:numero )?" + _N + r"|\b(?:no|do|pro|ao) " + _N
+                     + r"|\b" + _N + r" (?:espaco|slot|lugar)")
+
+
+def espaco_da_fala(fala):
+    """O número do espaço que o jogador disse; None se não disse ou se falou de mais de um."""
+    achados = {int(NUMEROS.get(x, x)) for m in _ESPACO.finditer(limpar(fala)) for x in m.groups() if x}
+    return achados.pop() if len(achados) == 1 else None
+
+
+def tipo_da_fala(texto):
+    """"Rifle de ferrolho" → "rifle"; None se não for um tipo de arma."""
+    ach = [t for t in TIPOS_ARMA if re.search(rf"\b{t}s?\b", limpar(texto))]
+    return ach[0] if len(ach) == 1 else None
+
+
 class Recado(Exception):
     """A ação não pode ser feita: o texto é o que o Earl diz."""
 
@@ -157,9 +178,51 @@ class EarlAcoes:
     def earl_acoes_ligadas(self):
         return self.cfg.get("earl_acoes", True) is not False
 
-    def earl_executar(self, nome, args, vez):
+    def _ea_especie_da_fala(self, fala):
+        """O animal que o jogador disse, com o nome do app; None se não disse nenhum (ou disse mais de um)."""
+        from especies import nome_especie
+        nomes = {nome_especie(a["tag"]) or a["tag"] for a in self._ea_dados().get("animais") or [] if a.get("tag") and not a["tag"].endswith(".Hub")}
+        f = f" {limpar(fala)} "
+        ditos = [n for n in nomes if re.search(rf" {re.escape(limpar(n))}s? ", f)]
+        ditos = [n for n in ditos if not any(n != m and limpar(n) in limpar(m) for m in ditos)]     # o nome mais completo
+        if ditos:
+            return ditos[0] if len(ditos) == 1 else None
+        for m in re.finditer(r" (?:para|pra|pro) (?:o |a |um |uma )?", f):     # nome incompleto ("pra veado"): _ea_especie pergunta qual
+            trecho = re.split(r" (?:no|na|do|da|e|com|em|ou) ", f[m.end():] + " ")[0].strip()
+            if trecho and melhores(trecho, list(nomes), lambda n: n, 0.99):
+                return trecho
+        curtos = {limpar(n).split()[0] for n in nomes} & {x for w in f.split() for x in (w, w.rstrip("s"))}     # "marca o uapiti mais perto"
+        return curtos.pop() if len(curtos) == 1 else None
+
+    def _ea_completar(self, nome, args, fala, sozinha):
+        """22/12 9h49: o Gemini escolhe a ação certa, mas às vezes deixa de fora o animal ou o espaço que o jogador disse. O que
+        faltou vem da própria fala; o que ele preencheu não muda. Com duas ações na mesma fala, o espaço não é adivinhado."""
+        antes = dict(args)
+        if args.get("tipo") and limpar(args["tipo"]) not in TIPOS_ARMA:
+            t = tipo_da_fala(args["tipo"])
+            if t:
+                args["tipo"] = t
+            elif nome == "trocar_arma" and not args.get("modelo"):
+                args["modelo"] = args.pop("tipo")
+        if fala:
+            if args.get("espaco") is None and sozinha and (nome in ("trocar_arma", "trocar_municao", "trocar_acessorio", "por_item")
+                                                          or (nome == "tirar_item" and not args.get("item"))):
+                n = espaco_da_fala(fala)
+                if n and (nome == "tirar_item" or (n >= 3) == (nome == "por_item")):
+                    args["espaco"] = n
+            if not args.get("especie") and (nome in ("trocar_arma", "montar_mochila_para_animal", "marcar_no_mapa")
+                                            or (nome == "trocar_municao" and not args.get("municao"))):
+                e = self._ea_especie_da_fala(fala)
+                if e:
+                    args["especie"] = e
+        if args != antes:
+            print(f"Earl ação: completada pela fala: {antes} → {args}")
+        return args
+
+    def earl_executar(self, nome, args, vez, fala="", sozinha=True):
         """Uma função pedida pelo Gemini → dict com "ok" e "falar". vez = número da fala do jogador (a compra só é confirmada
-        em outra fala). A mesma ordem repetida na mesma fala não é feita duas vezes."""
+        em outra fala). A mesma ordem repetida na mesma fala não é feita duas vezes. fala = o que o jogador disse; sozinha = foi
+        a única ação pedida."""
         args = {k: v for k, v in (args or {}).items() if v not in (None, "")}
         chave = (vez, nome, repr(sorted(args.items())))
         feitas = self.__dict__.setdefault("_earl_feitas", {})
@@ -173,6 +236,7 @@ class EarlAcoes:
                 raise Recado("Isso eu não sei fazer.")
             with self.__dict__.setdefault("_earl_acao_trava", threading.RLock()):
                 self._earl_vez = vez
+                args = self._ea_completar(nome, args, fala, sozinha)
                 r = getattr(self, "_acao_" + nome)(args)
         except Recado as e:
             r = {"ok": False, "falar": str(e)}
@@ -247,6 +311,8 @@ class EarlAcoes:
     def _ea_especie(self, texto):
         """Nome falado → (tag, nome) da espécie, primeiro as da reserva em que você está."""
         from especies import nome_especie
+        if not texto:
+            raise Recado("Qual animal?")
         reserva = (self.nivel() or "").lower().split("_")[0]
         aqui, fora = {}, {}
         for a in self._ea_dados().get("animais") or []:
@@ -588,6 +654,11 @@ class EarlAcoes:
                 raise Recado(f"Não achei {pedido} para {nome_esp}. Para ele existe {e_lista([o['nome'] for o in da_esp[:4]])}.")
         else:
             achados = melhores(pedido, objs, lambda o: o["nome"] + " " + o["sub"])
+        if not achados and not tag:                          # "chamariz de pato": o nome da loja não traz o animal
+            bicho = self._ea_especie_da_fala(pedido)
+            resto = re.split(r" (?:de|do|da|para|pra|pro) ", limpar(pedido))[0]
+            if bicho and resto != limpar(pedido):
+                return self._acao_por_item(dict(args, item=resto, especie=bicho))
         para = f" para {nome_esp}" if nome_esp else ""
         if not achados:
             raise Recado(f"Não achei {pedido}{para} na lista do jogo.")
