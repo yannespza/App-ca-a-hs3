@@ -1160,3 +1160,15 @@ explicação no "?". Não criar aba nova no menu: entra como parte de uma das ci
 - O jogo reaproveita a mesma janela para outro animal: ao mudar nome, peso ou distância, a ficha do app sai.
 - Provado com ficha de teste (abrir, folha de pontuação e volta, fechar, outro animal). Falta provar com abate de verdade, vender e empalhar.
 - Para testar de novo: `tools/dev-mod/testar_painel_abate.lua` (com `painel_abate.lua` na pasta `dev\` e `cards\painel_abate.txt` de id 999001).
+
+**22/12 16h–16h20: trocar a pintura da F-150 e a estampa das roupas (testado dentro do jogo).**
+- O carro é `BP_Ford150_C`: `VehicleBody` slot 0 = lataria (já vem com material dinâmico do jogo), slot 2 = adesivos; `Wheel_*` slot 1 = aro.
+  Parâmetro de cor `BC`, o mesmo da barraca. `Scripts/pintura.lua` troca e volta à original (`/HS3Vehicles/Vehicles/FordF150/T_..._BC`).
+- Os dois lados do carro, os para-lamas e as metades do teto usam o MESMO pedaço da imagem, espelhado: texto só no capô.
+- `ExportRenderTarget` em RGBA8 grava valor linear (sai escuro): converter para sRGB antes de reaproveitar.
+- `SceneCapture2D` criado pelo mod funciona: `CaptureSource = 7` (cor pura), projeção reta (`ProjectionType = 1`), só o carro
+  (`PrimitiveRenderMode = 2` + `ShowOnlyActorComponents`), `CaptureScene()` e exportar; apagar o ator no fim. Com imagens em código Gray dá o
+  mapa exato pintura → carro (`tools/dev-mod/carro_uv.lua`, `tools/pinturas/mapa.py`). `CaptureSource = 0` com alvo RGBA16f exporta EXR com a luz.
+- Roupas: peças `SK_Top`, `SK_Bottom`, `SK_FP_Sleeves`... no próprio caçador, slot 0, parâmetro `BC` (material comum: criar o dinâmico).
+  Camiseta Verney-Carron: o peito é a metade direita da imagem. Falta ver o que acontece ao trocar de roupa ou recarregar.
+- Falta provar: carro chamado de novo pela garagem ou depois de viajar (o módulo repinta quando o carro ou o material muda).

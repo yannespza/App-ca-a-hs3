@@ -71,6 +71,7 @@ from avulsas import Avulsas
 from earl_acoes import EarlAcoes
 from luneta import Luneta
 from progresso import Progresso, reserva_de
+from pinturas import Pinturas
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
@@ -729,7 +730,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -6261,6 +6262,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if time.time() - getattr(self, "_card_flag_em", 0) > 30:
                 self._card_flag_em = time.time()
                 self._passo("escrever_flag_card", self.escrever_flag_card)
+                self._passo("aplicar_pintura", self.aplicar_pintura)
                 if self.card_no_jogo_ligado() and not getattr(self, "_vigia_card", None):
                     os.makedirs(self.caminho("cards"), exist_ok=True)
                     self._vigia_card = threading.Thread(target=self.vigiar_pedidos_card, daemon=True)
@@ -6915,6 +6917,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/pois":
             with APP.lock:
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
+        if caminho == "/api/pinturas":             # 22/12: pinturas da F-150
+            return self.responder(200, APP.pinturas())
         if caminho == "/api/rota":
             return self.responder(200, APP.rota_pino())
         if caminho in ("/api/colecao", "/api/lucro", "/api/pop_grafico", "/api/armas_comparar", "/api/jornal", "/api/linha_tempo"):
@@ -7408,6 +7412,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.comprar(corpo.get("id")))
         if p == "/api/mod_ligar":
             return self.responder(200, APP.ligar_mod(bool(corpo.get("ligar"))))
+        if p == "/api/pintura":                    # 22/12: pintura da F-150
+            return self.responder(200, APP.escolher_pintura(str(corpo.get("id") or ""), lambda c: salvar_json(CONFIG_PATH, c)))
         if p == "/api/config":
             return self.responder(200, APP.configurar(corpo.get("chave"), corpo.get("valor")))
         if p == "/api/salvar_card":

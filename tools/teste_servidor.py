@@ -39,6 +39,7 @@ shutil.copytree(os.path.join(RAIZ, "bridge"), app, ignore=shutil.ignore_patterns
 for nome in os.listdir(os.path.join(RAIZ, "bridge")):
     if nome.endswith(".json") and nome not in ("config.json", "dados_hs3.json", "censo_hs3.json"):
         shutil.copy2(os.path.join(RAIZ, "bridge", nome), os.path.join(app, nome))
+shutil.copy2(os.path.join(RAIZ, "bridge", "web", "pinturas", "pinturas.json"), os.path.join(app, "web", "pinturas", "pinturas.json"))   # 22/12
 mod = os.path.join(tmp, "mod")
 os.makedirs(mod)
 with open(os.path.join(app, "config.json"), "w", encoding="utf-8") as f:
@@ -604,6 +605,26 @@ try:
     confere(_cp.ruins(cc) == {"imagens", "barraca3d"} and _cp.GRUPO_DO_COMANDO["exportar_dados"] == "imagens"
             and _cp.GRUPO_DO_COMANDO["nitido"] == "imagens" and all(g in _cp.NOMES for g in ("imagens", "barraca3d", "feridos", "horarios", "situacoes", "trofeus")),
             "compatibilidade: grupos novos (imagens, barraca 3D...) barram os comandos certos e têm nome")
+    # 22/12: pinturas da F-150 (catálogo completo, imagens copiadas para o mod, volta à original)
+    import pinturas as _pin
+    _cat = _pin.catalogo()
+    confere(len(_cat) >= 10 and all(os.path.isfile(os.path.join(_pin.PASTA, p["id"] + s_)) for p in _cat for s_ in (".png", "_lataria.jpg", "_roda.jpg"))
+            and all(os.path.isfile(os.path.join(_pin.PASTA, a_)) for a_ in ("original.png", "sem_adesivo.png")), "pinturas: todas as do catálogo têm as imagens")
+    _pm = k.cfg.get("pasta_mod")
+    k.cfg["pasta_mod"] = _pm or os.path.dirname(k.caminho("x"))
+    k.aplicar_pintura()
+    confere(not os.path.isfile(k.caminho("carro_pintura.txt")), "pinturas: quem nunca trocou não ganha arquivo nenhum")
+    _r = k.escolher_pintura("safari", lambda c: None)
+    with open(k.caminho("carro_pintura.txt"), encoding="utf-8") as f:
+        _t = f.read().split("\t")
+    confere(_r["ok"] and _r["atual"] == "safari" and _t[:3] == ["safari", "safari_lataria.jpg", "safari_roda.jpg"] and len(_t) == 6
+            and all(os.path.isfile(os.path.join(k.caminho("pintura"), a_)) for a_ in _t[1:3]), f"pinturas: escolher manda para o mod ({_t})")
+    confere(not k.escolher_pintura("../x", lambda c: None)["ok"] and k.pintura_atual() == "safari", "pinturas: nome desconhecido é recusado")
+    k.escolher_pintura("original", lambda c: None)
+    with open(k.caminho("carro_pintura.txt"), encoding="utf-8") as f:
+        confere(f.read() == "original", "pinturas: volta à original")
+    k.cfg.pop("pintura_carro", None)
+    k.cfg["pasta_mod"] = _pm
     # 08/12: pouso seguro do teleporte (chave em Ajustes → pouso.txt; resultado do mod no registro)
     k.configurar("pouso_seguro", False)
     with open(k.caminho("pouso.txt"), encoding="utf-8") as f:

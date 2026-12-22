@@ -376,13 +376,14 @@ let poisTexto = "";
 // 16/12 (usuário: "tudo que tiver imagens do jogo, dê preferência por usar elas"): o menu inteiro com ícones do jogo.
 // Ajustes fica com a engrenagem do app: o jogo não tem ícone de configuração.
 const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "DA_QuickWaypoint_MapIconData"], armario: ["mapa", "DA_LoadoutBench_MapIconData"], loja: ["mapa", "DA_Store_MapIconData"],
+  pinturas: ["mapa", "DA_Vehicle_MapIconData"],
   enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 // 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
-const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja"], missoes: ["historia", "contratos"],
+const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
   animais: ["enciclopedia", "manejo", "pequena", "trofeus"], cacadas: ["cacadas"] };
 const PARTE_NOME = { armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
-  pequena: "Caça pequena", trofeus: "Troféus vistos" };
+  pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete" };
 const GRUPO_ICONE = { mapa: "mapa", mochila: "armario", missoes: "contratos", animais: "trofeus", cacadas: "cacadas" };
 const grupoDe = (aba) => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba));
 const abaIcone = (aba) => { const [tipo, id] = ABA_ICONE[aba] || []; return !id ? "" : tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba"); };
@@ -1530,8 +1531,9 @@ function irPara(aba) {
   document.body.dataset.aba = abaAtual;
   try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}
   desenharPartes();
-  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
+  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia", "pinturas"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   if (abaAtual === "pequena" && typeof renderPequena === "function") renderPequena(true);     // 14/12: aba Caça pequena
+  if (abaAtual === "pinturas" && typeof renderPinturas === "function") renderPinturas(true);  // 22/12: pinturas da F-150
   if (abaAtual === "historia" && typeof renderHistoria === "function") renderHistoria(true);  // 17/12: aba História
   if (abaAtual === "trofeus" && typeof carregarTrofeus === "function") { renderTrofeus(); carregarTrofeus(true); }   // 05/12: aba Troféus
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");

@@ -1015,3 +1015,21 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
   .aj-op .opcao-hud { min-height: 40px; }
   .aj-q { width: 32px !important; height: 32px !important; }
 }
+
+/* 22/12: Mochila › Caminhonete (pinturas da F-150) */
+.pin-topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 16px; }
+.pin-topo h2 { margin: 0; }
+.pin-status { margin: 0; font: 600 16px/1.35 var(--corpo); color: var(--tinta-2); }
+.pin-status.ok { color: var(--musgo-esc); } .pin-status.erro { color: var(--sangue); }
+body.noite .pin-status.ok { color: var(--musgo); }
+.pin-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.pin-item { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 12px 12px; text-align: left; color: var(--tinta);
+  background: var(--papel-2); border: 2px solid var(--linha-2); border-radius: 8px; cursor: pointer; font-family: var(--corpo); }
+.pin-item img { width: 100%; height: auto; display: block; }
+.pin-item b { font: 700 19px/1.2 var(--cond); letter-spacing: .4px; }
+.pin-item span { font-size: 15px; line-height: 1.35; color: var(--tinta-2); }
+.pin-item:hover { border-color: var(--tinta); }
+.pin-item:focus-visible { outline: 3px solid var(--ferrugem); outline-offset: 2px; }
+.pin-item.ativo { border-color: var(--musgo); box-shadow: 0 0 0 2px var(--musgo); }
+.pin-nota { margin: 16px 0 4px; font-size: 15px; color: var(--tinta-2); }
+@media (max-width: 560px) { .pin-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .pin-item { padding: 8px; } .pin-item b { font-size: 17px; } .pin-item span { font-size: 14px; } }

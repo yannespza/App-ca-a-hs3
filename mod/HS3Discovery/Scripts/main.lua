@@ -2081,6 +2081,13 @@ local function periodic()
     pcall(passoMochila)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
     if curto and os.time() > caoAte and ticks % 5 == 3 then pcall(aplicarAlcanceCao) end
+    if curto and not calmo and ticks % 3 == 1 then              -- 22/12: pintura da F-150 escolhida no app
+        local mp = modulo("pintura.lua")
+        if mp then
+            local okP, eP = pcall(mp.passo, { DIR = DIR, log = log })
+            if not okP and ticks % 60 == 1 then log("pintura: " .. tostring(eP)) end
+        end
+    end
     if curto and not calmo and not teclasLidas and ticks % 10 == 7 then
         local okT, r = pcall(exportarTeclas)
         teclasLidas = okT and r or teclasLidas

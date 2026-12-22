@@ -1,0 +1,102 @@
+[
+ {
+  "id": "safari",
+  "nome": "Safári",
+  "descricao": "Verde, preto e areia",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "deserto",
+  "nome": "Deserto",
+  "descricao": "Tons de areia e terra",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "outono",
+  "nome": "Mata de outono",
+  "descricao": "Verde-oliva, ferrugem e dourado",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "neve",
+  "nome": "Neve",
+  "descricao": "Branco e cinza",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "expedicao",
+  "nome": "Expedição",
+  "descricao": "Areia e grafite, faixas laranja, número 07",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "guarda",
+  "nome": "Guarda-florestal",
+  "descricao": "Branco e verde, faixa dourada",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "resgate",
+  "nome": "Resgate",
+  "descricao": "Vermelho com faixas brancas",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "lago",
+  "nome": "Lago azul",
+  "descricao": "Azul-petróleo e creme, número 21",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "tigre",
+  "nome": "Tigre",
+  "descricao": "Laranja com listras pretas",
+  "brilho": [
+   0.35,
+   0.35,
+   0.5
+  ]
+ },
+ {
+  "id": "preto",
+  "nome": "Preto fosco",
+  "descricao": "Preto sem brilho, rodas vermelhas",
+  "brilho": [
+   0,
+   0.8,
+   0.65
+  ]
+ }
+]
