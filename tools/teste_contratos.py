@@ -73,8 +73,9 @@ confere(ameaca.serve(m) and m["meta"] == 2, "ameaça: Limpeza de corredor é con
 base = dict(m, cond={}, grupo="lobo")
 confere(ameaca.serve(base) and not ameaca.serve(dict(base, grupo="cervo")), "ameaça: predador entra, cervo não")
 confere(not any(ameaca.serve(x) for x in (dict(base, cond={"alvo_id": 1}), dict(base, estilo="atirador"), dict(base, especial="longe"),
-        dict(base, cond={"cao_tipo": "Bayer"}), dict(base, cond={"marcar": True}), dict(base, tocaia_earl="predador"), dict(base, urgente=True))),
-        "ameaça: animal marcado, desafio de tiro, cão, censo e espreita ficam como eram")
+        dict(base, cond={"marcar": True}), dict(base, tocaia_earl="predador"), dict(base, urgente=True))),
+        "ameaça: animal marcado, desafio de tiro, censo e espreita ficam como eram")
+confere(ameaca.serve(dict(base, cond={"cao_tipo": "Bayer"})), "ameaça: predador com o cão também vale só na área")
 cen = [x for x in missoes.contratos_censo({"especies": [{"especie": LOBO, "grupo": "lobo", "especie_nome": "Lobo", "total": 20, "machos": 9, "femeas": 11},
        {"especie": "Animals.Types.Deer.Mule", "grupo": "cervo", "especie_nome": "Veado", "total": 60, "machos": 20, "femeas": 40}]})]
 confere(any(ameaca.serve(x) and "Pressão" in x["titulo"] for x in cen), "ameaça: Pressão de predadores (censo) também")

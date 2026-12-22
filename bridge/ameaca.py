@@ -7,7 +7,8 @@ Pedido do usuário: "para casos de predadores rondando, etc, importante que a mi
 - O abate conta se o animal caiu dentro do círculo (com uma folga para o que ele correu depois do tiro).
 - Nunca fica sem saída: contrato aceito com a área vazia por VAZIA_S muda para onde a ameaça está, com aviso.
 - Contrato aceito antes desta versão continua com a regra que mostrava.
-- Ficam de fora: animal marcado (alvo_id), troféu, cão, desafio de tiro, do açougueiro, e os que já têm lugar próprio.
+- Predador com o cão entra (22/12 17h: o motivo do morador era o urso no curral). Ficam de fora: animal marcado (alvo_id),
+  troféu, desafio de tiro, do açougueiro, e os que já têm lugar próprio.
 """
 import math
 import random
@@ -22,8 +23,8 @@ FOLGA_CORRIDA_M = 400          # o que ele correu depois do tiro soma ao raio, a
 VAZIA_S = 600                  # área sem nenhum predador por tanto tempo: a ameaça mudou de lugar
 CUIDAR_S = 20
 LUGARES = ("lugar", "acampamento", "npc")
-ESTILOS_FORA = ("atirador", "adestrador", "acougueiro")
-COND_FORA = ("alvo_id", "lendario", "semana", "cao_tipo", "sem_abate", "marcar", "visitar", "zonas", "carcaca", "genetica",
+ESTILOS_FORA = ("atirador", "acougueiro")
+COND_FORA = ("alvo_id", "lendario", "semana", "sem_abate", "marcar", "visitar", "zonas", "carcaca", "genetica",
              "medalha_min", "zona_tipo", "perto_de", "variedade")
 
 

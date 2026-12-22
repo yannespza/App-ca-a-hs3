@@ -1177,8 +1177,8 @@ explicação no "?". Não criar aba nova no menu: entra como parte de uma das ci
 
 **Área da ameaça (`bridge/ameaca.py`).** Contrato de predador rondando só conta dentro de um círculo de 800 m, escolhido onde há
 predador da espécie agora (`simulacao.bichos` + censo). Sem leitura ao vivo, usa uma zona da espécie e troca depois. O que o bicho
-correu depois do tiro (`correu_m`, até 400 m) soma ao raio. Aceito e vazio por 10 min: a área muda, com aviso. Ficam de fora animal
-marcado, troféu, desafio de tiro, cão e espreita. Contrato aceito antes disso segue a regra que mostrava.
+correu depois do tiro (`correu_m`, até 400 m) soma ao raio. Aceito e vazio por 10 min: a área muda, com aviso. Predador com o cão
+entra. Ficam de fora animal marcado, troféu, desafio de tiro e espreita. Contrato aceito antes disso segue a regra que mostrava.
 
 **Erro achado:** as contas de área usavam a altura com o centro em z = 0, e o chão do Colorado fica a uns -540 m. O círculo de 800 m
 encolhia para uns 590 m, o censo de bando (400 m) e a "Limpeza de corredor" (250 m) não contavam nunca. Área em contrato: medir só no
@@ -1188,4 +1188,6 @@ mapa (`missoes._na_area`).
 contratos passam por uma fila só (`cards_meio_por` / `cards_meio_cuidar`): no mesmo abate vai o contrato e depois a história; o
 envio seguinte espera o último card sair. Quem agradece: o morador (frase do mesmo pedido ao Gemini, campo `agradecimento`), senão
 o agente ou o Earl. A voz é preparada 20 s depois de aceitar, começando pelos modelos leves (`narrador.MODELOS_LEVES`).
-Conferência no PC: GET `/api/contrato_card_teste`. Testes: `tools/teste_contratos.py`.
+Conferência no PC: GET `/api/contrato_card_teste` (`?voz=1` pede o áudio se faltar). Testes: `tools/teste_contratos.py`.
+**Conferido em 22/12 (17h):** as 20 vozes de morador geram som com a chave do dono; o `gemini-3.8-flash-lite-tts` recusou depois de
+uns 7 pedidos seguidos e voltou a atender menos de um minuto depois. Card visto no meio da tela, no Colorado.

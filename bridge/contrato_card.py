@@ -139,10 +139,16 @@ class CardContrato:
             print(f"card de contrato cumprido: {m.get('titulo')}" + (" (com voz)" if wav else ""))
         return ok
 
-    def contrato_card_teste(self):
-        """O card do último contrato cumprido, de novo (conferência no PC)."""
+    def contrato_card_teste(self, voz=False):
+        """O card do último contrato cumprido, de novo (conferência no PC). voz: se faltar o áudio, pede agora."""
         m = max((x for x in self.dados.get("missoes") or [] if x.get("concluida_em")), key=lambda x: x["concluida_em"], default=None)
-        return {"ok": bool(m) and self.contrato_card(m), "titulo": (m or {}).get("titulo")}
+        r = {"titulo": (m or {}).get("titulo")}
+        if m and voz and self.contrato_voz_ligada():
+            q, _, frase = quem_agradece(m)
+            wav, r["erro_voz"] = self.narracao_wav([(q, frase)], ligada=True, modelos=narrador.MODELOS_LEVES)
+            r["voz_s"] = round(narrador.duracao_wav(wav), 1) if wav else None
+        r["ok"] = bool(m) and self.contrato_card(m)
+        return r
 
     def _contrato_voz_preparar(self):
         """Deixa pronta a voz do agradecimento dos contratos aceitos, um por vez, em segundo plano."""

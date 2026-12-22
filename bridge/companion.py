@@ -7033,8 +7033,7 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/contrato_card_teste":    # 22/12: mostra no jogo o card do último contrato cumprido (só no PC)
             if not self.local():
                 return self.responder(403, {"ok": False})
-            with APP.lock:
-                return self.responder(200, APP.contrato_card_teste())
+            return self.responder(200, APP.contrato_card_teste(voz="voz=1" in self.path))
         if caminho == "/api/narracao":               # 21/12 17h: a voz de uma tela da história ou da missão aberta (WAV)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:

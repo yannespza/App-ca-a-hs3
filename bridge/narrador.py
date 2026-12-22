@@ -607,12 +607,6 @@ class Narrador:
         if wav:
             r["audio_s"], r["pico"], r["com_som"] = volume(wav)
             r["bytes"] = len(wav)
-            if pedido.get("arquivo"):                        # 22/12: guarda o áudio na pasta dev do mod, para ouvir fora do PC
-                nome = "voz_" + "".join(c for c in str(pedido["arquivo"]) if c.isalnum())[:30] + ".wav"
-                os.makedirs(self.caminho("dev"), exist_ok=True)
-                with open(os.path.join(self.caminho("dev"), nome), "wb") as fh:
-                    fh.write(wav)
-                r["arquivo"] = nome
             if pedido.get("tocar"):
                 self.narracao_tocar([wav])
             if pedido.get("ouvir") or pedido.get("cao"):
