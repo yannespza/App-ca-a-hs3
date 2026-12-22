@@ -23,6 +23,7 @@ import urllib.request
 import wave
 
 import earl_live
+import earl_acoes
 import gemini_uso
 import voz_cao
 
@@ -140,7 +141,7 @@ def erro_amigavel(codigo, corpo):
 
 
 def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MODELOS, abrir=urllib.request.urlopen, timeout=ESPERA_S,
-                  total=TOTAL_S, uso="pergunta"):
+                  total=TOTAL_S, uso="pergunta", acoes=False):
     """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
     if not chave:
         return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
@@ -157,11 +158,12 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
             resta = total - (time.time() - inicio)
             if resta < 3:
                 return None, ultimo
-            cfg = {"responseMimeType": "application/json", "responseSchema": ESQUEMA, "temperature": 0.6, "maxOutputTokens": 2048}
+            esquema = dict(ESQUEMA, properties=dict(ESQUEMA["properties"], acao=earl_acoes.ESQUEMA_ACAO)) if acoes else ESQUEMA
+            cfg = {"responseMimeType": "application/json", "responseSchema": esquema, "temperature": 0.6, "maxOutputTokens": 2048}
             if pensar:
                 # resposta rápida (é voz); o 3.8-flash não aceita "minimal" (21/12)
                 cfg["thinkingConfig"] = {"thinkingLevel": "minimal" if "lite" in modelo else "low"}
-            corpo = {"system_instruction": {"parts": [{"text": SISTEMA}]}, "contents": [{"role": "user", "parts": partes}],
+            corpo = {"system_instruction": {"parts": [{"text": SISTEMA + (earl_acoes.REGRA + earl_acoes.REGRA_JSON if acoes else "")}]}, "contents": [{"role": "user", "parts": partes}],
                      "generationConfig": cfg}
             req = urllib.request.Request(URL.format(modelo=modelo), data=json.dumps(corpo).encode("utf-8"), method="POST",
                                          headers={"Content-Type": "application/json", "x-goog-api-key": chave})
@@ -215,8 +217,10 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
             if not isinstance(d, dict) or not str(d.get("resposta") or "").strip():
                 ultimo = "O Gemini não mandou resposta."
                 break
-            return {"pergunta": str(d.get("pergunta") or pergunta or "").strip(), "resposta": str(d["resposta"]).strip(),
-                    "modelo": modelo}, None
+            r = {"pergunta": str(d.get("pergunta") or pergunta or "").strip(), "resposta": str(d["resposta"]).strip(), "modelo": modelo}
+            if acoes and isinstance(d.get("acao"), dict) and d["acao"].get("funcao"):
+                r["acao"] = d["acao"]
+            return r, None
     return None, ultimo
 
 
@@ -367,6 +371,7 @@ class EarlIA:
                 "avisos_voz": self.cfg.get("earl_avisos_voz", True) is not False,
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
                 "narracao": self.cfg.get("narracao_historia", True) is not False,
+                "acoes": self.earl_acoes_ligadas(),
                 "contratos_gemini": self.cfg.get("gemini_contratos", True) is not False,
                 "narracao_no_jogo": self.cfg.get("narracao_no_jogo", True) is not False,
                 "volume": self.voz_volume("earl"), "volume_narracao": self.voz_volume("narracao"),
@@ -383,7 +388,8 @@ class EarlIA:
             return c[1]
         ctx = {}
         for nome, fn in (("agora", self._earl_agora), ("animais_perto", self._earl_perto), ("especies", self._earl_especies),
-                         ("mochila", self._earl_mochila), ("tiros", self._earl_tiros), ("historia", self._earl_historia)):
+                         ("mochila", self._earl_mochila), ("tiros", self._earl_tiros), ("historia", self._earl_historia),
+                         ("contratos", self.earl_contratos if self.earl_acoes_ligadas() else lambda: None)):
             try:
                 v = fn()
                 if v:
@@ -524,6 +530,10 @@ class EarlIA:
         return (out[:4] + loja) or None
 
     def _earl_mochila(self):
+        if self.earl_acoes_ligadas():                # 22/12: com o número do espaço, para "troca a arma do 2"
+            r = self.earl_mochila_espacos()
+            if r:
+                return r
         lida = self._lida_mochila(pedir=False) if hasattr(self, "_lida_mochila") else None
         if not lida or not lida.get("itens"):
             return None
@@ -762,6 +772,9 @@ class EarlIA:
             except Exception as e:
                 resp = None
                 print("Earl ao vivo (texto):", repr(e))
+            if not resp and lv._turno.get("fez"):      # já fez o que foi pedido, só não falou: não pede de novo (faria duas vezes)
+                resp = " ".join(lv._turno["fez"])
+                self._earl_mostrar(texto, resp)
             if resp:
                 print(f"Earl ao vivo: pergunta escrita respondida em {time.time() - t0:.1f} s")
                 return {"ok": True, "pergunta": mostrar or texto, "resposta": sem_radio(resp), "origem": origem, "modelo": "ao vivo", "ts": time.time()}
@@ -772,7 +785,8 @@ class EarlIA:
             t0 = time.time()
             ctx = self.earl_contexto()
             t1 = time.time()
-            r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), ctx, pergunta=texto, audio_wav=audio)
+            r, erro = chamar_gemini(str(self.cfg.get("gemini_chave") or "").strip(), ctx, pergunta=texto, audio_wav=audio,
+                                    acoes=self.earl_acoes_ligadas())
             print(f"Earl: dados {len(ctx)} letras em {t1 - t0:.1f} s; Gemini {time.time() - t1:.1f} s"
                   + (f" ({r['modelo']})" if r else ""))
         finally:
@@ -783,6 +797,11 @@ class EarlIA:
             if origem == "tecla":
                 self._earl_mostrar("", erro, erro=True)     # perguntou pela tecla: ouve o motivo
             return {"ok": False, "erro": erro}
+        if r.get("acao"):                  # sem conexão ao vivo: a ação veio escrita na resposta; quem diz o que aconteceu é o app
+            ac = dict(r["acao"])
+            self._earl_vez_escrita = getattr(self, "_earl_vez_escrita", 0) + 1
+            feito = self.earl_executar(ac.pop("funcao"), ac, f"e{self._earl_vez_escrita}")
+            r["resposta"] = feito.get("falar") or r["resposta"]
         item = {"ts": time.time(), "pergunta": mostrar or r["pergunta"] or (texto or ""), "resposta": sem_radio(r["resposta"]), "origem": origem,
                 "modelo": r["modelo"]}
         with self.lock:
@@ -819,11 +838,13 @@ class EarlIA:
                 and self.cfg.get("earl_ao_vivo", True) is not False and em_uso)
         lv = getattr(self, "_earl_live", None)
         tocar = self.cfg.get("earl_voz_pc", True) is not False
-        if lv and (not quer or lv.chave != chave):
+        if lv and (not quer or lv.chave != chave or bool(lv.funcoes) != self.earl_acoes_ligadas()):
             lv.parar()
             self._earl_live = lv = None
         if quer and not lv:
-            self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE, self._earl_live_respondeu, tocar=tocar)
+            acoes = self.earl_acoes_ligadas()
+            self._earl_live = earl_live.EarlLive(chave, SISTEMA_LIVE + (earl_acoes.REGRA if acoes else ""), self._earl_live_respondeu, tocar=tocar,
+                                                 funcoes=earl_acoes.FUNCOES if acoes else None, ao_agir=self.earl_executar if acoes else None)
             self._earl_live.ao_cortar = self._earl_live_cortou
             self._earl_live.volume = lambda: self.voz_volume("earl")
         elif lv:

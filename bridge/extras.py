@@ -1202,7 +1202,7 @@ def slots_mochila(dados, lida, equip):
     for tipo, n, base in (("Inventory.Weapon", n_arma, 1), ("Inventory.Objects", n_obj, 1 + n_arma)):
         for k in range(n):
             it = next((i for i in itens if i.get("tipo") == tipo and i.get("idx") == k), None)
-            c = por_def.get((it or {}).get("item")) or {}
+            c = (por_def.get(it["item"]) if it and it.get("item") else None) or {}      # espaço vazio não tem nome
             saida.append({"n": base + k, "tipo": tipo, "idx": k, "item": (it or {}).get("item"), "id": c.get("id"),
                           "nome": c.get("nome") or ((it or {}).get("item") or "").split("ID_")[-1].replace("_", " ") or None,
                           "imagem": img(c.get("icone")), "cargas": (it or {}).get("cargas"), "categoria": c.get("tipo")})

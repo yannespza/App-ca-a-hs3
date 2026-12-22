@@ -1,0 +1,251 @@
+"""Testes das ações por voz do Earl (22/12/2026): bridge/earl_acoes.py e a parte de funções da conexão ao vivo, sem jogo e sem
+internet. Arsenal pequeno inventado, no formato do jogo_dados.json.
+
+uso: python tools/teste_earl_acoes.py        (sai com código 1 se algo quebrar)
+"""
+import json
+import os
+import sys
+import threading
+import time
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "bridge"))
+import earl_acoes  # noqa: E402
+import earl_live  # noqa: E402
+import extras  # noqa: E402
+import painel  # noqa: E402
+from especies import nome_especie  # noqa: E402
+
+falhas = []
+
+
+def confere(cond, nome):
+    print(("ok   " if cond else "FALHA ") + nome)
+    if not cond:
+        falhas.append(nome)
+
+
+P = extras.PREFIXO_ACESSORIO
+BALA, CART = "Inventory.Ammo.Bullet.", "Inventory.Ammo.Shell.12G."
+UAPITI, FAISAO, PATO = "Animals.Types.Elk.RockyMountain", "Animals.Types.Bird.Pheasant", "Animals.Types.Bird.Duck.Mallard"
+
+
+def arma(id_, nome, tipo, cals, preco=1000):
+    return {"id": f"DA_{id_}_StoreItem", "item": f"HS3InventoryItemDefinition:ID_{id_}", "nome": nome, "tipo": "Inventory.Weapon." + tipo,
+            "compat": cals + [P + "Scope", P + "FrontBarrel"], "preco": preco, "moeda": "Currency.Credits"}
+
+
+def mun(id_, nome, cal):
+    return {"id": f"D_Ammo_{id_}_StoreItem", "nome": nome, "tipo": P + "Ammo", "compat": [cal], "preco": 50, "moeda": "Currency.Credits"}
+
+
+def obj(id_, nome, tipo, preco=300):
+    return {"id": f"D_{id_}_StoreItem", "item": f"HS3InventoryItemDefinition:ID_{id_}", "nome": nome, "tipo": "Inventory.Objects." + tipo,
+            "preco": preco, "moeda": "Currency.Credits"}
+
+
+ITENS = [
+    arma("Rifle_A", "Rifle Alfa", "Rifle.Bolt", [BALA + "270.Win", BALA + "300.Win"]), arma("Rifle_B", "Rifle Beta", "Rifle.Lever", [BALA + "30-30"]),
+    arma("Rifle_C", "Rifle Gama Longo", "Rifle.Bolt", [BALA + "300.Win"], 4000), arma("Shot_A", "Espingarda Um", "Shotgun.PumpAction", [CART + "Bird", CART + "Slug"]),
+    arma("Shot_B", "Espingarda Dois", "Shotgun.DoubleBarrel", [CART + "Bird"]),
+    mun("270", ".270 Win", BALA + "270.Win"), mun("300", ".300 Win Mag", BALA + "300.Win"), mun("3030", ".30-30 Win", BALA + "30-30"),
+    mun("Bird", "Chumbo para aves", CART + "Bird"), mun("Slug", "Bala única", CART + "Slug"),
+    {"id": "D_Luneta_StoreItem", "nome": "Luneta 3-9x40", "tipo": P + "Scope", "compat": ["x"], "preco": 200, "moeda": "Currency.Credits"},
+    {"id": "D_Sil_StoreItem", "nome": "Silenciador Z", "tipo": P + "FrontBarrel.Suppressor", "compat": ["x"], "preco": 400, "moeda": "Currency.Credits"},
+    obj("Caller_Duck", "Chamador de pato", "Caller.Duck"), obj("Caller_Elk", "Chamador de uapiti", "Caller.Elk"),
+    obj("DecoyMagnumFloater", "Chamariz de pato", "Decoy"), obj("Range", "Telêmetro Um", "Opticals.RangeFinder"),
+]
+ANIMAIS = [{"tag": t, "mapas": ["Colorado_BlockOut"], "grupo": g} for t, g in ((UAPITI, "Animals.Group.BigGame"), (FAISAO, "Animals.Group.UplandGame"),
+                                                                             (PATO, "Animals.Group.Waterfowl"))]
+CALIBRES = [{"animal": UAPITI, "compativeis": [BALA + "270.Win", BALA + "300.Win", CART + "Slug"], "incompativeis": []},
+            {"animal": FAISAO, "compativeis": [CART + "Bird"], "incompativeis": []}, {"animal": PATO, "compativeis": [CART + "Bird"], "incompativeis": []}]
+ID = {c["nome"]: c for c in ITENS}
+
+
+class App(earl_acoes.EarlAcoes):
+    def __init__(self, tem=("Rifle Alfa", "Rifle Beta", "Espingarda Um", ".270 Win", ".30-30 Win", "Chumbo para aves", "Bala única", "Luneta 3-9x40", "Chamador de pato",
+                            "Telêmetro Um"), armas=("Espingarda Um", "Rifle Beta"), objs=("Telêmetro Um",), creditos=5000):
+        self.cfg, self.enviados, self.lock = {}, [], threading.RLock()
+        self.dados = {"missoes": [{"id": "m1", "status": "oferta", "titulo": "Controle de lobo", "descricao": "Abata 2 lobos.", "reserva": "Colorado", "creditos": 900},
+                                  {"id": "m2", "status": "oferta", "titulo": "Trabalho de confiança", "descricao": "Abata 1 urso.", "reserva": "Colorado", "taxa": 300}]}
+        self.estado = {"moedas": {"Currency.Credits": creditos}, "pos": {"x": 0, "y": 0}}
+        self.equip = {"comprados": [{"id": ID[n]["id"], "cargas": -1} for n in tem]}
+        it = [{"tipo": "Inventory.Weapon", "idx": i, "item": ID[n]["item"]} for i, n in enumerate(armas) if n]
+        it += [{"tipo": "Inventory.Objects", "idx": i, "item": ID[n]["item"]} for i, n in enumerate(objs)]
+        self.lida = {"itens": it, "slots": {"Inventory.Weapon": 2, "Inventory.Objects": 6}, "ts": time.time(),
+                     "municao": {ID["Espingarda Um"]["id"]: [ID["Chumbo para aves"]["id"]], ID["Rifle Beta"]["id"]: [ID[".30-30 Win"]["id"], ID["Luneta 3-9x40"]["id"]]}}
+        self.animais = [{"id": 1, "especie": UAPITI, "sexo": 1, "x": 10000, "y": 0}, {"id": 2, "especie": UAPITI, "sexo": 0, "x": 30000, "y": 0}]
+        self.aceitos, self.pinos, self.cache, self.vez = [], [], self, 0
+
+    def json(self, nome, padrao=None):
+        return {"jogo_dados.json": {"itens": ITENS, "animais": ANIMAIS}, "animais.json": {"animais": self.animais}}.get(nome, padrao)
+    caminho = staticmethod(lambda n: n)
+    em_reserva = staticmethod(lambda: True)
+    nivel = staticmethod(lambda: "Colorado_BlockOut")
+    reserva = staticmethod(lambda: "Colorado")
+    zonas_ro = staticmethod(lambda: [])
+
+    def equipamento(self):
+        return self.equip
+
+    def _lida_mochila(self, pedir=True):
+        return self.lida
+
+    def dados_kit(self, tag):
+        r = extras.kit_especie({"itens": ITENS, "animais": ANIMAIS}, CALIBRES, self.equip, self.lida, tag, nome_especie)
+        return dict(r, pronto=True)
+
+    def foto_setup(self):
+        return {"itens": []}
+
+    def enviar_comando(self, linhas):
+        self.enviados += linhas
+        return True
+
+    def _enviar_fases(self, linhas):
+        self.enviados += linhas
+        return len(linhas) + 2
+
+    def _ea_conferir(self, muda):
+        pass
+
+    def acao_missao(self, acao, id_):
+        self.aceitos.append(id_)
+        return {"ok": True}
+
+    def _earl_eu(self):
+        return self.estado["pos"]
+
+    def pino(self, x, y, rotulo="Meu pino"):
+        self.pinos.append((x, y, rotulo))
+
+    def faz(self, nome, **a):
+        self.vez += 1
+        self.enviados = []
+        return self.earl_executar(nome, a, self.vez)
+
+
+painel._sem_abatidos = lambda c, vivos: vivos
+painel._vivos_tocaia = lambda c: []
+it = lambda n: ID[n]["item"]  # noqa: E731
+a_ = lambda n: ID[n]["id"]  # noqa: E731
+
+k = App()
+r = k.faz("trocar_arma", espaco=2, tipo="rifle", especie="uapiti")
+confere(r["ok"] and k.enviados == [f"mochila por {it('Rifle Alfa')} Inventory.Weapon 1", f"mochila municao {a_('Rifle Alfa')} {a_('.270 Win')}"],
+        f"troca de arma: só o espaço 2 muda, com arma e munição que servem para o animal ({r['falar']})")
+k = App()
+r = k.faz("trocar_arma", espaco=1, tipo="espingarda", especie="faisão")
+confere(r["ok"] and not k.enviados and "Já está assim" in r["falar"], "troca de arma: se já está certa, não mexe em nada")
+k = App()
+r = k.faz("trocar_municao", especie="uapiti")
+confere(r["ok"] and k.enviados == [f"mochila municao {a_('Espingarda Um')} {a_('Bala única')}"], f"troca de munição: só a munição muda ({r['falar']})")
+k = App(tem=("Rifle Alfa", "Rifle Beta", "Espingarda Um", ".270 Win", ".300 Win Mag", ".30-30 Win", "Chumbo para aves"))
+r = k.faz("trocar_arma", espaco=2, modelo=".270")
+confere(r["ok"] and k.enviados[-1] == f"mochila municao {a_('Rifle Alfa')} {a_('.270 Win')}", f"arma pedida pelo calibre vai com a munição desse calibre ({r['falar']})")
+k = App()
+r = k.faz("trocar_arma", espaco=1, modelo="Beta")
+confere(r["ok"] and k.enviados[:3] == [f"mochila tirar {it('Rifle Beta')}", f"mochila por {it('Rifle Beta')} Inventory.Weapon 0",
+                                       f"mochila por {it('Espingarda Um')} Inventory.Weapon 1"], f"arma do outro espaço pedida pelo nome: as duas trocam de lugar ({r['falar']})")
+k = App(tem=("Rifle Beta", "Espingarda Um", ".30-30 Win", "Chumbo para aves"))
+r = k.faz("trocar_arma", espaco=2, modelo="Gama")
+confere(not r["ok"] and r.get("precisa_confirmar") and not k.enviados and "4050" in r["falar"], f"arma que não tem: pergunta o preço e não compra ({r['falar']})")
+r2 = k.earl_executar("confirmar", {}, k.vez)
+confere(not r2["ok"] and not k.enviados, "compra: o Gemini não confirma sozinho na mesma fala")
+r3 = k.faz("confirmar")
+time.sleep(3.3)
+confere(r3["ok"] and [x.split()[0:2] for x in k.enviados][:2] == [["comprar", a_("Rifle Gama Longo")], ["comprar", a_(".300 Win Mag")]]
+        and f"mochila por {it('Rifle Gama Longo')} Inventory.Weapon 1" in k.enviados, "compra: com o sim em outra fala, compra e depois põe na mochila")
+confere(not k.faz("confirmar")["ok"] and not k.enviados, "compra: um sim vale uma vez só")
+k = App(tem=("Rifle Beta", "Espingarda Um"), creditos=100)
+r = k.faz("trocar_arma", espaco=2, modelo="Gama")
+confere(not r["ok"] and not r.get("precisa_confirmar") and "créditos" in r["falar"], "compra: sem dinheiro, avisa e não pergunta")
+k = App(tem=("Rifle Beta", "Espingarda Um"))
+k.faz("trocar_arma", espaco=2, modelo="Gama")
+k.faz("cancelar")
+confere(not k.faz("confirmar")["ok"] and not k.enviados, "compra: depois do não, nada é comprado")
+k = App()
+r = k.faz("por_item", item="chamador", especie="pato")
+confere(r["ok"] and k.enviados == [f"mochila por {it('Chamador de pato')} Inventory.Objects 1"], f"item: vai para o primeiro espaço livre ({r['falar']})")
+r = k.faz("por_item", item="chamador", especie="pato")
+confere(r["ok"] and not k.enviados and "já está" in r["falar"], "item: a troca que ainda está entrando já conta")
+k = App()
+r = k.faz("por_item", item="chamariz", especie="pato", espaco=3)
+confere(r.get("precisa_confirmar") and "300" in r["falar"], "item que não tem: pergunta antes de comprar")
+k = App(tem=("Rifle Beta", "Espingarda Um", "Chamador de pato", "Telêmetro Um"), objs=("Telêmetro Um",) * 6)
+r = k.faz("por_item", item="chamador de pato")
+confere(not r["ok"] and not k.enviados and "Diga em qual" in r["falar"], "item: mochila cheia, pergunta qual espaço (não tira nada por conta própria)")
+k = App()
+r = k.faz("tirar_item", item="telêmetro")
+confere(r["ok"] and k.enviados == [f"mochila tirar {it('Telêmetro Um')}"], "tirar item pelo tipo")
+k = App()
+r = k.faz("trocar_acessorio", acessorio="luneta", tirar=True)
+confere(r["ok"] and k.enviados == [f"mochila tirar_acessorio {a_('Rifle Beta')} {a_('Luneta 3-9x40')}"], f"tirar a luneta: acha a arma que tem uma ({r['falar']})")
+k = App()
+r = k.faz("trocar_acessorio", acessorio="silenciador", espaco=2)
+confere(r.get("precisa_confirmar") and "400" in r["falar"], "acessório que não tem: pergunta antes de comprar")
+confere(not k.faz("trocar_arma", espaco=4, tipo="rifle")["ok"] and not k.enviados, "arma não entra nos espaços 3 a 8")
+confere(not k.faz("trocar_arma", espaco=1, tipo="rifle", especie="dragão")["ok"], "animal que não existe: não faz nada")
+r = k.faz("aceitar_contrato", id="m1")
+confere(r["ok"] and k.aceitos == ["m1"], "contrato: aceita pelo id")
+r = k.faz("aceitar_contrato", id="confiança")
+confere(r.get("precisa_confirmar") and k.aceitos == ["m1"], "contrato com taxa: pergunta antes")
+confere(k.faz("confirmar")["ok"] and k.aceitos == ["m1", "m2"], "contrato com taxa: aceita com o sim")
+r = k.faz("marcar_no_mapa", especie="uapiti")
+confere(r["ok"] and k.pinos[-1][0] == 10000 and "100 metros" in r["falar"], f"mapa: pino no mais perto ({r['falar']})")
+k.faz("marcar_no_mapa", especie="uapiti", sexo="macho")
+confere(k.pinos[-1][0] == 30000, "mapa: pino no macho mais perto")
+k.cfg["earl_acoes"] = False
+confere(not k.faz("tirar_item", espaco=1)["ok"] and not k.enviados, "desligado nos Ajustes: não faz nada")
+k = App()
+v = k.earl_executar("tirar_item", {"espaco": 3}, 9)
+confere(k.earl_executar("tirar_item", {"espaco": 3}, 9) is v and len(k.enviados) == 1, "a mesma ordem repetida na mesma fala é feita uma vez")
+e = k.earl_mochila_espacos()
+confere(len(e) == 8 and e[1] == {"espaco": 2, "item": "Rifle Beta", "municao": ".30-30 Win", "acessorios": ["Luneta 3-9x40"]} and e[7]["item"] == "vazio",
+        f"o Earl vê a mochila por espaço, com munição e acessórios ({e[1:3]}, {len(e)})")
+confere(all(hasattr(earl_acoes.EarlAcoes, "_acao_" + f["name"]) for f in earl_acoes.FUNCOES), "toda função oferecida ao Gemini existe no app")
+
+
+# --- conexão ao vivo: a ordem vira ação, o resultado volta e o turno só fecha depois da fala
+class Ws:
+    def __init__(self):
+        self.saiu = []
+
+    def enviar(self, t, op=1):
+        self.saiu.append(json.loads(t) if op == 1 else t)
+
+
+def sessao(agir):
+    lv = earl_live.EarlLive.__new__(earl_live.EarlLive)
+    respostas = []
+    lv.__dict__.update(log=lambda *a: None, alto=None, tocar_voz=False, ws=Ws(), vez=0, funcoes=earl_acoes.FUNCOES, ao_agir=agir, trocar=False,
+                       ao_responder=lambda p, r, o: respostas.append((p, r, o)), ao_cortar=lambda o: None, _trava=threading.Lock())
+    return lv, respostas
+
+
+def lento(nome, args, vez):
+    time.sleep(0.2)
+    return {"ok": True, "falar": f"{nome} feito", "vez": vez}
+
+
+lv, resp = sessao(lento)
+t = lv._novo_turno("tecla")
+lv._conteudo({"generationComplete": True})
+lv._agir({"functionCalls": [{"id": "c1", "name": "tirar_item", "args": {"espaco": 3}}]})
+lv._conteudo({"turnComplete": True})
+confere(t["origem"] == "tecla", "ao vivo: o turno não fecha enquanto a ação está sendo feita")
+time.sleep(0.4)
+fr = lv.ws.saiu[-1]["toolResponse"]["functionResponses"][0]
+confere(fr["id"] == "c1" and fr["name"] == "tirar_item" and fr["response"]["ok"] is True and fr["response"]["vez"] == 1, "ao vivo: o resultado volta para o Gemini")
+lv._conteudo({"outputTranscription": {"text": "Tirei."}, "turnComplete": True})
+confere(resp == [("", "Tirei.", "tecla")] and t["fez"] == ["tirar_item feito"], "ao vivo: depois da ação o Earl fala e o turno fecha")
+feitas = []
+lv, resp = sessao(lambda *a: feitas.append(a) or {"ok": True})
+lv._novo_turno("aviso", "recado")
+lv._agir({"functionCalls": [{"id": "c2", "name": "tirar_item", "args": {}}]})
+time.sleep(0.2)
+confere(not feitas and lv.ws.saiu[-1]["toolResponse"]["functionResponses"][0]["response"]["ok"] is False, "ao vivo: recado do app nunca vira ação")
+
+print("FALHAS:", len(falhas), falhas if falhas else "")
+sys.exit(1 if falhas else 0)

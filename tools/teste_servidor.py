@@ -1806,6 +1806,11 @@ _rh = subprocess.run([sys.executable, os.path.join(AQUI, "teste_historia.py")], 
 if _rh.returncode != 0:
     print(_rh.stdout[-3000:], _rh.stderr[-2000:])
 confere(_rh.returncode == 0, "história: regras do capítulo 1 (tools/teste_historia.py)")
+_re = subprocess.run([sys.executable, os.path.join(AQUI, "teste_earl_acoes.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _re.returncode != 0:
+    print(_re.stdout[-3000:], _re.stderr[-2000:])
+confere(_re.returncode == 0, "Earl: ações por voz (tools/teste_earl_acoes.py)")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

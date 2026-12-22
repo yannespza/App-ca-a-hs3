@@ -255,7 +255,8 @@ class EarlLive:
     """Sessão do Gemini Live sempre ligada. Use pronto(), pergunta_voz_* e pergunta_texto(). Chama ao_responder(pergunta,
     resposta, origem) no fim de cada resposta."""
 
-    def __init__(self, chave, sistema, ao_responder, log=print, tocar=True, modelos=MODELOS_LIVE, voz=VOZ):
+    def __init__(self, chave, sistema, ao_responder, log=print, tocar=True, modelos=MODELOS_LIVE, voz=VOZ,
+                 funcoes=None, ao_agir=None):
         self.chave, self.sistema, self.ao_responder, self.log = chave, sistema, ao_responder, log
         self.tocar_voz, self.modelos, self.voz = tocar, list(modelos), voz
         self.ws = None
@@ -267,6 +268,9 @@ class EarlLive:
         self.alto = None
         self.volume = lambda: VOLUME_PADRAO      # quem cria a sessão liga ao controle dos Ajustes
         self.amostra = b""
+        self.funcoes = funcoes or []             # 22/12: ações que o Earl pode fazer (earl_acoes.FUNCOES)
+        self.ao_agir = ao_agir                   # ao_agir(nome, args, vez) → dict da resposta
+        self.vez = 0                             # número da fala do jogador (a compra só é confirmada em outra fala)
         self._turno = {"pergunta": "", "resposta": "", "origem": None, "fim": threading.Event(), "inicio": 0}
         self._trava = threading.Lock()
         self.ultimo_ping = time.time()
@@ -353,6 +357,8 @@ class EarlLive:
                  "inputAudioTranscription": {}, "outputAudioTranscription": {},
                  "contextWindowCompression": {"slidingWindow": {}},
                  "sessionResumption": {"handle": self.handle} if self.handle else {}}
+        if self.funcoes and self.ao_agir:
+            setup["tools"] = [{"functionDeclarations": self.funcoes}]
         self.ws.enviar(json.dumps({"setup": setup}))
         threading.Thread(target=self._vigia, args=(self.ws,), daemon=True).start()
 
@@ -400,9 +406,39 @@ class EarlLive:
                 self.trocar = True
                 if not self._turno["origem"]:
                     raise Fechado("troca de conexão (goAway)")
+            if m.get("toolCall"):
+                self._agir(m["toolCall"])
             sc = m.get("serverContent")
             if sc:
                 self._conteudo(sc)
+
+    def _agir(self, tc):
+        """O Earl pediu uma ação: faz fora da leitura da conexão e devolve o resultado (ele só fala depois disso)."""
+        t, ws = self._turno, self.ws
+        chamadas = tc.get("functionCalls") or []
+        t["agindo"] = t.get("agindo", 0) + 1
+        t["gerou"] = None                               # a resposta de verdade ainda vem: o turno não fecha agora
+
+        def rodar():
+            respostas = []
+            for c in chamadas:
+                if t.get("origem") in ("tecla", "app") and self.ao_agir:
+                    try:
+                        r = self.ao_agir(c.get("name"), c.get("args") or {}, t.get("vez"))
+                    except Exception as e:
+                        self.log(f"Earl ao vivo: ação {c.get('name')}: {e!r}")
+                        r = {"ok": False, "falar": "Não consegui fazer isso agora."}
+                    if r.get("falar"):
+                        t.setdefault("fez", []).append(r["falar"])
+                else:
+                    r = {"ok": False, "falar": "Sem ordem do jogador: não faça nada."}
+                respostas.append({"id": c.get("id"), "name": c.get("name"), "response": {k: v for k, v in r.items() if v is not None}})
+            t["agindo"] -= 1
+            try:
+                ws.enviar(json.dumps({"toolResponse": {"functionResponses": respostas}}))
+            except Exception as e:
+                self.log(f"Earl ao vivo: resposta da ação não foi enviada: {e!r}")
+        threading.Thread(target=rodar, daemon=True).start()
 
     def _conteudo(self, sc):
         t = self._turno
@@ -433,11 +469,14 @@ class EarlLive:
                 self.log(f"Earl ao vivo: fala cortada ({t['origem']}): {t['resposta'][:80]!r}")
                 if self.alto:
                     self.alto.parar()
-        if sc.get("generationComplete") and t["origem"] and not t.get("gerou"):
+        if sc.get("generationComplete") and t["origem"] and not t.get("gerou") and not t.get("agindo"):
             # 21/12 10h: às vezes o "turnComplete" não vem; 4 s depois de a resposta estar pronta o turno fecha sozinho
             t["gerou"] = time.time() - t["inicio"]
-            threading.Timer(4.0, lambda tt=t: self._fim_turno() if self._turno is tt and tt["origem"] else None).start()
+            threading.Timer(4.0, lambda tt=t, g=t["gerou"]: self._fim_turno() if self._turno is tt and tt["origem"] and tt.get("gerou") == g
+                            and not tt.get("agindo") else None).start()
         if sc.get("turnComplete"):
+            if t.get("agindo"):
+                return                                  # ainda fazendo o que foi pedido: a fala vem depois
             if t["origem"] and not (t.get("som") or t["resposta"] or t.get("gerou")):
                 return                                  # aviso atrasado da resposta anterior: não fecha a pergunta nova
             self._fim_turno()
@@ -474,8 +513,10 @@ class EarlLive:
     def _novo_turno(self, origem, pergunta=""):
         if self.alto:
             self.alto.parar()                           # perguntou de novo: corta a fala anterior
+        if origem != "aviso":
+            self.vez += 1
         self._turno = {"pergunta": pergunta, "resposta": "", "origem": origem, "fim": threading.Event(), "inicio": time.time(), "som": None, "gerou": None,
-                       "cortada": False}
+                       "cortada": False, "vez": self.vez}
         return self._turno
 
     def _dados(self, contexto_txt, extra=None):

@@ -291,6 +291,15 @@ function earlBloco() {
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
       ${detectarBtn("earl_tecla")}${aviso}
       <label class="opcao-hud"><input type="checkbox" ${e.voz_pc ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_voz_pc', valor: this.checked })"><span>O Earl fala a resposta no PC (voz do Windows, em português)</span></label>
+      <label class="opcao-hud"><input type="checkbox" ${e.acoes ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_acoes', valor: this.checked }).then(atualizar)"><span>O Earl também faz o que você manda</span></label>
+      <details class="earl-tutorial"><summary>O que dá para mandar</summary><ul>
+        <li>"Troca a arma do espaço 1 para espingarda com munição para faisão"</li>
+        <li>"Põe munição de uapiti no rifle" · "Tira a luneta do espaço 2" · "Põe um silenciador"</li>
+        <li>"Põe o chamador de pato no espaço 5" · "Tira o telêmetro"</li>
+        <li>"Monta a mochila da missão" · "Veste a roupa da missão" · "Monta a mochila para lobo"</li>
+        <li>"Aceita o contrato do lobo" · "Marca no mapa o carneiro mais perto"</li>
+        <li>"Desfaz" volta a mochila para como estava</li></ul>
+        <p><small>Ele muda só o que você pedir. Para comprar algo que falta, pergunta antes e espera o seu sim.</small></p></details>
       <h5>Volume da voz (no PC)</h5>
       ${volumeVoz("volume_earl", "earl", "Voz do Earl", "respostas e avisos", e.volume)}
       ${volumeVoz("volume_narracao", "narracao", "Narração da história", "cards no jogo e botão Ouvir", e.volume_narracao)}
