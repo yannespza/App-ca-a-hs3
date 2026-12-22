@@ -53,6 +53,7 @@ function desenharInstalacao() {
       ${ajCfg("card_tipo_som", true, "Som dos animais")}${ajCfg("card_tipo_rastro", true, "Pegada e rastro")}${ajCfg("card_tipo_zona", true, "Zona (comer, beber, descansar)")}
       ${ajCfg("card_aviso_correndo", true, "Aviso “você está correndo” no card de som")}</div>
       ${ajCfg("painel_abate", true, "Ficha do app na tela de abate", "Ao recolher um animal, a ficha do app entra no lugar da lista de dados do jogo, no canto direito: tiro fatal, genética, bando e se vale empalhar. O gráfico da bala continua o do jogo. Desligado, a tela fica como o jogo fez.")}
+      ${ajCfg("contrato_card_jogo", true, "Card de missão cumprida", "Quando um contrato do app termina, aparece um card no meio da tela do jogo, depois da tela de abate, com o agradecimento de quem pediu e o que você ganhou.")}
       ${ajCfg("zonas_por_animal", true, "Zonas de cada animal na ficha", "A ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.")}
       ${ajCfg("agenda_na_ficha", true, "Agenda do dia na ficha", "Quando a espécie come e dorme, e o que faz agora.")}
       ${ajCfg("manejo_no_jogo", true, "Manejo na caixa de objetivos", "Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).")}`),
@@ -322,7 +323,8 @@ function earlBloco() {
       ${ajOp(e.narracao_no_jogo, mudar("narracao_no_jogo"), "Ler também dentro do jogo", "Junto com os cards da história; o card fica na tela enquanto a voz lê.", !e.narracao)}
       ${ajOp(e.avisos_voz, mudar("earl_avisos_voz"), "Avisos falados na voz do Earl", "No PC: espreita, missão urgente e alvo abatido, com as palavras dele. Precisa da conexão sempre ligada; sem ela, o aviso sai como antes.")}
       ${ajOp(e.voz_cao_gemini, mudar("gemini_voz_cao"), "Ajuda nos comandos do cão", "Quando o Windows não entender o comando do cão por voz (ex.: “pega pega”), o Gemini tenta entender. Leva 1 a 5 segundos; “vai lá” continua só pelo Windows.")}
-      ${ajOp(e.contratos_gemini, mudar("gemini_contratos"), "Contratos com pedido de morador", "Cada contrato novo ganha quem da região pediu e por quê (texto do Gemini). A regra e o pagamento continuam sendo os do app. Um pedido serve para todas as ofertas novas.")}`,
+      ${ajOp(e.contratos_gemini, mudar("gemini_contratos"), "Contratos com pedido de morador", "Cada contrato novo ganha quem da região pediu e por quê (texto do Gemini). A regra e o pagamento continuam sendo os do app. Um pedido serve para todas as ofertas novas.")}
+      ${ajOp(e.contrato_voz, mudar("contrato_voz"), "Agradecimento falado", "No card de missão cumprida, quem pediu agradece em voz alta, cada morador com a sua voz. Usa a chave uma vez por contrato aceito. O card continua aparecendo sem a voz.")}`,
       "Sem chave, sem internet ou quando a cota do dia acaba, tudo isto volta sozinho a funcionar como antes.")];
 }
 // 22/12: a aba "Voz e Earl" dos Ajustes

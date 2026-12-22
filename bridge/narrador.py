@@ -24,6 +24,7 @@ import gemini_uso
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 # O melhor primeiro (o áudio fica guardado, então vale a qualidade); a cota grátis é por modelo: sem cota em um, vai o outro.
 MODELOS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.1-flash-tts-preview")
+MODELOS_LEVES = MODELOS[1:] + MODELOS[:1]      # agradecimento dos contratos: a cota do melhor fica para a história
 ESPERA_S = 70                  # um pedido de voz (texto longo leva mais)
 TOTAL_S = 150
 CACHE_MB = 100                 # a pasta de áudios não passa disso: os mais antigos saem
@@ -329,14 +330,20 @@ class Narrador:
         except OSError:
             return None
 
-    def narracao_wav(self, falas, detalhe=None):
-        """O WAV do texto: o guardado ou, se não houver, pede ao Gemini e guarda. → (wav | None, erro | None)."""
+    def narracao_falhou(self, falas):
+        """Este texto falhou há pouco (sem cota, sem internet)? Não insiste por enquanto."""
+        f = getattr(self, "_narra_falhas", {}).get(chave_cache(falas))
+        return bool(f) and time.time() - f[0] < self.NARRA_NOVA_TENTATIVA_S
+
+    def narracao_wav(self, falas, detalhe=None, ligada=None, modelos=MODELOS):
+        """O WAV do texto: o guardado ou, se não houver, pede ao Gemini e guarda. → (wav | None, erro | None).
+        ligada: quem chama já conferiu a chave própria dele (contratos); None = a da narração da história."""
         if not falas:
             return None, "sem texto"
         wav = self.narracao_guardada(falas)
         if wav:
             return wav, None
-        if not self.narracao_ligada():
+        if not (self.narracao_ligada() if ligada is None else ligada):
             return None, "Ligue a narração e ponha a chave do Gemini em Ajustes › Voz e Earl."
         k = chave_cache(falas)
         if not hasattr(self, "_narra_travas"):
@@ -351,7 +358,7 @@ class Narrador:
             if falha and time.time() - falha[0] < self.NARRA_NOVA_TENTATIVA_S and detalhe is None:
                 return None, falha[1]
             t0 = time.time()
-            wav, modelo, erro = sintetizar(str(self.cfg.get("gemini_chave") or "").strip(), falas, detalhe=detalhe)
+            wav, modelo, erro = sintetizar(str(self.cfg.get("gemini_chave") or "").strip(), falas, modelos=modelos, detalhe=detalhe)
             if not wav:
                 self._narra_falhas[k] = (time.time(), erro)
                 print("narração:", erro)
@@ -600,6 +607,12 @@ class Narrador:
         if wav:
             r["audio_s"], r["pico"], r["com_som"] = volume(wav)
             r["bytes"] = len(wav)
+            if pedido.get("arquivo"):                        # 22/12: guarda o áudio na pasta dev do mod, para ouvir fora do PC
+                nome = "voz_" + "".join(c for c in str(pedido["arquivo"]) if c.isalnum())[:30] + ".wav"
+                os.makedirs(self.caminho("dev"), exist_ok=True)
+                with open(os.path.join(self.caminho("dev"), nome), "wb") as fh:
+                    fh.write(wav)
+                r["arquivo"] = nome
             if pedido.get("tocar"):
                 self.narracao_tocar([wav])
             if pedido.get("ouvir") or pedido.get("cao"):

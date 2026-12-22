@@ -1,0 +1,183 @@
+"""Testes dos contratos do app (22/12/2026): área da ameaça dos contratos de predador e card de missão cumprida.
+Sem servidor e sem jogo. uso: python tools/teste_contratos.py   (sai com código 1 se algo quebrar)"""
+import os
+import sys
+import tempfile
+import time
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, "bridge"))
+import ameaca  # noqa: E402
+import avulsas  # noqa: E402
+import contrato_card  # noqa: E402
+import missoes  # noqa: E402
+import narrador  # noqa: E402
+import simulacao  # noqa: E402
+from caminhos import WEB_DIR  # noqa: E402
+from especies import arma_tipo_de, dentro, nome_grupo  # noqa: E402
+
+falhas = []
+
+
+def confere(cond, nome):
+    print(("ok   " if cond else "FALHA ") + nome)
+    if not cond:
+        falhas.append(nome)
+
+
+LOBO, COIOTE = "Animals.Types.Wolf.Grey", "Animals.Types.Coyote"
+KM = 100000                       # 1 km nas medidas do jogo
+BICHOS = {}
+simulacao.bichos = lambda c, validade=30: BICHOS
+
+
+class App(ameaca.Ameacas, contrato_card.CardContrato):
+    HIST_CARD_S, HIST_CARD_ALT = 15, 760
+
+    def __init__(self):
+        self.pasta = tempfile.mkdtemp(prefix="teste_contratos_")
+        self.dados = {"missoes": [], "abates": []}
+        self.cfg = {"pasta_mod": self.pasta, "gemini_chave": ""}
+        self.estado = {"pos": {"x": 0, "y": 0, "z": -54563}}
+        self.pop = {"animais": {}}
+        self.avisos, self.tocou, self.pinos, self.na_tela, self.guardados = [], [], [], None, {}
+        self.salvar_pendente = False
+
+    def pop_aqui(self): return self.pop
+    def pois(self): return [{"categoria": "lugar", "nome": "Fazenda", "descoberto": True, "x": 3 * KM, "y": 0},
+                            {"categoria": "lugar", "nome": "Mina secreta", "descoberto": False, "x": 3 * KM, "y": 100}]
+    def zonas_ro(self): return [{"x": 9 * KM, "y": 0, "grupo": "lobo", "especie": LOBO}]
+    def altura_conhecida(self, x, y): return -54000
+    def em_reserva(self): return True
+    def reserva(self): return "Colorado"
+    def avisar(self, texto, **k): self.avisos.append(texto)
+    def _pino(self, *a): self.pinos.append(a)
+    def caminho(self, n): return os.path.join(self.pasta, n)
+    def narracao_guardada(self, falas): return self.guardados.get(falas[0][1])
+    def _narra_na_tela(self): return self.na_tela
+    def narracao_mod_avisa(self): return True
+    def narracao_tocar(self, wavs, tempos, card=None): self.tocou.append((wavs, card))
+
+
+def bicho(id_, esp, x, y=0, **info):
+    BICHOS[id_] = {"x": x, "y": y}
+    app.pop["animais"][id_] = {"especie": esp, "sexo": 0, "potencial": .5, **info}
+
+
+app = App()
+m = missoes.corredor(nome_grupo, 3)
+m["reserva"] = "Colorado"
+confere(ameaca.serve(m) and m["meta"] == 2, "ameaça: Limpeza de corredor é contrato de predador rondando")
+
+# --- quem entra e quem fica fora
+base = dict(m, cond={}, grupo="lobo")
+confere(ameaca.serve(base) and not ameaca.serve(dict(base, grupo="cervo")), "ameaça: predador entra, cervo não")
+confere(not any(ameaca.serve(x) for x in (dict(base, cond={"alvo_id": 1}), dict(base, estilo="atirador"), dict(base, especial="longe"),
+        dict(base, cond={"cao_tipo": "Bayer"}), dict(base, cond={"marcar": True}), dict(base, tocaia_earl="predador"), dict(base, urgente=True))),
+        "ameaça: animal marcado, desafio de tiro, cão, censo e espreita ficam como eram")
+cen = [x for x in missoes.contratos_censo({"especies": [{"especie": LOBO, "grupo": "lobo", "especie_nome": "Lobo", "total": 20, "machos": 9, "femeas": 11},
+       {"especie": "Animals.Types.Deer.Mule", "grupo": "cervo", "especie_nome": "Veado", "total": 60, "machos": 20, "femeas": 40}]})]
+confere(any(ameaca.serve(x) and "Pressão" in x["titulo"] for x in cen), "ameaça: Pressão de predadores (censo) também")
+
+# --- sem leitura ao vivo: zona da espécie; com leitura: onde eles estão, com bichos bastantes para a meta
+app.dados["missoes"] = [m]
+app.cuidar_ameacas()
+confere(m["ameaca"]["estimada"] and m["ameaca"]["x"] == 9 * KM, "ameaça: sem leitura ao vivo usa a zona da espécie")
+bicho("l1", LOBO, 1 * KM)                        # sozinho e perto
+bicho("l2", LOBO, 3 * KM)
+bicho("c1", COIOTE, 3 * KM)
+app._ameaca_em = 0
+app.cuidar_ameacas()
+a = m["ameaca"]
+confere(not a["estimada"] and abs(a["x"] - 3 * KM) < 100, "ameaça: com a leitura, vai para onde há predadores bastantes para a meta")
+confere(a["lugar"] == "Fazenda" and "Fazenda" in m["local"]["nome"], "ameaça: diz o lugar, só se já descoberto")
+confere(m["descricao"].count("área da ameaça") == 1 and m["local"]["raio_m"] == 800, "ameaça: texto e círculo no mapa, sem repetir ao mudar")
+
+# --- a conta do abate
+m["status"], m["aceita_em"] = "ativa", time.time() - 60
+
+
+def abate(id_, x, **k):
+    return {"tipo": "abate_confirmado", "id": id_, "grupo": "lobo", "especie": LOBO, "pos": {"x": x, "y": 0, "z": -54563}, **k}
+
+
+confere(missoes.conta(m, abate("a", 3 * KM + 70000), dentro, arma_tipo_de), "ameaça: abate a 700 m do centro conta (a altitude do Colorado não atrapalha)")
+confere(not missoes.conta(m, abate("b", 3 * KM + 95000), dentro, arma_tipo_de) and m["fora_area"]["m"] == 950, "ameaça: a 950 m não conta")
+confere(missoes.conta(m, abate("b", 3 * KM + 95000, correu_m=200), dentro, arma_tipo_de), "ameaça: a 950 m conta se correu 200 m depois do tiro")
+confere(not missoes.conta(m, dict(abate("c", 3 * KM), grupo="cervo"), dentro, arma_tipo_de), "ameaça: cervo dentro da área não conta")
+app.cuidar_ameacas()
+confere(len(app.avisos) == 1 and "950 m" in app.avisos[0] and "fora_area" not in m, "ameaça: abate fora da área avisa uma vez")
+velho = dict(base, cond={"especie": LOBO})
+confere(missoes.conta(velho, abate("d", 40 * KM), dentro, arma_tipo_de), "ameaça: contrato aceito antes desta versão segue a regra antiga")
+cb = missoes.censo_bando({"especie": LOBO, "especie_nome": "Lobo", "x": 0, "y": 0})
+confere(missoes.conta(cb, {"tipo": "marcado", "especie": LOBO, "pos": {"x": 30000, "y": 0, "z": -54563}}, dentro, arma_tipo_de),
+        "censo de bando: marcação a 300 m conta no Colorado (antes a altitude impedia)")
+
+# --- a ameaça foi embora: muda só depois de 10 min vazia, com aviso e pino
+for i in ("l2", "c1"):
+    BICHOS[i]["x"] = 12 * KM
+app.dados["pino_app"] = {"missao": m["id"]}
+app._ameaca_em = 0
+app.cuidar_ameacas()
+confere(m["ameaca"]["x"] == 3 * KM, "ameaça: vazia há pouco fica onde está")
+m["ameaca"]["vazia_desde"] -= 700
+app._ameaca_em = 0
+app.cuidar_ameacas()
+confere(m["ameaca"]["x"] == 12 * KM and len(app.pinos) == 1 and "mudou de lugar" in app.avisos[-1], "ameaça: vazia há 10 min muda, com aviso e pino")
+BICHOS.clear()
+nv = dict(missoes.corredor(nome_grupo, 0), reserva="Colorado")
+app.zonas_ro = lambda: []
+confere(ameaca.garantir(app, nv) is False, "ameaça: sem nenhuma leitura, o contrato não é aceito sem área")
+
+# --- agradecimento
+hank = {"quem": "Hank, apicultor do vale", "motivo": "x"}
+lista = avulsas.moradores_de("Colorado")
+item = {"id": "a", "morador": "Hank", "motivo": "O urso derrubou as colmeias dele de novo esta semana"}
+confere(avulsas.conferir(dict(item, agradecimento="As abelhas estão em paz, obrigado"), {"a"}, lista)["obrigado"] == "As abelhas estão em paz, obrigado.",
+        "agradecimento: o do morador vem com o pedido")
+confere(all("obrigado" not in avulsas.conferir(dict(item, agradecimento=x), {"a"}, lista) for x in ("", "Te pago 500 amanhã cedo", "O Walter ia gostar disso", "x" * 200)),
+        "agradecimento: com número, nome da história ou comprido demais sai, e o pedido fica")
+confere(contrato_card.quem_agradece({"id": "1", "pedido": dict(hank, obrigado="Valeu.")})[0::2] == ("m:Hank", "Valeu."), "agradecimento: na voz do morador")
+confere(contrato_card.quem_agradece({"id": "1", "pedido": hank})[2] in contrato_card.FRASES["morador"]
+        and contrato_card.quem_agradece({"id": "1", "pedido": hank, "ameaca": a})[2] in contrato_card.FRASES["ameaca"], "agradecimento: frase pronta quando falta")
+confere(contrato_card.quem_agradece({"id": "1"})[1] == "Velho Earl"
+        and contrato_card.quem_agradece({"id": "1", "estilo": "acougueiro", "vendedor": "NPC.Vendor.Butcher"})[0] == "acougueiro", "agradecimento: sem morador, o Earl ou o agente")
+moradores = {n for r in avulsas.MORADORES.values() for n, _ in r}
+confere(moradores == set(avulsas.VOZ_MORADOR) and all("m:" + n in narrador.VOZES and "m:" + n in narrador.ESTILOS for n in moradores), "voz: todo morador tem a sua")
+confere(all(len({avulsas.VOZ_MORADOR[n][0] for n, _ in r}) == len(r) for r in avulsas.MORADORES.values()), "voz: na mesma reserva nenhuma se repete")
+
+# --- card e fila
+desenhos = []
+app.card_meio_imagens = lambda cards: [desenhos.append(t) or f"c{len(desenhos)}.png" for t, _ in cards]
+pronto = os.path.join(app.pasta, "cards", "historia_pronto.txt")
+os.makedirs(os.path.dirname(pronto))
+app.dados["abates"] = [{"id": "z9", "especie": LOBO, "especie_nome": "Lobo-cinzento", "grupo": "lobo"}]
+fim = dict(m, id="f1", status="paga", concluida_em=time.time(), contados=["abate_confirmado:z9"], enviado=1, creditos_pagos=1500, pedido=hank)
+antigo = dict(fim, id="f0", concluida_em=time.time() - 9000)
+app.dados["missoes"] = [antigo, fim]
+app.cards_meio_por([("descoberta", {}), ("missao", {})], None, None)         # a história fechou no mesmo abate
+app.cuidar_card_contrato()
+app.cuidar_card_contrato()
+confere(desenhos == ["descoberta", "missao", "contrato"], f"card: um por contrato, e o antigo não aparece ({desenhos})")
+app.cards_meio_cuidar()
+campos = open(pronto, encoding="utf-8").read().split("\t")
+confere(campos[1::2] == ["c3.png", "c1.png", "c2.png"] and campos[2::2] == ["12", "15", "15"], f"card: contrato e depois a história, no mesmo envio ({campos})")
+app.cards_meio_por([("contrato", {})], [b"voz"], [14], ordem=0)
+app.cards_meio_cuidar()
+confere(open(pronto, encoding="utf-8").read().split("\t") == campos, "card: o seguinte espera os da tela acabarem")
+app.na_tela = (int(campos[0]), 2)
+app.cards_meio_cuidar()
+app._meio_atual["ultimo_em"] -= 20
+app.cards_meio_cuidar()
+confere("c4.png" in open(pronto, encoding="utf-8").read() and app.tocou and app.tocou[0][1] == int(campos[0]) + 1, "card: depois ele entra, com a voz ligada a ele")
+d = app.contrato_card_dados(fim)
+confere(d["especie_nome"] == "Lobo-cinzento" and d["creditos"] == 1500 and d["agente"] == "o guarda-florestal", "card: animal, dinheiro pago e reputação")
+img = contrato_card.desenhar(d, WEB_DIR)
+confere(img.size[0] > 900 and img.size[1] > 400, f"card: desenho {img.size}")
+if len(sys.argv) > 1:
+    img.save(sys.argv[1])
+app.cfg["contrato_card_jogo"] = False
+confere(app.contrato_card(fim) is False, "card: desligado nos Ajustes, não aparece")
+
+print("FALHAS:", len(falhas))
+sys.exit(1 if falhas else 0)

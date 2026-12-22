@@ -1172,3 +1172,20 @@ explicação no "?". Não criar aba nova no menu: entra como parte de uma das ci
 - Roupas: peças `SK_Top`, `SK_Bottom`, `SK_FP_Sleeves`... no próprio caçador, slot 0, parâmetro `BC` (material comum: criar o dinâmico).
   Camiseta Verney-Carron: o peito é a metade direita da imagem. Falta ver o que acontece ao trocar de roupa ou recarregar.
 - Falta provar: carro chamado de novo pela garagem ou depois de viajar (o módulo repinta quando o carro ou o material muda).
+
+## Contratos: área da ameaça e card de missão cumprida (22/12)
+
+**Área da ameaça (`bridge/ameaca.py`).** Contrato de predador rondando só conta dentro de um círculo de 800 m, escolhido onde há
+predador da espécie agora (`simulacao.bichos` + censo). Sem leitura ao vivo, usa uma zona da espécie e troca depois. O que o bicho
+correu depois do tiro (`correu_m`, até 400 m) soma ao raio. Aceito e vazio por 10 min: a área muda, com aviso. Ficam de fora animal
+marcado, troféu, desafio de tiro, cão e espreita. Contrato aceito antes disso segue a regra que mostrava.
+
+**Erro achado:** as contas de área usavam a altura com o centro em z = 0, e o chão do Colorado fica a uns -540 m. O círculo de 800 m
+encolhia para uns 590 m, o censo de bando (400 m) e a "Limpeza de corredor" (250 m) não contavam nunca. Área em contrato: medir só no
+mapa (`missoes._na_area`).
+
+**Card (`bridge/contrato_card.py`).** Mesmo caminho do card da história (`cards\historia_pronto.txt`; o mod não mudou). História e
+contratos passam por uma fila só (`cards_meio_por` / `cards_meio_cuidar`): no mesmo abate vai o contrato e depois a história; o
+envio seguinte espera o último card sair. Quem agradece: o morador (frase do mesmo pedido ao Gemini, campo `agradecimento`), senão
+o agente ou o Earl. A voz é preparada 20 s depois de aceitar, começando pelos modelos leves (`narrador.MODELOS_LEVES`).
+Conferência no PC: GET `/api/contrato_card_teste`. Testes: `tools/teste_contratos.py`.

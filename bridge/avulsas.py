@@ -15,7 +15,9 @@ import time
 import urllib.error
 import urllib.request
 
+import ameaca
 import gemini_uso
+import narrador
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 MODELOS = ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash")
@@ -35,6 +37,24 @@ MORADORES = {
 }
 MORADORES_PADRAO = [("Dona Marta", "dona da pousada"), ("Hank", "apicultor"), ("Ruth", "professora"), ("Abe", "dono do posto"),
                     ("Josie", "veterinária"), ("Nora", "dona do armazém"), ("Seu Otto", "criador de ovelhas"), ("Velho Sam", "marceneiro")]
+# 22/12: a voz de cada morador no card de contrato cumprido (sempre a mesma) e o jeito de falar
+VOZ_MORADOR = {
+    "Dona Marta": ("Gacrux", "innkeeper, older woman, warm and motherly"), "Hank": ("Achird", "beekeeper, gentle and slow"),
+    "Ruth": ("Kore", "school teacher, clear and kind"), "Abe": ("Zubenelgenubi", "gas station owner, easygoing"),
+    "Irmã Clara": ("Vindemiatrix", "nun who runs a community kitchen, soft and cheerful"),
+    "Seu Otto": ("Schedar", "old sheep farmer, dry and tired"), "Josie": ("Sulafat", "country vet, young woman, practical"),
+    "Bill Corvo": ("Rasalgethi", "fishing guide, low voice, unhurried"), "Nora": ("Aoede", "shopkeeper, lively woman"),
+    "Velho Sam": ("Alnilam", "old carpenter, hoarse and calm"),
+    "Seu Ramiro": ("Sadaltager", "old cowboy, steady and respectful"), "Lupe": ("Autonoe", "cantina cook, lively and warm woman"),
+    "Doc Hayes": ("Zubenelgenubi", "country vet, calm man"), "Dona Estela": ("Gacrux", "roadside store owner, older woman, firm and kind"),
+    "Chico": ("Sadachbia", "fence worker, cheerful young man"), "Rosa": ("Leda", "goat farmer, young woman, direct"),
+    "Padre Anselmo": ("Enceladus", "village priest, soft and slow"), "Tom Barril": ("Fenrir", "bar owner, loud and jolly"),
+    "Inês": ("Despina", "rural school teacher, gentle woman"), "Zeca Poeira": ("Achird", "tractor driver, laid back"),
+}
+for _n, (_v, _j) in VOZ_MORADOR.items():
+    narrador.VOZES["m:" + _n], narrador.NOMES["m:" + _n] = _v, _n
+    narrador.ESTILOS["m:" + _n] = f"{_j}; Brazilian Portuguese, countryside, thanking someone for a favor"
+
 # nomes e coisas da história: não entram em pedido avulso (não contradizer nem adiantar nada)
 PROIBIDO = re.compile(r"\b(walter|penway|cole|trapper|linhagem|xerife|capataz|earl)\b", re.I)
 
@@ -46,7 +66,12 @@ Regras:
 2. Sem números, sem valores e sem nome de arma.
 3. Não cite ninguém fora da lista de moradores. Não comece com o nome do morador (ele já aparece antes do texto).
 4. Varie os moradores e os motivos: comida, festa, prejuízo na criação, curiosidade, promessa, aposta, conserto, remédio caseiro.
-5. Caçar bicho fraco ou contar animais também tem motivo de morador (o bando perto da cerca, a horta, a estrada)."""
+5. Caçar bicho fraco ou contar animais também tem motivo de morador (o bando perto da cerca, a horta, a estrada).
+6. Contrato com "ameaca": true: o motivo é o predador rondando a área do morador e assustando a criação ou as pessoas; diga
+   "por perto" ou "aqui perto", sem nome de lugar. Contrato com "ameaca": false: não diga que o bicho ronda, ataca ou ameaça
+   algum lugar, porque ele vale em qualquer canto da reserva.
+7. AGRADECIMENTO: o que esse morador diz ao caçador quando o serviço termina: uma frase falada, em primeira pessoa, até 120
+   caracteres, ligada ao motivo, com o gênero certo (obrigado ou obrigada). Sem números e sem prometer pagamento."""
 
 
 def moradores_de(reserva):
@@ -66,7 +91,12 @@ def conferir(item, ids, lista):
         return None
     if motivo[-1] not in ".!?…":
         motivo += "."
-    return {"quem": f"{nome}, {oficio}", "motivo": motivo}
+    saida = {"quem": f"{nome}, {oficio}", "motivo": motivo}
+    # 22/12: o agradecimento que não serve só some (o card usa uma frase pronta); o pedido continua valendo
+    ob = " ".join(str(item.get("agradecimento") or "").split()).strip("“”\"")
+    if 10 <= len(ob) <= 180 and not re.search(r"\d", ob) and not PROIBIDO.search(ob):
+        saida["obrigado"] = ob if ob[-1] in ".!?…" else ob + "."
+    return saida
 
 
 def pedir_motivos(chave, contratos, reserva, abrir=urllib.request.urlopen, total=TOTAL_S):
@@ -77,7 +107,7 @@ def pedir_motivos(chave, contratos, reserva, abrir=urllib.request.urlopen, total
     ids = {c["id"] for c in contratos}
     esquema = {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
         "id": {"type": "STRING", "enum": sorted(ids)}, "morador": {"type": "STRING", "enum": [n for n, _ in lista]},
-        "motivo": {"type": "STRING"}}, "required": ["id", "morador", "motivo"]}}
+        "motivo": {"type": "STRING"}, "agradecimento": {"type": "STRING"}}, "required": ["id", "morador", "motivo", "agradecimento"]}}
     texto = ("RESERVA: " + str(reserva or "reserva de caça") + "\nMORADORES: " + "; ".join(f"{n} ({o})" for n, o in lista)
              + "\nCONTRATOS: " + json.dumps(contratos, ensure_ascii=False))
     inicio, ultimo = time.time(), "sem resposta"
@@ -87,7 +117,7 @@ def pedir_motivos(chave, contratos, reserva, abrir=urllib.request.urlopen, total
         resta = total - (time.time() - inicio)
         if resta < 3:
             break
-        cfg = {"responseMimeType": "application/json", "responseSchema": esquema, "temperature": 1.0, "maxOutputTokens": 1200}
+        cfg = {"responseMimeType": "application/json", "responseSchema": esquema, "temperature": 1.0, "maxOutputTokens": 2000}
         if pensar:
             cfg["thinkingConfig"] = {"thinkingLevel": "minimal"}
         corpo = {"systemInstruction": {"parts": [{"text": SISTEMA}]}, "contents": [{"role": "user", "parts": [{"text": texto}]}],
@@ -158,7 +188,8 @@ class Avulsas:
             return
         reserva = self.reserva()
         faltam = [m for m in self.dados.get("missoes") or []
-                  if self.avulsa_serve(m) and agora - (m.get("pedido_tentou") or 0) > NOVA_TENTATIVA_S][:MAX_POR_PEDIDO]
+                  if self.avulsa_serve(m) and not (m["status"] == "oferta" and ameaca.serve(m) and not m.get("ameaca"))
+                  and agora - (m.get("pedido_tentou") or 0) > NOVA_TENTATIVA_S][:MAX_POR_PEDIDO]
         if not faltam or not reserva:
             self._avulsas_espera = agora + 20
             return
@@ -173,7 +204,7 @@ class Avulsas:
             except Exception:
                 ag = None
             pedido.append({"id": m["id"], "titulo": m.get("titulo"), "objetivo": m.get("descricao"), "fala": m.get("fala"),
-                           "contratante": nomes_ag.get(ag) or "Earl, o caçador velho da sede"})
+                           "ameaca": bool(m.get("ameaca")), "contratante": nomes_ag.get(ag) or "Earl, o caçador velho da sede"})
         chave = str(self.cfg.get("gemini_chave") or "").strip()
         self._avulsas_rodando = True
         self._avulsas_ultimo = None

@@ -68,6 +68,8 @@ from voz_cao import VozCao
 from earl_ia import EarlIA
 from narrador import Narrador
 from avulsas import Avulsas
+from contrato_card import CardContrato
+import ameaca
 from earl_acoes import EarlAcoes
 from luneta import Luneta
 from progresso import Progresso, reserva_de
@@ -165,6 +167,8 @@ CONFIG_PADRAO = {
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
+    "contrato_card_jogo": True,   # 22/12: card no meio da tela quando um contrato do app termina (contrato_card.py)
+    "contrato_voz": True,         # 22/12: quem pediu agradece em voz alta (Gemini; sem chave, só o texto)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -730,7 +734,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -1843,7 +1847,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if chave in missoes.PREDADORES and isinstance(ab.get("pos"), dict):
                 try:
                     zs = [z for z in self.zonas() if z.get("descoberta") and z.get("grupo") not in missoes.PREDADORES]
-                    dz = min((distancia_m(ab["pos"], {"x": z["x"], "y": z["y"], "z": 0}) or 1e9 for z in zs), default=None)
+                    dz = min((distancia_m(ab["pos"], {"x": z["x"], "y": z["y"], "z": ab["pos"].get("z", 0)}) or 0 for z in zs), default=None)
                     ab["perto_presa_m"] = round(dz) if dz is not None and dz < 1e8 else None
                 except Exception:
                     pass
@@ -2384,6 +2388,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if acao == "aceitar" and m["status"] == "oferta":
                 if len(self.por_status("ativa")) >= self.cfg["missoes_ativas"]:
                     return {"ok": False, "erro": f"Você já tem {self.cfg['missoes_ativas']} contratos ativos. Abandone um antes."}
+                if not ameaca.garantir(self, m):         # 22/12: predador rondando só vale na área da ameaça
+                    return {"ok": False, "erro": "Ainda não sei onde está a ameaça (logo depois de abrir o app leva uns 2 minutos). "
+                                                 "Tente de novo daqui a pouco."}
                 taxa = int(m.get("taxa") or 0)
                 if taxa and not m.get("taxa_paga"):
                     # como os agentes do jogo: contrato com taxa só começa depois de pagar
@@ -3130,7 +3137,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "voz_cao", "cao_alcance_maior",
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "voz_cao", "cao_alcance_maior",
                      "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -6278,6 +6285,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
             self._passo("cuidar_earl", self.cuidar_earl)
+            self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área
             self._passo("avulsas", self.avulsas_cuidar)
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
@@ -6290,6 +6298,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("corrigir_missoes_tocaia", self.corrigir_missoes_tocaia)
             self._passo("cuidar_historia", self.cuidar_historia)
             self._passo("pagar_pendentes", self.pagar_pendentes)
+            self._passo("cuidar_card_contrato", self.cuidar_card_contrato)
+            self._passo("cards_meio", self.cards_meio_cuidar)
             limite = time.time() - 7200
             self.dados["marcados"] = {k: v for k, v in self.dados["marcados"].items() if v.get("visto_em", 0) > limite}
             self.dados["posicoes"] = {k: v for k, v in self.dados["posicoes"].items() if k in self.dados["marcados"]}
@@ -6624,6 +6634,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
+                           "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
@@ -7019,6 +7030,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(403, {"ok": False})
             with APP.lock:
                 return self.responder(200, {"ok": APP.historia_card_jogo()})
+        if caminho == "/api/contrato_card_teste":    # 22/12: mostra no jogo o card do último contrato cumprido (só no PC)
+            if not self.local():
+                return self.responder(403, {"ok": False})
+            with APP.lock:
+                return self.responder(200, APP.contrato_card_teste())
         if caminho == "/api/narracao":               # 21/12 17h: a voz de uma tela da história ou da missão aberta (WAV)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:

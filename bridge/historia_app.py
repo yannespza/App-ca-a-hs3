@@ -314,49 +314,11 @@ class HistoriaApp:
             return False
         # 21/12 17h: com a narração ligada e o áudio já guardado, o card fica na tela enquanto a voz lê (nunca espera a voz)
         wavs, tempos = (None, None) if segundos else self.narracao_dos_cards(cards)
-        ok = bool(cards) and self.card_centro_jogo(cards, tempos or segundos)
+        # 22/12: vai para a fila dos cards do meio da tela (contrato_card.py), junto com os contratos cumpridos
+        ok = bool(cards) and self.cards_meio_por(cards, wavs, tempos or segundos)
         if ok:
             print("cards da história no jogo:", ", ".join(t for t, _ in cards) + (" (com voz)" if wavs else ""))
-            if wavs:
-                self.narracao_tocar(wavs, tempos, card=self._hcard_seq if self.narracao_mod_avisa() else None)
         return ok
-
-    def card_centro_jogo(self, cards, segundos=None):
-        """Desenha os cards [(tipo, dados)] e avisa o mod (cards\\historia_pronto.txt = seq, depois arquivo e segundos de
-        cada card, um atrás do outro). Só no PC com o mod."""
-        if os.name != "nt" or not self.cfg.get("pasta_mod") or not cards:
-            return False
-        try:
-            import historia_png
-            from caminhos import WEB_DIR
-            pasta = self.caminho("cards")
-            os.makedirs(pasta, exist_ok=True)
-            self._hcard_seq = getattr(self, "_hcard_seq", int(time.time()) % 100000) + 1
-            partes = []
-            for n, (tipo, dd) in enumerate(cards):
-                img = {"descoberta": historia_png.desenhar_descoberta, "missao": historia_png.desenhar_missao,
-                       "decisao": historia_png.desenhar_decisao}[tipo](dd, WEB_DIR)
-                fator = min(0.75, self.HIST_CARD_ALT / img.height)     # cabe na tela de 1080p, no meio, com folga
-                img = img.resize((round(img.width * fator), round(img.height * fator)), historia_png.Image.LANCZOS)
-                nome = f"historia_{self._hcard_seq}_{n}.png"
-                img.save(os.path.join(pasta, nome))
-                seg = segundos[n] if isinstance(segundos, (list, tuple)) else segundos      # um tempo por card ou o mesmo
-                partes += [nome, str(int(seg or self.HIST_CARD_S))]
-            tmp = os.path.join(pasta, "historia_pronto.tmp")
-            with open(tmp, "w", encoding="utf-8") as fh:
-                fh.write("\t".join([str(self._hcard_seq)] + partes))
-            os.replace(tmp, os.path.join(pasta, "historia_pronto.txt"))
-            for velho in os.listdir(pasta):
-                if velho.startswith("historia_") and velho.endswith(".png") and not velho.startswith(f"historia_{self._hcard_seq}_"):
-                    try:
-                        if time.time() - os.path.getmtime(os.path.join(pasta, velho)) > 300:
-                            os.remove(os.path.join(pasta, velho))
-                    except OSError:
-                        pass
-            return True
-        except Exception as e:
-            print("card no meio da tela do jogo:", repr(e))
-            return False
 
     def historia_pegadas_rapidas(self, ligar):
         """19/12 (usuário: "linkar com o jogo o momento em que registra a leitura da pegada"): pegadas_missao.txt = "1"

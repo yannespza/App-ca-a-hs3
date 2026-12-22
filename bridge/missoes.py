@@ -386,6 +386,12 @@ def _base(titulo, fala, descricao, meta, creditos):
             "id": uuid.uuid4().hex[:8], "status": "oferta", "progresso": 0, "contados": [], "criada": time.time(), "origem": "local"}
 
 
+def _na_area(pos, area, folga=0):
+    """Dentro do círculo, medido no mapa. 22/12: a conta com a altura (centro em z = 0) encolhia o círculo no Colorado,
+    onde o chão fica a uns -540 m: o censo de bando (400 m) nunca contava."""
+    return bool(pos) and math.hypot(pos["x"] - area["x"], pos["y"] - area["y"]) / 100 <= area.get("raio_m", 400) + folga
+
+
 def conta(m, evento, dentro, arma_tipo_de):
     """True se o evento conta para o contrato `combo` m."""
     c = m.get("cond") or {}
@@ -403,7 +409,7 @@ def conta(m, evento, dentro, arma_tipo_de):
     if c.get("marcar"):
         if c.get("area"):     # censo de um bando: só vale animal da espécie dentro da área do bando
             return (tipo == "marcado" and evento.get("especie") == c.get("especie")
-                    and dentro(evento.get("pos"), c["area"], c["area"].get("raio_m", 400)))
+                    and _na_area(evento.get("pos"), c["area"]))
         return tipo == "marcado" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
     if c.get("zonas"):
         return tipo == "zona_descoberta" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
@@ -452,7 +458,7 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if c.get("predador") and evento.get("grupo") not in PREDADORES:
         return False
-    if c.get("perto_de") and not dentro(evento.get("pos"), c["perto_de"], c["perto_de"].get("raio_m", 800)):
+    if c.get("perto_de") and not _na_area(evento.get("pos"), c["perto_de"]):
         return False
     if c.get("longe_cansada") and evento.get("longe_cansada") is not True:
         return False
@@ -504,6 +510,15 @@ def conta(m, evento, dentro, arma_tipo_de):
         return False
     if not conta_agente(c, evento):
         return False
+    am = m.get("ameaca")
+    if am:                                    # 22/12: predador rondando só vale na área da ameaça (ameaca.py)
+        correu = min(400, evento.get("correu_m") or 0)
+        if not _na_area(evento.get("pos"), am, correu):
+            p = evento.get("pos")
+            if p:
+                m["fora_area"] = {"id": evento.get("id"), "raio_m": am["raio_m"],
+                                  "m": round(math.hypot(p["x"] - am["x"], p["y"] - am["y"]) / 100)}
+            return False
     if "perto_presa_m" in c:
         if evento.get("grupo") not in PREDADORES:
             return False
@@ -778,13 +793,12 @@ def reconhecimento(grupo, nome_grupo, faltam, nivel=0):
 def corredor(nome_grupo, nivel=0):
     """Limpeza de corredor: abater predadores perto das zonas dos bandos de presa (Guarda-florestal)."""
     meta = 1 if nivel < 3 else 2
-    raio = 250
     m = _base("Limpeza de corredor",
               "Os predadores estão rondando os bandos perto das zonas onde eles comem e bebem. Tire alguns de lá "
               "antes que espantem tudo.",
-              f"Abata {meta} {'predador' if meta == 1 else 'predadores'} (coiote, lobo, raposa, felino ou urso) a até "
-              f"{raio} m de uma zona descoberta de outra espécie.", meta, 900 + 300 * meta + 100 * nivel)
-    m.update({"tipo": "combo", "cond": {"perto_presa_m": raio}, "vendedor": "NPC.Vendor.Ranger"})
+              f"Abata {meta} {'predador' if meta == 1 else 'predadores'} (coiote, lobo, raposa, felino ou urso).",
+              meta, 900 + 300 * meta + 100 * nivel)
+    m.update({"tipo": "combo", "cond": {"predador": True}, "vendedor": "NPC.Vendor.Ranger"})
     return m
 
 

@@ -1859,5 +1859,11 @@ if _re.returncode != 0:
     print(_re.stdout[-3000:], _re.stderr[-2000:])
 confere(_re.returncode == 0, "Earl: ações por voz (tools/teste_earl_acoes.py)")
 
+_rk = subprocess.run([sys.executable, os.path.join(AQUI, "teste_contratos.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _rk.returncode != 0:
+    print(_rk.stdout[-3000:], _rk.stderr[-2000:])
+confere(_rk.returncode == 0, "contratos: área da ameaça e card de missão cumprida (tools/teste_contratos.py)")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

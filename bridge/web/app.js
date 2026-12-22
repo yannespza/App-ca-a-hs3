@@ -1008,7 +1008,7 @@ function renderAtivas(d) {
         <button class="btn-papel cinza" onclick="abandonar('${m.id}')" title="${m.tocaia_earl ? "Desistir da espreita não tem multa" : "Abortar tem penalidade de reputação e multa"}">${m.tocaia_earl ? "Desistir" : "Abortar"}</button></div>
     </div>`);
   const fim = d.finalizadas.slice(0, 3).map(m => `<div class="ativa concl"><div class="at-titulo"><span>${esc(m.titulo)}</span>
-      <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div></div>`);
+      <span class="estado-pg ${m.status === "paga" ? "ok" : ""}">${m.status === "paga" ? "Pago" : (m.enviado ? "Pagando…" : "Concluído")}</span></div>${m.pedido && m.pedido.obrigado ? `<div class="of-pedido">“${esc(m.pedido.obrigado)}” <b>${esc(m.pedido.quem)}</b></div>` : ""}</div>`);
   const jogo = (d.contratos_jogo || []).map(c => `<div class="ativa do-jogo">
       <div class="at-titulo"><span><span class="selo-jogo">JOGO</span> ${esc(c.titulo)}</span>${c.rastreado ? `<span class="selo-rastreio">Rastreando</span>` : ""}</div>
       <div class="of-meta">${esc(c.vendedor)}${c.dificuldade ? ` · ${esc(c.dificuldade)}` : ""}${c.reputacao ? ` · <b>+${c.reputacao} de reputação</b>` : ""}${c.sequencia ? ` · +${c.sequencia} na sequência` : ""}${c.tempo_min != null ? ` · ${imgMapa("DA_Clock_MapIconData", "⏱")} ${c.tempo_min} min restantes` : ""}</div>

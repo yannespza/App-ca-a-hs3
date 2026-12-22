@@ -372,6 +372,7 @@ class EarlIA:
                 "voz_cao_gemini": self.cfg.get("gemini_voz_cao", True) is not False,
                 "narracao": self.cfg.get("narracao_historia", True) is not False,
                 "acoes": self.earl_acoes_ligadas(),
+                "contrato_voz": self.cfg.get("contrato_voz", True) is not False,
                 "contratos_gemini": self.cfg.get("gemini_contratos", True) is not False,
                 "narracao_no_jogo": self.cfg.get("narracao_no_jogo", True) is not False,
                 "volume": self.voz_volume("earl"), "volume_narracao": self.voz_volume("narracao"),
