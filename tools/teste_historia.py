@@ -325,6 +325,23 @@ for nome, cond, muda, pedaco in casos:
     if len(f1) != 1 or pedaco.lower() not in f1[0].lower():
         ruins.append((nome, f1))
 confere(not ruins, f"cada exigência reprova o abate que não cumpre e diz o que faltou {ruins[:3]}")
+
+# --- 22/12 20h46: bala antiga na arma depois da troca pelo app, e bicho abatido na área de descanso
+MU = dict(MX, calibre="Inventory.Ammo.Bullet.30-06.Spr", arma_txt="Rifle .30-06", cond={"zona_tipo": ["Drinking", "Eating"]})
+ev_u = dict(ok_ev, calibre="Inventory.Ammo.Bullet.300.Win", zona_tipo="Sleeping", comer_m=489, beber_m=245, correu_m=30.5)
+f1 = historia.faltas(MU, ev_u, {}, {})
+confere(len(f1) == 2 and ".300 Win" in f1[0] and "Rifle .30-06" in f1[0] and "área de descanso" in f1[1] and "área de bebida" in f1[1],
+        f"o motivo diz a bala que saiu e a área em que o bicho estava {f1}")
+esc = {"id": "D_Ammo_30_06_StoreItem", "calibre": "Inventory.Ammo.Bullet.30-06.Spr"}
+f1 = historia.faltas(MU, dict(ev_u, municao_escolhida=esc), {}, {})
+confere(len(f1) == 1 and "descanso" in f1[0], "munição certa escolhida no app vale, mesmo com a bala antiga na arma; a área continua reprovando")
+certo = dict(ev_u, municao_escolhida=esc)
+confere(historia.faltas(MU, dict(certo, beber_m=100), {}, {}) == [], "caiu na área de descanso, mas a 100 m da água e correu 30 m: vale")
+confere(historia.faltas(MU, dict(certo, zona_tipo=None), {}, {}) == [], "fora de qualquer área conhecida: continua a folga de 250 m")
+confere(historia.faltas(MU, dict(certo, correu_m=None), {}, {}) == [], "sem saber quanto correu: continua a folga de 250 m")
+dq = {"historia": {"quase": [{"missao": "3.6", "ts": 5000.2, "especie": "Animals.Types.Elk", "faltou": "Não foi com Rifle de ferrolho .30-06"}]},
+      "abates": [dict(ev_u, especie="Animals.Types.Elk", ts=5000.0)]}
+confere(historia.refazer_quase(dq) and "descanso" in dq["historia"]["quase"][0]["faltou"] and not historia.refazer_quase(dq), "o motivo antigo é refeito uma vez só")
 confere(historia.faltas(dict(MX, cond={"zona_tipo": ["Eating", "Drinking"], "noite": True, "cao": True, "torre": True, "sem_luneta": True, "macho_adulto": True,
                                        "chamador": "Deer", "dist_max": 80, "arma": "Model94"}), ok_ev, {}, {}) == [], "abate que cumpre tudo passa")
 confere(historia.faltas(dict(MX, cond={"chamador": "Deer"}), dict(ok_ev, atraido=False), {"chamadores": ["B_CallerInstance_Deer_C"]}, {}) == []

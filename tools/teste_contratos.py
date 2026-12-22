@@ -206,6 +206,26 @@ confere(viram == [linhas[0], linhas[5]], f"relatos: um por erro, sem as linhas d
 import companion  # noqa: E402
 import historia  # noqa: E402
 
+
+class ComMunicao(companion.Companion):
+    def __init__(self): pass                        # sem abrir arquivo nem servidor
+    def catalogo(self): return [{"id": "D_Ammo_30_06_StoreItem", "compat": ["Inventory.Ammo.Bullet.30-06.Spr"]}]
+
+
+def matou(cal, depois, troca=True, arma="ID_Beretta_BRX1_C"):
+    c_ = ComMunicao()
+    if troca:
+        c_.municao_trocada({"arma": "DA_Beretta_BRX1_C_StoreItem", "municao": "D_Ammo_30_06_StoreItem", "ts": 1000})
+    a_ = {"arma": arma, "calibre": cal}
+    c_.municao_do_abate(a_, 1000 + depois)
+    return (a_.get("municao_escolhida") or {}).get("calibre")
+
+
+confere(matou("Inventory.Ammo.Bullet.300.Win", 52) == "Inventory.Ammo.Bullet.30-06.Spr", "munição: bala antiga logo depois da troca guarda a escolhida")
+confere(not matou("Inventory.Ammo.Bullet.30-06.Spr", 52) and not matou("Inventory.Ammo.Bullet.300.Win", 52, troca=False)
+        and not matou("Inventory.Ammo.Bullet.300.Win", 4000) and not matou("Inventory.Ammo.Bullet.300.Win", 52, arma="ID_Outra"),
+        "munição: bala certa, sem troca, troca antiga ou outra arma não anotam nada")
+
 BOB = {"nome": "Bob", "raca": "Companion.Type.Retriever.Labrador.Black"}
 SNOOPY = {"nome": "Snoopy", "raca": "Companion.Type.Bayer.CoonHound.b"}
 

@@ -1229,3 +1229,18 @@ dados reais (2,09 MB). Medida: 30 min de jogo simulados com os arquivos reais do
 trabalhou por último (`companion.caes_no_abate`, estados de `Progresso.CAO_ACOES`). Quem confere cão usa `missoes.caes_do_abate(ab)`,
 nunca `ab["cao"]` direto. Abate sem o cão pedido agora avisa o motivo. `recontar_com_cao` recupera, ao abrir, abate de versão
 anterior quando a ficha mostra um cão do tipo certo visto na hora anterior ao tiro. Testes: `tools/teste_contratos.py`.
+
+## Trocar a munição pelo app não tira a bala que já estava na arma (22/12, 20h46)
+
+`UpdateAttachmentForWeapon` muda a munição montada (o `armas.json` confirma), mas o tiro seguinte pode sair com a anterior.
+Comparando cada troca pelo app com o abate seguinte da mesma arma (`events.jsonl`, 22/11 a 22/12), aconteceu em 4 trocas, sempre
+com a munição de antes: 22/11 10h22 (30-06), 30/11 16h53 (300 WM), 07/12 00h57 (243) e 22/12 20h46 (300 WM, 52 s depois da troca).
+**Causa (sondas `sonda_bala1`/`sonda_bala2`, no jogo, 21h02–21h04):** a arma na mão guarda o calibre dela em
+`HS3GunInstance.CachedAmmoTag` e só lê a munição nova quando é puxada. Trocar com ela na mão não muda a etiqueta (nem 3 s depois);
+`HolsterCurrentEquippedItem` + `EquipItemInSlot` no mesmo espaço muda. Com a arma guardada a troca vale ao puxar (por isso a maioria
+das trocas saía certa). `mochila.lua › M.repuxar` faz isso sozinho no fim da série, só quando a arma trocada está na mão.
+Conferido pela etiqueta, sem tiro de verdade.
+O app guarda a escolha por 30 min (`municao_trocada`/`municao_do_abate`, campo `municao_escolhida`) e a missão da história aceita as duas.
+
+**Área de descanso:** a folga de 250 m até a área de comer/beber existe porque o bicho corre antes de cair. Quando ele cai numa
+área de descanso, a folga passa a ser 80 m + o que ele correu de verdade (`correu_m`).

@@ -143,6 +143,7 @@ function M.municao(ctx, armaLoja, municaoLoja)
     local ch = chunkArmas(); if not ch then ctx.log("munição: sem dados de armas"); return end
     ctx.log("munição: " .. armaLoja .. " <- " .. municaoLoja)
     ch:UpdateAttachmentForWeapon(id("HS3StoreItemAsset", armaLoja), id("HS3StoreItemAsset", municaoLoja))
+    _G.HS3_ARMA_TROCADA = armaLoja
     ctx.emit("mochila", { acao = "municao", arma = armaLoja, municao = municaoLoja })
 end
 
@@ -163,6 +164,37 @@ function M.tirarAcessorio(ctx, armaLoja, acessorioLoja)
     ctx.emit("mochila", { acao = "tirar_acessorio", arma = armaLoja, acessorio = acessorioLoja })
 end
 
+-- 22/12 20h46 (usuário: trocou para .30-06 pelo app e a arma atirou .300 WM): a arma na mão guarda o calibre dela
+-- (HS3GunInstance.CachedAmmoTag) e só lê a munição nova ao ser puxada. Sonda dev\sonda_bala1.lua, no jogo: com a arma na
+-- mão a troca não muda a etiqueta; guardar e puxar muda. No fim da série, se a arma trocada está na mão, faz isso sozinho.
+function M.repuxar(ctx)
+    local arma = _G.HS3_ARMA_TROCADA
+    _G.HS3_ARMA_TROCADA = nil
+    if not arma or not _G.HS3_LOOP then return false end
+    local item = "ID_" .. arma:gsub("^DA_", ""):gsub("_StoreItem$", ""):gsub("_StoreAsset$", "")
+    local im = inv(); if not im then return false end
+    local atual = im.CurrentSlotIndex
+    local slot = nil
+    for _, i in ipairs(itensAtuais(im, ctx.tagName)) do
+        if i.tipo == "Inventory.Weapon" and i.item and i.item:match(":(.+)$") == item then
+            local ok, n = pcall(function() return im:GetSlotIndexFromTypeIndex(tag(i.tipo), i.idx, false) end)
+            if ok and type(n) == "number" then slot = n end
+        end
+    end
+    if not slot or slot < 0 or slot ~= atual then return false end       -- na mochila: a munição nova vale ao puxar
+    im:HolsterCurrentEquippedItem(true, true)
+    local n, h = 0, nil
+    h = _G.HS3_LOOP(400, function()
+        n = n + 1
+        if n < 2 then return end
+        _G.HS3_PARAR(h)
+        local i2 = inv()
+        if i2 then i2:EquipItemInSlot(slot, false, true) end
+    end)
+    ctx.log("munição: arma na mão guardada e puxada de novo para valer a nova")
+    return true
+end
+
 -- grava no save do jogo e relê (chamado uma vez no fim de uma série de trocas)
 function M.salvar(ctx)
     if not M.pronto() then return end
@@ -172,6 +204,8 @@ function M.salvar(ctx)
     if ch then pcall(function() ch:SaveWeaponCosmetics() end) end
     local r = M.ler(ctx)
     M.armas(ctx)
+    local okP, e = pcall(M.repuxar, ctx)
+    if not okP then ctx.log("munição: puxar de novo: " .. tostring(e)) end
     return r
 end
 

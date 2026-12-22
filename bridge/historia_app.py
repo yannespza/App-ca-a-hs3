@@ -836,6 +836,10 @@ class HistoriaApp:
         if not h.get("iniciada"):
             return self.historia_pegadas_rapidas(False)
         agora = time.time()
+        if not getattr(self, "_quase_refeito", False):
+            self._quase_refeito = True
+            if historia.refazer_quase(self.dados):
+                self.salvar_pendente = True
         m, a = historia.missao_ativa(self.dados), h.get("ativa")
         if m and a:
             if not a.get("preparada"):

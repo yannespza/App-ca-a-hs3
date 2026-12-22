@@ -1838,6 +1838,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                        "especie_nome": nome_especie(especie) or nome, "sexo_nome": (marc or {}).get("sexo_nome") or SEXO.get(ab.get("sexo")),
                        "dia_jogo": d.get("dia_jogo", 0), "hora_jogo": (self.estado or {}).get("hora"),
                        "acao_nome": ACOES.get(ab.get("acao"), "Recolhido"), "ts": time.time(), "reserva": self.nivel()})
+            self.municao_do_abate(ab, ev.get("ts"))
             ab.update(self.caes_no_abate())               # 22/12: todos os cães em campo, e na frente o que trabalhou
             try:
                 self.lider_abatido(ab)                        # 13/12 12h08 (ideia 4): abateu o líder do bando?
@@ -1962,6 +1963,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             return []
         elif tipo == "autoandar":
             self.evento_autoandar(ev)
+            return []
+        elif tipo == "mochila" and ev.get("acao") == "municao":
+            self.municao_trocada(ev)
             return []
         elif tipo == "pouso":
             # 08/12: resultado do pouso seguro do teleporte (Scripts\\pouso.lua). Fica no registro e nos últimos 30 pousos
@@ -4697,6 +4701,31 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         st = self.estado or {}
         lst = [c for c in (st.get("caes") or []) if isinstance(c, dict)]
         return lst or ([st["cao"]] if isinstance(st.get("cao"), dict) else [])
+
+    # 22/12 20h46: trocar a munição pelo app não tira a bala que já estava na arma. O tiro seguinte saiu com a antiga em 4
+    # trocas (22/11, 30/11, 07/12 e 22/12), e a missão recusava o abate de quem tinha escolhido a munição certa.
+    MUNICAO_ANTIGA_S = 1800
+
+    @staticmethod
+    def _nome_arma(id_):
+        return re.sub(r"^(ID_|DA_)|_Store(Item|Asset)$", "", str(id_ or ""))
+
+    def municao_trocada(self, ev):
+        """O app trocou a munição de uma arma: guarda a escolha até o próximo tiro com ela."""
+        item = next((c for c in self.catalogo() if isinstance(c, dict) and c.get("id") == ev.get("municao")), None) or {}
+        cal = (item.get("compat") or [None])[0]
+        if cal:
+            self.__dict__.setdefault("_mun_trocada", {})[self._nome_arma(ev.get("arma"))] = {
+                "id": ev.get("municao"), "calibre": cal, "ts": ev.get("ts") or time.time()}
+
+    def municao_do_abate(self, ab, ts=None):
+        """A bala que matou não é a que o app pôs na arma há pouco: anota a escolhida (a história aceita as duas)."""
+        t = (self.__dict__.get("_mun_trocada") or {}).get(self._nome_arma(ab.get("arma")))
+        cal = ab.get("calibre")
+        if not t or not cal or cal == "None" or cal == t["calibre"] or not 0 <= (ts or time.time()) - t["ts"] <= self.MUNICAO_ANTIGA_S:
+            return
+        ab["municao_escolhida"] = {"id": t["id"], "calibre": t["calibre"]}
+        print(f"munição: a arma {self._nome_arma(ab.get('arma'))} atirou {cal}, mas a escolhida há {int((ts or time.time()) - t['ts'])} s era {t['calibre']}")
 
     CAO_TRABALHOU_S = 600
 

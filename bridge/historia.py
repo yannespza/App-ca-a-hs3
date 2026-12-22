@@ -36,6 +36,7 @@ import uuid
 import historia_roteiro as R
 import historia_textos as T
 from especies import nome_especie
+from extras import nome_calibre
 from missoes import nao_percebeu, plural
 
 VERSAO = 3             # versão do roteiro: jornada de versão anterior volta para a capa (estado)
@@ -44,6 +45,7 @@ ORDEM = [m["id"] for m in R.MISSOES]
 MEDALHAS = ("bronze", "prata", "ouro")
 CONFIANCA = {"bronze": 8, "prata": 12, "ouro": 16}
 COMER_M = 250          # caiu a até 250 m de uma área de alimentação da espécie = estava comendo (o bicho corre antes de cair)
+ZONA_M = 80            # a até 80 m do centro = dentro da área (a mesma medida de companion.enriquecer_para_contratos)
 ORGAOS_VITAIS = ("Animals.Organs.Lungs", "Animals.Organs.Heart")
 NOITE = (19.5, 5.0)    # das 19h30 às 5h (as espécies de hábito noturno comem das 19h35 às 4h23 no Colorado e das 20h10 às 4h59 no Texas)
 SEM_CHAMADOR_S = 900   # "sem chamador": nenhum chamador na mão nos últimos 15 minutos
@@ -436,8 +438,12 @@ def faltas(m, ev, a=None, h=None):
     c, f = cond_de(m, a), []
     a, agora = a or {}, (h or {}).get("agora") or {}
     cal = m.get("calibre")
-    if cal and not str(ev.get("calibre") or "").startswith(cal):
-        f.append(f"Não foi com {m.get('arma_txt') or 'a arma da missão'}")
+    # 22/12 20h46: a munição escolhida pelo app também vale (a troca não tira a bala antiga que já estava na arma)
+    escolhida = (ev.get("municao_escolhida") or {}).get("calibre")
+    if cal and not any(str(x or "").startswith(cal) for x in (ev.get("calibre"), escolhida)):
+        saiu = nome_calibre(ev["calibre"]) if ev.get("calibre") not in (None, "", "None") else None
+        f.append(f"A bala foi {saiu}, e o pedido era {m.get('arma_txt') or nome_calibre(cal)}" if saiu
+                 else f"Não foi com {m.get('arma_txt') or 'a arma da missão'}")
     elif c.get("arma") and c["arma"].lower() not in str(ev.get("arma") or "").replace("_", "").lower():
         f.append(f"Não foi com {m.get('arma_txt') or 'a arma da missão'}")
     if c.get("um_tiro") and (ev.get("tiros") or 1) > 1:
@@ -453,8 +459,15 @@ def faltas(m, ev, a=None, h=None):
     if zt:
         zt = [zt] if isinstance(zt, str) else list(zt)
         perto = {"Eating": ev.get("comer_m"), "Drinking": ev.get("beber_m")}
-        if ev.get("zona_tipo") not in zt and not any(isinstance(perto.get(t), (int, float)) and perto[t] <= COMER_M for t in zt):
-            f.append("Não estava " + " nem ".join(ZONA_PT.get(t, "na área pedida") for t in zt))
+        # 22/12 20h46 (usuário: "pedia bebendo ou comendo, ele tava na zona de descanso"): a folga de 250 m é pelo que o
+        # bicho corre antes de cair. Caiu numa área de descanso: só vale o que ele correu de verdade depois do tiro.
+        dormia = ev.get("zona_tipo") == "Sleeping" and isinstance(ev.get("correu_m"), (int, float))
+        folga = min(COMER_M, ZONA_M + ev["correu_m"]) if dormia else COMER_M
+        if ev.get("zona_tipo") not in zt and not any(isinstance(perto.get(t), (int, float)) and perto[t] <= folga for t in zt):
+            if ev.get("zona_tipo") == "Sleeping":
+                f.append("Estava numa área de descanso, e o pedido era " + " ou ".join(ZONA_PT.get(t, "na área pedida") for t in zt))
+            else:
+                f.append("Não estava " + " nem ".join(ZONA_PT.get(t, "na área pedida") for t in zt))
     if c.get("noite") and _noite(hora_abate(ev)) is False:
         f.append("Não foi de noite")
     if c.get("cao") and not ev.get("cao"):
@@ -487,6 +500,22 @@ def faltas(m, ev, a=None, h=None):
     if c.get("roupa") and not _roupa_ok(ev.get("roupa") or agora.get("roupa"), c["roupa"]):
         f.append(f"Sem a roupa da missão (conjunto {c['roupa']})")
     return f
+
+
+def refazer_quase(dados):
+    """22/12: o "Quase valeu" de antes dizia só "Não foi com...". Refaz o motivo com o abate guardado, uma vez por linha."""
+    h, mudou = dados.get("historia") or {}, False
+    for q in h.get("quase") or []:
+        if q.get("v") or not str(q.get("faltou") or "").startswith("Não foi com "):
+            continue
+        q["v"], mudou = 2, True
+        m = MISSAO.get(q.get("missao"))
+        ab = next((x for x in dados.get("abates") or [] if abs((x.get("ts") or 0) - (q.get("ts") or 0)) < 5
+                   and (x.get("especie") or x.get("especie_jogo")) == q.get("especie")), None)
+        f = faltas(resolver(m, h), ab, {}, h) if m and ab else []
+        if f:
+            q["faltou"] = "; ".join(f)
+    return mudou
 
 
 def requisitos(m, a=None):
@@ -831,7 +860,7 @@ def avaliar(dados, evento, agora=None):
         f = faltas(m, evento, a, h)
         if f:
             _quase(h, m, agora, dia, evento, "; ".join(f))
-            _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {f[0]}.", hud="Quase: " + f[0])
+            _avisar(h, f"História: quase valeu para \"{m['titulo']}\". {'; '.join(f)}.", hud="Quase: " + "; ".join(f))
             return "quase"
         a["contados"].append(id_)
         a["itens"].append(_resumo_abate(evento))
