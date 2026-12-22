@@ -1150,3 +1150,13 @@ trofeus, cacadas) e `irPara(aba)` é o único jeito de trocar de tela. O menu te
 outra no quadro do Earl) mostra as partes, e a última usada fica em `localStorage hs3_parte_<grupo>`. Caçadas: `CAC_PARTES` (5 partes; as
 juntadas em `#cac-sub`), `cacAba` aceita os nomes antigos. Ajustes: `ajBloco`, `ajCfg` (opção da configuração) e `ajOp`, com a
 explicação no "?". Não criar aba nova no menu: entra como parte de uma das cinco. As regras de CSS que apertavam o menu para 10 abas saíram.
+
+**22/12 15h15–15h22: a tela de abate do jogo, testada por dentro, e a ficha do app nela (v0.1.534, `Scripts/painel_abate.lua`).**
+- Dá para abrir a tela de abate sem caçar: no casarão, E no pedestal de um troféu e o botão "i". É a mesma janela, `W_BaggingWindow_V2_C`.
+- `FindFirstOf("HS3BaggingWindow_Base")` devolve o MODELO da janela (nunca visível). A de verdade sai de `FindAllOf` + `IsVisible()`.
+- Coluna da direita (832 de largura): `Border_95` (cabeçalho, 187) + `WidgetReorderer_0` (4) + `AdditionalInfo` (8 linhas em `DetailParent`,
+  864) + `BulletStats` (disparo e gráfico). O jogo anima as peças de dentro (`AnimalHeaderAnim`, `ShotStatAnim`); a opacidade vai nas de fora.
+- A imagem entra no Overlay das linhas com margem de cima negativa (-185): cobre o cabeçalho e não empurra o gráfico.
+- O jogo reaproveita a mesma janela para outro animal: ao mudar nome, peso ou distância, a ficha do app sai.
+- Provado com ficha de teste (abrir, folha de pontuação e volta, fechar, outro animal). Falta provar com abate de verdade, vender e empalhar.
+- Para testar de novo: `tools/dev-mod/testar_painel_abate.lua` (com `painel_abate.lua` na pasta `dev\` e `cards\painel_abate.txt` de id 999001).
