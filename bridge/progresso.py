@@ -18,6 +18,7 @@ import threading
 import time
 import urllib.error
 
+import missoes
 import relatos
 
 # ------------------------------------------------------------------ comum
@@ -151,9 +152,9 @@ def diario(resumo, abates, reserva_nome=None, nota=None, recordes_novos=()):
                 orgs = [o for o in (a.get("orgaos_nome") or []) if o not in ("Carne", "Osso", "Costelas")]
                 if orgs:
                     frase += f" ({orgs[0].lower()})"
-            cao = (a.get("cao") or {}).get("nome")
-            if cao:
-                frase += f"; o {cao} estava junto"
+            caes = [x["nome"] for x in missoes.caes_do_abate(a) if x.get("nome")]
+            if caes:
+                frase += f"; o {caes[0]} estava junto" if len(caes) == 1 else f"; {', '.join(caes[:-1])} e {caes[-1]} estavam junto"
             partes.append(frase + ".")
         if len(abs_) > 4:
             partes.append(f"E mais {len(abs_) - 4} {'abate' if len(abs_) - 4 == 1 else 'abates'}.")
@@ -374,6 +375,8 @@ class Progresso:
             antes = ant.get(k)
             ant[k] = e
             acao = self.CAO_ACOES.get(e)
+            if acao:                                  # 22/12: quem trabalhou por último (companion.caes_no_abate)
+                self.__dict__.setdefault("_cao_trabalhou", {})[nome] = time.time()
             if not acao or antes is None or antes == e:
                 continue
             f = fichas.setdefault(nome, {"raca": c.get("raca"), "desde": time.time()})
@@ -389,9 +392,11 @@ class Progresso:
         fichas = dict(self.dados.get("caes_ficha") or {})
         por_nome = {}
         for a in abates:
-            n = (a.get("cao") or {}).get("nome")
-            if n:
-                p = por_nome.setdefault(n, {"abates": 0, "raca": (a.get("cao") or {}).get("raca"), "especies": {}})
+            for x in missoes.caes_do_abate(a):
+                n = x.get("nome")
+                if not n:
+                    continue
+                p = por_nome.setdefault(n, {"abates": 0, "raca": x.get("raca"), "especies": {}})
                 p["abates"] += 1
                 e = a.get("especie_nome") or a.get("grupo_nome")
                 if e:

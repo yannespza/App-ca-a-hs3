@@ -3388,7 +3388,7 @@ function fichaAbateHtml(a) {
     a.clima ? `<span>${esc(a.clima)}</span>` : "",
     licItem ? `<span class="${licItem.pts > 0 ? "" : "ruim"}">${f.licenca ? `<img src="${esc(f.licenca)}" alt="" onerror="this.remove()">` : ""}${licItem.pts > 0 ? "Com licença" : "Sem licença"}</span>` : "",
     a.calibre_nome && a.calibre_compativel != null ? `<span class="${a.calibre_compativel ? "" : "ruim"}">Calibre ${a.calibre_compativel ? "certo" : "errado"}</span>` : "",
-    a.cao && a.cao.nome ? `<span title="${esc(f.cao_raca || "")}">${f.cao ? `<img src="${esc(f.cao)}" alt="" onerror="this.remove()">` : ""}Com o cão ${esc(a.cao.nome)}</span>` : "",
+    a.cao && a.cao.nome ? `<span title="${esc(f.cao_raca || "")}">${f.cao ? `<img src="${esc(f.cao)}" alt="" onerror="this.remove()">` : ""}${a.caes && a.caes.length > 1 ? "Com os cães " + esc(a.caes.map(c => c.nome).join(" e ")) : "Com o cão " + esc(a.cao.nome)}</span>` : "",
   ].filter(Boolean).join("");
   return `<div class="fa">
   <div class="fa-topo">

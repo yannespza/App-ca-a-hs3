@@ -429,7 +429,8 @@ class EarlIA:
                 r["vento"] = {"sopra_para": painel._rumo_nome(vp), "vem_de": painel._rumo_nome(vp + 180)}
             cao = st.get("cao") or {}
             if cao.get("raca"):
-                r["cao"] = str(cao.get("nome") or "") or str(cao["raca"]).split(".")[-2]
+                r["cao"] = (" e ".join(str(x["nome"]) for x in st.get("caes") or [] if isinstance(x, dict) and x.get("nome"))
+                            or str(cao.get("nome") or "") or str(cao["raca"]).split(".")[-2])
         cred = (st.get("moedas") or {}).get("Currency.Credits")
         if cred is not None:
             r["creditos"] = cred

@@ -515,8 +515,10 @@ def conta(m, evento, dentro, arma_tipo_de):
             return False                      # as vagas que sobram precisam ser de espécies novas
         m.setdefault("grupos_feitos", []).append(evento.get("grupo"))
         return True
-    if c.get("cao_tipo") and _tipo_cao((evento.get("cao") or {}).get("raca")) != c["cao_tipo"]:
-        return False                          # 09/12: missão com cão: o cão daquele tipo tinha que estar junto no abate
+    if c.get("cao_tipo") and not any(_tipo_cao(x.get("raca")) == c["cao_tipo"] for x in caes_do_abate(evento)):
+        # 09/12: missão com cão: o cão daquele tipo tinha que estar junto no abate (22/12: qualquer um dos que estão em campo)
+        m["sem_cao"] = {"id": evento.get("id"), "caes": [x.get("nome") for x in caes_do_abate(evento) if x.get("nome")]}
+        return False
     if c.get("vital") and not acertou_vital(evento.get("orgaos")):
         return False
     if not conta_agente(c, evento):
@@ -708,6 +710,13 @@ CAO_MISSAO = {
 def _tipo_cao(raca):
     partes = str(raca or "").split(".")
     return partes[2] if len(partes) > 2 and partes[0] == "Companion" and partes[1] == "Type" else None
+
+
+def caes_do_abate(ev):
+    """Os cães que estavam junto no abate. 22/12: são até 3 em campo e o abate guardava só o primeiro da lista: com o
+    Labrador na frente, o contrato de acuar não contou mesmo com o Coonhound acuando o urso. Abate antigo só tem `cao`."""
+    ev = ev or {}
+    return [x for x in (ev.get("caes") or [ev.get("cao")]) if isinstance(x, dict) and (x.get("nome") or x.get("raca"))]
 
 
 def missao_cao(grupos, nome_grupo, tipos, nivel=0):

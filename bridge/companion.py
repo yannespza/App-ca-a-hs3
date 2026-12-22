@@ -1838,9 +1838,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                        "especie_nome": nome_especie(especie) or nome, "sexo_nome": (marc or {}).get("sexo_nome") or SEXO.get(ab.get("sexo")),
                        "dia_jogo": d.get("dia_jogo", 0), "hora_jogo": (self.estado or {}).get("hora"),
                        "acao_nome": ACOES.get(ab.get("acao"), "Recolhido"), "ts": time.time(), "reserva": self.nivel()})
-            cao = (self.estado or {}).get("cao") or {}
-            if cao.get("nome"):
-                ab["cao"] = {"nome": cao.get("nome"), "raca": cao.get("raca")}
+            ab.update(self.caes_no_abate())               # 22/12: todos os cães em campo, e na frente o que trabalhou
             try:
                 self.lider_abatido(ab)                        # 13/12 12h08 (ideia 4): abateu o líder do bando?
             except Exception as e:
@@ -4107,9 +4105,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         caes = []
         com_cao = {}
         for a in ab:
-            c = (a.get("cao") or {}).get("nome")
-            if c:
-                com_cao.setdefault(c, []).append(a)
+            for c in missoes.caes_do_abate(a):
+                if c.get("nome"):
+                    com_cao.setdefault(c["nome"], []).append(a)
         cao_atual = (self.estado or {}).get("cao") or {}
         comprados = {b.get("id") for b in (self.equipamento() or {}).get("comprados") or []}
         vistos_c = set()
@@ -4121,7 +4119,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             vistos_c.add(nome)
             c = dict(c, imagem=foto_cao(c))
             seu = c.get("id") in comprados or (cao_atual.get("raca") and cao_atual.get("raca") == c.get("raca"))
-            lst = [a for a in ab if (a.get("cao") or {}).get("raca") == c.get("raca")] if c.get("raca") else []
+            lst = [a for a in ab if any(x.get("raca") == c["raca"] for x in missoes.caes_do_abate(a))] if c.get("raca") else []
             tipo = voz_cao.tipo_do_cao(c.get("raca"))
             caes.append({"nome": nome, "raca": c.get("raca"), "imagem": c.get("imagem"), "seu": bool(seu),
                          "funcao": voz_cao.FUNCAO.get(tipo), "especial": self.CAO_COMANDOS.get(voz_cao.TIPOS[tipo]["acao"]) if tipo else None,
@@ -4699,6 +4697,55 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         st = self.estado or {}
         lst = [c for c in (st.get("caes") or []) if isinstance(c, dict)]
         return lst or ([st["cao"]] if isinstance(st.get("cao"), dict) else [])
+
+    CAO_TRABALHOU_S = 600
+
+    def caes_no_abate(self):
+        """{"cao": o que trabalhou por último (acuou, buscou, rastreou...), "caes": todos os que estavam em campo}."""
+        caes = [c for c in self.caes_em_campo() if c.get("nome")]
+        if not caes:
+            return {}
+        trab, agora = self.__dict__.get("_cao_trabalhou") or {}, time.time()
+        quando = {c["nome"]: trab.get(c["nome"], 0) for c in caes}
+        caes.sort(key=lambda c: -quando[c["nome"]] if agora - quando[c["nome"]] < self.CAO_TRABALHOU_S else 0)
+        lst = [{"nome": c["nome"], "raca": c.get("raca")} for c in caes]
+        return {"cao": lst[0], "caes": lst}
+
+    def recontar_com_cao(self):
+        """Uma vez ao abrir (22/12): até a v0.1.539 o abate guardava só o primeiro cão em campo. Contrato "com o cão"
+        aceito: vale o abate de antes desta versão se a ficha mostra que um cão daquele tipo entrou em ação na hora
+        anterior ao tiro. A área da ameaça não entra na conta: ela pode ter mudado de lugar depois do abate."""
+        if getattr(self, "_recontou_cao", False) or not self.em_reserva():
+            return
+        self._recontou_cao = True
+        fichas = self.dados.get("caes_ficha") or {}
+        for m in self.dados.get("missoes") or []:
+            tipo = (m.get("cond") or {}).get("cao_tipo")
+            if (not tipo or m.get("status") != "ativa" or m.get("tipo") != "combo" or m.get("etapas")
+                    or (m.get("reserva") and m["reserva"] != self.reserva())):
+                continue
+            sem_area = {k: v for k, v in m.items() if k != "ameaca"}
+            for ab in self.dados.get("abates") or []:
+                ts = ab.get("ts") or 0
+                chave = f"abate_confirmado:{ab.get('id')}"
+                if (ts < (m.get("aceita_em") or m["criada"]) or "caes" in ab or chave in m["contados"]
+                        or extras.nome_mapa(ab.get("reserva")) != self.reserva()):
+                    continue
+                junto = [{"nome": n, "raca": f.get("raca")} for n, f in fichas.items()
+                         if voz_cao.tipo_do_cao(f.get("raca")) == tipo and 0 <= ts - (f.get("desde") or 0) <= 3600]
+                if not junto:
+                    continue
+                novo = dict(ab, caes=junto + missoes.caes_do_abate(ab), cao=junto[0])
+                if not missoes.conta(sem_area, dict(novo, tipo="abate_confirmado"), dentro, arma_tipo_de):
+                    continue
+                ab.update({"caes": novo["caes"], "cao": novo["cao"]})
+                m["contados"].append(chave)
+                m["progresso"] = len(m["contados"])
+                self.salvar_pendente, self._snap = True, None
+                print(f"contrato {m['id']}: abate {ab.get('id')} recuperado (cão {junto[0]['nome']})")
+                if m["progresso"] >= m["meta"]:
+                    m.update({"status": "concluida", "concluida_em": time.time()})
+                    break
 
     def vigiar_caes(self):
         """Avisa (só texto) quando um cão se machuca."""
@@ -6147,6 +6194,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_posicao", self.cuidar_posicao)
             self._passo("contar_dias", self.contar_dias)
             self._passo("recontar_marcacoes", self.recontar_marcacoes)
+            self._passo("recontar_com_cao", self.recontar_com_cao)
             self._passo("reembolsar_cameras", self.reembolsar_cameras)
             self._passo("vigiar_licencas", self.vigiar_licencas)
             self._passo("vigiar_zonas_novas", self.vigiar_zonas_novas)

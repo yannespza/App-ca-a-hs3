@@ -1221,3 +1221,11 @@ dados reais (2,09 MB). Medida: 30 min de jogo simulados com os arquivos reais do
   Os 5 pares com a mesma genética, idade e peso estavam a quilômetros um do outro. `pequenos_vistos` ocupa 443 KB. Decisão do dono.
 - **Sobras que ficaram de propósito:** `painel.earl_responder`, `painel.ponto_teleporte_tocaia` e `espreita.candidatos_teleporte`
   só são usados por `tools/teste_tocaia.py`; mexem em regras da Espreita e ficam até uma limpeza própria.
+
+## Dois ou três cães em campo: o abate guardava só o primeiro (22/12, 20h21)
+
+`state.json › cao` é só o primeiro cão da lista; todos estão em `caes`. O abate gravava `cao`, e o contrato "Com o cão: urso"
+(pede Bayer) não contou com Bob (Labrador) na frente e Snoopy (Coonhound) acuando. Agora o abate leva `caes` (todos) e `cao` = o que
+trabalhou por último (`companion.caes_no_abate`, estados de `Progresso.CAO_ACOES`). Quem confere cão usa `missoes.caes_do_abate(ab)`,
+nunca `ab["cao"]` direto. Abate sem o cão pedido agora avisa o motivo. `recontar_com_cao` recupera, ao abrir, abate de versão
+anterior quando a ficha mostra um cão do tipo certo visto na hora anterior ao tiro. Testes: `tools/teste_contratos.py`.

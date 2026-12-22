@@ -595,7 +595,8 @@ def _extra_ok(k, a, dia, m=None, h=None):
         dm = a.get("dist_marcas") or []
         return bool(dm) and all(x >= 100 for x in dm)
     if k == "cao_tipo":
-        return bool(it) and all((x.get("cao_tipo") or "") == (m or {}).get("cao_tipo") for x in it)
+        quer = (m or {}).get("cao_tipo")          # 22/12: vale qualquer cão em campo (abate antigo só guardou um)
+        return bool(it) and all(quer in (x.get("cao_tipos") or [x.get("cao_tipo")]) for x in it)
     if k == "vital":
         return bool(it) and all(any(o in ORGAOS_VITAIS for o in (x.get("orgaos") or [])) for x in it)
     if k == "um_tiro":
@@ -612,7 +613,8 @@ def _resumo_abate(ev):
     partes = str(c.get("raca") or "").split(".")
     return {k: ev.get(k) for k in ("id", "especie", "especie_nome", "sexo_nome", "peso_kg", "arma", "calibre", "distancia_m", "tiros",
                                    "estado_animal", "orgaos", "dia_jogo", "ts", "reserva", "pontos_trofeu", "medalha_nivel")} | {
-        "cao": bool(ev.get("cao")), "cao_nome": c.get("nome"), "cao_tipo": partes[2] if len(partes) > 2 else None}
+        "cao": bool(ev.get("cao")), "cao_nome": c.get("nome"), "cao_tipo": partes[2] if len(partes) > 2 else None,
+        "cao_tipos": [p[2] for p in (str(x.get("raca") or "").split(".") for x in ev.get("caes") or []) if len(p) > 2]}
 
 
 def _avisar(h, texto, tipo="historia", hud=None):

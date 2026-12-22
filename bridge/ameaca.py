@@ -134,6 +134,13 @@ class Ameacas:
     def cuidar_ameacas(self):
         """No ciclo: ofertas de predador ganham a área; a de contrato aceito acompanha a ameaça; abate fora dela avisa."""
         for m in self.dados.get("missoes") or []:
+            sc = m.pop("sem_cao", None) if m.get("status") == "ativa" else None
+            if sc:                                   # 22/12: antes o abate sem o cão pedido ficava mudo
+                self.salvar_pendente = True
+                quem = f" O app viu em campo: {', '.join(sc['caes'])}." if sc.get("caes") else " O app não viu nenhum cão em campo."
+                pede = (missoes.CAO_MISSAO.get((m.get("cond") or {}).get("cao_tipo")) or {}).get("cao") or "o cão certo"
+                self.avisar(f"Este abate não contou para “{m['titulo']}”: precisa de {pede} junto.{quem}",
+                            titulo="Faltou o cão", sub="Contrato", tipo="contrato")
             f = m.pop("fora_area", None) if m.get("status") == "ativa" else None
             if f:
                 self.salvar_pendente = True

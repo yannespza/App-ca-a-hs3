@@ -202,5 +202,63 @@ linhas = ["2026-12-21 09:25:04 Falha no hook do chamado: ...Scripts\\main.lua:24
 viram = [x for x in linhas if relatos._ERRO_MOD.search(x) and not relatos._SEM_RELATO.search(x)]
 confere(viram == [linhas[0], linhas[5]], f"relatos: um por erro, sem as linhas da pilha nem a resposta boa das sondas ({len(viram)})")
 
+# ------------------------------------------------------------------ 22/12 20h21: dois cães em campo (Labrador na frente)
+import companion  # noqa: E402
+import historia  # noqa: E402
+
+BOB = {"nome": "Bob", "raca": "Companion.Type.Retriever.Labrador.Black"}
+SNOOPY = {"nome": "Snoopy", "raca": "Companion.Type.Bayer.CoonHound.b"}
+
+
+class ComCaes(companion.Companion):
+    def __init__(self, estado, dados):              # sem abrir arquivo nem servidor
+        self.estado, self.dados, self.salvar_pendente, self._snap = estado, dados, False, None
+
+    def em_reserva(self): return True
+    def reserva(self): return "Colorado"
+
+
+def urso_com_cao(**k):
+    return dict({"id": "u1", "titulo": "Com o cão: urso", "tipo": "combo", "origem": "local", "status": "ativa", "grupo": "urso", "meta": 1,
+                 "progresso": 0, "contados": [], "criada": 900, "aceita_em": 1000, "reserva": "Colorado", "cond": {"cao_tipo": "Bayer"},
+                 "ameaca": {"x": 0, "y": 0, "raio_m": 800}}, **k)
+
+
+tiro = {"tipo": "abate_confirmado", "id": 7, "grupo": "urso", "pos": {"x": 50000, "y": 0, "z": 0}, "ts": 5000, "reserva": "Colorado_BlockOut"}
+c = ComCaes({"cao": BOB, "caes": [BOB, SNOOPY]}, {})
+junto = c.caes_no_abate()
+confere([x["nome"] for x in junto["caes"]] == ["Bob", "Snoopy"], "cães: o abate guarda todos os que estão em campo")
+c._cao_trabalhou = {"Snoopy": time.time() - 40, "Bob": time.time() - 300}
+confere(c.caes_no_abate()["cao"]["nome"] == "Snoopy", "cães: na frente vai quem trabalhou por último")
+c._cao_trabalhou = {"Snoopy": time.time() - 4000}
+confere(c.caes_no_abate()["cao"]["nome"] == "Bob", "cães: trabalho antigo não muda a ordem")
+confere(ComCaes({}, {}).caes_no_abate() == {}, "cães: sem cão em campo, nada é guardado")
+confere(missoes.conta(urso_com_cao(), dict(tiro, **junto), companion.dentro, arma_tipo_de), "contrato com cão: vale com o Coonhound em segundo na lista")
+so_bob = urso_com_cao()
+confere(not missoes.conta(so_bob, dict(tiro, cao=BOB, caes=[BOB]), companion.dentro, arma_tipo_de), "contrato com cão: só o Labrador não vale")
+app = App()
+app.dados["missoes"] = [so_bob]
+app._ameaca_em = time.time()
+app.cuidar_ameacas()
+confere(len(app.avisos) == 1 and "Coonhound" in app.avisos[0] and "Bob" in app.avisos[0] and "sem_cao" not in so_bob, "contrato com cão: avisa por que não contou")
+res = historia._resumo_abate(dict(tiro, **junto))
+confere("Bayer" in res["cao_tipos"], "história: o resumo do abate leva todos os tipos de cão")
+
+
+def recupera(fichas, ab=None, **k):
+    m_ = urso_com_cao(ameaca={"x": 90 * KM, "y": 0, "raio_m": 800}, **k)          # a área já mudou de lugar
+    a_ = dict(tiro, tipo="abate", cao=BOB, **(ab or {}))
+    c_ = ComCaes({"caes": [BOB]}, {"missoes": [m_], "abates": [a_], "caes_ficha": fichas})
+    c_.recontar_com_cao()
+    return m_, a_
+
+
+m_, a_ = recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 4950}})
+confere(m_["status"] == "concluida" and m_["progresso"] == 1 and a_["cao"]["nome"] == "Snoopy" and len(a_["caes"]) == 2, "recuperar: abate de antes da correção fecha o contrato")
+confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 5100}})[0]["status"] == "ativa", "recuperar: cão que só apareceu depois do tiro não vale")
+confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 100}})[0]["status"] == "ativa", "recuperar: cão visto muito antes não prova que estava junto")
+confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 4950}}, {"caes": [BOB]})[0]["status"] == "ativa", "recuperar: abate já lido com todos os cães não é refeito")
+confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 4950}}, aceita_em=6000)[0]["status"] == "ativa", "recuperar: abate de antes de aceitar não vale")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
