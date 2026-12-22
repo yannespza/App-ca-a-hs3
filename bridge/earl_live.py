@@ -254,6 +254,9 @@ class AltoFalante:
 class EarlLive:
     """Sessão do Gemini Live sempre ligada. Use pronto(), pergunta_voz_* e pergunta_texto(). Chama ao_responder(pergunta,
     resposta, origem) no fim de cada resposta."""
+    vez = 0                                      # número da fala do jogador (a compra só é confirmada em outra fala)
+    funcoes = ()
+    ao_agir = None
 
     def __init__(self, chave, sistema, ao_responder, log=print, tocar=True, modelos=MODELOS_LIVE, voz=VOZ,
                  funcoes=None, ao_agir=None):
@@ -270,7 +273,6 @@ class EarlLive:
         self.amostra = b""
         self.funcoes = funcoes or []             # 22/12: ações que o Earl pode fazer (earl_acoes.FUNCOES)
         self.ao_agir = ao_agir                   # ao_agir(nome, args, vez) → dict da resposta
-        self.vez = 0                             # número da fala do jogador (a compra só é confirmada em outra fala)
         self._turno = {"pergunta": "", "resposta": "", "origem": None, "fim": threading.Event(), "inicio": 0}
         self._trava = threading.Lock()
         self.ultimo_ping = time.time()
