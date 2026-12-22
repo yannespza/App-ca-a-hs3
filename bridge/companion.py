@@ -2389,7 +2389,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 if len(self.por_status("ativa")) >= self.cfg["missoes_ativas"]:
                     return {"ok": False, "erro": f"Você já tem {self.cfg['missoes_ativas']} contratos ativos. Abandone um antes."}
                 if not ameaca.garantir(self, m):         # 22/12: predador rondando só vale na área da ameaça
-                    return {"ok": False, "erro": "Ainda não sei onde está a ameaça (logo depois de abrir o app leva uns 2 minutos). "
+                    return {"ok": False, "erro": "Ainda não sei onde está a ameaça (logo depois de abrir o app leva alguns minutos). "
                                                  "Tente de novo daqui a pouco."}
                 taxa = int(m.get("taxa") or 0)
                 if taxa and not m.get("taxa_paga"):

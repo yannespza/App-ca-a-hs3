@@ -2,7 +2,7 @@
 
 Pedido do usuário: "para casos de predadores rondando, etc, importante que a missão só seja validada na região da ameaça".
 
-- A área é escolhida onde HÁ predador da espécie agora (censo do save + posição ao vivo). Sem a leitura ao vivo (~2 min
+- A área é escolhida onde HÁ predador da espécie agora (censo do save + posição ao vivo). Sem a leitura ao vivo (2 a 6 min
   depois de abrir o app), vale uma zona da espécie, trocada pelo lugar de verdade assim que der.
 - O abate conta se o animal caiu dentro do círculo (com uma folga para o que ele correu depois do tiro).
 - Nunca fica sem saída: contrato aceito com a área vazia por VAZIA_S muda para onde a ameaça está, com aviso.
@@ -109,9 +109,9 @@ def por(c, m, area):
     cond = m.setdefault("cond", {})
     cond.pop("perto_presa_m", None)
     m["ameaca"] = area
-    onde = f"perto de {area['lugar']}" if area.get("lugar") else "marcada no mapa"
+    onde = f"perto: {area['lugar']}" if area.get("lugar") else "marcada no mapa"
     z = c.altura_conhecida(area["x"], area["y"]) or ((c.estado or {}).get("pos") or {}).get("z") or 0
-    m["local"] = {"x": area["x"], "y": area["y"], "z": z, "nome": f"Área da ameaça, {onde} (~{RAIO_M} m)", "raio_m": area["raio_m"]}
+    m["local"] = {"x": area["x"], "y": area["y"], "z": z, "nome": f"Área da ameaça ({onde}, ~{RAIO_M} m)", "raio_m": area["raio_m"]}
     base = m.setdefault("desc_base", str(m.get("descricao") or "").rstrip("."))
     m["descricao"] = f"{base}, só na área da ameaça (círculo no mapa)."
 
@@ -173,6 +173,6 @@ class Ameacas:
         self.salvar_pendente, self._snap = True, None
         if (self.dados.get("pino_app") or {}).get("missao") == m["id"]:
             self._pino(m["local"], m["titulo"], m["id"])
-        onde = f" Agora está perto de {nova['lugar']}." if nova.get("lugar") else ""
+        onde = f" O lugar conhecido mais perto agora: {nova['lugar']}." if nova.get("lugar") else ""
         self.avisar(f"A ameaça de “{m['titulo']}” mudou de lugar.{onde} O círculo no mapa já foi atualizado.",
                     titulo="A ameaça mudou", sub="Contrato", tipo="contrato")

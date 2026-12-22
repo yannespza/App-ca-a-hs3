@@ -8,6 +8,7 @@ Indicando que a missão foi finalizada, a frase de agradecimento de quem pediu (
 - O agradecimento do morador vem junto com o pedido (avulsas.py, mesmo pedido ao Gemini); se faltar, sai uma frase pronta.
 - A voz é preparada enquanto o contrato está aceito, uma vez por contrato, começando pelo modelo mais leve: a cota do
   melhor fica para a história. Sem voz pronta, o card aparece só com o texto; ele nunca espera a voz.
+- O agradecimento falado é curto (uns 4 s): o card fica CONTRATO_CARD_S mesmo assim, para dar tempo de ler.
 - Os cards da história e dos contratos passam pela mesma fila: um abate que fecha os dois mostra um depois do outro.
 """
 import hashlib
@@ -134,7 +135,7 @@ class CardContrato:
         t = self.contrato_card_dados(m)
         wav = self.narracao_guardada([(t["voz"], t["frase"])]) if self.contrato_voz_ligada() else None
         seg = max(self.CONTRATO_CARD_S, int(narrador.duracao_wav(wav) + 4)) if wav else self.CONTRATO_CARD_S
-        ok = self.cards_meio_por([("contrato", t)], [wav], [seg], ordem=0)
+        ok = self.cards_meio_por([("contrato", t)], [wav], [seg], ordem=0, minimo=self.CONTRATO_CARD_S)
         if ok:
             print(f"card de contrato cumprido: {m.get('titulo')}" + (" (com voz)" if wav else ""))
         return ok
@@ -176,13 +177,13 @@ class CardContrato:
             return
 
     # ---------------------------------------------------------------- a fila dos cards do meio da tela
-    def cards_meio_por(self, cards, wavs=None, tempos=None, ordem=1):
+    def cards_meio_por(self, cards, wavs=None, tempos=None, ordem=1, minimo=0):
         """Desenha [(tipo, dados)] e põe na fila. O envio ao mod é em cards_meio_cuidar, no mesmo ciclo."""
         nomes = self.card_meio_imagens(cards)
         if not nomes:
             return False
         self.__dict__.setdefault("_meio_fila", []).append({
-            "nomes": nomes, "ordem": ordem, "wavs": list(wavs) if wavs else [None] * len(nomes),
+            "nomes": nomes, "ordem": ordem, "minimos": [minimo] * len(nomes), "wavs": list(wavs) if wavs else [None] * len(nomes),
             "tempos": list(tempos) if isinstance(tempos, (list, tuple)) else [int(tempos or self.HIST_CARD_S)] * len(nomes)})
         return True
 
@@ -207,13 +208,14 @@ class CardContrato:
             return
         self._meio_fila = []
         fila = sorted(fila, key=lambda x: x["ordem"])
-        nomes, wavs, tempos = ([y for x in fila for y in x[k]] for k in ("nomes", "wavs", "tempos"))
+        nomes, wavs, tempos, minimos = ([y for x in fila for y in x[k]] for k in ("nomes", "wavs", "tempos", "minimos"))
         if not self.card_meio_enviar(nomes, tempos):
             return
         voz = any(wavs)
         self._meio_atual = {"seq": self._hcard_seq, "em": agora, "tempos": tempos, "nomes": nomes, "voz": voz}
         if voz:
-            self.narracao_tocar(wavs, tempos, card=self._hcard_seq if self.narracao_mod_avisa() else None)
+            self.narracao_tocar(wavs, tempos, card=self._hcard_seq if self.narracao_mod_avisa() else None,
+                                 minimos=minimos)
 
     def card_meio_imagens(self, cards):
         """Os arquivos dos cards em cards\\ (lista de nomes; vazia = não deu). Só no PC com o mod."""

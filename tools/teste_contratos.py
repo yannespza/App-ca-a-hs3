@@ -56,7 +56,7 @@ class App(ameaca.Ameacas, contrato_card.CardContrato):
     def narracao_guardada(self, falas): return self.guardados.get(falas[0][1])
     def _narra_na_tela(self): return self.na_tela
     def narracao_mod_avisa(self): return True
-    def narracao_tocar(self, wavs, tempos, card=None): self.tocou.append((wavs, card))
+    def narracao_tocar(self, wavs, tempos, card=None, minimos=None): self.tocou.append((wavs, card, minimos))
 
 
 def bicho(id_, esp, x, y=0, **info):
@@ -163,14 +163,15 @@ confere(desenhos == ["descoberta", "missao", "contrato"], f"card: um por contrat
 app.cards_meio_cuidar()
 campos = open(pronto, encoding="utf-8").read().split("\t")
 confere(campos[1::2] == ["c3.png", "c1.png", "c2.png"] and campos[2::2] == ["12", "15", "15"], f"card: contrato e depois a história, no mesmo envio ({campos})")
-app.cards_meio_por([("contrato", {})], [b"voz"], [14], ordem=0)
+app.cards_meio_por([("contrato", {})], [b"voz"], [14], ordem=0, minimo=12)
 app.cards_meio_cuidar()
 confere(open(pronto, encoding="utf-8").read().split("\t") == campos, "card: o seguinte espera os da tela acabarem")
 app.na_tela = (int(campos[0]), 2)
 app.cards_meio_cuidar()
 app._meio_atual["ultimo_em"] -= 20
 app.cards_meio_cuidar()
-confere("c4.png" in open(pronto, encoding="utf-8").read() and app.tocou and app.tocou[0][1] == int(campos[0]) + 1, "card: depois ele entra, com a voz ligada a ele")
+confere("c4.png" in open(pronto, encoding="utf-8").read() and app.tocou and app.tocou[0][1:] == (int(campos[0]) + 1, [12]),
+        "card: depois ele entra, com a voz ligada a ele e o mínimo de 12 s na tela")
 d = app.contrato_card_dados(fim)
 confere(d["especie_nome"] == "Lobo-cinzento" and d["creditos"] == 1500 and d["agente"] == "o guarda-florestal", "card: animal, dinheiro pago e reputação")
 img = contrato_card.desenhar(d, WEB_DIR)

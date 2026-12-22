@@ -497,10 +497,10 @@ class Narrador:
         while lv and self._narra_vez == vez and time.time() < fim and (lv.falando() if hasattr(lv, "falando") else False):
             time.sleep(0.1)
 
-    def narracao_tocar(self, wavs, esperas=None, card=None, qual="narracao"):
+    def narracao_tocar(self, wavs, esperas=None, card=None, qual="narracao", minimos=None):
         """Toca os WAVs em sequência no alto-falante do PC (um por card). Uma narração nova interrompe a anterior.
         card = número do pedido de cards: cada voz começa quando o card dela entra na tela do jogo, e o card sai 2 s
-        depois do fim da voz. Sem card, esperas[i] = segundos do começo de um ao começo do seguinte."""
+        depois do fim da voz (nunca antes de minimos[i] segundos na tela). Sem card, esperas[i] = segundos do começo de um ao começo do seguinte."""
         if os.name != "nt" or not any(wavs):
             return False
         self._narra_vez = vez = getattr(self, "_narra_vez", 0) + 1
@@ -524,7 +524,8 @@ class Narrador:
                         if wav:
                             self._narra_tempo_card(card, i, 8 + duracao_wav(wav) + 2)      # folga até saber quando começa
                             self._narra_esperar_earl(vez)
-                            self._narra_tempo_card(card, i, time.time() - visto + duracao_wav(wav) + 2)
+                            self._narra_tempo_card(card, i, max(time.time() - visto + duracao_wav(wav) + 2,
+                                                                minimos[i] if minimos else 0))
                             print(f"narração: voz do card {i + 1} começou {time.time() - visto:.1f} s depois de ele aparecer")
                     if wav and self._narra_vez == vez:
                         pcm, taxa = pcm_de_wav(wav)
