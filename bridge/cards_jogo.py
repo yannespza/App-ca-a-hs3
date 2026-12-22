@@ -18,7 +18,7 @@ import painel
 import extras
 import populacao
 from caminhos import WEB_DIR
-from especies import SEXO, TITULOS_JOGO, direcao, distancia_m, grupo_de, nome_especie
+from especies import SEXO, TITULOS_JOGO, direcao, distancia_m, grupo_de, nome_especie, nome_pelagem
 
 
 # 10/12 11h21 (usuário: "vamos testar aumentar: 300 m pra chamar animal, 200 m pra acuar e trazer"). Metros.
@@ -195,6 +195,92 @@ class CardsJogo:
         preco = e.get("preco_taxidermia")
         return {"motivo": motivo, "preco": preco if isinstance(preco, (int, float)) and preco > 0 else None}
 
+    # ---- ficha do app na tela de abate do jogo (22/12; pedido do usuário, opção B)
+    FATAL_ORDEM = ("Heart", "Brain", "Artery", "Spine", "Lungs", "Liver", "Stomach", "Guts")
+    FATAL_LADO = {"Left": " esquerdo", "Right": " direito"}
+
+    def painel_abate_ligado(self):
+        return os.name == "nt" and self.cfg.get("painel_abate", True) is not False and bool(self.cfg.get("pasta_mod"))
+
+    def painel_abate_dados(self, ab):
+        """O que a ficha da tela de abate mostra (painel_abate_png). Só o que se sabe na hora do abate: o save com cada
+        tiro chega minutos depois. A nota e a medalha ficam de fora (o jogo mostra em "Revelar pontuação")."""
+        num = lambda v, c=0: f"{v:,.{c}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+        ok = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        esp = ab.get("especie") or ab.get("especie_jogo")
+        p = {"nome": ab.get("especie_nome") or nome_especie(esp) or ab.get("grupo_nome") or "Animal",
+             "sexo": ab.get("sexo_nome") if ab.get("sexo_nome") in ("Macho", "Fêmea") else None, "classe": self.classe_idade(ab)}
+        if p["sexo"] == "Fêmea" and p["classe"]:           # "Fêmea adulta", não "Fêmea adulto"
+            p["classe"] = re.sub(r"(adult|madur|velh|idos|veteran)o\b", r"\1a", p["classe"], flags=re.I)
+        if ok(ab.get("idade_dias")):
+            anos = ab["idade_dias"] / 365
+            p["idade"] = f"{num(anos, 1)} ano{'s' if anos >= 2 else ''}"
+        if ok(ab.get("peso_kg")) and ab["peso_kg"] > 0:
+            p["peso"] = f"{num(ab['peso_kg'], 1 if ab['peso_kg'] >= 10 else 2)} kg"
+        tags = [str(o) for o in ab.get("orgaos") or []]
+        tag = next((t for q in self.FATAL_ORDEM for t in tags if f".{q}" in t), None) or next(iter(tags), None)
+        if tag:
+            lado = self.FATAL_LADO.get(tag.split(".")[-1], "") if ".Lungs" in tag else ""
+            p["fatal"] = missoes.nome_orgao(tag) + lado
+            nome = "tagicon_" + tag.replace(".", "_") + ".png"
+            arq = next((c for c in (self.caminho(os.path.join("img", nome)), self.caminho(os.path.join("img", nome.rsplit("_", 1)[0] + ".png")))
+                        if os.path.isfile(c)), None)
+            p["fatal_img"] = arq
+        cal = ab.get("calibre")
+        vento = ab.get("vento_ms")
+        p["numeros"] = [("Distância", num(ab["distancia_m"]), "m") if ok(ab.get("distancia_m")) else None,
+                        ("Vento", num(vento * 3.6), "km/h") if ok(vento) else None,
+                        ("Calibre", extras.nome_calibre(cal), "") if cal and cal != "None" else None]
+        arma = str(ab.get("arma") or "")
+        if arma:
+            jd = self.cache.json(self.caminho("jogo_dados.json"), None) or {}
+            p["arma"] = next((c["nome"] for c in jd.get("itens") or [] if (c.get("item") or "").split(":")[-1] == arma and c.get("nome")),
+                             arma.replace("ID_", "", 1).replace("_", " "))
+        p["genetica"], p["potencial"] = ab.get("genetica"), ab.get("potencial")
+        ci = ab.get("censo_info") or {}
+        if ci.get("n"):
+            p["bando"] = str(ci["n"])
+            p["bando_sub"] = ", ".join(f"{ci.get(k) or 0} {a if ci.get(k) == 1 else b}" for k, a, b in
+                                       (("machos", "macho", "machos"), ("femeas", "fêmea", "fêmeas")))
+        s = ab.get("segundos_ate_morte")                 # relógio do jogo: 4 vezes mais rápido
+        if ok(s) and s < 1:
+            p["depois"] = "caiu na hora"
+        elif ok(s) and s < 3600:
+            t = f"{max(1, round(s / 4))} s" if s < 360 else f"{round(s / 240)} min"
+            c = ab.get("correu_m")
+            p["depois"], p["depois_sub"] = (f"{num(c)} m", f"em {t}") if ok(c) and c >= 1 else (t, "até morrer")
+        pel = nome_pelagem(ab.get("lendario"))
+        if pel != "Comum":
+            p["dica"] = f"{pel}: vale empalhar" if pel != "Rara" else "Pelagem rara: vale empalhar"
+        else:
+            try:
+                tx = self.taxidermia_possivel(ab, str(ab.get("id")), esp)
+                if tx:                                   # sem falar em ouro/pontos, para não adiantar a medalha
+                    p["dica"] = "Um dos 3 melhores machos da reserva: vale empalhar" if tx["motivo"].startswith("um dos") else "Genética de troféu: vale empalhar"
+            except Exception as e:
+                print("ficha da tela de abate, taxidermia:", repr(e))
+        return p
+
+    def desenhar_painel_abate(self, ab):
+        """Desenha a ficha e avisa o mod em cards\\painel_abate.txt = "<id do animal>\\t<arquivo>"."""
+        import painel_abate_png
+        img = painel_abate_png.desenhar(self.painel_abate_dados(ab), WEB_DIR)
+        pasta = self.caminho("cards")
+        os.makedirs(pasta, exist_ok=True)
+        nome = f"painel_abate_{ab.get('id')}.png"
+        img.save(os.path.join(pasta, nome))
+        tmp = os.path.join(pasta, "painel_abate.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(f"{ab.get('id')}\t{nome}")
+        os.replace(tmp, os.path.join(pasta, "painel_abate.txt"))
+        for velho in glob.glob(os.path.join(pasta, "painel_abate_*.png")):
+            if os.path.basename(velho) != nome:
+                try:
+                    os.remove(velho)
+                except OSError:
+                    pass
+        return nome
+
     # Card de aviso no jogo pelo canal do antigo card de abate (cards\\abate_pronto.txt): hoje só o aviso do carro (F8).
     AVISOS_HIST_MAX = 3000       # 03/12: histórico de avisos (os de bandos ficam todos)
 
@@ -269,7 +355,7 @@ class CardsJogo:
                 # tipos desligados vão como "-som", "-rastro", "-zona": o mod deixa o aviso do jogo aparecer (02/12)
                 off = "".join(f" -{t}" for t in ("som", "rastro", "zona") if self.cfg.get(f"card_tipo_{t}", True) is False)
                 f.write(("1" if self.card_no_jogo_ligado() else "0") + ("s" if self.situacoes_ligadas() else "-")
-                        + ("a" if self.abate_card_ligado() else "-") + off)
+                        + ("a" if self.abate_card_ligado() else "-") + ("p" if self.painel_abate_ligado() else "-") + off)
         except OSError:
             pass
         try:

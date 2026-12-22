@@ -70,7 +70,7 @@ from narrador import Narrador
 from avulsas import Avulsas
 from earl_acoes import EarlAcoes
 from luneta import Luneta
-from progresso import Progresso
+from progresso import Progresso, reserva_de
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
@@ -163,6 +163,7 @@ CONFIG_PADRAO = {
     "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
+    "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -1902,6 +1903,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.enriquecer_para_contratos(ab)
             except Exception as e:
                 print("dados do abate para contratos:", e)
+            # 22/12: ficha do app na tela de abate do jogo (Scripts\\painel_abate.lua a mostra)
+            if self.painel_abate_ligado():
+                try:
+                    self.desenhar_painel_abate(ab)
+                except Exception as e:
+                    print("ficha na tela de abate:", repr(e))
             self.registrar_grupo(chave)
             # 09/12 (usuário: "coloque no ranking se o abate foi feito com as ajudas do app ligadas ou modo raiz"):
             # modo raiz = modo imersão ligado na hora do abate (sem bichos no mapa e sem Espreita)
@@ -3122,7 +3129,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "voz_cao", "cao_alcance_maior",
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "voz_cao", "cao_alcance_maior",
                      "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -3135,7 +3142,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
                     threading.Thread(target=at.verificar, daemon=True).start()
-            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro",
+            if chave in ("card_no_jogo", "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona", "pouso_seguro", "painel_abate",
                          "cao_alcance_maior"):
                 self.escrever_flag_card()
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
@@ -3328,9 +3335,17 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if chave and c.get("nome"):
                 nome_item[chave] = c["nome"]
         fig = extras.figuras_abate(jd)
+        rec = self.recordes_por_especie()          # 22/12: recorde da carreira inteira (com os abates de antes do app)
         saida = []
         for a in reversed(self.dados.get("abates") or []):
-            a = dict(a)
+            a = dict(self.com_pontos(a))
+            if a.get("sexo") is None:
+                a["sexo"] = {"Macho": 0, "Fêmea": 1}.get(a.get("sexo_nome"))
+            if a.get("pontos_trofeu") and not a.get("medalha_nivel"):
+                a["medalha_nivel"] = self.nivel_medalha(a)
+            r = rec.get((a.get("especie_nome") or a.get("grupo_nome"), reserva_de(a)))
+            if r:
+                a["recorde_especie"] = r
             arma = str(a.get("arma") or "")
             a["arma_nome"] = nome_item.get(arma) or re.sub(r"^ID_|_C$", "", arma).replace("_", " ") or None
             cal = a.get("calibre")
@@ -6606,6 +6621,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
                            "barraca_fisica": self.cfg.get("barraca_fisica", True),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
+                           "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),

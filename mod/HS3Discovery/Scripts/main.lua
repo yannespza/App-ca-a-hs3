@@ -780,6 +780,15 @@ local function readKill(info)
             local v = h.AnimalVelocity
             t.vel_animal = math.sqrt(v.X * v.X + v.Y * v.Y) / 100
         end)
+        -- 22/12: para a ficha do app na tela de abate (o save com estes dados só chega minutos depois)
+        pcall(function()
+            local w = shot.WindVelocity
+            t.vento_ms = math.sqrt(w.X * w.X + w.Y * w.Y) / 100
+        end)
+        pcall(function()
+            local l = shot.SingleHits[1].AnimalLocation
+            if t.pos then t.correu_m = math.sqrt((t.pos.x - l.X) ^ 2 + (t.pos.y - l.Y) ^ 2) / 100 end
+        end)
         local o = shot.ProjectileOrigin
         t.origem = { x = o.X, y = o.Y, z = o.Z }
     end)
@@ -866,6 +875,8 @@ pcall(function()
         _G.HS3_TELA_ABATE = true          -- card.lua segura os cards enquanto a tela de abate estiver aberta
         local ok, t = pcall(readKill, info:get())
         if ok then emit("abate", t) else log("erro abate: " .. tostring(t)) end
+        -- 22/12: ficha do app no lugar da do jogo (Scripts\painel_abate.lua); aqui só anota o id, o laço faz o resto
+        if ok and t.id and _G.HS3_PAINEL_ABRIR then pcall(_G.HS3_PAINEL_ABRIR, t.id) end
         _G.HS3_CONTRATOS_LER = os.time() + 6      -- contratos do jogo: confere uns segundos depois do abate
     end)
     log("Hook de abate ativo")
@@ -1912,6 +1923,10 @@ local function modulo(nome)
         modulos[nome] = m
     end
     return m or nil
+end
+_G.HS3_PAINEL_ABRIR = function(id)
+    local M = modulo("painel_abate.lua")
+    if M then M.abrir({ DIR = DIR, log = log }, id) end
 end
 local relevoAtivo = false   -- 02/12: Scripts\\relevo.lua medindo o chão (comando "relevo")
 local barracasMod = nil     -- Scripts\\barracas.lua (carregado na 1ª vez que há barraca)

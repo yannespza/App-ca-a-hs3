@@ -802,11 +802,11 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 
 
 /* 14/12: ficha do abate (Histórico › um abate), com imagens do próprio jogo */
-.fa { display: flex; flex-direction: column; gap: 16px; }
+.fa { display: flex; flex-direction: column; gap: 16px; container-type: inline-size; }
 .fa-topo { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 6px; }
 .fa h3 { margin: 0; font: 700 14px var(--cond); letter-spacing: 2px; text-transform: uppercase; }
-.fa-cab { display: flex; flex-wrap: wrap; gap: 18px; border: 3px solid var(--tinta); border-radius: 8px; background: var(--papel-2); padding: 16px; box-shadow: 0 4px 0 var(--tinta); }
-.fa-id { display: flex; gap: 16px; align-items: center; flex: 999 1 380px; min-width: 0; }
+.fa-cab { display: flex; flex-direction: column; gap: 14px; border: 3px solid var(--tinta); border-radius: 8px; background: var(--papel-2); padding: 16px; box-shadow: 0 4px 0 var(--tinta); }
+.fa-id { display: flex; gap: 16px; align-items: center; min-width: 0; }
 .fa-emblema { width: 92px; height: auto; flex: 0 0 92px; }
 .fa-id > .sil-img, .fa-id > svg { width: 92px !important; height: 70px !important; flex: 0 0 92px; }
 .fa-id-txt { min-width: 0; }
@@ -814,11 +814,11 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .fa-nome { margin: 2px 0 4px; font: 400 34px/1.1 var(--oeste); overflow-wrap: anywhere; }
 .fa-resumo { font-weight: 700; font-size: 15px; }
 .fa-quando { font-size: 13px; color: var(--liquen); margin-top: 3px; }
+.fa-frase { margin: 0; padding: 10px 14px; border-left: 5px solid var(--ferrugem); background: var(--papel); border-radius: 0 6px 6px 0; font-size: 17px; font-weight: 700; line-height: 1.4; }
 .fa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .fa-chip { font: 700 11.5px var(--cond); letter-spacing: 1px; text-transform: uppercase; border: 1.5px solid var(--tinta); border-radius: 12px; padding: 2px 10px; }
 .fa-chip.forte { border-color: var(--ferrugem); color: var(--ferrugem); }
 .fa-chip.ruim { border-color: var(--sangue); color: var(--sangue); }
-.fa-medalhas { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; flex: 1 1 420px; min-width: 0; align-content: start; }
 .fa-med { display: flex; gap: 12px; align-items: center; background: var(--papel); border: 2px solid var(--liquen); border-radius: 8px; padding: 10px 12px; --cor: var(--liquen); border-color: var(--cor); }
 .fa-med.bronze { --cor: var(--med-bronze); } .fa-med.prata { --cor: var(--med-prata); } .fa-med.ouro { --cor: var(--med-ouro); } .fa-med.platina { --cor: var(--med-platina); } .fa-med.nota { --cor: var(--musgo); }
 .fa-selo { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%; background: var(--cor); color: var(--papel); border: 3px double var(--papel); outline: 2px solid var(--cor); display: grid; place-items: center; font: 700 11px var(--cond); letter-spacing: .5px; text-align: center; }
@@ -827,55 +827,64 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .fa-med span, .fa-mini span, .fa-stat span { display: block; font: 500 11px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--liquen); }
 .fa-med b { display: block; font: 700 24px/1.1 var(--cond); }
 .fa-med small { font-size: 12px; color: var(--liquen); }
-.fa-mini { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.fa-mini { display: flex; flex-wrap: wrap; gap: 8px; }
 .fa-mini div { flex: 1 1 110px; border: 1.5px solid var(--linha); border-radius: 6px; padding: 5px 10px; }
 .fa-mini b { font: 700 17px var(--cond); }
+.fa-mini small { display: block; font-size: 12px; color: var(--liquen); }
 .fa .ruim { color: var(--sangue); } .fa .bom { color: var(--musgo); }
-.fa-corpo { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.fa-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.fa-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .fa-caixa { border: 2px solid var(--tinta); border-radius: 8px; background: var(--papel-2); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .fa-caixa > h3, .fa-h3 { border-bottom: 2px solid var(--tinta); padding-bottom: 6px; }
 .fa-h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .fa-h3 small { font: 500 13px var(--cond); letter-spacing: .5px; color: var(--liquen); }
-.fa-animal { flex: 1 1 300px; }
-.fa-tiros { flex: 999 1 520px; }
-.fa-linha { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--linha); padding-bottom: 5px; }
-.fa-linha span { color: var(--liquen); } .fa-linha b { text-align: right; overflow-wrap: anywhere; }
-.fa-card { display: flex; gap: 12px; align-items: center; background: var(--papel); border-radius: 6px; padding: 8px 10px; }
-.fa-card img { width: 52px; height: 44px; object-fit: contain; flex: 0 0 52px; }
-.fa-card small { display: block; font-size: 13px; color: var(--liquen); }
-.fa-manejo { font-size: 13px; color: var(--liquen); border-top: 2px solid var(--tinta); padding-top: 8px; }
+.fa-extras { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--liquen); }
+.fa-extras span { display: inline-flex; align-items: center; gap: 5px; }
+.fa-extras img { width: 26px; height: 22px; object-fit: contain; }
+.fa-manejo { font-size: 13px; color: var(--liquen); border-top: 1px solid var(--linha); padding-top: 8px; }
 .fa-manejo b { color: var(--tinta); } .fa-manejo.ruim b { color: var(--sangue); }
-.fa-recorde { font-size: 13.5px; background: var(--papel); border: 1.5px dashed var(--liquen); border-radius: 6px; padding: 8px 10px; }
+.fa-recorde { font-size: 13.5px; }
 .fa-recorde button { margin-top: 6px; display: block; }
-.fa-tiro { display: flex; flex-direction: column; gap: 10px; }
-.fa-tiro + .fa-tiro { border-top: 2px dotted var(--tinta-2); padding-top: 12px; }
-.fa-tiro-n { font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; color: var(--ferrugem); }
-.fa-arma { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--papel); border-radius: 6px; padding: 10px 12px; }
-.fa-arma-img { width: 230px; max-width: 100%; height: auto; }
-.fa-mun-img { width: 34px; height: 50px; object-fit: contain; }
+.fa-lado { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.fa-tiro { display: flex; flex-direction: column; gap: 10px; border: 1.5px solid var(--linha); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.fa-tiro.fatal { border: 2px solid var(--sangue); background: var(--papel); }
+.fa-tiro header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
+.fa-tiro header b { font: 700 17px var(--cond); }
+.fa-fatal { font: 700 11.5px var(--cond); letter-spacing: 1px; text-transform: uppercase; background: var(--sangue); color: var(--papel); border-radius: 4px; padding: 2px 8px; }
+.fa-tiro-arma { font-size: 13px; color: var(--liquen); }
+.fa-arma { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; background: var(--papel); border-radius: 6px; padding: 8px 12px; }
+.fa-arma-img { width: 200px; max-width: 100%; height: auto; }
+.fa-mun-img { width: 34px; height: 46px; object-fit: contain; }
 .fa-arma-nome { flex: 1 1 140px; min-width: 0; } .fa-arma-nome small, .fa-mun small { display: block; font-size: 12.5px; color: var(--liquen); }
 .fa-mun { display: flex; gap: 10px; align-items: center; flex: 0 0 auto; }
-.fa-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fa-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .fa-stats:empty { display: none; }
-.fa-stat { border: 1.5px solid var(--linha); border-radius: 6px; padding: 7px 10px; }
-.fa-stat b { display: block; font: 700 19px var(--cond); }
+.fa-stat { border: 1.5px solid var(--linha); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+.fa-stat b { display: block; font: 700 18px/1.25 var(--cond); }
 .fa-stat small { font-size: 12px; color: var(--liquen); }
-.fa-cond { display: flex; flex-direction: column; gap: 5px; }
-.fa-cond span { color: var(--liquen); }
-.fa-sub { grid-column: 1 / -1; font: 700 13px var(--cond); letter-spacing: 1.5px; text-transform: uppercase; }
-.fa-orgaos { display: grid; grid-template-columns: max-content minmax(0, 1fr) 46px; gap: 6px 10px; align-items: center; font-size: 14px; }
+.fa-dados { margin: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.fa-dados div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+.fa-dados dt { color: var(--liquen); } .fa-dados dd { margin: 0; font-weight: 700; } .fa-dados small { font-weight: 400; color: var(--liquen); }
+.fa-orgaos { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 6px 10px; align-items: center; font-size: 14px; }
 .fa-orgaos b { text-align: right; }
 .fa-barra { height: 12px; background: var(--papel-3); border-radius: 3px; overflow: hidden; }
 .fa-barra i { display: block; height: 100%; background: var(--sangue); border-radius: 3px; }
-.fa-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-.fa-itens div { display: flex; justify-content: space-between; gap: 8px; background: var(--papel); border-radius: 6px; padding: 7px 10px; cursor: help; }
-.fa-itens .zero, .fa-itens .meio { color: var(--sangue); background: color-mix(in srgb, var(--sangue) 12%, var(--papel)); }
+.fa-barra i.leve { opacity: .45; }
+.fa-itens { list-style: none; margin: 0; padding: 0; display: grid; }
+.fa-itens li { --p: var(--musgo); display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 7px 2px; border-bottom: 1px solid var(--linha); }
+.fa-itens li:last-child { border-bottom: 0; padding-bottom: 0; }
+.fa-itens .meio { --p: var(--ferrugem); } .fa-itens .zero { --p: var(--sangue); }
+.fa-itens i { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; border: 2px solid var(--p); background: var(--p); }
+.fa-itens .meio i { background: linear-gradient(90deg, var(--p) 50%, transparent 50%); } .fa-itens .zero i { background: none; }
+.fa-itens small { display: block; font-size: 13px; color: var(--liquen); }
+.fa-itens .ok b { font-weight: 400; }
+.fa-itens em { font: 700 16px var(--cond); color: var(--p); }
+@container (min-width: 620px) { .fa-corpo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .fa-nome { font-size: 26px; }
   .fa-emblema { width: 64px; flex-basis: 64px; }
   .fa-arma-img { width: 160px; }
-  .fa-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fa-tiros { order: -1; }
+  .fa-frase { font-size: 15.5px; }
 }
 
 /* ---------- 16/12: Jornal da reserva, Coleção da caça grande e Linha do tempo (marcos.js) ---------- */

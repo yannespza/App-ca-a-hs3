@@ -1482,7 +1482,7 @@ async function atualizar() {
       <td class="nr">${a.peso_kg ? `${a.peso_kg.toFixed(1).replace(".", ",")} kg` : "–"}</td>
       <td class="nr">${a.pontos_trofeu ? `${a.pontos_trofeu.toFixed(1).replace(".", ",")}${a.lendario ? ` ${SELO_RARA}` : ""}` : "–"}</td>
       <td class="nr">${pct(a.genetica)}</td><td class="nr">${metros(a.distancia_m)}</td>
-      <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte != null ? `${a.segundos_ate_morte < 10 ? a.segundos_ate_morte.toFixed(1).replace(".", ",") : Math.round(a.segundos_ate_morte)} s` : "–"}</td>
+      <td class="nr" title="Tempo entre o tiro e a morte">${a.segundos_ate_morte == null ? "–" : a.segundos_ate_morte < 1 ? "na hora" : tempoMorte(a.segundos_ate_morte)}</td>
       <td class="col-orgaos ${a.vital ? "orgao-vital" : ""}" title="${a.vital ? "Acertou órgão vital" : ""}">${a.orgaos_nome && a.orgaos_nome.length ? esc(a.orgaos_nome.join(", ")) : "–"}</td><td>${({ torre: "Torre", esconderijo: "Esconderijo", estrutura: "Estrutura" })[a.estrutura_tipo] || (a.torre === false ? "Chão" : "–")}</td><td>${esc(a.arma_nome || (a.arma || "").replace(/^ID_/, "").replace(/_/g, " "))}</td><td>${esc(a.reserva ? nomeMapa(a.reserva) : "–")}</td></tr>`).join("") + `</tbody></table></div>`
     : `<p class="vazio">Nenhum abate ainda. Cada animal recolhido no jogo aparece aqui.</p>`);
   renderSalaTrofeus();                  // 06/12 23h46: só quando os abates mudam (antes pedia /api/trofeus a cada segundo)
@@ -3275,7 +3275,9 @@ async function carregarHistorico() {
   try { ptResumo = await (await fetch("/api/pontuacao")).json(); } catch { ptResumo = null; }
   renderHistorico();
 }
-const tempoMorte = t => t == null ? "" : t < 120 ? num1(t) + " s" : t < 3600 ? Math.round(t / 60) + " min" : t < 86400 ? Math.round(t / 3600) + " h (achado depois)" : "mais de 1 dia (achado depois)";
+// 22/12: o save guarda segundos do relógio do jogo, que anda 4 vezes mais rápido; aqui sai o tempo de verdade
+const segReais = t => t == null ? null : t / 4;
+const tempoMorte = t => { const s = segReais(t); return s == null ? "" : t >= 3600 ? (t < 86400 ? `${Math.round(t / 3600)} h do jogo (achado depois)` : "mais de 1 dia do jogo (achado depois)") : s < 90 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`; };
 const num1 = v => v == null ? "–" : (Math.round(v * 10) / 10).toString().replace(".", ",");
 let ptResumo = null;
 function pontuacaoResumoHtml() {
@@ -3314,63 +3316,129 @@ function faGalhada(g) {
   if (ehGalhada) return lados.length === 2 ? `${val(g.esq)} + ${val(g.dir)} pontas` : `${val(lados[0])} pontas`;
   return `Chifres ${val(lados[0])}`;
 }
-function faTiroHtml(t, a, total) {
-  const kmh = v => v == null ? "" : `${num1(v)} km/h`;
-  const cal = t.calibre_nome || a.calibre_nome || "";
-  const stat = (rot, val, sub) => val ? `<div class="fa-stat"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ""}</div>` : "";
-  const maxDano = Math.max(1, ...(t.orgaos_dano || []).map(o => o[1]));
-  const cond = [
-    t.lado ? `<div><span>Ângulo</span> <b>${esc(t.lado)}</b>${t.angulo != null ? ` <small>(${t.angulo}°)</small>` : ""}</div>` : "",
-    t.estado ? `<div><span>O bicho estava</span> <b>${esc(t.estado)}${t.bicho_ms > 0.3 ? `, ${num1(t.bicho_ms * 3.6)} km/h` : ""}</b></div>` : "",
-    t.postura ? `<div><span>Você estava</span> <b>${esc(t.postura)}${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? `, ${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"} dele` : ""}</b></div>` : "",
-    t.vento ? `<div><span>Vento</span> <b>${t.vento === "sem vento" ? "sem vento" : `${kmh(t.vento_kmh)} ${esc(t.vento)}`}</b></div>` : "",
-  ].filter(Boolean).join("");
-  return `<div class="fa-tiro">
-    ${total > 1 ? `<div class="fa-tiro-n">${t.n}º tiro</div>` : ""}
-    <div class="fa-arma">
-      ${t.img_arma ? `<img class="fa-arma-img" src="${esc(t.img_arma)}" alt="" onerror="this.remove()">` : ""}
-      <div class="fa-arma-nome"><b>${esc(t.arma_nome || a.arma_nome || "Arma")}</b>${a.tem_luneta && total === 1 ? "<small>com luneta</small>" : ""}</div>
-      ${t.img_municao || cal ? `<div class="fa-mun">${t.img_municao ? `<img class="fa-mun-img" src="${esc(t.img_municao)}" alt="" onerror="this.remove()">` : ""}${cal ? `<div><b>${esc(cal)}</b><small>munição</small></div>` : ""}</div>` : ""}
-    </div>
-    <div class="fa-stats">
-      ${stat("Distância", t.distancia_m != null ? metros(t.distancia_m) : "")}
-      ${stat("Chegou a", t.velocidade_ms ? `${fmt(t.velocidade_ms)} m/s` : "")}
-      ${stat("Energia", t.energia_j ? `${fmt(t.energia_j)} J` : "")}
-      ${stat("A bala", t.atravessou == null ? "" : t.atravessou ? "atravessou" : "ficou dentro", [t.penetrou_cm ? `${Math.round(t.penetrou_cm)} cm no corpo` : "", t.energia_saida_j ? `saiu com ${fmt(t.energia_saida_j)} J` : ""].filter(Boolean).join(" · "))}
-      ${stat("Bagos que pegaram", t.bagos ? String(t.bagos) : "")}
-    </div>
-    ${cond ? `<div class="fa-cond">${cond}</div>` : ""}
-    ${(t.orgaos_dano || []).length ? `<div class="fa-orgaos"><div class="fa-sub">Dano em cada órgão</div>
-      ${t.orgaos_dano.map(o => `<span>${imgTag(orgaoTag(o[2]), "", "ic-jogo fa-org-ic")}${esc(o[0])}</span><div class="fa-barra"><i style="width:${Math.max(3, Math.round(100 * o[1] / maxDano))}%"></i></div><b>${fmt(o[1])}</b>`).join("")}</div>`
-      : (t.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(t.orgaos_nome.join(", "))}</b></div></div>` : ""}
-  </div>`;
+// 22/12 (usuário aprovou a ficha nova): resumo numa frase, arma uma vez só, tiros lado a lado com a mesma escala de dano,
+// a nota da caçada com o motivo deste abate, e "O animal" mais curto.
+// O relógio do jogo anda 4 vezes mais rápido: o save guarda segundos do jogo, a tela mostra segundos de verdade.
+const FA_ARTIGO = { "Pulmão": "o pulmão", "Coração": "o coração", "Estômago": "o estômago", "Fígado": "o fígado", "Coluna": "a coluna",
+  "Artéria": "a artéria", "Cérebro": "o cérebro", "Vísceras": "as vísceras" };
+const FA_SEM_VALOR = ["Carne", "Costelas", "Osso", "Ossos"];
+const faLista = l => l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`;
+const faOrgaos = t => (t.orgaos_dano || []).map(o => o[0]).filter(n => !FA_SEM_VALOR.includes(n));
+const faPegou = t => { const o = faOrgaos(t); return o.length ? "pegou " + faLista(o.map(n => FA_ARTIGO[n] || n.toLowerCase())) : (t.orgaos_dano || []).length ? "pegou só carne" : ""; };
+// o tiro que matou: o de maior dano em órgão. Se nenhum pegou órgão (ou só há um tiro), não marca nada.
+function faTiroFatal(tiros) {
+  if (tiros.length < 2) return -1;
+  const dano = tiros.map(t => (t.orgaos_dano || []).filter(o => !FA_SEM_VALOR.includes(o[0])).reduce((s, o) => s + o[1], 0));
+  const m = Math.max(...dano);
+  return m > 0 ? dano.indexOf(m) : -1;
+}
+function faFrase(a, tiros) {
+  const s = a.segundos_ate_morte, n = tiros.length;
+  if (!n) return "";
+  const naHora = s != null && s < 1, voando = tiros[0].estado === "voando";
+  const correu = a.andou_m > 0 && !naHora && !voando ? `correu ${metros(a.andou_m)}` : "";
+  const morreu = s == null ? "" : naHora ? "caiu na hora" : s >= 3600 ? "foi achado bem depois" : `morreu ${n > 1 ? `${tempoMorte(s)} depois do primeiro tiro` : `em ${tempoMorte(s)}`}`;
+  const fim = faLista([correu, morreu].filter(Boolean));
+  const dist = tiros[0].distancia_m != null ? ` de ${metros(tiros[0].distancia_m)}` : "";
+  const ini = n === 1 ? `Um tiro${dist}${faPegou(tiros[0]) ? ` que ${faPegou(tiros[0])}` : ""}`
+    : n === 2 ? `2 tiros: ${tiros.map((t, i) => [`o ${i + 1}º`, faPegou(t) || "acertou"].join(" ")).join(", ")}`
+      : `${n} tiros${(k => k >= 0 ? `: o ${k + 1}º ${faPegou(tiros[k])}` : "")(faTiroFatal(tiros))}`;
+  return `${ini}.${fim ? ` ${fim[0].toUpperCase()}${fim.slice(1)}.` : ""}`;
+}
+// por que este abate perdeu pontos em cada item da nota
+function faMotivo(i, a, tiros) {
+  const orgs = [...new Set(tiros.flatMap(faOrgaos))];
+  switch (i.item) {
+    case "Age": return a.idade_classe ? `${a.idade_classe.toLowerCase()}: só pontua de adulto jovem em diante` : "novo demais para pontuar";
+    case "License": return "sem a licença da espécie";
+    // em ~15 dos abates o jogo tira o ponto com o bicho parado no 1º tiro: ou ele se mexia em outro, ou não dá para saber
+    case "Movement": {
+      const k = tiros.findIndex(x => x.bicho_ms > 0.3), x = tiros[k];
+      return x ? `${k > 0 ? `no ${k + 1}º tiro ` : ""}estava ${x.estado || "em movimento"} a ${num1(x.bicho_ms * 3.6)} km/h` : "o jogo contou como em movimento";
+    }
+    case "Caliber": return `${a.calibre_nome || "o calibre"} não é indicado para a espécie`;
+    case "TimeOfSuffering": return a.segundos_ate_morte == null ? "demorou a morrer" : a.segundos_ate_morte >= 3600 ? "foi achado bem depois" : `levou ${tempoMorte(a.segundos_ate_morte)}; cheio é até 4 s`;
+    case "NeededShots": return `${tiros.length || a.tiros || "mais de 1"} tiros`;
+    case "ShotPlacement": return orgs.length ? `pegou ${faLista(orgs.map(n => FA_ARTIGO[n] || n.toLowerCase()))}${orgs.includes("Coração") ? "" : "; o coração vale 30"}` : "só carne e osso";
+  }
+  return "";
+}
+function faNotaHtml(a, p, f, tiros) {
+  const itens = (p.caca || []).slice().sort((x, y) => (y.max - y.pts) - (x.max - x.pts));
+  return `<section class="fa-caixa fa-nota">
+    <div class="fa-med ${({ Bronze: "bronze", Prata: "prata", Ouro: "ouro", Platina: "platina" })[f.med_caca_nome] || "nota"}">
+      ${faSelo(f.med_caca, Math.round(100 * p.total / (p.max || 1)) + "%")}
+      <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${f.med_caca_nome ? esc(f.med_caca_nome) : ""}${itens.some(i => i.pts < i.max) ? "" : `${f.med_caca_nome ? " · " : ""}nota cheia`}</small></div></div>
+    <ul class="fa-itens">${itens.map(i => { const cheio = i.pts >= i.max; return `<li class="${cheio ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica || "")}"><i aria-hidden="true"></i><span><b>${esc(i.nome)}</b>${cheio ? "" : `<small>${esc(faMotivo(i, a, tiros))}</small>`}</span><em>${num1(i.pts)}/${num1(i.max)}</em></li>`; }).join("")}</ul>
+  </section>`;
+}
+function faArmasHtml(a, tiros, f) {
+  const usos = [];
+  (tiros.length ? tiros : [{ arma_nome: a.arma_nome, calibre_nome: a.calibre_nome, img_arma: f.arma, img_municao: f.municao }]).forEach(t => {
+    const nome = t.arma_nome || a.arma_nome || "Arma", cal = t.calibre_nome || (nome === a.arma_nome || !a.arma_nome ? a.calibre_nome : "") || "";
+    if (!usos.some(u => u.nome === nome && u.cal === cal)) usos.push({ nome, cal, img: t.img_arma, mun: t.img_municao });
+  });
+  return usos.map(u => `<div class="fa-arma">
+      ${u.img ? `<img class="fa-arma-img" src="${esc(u.img)}" alt="" onerror="this.remove()">` : ""}
+      <div class="fa-arma-nome"><b>${esc(u.nome)}</b>${a.tem_luneta && usos.length === 1 ? "<small>com luneta</small>" : ""}</div>
+      ${u.mun || u.cal ? `<div class="fa-mun">${u.mun ? `<img class="fa-mun-img" src="${esc(u.mun)}" alt="" onerror="this.remove()">` : ""}${u.cal ? `<div><b>${esc(u.cal)}</b><small>munição</small></div>` : ""}</div>` : ""}
+    </div>`).join("");
+}
+function faTiroHtml(t, i, fatal, maxDano, variasArmas) {
+  const lin = (rot, v, sub) => v ? `<div><dt>${rot}</dt><dd>${v}${sub ? ` <small>${sub}</small>` : ""}</dd></div>` : "";
+  const orgs = t.orgaos_dano || [];
+  return `<article class="fa-tiro${fatal ? " fatal" : ""}">
+    <header><b>${t.n || i + 1}º tiro${t.distancia_m != null ? ` · ${metros(t.distancia_m)}` : ""}</b>${fatal ? `<span class="fa-fatal">O que matou</span>` : ""}</header>
+    ${variasArmas ? `<div class="fa-tiro-arma">${esc(t.arma_nome || "")}</div>` : ""}
+    ${orgs.length ? `<div class="fa-orgaos">${orgs.map(o => `<span>${imgTag(orgaoTag(o[2]), "", "ic-jogo fa-org-ic")}${esc(o[0])}</span><div class="fa-barra"><i class="${FA_SEM_VALOR.includes(o[0]) ? "leve" : ""}" style="width:${Math.max(2, Math.round(100 * o[1] / maxDano))}%"></i></div><b>${fmt(o[1])}</b>`).join("")}</div>`
+      : (t.orgaos_nome || []).length ? `<div class="fa-tiro-arma">${esc(t.orgaos_nome.join(", "))}</div>` : ""}
+    <dl class="fa-dados">
+      ${lin("O bicho", t.estado ? esc(t.estado) + (t.bicho_ms > 0.3 ? `, ${num1(t.bicho_ms * 3.6)} km/h` : "") : "")}
+      ${lin("Ângulo", t.lado ? esc(t.lado) : "", t.angulo != null ? `(${t.angulo}°)` : "")}
+      ${lin("A bala", t.atravessou == null ? "" : t.atravessou ? "atravessou" : "ficou dentro", [t.penetrou_cm ? `${Math.round(t.penetrou_cm)} cm no corpo` : "", t.energia_saida_j ? `saiu com ${fmt(t.energia_saida_j)} J` : ""].filter(Boolean).join(" · "))}
+      ${lin("Bagos", t.bagos ? `${t.bagos} pegaram` : "")}
+      ${lin("Chegou com", t.energia_j ? `${fmt(t.energia_j)} J` : "", t.velocidade_ms ? `a ${fmt(t.velocidade_ms)} m/s` : "")}
+      ${lin("Você", t.postura ? `${esc(t.postura)}${t.torre ? " na torre" : ""}${t.acima_m != null && Math.abs(t.acima_m) >= 1 ? `, ${num1(Math.abs(t.acima_m))} m ${t.acima_m > 0 ? "acima" : "abaixo"}` : ""}` : "")}
+      ${lin("Vento", t.vento ? (t.vento === "sem vento" ? "sem vento" : `${num1(t.vento_kmh)} km/h ${esc(t.vento)}`) : "")}
+    </dl>
+  </article>`;
 }
 // medalha com a imagem do próprio jogo (tela de abate); sem a imagem, o selo desenhado pelo app
 const faSelo = (img, txt) => `${img ? `<img class="fa-med-img" src="${esc(img)}" alt="" onerror="this.nextElementSibling.hidden=false;this.remove()">` : ""}<div class="fa-selo" aria-hidden="true"${img ? " hidden" : ""}>${esc(txt)}</div>`;
+// 22/12: o recorde vem do servidor e conta a carreira inteira naquela reserva, com os abates de antes do app
+function faRecordeHtml(a) {
+  const r = a.recorde_especie, esp = esc(a.especie_nome || "espécie");
+  if (!r || !a.pontos_trofeu) return "";
+  const onde = a.reserva ? ` no ${esc(nomeMapa(a.reserva))}` : "";
+  if (r.id === a.id || a.pontos_trofeu >= r.pontos) return `<div class="fa-recorde">${r.n > 1 ? `É o seu recorde de ${esp}${onde}, o maior troféu entre ${r.n} abates.` : `É o seu primeiro ${esp} com pontos${onde}.`}</div>`;
+  return `<div class="fa-recorde">Seu recorde${onde}: <b>${num1(r.pontos)} pts</b>${r.peso_kg ? `, ${num1(r.peso_kg)} kg` : ""}${r.do_save ? " (de antes do app)" : r.ts ? ` (${quando(r.ts)})` : ""}. Este ficou a ${num1(r.pontos - a.pontos_trofeu)} pts.
+    ${r.do_save || !r.ts ? "" : `<button class="btn-papel" onclick="abrirFichaAbate(${Number(r.id || 0)}, ${Number(r.ts || 0)})">Abrir o recorde</button>`}</div>`;
+}
 function fichaAbateHtml(a) {
-  const f = a.figuras || {};
-  const p = a.pontuacao;
-  const med = a.medalha_nivel || 0;
+  const f = a.figuras || {}, p = a.pontuacao, med = a.medalha_nivel || 0, tiros = a.tiros_save || [];
   const ml = (f.medalhas && f.medalhas.lista) || [];
-  const prox = a.pontos_trofeu != null ? ml.find(m => m[1] > a.pontos_trofeu) : null;
-  const perdas = p ? (p.caca || []).filter(i => i.pts < i.max) : [];
+  const prox = a.pontos_trofeu ? ml.find(m => m[1] > a.pontos_trofeu) : null;
   const licItem = p ? (p.caca || []).find(i => i.item === "License") : null;
-  const tiros = a.tiros_save || [];
   const chips = [
     a.rank_reserva ? `<span class="fa-chip forte">${a.rank_reserva.posicao}º melhor macho da reserva (de ${a.rank_reserva.de})</span>` : "",
     faGalhada(a.galhada) ? `<span class="fa-chip">${esc(faGalhada(a.galhada))}</span>` : "",
     a.lendario ? `<span class="fa-chip forte">Pelagem rara</span>` : a.pelo && a.pelo.tom && a.pelo.tom !== "comum" ? `<span class="fa-chip">Pelo ${esc(a.pelo.tom)}</span>` : "",
     a.multa_fiscal ? `<span class="fa-chip ruim">Multa do fiscal $${fmt(a.multa_fiscal.valor)}</span>` : "",
   ].filter(Boolean).join("");
-  const linha = (rot, v) => v == null || v === "" || v === "–" ? "" : `<div class="fa-linha"><span>${rot}</span><b>${v}</b></div>`;
   // 19/12: "você no torre" → "você na torre" (o artigo vai junto com o lugar)
   const onde = ({ torre: "na torre", esconderijo: "no esconderijo", estrutura: "na estrutura de caça" })[a.estrutura_tipo] || (a.torre === false ? "no chão" : "");
-  const mesma = histAbates.filter(x => x.especie && x.especie === a.especie && x.pontos_trofeu);
-  const rec = mesma.reduce((m, x) => !m || x.pontos_trofeu > m.pontos_trofeu ? x : m, null);
-  const recHtml = !rec || !a.pontos_trofeu ? "" : rec === a
-    ? `<div class="fa-recorde">${mesma.length > 1 ? `É o seu recorde de ${esc(a.especie_nome || "espécie")}: o maior troféu entre ${mesma.length} abates com pontos.` : `Primeiro troféu de ${esc(a.especie_nome || "espécie")} com pontos: é o seu recorde.`}</div>`
-    : `<div class="fa-recorde">Seu recorde de ${esc(a.especie_nome || "espécie")}: <b>${num1(rec.pontos_trofeu)} pts</b>${rec.peso_kg ? `, ${num1(rec.peso_kg)} kg` : ""} (${quando(rec.ts)}). Este ficou a ${num1(rec.pontos_trofeu - a.pontos_trofeu)} pts.
-        <button class="btn-papel" onclick="abrirFichaAbate(${Number(rec.id || 0)}, ${Number(rec.ts || 0)})">Abrir o recorde</button></div>`;
+  const frase = faFrase(a, tiros), fatal = faTiroFatal(tiros);
+  const maxDano = Math.max(1, ...tiros.flatMap(t => (t.orgaos_dano || []).map(o => o[1])));
+  const variasArmas = new Set(tiros.map(t => t.arma_nome)).size > 1;
+  const ci = a.censo_info, vida = ci && ci.vida && ci.vida.dias_jogo;
+  const dado = (rot, v, sub) => v ? `<div class="fa-stat"><span>${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>` : "";
+  const creditos = p && p.creditos != null ? p.creditos : a.creditos_jogo, xp = p && p.xp != null ? p.xp : a.xp_jogo;
+  const extras = [
+    a.clima ? `<span>${esc(a.clima)}</span>` : "",
+    licItem ? `<span class="${licItem.pts > 0 ? "" : "ruim"}">${f.licenca ? `<img src="${esc(f.licenca)}" alt="" onerror="this.remove()">` : ""}${licItem.pts > 0 ? "Com licença" : "Sem licença"}</span>` : "",
+    a.calibre_nome && a.calibre_compativel != null ? `<span class="${a.calibre_compativel ? "" : "ruim"}">Calibre ${a.calibre_compativel ? "certo" : "errado"}</span>` : "",
+    a.cao && a.cao.nome ? `<span title="${esc(f.cao_raca || "")}">${f.cao ? `<img src="${esc(f.cao)}" alt="" onerror="this.remove()">` : ""}Com o cão ${esc(a.cao.nome)}</span>` : "",
+  ].filter(Boolean).join("");
   return `<div class="fa">
   <div class="fa-topo">
     <button class="btn-papel" onclick="fecharFichaAbate()">‹ Histórico</button>
@@ -3382,59 +3450,45 @@ function fichaAbateHtml(a) {
       <div class="fa-id-txt">
         <div class="fa-sobre">Ficha do abate${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
         <h2 class="fa-nome">${esc(a.especie_nome || a.grupo_nome || "Animal")}</h2>
-        <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.idade_dias ? idadeAnos(a.idade_dias) : "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
         <div class="fa-quando">${[a.dia_jogo != null ? `dia ${a.dia_jogo} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
         ${chips ? `<div class="fa-chips">${chips}</div>` : ""}
       </div>
     </div>
-    <div class="fa-medalhas">
-      ${a.pontos_trofeu ? `<div class="fa-med ${MED_CLASSE[med] || "sem"}">
-        ${faSelo(f.med_trofeu, (MED_NOME[med] || "–").toUpperCase())}
-        <div><span>Troféu</span><b>${num1(a.pontos_trofeu)} pts</b><small>${med ? esc(MED_NOME[med]) : "Sem medalha"}${prox ? ` · ${esc(prox[0].toLowerCase())} a partir de ${num1(prox[1])}` : f.medalhas && f.medalhas.max ? ` · máximo ${num1(f.medalhas.max)}` : ""}</small></div></div>` : ""}
-      ${p ? `<div class="fa-med ${({ Bronze: "bronze", Prata: "prata", Ouro: "ouro", Platina: "platina" })[f.med_caca_nome] || "nota"}">
-        ${faSelo(f.med_caca, Math.round(100 * p.total / (p.max || 1)) + "%")}
-        <div><span>Nota da caçada</span><b>${num1(p.total)} de ${num1(p.max)}</b><small>${f.med_caca_nome ? esc(f.med_caca_nome) + " · " : ""}${perdas.length ? `Perdeu ${num1(perdas.reduce((s, i) => s + i.max - i.pts, 0))}: ${esc(perdas.map(i => i.nome.toLowerCase()).join(", "))}` : "Nota cheia"}</small></div></div>` : ""}
-      <div class="fa-mini">
-        ${(p && p.creditos != null) || a.creditos_jogo != null ? `<div><span>${imgTag("Currency.Credits", "", "img-jogo fa-moeda")}Rendeu</span><b>$ ${fmt(p && p.creditos != null ? p.creditos : a.creditos_jogo)}</b></div>` : ""}
-        ${(p && p.xp != null) || a.xp_jogo != null ? `<div><span>${imgTag("Currency.Experience", "", "ic-jogo fa-moeda")}Experiência</span><b>${fmt(p && p.xp != null ? p.xp : a.xp_jogo)} XP</b></div>` : ""}
-        ${a.nota_manejo ? `<div><span>Manejo</span><b class="${a.nota_manejo.pontos < 0 ? "ruim" : a.nota_manejo.pontos > 0 ? "bom" : ""}">${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos} ponto${Math.abs(a.nota_manejo.pontos) === 1 ? "" : "s"}</b></div>` : ""}
-      </div>
+    ${frase ? `<p class="fa-frase">${esc(frase)}</p>` : ""}
+    <div class="fa-mini">
+      ${creditos != null ? `<div><span>${imgTag("Currency.Credits", "", "img-jogo fa-moeda")}Rendeu</span><b>$ ${fmt(creditos)}</b></div>` : ""}
+      ${xp != null ? `<div><span>${imgTag("Currency.Experience", "", "ic-jogo fa-moeda")}Experiência</span><b>${fmt(xp)} XP</b></div>` : ""}
+      ${a.nota_manejo ? `<div><span>Manejo</span><b class="${a.nota_manejo.pontos < 0 ? "ruim" : a.nota_manejo.pontos > 0 ? "bom" : ""}">${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos} ponto${Math.abs(a.nota_manejo.pontos) === 1 ? "" : "s"}</b>${(a.nota_manejo.motivos || []).length ? `<small>${esc(a.nota_manejo.motivos.map(m => m.replace(/^[+-]?\d+ /, "")).join(" · "))}</small>` : ""}</div>` : ""}
     </div>
   </section>
   <div class="fa-corpo">
-    <section class="fa-caixa fa-animal">
-      <h3>O animal</h3>
-      ${linha("Genética", a.genetica != null ? pct(a.genetica) : "")}
-      ${linha("Potencial", a.potencial != null ? pct(a.potencial) : "")}
-      ${linha("Pelagem", a.lendario ? "rara" : a.pelo && a.pelo.tom ? (a.pelo.tom === "comum" ? "comum" : "comum, " + esc(a.pelo.tom)) : "")}
-      ${linha("Bando", a.censo_info ? `${a.censo_info.n} animais (${a.censo_info.machos}♂ ${a.censo_info.femeas}♀)` : "")}
-      ${a.id != null && a.reserva ? `<div class="fa-familia" id="fam-${esc(String(a.id))}"><button class="btn-papel" onclick="famAbrir('${esc(a.reserva)}', '${esc(String(a.id))}')">Família</button></div>` : ""}
-      ${linha("Morreria de velho em", a.censo_info && a.censo_info.vida && a.censo_info.vida.dias_jogo != null ? `${num1(a.censo_info.vida.dias_jogo)} dia${a.censo_info.vida.dias_jogo === 1 ? "" : "s"} do jogo` : "")}
-      ${linha("Clima", a.clima ? esc(a.clima) : "")}
-      ${licItem || f.licenca ? `<div class="fa-card">${f.licenca ? `<img src="${esc(f.licenca)}" alt="" onerror="this.remove()">` : ""}<div><b class="${licItem && licItem.pts === 0 ? "ruim" : ""}">${licItem ? (licItem.pts > 0 ? "Com licença" : "Sem licença") : "Licença da reserva"}</b>
-        ${a.calibre_nome ? `<small>Calibre ${esc(a.calibre_nome)}${a.calibre_compativel === true ? " certo para a espécie" : a.calibre_compativel === false ? " errado para a espécie" : ""}</small>` : ""}</div></div>` : ""}
-      ${a.cao && a.cao.nome ? `<div class="fa-card">${f.cao ? `<img src="${esc(f.cao)}" alt="" onerror="this.remove()">` : ""}<div><b>${esc(a.cao.nome)}</b><small>${esc(f.cao_raca || "")}${f.cao_raca ? ", " : ""}estava com você</small></div></div>` : ""}
-      ${a.nota_manejo && (a.nota_manejo.motivos || []).length ? `<div class="fa-manejo"><b>Nota de manejo ${a.nota_manejo.pontos > 0 ? "+" : ""}${a.nota_manejo.pontos}:</b> ${esc(a.nota_manejo.motivos.join(" · "))}</div>` : ""}
-      ${a.multa_fiscal ? `<div class="fa-manejo ruim"><b>Multa do fiscal $${fmt(a.multa_fiscal.valor)}:</b> ${esc(a.multa_fiscal.motivo)}</div>` : ""}
-      ${recHtml}
-    </section>
-    <section class="fa-caixa fa-tiros">
-      <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3>
-        <small>${[a.tiros && !tiros.length ? `${a.tiros} tiro${a.tiros === 1 ? "" : "s"}` : "", a.segundos_ate_morte != null ? (a.segundos_ate_morte < 1 ? "caiu na hora" : "morreu em " + tempoMorte(a.segundos_ate_morte)) : "", a.andou_m != null && !(a.segundos_ate_morte != null && a.segundos_ate_morte < 1) ? `correu ${metros(a.andou_m)}` : "", onde ? `você ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
-      ${tiros.length ? tiros.map(t => faTiroHtml(t, a, tiros.length)).join("") : `<div class="fa-tiro">
-        <div class="fa-arma">${f.arma ? `<img class="fa-arma-img" src="${esc(f.arma)}" alt="" onerror="this.remove()">` : ""}<div class="fa-arma-nome"><b>${esc(a.arma_nome || "Arma")}</b>${a.tem_luneta ? "<small>com luneta</small>" : ""}</div>
-          ${f.municao || a.calibre_nome ? `<div class="fa-mun">${f.municao ? `<img class="fa-mun-img" src="${esc(f.municao)}" alt="" onerror="this.remove()">` : ""}${a.calibre_nome ? `<div><b>${esc(a.calibre_nome)}</b><small>munição</small></div>` : ""}</div>` : ""}</div>
-        <div class="fa-stats">${a.distancia_m != null ? `<div class="fa-stat"><span>Distância</span><b>${metros(a.distancia_m)}</b></div>` : ""}</div>
-        ${(a.orgaos_nome || []).length ? `<div class="fa-cond"><div><span>Órgãos</span> <b>${esc(a.orgaos_nome.join(", "))}${a.vital ? " (vital)" : ""}</b></div></div>` : ""}
-        <p class="item-sub">Os detalhes de cada tiro aparecem quando o jogo salvar este abate.</p></div>`}
-    </section>
+    <div class="fa-col">
+      ${a.pontos_trofeu ? `<section class="fa-caixa fa-trofeu"><div class="fa-med ${MED_CLASSE[med] || "sem"}">
+        ${faSelo(f.med_trofeu, (MED_NOME[med] || "–").toUpperCase())}
+        <div><span>Troféu</span><b>${num1(a.pontos_trofeu)} pts</b><small>${med ? esc(MED_NOME[med]) : "Sem medalha"}${prox ? ` · ${esc(prox[0].toLowerCase())} a partir de ${num1(prox[1])}` : f.medalhas && f.medalhas.max ? ` · máximo ${num1(f.medalhas.max)}` : ""}</small></div></div>
+        ${faRecordeHtml(a)}</section>` : ""}
+      <section class="fa-caixa fa-animal">
+        <h3>O animal</h3>
+        <div class="fa-stats">
+          ${dado("Genética", a.genetica != null ? pct(a.genetica) : "")}
+          ${dado("Potencial", a.potencial != null ? pct(a.potencial) : "")}
+          ${dado("Bando", ci ? `${ci.n} animais` : "", ci ? `${ci.machos} ♂ · ${ci.femeas} ♀` : "")}
+          ${dado("Idade", a.idade_dias ? esc(idadeAnos(a.idade_dias)) : "", vida != null ? `viveria mais ${num1(vida)} dia${vida === 1 ? "" : "s"} do jogo` : "")}
+        </div>
+        ${extras ? `<div class="fa-extras">${extras}</div>` : ""}
+        ${a.multa_fiscal ? `<div class="fa-manejo ruim"><b>Multa do fiscal $${fmt(a.multa_fiscal.valor)}:</b> ${esc(a.multa_fiscal.motivo)}</div>` : ""}
+        ${a.id != null && a.reserva ? `<div class="fa-familia" id="fam-${esc(String(a.id))}"><button class="btn-papel" onclick="famAbrir('${esc(a.reserva)}', '${esc(String(a.id))}')">Família</button></div>` : ""}
+      </section>
+    </div>
+    ${p && (p.caca || []).length ? faNotaHtml(a, p, f, tiros) : ""}
   </div>
-  ${p && (p.caca || []).length ? `<section class="fa-caixa">
-    <div class="fa-h3"><h3>Nota da caçada, item por item</h3><small>${num1(p.total)} de ${num1(p.max)}</small></div>
-    <div class="fa-itens">${p.caca.map(i => `<div class="${i.pts >= i.max ? "ok" : i.pts > 0 ? "meio" : "zero"}" title="${esc(i.dica || "")}"><span>${i.pts >= i.max ? "✔" : "✖"} ${esc(i.nome)}</span><b>${num1(i.pts)}/${num1(i.max)}</b></div>`).join("")}</div>
-    ${p.caca.filter(i => i.pts < i.max && i.dica).map(i => `<p class="item-sub"><b>${esc(i.nome)}:</b> ${esc(i.dica)}</p>`).join("")}
-    ${(p.animal || []).length ? `<p class="item-sub">Pontos do animal: ${esc(p.animal.map(i => `${i.nome} ${num1(i.pts)} pts`).join(" · "))}</p>` : ""}
-  </section>` : ""}
+  <section class="fa-caixa fa-tiros">
+    <div class="fa-h3"><h3>${tiros.length > 1 ? `Os ${tiros.length} tiros` : "O tiro"}</h3><small>${[!tiros.length && a.distancia_m != null ? metros(a.distancia_m) : "", !tiros.length && a.tiros > 1 ? `${a.tiros} tiros` : "", onde ? `você ${onde}` : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
+    ${faArmasHtml(a, tiros, f)}
+    ${tiros.length ? `<div class="fa-lado">${tiros.map((t, i) => faTiroHtml(t, i, i === fatal, maxDano, variasArmas)).join("")}</div>`
+      : `${(a.orgaos_nome || []).length ? `<div><b>${esc(a.orgaos_nome.join(", "))}</b>${a.vital ? " (vital)" : ""}</div>` : ""}<p class="item-sub">Os detalhes de cada tiro aparecem quando o jogo salvar este abate.</p>`}
+  </section>
 </div>`;
 }
 function renderHistorico() {

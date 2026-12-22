@@ -52,6 +52,7 @@ function desenharInstalacao() {
       <div class="aj-filhos"><p class="item-sub">Quais cards aparecem (um tipo desligado volta a mostrar o aviso normal do jogo):</p>
       ${ajCfg("card_tipo_som", true, "Som dos animais")}${ajCfg("card_tipo_rastro", true, "Pegada e rastro")}${ajCfg("card_tipo_zona", true, "Zona (comer, beber, descansar)")}
       ${ajCfg("card_aviso_correndo", true, "Aviso “você está correndo” no card de som")}</div>
+      ${ajCfg("painel_abate", true, "Ficha do app na tela de abate", "Ao recolher um animal, a ficha do app entra no lugar da lista de dados do jogo, no canto direito: tiro fatal, genética, bando e se vale empalhar. O gráfico da bala continua o do jogo. Desligado, a tela fica como o jogo fez.")}
       ${ajCfg("zonas_por_animal", true, "Zonas de cada animal na ficha", "A ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.")}
       ${ajCfg("agenda_na_ficha", true, "Agenda do dia na ficha", "Quando a espécie come e dorme, e o que faz agora.")}
       ${ajCfg("manejo_no_jogo", true, "Manejo na caixa de objetivos", "Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).")}`),

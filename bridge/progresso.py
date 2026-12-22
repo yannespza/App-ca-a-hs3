@@ -334,6 +334,33 @@ class Progresso:
         """Histórico do app + os abates de antes do app que estão no save (sem data, arma nem distância)."""
         return list(self.dados.get("abates") or []) + self.abates_so_no_save()
 
+    # 22/12: os abates do começo (o mod ainda não lia os pontos) têm a pontuação no save; sem isso o recorde saía errado
+    # (carneiro 403029, 223,9 pts, ficava de fora e a ficha dizia que 182,4 era o recorde).
+    def com_pontos(self, a):
+        """O abate com os pontos de troféu: os dele ou, se faltarem, a soma dos itens do animal no save (cópia)."""
+        if a.get("pontos_trofeu") or a.get("do_save"):
+            return a
+        animal = (self._pontos_save().get(a.get("id")) or {}).get("animal") or []
+        pts = sum(x[1] or 0 for x in animal)
+        return dict(a, pontos_trofeu=round(pts, 1)) if pts else a
+
+    def recordes_por_especie(self):
+        """{(espécie, reserva): {pontos, id, ts, peso_kg, n, do_save}}: o maior troféu da carreira, para a ficha do abate."""
+        saida = {}
+        for a in self.abates_carreira():
+            e = a.get("especie_nome") or a.get("grupo_nome")
+            if not _valido(a) or not e:
+                continue
+            a = self.com_pontos(a)
+            p = a.get("pontos_trofeu")
+            if not isinstance(p, (int, float)) or p <= 0:
+                continue
+            r = saida.setdefault((e, reserva_de(a)), {"pontos": 0, "n": 0})
+            r["n"] += 1
+            if p > r["pontos"]:
+                r.update({"pontos": p, "id": a.get("id"), "ts": a.get("ts"), "peso_kg": a.get("peso_kg"), "do_save": bool(a.get("do_save"))})
+        return saida
+
     # -------------------------------------------------------------- ficha de cada cão (A4)
     def contar_caes(self):
         """Chamado junto de vigiar_caes (a cada 2 s): conta quando um cão ENTRA num estado de trabalho."""
@@ -431,7 +458,7 @@ class Progresso:
             onde = f" no {extras.nome_mapa(res)}" if res else ""
         except Exception:
             onde = ""
-        mesmos = [a for a in anteriores if _valido(a) and (a.get("especie_nome") or a.get("grupo_nome")) == esp and reserva_de(a) == res]
+        mesmos = [self.com_pontos(a) for a in anteriores if _valido(a) and (a.get("especie_nome") or a.get("grupo_nome")) == esp and reserva_de(a) == res]
         if mesmos:
             p = ab.get("pontos_trofeu")
             antes_p = max((a.get("pontos_trofeu") or 0 for a in mesmos), default=0)
@@ -464,7 +491,7 @@ class Progresso:
         self._placar_mudou = True
 
     def recordes_pessoais(self):
-        abs_ = [a for a in self.abates_carreira() if _valido(a)]
+        abs_ = [self.com_pontos(a) for a in self.abates_carreira() if _valido(a)]
         esp = {}
         for a in abs_:
             e = a.get("especie_nome") or a.get("grupo_nome")

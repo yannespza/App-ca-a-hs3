@@ -113,6 +113,9 @@ class Falso(progresso.Progresso):
     def _salvar_cfg(self):
         pass
 
+    def _pontos_save(self):
+        return getattr(self, "_ps", {})
+
 
 f = Falso()
 f.dados_especie_jogo = lambda esp: {"medalhas": {"Bronze": 88, "Silver": 158, "Gold": 211, "Platinum": 251}}
@@ -187,6 +190,16 @@ confere(_g2["abates"] == 3 and _g2["do_save"] == 1 and _g2["maior"]["pontos"] ==
         "placar: o geral conta o abate de antes do app; a liga do mês não")
 _rp = {r["especie"]: r for r in f.recordes_pessoais()}["Veado-de-cauda-branca"]
 confere(_rp["pontos"] == 260.5 and _rp["pontos_save"] and _rp["platina"], "recordes: o maior pode ser um de antes do app")
+_re = f.recordes_por_especie()[("Veado-de-cauda-branca", "Colorado_BlockOut")]
+confere(_re["pontos"] == 260.5 and _re["do_save"] and _re["n"] == 3, "ficha do abate: o recorde conta os abates de antes do app")
+# 22/12: abate do começo, sem pontos no app, mas com a pontuação no save (o carneiro de 223,9 que ficava de fora)
+f.dados["abates"].append(abate(id=403029, pontos_trofeu=None))
+f._ps = {403029: {"animal": [["Horn.Score", 270.04]], "caca": []}}
+_re = f.recordes_por_especie()[("Veado-de-cauda-branca", "Colorado_BlockOut")]
+confere(_re["pontos"] == 270 and _re["id"] == 403029 and not _re["do_save"], "ficha do abate: o recorde usa os pontos do save quando o app não tem")
+confere({r["especie"]: r for r in f.recordes_pessoais()}["Veado-de-cauda-branca"]["pontos"] == 270, "aba Recordes: usa os pontos do save quando o app não tem")
+confere(f.dados["abates"][-1]["pontos_trofeu"] is None, "pontos do save: não mexe no abate guardado")
+f.dados["abates"].pop()
 populacao.ABATES_SAVE[:] = []
 f.__dict__.pop("_abates_so_save", None)
 

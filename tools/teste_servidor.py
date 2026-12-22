@@ -1477,6 +1477,32 @@ try:
     # 21/12 16h35: toque curto na tecla = o Earl comenta o último tiro (abate ou ferido vivo, o mais recente)
     _ab_ant, _alv_ant2 = k.dados.get("abates"), k.alvejados
     k.dados["abates"] = []
+    # 22/12: ficha do app na tela de abate do jogo (dados e desenho; a parte do mod depende do jogo)
+    _pa = k.painel_abate_dados({"id": 7, "especie": "Animals.Types.Bison.American.Plains", "especie_nome": "Bisão das planícies", "sexo_nome": "Fêmea",
+                                "idade_dias": 1058, "peso_kg": 240.52, "orgaos": ["Animals.Organs.Flesh", "Animals.Organs.Ribs", "Animals.Organs.Lungs.Right"],
+                                "distancia_m": 271.64, "vento_ms": 12.0, "calibre": "Inventory.Ammo.Bullet.338.WM", "arma": "ID_X", "genetica": 0.62, "potencial": 0.71,
+                                "censo_info": {"n": 14, "machos": 3, "femeas": 11}, "segundos_ate_morte": 72, "correu_m": 120.4, "lendario": 1})
+    confere(_pa["fatal"] == "Pulmão direito" and _pa["numeros"][0] == ("Distância", "272", "m") and _pa["numeros"][1] == ("Vento", "43", "km/h")
+            and _pa["depois"] == "120 m" and _pa["depois_sub"] == "em 18 s" and _pa["bando_sub"] == "3 machos, 11 fêmeas" and "vale empalhar" in _pa["dica"],
+            f"ficha da tela de abate: dados na hora do abate ({_pa})")
+    confere(not any("pontos" in str(x) or "medalha" in str(x) for x in _pa), "ficha da tela de abate: não adianta a nota nem a medalha")
+    _cl_ant, _pl_ant = k.classe_idade, k.painel_abate_ligado
+    k.classe_idade = lambda x: "Adulto maduro"
+    confere(k.painel_abate_dados({"id": 1, "sexo_nome": "Fêmea"})["classe"] == "Adulta madura" and k.painel_abate_dados({"id": 1, "sexo_nome": "Macho"})["classe"] == "Adulto maduro",
+            "ficha da tela de abate: idade concorda com o sexo")
+    k.classe_idade = _cl_ant
+    _flags = []
+    for _l in (True, False):
+        k.painel_abate_ligado = lambda _l=_l: _l
+        k.escrever_flag_card()
+        with open(k.caminho("card_jogo.txt"), encoding="utf-8") as f:
+            _flags.append("p" in f.read())
+    k.painel_abate_ligado = _pl_ant
+    k.escrever_flag_card()
+    confere(_flags == [True, False], "ficha da tela de abate: a chave de Ajustes chega ao mod")
+    import painel_abate_png
+    confere(painel_abate_png.desenhar(_pa, companion.WEB_DIR).size == (821, 1043), "ficha da tela de abate: desenha no tamanho do painel do jogo")
+    confere(painel_abate_png.desenhar(k.painel_abate_dados({"id": 1}), companion.WEB_DIR).size == (821, 1043), "ficha da tela de abate: abate sem dados não quebra")
     k.alvejados = lambda: {}
     _ditos = []
     _mostrar_ant = k._earl_mostrar
