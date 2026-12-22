@@ -53,7 +53,7 @@ COMO USAR
    O app abre numa janela própria. Arraste para o segundo monitor se tiver.
 3. Entre numa reserva (Texas ou Colorado). O app mostra "Conectado ao jogo".
    (A rota a pé da espreita usa os mapas de terreno do Texas e do Colorado.)
-4. Na primeira vez: abra a aba "Diário" e clique em "Ler dados do jogo".
+4. Na primeira vez: abra Animais > Diário e clique em "Ler dados do jogo".
    Leva de 10 a 15 minutos, aos poucos, sem travar o jogo. Só precisa uma vez.
 5. Para fechar o programa use o botão "Fechar" no alto do app.
    Se fechar só a janela, o programa continua rodando: abra o .exe de novo para reabrir.
@@ -126,10 +126,10 @@ O que tem em cada aba:
   serve, uma aba por espécie: balística, armas, munição, acessórios, chamadores,
   chamarizes, iscas e a licença (com botão de compra quando acaba), mais Comparar armas;
   3) a sua mochila no jogo (1 e 2 armas, 3 a 8 equipamentos) com "Montar mochila sugerida".
-- Loja: compra de itens do jogo pelo app.
-- Diário: cada animal tem o botão "Montar a caçada na Mochila", que abre a Mochila já
+- Loja (na aba Mochila): compra de itens do jogo pelo app.
+- Diário (na aba Animais): cada animal tem o botão "Montar a caçada na Mochila", que abre a Mochila já
   com a espécie marcada.
-- Manejo: censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
+- Manejo (na aba Animais): censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
   zonas cansadas, nota e fiscal do ano de manejo e relatório anual. Na aba "Abates ×
   reserva", por mapa: seus abates comparados com os vivos, os que entraram e os que
   morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização;
@@ -173,7 +173,7 @@ TECLAS NO JOGO (o app e o jogo abertos)
   A tecla pode ser trocada nos Ajustes (campo "Tecla para falar"): o app mostra primeiro as teclas que o seu jogo
   não usa, já contando o que você mudou nos controles do jogo, e avisa se a escolhida faz algo no jogo.
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma luneta de volta. A arma é guardada
-  e puxada na hora. A tecla pode ser trocada (ou desligada) em Ajustes, logo abaixo da voz do cão.
+  e puxada na hora. A tecla pode ser trocada (ou desligada) em Ajustes > No jogo.
 - E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
 
 

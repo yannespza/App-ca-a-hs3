@@ -25,7 +25,6 @@ body.v-parque {
 .v-parque .trilho button.ativo { background: var(--amarelo) !important; color: var(--placa-esc) !important; }
 .v-parque .trilho button.ativo svg { stroke: var(--placa-esc); }
 .v-parque .trilho button.trilho-config { margin-left: auto; margin-top: 0 !important; }
-.v-parque .trilho button.trilho-config span { display: none; }
 .v-parque .palco { grid-column: 1; grid-row: 3; padding: 16px 20px 18px; }
 .v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .mo-seta, .v-parque .segmentos button, .v-parque .camadas span,
 .v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button {
@@ -89,3 +88,8 @@ body.v-parque {
 .v-parque .of-dif { font-family: "Zilla Slab", serif !important; }
 @media (max-width: 820px) { .v-parque .local h1#nome-reserva { font: 400 24px/1.2 "Alfa Slab One", Georgia, serif !important; } }
 @media (max-width: 820px) { .v-parque .trilho button { font-size: 11px !important; letter-spacing: .2px !important; } }
+/* 22/12: faixa das partes */
+.v-parque .partes { background: var(--papel-2); border-bottom: 3px solid var(--placa); }
+.v-parque .partes button { font: 700 16px "Zilla Slab", Georgia, serif; letter-spacing: .2px; background: var(--papel); color: var(--placa-esc); border: 2px solid var(--placa); border-radius: 8px; }
+.v-parque .partes button.ativo { background: var(--floresta); color: #fff7df; border-color: var(--floresta); }
+@media (max-width: 820px) { .v-parque .partes button { font-size: 13.5px; } }

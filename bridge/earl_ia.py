@@ -134,7 +134,7 @@ def erro_amigavel(codigo, corpo):
     if codigo == 429:
         return None                  # a cota é por modelo: tenta o seguinte
     if codigo in (400, 401, 403) and ("API key" in txt or "API_KEY" in txt or "PERMISSION_DENIED" in txt):
-        return "O Gemini recusou a chave. Confira a chave em Ajustes › Pergunte ao Earl."
+        return "O Gemini recusou a chave. Confira a chave em Ajustes › Voz e Earl."
     if codigo in (404, 500, 502, 503, 504):
         return None
     return f"O Gemini respondeu com erro {codigo}."
@@ -144,7 +144,7 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
                   total=TOTAL_S, uso="pergunta", acoes=False):
     """Uma pergunta (texto ou áudio WAV) com os dados do app. → (dict {pergunta, resposta, modelo} | None, erro | None)."""
     if not chave:
-        return None, "Falta a chave do Gemini em Ajustes › Pergunte ao Earl."
+        return None, "Falta a chave do Gemini em Ajustes › Voz e Earl."
     partes = [{"text": "DADOS DO APP (JSON):\n" + contexto_txt}]
     if audio_wav:
         partes.append({"text": "A pergunta do jogador está no áudio a seguir."})
@@ -760,7 +760,7 @@ class EarlIA:
         """Faz a pergunta (texto ou áudio WAV). Mostra no jogo, fala e guarda na conversa. → dict para a tela.
         mostrar: o que fica na conversa no lugar do texto mandado (o "comenta o tiro" manda os dados do tiro junto)."""
         if self.cfg.get("earl_ia") is not True:
-            return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."}
+            return {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes › Voz e Earl."}
         if not texto and not audio:
             return {"ok": False, "erro": "Escreva a pergunta."}
         self._earl_uso = time.time()

@@ -169,7 +169,7 @@ class CensoManejo:
                 partes.append(f"{pv['viram_veteranos']} viram veteranos")
             quando = f"{i['falta_h']:.0f} h do jogo" if i["falta_h"] >= 1.5 else f"{i['falta_h'] * 60:.0f} min do jogo"
             txt = (f"Em {quando} (~{i['falta_min_reais']} min reais) vira o ano {i['ano'] + 1} dos bichos nesta reserva"
-                   + (": " + ", ".join(partes) + "." if partes else ".") + " Veja em Manejo › Abates × reserva.")
+                   + (": " + ", ".join(partes) + "." if partes else ".") + " Veja em Animais › Manejo › Abates × reserva.")
             self.avisar(txt, titulo="Virada do ano chegando", sub=f"Ano {i['ano'] + 1}", card=False, tipo="virada")
         except Exception as e:
             print("aviso da virada:", repr(e))

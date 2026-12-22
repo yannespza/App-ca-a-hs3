@@ -337,7 +337,7 @@ class Narrador:
         if wav:
             return wav, None
         if not self.narracao_ligada():
-            return None, "Ligue a narração e ponha a chave do Gemini em Ajustes › Pergunte ao Earl."
+            return None, "Ligue a narração e ponha a chave do Gemini em Ajustes › Voz e Earl."
         k = chave_cache(falas)
         if not hasattr(self, "_narra_travas"):
             self._narra_travas, self._narra_falhas, self._narra_trava = {}, {}, threading.Lock()

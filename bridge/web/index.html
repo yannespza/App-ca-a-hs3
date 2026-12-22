@@ -24,16 +24,12 @@
   <!-- trilho de navegação -->
   <nav class="trilho" id="abas" aria-label="Seções">
     <div class="marca" title="Painel do Caçador HS3"><div class="marca-selo">HS3</div></div>
-    <button data-aba="mapa" class="ativo"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13.5m6-11v13.5"/></svg><span>Mapa</span></button>
-    <button data-aba="armario"><svg viewBox="0 0 24 24"><path d="M8 7V5a4 4 0 0 1 8 0v2M5 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9Zm4 4h6v4H9z"/></svg><span>Mochila</span></button>
-    <button data-aba="loja"><svg viewBox="0 0 24 24"><path d="M9 3 4 6l-1 6 3 1v8h12v-8l3-1-1-6-5-3c0 2-1.3 3-3 3S9 5 9 3Z"/></svg><span>Loja</span></button>
-    <button data-aba="enciclopedia"><svg viewBox="0 0 24 24"><path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Zm0 13a3 3 0 0 1 3-3h9M9 8h5"/></svg><span>Diário</span></button>
-    <button data-aba="historia" title="A Linhagem: o modo história do app"><svg viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2.5-9-2v14c4-.5 7 0 9 2 2-2 5-2.5 9-2V4c-4-.5-7 0-9 2Zm0 0v14"/></svg><span>História</span></button>
-    <button data-aba="contratos" class="so-earl"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h2"/></svg><span>Earl</span></button>
-    <button data-aba="manejo"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c0-5 3-9 8-9 0 5-3 9-8 9ZM5 21h14"/></svg><span>Manejo</span></button>
-    <button data-aba="trofeus" title="Avistamentos de possíveis troféus: no mapa e com viagem rápida até a zona"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5v1a3 3 0 0 0 3 3m8-4h3v1a3 3 0 0 1-3 3m-4 3v4m-4 3h8l-1-3H9z"/></svg><span>Troféus</span></button>
-    <button data-aba="pequena" title="Caça pequena: colônias, lagoas, caderno, álbum e pelagens raras" id="aba-pequena"><svg viewBox="0 0 24 24"><path d="M9 3c1 3 1 6 0 8M14 3c-1 3-1 6 0 8M6 15a6 5 0 1 0 12 0 6 5 0 1 0-12 0Zm3-1h.01M15 14h.01"/></svg><span>Pequena</span></button>
-    <button data-aba="cacadas"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Caçadas</span></button>
+    <!-- 22/12 (usuário): 5 abas; as partes de cada uma ficam nos botões do alto da tela (GRUPOS em app.js) -->
+    <button data-grupo="mapa" class="ativo"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13.5m6-11v13.5"/></svg><span>Mapa</span></button>
+    <button data-grupo="mochila" title="Mochila e Loja"><svg viewBox="0 0 24 24"><path d="M8 7V5a4 4 0 0 1 8 0v2M5 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9Zm4 4h6v4H9z"/></svg><span>Mochila</span></button>
+    <button data-grupo="missoes" title="História e contratos do Earl"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h2"/></svg><span>Missões</span></button>
+    <button data-grupo="animais" title="Diário das espécies, Manejo, Caça pequena e Troféus vistos"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c0-5 3-9 8-9 0 5-3 9-8 9ZM5 21h14"/></svg><span>Animais</span></button>
+    <button data-grupo="cacadas" title="Resumo, abates, troféus, recordes e jornal"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Caçadas</span></button>
     <button class="trilho-config" onclick="abrirInstalacao()" title="Pasta do jogo, instalação do mod e jogo novo">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
     <div class="trilho-rodape">
@@ -75,7 +71,7 @@
   <main class="palco">
     <section class="mapa-papel so-mapa">
       <div id="mapa"></div>
-      <div class="sub-abas" id="sub-abas" hidden></div>
+      <div class="partes" role="tablist" aria-label="Partes desta aba"></div>
       <div id="lic-alerta" class="lic-alerta" style="display:none"></div>
       <div class="barra-mapa">
       <div class="camadas legenda">
@@ -87,7 +83,7 @@
         <label><input type="checkbox" id="f-estr"><span>Estruturas a descobrir</span></label>
         <span class="ajuda-cam" data-ajuda="camadas"></span>
         <label><input type="checkbox" id="f-animais" checked><span>Animais</span></label>
-        <label title="Possíveis troféus que você marcou no binóculo, no último lugar onde foram vistos (aba Troféus)"><input type="checkbox" id="f-trofeus" checked><span>Troféus vistos</span></label>
+        <label title="Possíveis troféus que você marcou no binóculo, no último lugar onde foram vistos (Animais › Troféus vistos)"><input type="checkbox" id="f-trofeus" checked><span>Troféus vistos</span></label>
         <label title="Mostra no mapa onde caiu o animal que você abateu. Desligue para achar pelos rastros, como no jogo."><input type="checkbox" id="f-abatidos" checked><span>Abatidos</span></label>
         <label title="Um ícone por bando, com o tamanho pelo censo. Com o jogo aberto, cada bando fica onde ele está agora na simulação do jogo (a reserva toda); sem isso, no centro do território. Desligado de fábrica."><input type="checkbox" id="f-bandos"><span>Bandos</span></label>
         <label title="Selo verde em cima das zonas que têm bicho dentro agora, com quantos são"><input type="checkbox" id="f-ocupadas" checked><span>Zonas com bicho</span></label>
@@ -123,7 +119,7 @@
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
           <header class="pag-topo"><h2 data-ajuda="cacadas">Suas caçadas</h2><p>Tudo o que o app registrou desde que você começou a usar.</p>
-            <div class="cac-abas" role="tablist"><button class="ativo" data-cac="resumo" onclick="cacAba('resumo')">Resumo</button><button data-cac="historico" onclick="cacAba('historico')">Histórico de abates</button><button data-cac="trofeus" onclick="cacAba('trofeus')">Troféus</button><button data-cac="dinheiro" onclick="cacAba('dinheiro')">Dinheiro</button><button data-cac="caes" onclick="cacAba('caes')">Cães</button><button data-cac="recordes" onclick="cacAba('recordes')">Recordes</button><button data-cac="diario" onclick="cacAba('diario')">Diário</button><button data-cac="jornal" onclick="cacAba('jornal')">Jornal</button><button data-cac="linha" onclick="cacAba('linha')">Linha do tempo</button><button data-cac="placar" onclick="cacAba('placar')">Placar</button></div></header>
+            <div class="cac-abas" id="cac-abas" role="tablist"></div><div class="cac-sub" id="cac-sub" role="tablist"></div></header>
           <div id="cac-historico" class="cac-hist" style="display:none"></div>
           <div id="cac-extra" class="cac-extra" style="display:none"></div>
           <div id="cac-rec" class="cac-grade" style="display:none"></div>
@@ -160,6 +156,7 @@
 
     <!-- lateral: contratos -->
     <aside class="lado">
+      <div class="partes" role="tablist" aria-label="Partes desta aba"></div>
       <div class="earl npc">
         <img id="npc-foto" src="/img/npc_earl.png" alt="">
         <div>

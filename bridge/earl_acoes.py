@@ -231,7 +231,7 @@ class EarlAcoes:
         t0 = time.time()
         try:
             if not self.earl_acoes_ligadas():
-                raise Recado("As ações por voz estão desligadas em Ajustes, em Pergunte ao Earl.")
+                raise Recado("As ações por voz estão desligadas em Ajustes, em Voz e Earl.")
             if nome not in NOMES:
                 raise Recado("Isso eu não sei fazer.")
             with self.__dict__.setdefault("_earl_acao_trava", threading.RLock()):

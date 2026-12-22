@@ -26,106 +26,117 @@ function desenharInstalacao() {
      ${s.jogo_aberto ? `<p class="inst-aviso">Feche o jogo para instalar.</p>` : ""}
      <button class="kit-btn" ${s.jogo && !s.jogo_aberto ? "" : "disabled"} onclick="instInstalar()">${s.mod ? "Reinstalar / atualizar o mod" : "Instalar no jogo"}</button>`);
   const usar = passo(s.pronto, 3, "Pronto",
-    s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra o <b>Diário</b> e clique em “Ler dados do jogo”.</p>
+    s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra <b>Animais › Diário</b> e clique em “Ler dados do jogo”.</p>
                 <p>Save do jogo: ${s.save ? `<code>${esc(s.save)}</code> (o app não mexe nele)` : "não encontrado ainda (aparece depois de jogar a primeira vez)"}</p>`
              : `<p>Depois de instalar, o app guarda a pasta e não pergunta mais.</p>`);
-  const visual = `<div class="inst-passo"><span class="inst-marca">${imgMapa("DA_Customization_MapIconData", "🎨")}</span><div><h4>Visual do app</h4>
-      <p>Seis visuais (Rancho, Cabana à noite, Caderno de campo, Tático, Placa de parque e Mapa em tela cheia). Troca na hora, sem fechar o app nem o jogo; cada aparelho guarda o seu.
-      Em uso aqui: <b>${esc((VISUAIS.find(v => v[0] === visualAtual()) || [, "Rancho"])[1])}</b>.</p>
-      <button class="kit-btn" onclick="abrirVisuais()">Escolher o visual</button></div></div>`;
-  const carr = (ultimoEstado || {}).carreira;
-  const zero = `<div class="inst-passo"><span class="inst-marca">↺</span><div><h4>Carreiras e jogo novo</h4>
-      <p>Cada save do jogo tem a sua carreira no app: contratos, abates, troféus, censo, barracas e patente.
-      Ao trocar de jogo, o app troca sozinho, mesmo que seja outro jogo no mesmo slot ou uma cópia de pasta de save: cada jogo é reconhecido pela data em que foi criado (um jogo que o app não conhece começa do zero). ${carr ? `Carreira em uso: <b>${esc(carr)}</b>.` : "O app descobre o save quando você entra no jogo."}</p>
-      <p>Se quiser recomeçar a carreira do jogo atual sem trocar de jogo, use o botão abaixo: o app guarda uma cópia do histórico e recomeça limpo.
-      O jogo, o mod e o Diário não são apagados.</p>
-      <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button></div></div>`;
-  const cardOn = (ultimoEstado || {}).config?.card_no_jogo !== false;
-  const card = `<div class="inst-passo"><span class="inst-marca">▣</span><div><h4>Ficha do app dentro do jogo</h4>
-      <p>Ao marcar um animal no binóculo, o card "Animal avistado" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado).
-      Os avisos de som dos animais e de indício descoberto (bebida, alimentação, descanso e circulação) também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou.
-      Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Vale a partir da próxima vez que abrir o jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${cardOn && (ultimoEstado || {}).config?.cards_situacao !== false ? "checked" : ""} onchange="cardsDoApp(this.checked)"><span>Cards do app no jogo</span></label>
-      <p>Escolha quais cards aparecem. Um tipo desligado volta a mostrar o aviso normal do jogo.</p>
-      ${[["card_tipo_som", "Card de som dos animais"], ["card_tipo_rastro", "Card de pegada e rastro"], ["card_tipo_zona", "Card de zona (comer, beber, descansar)"],
-         ["card_aviso_correndo", "Aviso \"você está correndo\" no card de som"]].map(([k, t]) =>
-        `<label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.[k] !== false ? "checked" : ""} onchange="post('/api/config', { chave: '${k}', valor: this.checked })"><span>${t}</span></label>`).join("")}
-      <p>Mapa leve: zonas, bandos, pontos e selos são desenhados de uma vez só, e o zoom fica bem mais rápido (principalmente no celular). Se algo parecer diferente, desligue aqui para voltar ao jeito de antes. Vale só para este aparelho (PC e celular têm cada um o seu).</p>
-      <label class="opcao-hud"><input type="checkbox" ${MAPA_LEVE ? "checked" : ""} onchange="trocarMapaLeve(this.checked)"><span>Mapa leve</span></label>
-      <p>Zonas de cada animal: a ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.zonas_por_animal !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'zonas_por_animal', valor: this.checked })"><span>Mostrar as zonas de cada animal</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.agenda_na_ficha !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'agenda_na_ficha', valor: this.checked })"><span>Agenda do dia na ficha do animal (quando a espécie come e dorme, e o que faz agora)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.bandos_memoria !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'bandos_memoria', valor: this.checked })"><span>Ler a simulação dos bichos na memória do jogo (só leitura): bandos ao vivo, espreita na reserva toda, aprender os bandos sem sair do lugar, troféus acompanhados e manejo ao vivo</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.emboscada_no_jogo !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'emboscada_no_jogo', valor: this.checked })"><span>Espreita no mapa do jogo (rota, ponto de espera e zona)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.aviso_chegada_emboscada !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'aviso_chegada_emboscada', valor: this.checked })"><span>Resumo falado ao chegar no círculo da espreita (vento e se o bicho ainda vai para lá)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.relevo_jogo !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'relevo_jogo', valor: this.checked })"><span>Medir no jogo o relevo e a visão do ponto da espreita (só leitura)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.aviso_bandos_aprendidos !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'aviso_bandos_aprendidos', valor: this.checked })"><span>Avisar quando aprender os bandos da área onde você está (só texto; é o que acerta a zona da espreita)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.aviso_camera_tocaia !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'aviso_camera_tocaia', valor: this.checked })"><span>Aviso falado das câmeras da reserva quando o bicho chega perto da zona da espreita (diz de que lado ele vem, sem a distância)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.descobrir_zonas_jogo === true ? "checked" : ""} onchange="post('/api/config', { chave: 'descobrir_zonas_jogo', valor: this.checked })"><span>Marcar no mapa do jogo as zonas dos bandos aprendidos (desligado: em 05/12 o jogo fechou no momento dessa marcação)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.missao_tocaia_earl !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'missao_tocaia_earl', valor: this.checked })"><span>Missão urgente do Earl para troféu veterano (abater e empalhar antes que morra de velhice)</span></label>
-      <p>Avisos falados: só na missão urgente do veterano (oferta e resumo da zona ao aceitar), ao chegar no círculo da espreita (vento e se o bicho ainda vai para lá ou se algo o assustou), quando as câmeras da reserva veem o bicho chegando à zona e no fim da espreita. Os outros avisos são só texto. Cada aparelho escolhe se fala (de fábrica, só o celular fala); aqui vale para este aparelho.</p>
-      <label class="opcao-hud"><input type="checkbox" ${falarAqui() ? "checked" : ""} onchange="falarAquiTrocar(this.checked)"><span>Falar neste aparelho</span></label>
-      <p>Barraca 3D: cada barraca montada pelo botão "Barraca" do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão.
-      Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.barraca_fisica !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'barraca_fisica', valor: this.checked })"><span>Mostrar as barracas do app no jogo (3D)</span></label>
-      <p>Modo raiz (imersão): para caçar "no escuro". O mapa do app (no PC e no celular) para de mostrar os animais, as zonas com bicho, os bandos e os feridos, e a Espreita fica desligada; continuam o seu GPS, o vento, as barracas e os contratos. Contrato aceito e terminado com o modo raiz ligado paga 25% a mais (desligar no meio tira o bônus dos contratos em andamento). Cada abate feito com ele ligado conta como "modo raiz" no placar e nos desafios.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.imersao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'imersao', valor: this.checked })"><span>Modo raiz (imersão)</span></label>
-      <p>Pouso seguro no teleporte: a viagem do app chega um pouco acima do chão, você fica parado no ar enquanto o terreno do lugar carrega (até 12 s) e só então é posto em pé no chão. Evita nascer dentro da terra ou cair do alto. Vale na próxima vez que abrir o jogo.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.pouso_seguro !== false ? "checked" : ""} onchange="post('/api/config', { chave: 'pouso_seguro', valor: this.checked })"><span>Pouso seguro no teleporte</span></label>
-      <p>Comandos do cão por voz: com o jogo na frente, segure <b>${esc(((ultimoEstado || {}).config?.voz_cao_status || {}).tecla_rotulo || "N")}</b>, espere o bipe e fale: "vem", "junto", "fica", "vai lá" (onde você mira), "examina" (procura na região, mesmo sem rastro), "muito bem" valem para todo cão; o comando especial muda com a raça do cão que está com você (Labrador: "busca"; Coonhound e Foxhound: "pega", "pega pega"; Bávaro: "cheira isso"; Braco: "procura"; Beagle: "persegue"). Assobiar também chama o cão. Bipe agudo ao soltar = comando enviado; bipe grave = não entendeu. Usa o reconhecimento de fala do próprio Windows, em português, sem internet e sem baixar nada. Com a chave do Gemini (Ajustes › Pergunte ao Earl), quando o Windows não entender, o Gemini tenta. Use fone com microfone.</p>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.voz_cao === true ? "checked" : ""} onchange="post('/api/config', { chave: 'voz_cao', valor: this.checked })"><span>Comandos do cão por voz</span></label>
-      ${vozCaoStatus()}
-      ${lunetaTeclaEscolha()}
-      ${earlBloco()}
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.cao_alcance_maior ? "checked" : ""} onchange="post('/api/config', { chave: 'cao_alcance_maior', valor: this.checked })"><span>Cães com alcance maior (150 m)</span></label>
-      <p><small>Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m,
-      visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.</small></p></div></div>`;
-  const autoOn = (ultimoEstado || {}).config?.relatos_auto !== false;
-  const relato = `<div class="inst-passo"><span class="inst-marca">✉</span><div><h4>Erros e sugestões</h4>
-      <p>Mande direto para quem cuida do app. Com "Enviar erros para correção" ligado, os erros técnicos vão sozinhos e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app (sem nada pessoal).</p>
-      <div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>
-        <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
-        <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
-      <div id="rel-lista"><small>Carregando os seus envios…</small></div>
-      <label class="opcao-hud"><input type="checkbox" ${autoOn ? "checked" : ""} onchange="post('/api/config', { chave: 'relatos_auto', valor: this.checked })"><span>Enviar erros para correção (sozinho, com os dados técnicos; nada pessoal)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${(ultimoEstado || {}).config?.versoes_teste === true ? "checked" : ""} onchange="post('/api/config', { chave: 'versoes_teste', valor: this.checked })"><span>Receber versões de teste (chegam na hora, antes de serem liberadas para todos; podem ter erros)</span></label></div></div>`;
-  const fiscOn = (ultimoEstado || {}).config?.fiscal_manejo !== false;
-  const mjOn = (ultimoEstado || {}).config?.manejo_no_jogo !== false;
-  const mjJogo = `<div class="inst-passo"><span class="inst-marca">☰</span><div><h4>Manejo na caixa de objetivos do jogo</h4>
-      <p>Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).</p>
-      <label class="opcao-hud"><input type="checkbox" ${mjOn ? "checked" : ""} onchange="post('/api/config', { chave: 'manejo_no_jogo', valor: this.checked })"><span>Mostrar o manejo no jogo</span></label></div></div>`;
-  const fisc = `<div class="inst-passo"><span class="inst-marca">${imgTag("NPC.Vendor.Ranger", "⚖")}</span><div><h4>Fiscal do manejo</h4>
-      <p>Usa o censo da reserva para multar abates que prejudicam a população: $300 pelo melhor macho do bando (PROTEGER) e $200 por fêmea de espécie com poucas fêmeas. Só cobra se você tiver o dinheiro.</p>
-      <label class="opcao-hud"><input type="checkbox" ${fiscOn ? "checked" : ""} onchange="post('/api/config', { chave: 'fiscal_manejo', valor: this.checked })"><span>Multas do fiscal</span></label></div></div>`;
+  const cfg = (ultimoEstado || {}).config || {}, carr = (ultimoEstado || {}).carreira;
   const cp = (ultimoEstado || {}).compat || {};
   const icone = g => g.pulado ? "–" : (g.ok ? "✓" : "✗");
   const avisosCp = [
-    cp.mod_mudo ? "O jogo está aberto mas o mod não responde. Se o jogo acabou de atualizar, reinstale o mod (botão acima) e reabra o jogo." : "",
+    cp.mod_mudo ? "O jogo está aberto mas o mod não responde. Se o jogo acabou de atualizar, reinstale o mod (em Instalação, nesta mesma aba) e reabra o jogo." : "",
     cp.precisa_reler ? "O jogo mudou desde a última leitura dos dados (armas, munições, roupas, cães). Para trazer o que é novo, use o botão Ler os dados de novo, dentro de uma reserva." : "",
     (cp.censo_suspeito || []).length ? "O censo de " + cp.censo_suspeito.join(", ") + " veio num formato que o app não reconhece e foi ignorado (o jogo deve ter mudado o save)." : "",
     (cp.ruins || []).length ? "Desligado por segurança até a próxima versão do app: " + (cp.grupos || []).filter(g => cp.ruins.includes(g.grupo)).map(g => g.nome).join(", ") + "." : ""
   ].filter(Boolean);
-  const compatSec = `<div class="inst-passo"><span class="inst-marca">⟳</span><div><h4>Compatibilidade com o jogo</h4>
-      <p>Quando o jogo atualiza, o app confere sozinho (ao entrar numa reserva) se o que ele usa dentro do jogo continua no lugar. O que quebrou é desligado para não fechar o jogo, e o resto continua.</p>
-      <p>Versão do jogo: <b>${esc(cp.versao_jogo || "desconhecida")}</b>${cp.mudou_em ? ` · mudou em ${new Date(cp.mudou_em * 1000).toLocaleDateString("pt-BR")}` : ""}
+
+  const geral = [ajBloco("Aparência", `<p>Visual em uso neste aparelho: <b>${esc((VISUAIS.find(v => v[0] === visualAtual()) || [, "Rancho"])[1])}</b></p>
+      <button class="kit-btn" onclick="abrirVisuais()">Escolher o visual</button>
+      ${ajOp(MAPA_LEVE, "trocarMapaLeve(this.checked)", "Mapa leve", "Zonas, bandos, pontos e selos são desenhados de uma vez só, e o zoom fica bem mais rápido (principalmente no celular). Se algo parecer diferente, desligue para voltar ao jeito de antes. Vale só para este aparelho (PC e celular têm cada um o seu).")}`,
+      "São seis visuais: Rancho, Cabana à noite, Caderno de campo, Tático, Placa de parque e Mapa em tela cheia. A troca é na hora, sem fechar o app nem o jogo, e cada aparelho guarda o seu."),
+    ajBloco("Atualizações", `<p>Versão do app: <b>${esc((ultimoEstado || {}).versao || "")}</b></p>
+      ${ajCfg("versoes_teste", false, "Receber versões de teste", "Chegam na hora, antes de serem liberadas para todos; podem ter erros.")}`,
+      "As versões novas chegam pelo botão “Procurar atualização”, no menu ☰ do alto da tela.")];
+
+  const noJogo = [ajBloco("Cards e fichas", `
+      ${ajOp(cfg.card_no_jogo !== false && cfg.cards_situacao !== false, "cardsDoApp(this.checked)", "Cards do app no jogo", "Ao marcar um animal no binóculo, o card \"Animal avistado\" do jogo vira a ficha do app (a mesma do mapa: peso, genética, ABATER/PROTEGER, alvejado). Os avisos de som dos animais e de indício descoberto (bebida, alimentação, descanso e circulação) também viram cards do app, com o que o som quer dizer e quantas zonas daquele tipo você já achou. Ligado de fábrica. Se notar algum problema, desligue aqui. Só no PC. Vale a partir da próxima vez que abrir o jogo.")}
+      <div class="aj-filhos"><p class="item-sub">Quais cards aparecem (um tipo desligado volta a mostrar o aviso normal do jogo):</p>
+      ${ajCfg("card_tipo_som", true, "Som dos animais")}${ajCfg("card_tipo_rastro", true, "Pegada e rastro")}${ajCfg("card_tipo_zona", true, "Zona (comer, beber, descansar)")}
+      ${ajCfg("card_aviso_correndo", true, "Aviso “você está correndo” no card de som")}</div>
+      ${ajCfg("zonas_por_animal", true, "Zonas de cada animal na ficha", "A ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.")}
+      ${ajCfg("agenda_na_ficha", true, "Agenda do dia na ficha", "Quando a espécie come e dorme, e o que faz agora.")}
+      ${ajCfg("manejo_no_jogo", true, "Manejo na caixa de objetivos", "Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).")}`),
+    ajBloco("Espreita", `
+      ${ajCfg("emboscada_no_jogo", true, "Espreita no mapa do jogo", "Mostra no mapa do próprio jogo a rota, o ponto de espera e a zona.")}
+      ${ajCfg("aviso_chegada_emboscada", true, "Resumo falado ao chegar", "Fala ao chegar no círculo da espreita: o vento e se o bicho ainda vai para lá.")}
+      ${ajCfg("aviso_camera_tocaia", true, "Aviso das câmeras da reserva", "Aviso falado quando o bicho chega perto da zona da espreita. Diz de que lado ele vem, sem a distância.")}
+      ${ajCfg("aviso_bandos_aprendidos", true, "Avisar quando aprender os bandos", "Avisa quando o app aprende os bandos da área onde você está. Só texto; é o que acerta a zona da espreita.")}
+      ${ajCfg("relevo_jogo", true, "Medir o relevo e a visão do ponto", "Mede no jogo o relevo e a visão do ponto da espreita. Só leitura.")}`),
+    ajBloco("Animais e manejo", `
+      ${ajCfg("bandos_memoria", true, "Ler a simulação dos animais", "Lê a simulação dos bichos na memória do jogo (só leitura). É o que traz os bandos ao vivo, a espreita na reserva toda, o aprendizado dos bandos sem sair do lugar, os troféus acompanhados e o manejo ao vivo.")}
+      ${ajCfg("descobrir_zonas_jogo", false, "Marcar as zonas dos bandos no mapa do jogo", "Marca no mapa do jogo as zonas dos bandos aprendidos. Desligado de fábrica: em 05/12 o jogo fechou no momento dessa marcação.")}
+      ${ajCfg("missao_tocaia_earl", true, "Missão urgente do troféu veterano", "O Earl oferece uma missão urgente para um troféu veterano: abater e empalhar antes que ele morra de velhice.")}
+      ${ajCfg("fiscal_manejo", true, "Multas do fiscal", "Usa o censo da reserva para multar abates que prejudicam a população: $300 pelo melhor macho do bando (PROTEGER) e $200 por fêmea de espécie com poucas fêmeas. Só cobra se você tiver o dinheiro.")}`),
+    ajBloco("Caçador, cães e barraca", `
+      ${ajCfg("imersao", false, "Modo raiz (imersão)", "Para caçar “no escuro”. O mapa do app (no PC e no celular) para de mostrar os animais, as zonas com bicho, os bandos e os feridos, e a Espreita fica desligada; continuam o seu GPS, o vento, as barracas e os contratos. Contrato aceito e terminado com o modo raiz ligado paga 25% a mais (desligar no meio tira o bônus dos contratos em andamento). Cada abate feito com ele ligado conta como “modo raiz” no placar e nos desafios.")}
+      ${ajCfg("pouso_seguro", true, "Pouso seguro no teleporte", "A viagem do app chega um pouco acima do chão, você fica parado no ar enquanto o terreno do lugar carrega (até 12 s) e só então é posto em pé no chão. Evita nascer dentro da terra ou cair do alto. Vale na próxima vez que abrir o jogo.")}
+      ${ajCfg("barraca_fisica", true, "Barracas do app no jogo (3D)", "Cada barraca montada pelo botão “Barraca” do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão. Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.")}
+      ${ajCfg("cao_alcance_maior", false, "Cães com alcance maior (150 m)", "Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m, visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.")}
+      ${lunetaTeclaEscolha()}`)];
+
+  const carreira = [ajBloco("Carreiras e jogo novo", `<p>${carr ? `Carreira em uso: <b>${esc(carr)}</b>` : "O app descobre o save quando você entra no jogo."}</p>
+      <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button>`,
+      "Cada save do jogo tem a sua carreira no app: contratos, abates, troféus, censo, barracas e patente. Ao trocar de jogo, o app troca sozinho, mesmo que seja outro jogo no mesmo slot ou uma cópia de pasta de save: cada jogo é reconhecido pela data em que foi criado (um jogo que o app não conhece começa do zero). Se quiser recomeçar a carreira do jogo atual sem trocar de jogo, use o botão: o app guarda uma cópia do histórico e recomeça limpo. O jogo, o mod e o Diário não são apagados."),
+    // 17/12 (usuário, 11h18: "Botão de voltar para o save antes da história começar: OK"): só no PC e com o jogo fechado
+    ajBloco("História: voltar para a cópia", `<div id="inst-hist"><p class="item-sub">Carregando…</p></div>`)];
+
+  // a instalação vem primeiro só enquanto falta instalar
+  const instalar = NO_PC ? [ajBloco("Instalação", jogo + mod + usar)] : [];
+  const ajudaAba = [...(s.pronto ? [] : instalar), ajBloco("Compatibilidade com o jogo", `<p>Versão do jogo: <b>${esc(cp.versao_jogo || "desconhecida")}</b>${cp.mudou_em ? ` · mudou em ${new Date(cp.mudou_em * 1000).toLocaleDateString("pt-BR")}` : ""}
       · ${cp.atual && cp.testado_em ? `conferido em ${new Date(cp.testado_em * 1000).toLocaleString("pt-BR")}` : "ainda não conferido nesta versão"}</p>
       ${avisosCp.map(t => `<p class="compat-aviso">${esc(t)}</p>`).join("")}
-      ${(cp.grupos || []).length ? `<ul class="compat-lista">${cp.grupos.map(g => `<li class="${g.pulado ? "pul" : (g.ok ? "ok" : "ruim")}"><b>${icone(g)}</b> ${esc(g.nome)}${g.pulado ? " <small>(confere dentro da reserva)</small>" : ""}${!g.ok && !g.pulado && g.falhas.length ? ` <small>${esc(g.falhas.slice(0, 2).join(", "))}</small>` : ""}</li>`).join("")}</ul>` : ""}
+      ${(cp.grupos || []).length ? `<details class="aj-det" ${(cp.grupos || []).some(g => !g.ok && !g.pulado) ? "open" : ""}><summary>O que foi conferido (${cp.grupos.filter(g => g.ok).length} de ${cp.grupos.length} certos)</summary><ul class="compat-lista">${cp.grupos.map(g => `<li class="${g.pulado ? "pul" : (g.ok ? "ok" : "ruim")}"><b>${icone(g)}</b> ${esc(g.nome)}${g.pulado ? " <small>(confere dentro da reserva)</small>" : ""}${!g.ok && !g.pulado && g.falhas.length ? ` <small>${esc(g.falhas.slice(0, 2).join(", "))}</small>` : ""}</li>`).join("")}</ul></details>` : ""}
       <button class="kit-btn sec" onclick="compatTestar()">Conferir agora</button>
       <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button>
-      ${cp.precisa_reler ? `<button class="kit-btn" onclick="compatReler(this)">Ler os dados de novo</button>` : ""}
-      <p class="item-sub" style="margin-top:10px">${(ultimoEstado || {}).config?.mod_desligado
+      ${cp.precisa_reler ? `<button class="kit-btn" onclick="compatReler(this)">Ler os dados de novo</button>` : ""}`,
+      "Quando o jogo atualiza, o app confere sozinho (ao entrar numa reserva) se o que ele usa dentro do jogo continua no lugar. O que quebrou é desligado para não fechar o jogo, e o resto continua."),
+    ajBloco("Erros e sugestões", `<div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>
+        <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
+        <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
+      <div id="rel-lista"><small>Carregando os seus envios…</small></div>
+      ${ajCfg("relatos_auto", true, "Enviar erros para correção", "Os erros técnicos vão sozinhos, e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app. Nada pessoal.")}`,
+      "Vai direto para quem cuida do app. A resposta aparece aqui mesmo."),
+    ajBloco("Desligar o mod (emergência)", `<p>${cfg.mod_desligado
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
-      <button class="kit-btn ${(ultimoEstado || {}).config?.mod_desligado ? "" : "sec"}" onclick="modLigar(${(ultimoEstado || {}).config?.mod_desligado ? "true" : "false"})">${(ultimoEstado || {}).config?.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod (emergência)"}</button></div></div>`;
-  // 17/12 (usuário, 11h18: "Botão de voltar para o save antes da história começar: OK"): só no PC e com o jogo fechado
-  const histSec = `<div class="inst-passo"><span class="inst-marca">↩</span><div><h4>História: voltar para a cópia</h4><div id="inst-hist"><p class="item-sub">Carregando…</p></div></div></div>`;
-  moModal(`<header class="mo-jan-topo"><div><h3>${NO_PC ? "Instalação e ajustes" : "Ajustes"}</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")} · as atualizações chegam pelo botão “Procurar atualização”</small></div>
-      <button class="mo-x" onclick="instFechar()">✕</button></header>
-    <div class="mo-jan-corpo inst">${NO_PC ? jogo + mod + usar : ""}${visual}${compatSec}${NO_PC ? histSec : ""}${relato}${card}${fisc}${mjJogo}${NO_PC ? zero : ""}</div>
-    <footer class="mo-jan-rodape">${s.pronto ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);  relCarregar();
+      <button class="kit-btn ${cfg.mod_desligado ? "" : "sec"}" onclick="modLigar(${cfg.mod_desligado ? "true" : "false"})">${cfg.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod"}</button>`), ...(s.pronto ? instalar : [])];
+
+  // 22/12 (usuário: "criar abas nos ajustes pra não ficar uma lista enorme de coisas")
+  const abas = [["geral", "Geral", geral], ["jogo", "No jogo", noJogo], ["voz", "Voz e Earl", vozAjustes()], ...(NO_PC ? [["carreira", "Carreira", carreira]] : []), ["ajuda", "Ajuda", ajudaAba]];
+  if (!abas.some(a => a[0] === ajAba)) ajAba = s.pronto || !NO_PC ? "geral" : "ajuda";
+  moModal(`<header class="mo-jan-topo"><div><h3>Ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")}</small></div>
+      <button class="mo-x" onclick="instFechar()" aria-label="Fechar">✕</button></header>
+    <nav class="cac-abas aj-abas" role="tablist">${abas.map(([k, n]) => `<button role="tab" data-aj="${k}" class="${k === ajAba ? "ativo" : ""}" onclick="ajTrocar('${k}')">${n}</button>`).join("")}</nav>
+    <div class="mo-jan-corpo inst">${abas.map(([k, , h]) => `<div class="aj-pag" data-aj="${k}" ${k === ajAba ? "" : "hidden"}>${ajColunas(h)}</div>`).join("")}</div>
+    <footer class="mo-jan-rodape">${s.pronto || !NO_PC ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);
+  relCarregar();
   if (typeof hiAjustes === "function") hiAjustes();
 }
+let ajAba = null;
+function ajTrocar(k) {
+  ajAba = k;
+  document.querySelectorAll(".aj-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.aj === k));
+  document.querySelectorAll(".aj-pag").forEach(p => { p.hidden = p.dataset.aj !== k; });
+  const c = document.querySelector(".mo-jan-corpo.inst");
+  if (c) c.scrollTop = 0;
+}
+// uma linha curta por opção; a explicação inteira abre no "?"
+const ajMais = (txt) => txt ? `<button type="button" class="ajuda aj-q" aria-expanded="false" aria-label="Explicação" onclick="ajAbrir(this)">?</button>` : "";
+const ajTexto = (txt) => txt ? `<p class="aj-mais" hidden>${txt}</p>` : "";
+function ajAbrir(b) {
+  const p = b.parentElement.querySelector(":scope > .aj-mais");
+  if (!p) return;
+  p.hidden = !p.hidden;
+  b.setAttribute("aria-expanded", String(!p.hidden));
+}
+const ajOp = (ligado, muda, nome, explica, trava) => `<div class="aj-op"><label class="opcao-hud"><input type="checkbox" ${ligado ? "checked" : ""} ${trava ? "disabled" : ""} onchange="${muda}"><span>${nome}</span></label>${ajMais(explica)}${ajTexto(explica)}</div>`;
+// opção guardada na configuração do app; "fabrica" é como ela vem
+const ajCfg = (chave, fabrica, nome, explica) => {
+  const v = ((ultimoEstado || {}).config || {})[chave];
+  return ajOp(fabrica ? v !== false : !!v, `post('/api/config', { chave: '${chave}', valor: this.checked })`, nome, explica);
+};
+// duas colunas no PC (blocos alternados, sem vão entre eles); no celular, uma só, na ordem certa
+const ajColunas = (bl) => [0, 1].map(c => `<div class="aj-col">${bl.map((b, n) => n % 2 === c ? b.replace('class="aj-bloco"', `class="aj-bloco" style="order:${n}"`) : "").join("")}</div>`).join("");
+const ajBloco = (titulo, corpo, explica) => `<section class="aj-bloco"><div class="aj-tit"><h4>${titulo}</h4>${ajMais(explica)}${ajTexto(explica)}</div>${corpo}</section>`;
 // 08/12: depois de uma atualização do jogo, relê fotos, cães, armas, roupas e itens (o botão do Diário só aparece na 1ª vez)
 async function compatReler(botao) {
   const r = await post("/api/exportar_dados", {});
@@ -226,7 +237,7 @@ function vozCaoStatus() {
   const cao = v.cao || v.tipo ? `<p><b>${esc(v.cao || "Seu cão")}</b>${v.tipo ? ` · ${esc(v.tipo)}` : ""}</p>` : "<p>Sem cão em campo: valem as palavras de sempre.</p>";
   const pal = (v.palavras || []).map(p => `<li><b>${esc(p.acao)}:</b> ${p.frases.map(f => `"${esc(f)}"`).join(", ")}</li>`).join("");
   const rot = esc(v.tecla_rotulo || "N");
-  return `<p>${v.pronto ? `Voz do cão pronta: segure ${rot} no jogo.` + tec : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${vozTeclaEscolha(v)}${cao}${pal ? `<ul class="voz-palavras">${pal}</ul>` : ""}`;
+  return `<p>${v.pronto ? `Voz do cão pronta: segure ${rot} no jogo.` + tec : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${vozTeclaEscolha(v)}${cao}${pal ? `<details class="aj-det"><summary>Palavras que valem agora</summary><ul class="voz-palavras">${pal}</ul></details>` : ""}`;
 }
 
 // 10/12 (usuário: "tecla H que tira e põe a luneta da arma na mão, liga e desliga"): a tecla da luneta.
@@ -240,11 +251,11 @@ function lunetaTeclaEscolha() {
   const resto = v.teclas.filter(k => !sug.includes(k));
   const rot = (v.teclas.find(k => k.k === v.tecla) || {}).rotulo;
   const aviso = v.ocupada ? `<p style="color:#b3261e">A tecla ${esc(rot)} também faz algo no jogo (${esc(v.ocupada)}). Escolha uma das livres.</p>` : "";
-  return `<div class="voz-tecla"><p><b>Luneta na tecla:</b> com a arma na mão, aperte ${v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.</p>
-      <label>Tecla da luneta: <select onchange="post('/api/config', { chave: 'luneta_tecla', valor: this.value })">
+  return `<div class="aj-op"><label>Tecla da luneta: <select onchange="post('/api/config', { chave: 'luneta_tecla', valor: this.value })">
       <option value="" ${v.tecla ? "" : "selected"}>Desligada</option>
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
-      ${detectarBtn("luneta_tecla")}${aviso}</div>`;
+      ${ajMais("x")}${ajTexto(`Com a arma na mão, aperte ${v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.`)}
+      <div class="aj-botoes aj-larg">${detectarBtn("luneta_tecla")}</div>${aviso}</div>`;
 }
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
@@ -263,7 +274,7 @@ async function volumeMudou(chave, qual, valor) {
 }
 function earlBloco() {
   const e = ((ultimoEstado || {}).config || {}).earl;
-  if (!e) return "";
+  if (!e) return [];
   const livres = e.livres || [];
   const ops = k => `<option value="${esc(k.k)}" ${k.k === e.tecla ? "selected" : ""}>${esc(k.rotulo)}${k.ocupada ? ` — no jogo: ${esc(k.ocupada)}` : ""}</option>`;
   const sug = e.teclas.filter(k => livres.includes(k.k) || k.k === e.tecla).sort((a, b) => livres.indexOf(a.k) - livres.indexOf(b.k));
@@ -271,50 +282,55 @@ function earlBloco() {
   const aviso = e.ocupada ? `<p style="color:#b3261e">A tecla ${esc(e.rotulo)} também faz algo no jogo (${esc(e.ocupada)}). Escolha uma das livres.</p>` : "";
   const conv = (e.conversa || []).map(c => `<li><small>${new Date(c.ts * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>
       ${c.pergunta ? `<b>Você:</b> ${esc(c.pergunta)}<br>` : ""}<b>Earl:</b> ${esc(c.resposta)}</li>`).join("");
-  return `<div class="voz-tecla earl-bloco"><h4>Pergunte ao Earl</h4>
-      <p>No jogo, segure <b>${e.tecla ? esc(e.rotulo) : "a tecla escolhida"}</b>, espere o bipe, pergunte e solte. O Earl responde falando${e.voz_pc ? "" : " (ligue a voz no PC abaixo)"}.
-      Vale qualquer coisa que o app lê: onde está um animal, qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou).
-      Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis (crie em aistudio.google.com › Get API key). Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.</p>
-      <label class="opcao-hud"><input type="checkbox" ${e.ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ia', valor: this.checked }).then(atualizar)"><span>Pergunte ao Earl</span></label>
-      ${earlAoVivo(e)}
-      <details class="earl-tutorial"><summary>Como conseguir a chave grátis do Gemini (2 minutos)</summary><ol>
+  const mudar = (chave, dep) => `post('/api/config', { chave: '${chave}', valor: this.checked })${dep ? ".then(atualizar)" : ""}`;
+  return [ajBloco("Pergunte ao Earl", `
+      ${ajOp(e.ligado, mudar("earl_ia", 1), "Pergunte ao Earl", `No jogo, segure <b>${e.tecla ? esc(e.rotulo) : "a tecla escolhida"}</b>, espere o bipe, pergunte e solte. O Earl responde falando${e.voz_pc ? "" : " (ligue a voz no PC abaixo)"}. Vale qualquer coisa que o app lê: onde está um animal, qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou). Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis. Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.`)}
+      <div class="voz-tecla"><label>Tecla para perguntar: <select onchange="post('/api/config', { chave: 'earl_tecla', valor: this.value }).then(atualizar)">
+      <option value="" ${e.tecla ? "" : "selected"}>Nenhuma (só por escrito)</option>
+      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
+      ${detectarBtn("earl_tecla")}${aviso}</div>
+      ${ajOp(e.voz_pc, mudar("earl_voz_pc"), "O Earl fala a resposta no PC", "Sem a conexão ao vivo, usa a voz do Windows, em português.")}
+      ${ajOp(e.acoes, mudar("earl_acoes", 1), "O Earl também faz o que você manda", `O que dá para mandar:<br>
+        · “Troca a arma do espaço 1 para espingarda com munição para faisão”<br>
+        · “Põe munição de uapiti no rifle” · “Tira a luneta do espaço 2” · “Põe um silenciador”<br>
+        · “Põe o chamador de pato no espaço 5” · “Tira o telêmetro”<br>
+        · “Monta a mochila da missão” · “Veste a roupa da missão” · “Monta a mochila para lobo”<br>
+        · “Aceita o contrato do lobo” · “Marca no mapa o carneiro mais perto”<br>
+        · “Desfaz” volta a mochila para como estava<br>
+        Ele muda só o que você pedir. Para comprar algo que falta, pergunta antes e espera o seu sim.`)}
+      <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
+        <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
+      ${conv ? `<details class="aj-det"><summary>Últimas conversas</summary><ul class="earl-conversa">${conv}</ul></details>` : ""}`),
+    ajBloco("Chave do Gemini", `<div class="rel-form"><input id="earl-chave" type="password" autocomplete="off" placeholder="${e.chave ? `Chave salva (termina em ${esc(e.chave_fim)})` : "Cole aqui a chave do Gemini"}">
+        <div class="aj-botoes"><button class="kit-btn sec" onclick="earlChave()">Salvar chave</button>
+        <button class="kit-btn sec" ${e.chave ? "" : "disabled"} onclick="earlTeste(this)">Testar a chave</button></div></div>
+      <details class="aj-det earl-tutorial" ${e.chave ? "" : "open"}><summary>Como conseguir a chave grátis (2 minutos)</summary><ol>
         <li>No navegador, abra <b>aistudio.google.com/apikey</b> e entre com a sua conta Google.</li>
         <li>Clique em <b>Create API key</b> (Criar chave de API). Se pedir, dê um nome (ex.: Earl) e escolha ou crie um projeto.</li>
         <li>Clique em <b>Create key</b> e depois no ícone de copiar ao lado da chave.</li>
-        <li>Volte aqui, cole no campo abaixo e toque em <b>Salvar chave</b>. Depois, <b>Testar a chave</b>.</li></ol>
+        <li>Volte aqui, cole no campo acima e toque em <b>Salvar chave</b>. Depois, <b>Testar a chave</b>.</li></ol>
         <p><small>É de graça e não pede cartão: o plano grátis tem um limite de perguntas por dia, que volta às 5h (horário de Brasília). Não passe a sua chave para ninguém. Se já usa uma chave do Gemini em outro app, pode usar a mesma; ela só divide o limite do dia.</small></p></details>
-      <div class="rel-form"><input id="earl-chave" type="password" autocomplete="off" placeholder="${e.chave ? `Chave salva (termina em ${esc(e.chave_fim)})` : "Cole aqui a chave do Gemini"}">
-        <button class="kit-btn sec" onclick="earlChave()">Salvar chave</button>
-        <button class="kit-btn sec" ${e.chave ? "" : "disabled"} onclick="earlTeste(this)">Testar a chave</button></div>
-      <label>Tecla para perguntar: <select onchange="post('/api/config', { chave: 'earl_tecla', valor: this.value }).then(atualizar)">
-      <option value="" ${e.tecla ? "" : "selected"}>Nenhuma (só por escrito)</option>
-      <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
-      ${detectarBtn("earl_tecla")}${aviso}
-      <label class="opcao-hud"><input type="checkbox" ${e.voz_pc ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_voz_pc', valor: this.checked })"><span>O Earl fala a resposta no PC (voz do Windows, em português)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.acoes ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_acoes', valor: this.checked }).then(atualizar)"><span>O Earl também faz o que você manda</span></label>
-      <details class="earl-tutorial"><summary>O que dá para mandar</summary><ul>
-        <li>"Troca a arma do espaço 1 para espingarda com munição para faisão"</li>
-        <li>"Põe munição de uapiti no rifle" · "Tira a luneta do espaço 2" · "Põe um silenciador"</li>
-        <li>"Põe o chamador de pato no espaço 5" · "Tira o telêmetro"</li>
-        <li>"Monta a mochila da missão" · "Veste a roupa da missão" · "Monta a mochila para lobo"</li>
-        <li>"Aceita o contrato do lobo" · "Marca no mapa o carneiro mais perto"</li>
-        <li>"Desfaz" volta a mochila para como estava</li></ul>
-        <p><small>Ele muda só o que você pedir. Para comprar algo que falta, pergunta antes e espera o seu sim.</small></p></details>
-      <h5>Volume da voz (no PC)</h5>
+      ${earlAoVivo(e)}
+      ${e.chave ? earlUso(e.uso) : ""}`),
+    ajBloco("Volume da voz (no PC)", `
       ${volumeVoz("volume_earl", "earl", "Voz do Earl", "respostas e avisos", e.volume)}
-      ${volumeVoz("volume_narracao", "narracao", "Narração da história", "cards no jogo e botão Ouvir", e.volume_narracao)}
-      <p><small>Ao soltar o controle, o PC toca alguns segundos de uma fala no volume novo. Não gasta a chave.</small></p>
-      <h5>O que mais usa a sua chave</h5>
-      <p><small>Sem chave, sem internet ou quando a cota do dia acaba, tudo isto volta sozinho a funcionar como antes.</small></p>
-      <label class="opcao-hud"><input type="checkbox" ${e.avisos_voz ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_avisos_voz', valor: this.checked })"><span>Avisos falados na voz do Earl (no PC): espreita, missão urgente e alvo abatido, com as palavras dele. Precisa da conexão sempre ligada; sem ela, o aviso sai como antes</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.voz_cao_gemini ? "checked" : ""} onchange="post('/api/config', { chave: 'gemini_voz_cao', valor: this.checked })"><span>Comandos do cão por voz: quando o Windows não entender (ex.: "pega pega"), o Gemini tenta entender. Leva 1 a 5 segundos; "vai lá" continua só pelo Windows</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.narracao ? "checked" : ""} onchange="post('/api/config', { chave: 'narracao_historia', valor: this.checked }).then(atualizar)"><span>Narração da história: as telas e as missões de A Linhagem lidas em voz alta, com uma voz para o narrador e outra para cada personagem (botão Ouvir na aba História). Cada texto usa a chave uma vez só: o áudio fica guardado no PC</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.narracao_no_jogo ? "checked" : ""} ${e.narracao ? "" : "disabled"} onchange="post('/api/config', { chave: 'narracao_no_jogo', valor: this.checked })"><span>Ler também dentro do jogo, junto com os cards da história (o card fica na tela enquanto a voz lê)</span></label>
-      <label class="opcao-hud"><input type="checkbox" ${e.contratos_gemini ? "checked" : ""} onchange="post('/api/config', { chave: 'gemini_contratos', valor: this.checked })"><span>Contratos com pedido de morador: cada contrato novo ganha quem da região pediu e por quê (texto do Gemini). A regra e o pagamento continuam sendo os do app. Um pedido serve para todas as ofertas novas</span></label>
-      <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">
-        <button class="kit-btn" ${e.ligado && e.chave ? "" : "disabled"} onclick="earlPerguntar(document.getElementById('earl-pergunta'))">Perguntar</button></div>
-      ${conv ? `<ul class="earl-conversa">${conv}</ul>` : ""}
-      ${e.chave ? earlUso(e.uso) : ""}</div>`;
+      ${volumeVoz("volume_narracao", "narracao", "Narração da história", "cards no jogo e botão Ouvir", e.volume_narracao)}`,
+      "Ao soltar o controle, o PC toca alguns segundos de uma fala no volume novo. Não gasta a chave."),
+    ajBloco("O que mais usa a sua chave", `
+      ${ajOp(e.narracao, mudar("narracao_historia", 1), "Narração da história", "As telas e as missões de A Linhagem lidas em voz alta, com uma voz para o narrador e outra para cada personagem (botão Ouvir em Missões › História). Cada texto usa a chave uma vez só: o áudio fica guardado no PC.")}
+      ${ajOp(e.narracao_no_jogo, mudar("narracao_no_jogo"), "Ler também dentro do jogo", "Junto com os cards da história; o card fica na tela enquanto a voz lê.", !e.narracao)}
+      ${ajOp(e.avisos_voz, mudar("earl_avisos_voz"), "Avisos falados na voz do Earl", "No PC: espreita, missão urgente e alvo abatido, com as palavras dele. Precisa da conexão sempre ligada; sem ela, o aviso sai como antes.")}
+      ${ajOp(e.voz_cao_gemini, mudar("gemini_voz_cao"), "Ajuda nos comandos do cão", "Quando o Windows não entender o comando do cão por voz (ex.: “pega pega”), o Gemini tenta entender. Leva 1 a 5 segundos; “vai lá” continua só pelo Windows.")}
+      ${ajOp(e.contratos_gemini, mudar("gemini_contratos"), "Contratos com pedido de morador", "Cada contrato novo ganha quem da região pediu e por quê (texto do Gemini). A regra e o pagamento continuam sendo os do app. Um pedido serve para todas as ofertas novas.")}`,
+      "Sem chave, sem internet ou quando a cota do dia acaba, tudo isto volta sozinho a funcionar como antes.")];
+}
+// 22/12: a aba "Voz e Earl" dos Ajustes
+function vozAjustes() {
+  const v = ((ultimoEstado || {}).config || {}).voz_cao_status || {};
+  return [...earlBloco(), ajBloco("Comandos do cão por voz", `
+      ${ajCfg("voz_cao", false, "Comandos do cão por voz", `Com o jogo na frente, segure <b>${esc(v.tecla_rotulo || "N")}</b>, espere o bipe e fale: “vem”, “junto”, “fica”, “vai lá” (onde você mira), “examina” (procura na região, mesmo sem rastro), “muito bem” valem para todo cão; o comando especial muda com a raça do cão que está com você (Labrador: “busca”; Coonhound e Foxhound: “pega”, “pega pega”; Bávaro: “cheira isso”; Braco: “procura”; Beagle: “persegue”). Assobiar também chama o cão. Bipe agudo ao soltar = comando enviado; bipe grave = não entendeu. Usa o reconhecimento de fala do próprio Windows, em português, sem internet e sem baixar nada. Com a chave do Gemini, quando o Windows não entender, o Gemini tenta. Use fone com microfone.`)}
+      ${vozCaoStatus()}`),
+    ajBloco("Avisos falados do app", ajOp(falarAqui(), "falarAquiTrocar(this.checked)", "Falar neste aparelho", "Os avisos falados são só estes: na missão urgente do veterano (oferta e resumo da zona ao aceitar), ao chegar no círculo da espreita (vento e se o bicho ainda vai para lá ou se algo o assustou), quando as câmeras da reserva veem o bicho chegando à zona e no fim da espreita. Os outros avisos são só texto. Cada aparelho escolhe se fala (de fábrica, só o celular fala); aqui vale para este aparelho."))];
 }
 // 21/12: quanto deste app já foi para o Gemini hoje (o Google não informa pela API quanto falta)
 function earlUso(u) {
@@ -324,7 +340,7 @@ function earlUso(u) {
   const mods = (u.modelos || []).map(m => `<tr><td>${esc(m.modelo)}</td><td>${m.pedidos}</td><td>${m.cota_dia ? `<b style="color:#b3261e">acabou a cota de hoje</b>` : m.cota_minuto ? `${m.cota_minuto}× “espere um minuto”` : "ok"}</td></tr>`).join("");
   const av = u.ao_vivo || {};
   const sem = (u.semana || []).map(d => `${esc(d.dia.slice(8, 10) + "/" + d.dia.slice(5, 7))}: ${d.pedidos}${d.falas_ao_vivo ? ` + ${d.falas_ao_vivo} ao vivo` : ""}`).join(" · ");
-  return `<details class="earl-uso" open><summary><b>Uso do Gemini hoje</b> (deste app): ${u.total} pedido${u.total === 1 ? "" : "s"}${av.falas ? ` + ${av.falas} fala${av.falas === 1 ? "" : "s"} ao vivo` : ""}. Zera às ${zera}.</summary>
+  return `<details class="aj-det earl-uso"><summary><b>Uso do Gemini hoje</b> (deste app): ${u.total} pedido${u.total === 1 ? "" : "s"}${av.falas ? ` + ${av.falas} fala${av.falas === 1 ? "" : "s"} ao vivo` : ""}. Zera às ${zera}.</summary>
       ${u.esgotados && u.esgotados.length ? `<p style="color:#b3261e">Cota de hoje acabou em: ${u.esgotados.map(esc).join(", ")}. O app passa sozinho para os outros modelos.</p>` : ""}
       ${usos ? `<table class="earl-uso-tab"><tr><th>Uso</th><th>Pedidos</th></tr>${usos}</table>` : `<p><small>Nenhum pedido hoje.</small></p>`}
       ${mods ? `<table class="earl-uso-tab"><tr><th>Modelo</th><th>Pedidos</th><th>Cota</th></tr>${mods}</table>` : ""}
@@ -336,7 +352,7 @@ function earlAoVivo(e) {
   const v = e.ao_vivo;
   const st = !e.ligado || !e.chave ? "" : !e.ao_vivo_ligado ? "desligada (cada pergunta abre uma conexão nova, mais lenta)"
     : !v ? "liga sozinha quando o jogo abre (ou depois de uma pergunta escrita)" : v.pronto ? `<b style="color:#2e7d32">conectada</b> (${esc(v.modelo || "")})` : v && v.erro ? `religando… <small>(${esc(String(v.erro).slice(0, 160))})</small>` : "ligando…";
-  return `<label class="opcao-hud"><input type="checkbox" ${e.ao_vivo_ligado ? "checked" : ""} onchange="post('/api/config', { chave: 'earl_ao_vivo', valor: this.checked }).then(atualizar)"><span>Conexão sempre ligada (como o engenheiro do AMS2): respostas mais rápidas, com a voz do Earl; se cair, liga de novo sozinha</span></label>
+  return `${ajOp(e.ao_vivo_ligado, "post('/api/config', { chave: 'earl_ao_vivo', valor: this.checked }).then(atualizar)", "Conexão sempre ligada", "Como no engenheiro do AMS2: respostas mais rápidas, com a voz do Earl; se cair, liga de novo sozinha.")}
       ${st ? `<p><small>Conexão ao vivo: ${st}</small></p>` : ""}`;
 }
 async function earlChave() {

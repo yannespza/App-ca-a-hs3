@@ -520,7 +520,7 @@ COMO_FUNCIONA = [('A história',
   'tempo conta só no histórico normal. Retomar volta para a mesma missão.'),
  ('Desistir e voltar',
   'Só o botão Voltar para a cópia troca o save: ele devolve o save de antes da história, e tudo o que você fez no jogo depois de começar se perde. É '
-  'feito no PC, com o jogo fechado (Ajustes › História). Recomeçar a história guarda os finais vistos, os troféus e os especiais.')]
+  'feito no PC, com o jogo fechado (Ajustes › Carreira). Recomeçar a história guarda os finais vistos, os troféus e os especiais.')]
 
 CARTOES = {1: {'animal': 'Animals.Types.Deer.WhiteTail.Colorado',
      'texto': ['Earl testou o seu jeito de caçar antes de falar do irmão. Você cumpriu a regra do primeiro tiro e ganhou o caderno de Walter, com '

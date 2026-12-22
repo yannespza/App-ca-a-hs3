@@ -1143,3 +1143,10 @@ relidas na mochila: rifle para uapiti no 1, espingarda para faisão no 1, chamar
 silenciador, pino no uapiti e tirar o pino, mochila da missão, "desfaz". Resposta em 5 a 10 s; a troca entra em 2 a 6 s depois. Pergunta
 comum não virou ação. Falha achada: "chumbo para aves cal. 20" pôs o "médio" (corrigido: na munição pedida pelo nome, palavra a mais
 perde). Nos primeiros ~40 s da reserva o mod não relê a mochila (pausa de segurança).
+
+**22/12 12h40: menu com 5 abas e Ajustes em abas (só a página do app).** `GRUPOS`, `PARTE_NOME` e `GRUPO_ICONE` em `app.js` dizem o que
+cada aba junta; `body[data-aba]` continua com os nomes de antes (armario, loja, historia, contratos, enciclopedia, manejo, pequena,
+trofeus, cacadas) e `irPara(aba)` é o único jeito de trocar de tela. O menu tem `button[data-grupo]`; a faixa `.partes` (uma no painel,
+outra no quadro do Earl) mostra as partes, e a última usada fica em `localStorage hs3_parte_<grupo>`. Caçadas: `CAC_PARTES` (5 partes; as
+juntadas em `#cac-sub`), `cacAba` aceita os nomes antigos. Ajustes: `ajBloco`, `ajCfg` (opção da configuração) e `ajOp`, com a
+explicação no "?". Não criar aba nova no menu: entra como parte de uma das cinco. As regras de CSS que apertavam o menu para 10 abas saíram.

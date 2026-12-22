@@ -14,11 +14,11 @@ body.v-caderno {
 .v-caderno .marca { display: none; }
 .v-caderno .trilho button { margin: 0 !important; padding: 12px 4px 10px 2px; border: 2px solid var(--tinta) !important; border-left: 0 !important; border-radius: 0 12px 12px 0 !important;
   box-shadow: 2px 2px 0 rgba(35,48,30,.25) !important; font: 700 11.5px var(--maq) !important; letter-spacing: .3px; text-transform: uppercase; color: var(--tinta) !important; margin-left: -2px !important; }
-.v-caderno .trilho button[data-aba="mapa"] { background: #f3d77a !important; }
-.v-caderno .trilho button[data-aba="armario"] { background: #b9d7a0 !important; }
-.v-caderno .trilho button[data-aba="enciclopedia"] { background: #a9cbe4 !important; }
-.v-caderno .trilho button[data-aba="contratos"] { background: #f2b9a6 !important; }
-.v-caderno .trilho button[data-aba="cacadas"] { background: #f0c08a !important; }
+.v-caderno .trilho button[data-grupo="mapa"] { background: #f3d77a !important; }
+.v-caderno .trilho button[data-grupo="mochila"] { background: #b9d7a0 !important; }
+.v-caderno .trilho button[data-grupo="animais"] { background: #a9cbe4 !important; }
+.v-caderno .trilho button[data-grupo="missoes"] { background: #f2b9a6 !important; }
+.v-caderno .trilho button[data-grupo="cacadas"] { background: #f0c08a !important; }
 .v-caderno .trilho button.trilho-config { background: var(--papel-2) !important; margin-top: auto !important; }
 .v-caderno .trilho button svg { stroke: var(--tinta); stroke-width: 1.8; }
 .v-caderno .trilho button.ativo { transform: translateX(-2px); width: calc(100% + 8px); box-shadow: 4px 3px 0 var(--tinta) !important; }
@@ -105,3 +105,8 @@ body.v-caderno { --maq: "Special Elite", "Courier New", monospace; }
 .v-caderno .num b { line-height: 1.25 !important; margin-top: 3px; display: block; }
 /* 16/12: a aba ativa sai 8 px para fora da janela (efeito de fichário) e criava rolagem para o lado */
 html:has(body.v-caderno) { overflow-x: clip; }
+/* 22/12: faixa das partes */
+.v-caderno .partes { background: #ece7d3; border-bottom: 1.5px solid var(--tinta); }
+.v-caderno .partes button { font: 400 15px "Special Elite", monospace; letter-spacing: 0; background: #fffef8; border: 1.5px solid var(--tinta); border-radius: 3px; }
+.v-caderno .partes button.ativo { background: #f3d77a; color: var(--tinta); }
+@media (max-width: 820px) { .v-caderno .partes button { font-size: 12.5px; } }

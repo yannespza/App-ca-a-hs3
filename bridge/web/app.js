@@ -279,7 +279,7 @@ let diarioPedido = null;
 function abrirZona(z) {
   if (!z.especie) return;
   diarioPedido = z.especie; diarioCat = "animais"; diarioBusca = "";
-  document.querySelector('#abas button[data-aba="enciclopedia"]')?.click();
+  irPara("enciclopedia");
   if (diario) desenharDiario();
 }
 const grupoAnimais = L.layerGroup().addTo(mapa);
@@ -375,16 +375,37 @@ let poisTexto = "";
 // 14/12: o botão da aba Caça pequena com o ícone do próprio jogo (coelho da caça pequena)
 // 16/12 (usuário: "tudo que tiver imagens do jogo, dê preferência por usar elas"): o menu inteiro com ícones do jogo.
 // Ajustes fica com a engrenagem do app: o jogo não tem ícone de configuração.
-const ABA_ICONE = { mapa: ["mapa", "DA_QuickWaypoint_MapIconData"], armario: ["mapa", "DA_LoadoutBench_MapIconData"], loja: ["mapa", "DA_Store_MapIconData"],
+const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "DA_QuickWaypoint_MapIconData"], armario: ["mapa", "DA_LoadoutBench_MapIconData"], loja: ["mapa", "DA_Store_MapIconData"],
   enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
+// 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
+const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja"], missoes: ["historia", "contratos"],
+  animais: ["enciclopedia", "manejo", "pequena", "trofeus"], cacadas: ["cacadas"] };
+const PARTE_NOME = { armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
+  pequena: "Caça pequena", trofeus: "Troféus vistos" };
+const GRUPO_ICONE = { mapa: "mapa", mochila: "armario", missoes: "contratos", animais: "trofeus", cacadas: "cacadas" };
+const grupoDe = (aba) => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba));
+const abaIcone = (aba) => { const [tipo, id] = ABA_ICONE[aba] || []; return !id ? "" : tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba"); };
+function abrirGrupo(g) {
+  let p = null;
+  try { p = localStorage.getItem("hs3_parte_" + g); } catch {}
+  irPara(GRUPOS[g].includes(p) ? p : GRUPOS[g][0]);
+}
+// os botões das partes: no alto do painel e, nos contratos do Earl, no alto do quadro dele
+function desenharPartes() {
+  const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = GRUPOS[g] || [];
+  document.body.classList.toggle("tem-partes", partes.length > 1);
+  const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("");
+  document.querySelectorAll(".partes").forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
+  document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.classList.toggle("ativo", b.dataset.grupo === g));
+}
 function iconeAbaPequena() {
-  for (const [aba, [tipo, id]] of Object.entries(ABA_ICONE)) {
-    const b = document.querySelector(`#abas button[data-aba="${aba}"], nav button[data-aba="${aba}"]`);
-    const ic = tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba");
+  for (const [g, aba] of Object.entries(GRUPO_ICONE)) {
+    const b = document.querySelector(`#abas button[data-grupo="${g}"]`), ic = abaIcone(aba);
     const velho = b && (b.querySelector("svg") || b.querySelector(".ic-aba"));
     if (b && ic && velho && velho.outerHTML !== ic) velho.outerHTML = ic;
   }
+  desenharPartes();
 }
 iconeAbaPequena();          // a lista guardada da última vez já serve
 document.addEventListener("icones-jogo", () => {
@@ -621,8 +642,8 @@ function desenharLicencas(d) {
   if (t === licTexto) return;
   licTexto = t;
   el.innerHTML = lista.map(l => `<button class="lic-item ${l.restam === 0 ? "zerou" : ""}" onclick="abrirLicencas()"
-      title="Abrir Loja › Licenças para comprar outra"><b>${esc(l.especie_nome)}</b>
-      <span>${l.restam === 0 ? "licença acabou, compre outra na Loja › Licenças" : "resta 1 animal na licença"}</span></button>`).join("")
+      title="Abrir Mochila › Loja › Licenças para comprar outra"><b>${esc(l.especie_nome)}</b>
+      <span>${l.restam === 0 ? "licença acabou, compre outra em Mochila › Loja › Licenças" : "resta 1 animal na licença"}</span></button>`).join("")
     + mun.map(m => `<button class="lic-item ${(m.total ?? m.reserva) === 0 ? "zerou" : ""}" onclick="recarregarJa()" title="Recarregar a munição das armas da mochila agora">${imgTag("Inventory.Weapon.Type.Rifle.Bolt", "🎯")} <b>${esc(m.arma)}</b>
       <span>${(m.total ?? 0) === 0 ? "sem munição" : `só ${m.total} ${m.total === 1 ? "tiro" : "tiros"} no total`} · ${m.na_arma} na arma, ${m.reserva} de reserva · toque para recarregar</span></button>`).join("");
   munVista = mun.length;     // 03/12 (usuário): som só nos avisos falados da tocaia do veterano
@@ -698,7 +719,7 @@ function vigiarAvisos(d) {
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
   teclaVista = at ? at.ts : null;
   const bn = d.boletim_novo;
-  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${bn.dia} está na aba Manejo.`, "ok");
+  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${bn.dia} está em Animais › Manejo.`, "ok");
   boletimVisto = bn ? bn.ts : null;
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
@@ -1502,10 +1523,13 @@ document.querySelectorAll(".segmentos button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".seg").forEach(s => s.classList.toggle("ativo", s.id === "seg-" + b.dataset.seg));
   if (b.dataset.seg === "chat") renderIniciantes();
 });
-document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () => {
-  abaAtual = b.dataset.aba;
+document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.onclick = () => abrirGrupo(b.dataset.grupo));
+function irPara(aba) {
+  if (!grupoDe(aba)) return;
+  abaAtual = aba;
   document.body.dataset.aba = abaAtual;
-  document.querySelectorAll("#abas button[data-aba]").forEach(x => x.classList.toggle("ativo", x === b));
+  try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}
+  desenharPartes();
   ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   if (abaAtual === "pequena" && typeof renderPequena === "function") renderPequena(true);     // 14/12: aba Caça pequena
   if (abaAtual === "historia" && typeof renderHistoria === "function") renderHistoria(true);  // 17/12: aba História
@@ -1518,7 +1542,7 @@ document.querySelectorAll("#abas button[data-aba]").forEach(b => b.onclick = () 
     setTimeout(() => { if (abaAtual === "armario") renderArmario(true); }, 2500);
   }
   atualizarAba();
-});
+}
 $("f-voltar").onchange = (e) => post("/api/config", { chave: "voltar_ao_ultimo_local", valor: e.target.checked });
 $("f-abatidos").onchange = (e) => post("/api/config", { chave: "mostrar_abatidos", valor: e.target.checked });
 $("f-hud").onchange = (e) => post("/api/config", { chave: "contratos_no_jogo", valor: e.target.checked });
@@ -1560,7 +1584,7 @@ let agentesDados = [], earlDados = null;
 // ---- Reputação dentro do escritório do Earl (aba) e layout vertical do PC
 function abrirAgentes() {
   document.querySelector('.segmentos button[data-seg="reputacao"]')?.click();
-  if (earlEmAba()) document.querySelector('#abas button[data-aba="contratos"]')?.click();
+  if (earlEmAba() || getComputedStyle(document.querySelector(".lado")).display === "none") irPara("contratos");
 }
 function renderReputacao() {
   const el = $("reputacao-lista");
@@ -1610,7 +1634,6 @@ function alternarVertical(forcar) {
   document.body.classList.toggle("vertical", v && window.innerWidth > 820);
   try { localStorage.setItem("hs3_vertical", v ? "1" : "0"); } catch {}
   const b = $("btn-vertical"); if (b) b.textContent = v ? "⇆ Horizontal" : "⇅ Vertical";
-  if (!earlEmAba() && abaAtual === "contratos") irPara("mapa");
   setTimeout(() => mapa.invalidateSize(), 80);
 }
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
@@ -1656,7 +1679,7 @@ async function renderArmario(forcar) {
     }
   }
   if (!d.pronto) {
-    p.innerHTML = `<div class="mo-vazio-grande"><b>Falta ler os dados do jogo</b><span>Abra a aba <b>Diário de campo</b> e clique em “Ler dados do jogo” com o jogo aberto numa reserva.</span></div>`;
+    p.innerHTML = `<div class="mo-vazio-grande"><b>Falta ler os dados do jogo</b><span>Abra <b>Animais › Diário</b> e clique em “Ler dados do jogo” com o jogo aberto numa reserva.</span></div>`;
     return;
   }
   const ocupado = Date.now() < moOcupadoAte || d.fila;
@@ -2155,7 +2178,7 @@ function itemLoja(i) {
 }
 function abrirLicencas() {          // 05/12: atalho do aviso de licença no mapa
   secaoLoja = "Licenças"; licReserva = null; licFiltro = "comprar";
-  document.querySelector('#abas button[data-aba="loja"]')?.click();
+  irPara("loja");
 }
 // ---- 05/12: Loja › Licenças, todas as espécies separadas por reserva (o jogo só vende na reserva onde você está)
 const LIC_SIT = { sem: ["Sem licença", "lic-sem"], esgotada: ["Esgotada", "lic-esgotada"], acabando: ["Acabando", "lic-acabando"],
@@ -2818,7 +2841,7 @@ function desenharMarcas(d) {
 }
 async function apagarMarca(id) { mapa.closePopup(); await post("/api/marca", { id }); marcasTexto = ""; }
 function verNoMapa(pos) {
-  document.querySelector('#abas button[data-aba="mapa"]').click();
+  irPara("mapa");
   setTimeout(() => { marcarSeguindo(false); mapa.setView(toLL(pos), Math.max(mapa.getZoom(), 2)); L.popup().setLatLng(toLL(pos)).setContent(pos.txt || "Último lugar onde você viu o animal").openOn(mapa); }, 120);
 }
 // 06/12 (usuário: "quero tudo"): manejo ao vivo pela simulação dos bichos lida na memória do jogo
@@ -3035,7 +3058,6 @@ async function renderManejo() {
   p.scrollTop = rolagem;
 }
 
-function irPara(aba) { const b = document.querySelector(`#abas button[data-aba="${aba}"]`); if (b) b.click(); }
 
 // ---- card da semana (imagem para divulgar): desenhado no navegador com as fontes do app e salvo na pasta Divulgacao
 async function cardSemana() {
@@ -3146,14 +3168,32 @@ for (const sel of ["#mapa", ".mapa-papel", ".palco", ".barra-mapa"]) {
     try { mapa.invalidateSize(); } catch { /* mapa ainda não existe */ }
   }).observe(barra);
 })();
-// telas que deixam de ser estreitas: a aba do Earl some, volta para o mapa
-window.addEventListener("resize", () => { if (abaAtual === "contratos" && !earlEmAba()) irPara("mapa"); });
+// 22/12: a faixa das partes (Mochila | Loja…) fica no alto do painel; o conteúdo começa embaixo dela
+(function () {
+  const faixa = document.querySelector(".mapa-papel > .partes");
+  if (!faixa || !window.ResizeObserver) return;
+  new ResizeObserver(() => faixa.parentElement.style.setProperty("--partes-h", faixa.offsetHeight + "px")).observe(faixa);
+})();
 
 // ---- Caçadas: Resumo | Histórico de abates (todos, com filtro)
+// 22/12 (usuário): de 10 partes para 5; as que se juntaram ficam nos botões menores, e cada uma abre na última usada
+const CAC_PARTES = [["resumo", "Resumo", [["resumo", "Resumo"], ["dinheiro", "Dinheiro"]]],
+  ["abates", "Abates", [["historico", "Histórico de abates"], ["diario", "Diário da caçada"]]],
+  ["trofeus", "Troféus", [["trofeus", "Troféus"]]],
+  ["recordes", "Recordes", [["recordes", "Recordes"], ["caes", "Cães"], ["placar", "Placar"]]],
+  ["jornal", "Jornal", [["jornal", "Jornal"], ["linha", "Linha do tempo"]]]];
+const cacUltima = {};
+function cacParte(p) { const it = CAC_PARTES.find(x => x[0] === p); cacAba(cacUltima[p] || it[2][0][0]); }
+function cacBotoes(a) {
+  const it = CAC_PARTES.find(x => x[2].some(s => s[0] === a)) || CAC_PARTES[0];
+  cacUltima[it[0]] = a;
+  $("cac-abas").innerHTML = CAC_PARTES.map(([p, n]) => `<button role="tab" class="${p === it[0] ? "ativo" : ""}" onclick="cacParte('${p}')">${n}</button>`).join("");
+  $("cac-sub").innerHTML = it[2].length < 2 ? "" : it[2].map(([k, n]) => `<button role="tab" class="${k === a ? "ativo" : ""}" onclick="cacAba('${k}')">${n}</button>`).join("");
+}
 let cacAbaAtual = "resumo", histAbates = [], histVer = 60, histFiltro = { esp: "", res: "", txt: "" };
 function cacAba(a) {
   cacAbaAtual = a;
-  document.querySelectorAll(".cac-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.cac === a));
+  cacBotoes(a);
   $("cac-resumo").style.display = a === "resumo" ? "" : "none";
   $("cac-historico").style.display = a === "historico" ? "" : "none";
   $("cac-trofeus").style.display = a === "trofeus" ? "" : "none";
@@ -3557,7 +3597,7 @@ function manejoBandosHtml(d, plano = "", cansadas = "") {
       Com o censo, a cota é 15% dos machos adultos + 5% das fêmeas adultas de cada espécie, pela população do início do ano.</p>
     ${cot}
     ${nts ? `<h3>Nota dos últimos abates</h3>${nts}<p class="item-sub">Pior macho do bando +3, macho maduro de genética fraca +2, troféu maduro +1, abate limpo +1; melhor do bando −3, jovem −2, fêmea de bando pequeno −1. A nota também soma na patente.</p>` : ""}
-    <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes." : "Ligado (desligue em Ajustes). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Só cobra se você tiver o dinheiro."}</p>${multas}
+    <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes › No jogo." : "Ligado (desligue em Ajustes › No jogo). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Só cobra se você tiver o dinheiro."}</p>${multas}
     ${rels ? `<h3>Relatórios anuais</h3>${rels}` : ""}`;
 }
 

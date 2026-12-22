@@ -33,30 +33,9 @@ function aplicarVisual(nome, salvar) {
   b.classList.toggle("noite", nome === "rancho" && noite);
   const bn = document.getElementById("btn-noite"); if (bn) bn.style.display = nome === "rancho" ? "" : "none";
   if (salvar) { try { localStorage.setItem("hs3_visual", nome); } catch {} }
-  atualizarSubAbas();
   // o mapa muda de tamanho com o visual: o Leaflet precisa saber
   [80, 400, 1200].forEach(ms => setTimeout(() => { try { mapa.invalidateSize(); } catch {} }, ms));
 }
-
-// Mochila | Loja e Diário | Manejo (nos visuais novos, Loja e Manejo saem do menu e viram sub-abas)
-const SUB_ABAS = { armario: ["armario", "loja"], loja: ["armario", "loja"], enciclopedia: ["enciclopedia", "manejo"], manejo: ["enciclopedia", "manejo"] };
-const SUB_NOME = { armario: "Mochila", loja: "Loja", enciclopedia: "Diário", manejo: "Manejo" };
-function atualizarSubAbas() {
-  const el = document.getElementById("sub-abas");
-  if (!el) return;
-  const aba = document.body.dataset.aba || "mapa";
-  const par = null;   // 07/12 22h02: Loja e Manejo de volta no menu em todos os visuais (sem sub-abas)
-  void SUB_ABAS[aba];
-  document.body.classList.toggle("tem-sub", !!par);
-  el.hidden = !par;
-  if (!par) return;
-  el.innerHTML = par.map(a => `<button class="btn-papel ${a === aba ? "verde" : ""}" onclick="irAba('${a}')">${SUB_NOME[a]}</button>`).join("");
-  // no menu, o pai fica marcado (Loja → Mochila, Manejo → Diário)
-  const pai = document.querySelector(`#abas button[data-aba="${par[0]}"]`);
-  if (pai && aba !== par[0]) pai.classList.add("ativo");
-}
-function irAba(a) { const b = document.querySelector(`#abas button[data-aba="${a}"]`); if (b) b.click(); }
-new MutationObserver(atualizarSubAbas).observe(document.body, { attributes: true, attributeFilter: ["data-aba"] });
 
 function abrirVisuais() {
   if (typeof fecharMenuTopo === "function") try { fecharMenuTopo(); } catch {}

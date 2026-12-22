@@ -334,17 +334,39 @@ body.noite button.aces { color: #ff9a66 !important; border-color: #ff9a66 !impor
   background: var(--papel); color: var(--tinta); font: 700 14px var(--corpo); cursor: pointer; opacity: .85; }
 .sala-apagar:hover { background: #b24125; color: var(--papel); opacity: 1; }
 
-/* Earl como aba: monitor em pé (vertical), telas estreitas e celular. Nada embaixo do mapa. */
-.so-earl { display: none !important; }
-body.vertical .so-earl { display: flex !important; }
+/* Contratos do Earl: no monitor deitado o quadro dele fica ao lado do mapa e, em Missões, ocupa a tela toda;
+   no monitor em pé, em telas estreitas e no celular ele só aparece em Missões. */
 body.vertical .lado { display: none; }
-body.vertical[data-aba="contratos"] .mapa-papel { display: none; }
-body.vertical[data-aba="contratos"] .lado { display: flex; min-height: 0; overflow-y: auto; }
-@media (max-width: 1000px) {
-  .so-earl { display: flex !important; }
-  .lado { display: none; }
-  body[data-aba="contratos"] .mapa-papel { display: none; }
-  body[data-aba="contratos"] .lado { display: flex; max-height: none; overflow-y: auto; }
+@media (max-width: 1000px) { .lado { display: none; } }
+body[data-aba="contratos"] .palco { grid-template-columns: minmax(0, 1fr) !important; }
+body[data-aba="contratos"] .mapa-papel { display: none; }
+body[data-aba="contratos"] .lado { display: flex; min-height: 0; max-height: none; overflow-y: auto; }
+
+/* 22/12 (usuário): 5 abas no menu; as partes de cada uma (Mochila | Loja…) ficam numa faixa no alto do painel */
+.partes { display: none; flex-wrap: wrap; gap: 8px; background: var(--papel-2); border-bottom: 2px solid var(--tinta); }
+.partes button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 18px; font: 700 16px var(--cond); letter-spacing: .6px;
+  background: var(--papel); color: var(--tinta); border: 2px solid var(--tinta); border-radius: 6px; cursor: pointer; }
+.partes button.ativo { background: var(--tinta); color: var(--papel); }
+.partes .ic-aba { width: 22px; height: 22px; }
+.tem-partes .mapa-papel > .partes { display: flex; position: absolute; z-index: 770; top: 0; left: 0; right: 0; padding: 10px 26px; }
+.tem-partes .painel-papel { top: var(--partes-h, 64px); }
+.tem-partes[data-aba="contratos"] .lado > .partes { display: flex; margin: -16px -16px 14px; padding: 10px 26px; position: sticky; top: -16px; z-index: 5; }
+/* Caçadas: as partes que se juntaram (Resumo | Dinheiro…) */
+.cac-sub { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 10px; }
+.cacadas .pag-topo { margin-bottom: 14px; }
+.cac-sub:empty { display: none; }
+/* contratos do Earl na tela toda: os cartões lado a lado */
+@media (min-width: 1001px) {
+  body[data-aba="contratos"] :is(#ofertas, #ativas, #feitos-lista, #reputacao-lista) { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 0 14px; align-items: start; }
+  body[data-aba="contratos"] :is(#ofertas, #ativas, #feitos-lista, #reputacao-lista) > :not(.oferta, .ativa, .feito, .rep-ag) { grid-column: 1 / -1; }
+}
+.cac-sub button { font: 700 15px var(--cond); letter-spacing: .4px; padding: 6px 2px; min-height: 34px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--tinta); opacity: .75; cursor: pointer; }
+.cac-sub button.ativo { opacity: 1; border-bottom-color: var(--ferrugem); }
+@media (max-width: 820px) {
+  .tem-partes .mapa-papel > .partes, .tem-partes[data-aba="contratos"] .lado > .partes { gap: 6px; padding: 8px; }
+  .tem-partes[data-aba="contratos"] .lado > .partes { margin: -12px -12px 10px; top: -12px; }
+  .partes button { flex: 1 1 auto; justify-content: center; padding: 6px 8px; font-size: 14px; letter-spacing: 0; min-height: 40px; }
+  .partes .ic-aba { width: 18px; height: 18px; }
 }
 
 /* Diário: botão "Montar para esta espécie" compacto no monitor em pé e no celular */
@@ -948,3 +970,39 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .earl-tutorial { margin: 6px 0 8px; }
 .earl-tutorial summary { cursor: pointer; font-weight: 600; }
 .earl-tutorial ol { margin: 6px 0 4px 18px; padding: 0; display: grid; gap: 3px; }
+
+/* 22/12 (usuário: "criar abas nos ajustes pra não ficar uma lista enorme de coisas") */
+.aj-abas { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--linha); }
+.aj-pag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.aj-pag[hidden] { display: none; }
+.aj-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.aj-larg { grid-column: 1 / -1; margin-top: 6px; }
+.aj-bloco { min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--casca-2); border: 1px solid var(--linha); }
+.aj-bloco > p { margin: 0 0 10px; font-size: 14px; color: var(--tinta); }
+.aj-tit { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 4px; margin-bottom: 8px; }
+.mo-jan-corpo .aj-tit h4, .mo-jan-corpo .aj-bloco > h4 { margin: 0; font: 700 19px var(--cond); }
+.aj-bloco h5 { margin: 12px 0 6px; font: 700 15px var(--cond); }
+.aj-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 5px 0; }
+.aj-op + .aj-op { border-top: 1px dashed var(--linha); }
+.aj-op .opcao-hud { margin: 0; min-height: 30px; font-size: 15px; color: var(--tinta); }
+.aj-op .opcao-hud input { flex: none; width: 19px; height: 19px; }
+.aj-q { width: 26px !important; height: 26px !important; margin: 0 !important; font-size: 14px; }
+.aj-q[aria-expanded="true"] { color: var(--papel); background: var(--ambar); border-color: var(--ambar); }
+.aj-mais { grid-column: 1 / -1; margin: 4px 0 8px !important; padding: 9px 12px; border-left: 3px solid var(--ferrugem); background: var(--papel); font-size: 14px !important; line-height: 1.45; color: var(--tinta); }
+.aj-mais[hidden] { display: none; }
+.aj-filhos { margin: 2px 0 8px 28px; }
+.aj-det { margin: 8px 0; font-size: 14px; }
+.aj-det summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+.aj-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.aj-bloco .voz-tecla { margin: 6px 0; }
+.aj-bloco select { max-width: 100%; min-height: 36px; padding: 4px 8px; font-size: 14px; } .aj-bloco input[type="range"] { max-width: 100%; }
+.aj-bloco .inst-passo { margin-bottom: 10px; background: var(--papel); }
+@media (max-width: 820px) {
+  .aj-abas { padding: 8px 10px; flex-wrap: nowrap; gap: 4px; }
+  .aj-abas button { flex: 1 1 auto; padding: 8px 4px !important; font-size: 13px !important; letter-spacing: 0 !important; white-space: nowrap; }
+  .aj-pag { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .aj-col { display: contents; }
+  .aj-bloco { padding: 12px; }
+  .aj-op .opcao-hud { min-height: 40px; }
+  .aj-q { width: 32px !important; height: 32px !important; }
+}

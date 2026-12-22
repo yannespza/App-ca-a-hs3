@@ -181,7 +181,7 @@ class HistoriaApp:
                 if os.path.getsize(a) != os.path.getsize(b) or (os.path.getmtime(a) <= novo and _sha(a) != _sha(b)):
                     raise OSError(f"{nome} não conferiu")
             with open(os.path.join(pasta, "LEIA.txt"), "w", encoding="utf-8") as f:
-                f.write(prefixo_leia + "\nPara voltar a este ponto pelo app: Ajustes > História > Voltar para a cópia (com o jogo fechado).\n"
+                f.write(prefixo_leia + "\nPara voltar a este ponto pelo app: Ajustes > Carreira > História: voltar para a cópia (com o jogo fechado).\n"
                         "À mão: feche o jogo e copie os .sav da pasta com números para\n"
                         "%LOCALAPPDATA%\\HS3\\Saved\\SaveGames\\<a mesma pasta com números>.\n")
         except OSError as e:

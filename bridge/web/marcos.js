@@ -78,7 +78,7 @@ function colecaoHtml(d) {
     </div>`;
   };
   return `<p class="item-sub">Cada espécie de caça grande e predador das suas reservas: macho e fêmea em cada medalha do jogo, mais as pelagens raras que o jogo tem para ela.
-      Conta os abates de antes do app (do save). A caça pequena tem o próprio álbum na aba Caça pequena.</p>
+      Conta os abates de antes do app (do save). A caça pequena tem o próprio álbum em Animais › Caça pequena.</p>
     ${seletorReserva(reservas, colecaoRes, "colecaoFiltro")}
     <div class="col-resumo"><span><strong>${feitas}</strong> de ${total}</span><span>faltam <strong>${total - feitas}</strong></span>
       <span><strong>${lst.filter(e => e.total && e.feitas === e.total).length}</strong> espécies completas</span>

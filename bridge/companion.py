@@ -2885,7 +2885,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 if self.mod_mudo and not getattr(self, "_mod_mudo_avisado", False):
                     self._mod_mudo_avisado = True
                     self.aviso_app = {"texto": "O jogo está aberto há alguns minutos, mas o mod não respondeu. Feche e abra o jogo; "
-                                               "se continuar, reinstale o mod em Ajustes e use Enviar relatório.", "ts": agora, "tipo": "mod_mudo"}
+                                               "se continuar, reinstale o mod em Ajustes › Ajuda e use Enviar relatório.", "ts": agora, "tipo": "mod_mudo"}
                     print("compat: mod mudo com o jogo aberto")
                 # 17/12 (achado num teste): às vezes o UE4SS falha ao iniciar e o jogo abre sem mod nenhum; o aviso de cima
                 # só saía depois de 5 min. O registro do UE4SS diz na hora: avisa em até 1 min, e some quando o mod responde.
@@ -7097,7 +7097,7 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/espreita_opcoes":
             if APP.imersao():
                 return self.responder(200, {"ok": False, "lista": [], "erro": "Modo raiz ligado: a Espreita mostra onde estão os "
-                                                                                 "bichos. Desligue em Ajustes para usar."})
+                                                                                 "bichos. Desligue em Ajustes › No jogo para usar."})
             with APP.lock:
                 try:
                     t0 = time.perf_counter()
@@ -7434,7 +7434,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.voz_ouvir_volume(str(corpo["volume"])))
             if corpo.get("tiro"):     # 21/12 16h35: o mesmo que o toque curto na tecla (o Earl comenta o último tiro)
                 return self.responder(200, APP.earl_comentar_tiro(origem="app") if APP.cfg.get("earl_ia") is True
-                                      else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes."})
+                                      else {"ok": False, "erro": "Ligue o Pergunte ao Earl em Ajustes › Voz e Earl."})
             if corpo.get("moradores"):    # 21/12 17h40: pede agora os pedidos de moradores e devolve o que veio (só no PC)
                 if not self.local():
                     return self.responder(403, {"ok": False})

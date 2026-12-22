@@ -214,6 +214,6 @@ def desenhar_decisao(dec, pw):
         if txt:
             p.texto(f"{k}.  {txt}", "roboto-slab-latin-700-normal", 15.5, TINTA, passo=24, depois=4)
     p.linha(6, 10)
-    p.texto("Escolha na aba História do app.", "oswald-latin-500-normal", 15, TINTA2, "c")
+    p.texto("Escolha em Missões › História, no app.", "oswald-latin-500-normal", 15, TINTA2, "c")
     return p.desenhar()
 

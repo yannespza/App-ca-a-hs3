@@ -120,7 +120,7 @@ function hiCapa(d) {
     ${hiConfirma ? `<section class="cac-bloco hi-aviso"><h3>Antes de começar</h3>
       <p>Vou guardar uma <b>cópia de segurança</b> do seu save de hoje, com todos os animais. A história continua no seu save de sempre, com tudo o que você já tem.</p>
       <p class="hi-onde-comeca"><b>A história começa no Colorado.</b> ${hiOndeEstou(d)}</p>
-      <p class="hi-nota">Se um dia quiser voltar a este ponto: Ajustes › História › Voltar para a cópia, no PC e com o jogo fechado.</p>
+      <p class="hi-nota">Se um dia quiser voltar a este ponto: Ajustes › Carreira › História: voltar para a cópia, no PC e com o jogo fechado.</p>
       ${hiMsg ? `<p class="hi-erro">${esc(hiMsg)}</p>` : ""}
       <div class="hi-bot"><button class="btn-papel verde" id="hi-comecar" onclick="hiIniciar()">Guardar cópia e começar</button><button class="btn-papel" onclick="hiConfirma=false;hiMsg='';renderHistoria(true)">Agora não</button></div></section>` : ""}`;
 }
@@ -286,8 +286,7 @@ function hiVerNoMapa() {
   const m = hiDados && hiDados.missao;
   if (!m) return;
   if (nivelAtual !== m.nivel) { hiMsg = `Esta missão é em ${m.reserva}. O mapa do app mostra a reserva onde você está no jogo.`; renderHistoria(true); return; }
-  const b = document.querySelector('#abas button[data-aba="mapa"]');
-  if (b) b.click();
+  irPara("mapa");
   setTimeout(() => {
     try {
       hiCirculoPrincipal({ id: m.id, nivel: m.nivel, x: m.circulo.x, y: m.circulo.y, raio_m: m.circulo.raio_m });

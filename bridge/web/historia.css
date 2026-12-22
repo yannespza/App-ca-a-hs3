@@ -35,26 +35,7 @@ body[data-aba="historia"] .palco{grid-template-columns:minmax(0,1fr)!important}
 @media(max-width:820px){.hi-missao,.hi-caps,.hi-ags,.hi-tres,#painel-historia .cac-grade{grid-template-columns:minmax(0,1fr)!important}#painel-historia .cac-grade>*{grid-column:1/-1!important}#painel-historia{padding:14px 12px!important}.hi-top{display:block}.hi-prog{margin-top:8px}.hi-tro,.hi-tro.s{grid-template-columns:repeat(3,1fr)}.hi-tro.q{grid-template-columns:repeat(4,1fr)}.hi-placar{gap:14px 22px}.hi-placar .img-jogo{width:34px;height:34px}.hi-placar b{font-size:24px}.hi-capa-t{font-size:40px}#painel-historia .cac-abas{display:flex;overflow-x:auto;flex-wrap:nowrap!important}#painel-historia .cac-abas button{flex:none}#painel-historia .relatorio{min-width:720px}}
 .hi-kit{margin:0 0 14px}.hi-regra{margin-left:auto}
 @media(max-width:820px){.hi-regra{margin-left:0}#painel-historia .cac-abas{padding-bottom:4px}}
-/* ---- barra de abas com a aba nova (são 11 botões; vale para o app todo) ----
-   celular: a barra rola de lado em todos os visuais (antes os botões dividiam a largura e não cabiam mais) */
-@media(max-width:820px){.trilho{justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}.trilho::-webkit-scrollbar{display:none}
- .trilho button{flex:0 0 66px!important;width:66px!important;min-width:66px}.trilho button span{max-width:none!important;overflow:visible!important}}
-/* PC com janela baixa (notebook): no Rancho e no Caderno os últimos botões (Caçadas, Ajustes) ficavam fora da tela, sem como chegar neles */
-@media(min-width:821px) and (max-height:1010px){
- body:not(.v-org) .trilho{gap:4px;padding-top:8px;padding-bottom:8px}body:not(.v-org) .marca{height:46px;margin-bottom:4px}
- body:not(.v-org) .trilho button{padding:6px 4px;gap:2px}body:not(.v-org) .trilho button svg{width:22px;height:22px}
- .v-caderno .trilho{padding-top:84px;gap:3px}.v-caderno .trilho button{padding:7px 4px 6px 2px!important}.v-caderno .trilho button svg{width:21px;height:21px}}
-@media(min-width:821px) and (max-height:860px){
- body:not(.v-org) .marca{display:none}body:not(.v-org) .trilho{gap:3px;padding-top:6px;padding-bottom:6px}
- body:not(.v-org) .trilho button{padding:4px 4px 3px;gap:1px;font-size:11px;letter-spacing:.6px}body:not(.v-org) .trilho button svg{width:19px;height:19px}
- body:not(.v-org) .trilho-rodape{display:none}
- .v-caderno .trilho{padding-top:76px;gap:2px}.v-caderno .trilho button{padding:4px 4px 3px 2px!important;font-size:10px!important}.v-caderno .trilho button svg{width:18px;height:18px}}
-@media(min-width:821px) and (max-height:720px){
- body:not(.v-org) .trilho button{padding:2px 4px;font-size:10px}body:not(.v-org) .trilho button svg{width:17px;height:17px}
- .v-caderno .trilho{padding-top:8px}.v-caderno .trilho button{padding:2px 4px 2px 2px!important}.v-caderno .trilho button svg{width:16px;height:16px}}
-/* Placa de parque no PC: a fila de botões passava da largura em telas de até 1500 px */
-@media(min-width:821px) and (max-width:1560px){body.v-parque .trilho{gap:4px;padding-left:24px;padding-right:16px}body.v-parque .trilho button{padding:8px 9px;gap:5px;letter-spacing:.4px}}
-@media(min-width:821px) and (max-width:1180px){body.v-parque .trilho button span{display:none}body.v-parque .trilho button{padding:8px 14px}}
+/* 22/12: as regras que apertavam o menu para caber 10 abas saíram (agora são 5) */
 /* ---- acertos dos outros visuais (17/12) ---- */
 .v-cabana .hi-obj li.ok::after{color:#f0c66a}.v-tatico .hi-obj li.ok::after{color:#ff8a2a}
 .hi-pag:not(.falta){background:#fbf6e6!important;color:#3a2316!important;border-color:#3a2316!important}
@@ -63,7 +44,7 @@ body .painel-papel .hi-folha{background:repeating-linear-gradient(#fbf6e6 0 33px
 body .painel-papel .hi-folha p,body .painel-papel .hi-folha .hi-fn{color:#3a2316!important}
 .hi-folha{padding-top:0!important}.hi-folha .hi-fn{padding-top:34px;margin-bottom:0}
 .v-cabana .hi-med .img-jogo,.v-tatico .hi-med .img-jogo{filter:brightness(1.75) saturate(1.15) drop-shadow(0 0 1px rgba(255,255,255,.55))}
-.v-caderno .trilho button[data-aba="historia"].ativo{background:#fffef8!important;color:#2b2a26!important;box-shadow:none!important}.v-caderno .trilho button[data-aba="historia"].ativo svg{stroke:#b3261e!important}.v-caderno .trilho button[data-aba="historia"].ativo span{color:#b3261e!important}
+
 .hi-nota .btn-papel{display:block;width:fit-content}
 
 /* ---- o que a simulação não tinha ---- */
@@ -82,9 +63,6 @@ button.hi-pag{cursor:pointer;padding:0;color:inherit}
 .hi-aviso .hi-bot{margin-top:14px}
 /* janela entre 821 e 1000 px de largura (meia tela): no Caderno a barra virava uma fila cortada na coluna da direita; no Mapa a pílula passava da largura */
 @media(min-width:821px) and (max-width:1000px){.v-caderno .trilho{flex-direction:column!important;position:static!important;overflow:visible!important}}
-@media(min-width:821px) and (max-width:1300px){body.v-mapa .trilho button{padding:9px 10px;gap:5px}}
-@media(min-width:821px) and (max-width:1100px){body.v-mapa .trilho button:not(.ativo) span{display:none}body.v-mapa .trilho button{padding:9px 13px}}
-@media(max-width:820px){.v-mapa .trilho button{flex:0 0 60px!important;width:60px!important;min-width:60px}}
 /* ---- história completa (17/12 à tarde): decisão, final, kit com chamador/chamariz/roupa, recomeçar, Ajustes ---- */
 .hi-mini{padding:3px 9px!important;font-size:12px!important;white-space:nowrap}
 .hi-decisao .hi-etq,.hi-final .hi-etq{display:block;margin-bottom:10px}

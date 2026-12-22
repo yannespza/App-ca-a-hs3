@@ -227,14 +227,14 @@ def montar(c):
         itens.append(f"{quem}: {CAES[tipo][1]}")
     itens += [f"{n}: {t}" for k, (n, t) in CAES.items() if k not in [t_ for t_, _ in caes_vistos]]
     itens += ["Os comandos ficam na roda do jogo. No app, toque no cão no mapa para os botões; com a voz do cão ligada "
-              "em Ajustes, aperte N e fale o comando.",
+              "em Ajustes › Voz e Earl, aperte N e fale o comando.",
               "Cão cansa: sem energia ele recusa comando. A energia volta em uns 10 minutos."]
     secoes.append({"id": "caes", "titulo": "Como usar os cães", "itens": itens})
 
     secoes.append({"id": "app", "titulo": "O que o app faz por você", "itens": [
-        "Earl › Ofertas: contratos com dinheiro e reputação.",
-        "Diário › uma espécie › Montar a caçada na Mochila: balística, armas, munição, chamadores e licença dela.",
+        "Missões › Contratos do Earl › Ofertas: contratos com dinheiro e reputação.",
+        "Animais › Diário › uma espécie › Montar a caçada na Mochila: balística, armas, munição, chamadores e licença dela.",
         "Mapa › Espreita: os bichos das suas missões já na zona, com a chegada e o ponto de espera contra o vento.",
-        "Caçadas › Histórico: a ficha de cada abate, com a nota item por item.",
+        "Caçadas › Abates: a ficha de cada abate, com a nota item por item.",
     ]})
     return {"reserva": nome_res, "secoes": secoes}

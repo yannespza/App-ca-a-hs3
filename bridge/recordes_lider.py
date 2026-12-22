@@ -165,7 +165,7 @@ class RecordesLider:
         del lst[:-30]
         self.salvar_pendente = True
         self.avisar(f"Você abateu o líder do bando de {nome.lower()}: ele guiava mais {len(seg)}. "
-                    "O app vai acompanhar o bando (Manejo › Abates × reserva).", titulo="Líder do bando", icone="trilha",
+                    "O app vai acompanhar o bando (Animais › Manejo › Abates × reserva).", titulo="Líder do bando", icone="trilha",
                     card=False, falar=False)
 
     def _pos_seguidores(self, ids):

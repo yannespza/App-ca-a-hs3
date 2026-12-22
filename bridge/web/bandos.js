@@ -19,7 +19,7 @@ function bandoFichaHtml(b) {
     : `<small>ainda não aprendido</small>`;
   const est = (bandosDados || {}).memoria || "";
   const vivo = !b.vivo
-    ? (est === "desligado" ? "longe de você (ao vivo na reserva toda está desligado em Ajustes)"
+    ? (est === "desligado" ? "longe de você (ao vivo na reserva toda está desligado em Ajustes › No jogo)"
       : est === "procurando" ? "procurando a simulação dos bichos no jogo (até 1 min)…"
       : "longe de você: a simulação do jogo não tem este bando agora")
     : b.vivo.fonte === "memoria"

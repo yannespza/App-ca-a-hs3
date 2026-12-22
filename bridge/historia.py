@@ -722,12 +722,12 @@ def _concluir(dados, h, m, agora, dia):
         h["final"] = qual_final(h)
         h["fim"] = {"em": agora, "dia": dia, "final": h["final"]}
         h["hall"] = _hall_atual(h)
-        txt = "História: a última página foi escrita. Abra a aba História."
+        txt = "História: a última página foi escrita. Abra Missões › História."
     else:
         dec = next((n for n, d in R.DECISOES.items() if fim_cap and d["cap"] == m["cap"] and not d.get("campo") and opcao(h, n) is None), None)
         if dec:
             h["decisao_pendente"] = dec
-            txt += " Há uma decisão esperando por você na aba História."
+            txt += " Há uma decisão esperando por você em Missões › História."
         else:
             h["ativa"] = _nova_ativa(prox["id"], agora, dia)
             if fim_cap:

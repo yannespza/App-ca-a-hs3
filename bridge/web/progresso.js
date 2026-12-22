@@ -127,7 +127,7 @@ async function renderPlacarAba() {
     <div id="placar-tabelas" class="placar-tabelas"></div>
     <section class="cac-bloco largo">
       <p class="item-sub">Pontos: bronze 1, prata 2, ouro 4, platina 8 por troféu; +1 por abate limpo (um tiro em órgão vital); −3 por multa do fiscal.
-      Raiz: abates feitos no modo raiz (Ajustes › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
+      Raiz: abates feitos no modo raiz (Ajustes › No jogo › Modo raiz: sem os bichos no mapa e sem Espreita) e os pontos deles; o resto foi com as ajudas do app.
       O ranking geral conta também os abates de antes do app que estão no save de cada um (sem data, arma e distância: ficam fora da liga do mês e do tiro mais longo).
       ${fmt(p.jogadores || 0)} ${p.jogadores === 1 ? "caçador" : "caçadores"} no placar. Os números de cada um sobem sozinhos alguns minutos depois de um abate.</p></section>
     <section class="cac-bloco largo"><h3>Desafios</h3><div id="desafios-lista"><p class="item-sub">Carregando…</p></div>
@@ -196,7 +196,7 @@ async function renderDesafioForm() {
   if (!el) return;
   const d = progDados || await carregarProgresso();
   const esps = (d && d.especies_desafio) || [];
-  if (!esps.length) { el.innerHTML = `<p class="vazio">O app ainda não tem a lista de espécies do jogo (Ajustes › Ler os dados de novo, dentro de uma reserva).</p>`; return; }
+  if (!esps.length) { el.innerHTML = `<p class="vazio">O app ainda não tem a lista de espécies do jogo (Ajustes › Ajuda › Ler os dados de novo, dentro de uma reserva).</p>`; return; }
   el.innerHTML = `<div class="desafio-form">
       <label>Espécie <select id="des-esp" onchange="desafioReservas()">${esps.map(e => `<option value="${esc(e.tag)}">${esc(e.nome)}</option>`).join("")}</select></label>
       <label>Reserva <select id="des-res"></select></label>

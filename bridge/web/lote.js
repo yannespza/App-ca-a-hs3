@@ -574,7 +574,7 @@ function equipEmboscadaHtml(q, tag) {
   if (!q) return "";
   const NIV = { boa: "boa", fraca: "fraca", ineficaz: "não mata" };
   const linhas = [];
-  if (q.comprar_armas) linhas.push(`<li class="en-ineficaz">Nenhuma arma sua serve para esta espécie. Veja no Diário › espécie quais servem e quanto custam.</li>`);
+  if (q.comprar_armas) linhas.push(`<li class="en-ineficaz">Nenhuma arma sua serve para esta espécie. Veja em Animais › Diário › espécie quais servem e quanto custam.</li>`);
   else if (q.troca) linhas.push(`<li><b>Troque para ${esc(q.troca.nome)}</b> com ${esc(q.troca.municao)}: ${esc(q.troca.texto)} a ${q.dist_tiro} m (<span class="en-${q.troca.nivel}">${NIV[q.troca.nivel]}</span>)${q.na_mochila ? `. A da mochila (${esc(q.na_mochila.nome)}) fica <span class="en-${q.na_mochila.nivel}">${NIV[q.na_mochila.nivel]}</span>` : ". Nenhuma arma da mochila serve"}.${q.troca.municao_montada ? "" : " Monte essa munição na arma."}</li>`);
   else if (q.na_mochila) linhas.push(`<li>Arma da mochila: <b>${esc(q.na_mochila.nome)}</b> com ${esc(q.na_mochila.municao)}: ${esc(q.na_mochila.texto)} a ${q.dist_tiro} m (<span class="en-${q.na_mochila.nivel}">${NIV[q.na_mochila.nivel]}</span>).${q.na_mochila.municao_montada ? "" : " Monte essa munição na arma."}</li>`);
   if (q.mochila_nao_serve && q.mochila_nao_serve.length) linhas.push(`<li>Não serve para esta espécie: ${q.mochila_nao_serve.map(esc).join(", ")}.</li>`);
