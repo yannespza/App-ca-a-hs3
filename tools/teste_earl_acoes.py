@@ -196,6 +196,11 @@ r = k.faz("marcar_no_mapa", especie="uapiti")
 confere(r["ok"] and k.pinos[-1][0] == 10000 and "100 metros" in r["falar"], f"mapa: pino no mais perto ({r['falar']})")
 k.faz("marcar_no_mapa", especie="uapiti", sexo="macho")
 confere(k.pinos[-1][0] == 30000, "mapa: pino no macho mais perto")
+k = App()
+muns = [{"id": n, "nome": n, "calibre": "", "tem": True, "preco": p} for n, p in (("Chumbo para aves médio cal. 20", 1), ("Chumbo para aves cal. 20", 9), ("Chumbo para aves cal. 12", 1))]
+esc = lambda t: k._ea_escolher_municao({"id": "x", "nome": "SxS", "municoes": muns}, {"municao": t}, None, None)["nome"]  # noqa: E731
+confere(esc("Chumbo para aves cal. 20") == "Chumbo para aves cal. 20" and esc("chumbo para aves médio") == "Chumbo para aves médio cal. 20",
+        "munição pedida pelo nome: o nome exato ganha do \"médio\"")
 # --- 22/12 9h49, medido no PC do dono: o Gemini chamou a ação certa, mas deixou de fora o animal e o espaço que foram ditos
 def dito(fala, nome, sozinha=True, app=None, **a):
     app = app or App()

@@ -435,7 +435,8 @@ class EarlAcoes:
                 if not boas:
                     raise Recado(f"{ach[0]['nome']} não é permitida para {kit.get('nome')}.")
                 ach = boas
-            return min(ach, key=lambda m: (not m["tem"], m["preco"]))
+            pedido = set(palavras(args["municao"]))              # "chumbo para aves cal. 20" não é o "médio": palavra a mais perde
+            return min(ach, key=lambda m: (len(set(palavras(m["nome"])) - pedido), not m["tem"], m["preco"]))
         if tag:
             forca = [(extras._forca(m["calibre"], tag, self._ea_dist(tag)), m) for m in muns]
             forca = [(f, m) for f, m in forca if f is not None]

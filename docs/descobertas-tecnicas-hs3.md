@@ -1137,3 +1137,9 @@ pergunta comum não virou ação, mas faltaram dados que foram ditos: "rifle com
 "Rifle de ferrolho"; "no espaço 4" veio sem o espaço. O app agora completa pela própria fala (`_ea_completar`); não muda o que o Gemini
 preencheu e, com dois números ou duas ações na fala, não adivinha o espaço. "Chamariz de pato": o nome da loja não traz o animal, então o
 item é procurado entre os que servem para ele.
+
+**22/12 10h14–10h22, v0.1.531: ações por voz testadas dentro do jogo (Colorado), por escrito, com o Gemini ao vivo.** Entraram e foram
+relidas na mochila: rifle para uapiti no 1, espingarda para faisão no 1, chamariz de pato no 4, tirar e pôr telêmetro, tirar e pôr
+silenciador, pino no uapiti e tirar o pino, mochila da missão, "desfaz". Resposta em 5 a 10 s; a troca entra em 2 a 6 s depois. Pergunta
+comum não virou ação. Falha achada: "chumbo para aves cal. 20" pôs o "médio" (corrigido: na munição pedida pelo nome, palavra a mais
+perde). Nos primeiros ~40 s da reserva o mod não relê a mochila (pausa de segurança).
