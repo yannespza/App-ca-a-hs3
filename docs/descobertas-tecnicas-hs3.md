@@ -1246,3 +1246,34 @@ O app guarda a escolha por 30 min (`municao_trocada`/`municao_do_abate`, campo `
 
 **Área de descanso:** a folga de 250 m até a área de comer/beber existe porque o bicho corre antes de cair. Quando ele cai numa
 área de descanso, a folga passa a ser 80 m + o que ele correu de verdade (`correu_m`).
+
+## Câmera de trilha: foto de qualquer lugar da reserva (23/12, sondas camera1–6 e camera_foto1–6, testado no Colorado)
+
+Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, com ele parado e sem nada mudar na tela. Receita que funcionou
+(terreno a 4,6 km, urso e lobos a ~2,5 km, alces e veados a ~2–3 km):
+
+1. **Terreno longe.** O mapa é World Partition (células de 512 m; 804 HLOD sempre carregados: sem nada, a foto longe sai só com o relevo de longe).
+   Um `Pawn` vazio criado pelo mod (`/Script/Engine.Pawn` + `SceneComponent` como raiz, porque ele nasce sem raiz) com
+   `AddComponentByClass(WorldPartitionStreamingSourceComponent)` + `EnableStreamingSource()` carrega o lugar em **1,5 a 2,5 s**.
+   Aí o `LineTraceSingle` acha o chão. O próprio jogo faz igual (6 `TargetPoint` com esse componente).
+2. **Bichos longe.** `HunterInterfaceComponent` (módulo HS3AnimalsRuntime) no mesmo Pawn. Só pôr o componente **não** basta (60 s sem nada): ele se
+   registra na simulação quando o Pawn ganha um controlador. `AIController` criado pelo mod + `Possess(pawn)` → em 3 a 5 s o jogo cria os bichos
+   em volta (54 a 3,8 km, além dos 42 perto do jogador, que continuam lá). São os mesmos `EcoSimCreatureId` do censo.
+3. **Sem assustar.** `SetVisibilityFactor/SetOdorEmissionFactor/SetNoiseEmissionFactor(0)` e
+   `EcoSimUtilsFunctionLibrary:ToggleHunterUndetectable(pawn)` ~0,5 s depois do Possess. Na hora `IsPlayerDetectable` ainda diz true; uns
+   segundos depois diz false. **Nunca chamar no Pawn do jogador.**
+4. **Grama e textura.** Sem pedir, o chão sai borrado e sem grama. `pc:ClientAddTextureStreamingLoc(pos, 25.0, false)` e ~8 s de espera resolvem os dois.
+5. **Foto.** `SceneCapture2D`, `CaptureSource = 2`, 12 capturas em voltas seguidas, alvo formato 10 (sai PNG de 16 bits linear, ~5,8 MB: converter
+   para sRGB) ou formato 2 (8 bits). `HideComponent` em cada `NiagaraComponent` a menos de 160 m tira os ícones brancos das pistas.
+6. **Fim.** `K2_DestroyActor` na câmera, no AIController e no Pawn: os bichos de longe somem e a contagem volta à de antes (42).
+
+- Do pedido à foto: ~15 a 20 s (a maior parte é a espera da grama). Medido com o jogo travado em 30 quadros/s: 30,0 antes; 29,2 a 29,9 com o
+  lugar carregado, os bichos vivos e capturando sem parar. Engasgos: ~100 ms ao gravar cada PNG e um de ~0,3 s ao apagar tudo.
+  Não foi medido com o limite de quadros solto.
+- **O lugar importa:** dentro da mata fechada a foto sai preta/tapada por galho (o traço não bate em folha). Câmera fixa: clareira, beira d'água, trilha.
+- **Noite (18h21 no jogo):** a foto comum (`CaptureSource = 2`) sai quase preta, e um `SpotLightComponent` na câmera (5.000 e 50.000) não resolveu.
+  Funciona a cor pura: `CaptureSource = 7` não depende da luz. Em preto e branco, com o longe escurecido, fica igual a câmera de trilha
+  infravermelha, e sem os ícones das pistas. `CaptureSource = 6` (relevo) ajuda no sombreado.
+- Os ícones brancos das pistas às vezes ainda aparecem na foto colorida mesmo escondendo os Niagara de perto (os criados depois?): refazer o esconde a cada foto.
+- `dev\\` do jogo ficou com as fotos de teste (`cam_*.png`).
+- Não feito: Texas, multijogador, câmera ligada o tempo todo por muitos minutos.
