@@ -451,6 +451,13 @@ class Progresso:
                 return 4 if pts >= med[1] else 3 if pts >= med[0] else None
         return None
 
+    def nome_da_arma(self, id_):
+        """22/12: o abate guarda o código do jogo (ID_Browning_BAR...); no texto vai o nome da loja."""
+        for c in (self.cache.json(self.caminho("jogo_dados.json"), None) or {}).get("itens") or []:
+            if c.get("nome") and (c.get("item") or "").split(":")[-1] == id_:
+                return c["nome"]
+        return id_.replace("ID_", "").removesuffix("_C").replace("_", " ")
+
     def recordes_novos(self, ab, anteriores):
         """Os recordes que o abate quebrou (frases curtas). Sem histórico da espécie/arma, não é recorde."""
         if not _valido(ab):
@@ -480,7 +487,7 @@ class Progresso:
         if arma and isinstance(d, (int, float)):
             da = [a.get("distancia_m") or 0 for a in anteriores if _valido(a) and (a.get("arma_nome") or a.get("arma")) == arma]
             if da and d > max(da) > 0:
-                msgs.append(f"tiro mais longo com o {arma} ({round(d)} m)")
+                msgs.append(f"tiro mais longo com o {self.nome_da_arma(arma)} ({round(d)} m)")
         return msgs
 
     def progresso_abate(self, ab):

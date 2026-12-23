@@ -188,6 +188,11 @@ try:
     finally:
         k.enviar_comando, k.em_reserva = _env_ant, _em_ant
         k.dados["missoes"] = [m for m in k.dados["missoes"] if m["id"] not in ("imr1", "imr2")]
+    # --- 22/12: a sede do jogo (L_Hub) não é reserva na loja de licenças, e o recorde sai com o nome da arma, não o código
+    import extras as _ex
+    _ll = _ex.licencas_loja(None, {"L_Hub": {"permitidas": ["Animals.Types.Wolf.Gray"]}}, None, lambda t: t, False)
+    confere(_ll["reservas"] == [], "licenças: a sede não aparece como reserva")
+    confere(k.nome_da_arma("ID_Browning_BAR_Zenith") == "Browning BAR Zenith", "recorde: nome da arma sem o código do jogo")
     # --- 09/12: modo imersão esconde bichos (zonas com bicho, bandos, Espreita) e paga 25% a mais
     k.cfg["imersao"] = True
     try:

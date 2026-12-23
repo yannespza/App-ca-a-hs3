@@ -9,6 +9,7 @@ import censo
 PARTES = {
     "Top": "Blusa / jaqueta", "Bottom": "Calça", "Gloves": "Luvas", "Shoes": "Calçado", "Backpack": "Mochila",
     "Cap": "Boné", "Hat": "Chapéu", "Beanie": "Touca", "Balaclava": "Balaclava", "Headwear": "Cabeça",
+    "Gear": "Equipamento", "Knife": "Faca",
 }
 STATS = [("VisualDetectionFactor", "visual"), ("SoundDetectionFactor", "som"), ("SmellDetectionFactor", "cheiro"),
          ("SprintSpeedFactor", "corrida")]
@@ -1150,7 +1151,7 @@ def licencas_loja(lic_mod, lic_todas, jogo_dados, nome_especie, em_reserva):
     atual = (lic_mod or {}).get("mapa") if em_reserva else None
     reservas = []
     for mapa, f in (lic_todas or {}).items():
-        if not isinstance(f, dict) or not f.get("permitidas"):
+        if not isinstance(f, dict) or not f.get("permitidas") or "hub" in str(mapa).lower():   # 22/12: a sede não é reserva
             continue
         nome = next((n for k, n in NOME_RESERVA if k.lower() in mapa.lower()), mapa)
         aqui = bool(atual) and mapa == atual

@@ -275,8 +275,8 @@ button, input, select { font: inherit; color: inherit; }
 .item.vestido { border-color: var(--musgo); box-shadow: 0 0 0 1px var(--musgo); }
 .item-nome { font: 700 17px/1.2 var(--cond); }
 .item-sub { font-size: 12.5px; color: var(--liquen); }
-.item-tag { display: inline-block; font-size: 11.5px; font-weight: 600; background: var(--musgo-esc); color: #688939; padding: 2px 8px; border-radius: 6px; margin: 2px 3px 0 0; }
-.item-tag.cinza { background: var(--casca-2); color: var(--liquen); } .item-tag.latao { background: #57441c; color: var(--ambar); }
+.item-tag { display: inline-block; font-size: 11.5px; font-weight: 600; background: var(--musgo-esc); color: #e3f2c8; padding: 2px 8px; border-radius: 6px; margin: 2px 3px 0 0; }
+.item-tag.cinza { background: var(--casca-2); color: var(--liquen); } .item-tag.latao { background: #57441c; color: #ffe08a; }
 .st { display: grid; grid-template-columns: 64px 1fr 28px; align-items: center; gap: 8px; font-size: 12.5px; margin-top: 4px; color: var(--liquen); }
 .st b { color: var(--nevoa); text-align: right; }
 .st .b { position: relative; height: 5px; border-radius: 4px; overflow: hidden; background: linear-gradient(90deg, #a44332, #a97d2d 50%, #6f9541); }
@@ -289,8 +289,8 @@ button, input, select { font: inherit; color: inherit; }
 .filtros { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
 .filtros button { cursor: pointer; padding: 5px 13px; border-radius: 16px; font-size: 13px; font-weight: 600; background: transparent; color: var(--liquen); border: 1px solid var(--linha-2); }
 .filtros button.ativo { background: var(--nevoa); color: var(--abeto); border-color: var(--nevoa); }
-.chip { display: inline-block; font-size: 12px; font-weight: 600; background: var(--musgo-esc); color: #688939; padding: 2px 9px; border-radius: 10px; margin: 2px 4px 2px 0; }
-.chip.cinza { background: var(--casca-2); color: var(--liquen); } .chip.vermelho { background: #59251b; color: #b04326; } .chip.latao { background: #57441c; color: var(--ambar); }
+.chip { display: inline-block; font-size: 12px; font-weight: 600; background: var(--musgo-esc); color: #e3f2c8; padding: 2px 9px; border-radius: 10px; margin: 2px 4px 2px 0; }
+.chip.cinza { background: var(--casca-2); color: var(--liquen); } .chip.vermelho { background: #59251b; color: #ffd2c4; } .chip.latao { background: #57441c; color: #ffe08a; }
 .chip small { opacity: .8; }
 
 /* ---------- diário de campo ---------- */
@@ -314,7 +314,7 @@ button, input, select { font: inherit; color: inherit; }
 .dm-foto { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: var(--casca-2); border-radius: 8px; overflow: hidden; }
 .dm-foto img { width: 100%; height: 100%; object-fit: contain; }
 .dm-foto svg { width: 32px; height: 32px; fill: var(--nevoa); }
-.dm-tem { font-style: normal; font-size: 11px; font-weight: 700; background: var(--musgo-esc); color: #688939; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+.dm-tem { font-style: normal; font-size: 11px; font-weight: 700; background: var(--musgo-esc); color: #e3f2c8; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
 .ic-vazio { color: var(--liquen); font-size: 18px; } .ic-vazio.g { font-size: 70px; }
 .diario-pagina { flex: 1; overflow-y: auto; padding: 24px 30px; }
 .dp-topo { display: flex; gap: 24px; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px solid var(--linha); }
@@ -399,7 +399,7 @@ button, input, select { font: inherit; color: inherit; }
 .mo-slot-nome { font: 700 18px/1.15 var(--cond); }
 .mo-motivo { font-size: 12.5px; color: var(--liquen); }
 .mo-selo { align-self: flex-start; font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 10px; }
-.mo-selo.sim { background: var(--musgo-esc); color: #688939; } .mo-selo.nao { background: #59251b; color: #b04326; }
+.mo-selo.sim { background: var(--musgo-esc); color: #e3f2c8; } .mo-selo.nao { background: #59251b; color: #ffd2c4; }
 .mo-sugere { font-size: 12.5px; color: var(--ambar); }
 .mo-aviso { font-size: 12.5px; color: #b8521e; }
 .mo-slot-botoes { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; border-top: 1px solid var(--linha); padding-top: 10px; }
@@ -491,7 +491,7 @@ button, input, select { font: inherit; color: inherit; }
 .kit-num { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: var(--papel-2); border: 1px solid var(--linha-2);
   font: 700 14px var(--cond); color: var(--nevoa); }
 .kit-cal { cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 12px; border-radius: 9px;
-  background: var(--musgo-esc); border: 1px solid #6b4a32; color: #6a8a38; font: 700 15px/1.1 var(--cond); }
+  background: var(--musgo-esc); border: 1px solid #6b4a32; color: #e3f2c8; font: 700 15px/1.1 var(--cond); }
 .kit-cal small { font: 500 11px var(--corpo); opacity: .85; }
 .kit-cal.sem { background: var(--casca-2); border-color: var(--linha-2); color: var(--liquen); }
 .kit-cal:hover { border-color: var(--blaze); }

@@ -35,6 +35,10 @@ const grupoTocas = L.layerGroup().addTo(mapa);      // 14/12: tocas e áreas de 
 // zonas de necessidade descobertas (como no mapa do jogo): silhueta da espécie + cor do tipo
 const TIPO_ZONA = { Eating: ["Comer", "comer"], Drinking: ["Beber", "beber"], Sleeping: ["Descansar", "dormir"], Roaming: ["Circulação", "circular"] };
 let zonasTexto = "";
+// 22/12 21h38 (usuário: "um filtro para zonas de animais onde habilite ou não as zonas ainda não descobertas pelo
+// jogador"): botão "Zonas a descobrir". Desligado, só ficam no mapa as zonas que você já descobriu no jogo.
+try { if (localStorage.getItem("hs3_zonas_nd") === "0") $("f-zonas-nd").checked = false; } catch {}
+const mostraZonasNd = () => $("f-zonas-nd").checked;
 // 06/12 23h46 (usuário: "o app tá muito pesado"): as zonas (~650 KB) só vêm quando mudam; a página guarda a última
 let zonasCache = { v: "", lista: [] };
 async function zonasDoApp() {
@@ -67,12 +71,13 @@ async function carregarZonas() {
   // zona "ativa agora": os animais foram vistos nela até 1 h antes ou depois da hora atual do jogo (fica maior)
   const hJogo = (ultimoEstado || {}).hora, hh = typeof hJogo === "number" ? Math.floor(hJogo) : null;
   const ativa = z => hh !== null && (z.horas || []).some(x => Math.min(Math.abs(x - hh), 24 - Math.abs(x - hh)) <= 1);
-  if (texto + fm.chave + hh === zonasTexto) return;
-  zonasTexto = texto + fm.chave + hh;
+  const nd = mostraZonasNd(), chave = texto + fm.chave + hh + nd;
+  if (chave === zonasTexto) return;
+  zonasTexto = chave;
   grupoZonas.clearLayers();
   for (const z of lista) {
     // 04/12: zona de bando que o app já aprendeu aparece mesmo sem ter sido descoberta no jogo (borda tracejada)
-    if (!(z.descoberta || z.aprendida) || !fm.ok(z.especie)) continue;
+    if (!(z.descoberta || (nd && z.aprendida)) || !fm.ok(z.especie)) continue;
     const [nome, cls] = TIPO_ZONA[z.tipo] || [z.tipo, "comer"];
     const at = ativa(z), tam = at ? 40 : 22, soApp = !z.descoberta;
     marcadorMapa(toLL(z), { icon: L.divIcon({ className: "", html: `<div class="mk-zona ${cls} ${at ? "ativa" : ""} ${soApp ? "so-app" : ""}">${silhueta(z.grupo || "outro", z.especie)}</div>`, iconSize: [tam, tam], iconAnchor: [tam / 2, tam / 2] }), zIndexOffset: at ? 500 : 0 })
@@ -93,7 +98,7 @@ async function carregarOcupadas() {
   let r;
   try { r = await (await fetch("/api/zonas_ocupadas")).json(); } catch { return; }
   const fm = filtroManejo();
-  const lista = (r.zonas || []).filter(z => fm.ok(z.especie));
+  const lista = (r.zonas || []).filter(z => fm.ok(z.especie) && (z.descoberta !== false || mostraZonasNd()));
   const assin = JSON.stringify(lista);
   if (assin === ocupadasAssin) return;
   ocupadasAssin = assin;
@@ -218,7 +223,7 @@ function desenharManejo() {
   }
   // zonas ainda não descobertas (alvo de reconhecimento): só com uma espécie escolhida, senão vira poluição
   for (const z of manejoZonas) {
-    if (!trilhas || z.descoberta || !ok(z.especie)) continue;
+    if (!trilhas || z.descoberta || !ok(z.especie) || !mostraZonasNd()) continue;
     L.circleMarker(toLL(z), { radius: 8, color: "#e0c070", weight: 2, dashArray: "3 4", fillColor: "#e0c070", fillOpacity: 0.12 })
       .bindTooltip(`Zona não descoberta: ${esc(z.especie_nome || "")} (${esc(NOME_TIPO[z.tipo] || "")})`, { sticky: true })
       .addTo(grupoManejo);
@@ -802,6 +807,12 @@ $("f-pois").onchange = (e) => e.target.checked ? grupoPois.addTo(mapa) : mapa.re
 try { if (localStorage.getItem("hs3_tocas") === "0") setTimeout(() => { $("f-tocas").checked = false; mapa.removeLayer(grupoTocas); }, 0); } catch {}
 $("f-tocas").onchange = (e) => { try { localStorage.setItem("hs3_tocas", e.target.checked ? "1" : "0"); } catch {} e.target.checked ? grupoTocas.addTo(mapa) : mapa.removeLayer(grupoTocas); };
 $("f-zonas").onchange = (e) => { e.target.checked ? grupoZonas.addTo(mapa) : mapa.removeLayer(grupoZonas); carregarOcupadas(); };
+$("f-zonas-nd").onchange = (e) => {
+  try { localStorage.setItem("hs3_zonas_nd", e.target.checked ? "1" : "0"); } catch {}
+  if (e.target.checked && !$("f-zonas").checked) { $("f-zonas").checked = true; grupoZonas.addTo(mapa); }   // ligar sem as zonas não mostraria nada
+  carregarZonas(); ocupadasAssin = "x"; carregarOcupadas();
+  if (mapa.hasLayer(grupoManejo)) carregarManejoMapa();
+};
 $("f-ocupadas").onchange = (e) => { try { localStorage.setItem("hs3_ocupadas", e.target.checked ? "1" : "0"); } catch {} ocupadasAssin = "x"; carregarOcupadas(); };
 $("f-manejo").onchange = (e) => {
   $("mj-filtro").style.display = e.target.checked ? "" : "none";

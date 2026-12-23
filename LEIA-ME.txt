@@ -1,9 +1,9 @@
-HS3 COMPANION - app de apoio para o Hunting Simulator 3
-=======================================================
+HS3 COMPANION - Painel do Caçador para o Hunting Simulator 3
+============================================================
 
-O que é: um app que roda ao lado do jogo (de preferência num segundo monitor) com
-mapa ao vivo, animais marcados, contratos com recompensa, mochila, diário de campo,
-licenças e estatísticas das caçadas. Funciona offline, só no seu PC.
+O que é: um app que roda ao lado do jogo (de preferência num segundo monitor ou no
+celular) com mapa ao vivo, animais marcados, contratos que pagam no jogo, um modo
+história, mochila, loja, manejo da reserva, cães e o registro das suas caçadas.
 
 
 O QUE TEM NESTE PACOTE
@@ -23,7 +23,7 @@ INSTALAÇÃO (só na primeira vez)
    O Windows pode avisar "O Windows protegeu o computador" (editor desconhecido):
    clique em "Mais informações" > "Executar assim mesmo".
 
-3. Abre a tela "Instalação e ajustes":
+3. Abre a tela de instalação:
    - Passo 1 (pasta do jogo): o app procura o jogo sozinho nas bibliotecas da Steam.
      Se não achar, clique em "Procurar..." e escolha a pasta HS3 do jogo.
      Para descobrir onde ela está: na Steam, botão direito no Hunting Simulator 3 >
@@ -37,190 +37,150 @@ INSTALAÇÃO (só na primeira vez)
      Se você já tinha o UE4SS instalado, as suas configurações dele são mantidas.
    - Passo 3: "Pronto". O app guarda a pasta e não pergunta mais.
 
-4. Dica: botão direito no HS3Companion.exe > Enviar para > Área de trabalho (criar atalho).
+4. Nas opções de vídeo do jogo, use JANELA SEM BORDA. Em tela cheia a foto do F9 sai
+   preta e o app não consegue ficar ao lado do jogo.
+
+5. Dica: botão direito no HS3Companion.exe > Enviar para > Área de trabalho (criar atalho).
 
 O save do jogo fica em:
    C:\Users\<seu usuário>\AppData\Local\HS3
 O app NÃO mexe no save. Tudo o que ele faz no jogo (dinheiro de contratos, mochila,
-licenças) é feito pelo próprio jogo enquanto ele está aberto.
+licenças) é feito pelo próprio jogo enquanto ele está aberto. A única exceção é o botão
+"Voltar para a cópia" (Ajustes > Carreira), que só roda se você mandar, com o jogo fechado.
 A cada gravação do jogo o app guarda uma cópia do save em HS3Companion\copias_do_save:
 ficam as 6 mais novas e uma por dia dos últimos 7 dias.
 
 
 COMO USAR
-1. Abra o jogo pela Steam.
-2. Abra o HS3Companion.exe (antes ou depois do jogo, tanto faz).
+1. Abra o jogo pela Steam e o HS3Companion.exe (a ordem tanto faz).
    O app abre numa janela própria. Arraste para o segundo monitor se tiver.
-3. Entre numa reserva (Texas ou Colorado). O app mostra "Conectado ao jogo".
-   (A rota a pé da espreita usa os mapas de terreno do Texas e do Colorado.)
-4. Na primeira vez: abra Animais > Diário e clique em "Ler dados do jogo".
+2. Entre numa reserva (Texas ou Colorado). A bolinha no alto fica verde e os dados
+   chegam em 1 a 2 minutos.
+3. Na primeira vez: abra Animais > Diário e clique em "Ler dados do jogo".
    Leva de 10 a 15 minutos, aos poucos, sem travar o jogo. Só precisa uma vez.
-5. Para fechar o programa use o botão "Fechar" no alto do app.
+4. Para fechar o programa: menu ☰ > Fechar o app.
    Se fechar só a janela, o programa continua rodando: abra o .exe de novo para reabrir.
-
-O que tem em cada aba:
-- Mapa: sua posição, animais marcados no binóculo, zonas de cada animal, pontos da
-  reserva, estruturas que faltam descobrir. Clique no mapa para pôr um pino (aparece
-  também no mapa do jogo).
-  · Renovação da população: quando o ano do jogo vira, o jogo tira os animais velhos e põe
-    animais novos. O app avisa quantos chegaram e quantos morreram de velhice, por espécie,
-    e guarda o histórico em Manejo, no censo ("Renovações da população").
-  · Cães: cada cão em campo tem o seu ícone, na cor do colete dele (ou da coleira).
-  · Mapa leve (Ajustes): zonas, bandos, pontos e selos são desenhados de uma vez só, e o
-    zoom fica bem mais rápido, principalmente no celular. Vem ligado; se algo parecer
-    diferente, desligue em Ajustes para voltar ao jeito antigo (vale para cada aparelho).
-  · Barraca: monte até 15 por reserva. Aparecem em 3D no jogo e no mapa do jogo, com
-    viagem rápida até elas.
-  · Espreita: para as espécies das suas missões ativas (Earl e contratos dos agentes),
-    o app mostra até 5 bandos com o bicho já na zona de comer ou beber (aves e coelhos
-    pelo horário). Você chega a ~300 m, contra o vento, por teleporte ou viagem rápida,
-    e avança agachado até a estrutura de caça (primeiro) ou o ponto de tiro.
-  · Plano livre: escolha a espécie e o app monta o plano: a zona (prefere campo aberto e
-    bando que está chegando agora), o ponto de espera (contra o vento, ao alcance da
-    arma, de lado para o caminho do bando, numa torre ou esconderijo quando o vento
-    ajuda, longe das zonas de outros animais), a hora de sair (para esperar pouco), a
-    rota a pé pelas trilhas e contra o vento, e a arma/munição certa. A rota acompanha
-    você em tempo real e aparece também no mapa do jogo (sem viagem rápida). Para não
-    tirar a imersão, o app não ajuda durante a caçada: ao chegar no círculo da espreita ele
-    fala só o vento em relação a você e se o bicho ainda vai para a zona ou se algo o
-    assustou; no fim, avisa que a espreita acabou.
-    A janela abre com "Dá para fazer agora" (sair já e esperar até ~10 min), dando
-    preferência às zonas a até 750 m de você, onde o jogo mostra os animais. Cada espécie
-    tem o botão Viajar (viagem rápida até o agente, acampamento, torre ou barraca mais
-    perto do ponto).
-    O mod mede no jogo o relevo (altura do chão) e a visão do ponto de espera (linhas do
-    olho até a zona): a rota desvia de encosta forte e paredão, e ponto com árvore ou
-    morro tapando a zona não é escolhido. Só lê o jogo, não muda nada (Ajustes › "Medir
-    no jogo o relevo e a visão…").
-  · Missões de espreita do Earl: só saem quando o jogo mostra (até 750 m) um animal que vale
-    o serviço INDO para uma zona (veterano de genética alta, o pior macho do bando, ou
-    predador). A missão é para a zona para onde ele vai, com o ponto da espreita marcado, e
-    só sai se der tempo de você chegar antes dele (a oferta mostra quanto falta para ele e
-    para você). Cada bando tem 7 zonas fixas e o bicho só anda entre as zonas do bando
-    dele: o app aprende de que bando é cada animal (censo do save + bicho parado dentro da
-    zona) e assim não confunde com a zona de outro bando no meio do caminho. Ele avisa (só
-    texto; card no jogo quando a área toda está aprendida) cada bando que aprende à sua
-    volta e quantos bandos da reserva já sabe. Todos os avisos do app ficam guardados em
-    ☰ > Histórico de avisos (filtros Bandos, Espreita e Outros; bandos aprendidos por reserva
-    e por espécie).
-    Simulação dos bichos (06/12): com o jogo aberto, o app lê na memória do jogo (só lê) onde
-    cada bicho médio/grande da reserva está, mesmo longe. Com isso a camada Bandos do mapa
-    mostra a reserva toda ao vivo, o app aprende os bandos sem sair do lugar (a patrulha
-    saiu), a espreita e o Earl valem para bandos longe, o plano da espreita mostra a hora em que
-    você e o bando chegam, os troféus são acompanhados (sem aparecer no mapa) e o Manejo
-    mostra mortes e predadores ao vivo. Desliga em Ajustes > "Ler a simulação dos bichos".
-    A oferta acompanha o bicho a cada 15 s: se ele muda de zona, ela muda junto; se ele
-    para de ir, se assusta ou some da leitura, ela sai da lista e entra outra (até 3 ao
-    mesmo tempo). O app lê o alvo no censo do save antes (sexo, idade, potencial, manejo,
-    defeso, licença). Só vale aquele animal; o ponto da espreita é sugestão (atire de onde
-    for melhor). Aceita, vale 45 minutos; desistir não tem multa. Dá para desligar em
-    Ajustes.
-  · Missão URGENTE do veterano: quando um animal de troféu estimado ACIMA de ouro
-    (e potencial de 85%+) já é veterano no censo do save, ele pode morrer de velhice. O Earl manda uma missão
-    urgente (é a única oferta falada): abater aquele animal e empalhar (taxidermia).
-    Vale em qualquer lugar do mapa; a espreita vai para a zona para onde o jogo mostra ele
-    indo, e ao aceitar o app faz um resumo falado da zona. Se ele morrer de
-    velhice antes, a missão é perdida. O pagamento inclui o preço da taxidermia. Sai
-    mesmo em defeso (exceção de troféu) e esse abate não leva multa do fiscal.
-- Mochila (lida sozinha do jogo ao entrar na reserva e ao abrir a aba), em três passos: 1) o que você vai caçar (espécies e contratos); 2) o que
-  serve, uma aba por espécie: balística, armas, munição, acessórios, chamadores,
-  chamarizes, iscas e a licença (com botão de compra quando acaba), mais Comparar armas;
-  3) a sua mochila no jogo (1 e 2 armas, 3 a 8 equipamentos) com "Montar mochila sugerida".
-- Loja (na aba Mochila): compra de itens do jogo pelo app.
-- Diário (na aba Animais): cada animal tem o botão "Montar a caçada na Mochila", que abre a Mochila já
-  com a espécie marcada.
-- Manejo (na aba Animais): censo da reserva (com gráfico e defeso), saúde dos bandos, plano de abate,
-  zonas cansadas, nota e fiscal do ano de manejo e relatório anual. Na aba "Abates ×
-  reserva", por mapa: seus abates comparados com os vivos, os que entraram e os que
-  morreram de velhice (com o dia do jogo) e a idade atual de cada um, sem localização;
-  em cada espécie, gráficos do potencial e da idade média dos vivos dia a dia; e os
-  líderes de bando que você abateu (o app avisa e acompanha o bando por 6 horas).
-- Caça pequena (coelhos, lebres, cães-da-pradaria e aves): Colônias (cada grupo de
-  tocas e de aves, com hora de comer, sua última passagem, bichos que o app já
-  reconheceu e seus abates ali; "Viajar para perto" deixa você a uns 150 m), Lagoas
-  (patos de cada lagoa e os horários), Caderno (seus abates por espécie, armas,
-  munição, distância e recordes), Álbum (espécies de cada reserva com o emblema do
-  jogo) e Pelagens raras (as que o jogo tem para cada espécie). As tocas e lagoas
-  aparecem conforme você anda perto delas com o jogo aberto (camada "Tocas" do mapa).
-  O Earl também oferece contratos só de caça pequena; há um botão para pedir um.
-- Caçadas: Resumo (com os últimos 7 dias, os recordes e a pontaria: tiros no alvo de
-  quantos disparados), Histórico de abates (cada tiro como o jogo guardou: distância,
-  ângulo, o que o bicho fazia, velocidade e energia da bala, se atravessou, órgãos,
-  vento, sua postura; quanto o bicho correu, galhada e tom do pelo), Recordes (com os
-  recordes de tiro: mais energia, bala que atravessou mais longe, abate limpo mais
-  longe e bicho que mais correu), Troféus
-  (Sala de troféus com as fotos do F9, coleção, conquistas e o bloco Compartilhar:
-  card da semana, último troféu, álbum), Dinheiro (balanço por sessão e lucro por
-  espécie) e Cães. No celular, Compartilhar abre a lista do Android (WhatsApp...).
-- Lado direito: contratos do Earl (aceite, cumpra no jogo e receba o pagamento; no máximo 4
-  na mesa contando os aceitos, a maioria das espécies que você marcou no passo 1 da
-  Mochila; um novo só quando você conclui ou recusa um) e o chat
-  do Earl: pergunte em português normal ("que horas o puma vai na zona de bebida?",
-  "qual o melhor calibre pra cervo?", "de onde vem o vento?") e ele responde com zona,
-  horário de costume, vento, arma e espreita. Onde os bichos estão agora ele não conta:
-  isso é com o binóculo.
-
-
-TECLAS NO JOGO (o app e o jogo abertos)
-- F6: anda sozinho pela rota do GPS do app até o pino. Shift corre; S ou F6 de novo param.
-- F7: marca o lugar onde você está no mapa do app.
-- F8: traz o seu carro (só perto de agente, acampamento, torre ou barraca: até 60 m).
-- F9: foto do troféu (o app tira o print sem a interface do jogo e põe na Sala de troféus).
-- N (segurar, opcional): comandos do cão por voz. Ligue em Ajustes > "Comandos do cão por voz". Segure N,
-  espere o bipe e fale "vem", "junto", "fica", "vai lá", "examina" (procura na região) ou "muito bem", ou assobie. O comando especial
-  muda com a raça: Labrador "busca", Coonhound/Foxhound "pega" ou "pega pega", Bávaro "cheira isso", Braco "procura",
-  Beagle "persegue" ou "toca". Os Ajustes mostram as palavras do cão que está com você.
-  A tecla pode ser trocada nos Ajustes (campo "Tecla para falar"): o app mostra primeiro as teclas que o seu jogo
-  não usa, já contando o que você mudou nos controles do jogo, e avisa se a escolhida faz algo no jogo.
-- H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma luneta de volta. A arma é guardada
-  e puxada na hora. A tecla pode ser trocada (ou desligada) em Ajustes > No jogo.
-- E (segurar) no card de pegada: rastrear (o anel do card enche como o do jogo).
-
-
-CARDS NO JOGO
-Os avisos do jogo (animal avistado, som, pegada, trilha de sangue, zona) ganham um card
-do app com mais informação: ficha do animal (genética, energia da sua arma, licença,
-zonas do bando, quando você o encontrou pela primeira vez, por onde ele anda e, perto
-de você, se é o líder do bando), rumo da pegada com seta que gira, onde o tiro pegou e se é fatal.
-Cada tipo liga e desliga em Ajustes.
-
-
-USAR NO CELULAR (segunda tela)
-1. No app do PC, abra o menu ☰ (no alto, à direita) e clique em "📱 Abrir no celular". Aparece um QR code.
-2. Com o celular no mesmo Wi-Fi do PC, aponte a câmera para o QR code e abra o link.
-3. Na primeira vez, o Windows pergunta se o HS3Companion pode usar a rede: clique em
-   "Permitir acesso".
-4. No celular, use "Adicionar à tela inicial" para virar um ícone que abre direto.
-O PC precisa continuar ligado com o jogo e o HS3Companion abertos: o celular é só uma
-segunda tela. Um PIN protege o acesso (aparece na mesma janela do QR code).
 Em qualquer tela, toque nos "?" para saber o que cada parte faz.
 
 
+O QUE TEM EM CADA ABA
+
+MAPA
+- Você, os cães, os animais marcados no binóculo, as zonas (comer, beber, descansar),
+  os bandos ao vivo, os pontos de viagem e as suas barracas. Os botões de cima ligam e
+  desligam cada camada. Clique no mapa para pôr um pino (aparece também no jogo).
+- Zonas a descobrir: zonas que o app já conhece e você ainda não descobriu no jogo
+  (borda tracejada). Desligue o botão para ver só as que você descobriu.
+- Barraca: até 15 por reserva, $300 cada. Viram ponto de viagem rápida.
+- Espreita: mostra os bandos que estão numa zona agora, primeiro os das espécies das suas
+  missões. Escolha um, teleporte para o ponto de viagem mais perto e siga agachado até o
+  ponto de espera.
+- Dia e hora: clique para passar o tempo.
+- Mapa leve (Ajustes > Geral): deixa o zoom mais rápido. Vale para cada aparelho.
+
+MOCHILA
+- Mochila: 1) o que você vai caçar; 2) a sua mochila no jogo, em verde o que serve.
+  "Montar mochila automática" sugere as trocas e você confirma uma a uma. Dá para salvar
+  setups e trocar munição e acessórios.
+- Loja: roupas, armas, munição, acessórios, equipamentos e licenças, comprados na loja do
+  jogo com o seu dinheiro.
+- Caminhonete: pinturas para a F-150 Raptor. Um toque troca; só muda a aparência.
+
+MISSÕES
+- Contratos do Earl: até 4 na mesa, contando os aceitos. Aceite, cumpra no jogo e o
+  pagamento cai no jogo. Cada contrato vem de um morador da região. Nos de predador, só
+  vale o abate dentro da área da ameaça (o círculo no mapa).
+- Missão urgente do veterano: um grande troféu prestes a morrer de velhice. Abata e
+  escolha Taxidermia.
+- História "A Linhagem": 12 capítulos e 74 missões, entre o Colorado e o Texas, no seu
+  save de sempre. Antes de começar, o app guarda uma cópia do save. Dá para pausar e
+  retomar quando quiser.
+
+ANIMAIS
+- Diário: cada espécie com melhor hora, agenda do dia, calibres e objetivos.
+- Manejo: censo da reserva, saúde dos bandos, plano de abate, cotas do ano e fiscal.
+- Caça pequena: colônias, lagoas, caderno, álbum e pelagens raras.
+- Troféus vistos: os possíveis troféus que você marcou e onde foram vistos.
+
+CAÇADAS
+- Resumo e dinheiro; histórico, com a ficha completa de cada abate; sala de troféus com as
+  fotos do F9; recordes, ficha dos cães e placar; jornal e linha do tempo.
+- O placar é opcional: fica em Caçadas > Recordes > Placar. Sem o seu aceite, nada vai para
+  ele. Sair apaga os seus dados do servidor na hora.
+
+AJUSTES
+- Geral, No jogo, Voz e Earl, Carreira e Ajuda. Cada opção tem um "?" com a explicação.
+
+
+FALAR COM O EARL (opcional)
+O Earl responde perguntas em voz alta e mexe na mochila quando você manda. Usa a IA Gemini,
+do Google, com a SUA chave grátis:
+1. Abra aistudio.google.com/apikey no navegador e entre com a sua conta Google.
+2. Clique em Create API key e copie a chave.
+3. No app: Ajustes > Voz e Earl > Chave do Gemini. Cole, salve e toque em Testar a chave.
+4. No jogo, segure a tecla escolhida ali, espere o bipe, fale e solte.
+A chave fica só no seu PC. Não passe a sua para ninguém: cada pessoa cria a dela.
+Sem a chave o app funciona normalmente; só ficam de fora as falas e as conversas.
+
+
+TECLAS NO JOGO (o app e o jogo abertos)
+- F6: anda sozinho pela rota até o pino. Shift corre; S, W ou F6 de novo param.
+- F7: marca o lugar onde você está no mapa do app.
+- F8: traz o seu carro (até 60 m de um agente, acampamento, torre ou barraca).
+- F9: foto do troféu, sem a interface do jogo, direto para a Sala de troféus.
+- H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
+- E (segurar) no card de pegada: rastrear.
+- Voz do cão (segurar a tecla, opcional): ligue em Ajustes > Voz e Earl. Espere o bipe e
+  fale "vem", "junto", "fica", "vai lá", "examina" ou "muito bem", ou assobie. O comando
+  especial muda com a raça: Labrador "busca", Coonhound e Foxhound "pega", Bávaro "cheira
+  isso", Braco "procura", Beagle "persegue".
+- Pergunte ao Earl (segurar a tecla, opcional): também em Ajustes > Voz e Earl.
+As teclas da luneta, do cão e do Earl podem ser trocadas em Ajustes. Use teclas diferentes
+para o cão e para o Earl.
+
+
+CARDS NO JOGO
+Os avisos do jogo (animal avistado, som, pegada, zona) ganham um card do app com mais
+informação. Depois do abate, a ficha do app entra na tela de abate, e o contrato que
+termina mostra o agradecimento de quem pediu. Cada um liga e desliga em Ajustes > No jogo.
+
+
+USAR NO CELULAR (segunda tela)
+1. No app do PC, menu ☰ > "Abrir no celular". Aparecem o QR code e o PIN.
+2. Com o celular no mesmo Wi-Fi do PC, aponte a câmera para o QR code e abra o link.
+   No Android, o segundo QR code instala o app do celular.
+3. Na primeira vez, o Windows pergunta se o HS3Companion pode usar a rede: clique em
+   "Permitir acesso".
+4. No iPhone: Safari > Compartilhar > "Adicionar à Tela de Início".
+O PC precisa continuar ligado com o jogo e o HS3Companion abertos.
+
+
 ATUALIZAÇÕES
-Quando sair uma versão nova, aparece uma bolinha no menu ☰ (no alto do app): abra o menu e clique em "Atualizar para…".
-O app baixa sozinho, troca o programa e o mod e reabre. Depois de atualizar,
-feche e abra o jogo uma vez para o mod novo valer.
+Quando sai uma versão nova, o app avisa ao abrir: "Atualizar agora" ou "Depois". Ela também
+fica no menu ☰. O app baixa, troca o programa e o mod e reabre sozinho. A janela "O que
+mudou" diz se é preciso fechar e abrir o jogo ou reinstalar o app do celular.
 
 
 JOGO NOVO (começar do zero)
-Se você apagar o save ou começar outra carreira no jogo, abra "Ajustes" (canto inferior
-esquerdo do app) > "Começar do zero no app". Contratos, abates e patente do app voltam ao
-início; uma cópia do histórico antigo fica na pasta do programa
-(dados_hs3_ate_<data>.json). Se o app perceber que a sua reputação no jogo zerou, ele
-mesmo pergunta se você quer zerar.
+Cada save do jogo tem a sua carreira no app, e ela troca sozinha quando você troca de save.
+Para recomeçar a carreira do save atual: Ajustes > Carreira. O app guarda uma cópia antes.
 
 
 SE ALGO DER ERRADO
-- O app diz "Jogo fechado" com o jogo aberto: confira em Ajustes se a pasta do jogo está
-  certa e se o mod aparece como instalado. Depois feche e abra o jogo.
-- O jogo fechou sozinho: anote a mensagem de erro e mande para quem te passou o app,
-  junto com o arquivo
-     HS3\HS3\Binaries\Win64\ue4ss\Mods\HS3Discovery\output.txt
+- O app diz "Jogo fechado" com o jogo aberto: confira em Ajustes > Ajuda se a pasta do jogo
+  está certa e se o mod aparece como instalado. Depois feche e abra o jogo.
+- Painel vazio ao entrar na reserva: espere de 1 a 2 minutos.
+- A foto do F9 sai preta: coloque o jogo em Janela sem borda.
+- O jogo passou a fechar logo depois de uma atualização dele: Ajustes > Ajuda > "Desligar o
+  mod" e espere a próxima versão do app.
 - Algum antivírus pode desconfiar do dwmapi.dll (é assim que o UE4SS entra no jogo):
   se ele apagar o arquivo, libere a pasta do jogo no antivírus e clique em Instalar de novo.
+- Quer avisar um erro ou dar uma ideia: Ajustes > Ajuda > Erros e sugestões.
 - Para tirar tudo do jogo: apague o arquivo dwmapi.dll e a pasta ue4ss dentro de
   HS3\HS3\Binaries\Win64. O jogo volta ao normal.
 
-Arquivos que o app cria na pasta dele: config.json (pasta do jogo e opções),
-dados_hs3.json (seu histórico), calibres_todos.json e licencas_todas.json (o que ele
-já leu do jogo) e hs3companion.log (registro do programa).
+NÃO PASSE A SUA PASTA DO APP PARA OUTRA PESSOA: ela tem o seu histórico, o PIN do celular
+e a sua chave. Mande o link do download.
+
+Arquivos que o app cria na pasta dele: config.json (pasta do jogo e opções), carreiras\ (o
+seu histórico), copias_do_save\, calibres_todos.json e hs3companion.log (registro).

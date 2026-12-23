@@ -96,6 +96,7 @@ confere(0 < n_cao < 40, f"missão com cão: rara ({n_cao} em 400 ofertas)")
 
 # ---- recordes e placar (com uma classe falsa no lugar do app)
 class Falso(progresso.Progresso):
+    nome_da_arma = staticmethod(lambda nome: nome)
     VERSAO_APP = "teste"
 
     def __init__(self):

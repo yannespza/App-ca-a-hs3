@@ -49,7 +49,8 @@ class ZonasBandos:
             for i, bichos in por_zona.items():
                 z = zs[i]
                 if bichos and (z.get("descoberta") or str(z.get("bando_jogo")) in sabidos):
-                    out.append({"x": z["x"], "y": z["y"], "n": len(bichos), "especie": tag, "especie_nome": z.get("especie_nome")})
+                    out.append({"x": z["x"], "y": z["y"], "n": len(bichos), "especie": tag, "especie_nome": z.get("especie_nome"),
+                                "descoberta": bool(z.get("descoberta"))})   # 22/12: filtro "Zonas a descobrir"
         return {"zonas": out}
 
     # --- 04/12 (usuário): zonas dos bandos aprendidos viram descobertas no mapa do JOGO (comando "descobrir" do mod;
