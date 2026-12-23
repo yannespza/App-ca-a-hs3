@@ -1240,6 +1240,8 @@ com a munição de antes: 22/11 10h22 (30-06), 30/11 16h53 (300 WM), 07/12 00h57
 `HolsterCurrentEquippedItem` + `EquipItemInSlot` no mesmo espaço muda. Com a arma guardada a troca vale ao puxar (por isso a maioria
 das trocas saía certa). `mochila.lua › M.repuxar` faz isso sozinho no fim da série, só quando a arma trocada está na mão.
 Conferido pela etiqueta, sem tiro de verdade.
+`sonda_bala3` (21h07): com o binóculo na mão e a arma guardada, a troca vale ao puxar; cada puxada cria uma instância nova da arma
+(nome do objeto diferente). `mochila.lua` é relida a cada uso: este conserto não precisou reabrir o jogo.
 O app guarda a escolha por 30 min (`municao_trocada`/`municao_do_abate`, campo `municao_escolhida`) e a missão da história aceita as duas.
 
 **Área de descanso:** a folga de 250 m até a área de comer/beber existe porque o bicho corre antes de cair. Quando ele cai numa
