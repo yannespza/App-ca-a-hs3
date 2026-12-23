@@ -352,7 +352,7 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 ## Arquivos do mod (pasta HS3Discovery)
 
 - Scripts\main.lua (carregado ao abrir o jogo) · exportar.lua, mochila.lua, contratos.lua, hud.lua, nitido.lua, licencas.lua, card.lua (recarregados a cada uso) · barracas.lua (mapa do jogo: barracas e emboscada) · barraca3d.lua · relevo.lua · autoteste.lua.
-- Mod escreve: state.json, pos.txt (09/12: "x y z yaw" a cada 0,2 s quando muda, para a seta do mapa), events.jsonl, barraca3d_chao.txt, animais.json, equipamento.json, calibres.json, catalogo_v2.json, jogo_dados.json, mochila.json, armas.json, arma_mao.json, cao_comandos.txt, licencas.json, contratos_jogo.json, pois_*.json, zonas_*.json, relevo.txt, visada.txt, autoteste.json, output.txt, img\. App escreve: cmd.txt, hud.txt, barracas_jogo.txt, emboscada_jogo.txt, visada_pedido.txt, cards\ (fichas, sit_pronto.txt, seta.png, anel_00..12.png). Ícones do mod: icones\barraca.png, emb_alvo.png, emb_zona.png, emb_rota.png.
+- Mod escreve: state.json, pos.txt (09/12: "x y z yaw" a cada 0,2 s quando muda, para a seta do mapa), events.jsonl, barraca3d_chao.txt (23/12: id, z, inclinação, lado), cameras\ (fotos das câmeras de trilha, o app apaga depois de tratar), animais.json, equipamento.json, calibres.json, catalogo_v2.json, jogo_dados.json, mochila.json, armas.json, arma_mao.json, cao_comandos.txt, licencas.json, contratos_jogo.json, pois_*.json, zonas_*.json, relevo.txt, visada.txt, autoteste.json, output.txt, img\. App escreve: cmd.txt, hud.txt, barracas_jogo.txt, cameras_jogo.txt (23/12), emboscada_jogo.txt, visada_pedido.txt, cards\ (fichas, sit_pronto.txt, seta.png, anel_00..12.png). Ícones do mod: icones\barraca.png, emb_alvo.png, emb_zona.png, emb_rota.png.
 - Scripts de teste: tools/dev-mod/ no repositório; rodam pelo comando script x.lua a partir de HS3Discovery\dev\. Mandar cada sonda com nome novo (nome repetido pode entregar o conteúdo velho). Só rodar sonda no jogo com o usuário pedindo/autorizando.
 
 ## App (histórico)
@@ -1301,3 +1301,27 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Conserto possível para as sem medida: medir de longe com o `WorldPartitionStreamingSourceComponent` (3 s por barraca, terreno de verdade), sem precisar ir até lá.
 - Ao medir em cima de um objeto do mod, desligar a colisão dele (`SetCollisionEnabled(0)`): saindo de dentro dele, o traço passa do terreno e devolve nada.
 
+## Câmera de trilha no jogo: o que valeu na construção (23/12, 14h30–15h12, `cameras.lua`, `lugar.lua`, `bridge/cameras.py`)
+- **Tecla E num objeto nosso:** `HS3InteractableComponent` com `InteractionOptions.Text/SubText`. Toque dispara só `HS3GameplayAbility_Interact:OnInteractPressed` (ao soltar);
+  segurar dispara só `OnHoldInteractTimeReached`. Nunca vêm os dois. `Server_Interact` não passa pelo gancho. O alvo é `InteractionTarget` da habilidade. O texto próprio do
+  "segurar" (`HoldInteractionText`) não aparece num objeto nosso: vai no `SubText`.
+- **Ícones brancos na foto:** são o `AnimalTrackClueComponent` (malha Plane) em cima da cama e das pegadas, e não só Niagara. `HideComponent` nos dois, a cada captura.
+- **Render target formato 3** (RGBA8 sRGB): o PNG já sai pronto, em 8 bits, sem conversão. O formato 10 saía em 16 bits linear.
+- **Noite: flash de verdade.** `SpotLightComponent` no ator da captura, `SetIntensityUnits(1)` (candelas). A 2 m: 20 mil = escuro, 200 mil = certo, 2 milhões = estourado. A força é
+  ~45.000 × d² (até 5 m) e 30.000 × d² depois. Longe, o facho sobe 13° e fecha (38°), senão o mato da frente estoura. A cor pura (CaptureSource 7) sozinha deixa rosto e bicho lisos;
+  ficou só como um fio de detalhe no fundo. Os 50.000 da manhã falharam por falta de força.
+- **O caçador sai inteiro na foto** (modelo completo, com as armas nas costas): a foto de teste mostra ele na frente da câmera.
+- **Tempos:** foto de teste 4 s; foto a 1,8 km 11 s; sem ninguém no quadro, desiste e só anota a distância.
+- **Posição:** ele olha para o tronco (até 3 m) e a câmera fica virada para ele (15h, decisão do dono). O traço precisa bater também a 2,4 m do chão, para mato não valer como tronco.
+- **Barraca 3D:** medida de longe, uma a cada ~4 s, com o terreno carregado só ali; tenda inclinada até 14°. Cantos das 12 do Colorado: antes até 138 cm no ar ou enterrados, depois no
+  máximo 25 cm (Barraca 1, ladeira acima do limite) e quase todas até 15 cm. Reabrindo o jogo, elas já nascem na altura certa.
+- **Distância (15h16, pedido do dono: "meio perto, quase só na frente dela"):** fotos a 6–50 m. Com lente de 70° o veado já é um ponto a 20 m. Ficou lente de 52°, limite de 25 m de dia
+  e 20 m de noite, na hora até 12 m; mais longe espera até 12 s ele chegar perto, ou fotografa se ele começar a sair.
+- **Não espantar os bichos:** o ponto que acorda o lugar (Pawn com `HunterInterfaceComponent`) colado na câmera era percebido por ~0,6 s. Agora fica 150 m acima; medido segundo a segundo, ninguém
+  corre, nem a 1,4 m da câmera. Dois pontos acordando o mesmo lugar ainda podem assustar: por isso uma foto por vez.
+- **Flash em duas forças** (a segunda com 1/14): o app usa a fraca onde a forte estourou (galho perto da lente).
+- **Terreno que não carrega** (1 em ~12): depois de 9 s o ponto é refeito uma vez.
+- **Foto colorida ao meio-dia testada:** carneiros a 9–14 m e veados a 6–10 m, nítidas.
+- Não testado: Texas, multijogador, disparo automático pelo app no PC, quadros por segundo sem o limite de 30.
+- **Trazer o jogo para a frente:** abrir "Hs3-win64-shipping" pela lista de programas com o jogo já aberto pode abrir OUTRA cópia dele (23/12, 15h46: duas), e as cópias brigam pelos arquivos do
+  mod (barracas piscando). Se outra janela tomar a frente, parar e avisar. A tela inicial do jogo usa o mapa `L_Hub` sem nenhum save carregado.

@@ -74,6 +74,7 @@ from earl_acoes import EarlAcoes
 from luneta import Luneta
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
+from cameras import Cameras
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
@@ -167,6 +168,10 @@ CONFIG_PADRAO = {
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
+    "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
+    "cameras_avisos": True,       # aviso no jogo quando a câmera com sinal pega algo importante
+    "cameras_voz": False,         # esse aviso também falado
+    "cameras_fotos_dia": 6,       # fotos por câmera a cada dia do jogo (3 a 12)
     "contrato_card_jogo": True,   # 22/12: card no meio da tela quando um contrato do app termina (contrato_card.py)
     "contrato_voz": True,         # 22/12: quem pediu agradece em voz alta (Gemini; sem chave, só o texto)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
@@ -736,7 +741,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -2012,6 +2017,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.aviso_tecla = {"ts": time.time(), "texto": "F8: trazendo o carro para perto de você."}
             elif ev.get("tecla") == "andar":     # F6 (04/12): anda sozinho pela rota do GPS (pino ou paradas)
                 self.iniciar_autoandar()
+            elif ev.get("tecla") == "camera":    # F5 (23/12): põe uma câmera de trilha na árvore para onde ele olha (ou numa estaca)
+                r = self._cam_por({})
+                if not r.get("ok"):
+                    self._cam_diz(r.get("erro"), erro=True)
             elif ev.get("tecla") == "marca":     # F7: marca este lugar no mapa do app
                 nv = self.nivel()
                 lista = d.setdefault("marcas", {}).setdefault(nv, [])
@@ -2019,6 +2028,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                               "dia": d.get("dia_jogo"), "hora": (self.estado or {}).get("hora")})
                 del lista[:-40]
                 self.aviso_tecla = {"ts": time.time(), "texto": "F7: lugar marcado no mapa do app."}
+            return []
+        elif tipo == "camera_lugar":            # 23/12: câmeras de trilha (cameras.py)
+            self.cam_lugar(ev)
+            return []
+        elif tipo == "camera_tecla":
+            self.cam_tecla(ev)
+            return []
+        elif tipo == "camera_foto":
+            self.cam_foto_evento(ev)
             return []
         elif tipo == "foto_trofeu":
             # F9 no jogo: print rápido, vira uma foto nova na Sala de troféus
@@ -2030,6 +2048,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             return []
         elif tipo == "compra":
             d["compras"] = (d["compras"] + [ev])[-50:]
+            if str(ev.get("ref") or "").startswith("cam"):
+                self.cam_compra(ev)
             for lista in list((d.get("barracas") or {}).values()):
                 for b in lista:
                     if b.get("pendente") and b["pendente"] == ev.get("ref"):
@@ -2997,6 +3017,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.dados.pop("barracas_recolhidas_ts", None)
             self.cfg["restos_barraca_limpos"] = True
             salvar_json(CONFIG_PATH, self.cfg)
+        if pasta and not self.cfg.get("restos_cameras_limpos"):      # 23/12: fotos dos testes da câmera de trilha (~200 MB)
+            for x in glob.glob(os.path.join(pasta, "dev", "cam_*.png")) + glob.glob(os.path.join(pasta, "dev", "camera2_*.png")) \
+                    + glob.glob(os.path.join(pasta, "cameras", "*.png")):
+                try:
+                    os.remove(x)
+                except OSError:
+                    pass
+            self.cfg["restos_cameras_limpos"] = True
+            salvar_json(CONFIG_PATH, self.cfg)
         if not pasta or self.cfg.get("restos_dev_limpos"):
             return
         for arq in ["gps.txt", "mapa_app.txt", os.path.join("Scripts", "gps.lua"), os.path.join("Scripts", "mapa_app.lua")] + \
@@ -3147,7 +3176,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
-                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "voz_cao", "cao_alcance_maior",
+                     "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
                      "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
@@ -3178,6 +3207,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self.cfg[chave] = int(max(0, min(100, valor)))
             salvar_json(CONFIG_PATH, self.cfg)
             self._snap = None
+            return {"ok": True, "valor": self.cfg[chave]}
+        if chave == "cameras_fotos_dia" and isinstance(valor, (int, float)) and not isinstance(valor, bool):   # 23/12: câmeras de trilha
+            self.cfg[chave] = int(max(3, min(12, valor)))
+            salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True, "valor": self.cfg[chave]}
         if chave == "earl_manter" and valor in ("vazio", "audio", "nada"):   # 21/12: como manter a sessão ao vivo acordada
             self.cfg[chave] = valor
@@ -6308,7 +6341,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 try:      # 06/12 (usuário): aviso de voz "das câmeras" quando o bicho chega a ~100 m da zona
                     if self.cfg.get("aviso_camera_tocaia", True) is not False:
                         txt = painel.aviso_camera_tocaia(self)
-                        if txt:
+                        zc = (self.emboscada_ativa or {}).get("zona") or {}
+                        # 23/12: com as câmeras de verdade, este aviso só vale onde há uma câmera com sinal perto da zona
+                        if txt and self.cam_cobre(zc.get("x") or 0, zc.get("y") or 0):
                             self.avisar(txt, titulo="Câmeras da reserva", sub=(self.emboscada_ativa or {}).get("especie_nome"),
                                         icone="trilha", falar=True)
                 except Exception as e:
@@ -6372,6 +6407,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_earl", self.cuidar_earl)
             self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área
             self._passo("avulsas", self.avulsas_cuidar)
+            self._passo("cuidar_cameras", self.cuidar_cameras)          # 23/12: câmeras de trilha
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -6704,6 +6740,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "rastreados": [] if self.imersao() else rastreados, "imersao": self.imersao(), "ultimo_marcado": getattr(self, "ultimo_marcado", None),
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
+                "cameras": self.cameras_resumo(),
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "cao_comandos_novos": self.cao_comandos_novos(), "cao_especial": self.cao_especial(),
                 "cao_especiais": self.cao_especiais(), "caes": self.caes_em_campo(),
@@ -6742,6 +6779,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,
+                           "cameras_ligadas": self.cam_ligada(), "cameras_avisos": self.cfg.get("cameras_avisos", True) is not False,
+                           "cameras_voz": self.cfg.get("cameras_voz") is True, "cameras_fotos_dia": self.cam_fotos_dia(),
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
@@ -7035,6 +7074,16 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/pois":
             with APP.lock:
                 return self.responder(200, [{k: v for k, v in p.items() if not k.startswith("_")} for p in APP.pois()])
+        if caminho == "/api/cameras":              # 23/12: câmeras de trilha
+            with APP.lock:
+                return self.responder(200, APP.cameras_tela())
+        if caminho.startswith("/api/camera_foto/"):
+            nome = caminho.rsplit("/", 1)[1]
+            path = os.path.join(APP.cam_pasta(), nome)
+            if not re.fullmatch(r"[a-z0-9]+_\d+\.jpg", nome) or not os.path.isfile(path):
+                return self.responder(404, {"erro": "sem imagem"})
+            with open(path, "rb") as f:
+                return self.responder(200, f.read(), "image/jpeg", cache=True)
         if caminho == "/api/pinturas":             # 22/12: pinturas da F-150
             return self.responder(200, APP.pinturas())
         if caminho == "/api/rota":
@@ -7459,6 +7508,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": True})
         if p == "/api/setups":
             return self.responder(200, APP.setups(corpo))
+        if p == "/api/camera":
+            with APP.lock:
+                return self.responder(200, APP.acao_camera(corpo))
         if p == "/api/barraca":
             with APP.lock:
                 return self.responder(200, APP.acao_barraca(corpo))

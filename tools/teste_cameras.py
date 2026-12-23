@@ -1,0 +1,224 @@
+"""Testes das câmeras de trilha (bridge/cameras.py), sem o jogo. uso: python tools/teste_cameras.py"""
+import math
+import os
+import shutil
+import sys
+import tempfile
+import time
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(AQUI), "bridge"))
+import cameras  # noqa: E402
+import simulacao  # noqa: E402
+from PIL import Image  # noqa: E402
+
+falhas = []
+
+
+def confere(cond, nome):
+    print(("ok   " if cond else "FALHA ") + nome)
+    if not cond:
+        falhas.append(nome)
+
+
+tmp = tempfile.mkdtemp(prefix="teste_cameras_")
+VEADO, URSO = "Animals.Types.Deer.WhiteTail.Texas", "Animals.Types.Bear.Black"
+
+
+class App(cameras.Cameras):
+    PASTA_CARREIRA = os.path.join(tmp, "carreira")
+
+    def __init__(self):
+        self.cfg = {"pasta_mod": os.path.join(tmp, "mod")}
+        os.makedirs(self.cfg["pasta_mod"], exist_ok=True)
+        self.dados = {"dia_jogo": 5, "missoes": [], "marcados": {}, "abates": []}
+        self.estado = {"pos": {"x": 0, "y": 0, "z": 0}, "hora": 6.5, "moedas": {"Currency.Credits": 5000}, "chao": True}
+        self.cmd, self.avisos, self.cards, self.reserva_ok, self.salvar_pendente = [], [], [], True, False
+        animais = {i: {"especie": VEADO, "sexo": 0 if i == 1 else 1, "idade_dias": 1000, "bando": 7, "potencial": 50} for i in range(1, 6)}
+        animais[9] = {"especie": URSO, "sexo": 0, "idade_dias": 900, "bando": None, "potencial": 80}
+        self.pop = {"animais": animais}
+
+    def nivel(self): return "Colorado_BlockOut"
+    def em_reserva(self): return self.reserva_ok
+    def caminho(self, n): return os.path.join(self.cfg["pasta_mod"], n)
+    def pop_aqui(self, nv=None): return self.pop
+    def alvo_de_missao(self, i, pos=None): return {"id": 1} if str(i) == str(getattr(self, "alvo", None)) else None
+    def avisar(self, texto, **k): self.avisos.append((texto, k))
+    def cards_meio_por(self, cards, **k): self.cards.append(cards); return True
+
+    def enviar_comando(self, l): self.cmd += l; return True
+
+
+def ciclo(a, s=1.0):
+    """Passa `s` segundos no relógio do app."""
+    RELOGIO[0] += s
+    a.cuidar_cameras()
+
+
+RELOGIO = [time.time()]
+cameras.time.time = lambda: RELOGIO[0]
+SIM = {}
+simulacao.bichos = lambda c, validade=30: SIM
+simulacao.andando = lambda b, agora=None: b.get("mudou") is not None and RELOGIO[0] - b["mudou"] <= 120
+
+
+def bicho(x, y, rumo=None, mudou=True):
+    r = [(x, y)]
+    if rumo:
+        r += [(x - math.cos(rumo) * 7000 * k, y - math.sin(rumo) * 7000 * k) for k in (1, 2, 3)]
+    return {"x": x, "y": y, "mudou": RELOGIO[0] if mudou else None, "visto": RELOGIO[0], "rastro": r, "desde": RELOGIO[0] - 999}
+
+
+def png(a, ref, claro):
+    os.makedirs(a.caminho("cameras"), exist_ok=True)
+    Image.new("RGB", (960, 540), (120, 130, 90) if claro else (4, 5, 9)).save(a.caminho(f"cameras/{ref}.png"))
+    for q in ("ir", "flash"):
+        Image.linear_gradient("L").resize((960, 540)).convert("RGB").save(a.caminho(f"cameras/{ref}_{q}.png"))
+
+
+def por(a, x=0.0, y=0.0, yaw=0.0, **k):
+    r = a._cam_por(k)
+    if not r["ok"]:
+        return r
+    ref = a.cmd[-1].split()[1]
+    a.cam_lugar({"ref": ref, "ok": True, "x": x, "y": y, "z": 110.0, "yaw": yaw, "pitch": -3.0, "apoio": "arvore", "chao": 0.0})
+    return r
+
+
+def pedidos(a): return [c for c in a.cmd if c.startswith("camera_foto") and not c.endswith("teste")]
+
+
+try:
+    a = App()
+    a.escrever_cameras_jogo()
+    confere(not os.path.isfile(a.caminho("cameras_jogo.txt")), "quem nunca usou câmera não ganha arquivo na pasta do mod")
+    confere(not a._cam_por({})["ok"], "sem câmera no estoque, F5 não põe nada")
+    # compra
+    r = a.acao_camera({"acao": "comprar", "tipo": "sinal"})
+    confere(r["ok"] and a.cmd[-1] == f"cobrar 700 {r['ref']}" and a.cam_dados()["estoque"]["sinal"] == 0, "compra: cobra $700 e espera o jogo confirmar")
+    a.cam_compra({"ref": r["ref"], "ok": True})
+    confere(a.cam_dados()["estoque"]["sinal"] == 1, "compra confirmada: entra no estoque")
+    a.cam_compra({"ref": r["ref"], "ok": True})
+    confere(a.cam_dados()["estoque"]["sinal"] == 1, "a mesma compra não entra duas vezes")
+    r = a.acao_camera({"acao": "comprar", "tipo": "simples"})
+    a.cam_compra({"ref": r["ref"], "ok": False})
+    confere(a.cam_dados()["estoque"]["simples"] == 0, "compra recusada pelo jogo não entra")
+    a.estado["moedas"]["Currency.Credits"] = 100
+    confere(not a.acao_camera({"acao": "comprar", "tipo": "simples"})["ok"], "sem créditos não compra")
+    # pôr
+    confere(por(a, yaw=0.0)["ok"], "põe a câmera (usa a que tem no estoque)")
+    cam = a.cam_lista()[0]
+    confere(cam["tipo"] == "sinal" and cam["nome"] == "Câmera 1" and a.cam_dados()["estoque"]["sinal"] == 0, "saiu do estoque e ganhou nome")
+    with open(a.caminho("cameras_jogo.txt"), encoding="utf-8") as f:
+        linhas = f.read().split("\n")
+    confere(linhas[0].endswith(" Colorado_BlockOut") and len(linhas[1].split("\t")) == 10, "arquivo do mod: cabeçalho com o mapa e 10 campos")
+    for _ in range(6):
+        ciclo(a)
+    confere(any(c.startswith("camera_foto") and c.endswith(" teste") for c in a.cmd), "foto de teste pedida depois de pôr")
+    ref = a._cam_trab["ref"]
+    png(a, ref, True)
+    a.cam_foto_evento({"ref": ref, "ok": True, "arquivo": ref + ".png", "bichos": [], "hora": 6.6})
+    confere(len(cam["fotos"]) == 1 and cam["fotos"][0]["teste"] and not cam["fotos"][0]["ir"], "foto de teste guardada, colorida de dia")
+    arq = os.path.join(a.cam_pasta(), cam["fotos"][0]["arq"])
+    confere(os.path.getsize(arq) < 250000 and Image.open(arq).size == (960, 580) and not os.listdir(a.caminho("cameras")), "JPG leve, com a faixa, e os PNG do jogo apagados")
+    # gatilho: parado longe não; vindo na direção sim; indo embora não
+    SIM.update({1: bicho(20000, 0, mudou=False)})
+    ciclo(a)
+    confere(not pedidos(a), "bicho a 180 m não acorda a câmera")
+    SIM[1] = bicho(12000, 0, rumo=0.0)
+    ciclo(a)
+    confere(not pedidos(a), "bicho perto, mas indo embora, não acorda")
+    SIM[1], SIM[2] = bicho(12000, 0, rumo=math.pi), bicho(12500, 500, rumo=math.pi)
+    ciclo(a)
+    confere(len(pedidos(a)) == 1 and set(pedidos(a)[0].split()[-1].split(",")) == {"1", "2"}, "bando vindo para a frente da câmera: uma foto, com os bichos dele")
+    ref = a._cam_trab["ref"]
+    png(a, ref, False)
+    a.cam_foto_evento({"ref": ref, "ok": True, "arquivo": ref + ".png", "bichos": [{"id": "1", "especie": VEADO, "dist": 12}, {"id": "2", "especie": VEADO, "dist": 14}], "hora": 6.7})
+    f = cam["fotos"][-1]
+    confere(f["ir"] and f["n"] == 2 and f["especie"] == VEADO and f["machos"] == ["1"] and f["motivo"] == "nova", "foto da noite em infravermelho, com espécie, quantos e o macho")
+    confere(len(a.avisos) == 2 and "Espécie nova" in a.avisos[-1][0] and not a.avisos[-1][1].get("falar"), "espécie nova: um aviso, sem voz")
+    ciclo(a)
+    confere(len(pedidos(a)) == 1, "a mesma passagem não pede outra foto")
+    SIM.clear()
+    SIM[3] = bicho(90000, 90000)
+    ciclo(a, 300)
+    confere(len(cam["passagens"]) == 1 and cam["passagens"][0]["n"] == 2 and cam["passagens"][0]["foto"], "a passagem fechou e foi para o relatório")
+    # foto que não enquadrou: só conta se o bicho chegou mesmo perto
+    SIM[1] = bicho(12000, 0, rumo=math.pi)
+    ciclo(a)
+    a.cam_foto_evento({"ref": a._cam_trab["ref"], "ok": False, "motivo": "quadro", "perto_m": 80})
+    SIM.pop(1)
+    ciclo(a, 300)
+    confere(len(cam["passagens"]) == 1, "bicho que não chegou a passar não entra no relatório")
+    SIM[1] = bicho(12000, 0, rumo=math.pi)
+    ciclo(a)
+    a.cam_foto_evento({"ref": a._cam_trab["ref"], "ok": False, "motivo": "quadro", "perto_m": 20})
+    SIM.pop(1)
+    ciclo(a, 300)
+    confere(len(cam["passagens"]) == 2 and not cam["passagens"][1]["foto"], "passou perto sem dar foto: entra no relatório")
+    # limite do dia
+    for k in range(3):
+        cam["fotos"].append({"arq": f"x{k}_1.jpg", "dia": 5, "ts": 0})
+    confere(not a._cam_cabe(cam, None) and a._cam_cabe(cam, "alvo"), "4 fotos comuns no dia; as 2 últimas ficam para o que importa")
+    a.cfg["cameras_fotos_dia"] = 12
+    confere(a._cam_cabe(cam, None), "o número de fotos por dia muda nos Ajustes")
+    a.cfg.pop("cameras_fotos_dia")
+    # o que importa
+    a.alvo = 3
+    confere(a._cam_motivo(cam, ["3"], VEADO) == "alvo", "alvo de missão")
+    a.alvo = None
+    a.dados["marcados"] = {"4": {}}
+    confere(a._cam_motivo(cam, ["4"], VEADO) == "marcado" and a._cam_motivo(cam, ["5"], VEADO) is None, "animal marcado; e bicho comum sem motivo")
+    cam["especies"].append(URSO)
+    confere(a._cam_motivo(cam, ["9"], URSO) == "predador", "predador comum usa a foto guardada, sem aviso")
+    a.dados["missoes"] = [{"status": "ativa", "grupo": "urso", "cond": {}}]
+    confere(a._cam_motivo(cam, ["9"], URSO) == "pedido", "predador que um contrato pede: com aviso")
+    # dia novo: relatório e validade
+    a.dados["dia_jogo"] = 6
+    ciclo(a)
+    rel = cam["relatorios"][-1]
+    confere(rel["dia"] == 5 and "2 passagens (6h30 e 6h30), até 2 juntos" in rel["texto"], "relatório do dia: " + rel["texto"])
+    cam["passagens"] += [{"dia": 6, "hora": 6.6, "ts": 1, "especie": VEADO, "n": 1, "machos": ["1"]}]
+    confere("2º dia seguido, sempre perto das 6h3" in cameras.texto_relatorio(cam, 6), "relatório reconhece o mesmo macho: " + cameras.texto_relatorio(cam, 6))
+    cam["fotos"][1]["fav"] = True
+    n = len(cam["fotos"])
+    a.dados["dia_jogo"] = 13
+    ciclo(a)
+    confere(len(cam["fotos"]) == 2 and n > 2 and any(f.get("fav") for f in cam["fotos"]), "depois de 7 dias saem as velhas; ficam a favorita e a de teste")
+    confere(not a.acao_camera({"acao": "favorita", "id": cam["id"], "arq": "../config.json"})["ok"], "nome de foto inventado não passa")
+    # simples: escondida até recolher
+    a.cam_dados()["estoque"]["simples"] = 1
+    por(a, x=50000.0)
+    s = a.cam_lista()[1]
+    s["fotos"].append({"arq": "s_1.jpg", "dia": 13, "ts": 1, "hora": 7, "nova": True, "especie": VEADO, "n": 1})
+    s["relatorios"].append({"dia": 12, "texto": "x"})
+    ts = next(c for m in a.cameras_tela()["mapas"] for c in m["cameras"] if c["id"] == s["id"])
+    confere(not ts["fotos"] and not ts["relatorios"] and next(c for c in a.cameras_resumo()["lista"] if c["id"] == s["id"])["novas"] == 0, "simples: o app não mostra nada antes de ele ir buscar")
+    confere(not a.acao_camera({"acao": "recolher", "id": s["id"]})["ok"] and not a.acao_camera({"acao": "tirar", "id": s["id"]})["ok"], "de longe não recolhe nem tira")
+    a.cam_tecla({"camera": s["id"], "acao": "fotos"})
+    ts = next(c for m in a.cameras_tela()["mapas"] for c in m["cameras"] if c["id"] == s["id"])
+    confere(len(ts["fotos"]) == 1 and len(ts["relatorios"]) == 1 and a.cards and a._cam_abrir["id"] == s["id"], "tecla E: recolhe, mostra o card no jogo e abre no app")
+    a.cam_tecla({"camera": s["id"], "acao": "tirar"})
+    confere(a.cam_dados()["estoque"]["simples"] == 1 and len(a.cam_lista()) == 1 and s["fotos"], "segurar E: volta ao estoque e as fotos ficam")
+    # limites
+    a.cam_dados()["estoque"]["simples"] = 20
+    for k in range(12):
+        por(a, x=100000.0 + k * 10000)
+    confere(len(a.cam_lista()) == 10 and not a._cam_por({})["ok"], "no máximo 10 por mapa")
+    a.reserva_ok = False
+    confere(not a._cam_por({})["ok"] and a.cameras_resumo()["lista"] == [], "fora da reserva não põe")
+    a.reserva_ok = True
+    a.cfg["cameras_ligadas"] = False
+    a.escrever_cameras_jogo()
+    with open(a.caminho("cameras_jogo.txt"), encoding="utf-8") as f:
+        confere(len(f.read().strip().split("\n")) == 1, "desligar em Ajustes tira todas do jogo sem perder nada")
+    confere(len(a.cam_lista()) == 10, "e elas continuam no app")
+    # card do jogo
+    im = cameras.desenhar_card({"nome": "Câmera 1", "linhas": ["2 fotos novas.", "Hoje: Veado: 1 passagem (6h30)."], "pe": "NO APP",
+                                "fotos": [{"caminho": arq}] * 4}, cameras.WEB_DIR)
+    im.save(os.path.join(tempfile.gettempdir(), "card_camera.png"))
+    confere(im.width > 600 and im.height > 500, "card com as fotos desenhado")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+print("FALHAS:", len(falhas))
+sys.exit(1 if falhas else 0)

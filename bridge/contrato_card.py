@@ -223,8 +223,9 @@ class CardContrato:
             return []
         try:
             import historia_png
+            from cameras import desenhar_card
             feito = {"descoberta": historia_png.desenhar_descoberta, "missao": historia_png.desenhar_missao,
-                     "decisao": historia_png.desenhar_decisao, "contrato": desenhar}
+                     "decisao": historia_png.desenhar_decisao, "contrato": desenhar, "camera": desenhar_card}
             pasta = self.caminho("cards")
             os.makedirs(pasta, exist_ok=True)
             nomes = []

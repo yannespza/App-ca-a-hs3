@@ -27,6 +27,7 @@ const AJUDA = {
   arma_mochila: ["Arma na mochila", "As armas da mochila que servem para esta espécie. Em “Munição e acessórios” você troca a munição carregada, a luneta, o silenciador e o bipé."],
   licenca: ["Licença de caça", "Cada licença vale para um número de animais da espécie naquela reserva. Os quadradinhos verdes são os que ainda restam. Quando acaba, compre outra aqui ou em Mochila › Loja › Licenças, que mostra todas as espécies separadas por reserva (o jogo só vende dentro da reserva da espécie)."],
   atrair: ["Chamadores, chamarizes e iscas", "Chamador atrai a espécie até você (uns 500 m). Chamariz (boneco) deixa a espécie mais calma por perto. Isca de cheiro atrai pelo faro, a favor do vento."],
+  cameras: ["Câmeras de trilha", "Compre na Loja do Earl e ponha onde os animais passam: no jogo, olhe para uma árvore a até 3 m e aperte F5. A câmera fica no tronco, virada para você. Sem árvore, ela vai numa estaca. A Simples guarda as fotos até você ir buscar; a Com sinal manda na hora. Na câmera, a tecla E mostra as fotos e segurar E tira a câmera. Ela fotografa quem passa perto, até 25 m (20 m de noite), mesmo com você longe; quem passou sem foto aparece no relatório."],
   cacadas: ["Caçadas", "Tudo o que o app registrou: abates por espécie e por arma, distâncias, genética e os últimos abates."],
   ajustes: ["Ajustes", "Pasta do jogo, instalação do mod e “começar do zero” para quando você inicia um jogo novo."],
 };

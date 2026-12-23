@@ -28,7 +28,7 @@
     <button data-grupo="mapa" class="ativo"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Zm0 0v13.5m6-11v13.5"/></svg><span>Mapa</span></button>
     <button data-grupo="mochila" title="Mochila e Loja"><svg viewBox="0 0 24 24"><path d="M8 7V5a4 4 0 0 1 8 0v2M5 9a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9Zm4 4h6v4H9z"/></svg><span>Mochila</span></button>
     <button data-grupo="missoes" title="História e contratos do Earl"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 7h4M10 11h4M10 15h2"/></svg><span>Missões</span></button>
-    <button data-grupo="animais" title="Diário das espécies, Manejo, Caça pequena e Troféus vistos"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c0-5 3-9 8-9 0 5-3 9-8 9ZM5 21h14"/></svg><span>Animais</span></button>
+    <button data-grupo="animais" title="Diário das espécies, Manejo, Caça pequena, Troféus vistos e Câmeras"><svg viewBox="0 0 24 24"><path d="M12 21v-7M12 14c-4 0-7-3-7-7 4 0 7 3 7 7Zm0 0c0-5 3-9 8-9 0 5-3 9-8 9ZM5 21h14"/></svg><span>Animais</span></button>
     <button data-grupo="cacadas" title="Resumo, abates, troféus, recordes e jornal"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Caçadas</span></button>
     <button class="trilho-config" onclick="abrirInstalacao()" title="Pasta do jogo, instalação do mod e jogo novo">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Ajustes</span></button>
@@ -95,6 +95,7 @@
         <button class="btn-mapa ativo" id="btn-eu" onclick="centralizar()" title="Seguir o caçador no mapa (arrastar o mapa solta)">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>Eu</button>
         <button class="btn-mapa" id="btn-barraca" onclick="modoBarraca()" title="Montar uma barraca 10 m à sua frente no jogo. Até 15 por reserva; vira ponto de viagem."><span data-ic="mapa:DA_Campsite_MapIconData">⛺</span> Barraca <small id="barraca-n">0/15</small></button>
+        <button class="btn-mapa" id="btn-camera" onclick="porCamera()" title="Põe uma câmera de trilha na árvore para onde você olha, virada para você (F5 no jogo). Até 10 por reserva."><svg class="cam-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14.5" r="3.4"/><path d="M8.5 6.8h7M2.5 9.5H5m14 0h2.5"/></svg> Câmera <small id="camera-n"></small></button>
         <button class="btn-mapa" id="btn-emboscada" onclick="abrirEmboscada()" title="Espreita: bichos das suas missões já na zona, chegada e ponto contra o vento"><span data-ic="mapa:DA_DeployableBlind_MapIconData">🎯</span> Espreita</button>
         <button class="btn-mapa" id="btn-emb-parar" onclick="pararEmboscada()" style="display:none" title="Tira a espreita do mapa">Tirar espreita</button>
         <button class="btn-mapa" id="btn-tempo" onclick="abrirTempo()" style="display:none" title="Passar o tempo, como dormir na cama do acampamento">
@@ -117,6 +118,7 @@
       <div class="painel-papel" id="painel-manejo"></div>
       <div class="painel-papel" id="painel-trofeus"></div>
       <div class="painel-papel" id="painel-pequena"></div>
+      <div class="painel-papel" id="painel-cameras"></div>
       <div class="painel-papel" id="painel-historia"></div>
       <div class="painel-papel" id="painel-cacadas">
         <div class="cacadas">
@@ -209,6 +211,7 @@
 <script src="/progresso.js"></script>
 <script src="/pequena.js"></script>
 <script src="/pinturas.js"></script>
+<script src="/cameras.js"></script>
 <script src="/historia.js"></script>
 <script src="/marcos.js"></script>
 </body>

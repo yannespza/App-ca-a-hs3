@@ -385,12 +385,12 @@ const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 // 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
 const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
-  animais: ["enciclopedia", "manejo", "pequena", "trofeus"], cacadas: ["cacadas"] };
+  animais: ["enciclopedia", "manejo", "pequena", "trofeus", "cameras"], cacadas: ["cacadas"] };
 const PARTE_NOME = { armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
-  pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete" };
+  pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete", cameras: "Câmeras" };
 const GRUPO_ICONE = { mapa: "mapa", mochila: "armario", missoes: "contratos", animais: "trofeus", cacadas: "cacadas" };
 const grupoDe = (aba) => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba));
-const abaIcone = (aba) => { const [tipo, id] = ABA_ICONE[aba] || []; return !id ? "" : tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba"); };
+const abaIcone = (aba) => { if (aba === "cameras") return typeof CAM_SVG === "undefined" ? "" : CAM_SVG; const [tipo, id] = ABA_ICONE[aba] || []; return !id ? "" : tipo === "tag" ? imgTag(id, "", "ic-jogo ic-aba") : imgMapa(id, "", "ic-jogo ic-aba"); };
 function abrirGrupo(g) {
   let p = null;
   try { p = localStorage.getItem("hs3_parte_" + g); } catch {}
@@ -414,7 +414,7 @@ function iconeAbaPequena() {
 }
 iconeAbaPequena();          // a lista guardada da última vez já serve
 document.addEventListener("icones-jogo", () => {
-  poisTexto = ""; zonasTexto = ""; barracasTexto = ""; tocasTexto = ""; marcasTexto = "";
+  poisTexto = ""; zonasTexto = ""; barracasTexto = ""; if (typeof camMapaTexto !== "undefined") camMapaTexto = ""; tocasTexto = ""; marcasTexto = "";
   iconeAbaPequena();
   try { carregarPois(); } catch { /* o ciclo normal redesenha */ }
 });
@@ -912,6 +912,7 @@ function atualizarMarcadores(d) {
   desenharBarracas(d);
   desenharCao(d);
   desenharMarcas(d);
+  if (typeof desenharCameras === "function") desenharCameras(d);
   desenharLicencas(d);
   vigiarAvisos(d);
   grupoMissoes.clearLayers();
@@ -1537,9 +1538,10 @@ function irPara(aba) {
   document.body.dataset.aba = abaAtual;
   try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}
   desenharPartes();
-  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia", "pinturas"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
+  ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia", "pinturas", "cameras"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   if (abaAtual === "pequena" && typeof renderPequena === "function") renderPequena(true);     // 14/12: aba Caça pequena
   if (abaAtual === "pinturas" && typeof renderPinturas === "function") renderPinturas(true);  // 22/12: pinturas da F-150
+  if (abaAtual === "cameras" && typeof renderCameras === "function") renderCameras(true);      // 23/12: câmeras de trilha
   if (abaAtual === "historia" && typeof renderHistoria === "function") renderHistoria(true);  // 17/12: aba História
   if (abaAtual === "trofeus" && typeof carregarTrofeus === "function") { renderTrofeus(); carregarTrofeus(true); }   // 05/12: aba Troféus
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
@@ -2086,9 +2088,10 @@ function moMontEspaco(i, n) { moTrocaEspaco(moMontArmas, i, n); moConfirmarMonta
 
 async function renderLoja() {
   const d = await (await fetch("/api/loja")).json();
-  const secoes = ["Roupas", "Armas", "Munição", "Acessórios", "Equipamentos", "Licenças"];
+  const secoes = ["Roupas", "Armas", "Munição", "Acessórios", "Equipamentos", "Câmeras", "Licenças"];
   const abas = `<div class="loja-secoes">${secoes.map(x => `<button class="${x === secaoLoja ? "ativo" : ""}" onclick="secaoLoja='${x}';subLoja='Todas';renderLoja()">${x}</button>`).join("")}</div>`;
   if (secaoLoja === "Licenças") return renderLojaLicencas(abas);
+  if (secaoLoja === "Câmeras") return renderLojaCameras(abas, d);
   if (secaoLoja !== "Roupas") return renderLojaEquip(d, abas);
   const det = d.deteccao || {};
   const med = (nome, v, dica) => `<div class="medidor"><div class="item-sub">${nome}</div><div class="v">${v == null ? "–" : Math.round(v * 100) + "%"}</div>

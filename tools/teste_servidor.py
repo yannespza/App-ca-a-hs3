@@ -1870,5 +1870,11 @@ if _rk.returncode != 0:
     print(_rk.stdout[-3000:], _rk.stderr[-2000:])
 confere(_rk.returncode == 0, "contratos: área da ameaça e card de missão cumprida (tools/teste_contratos.py)")
 
+_rc = subprocess.run([sys.executable, os.path.join(AQUI, "teste_cameras.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _rc.returncode != 0:
+    print(_rc.stdout[-3000:], _rc.stderr[-2000:])
+confere(_rc.returncode == 0, "câmeras de trilha: compra, disparo, relatório e limites (tools/teste_cameras.py)")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

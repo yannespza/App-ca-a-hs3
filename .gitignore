@@ -7,3 +7,4 @@ dados_hs3.json
 *.jks
 *.keystore
 gemini_uso.json
+bridge/cameras/

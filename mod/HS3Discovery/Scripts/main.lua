@@ -826,7 +826,7 @@ local function readKill(info)
     return t
 end
 
-teclaF9, teclaF8, teclaF7, teclaF6 = false, false, false, false
+teclaF9, teclaF8, teclaF7, teclaF6, teclaF5 = false, false, false, false, false
 -- F9 sem interface (02/12, ideia 61): esconde o HUD do jogo (e os cards do app, que moram nele) na hora da foto.
 -- Volta quando o app avisa que tirou (comando hud_volta) ou em 4 s.
 local hudFoto = nil
@@ -852,6 +852,7 @@ local function emitirTeclas()
     if hudFoto and os.time() >= hudFoto.ate then hudVolta() end
     if teclaF8 then teclaF8 = false; emit("tecla", { tecla = "carro" }) end
     if teclaF7 then teclaF7 = false; emit("tecla", { tecla = "marca" }) end
+    if teclaF5 then teclaF5 = false; emit("tecla", { tecla = "camera" }) end      -- 23/12: pôr uma câmera de trilha
     if teclaF6 then              -- 04/12: andar sozinho pela rota do GPS do app (F6 de novo para)
         teclaF6 = false
         local A = _G.HS3_AUTO
@@ -867,6 +868,7 @@ pcall(function()
     RegisterKeyBind(Key.F8, function() teclaF8 = true end)   -- trazer o carro para perto
     RegisterKeyBind(Key.F7, function() teclaF7 = true end)   -- marcar este lugar no app
     RegisterKeyBind(Key.F6, function() teclaF6 = true end)   -- andar sozinho pela rota do app
+    RegisterKeyBind(Key.F5, function() teclaF5 = true end)   -- pôr uma câmera de trilha do app
 end)
 
 pcall(function()
@@ -1206,6 +1208,8 @@ local function writeAnimals()
             local cl = a:GetClass()
             if not valid(cl) then return end
             local loc = a:K2_GetActorLocation()
+            -- 23/12: enquanto uma câmera de trilha fotografa longe, o jogo cria bichos lá: não são bichos perto de você
+            if _G.HS3_CAMFOTO and eu and (loc.X - eu.X) ^ 2 + (loc.Y - eu.Y) ^ 2 > 80000 ^ 2 then return end
             local rot = a:K2_GetActorRotation()
             local esp
             pcall(function() esp = a.SpeciesTag.TagName:ToString() end)
@@ -2077,6 +2081,20 @@ local function periodic()
             end
         end
     end
+    -- câmeras de trilha (Scripts\\cameras.lua): mesma regra das barracas (criar só depois do calmo)
+    if curto and (not soApagar or os.time() - nivelDesde >= 10) and valid(FindFirstOf("HS3PlayerController")) then
+        local f = io.open(DIR .. "cameras_jogo.txt", "rb")
+        if f then
+            f:close()
+            local mc = modulo("cameras.lua")
+            if mc then
+                if soApagar then mc.cancelar(ctxScripts()) end
+                local okK, errK = pcall(mc.sincronizar, { DIR = DIR, log = log, nivel = curto, so_apagar = soApagar })
+                if not okK and ticks % 30 == 0 then log("câmeras: " .. tostring(errK)) end
+                if not soApagar then pcall(mc.ganchos, { log = log }) end
+            end
+        end
+    end
     pcall(passoMochila)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
     if curto and os.time() > caoAte and ticks % 5 == 3 then pcall(aplicarAlcanceCao) end
@@ -2393,6 +2411,19 @@ local function lerComandos()
                         log(string.format("cobrança $%d: %s", valor, ok and "OK" or "FALHOU"))
                         emit("compra", { item = "app", ok = ok, ref = r, erro = (not ok) and "créditos insuficientes" or nil, depois = alvo and alvo.CurrencyAmount })
                     end
+                elseif cmd == "camera_por" then
+                    local r, alt = line:match("^camera_por%s+(%S+)%s*(%d*)")
+                    local mc = modulo("cameras.lua")
+                    if mc and r then mc.escolher(ctxScripts(), r, alt) end
+                elseif cmd == "camera_foto" then
+                    -- camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera> <ids|teste>
+                    local t = {}
+                    for v in line:gmatch("%S+") do t[#t + 1] = v end
+                    local mc = modulo("cameras.lua")
+                    if mc and t[2] then
+                        if os.time() <= calmoAte then emit("camera_foto", { ref = t[2], ok = false, motivo = "calmo" })
+                        else mc.fotografar(ctxScripts(), t[2], tonumber(t[3]), tonumber(t[4]), tonumber(t[5]), tonumber(t[6]), tonumber(t[7]), tonumber(t[8]), t[9]) end
+                    end
                 elseif cmd == "nitido" then
                     local ch, e = loadfile(DIR .. "Scripts\\nitido.lua")
                     if ch then ch().iniciar({ DIR = DIR, log = log }) else log("nitido.lua: " .. tostring(e)) end
@@ -2504,6 +2535,12 @@ end
 loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end)
 loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
 loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
+loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a foto em andamento)
+    local mc = modulos["cameras.lua"]
+    if not mc then return end
+    pcall(mc.passoTecla, ctxScripts())
+    if mc.fotografando() then mc.passoFoto(ctxScripts()) end
+end)
 -- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
 -- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas
 -- leituras do writeState (controle do jogador guardado pelo FindFirstOf; nada de lista nem GetClass).

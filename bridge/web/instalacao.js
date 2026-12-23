@@ -57,6 +57,13 @@ function desenharInstalacao() {
       ${ajCfg("zonas_por_animal", true, "Zonas de cada animal na ficha", "A ficha (no jogo e no mapa) mostra as zonas do bando do animal (comer, beber, dormir) com a distância e os horários, e o mapa liga o animal a elas quando você clica nele.")}
       ${ajCfg("agenda_na_ficha", true, "Agenda do dia na ficha", "Quando a espécie come e dorme, e o que faz agora.")}
       ${ajCfg("manejo_no_jogo", true, "Manejo na caixa de objetivos", "Mostra, junto dos contratos do Earl, a cota da espécie que você acabou de marcar, os defesos ativos e um aviso curto quando o jogo salva (censo).")}`),
+    ajBloco("Câmeras de trilha", `
+      ${ajCfg("cameras_ligadas", true, "Câmeras de trilha", "Desligado, elas somem do jogo e param de fotografar. Nada se perde: voltam ao ligar.")}
+      ${ajCfg("cameras_avisos", true, "Avisar no jogo o que importa", "Só na câmera com sinal, e só para alvo de missão, animal marcado, predador que um contrato pede ou espécie nova naquela câmera.")}
+      <div class="aj-filhos">${ajCfg("cameras_voz", false, "Falar esse aviso")}</div>
+      <div class="volume-voz"><label for="cameras_fotos_dia"><b>Fotos por dia</b> <small>de cada câmera, no dia do jogo</small></label>
+        <input type="range" id="cameras_fotos_dia" min="3" max="12" step="1" value="${cfg.cameras_fotos_dia || 6}" oninput="$('cameras_fotos_dia-n').textContent = this.value" onchange="post('/api/config', { chave: 'cameras_fotos_dia', valor: +this.value })">
+        <output id="cameras_fotos_dia-n">${cfg.cameras_fotos_dia || 6}</output></div>`),
     ajBloco("Espreita", `
       ${ajCfg("emboscada_no_jogo", true, "Espreita no mapa do jogo", "Mostra no mapa do próprio jogo a rota, o ponto de espera e a zona.")}
       ${ajCfg("aviso_chegada_emboscada", true, "Resumo falado ao chegar", "Fala ao chegar no círculo da espreita: o vento e se o bicho ainda vai para lá.")}

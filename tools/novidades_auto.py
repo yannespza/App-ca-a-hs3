@@ -16,7 +16,7 @@ NOV = os.path.join(RAIZ, "bridge", "web", "novidades.json")
 
 
 # scripts do mod que só valem ao reabrir o jogo; os outros são recarregados a cada uso
-MOD_FIXO = ("main.lua", "barraca3d.lua", "carreira.lua", "card.lua", "barracas.lua")
+MOD_FIXO = ("main.lua", "barraca3d.lua", "carreira.lua", "card.lua", "barracas.lua", "cameras.lua", "lugar.lua")
 
 
 def precisa(mudados):

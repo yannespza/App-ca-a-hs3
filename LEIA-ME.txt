@@ -72,6 +72,10 @@ MAPA
 - Zonas a descobrir: zonas que o app já conhece e você ainda não descobriu no jogo
   (borda tracejada). Desligue o botão para ver só as que você descobriu.
 - Barraca: até 15 por reserva, $300 cada. Viram ponto de viagem rápida.
+- Câmera de trilha: até 10 por reserva. Compre em Mochila › Loja › Câmeras (Simples
+  $250, Com sinal $700). No jogo, olhe para uma árvore a até 3 m e aperte F5: a câmera
+  fica no tronco, virada para você. Sem árvore, vai numa estaca. Ela fotografa quem
+  passa a até 25 m, mesmo com você longe. As fotos ficam em Animais › Câmeras.
 - Espreita: mostra os bandos que estão numa zona agora, primeiro os das espécies das suas
   missões. Escolha um, teleporte para o ponto de viagem mais perto e siga agachado até o
   ponto de espera.
@@ -126,6 +130,7 @@ Sem a chave o app funciona normalmente; só ficam de fora as falas e as conversa
 TECLAS NO JOGO (o app e o jogo abertos)
 - F6: anda sozinho pela rota até o pino. Shift corre; S, W ou F6 de novo param.
 - F7: marca o lugar onde você está no mapa do app.
+- F5: põe uma câmera de trilha. Perto dela, E mostra as fotos e segurar E tira.
 - F8: traz o seu carro (até 60 m de um agente, acampamento, torre ou barraca).
 - F9: foto do troféu, sem a interface do jogo, direto para a Sala de troféus.
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
