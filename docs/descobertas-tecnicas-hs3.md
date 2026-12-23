@@ -1282,3 +1282,8 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   com o traço batendo no tronco no rumo `r`, o yaw é `graus(r) + 180 - 90`. O tronco responde ao traço como `FoliageInstancedStaticMeshComponent`; traço a
   1,3 m e a 2,6 m do chão separa tronco de moita. O jogo não guarda o objeto: recriar a cada reserva carregada.
 - A lista de arquivos do jogo sai do índice dos `pakchunk*-Windows.utoc` (não é criptografado): dá para procurar qualquer modelo `SM_*` pelo nome.
+- **Estaca para campo aberto (sondas camera8 e camera9, 23/12 13h34):** as malhas de poste do jogo carregam do mesmo jeito. As que ficaram boas, com a câmera em
+  escala 0,5 a 110 cm do chão e o topo a 145 cm: `/HS3Core/Props/Barn/SM_Barn_FencePost_a` (9 × 9 × 175 cm, escala 1) e
+  `/HS3Core/Structures/Fence/SM_BarnFence_Pole_a` (21 × 21 × 123, escala 0,5 × 0,5 × 1,45). `SetActorScale3D` aceita escala diferente por eixo.
+  A câmera fica no centro da estaca + metade da largura + 2,2 × escala. Sem serventia: `SM_Fence_3_Pole` (metal, fora de centro) e `SM_Signpost_Pole_a`.
+- Foto "de dia" durante a noite do jogo: `DirectionalLight` criado pelo mod com 80.000 (a força do sol do jogo), só enquanto fotografa.

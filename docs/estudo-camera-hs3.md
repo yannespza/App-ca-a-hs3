@@ -435,3 +435,135 @@ h = _G.HS3_LOOP(100, function()
 end)
 return "montando"
 ```
+
+## sonda_camera9.lua
+
+Câmera em duas estacas no campo aberto, com luz de dia para as fotos
+
+```lua
+-- Câmera da reserva, sonda 9 (23/12): câmera presa em estacas do próprio jogo, em campo aberto. Uma fila de modelos, com fotos.
+-- É noite no jogo: uma luz de "sol" existe só enquanto as fotos saem. Tudo some ao fechar o jogo; nada é gravado no save.
+local DIR = HS3.dir .. "dev\\"
+local ARQ = DIR .. "camera9.txt"
+local f0 = io.open(ARQ, "w"); if f0 then f0:close() end
+local function p(s) local f = io.open(ARQ, "a"); if f then f:write(tostring(s) .. "\n"); f:close() end end
+local function ok(o) local a, v = pcall(function() return o ~= nil and o:IsValid() end); return a and v end
+local function caminho(o) return o:GetFullName():match("^%S+%s+(.+)$") end
+local pc = FindFirstOf("HS3PlayerController")
+if not ok(pc) or not ok(pc.Pawn) then return "sem jogador" end
+local pcNome = caminho(pc)
+local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+local K = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+local KML = StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
+local COR = { R = 0, G = 0, B = 0, A = 0 }
+local function TF(q, e) e = e or 1; return { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = q, Scale3D = { X = e, Y = e, Z = e } } end
+local function malha(c)
+    c = "/HS3Core/Props/" .. c .. "." .. c:match("([^/]+)$"); c = c:gsub("/Props/%.%./", "/")
+    local m; pcall(function() m = StaticFindObject(c) end)
+    if not ok(m) then pcall(function() m = LoadAsset(c) end) end
+    if not ok(m) then pcall(function() m = StaticFindObject(c) end) end
+    return ok(m) and m or nil
+end
+local function cria(cls, pos, e)
+    local a
+    pcall(function() a = GS:BeginDeferredActorSpawnFromClass(pc, StaticFindObject(cls), TF(pos, e), 1, nil, 0) end)
+    if not ok(a) then error("nao criou " .. cls) end
+    return a
+end
+local function termina(a, pos, e) if not pcall(function() GS:FinishSpawningActor(a, TF(pos, e), 0) end) then GS:FinishSpawningActor(a, TF(pos, e)) end end
+local function objeto(m, pos, yaw, e)
+    local a = cria("/Script/Engine.StaticMeshActor", pos, e); local c = a.StaticMeshComponent
+    pcall(function() c:SetMobility(2) end); c:SetStaticMesh(m); termina(a, pos, e)
+    a:SetActorScale3D({ X = e, Y = e, Z = e })
+    a:K2_SetActorLocationAndRotation(pos, { Pitch = 0, Yaw = yaw, Roll = 0 }, false, {}, true)
+    return a
+end
+local function chao(x, y, topo)
+    local z = topo
+    for _ = 1, 30 do
+        local h = {}
+        if not KSL:LineTraceSingle(pc.Pawn, { X = x, Y = y, Z = z }, { X = x, Y = y, Z = z - 20000 }, 0, false, {}, 0, h, true, COR, COR, 0) or not h.Location then return nil end
+        local n = ""; pcall(function() local c = h.Component; pcall(function() if c.get then c = c:get() end end); if ok(c) then n = c:GetFullName() end end)
+        if n:find("Landscape", 1, true) then return h.Location.Z end
+        z = h.Location.Z - 30
+    end
+end
+for _, d in ipairs(FindAllOf("DirectionalLightComponent") or {}) do pcall(function()
+    if ok(d) and d:GetFullName():find("PersistentLevel", 1, true) then p(string.format("luz %s forca %.3f", d:GetOwner():GetFullName():match("^(%S+)"), d.Intensity)) end end) end
+for _, q in ipairs(FindAllOf("StaticMeshActor") or {}) do pcall(function()
+    if ok(q) then
+        local m = q.StaticMeshComponent.StaticMesh; local n = ok(m) and m:GetFullName() or ""
+        local L, J = q:K2_GetActorLocation(), pc.Pawn:K2_GetActorLocation()
+        if (L.X - J.X) ^ 2 + (L.Y - J.Y) ^ 2 < 4e6 and (n:find("WildlifeCamera", 1, true) or n:find("Pole", 1, true) or n:find("FencePost", 1, true)) then q:K2_DestroyActor() end
+    end end) end
+local mc = malha("WildlifeCamera/SM_WildlifeCamera"); if not mc then p("sem camera"); return "sem camera" end
+local P, yaw = pc.Pawn:K2_GetActorLocation(), pc.Pawn:K2_GetActorRotation().Yaw + 35       -- lado do campo aberto
+local r = math.rad(yaw); local fx, fy, lx, ly = math.cos(r), math.sin(r), -math.sin(r), math.cos(r)
+local frente = yaw + 180                                   -- a câmera olha para o caçador
+local ESC, ALT, TOPO = 0.5, 110, 145                       -- escala da câmera, altura da câmera e topo da estaca (cm)
+local fotos, n = {}, 0
+for i, cfg in ipairs({ { "Barn/SM_Barn_FencePost_a", 1, 1 }, { "../Structures/Fence/SM_BarnFence_Pole_a", 0.5, 1.45 } }) do
+    local nome = cfg[1]
+    local e, m = pcall(function()
+        local s = malha(nome); if not s then p(nome .. " NAO carregou"); return end
+        local b = s:GetBoundingBox(); local dx = (b.Max.X - b.Min.X) * cfg[2]
+        local x, y = P.X + fx * 700 + lx * (i - 1.5) * 420, P.Y + fy * 700 + ly * (i - 1.5) * 420
+        local z = chao(x, y, P.Z + 3000); if not z then p("  sem chao"); return end
+        local g = math.rad(frente); local cx, cy = (b.Min.X + b.Max.X) / 2 * cfg[2], (b.Min.Y + b.Max.Y) / 2 * cfg[2]
+        local ox, oy = cx * math.cos(g) - cy * math.sin(g), cx * math.sin(g) + cy * math.cos(g)
+        local q = objeto(s, { X = x - ox, Y = y - oy, Z = z + TOPO - b.Max.Z * cfg[3] }, frente, 1)
+        q:SetActorScale3D({ X = cfg[2], Y = cfg[2], Z = cfg[3] })
+        local meio = dx / 2 + 2.2 * ESC - 0.5
+        local cp = { X = x + math.cos(g) * meio, Y = y + math.sin(g) * meio, Z = z + ALT }
+        objeto(mc, cp, frente - 90, ESC); n = n + 1
+        local g1, g2 = math.rad(frente + 30), math.rad(frente - 22)
+        fotos[#fotos + 1] = { "dia" .. i .. "_perto", { X = cp.X + math.cos(g1) * 95, Y = cp.Y + math.sin(g1) * 95, Z = cp.Z + 22 }, { X = cp.X, Y = cp.Y, Z = cp.Z - 6 } }
+        fotos[#fotos + 1] = { "dia" .. i .. "_olho", { X = cp.X + math.cos(g2) * 300, Y = cp.Y + math.sin(g2) * 300, Z = z + 168 }, { X = cp.X, Y = cp.Y, Z = z + 75 } }
+        fotos[#fotos + 1] = { "dia" .. i .. "_vista", { X = cp.X + math.cos(g) * 12, Y = cp.Y + math.sin(g) * 12, Z = cp.Z + 2 }, { X = cp.X + math.cos(g) * 800, Y = cp.Y + math.sin(g) * 800, Z = cp.Z - 40 } }
+    end)
+    if not e then p("ERRO " .. nome .. " " .. tostring(m)) end
+end
+local cen = { X = P.X + fx * 700, Y = P.Y + fy * 700, Z = P.Z }
+table.insert(fotos, 1, { "dia_fila", { X = P.X + fx * 80, Y = P.Y + fy * 80, Z = P.Z + 95 }, { X = cen.X, Y = cen.Y, Z = (chao(cen.X, cen.Y, P.Z + 3000) or P.Z) + 40 } })
+p(n .. " estacas")
+local i, v, cam, sol, h, forcas = 1, 0, nil, nil, nil, { 80000, 30000, 80000 }
+local fi, extras = 1, {}
+h = _G.HS3_LOOP(100, function()
+    local e, m = pcall(function()
+        pc = StaticFindObject(pcNome); local f = fotos[i]
+        if not f then
+            for _, q in ipairs({ cam, sol }) do pcall(function() StaticFindObject(q):K2_DestroyActor() end) end
+            for _, q in ipairs(extras) do pcall(function() StaticFindObject(q):K2_DestroyActor() end) end; _G.HS3_PARAR(h); p("fim"); return
+        end
+        if not cam then
+            local a = cria("/Script/Engine.SceneCapture2D", f[2]); termina(a, f[2]); cam = caminho(a); local c = a.CaptureComponent2D
+            c.bCaptureEveryFrame = false; c.bCaptureOnMovement = false; c.bAlwaysPersistRenderingState = true; c.CaptureSource = 2; c.FOVAngle = 55.0
+            c.TextureTarget = K:CreateRenderTarget2D(pc, 1280, 720, 10, { R = 0, G = 0, B = 0, A = 1 }, false, false)
+            local s = cria("/Script/Engine.DirectionalLight", f[2]); termina(s, f[2]); sol = caminho(s)
+            s:K2_SetActorLocationAndRotation(f[2], { Pitch = -60, Yaw = yaw - 25, Roll = 0 }, false, {}, true)
+            local l = s:GetComponentByClass(StaticFindObject("/Script/Engine.DirectionalLightComponent")); l:SetMobility(2); l:SetIntensity(forcas[1] + 0.0)
+            for _, k in ipairs({ { -35, 170 }, { -80, 60 } }) do       -- claridade do céu: duas luzes fracas sem sombra
+                local q = cria("/Script/Engine.DirectionalLight", f[2]); termina(q, f[2]); extras[#extras + 1] = caminho(q)
+                q:K2_SetActorLocationAndRotation(f[2], { Pitch = k[1], Yaw = yaw + k[2], Roll = 0 }, false, {}, true)
+                local w = q:GetComponentByClass(StaticFindObject("/Script/Engine.DirectionalLightComponent")); w:SetMobility(2); w:SetCastShadows(false); w:SetIntensity(9000.0)
+            end
+        end
+        local a = StaticFindObject(cam); local c = a.CaptureComponent2D
+        if v == 0 then a:K2_SetActorLocationAndRotation(f[2], KML:FindLookAtRotation(f[2], f[3]), false, {}, true) end
+        c:CaptureScene(); v = v + 1
+        if v >= 14 then
+            if i == 1 then       -- primeira foto: experimenta três forças de luz
+                K:ExportRenderTarget(a, c.TextureTarget, HS3.dir .. "dev", "cam_" .. f[1] .. "_luz" .. fi .. ".png"); fi = fi + 1
+                if forcas[fi] then
+                    StaticFindObject(sol):GetComponentByClass(StaticFindObject("/Script/Engine.DirectionalLightComponent")):SetIntensity(forcas[fi] + 0.0); v = 1; return
+                end
+            else K:ExportRenderTarget(a, c.TextureTarget, HS3.dir .. "dev", "cam_" .. f[1] .. ".png") end
+            c.CaptureSource = 7; c:CaptureScene(); K:ExportRenderTarget(a, c.TextureTarget, HS3.dir .. "dev", "cam_" .. f[1] .. "_f7.png"); c.CaptureSource = 2
+            i = i + 1; v = 0
+        end
+    end)
+    if not e then p("ERRO " .. tostring(m)); for _, q in ipairs(extras) do pcall(function() StaticFindObject(q):K2_DestroyActor() end) end; for _, q in ipairs({ cam, sol }) do pcall(function() StaticFindObject(q):K2_DestroyActor() end) end; _G.HS3_PARAR(h) end
+end)
+return "montando estacas"
+```
