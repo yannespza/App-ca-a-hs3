@@ -567,3 +567,94 @@ h = _G.HS3_LOOP(100, function()
 end)
 return "montando estacas"
 ```
+
+## sonda_camera12.lua
+
+Mede o chão de cada barraca de longe e confere o tronco da câmera
+
+```lua
+-- Câmera da reserva, sonda 12 (23/12): (a) o tronco e o chão da câmera de teste da manhã estão no mesmo lugar depois de fechar e abrir o jogo?
+-- (b) altura de cada barraca 3D contra o terreno carregado de verdade no lugar dela (centro e quatro cantos). Só lê; o Pawn vazio some no fim.
+local DIR = HS3.dir .. "dev\\"
+local ARQ = DIR .. "camera12.txt"
+local f0 = io.open(ARQ, "w"); if f0 then f0:close() end
+local function p(s) local f = io.open(ARQ, "a"); if f then f:write(tostring(s) .. "\n"); f:close() end end
+local function ok(o) local a, v = pcall(function() return o ~= nil and o:IsValid() end); return a and v end
+local function caminho(o) return o:GetFullName():match("^%S+%s+(.+)$") end
+local pc = FindFirstOf("HS3PlayerController")
+if not ok(pc) or not ok(pc.Pawn) then return "sem jogador" end
+local pcNome = caminho(pc)
+local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+local COR = { R = 0, G = 0, B = 0, A = 0 }
+local function TF(q) return { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = q, Scale3D = { X = 1, Y = 1, Z = 1 } } end
+local function traco(a, b)
+    local h = {}
+    if not KSL:LineTraceSingle(pc.Pawn, a, b, 0, false, {}, 0, h, true, COR, COR, 0) or not h.Location then return nil end
+    local n = ""; pcall(function() local c = h.Component; pcall(function() if c.get then c = c:get() end end); if ok(c) then n = c:GetFullName() end end)
+    return h.Location, n
+end
+local function chao(x, y, topo)      -- terreno, e o primeiro objeto que o traço achou antes dele
+    local z, antes = topo, nil
+    for _ = 1, 40 do
+        local L, n = traco({ X = x, Y = y, Z = z }, { X = x, Y = y, Z = z - 60000 }); if not L then return nil, antes end
+        if n:find("Landscape", 1, true) then return L.Z, antes end
+        if not n:find("StaticMeshActor", 1, true) then antes = antes or string.format("%s a %.0f", n:match("([^%.]+)$") or "?", L.Z) end
+        z = L.Z - 20
+    end
+end
+-- (a) câmera da manhã: tronco em -30343 -454404, câmera em -10108 (130 cm do chão), virada para yaw 508
+do
+    local r = math.rad(508); local x, y = -30343 + math.cos(r) * 60, -454404 + math.sin(r) * 60
+    local z = chao(x, y, -9000); p("chao na frente do tronco: " .. string.format("%.1f (de manha -10238)", z or 0))
+    local L, n = traco({ X = -30343 + math.cos(r) * 200, Y = -454404 + math.sin(r) * 200, Z = -10108 }, { X = -30343 - math.cos(r) * 100, Y = -454404 - math.sin(r) * 100, Z = -10108 })
+    if L then p(string.format("tronco: %.1f %.1f a %.1f cm de onde estava (%s)", L.X, L.Y, math.sqrt((L.X + 30343) ^ 2 + (L.Y + 454404) ^ 2), n:match("([^%.]+)$"))) else p("tronco NAO achado") end
+end
+local B = {}
+do local f = io.open(HS3.dir .. "barracas_jogo.txt", "rb"); f:read("*l")
+    for l in f:lines() do local id, x, y, z, nome = l:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([^\t]*)"); if id then B[#B + 1] = { id = id, x = tonumber(x), y = tonumber(y), z = tonumber(z), nome = nome } end end
+    f:close() end
+local atores = {}
+for _, q in ipairs(FindAllOf("StaticMeshActor") or {}) do pcall(function()
+    if ok(q) then local m = q.StaticMeshComponent.StaticMesh
+        if ok(m) and m:GetFullName():find("SM_CanvasWallTent_a", 1, true) then local L, R = q:K2_GetActorLocation(), q:K2_GetActorRotation(); atores[#atores + 1] = { x = L.X, y = L.Y, z = L.Z, yaw = R.Yaw, n = caminho(q) } end end end) end
+p(#B .. " barracas na lista, " .. #atores .. " tendas no jogo")
+local nome, i, t0, h = nil, 1, os.clock(), nil
+local function isca(b)
+    local pos, a = { X = b.x, Y = b.y, Z = b.z }, nil
+    pcall(function() a = GS:BeginDeferredActorSpawnFromClass(pc, StaticFindObject("/Script/Engine.Pawn"), TF(pos), 1, nil, 0) end)
+    if not ok(a) then error("sem pawn") end
+    if not pcall(function() GS:FinishSpawningActor(a, TF(pos), 0) end) then GS:FinishSpawningActor(a, TF(pos)) end
+    if not ok(a.RootComponent) then a:AddComponentByClass(StaticFindObject("/Script/Engine.SceneComponent"), false, TF(pos), false) end
+    a:K2_SetActorLocationAndRotation(pos, { Pitch = 0, Yaw = 0, Roll = 0 }, false, {}, true)
+    a:AddComponentByClass(StaticFindObject("/Script/Engine.WorldPartitionStreamingSourceComponent"), false, TF({ X = 0, Y = 0, Z = 0 }), false):EnableStreamingSource()
+    return caminho(a)
+end
+h = _G.HS3_LOOP(250, function()
+    local e, m = pcall(function()
+        pc = StaticFindObject(pcNome)
+        local b = B[i]
+        if not b then _G.HS3_PARAR(h); p("fim"); return end
+        if not nome then nome = isca(b); t0 = os.clock(); return end
+        local dt = os.clock() - t0
+        if dt < 3 then return end
+        local t, tc
+        for _, q in ipairs(atores) do if math.abs(q.x - b.x) < 60 and math.abs(q.y - b.y) < 60 then t = q end end
+        if t then tc = StaticFindObject(t.n).StaticMeshComponent; tc:SetCollisionEnabled(0) end
+        local z, antes = chao(b.x, b.y, b.z + 3000)
+        if not z and dt < 20 then if tc then tc:SetCollisionEnabled(3) end; return end
+        if t and z then
+            local r, c = math.rad(t.yaw), {}
+            for _, k in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+                local dx, dy = 255 * k[1], 325 * k[2]; local zc = chao(b.x + dx * math.cos(r) - dy * math.sin(r), b.y + dx * math.sin(r) + dy * math.cos(r), b.z + 3000)
+                c[#c + 1] = zc and string.format("%+.0f", t.z - zc) or "?"
+            end
+            p(string.format("%s %s tenda %.0f chao %.0f centro %+.0f cantos %s (%.0f s)%s", b.id, b.nome, t.z, z, t.z - z, table.concat(c, " "), dt, antes and (" | em cima: " .. antes) or ""))
+        else p(b.id .. " " .. b.nome .. " sem " .. (t and "chao" or "tenda")) end
+        if tc then tc:SetCollisionEnabled(3) end
+        StaticFindObject(nome):K2_DestroyActor(); nome = nil; i = i + 1
+    end)
+    if not e then p("ERRO " .. tostring(m)); pcall(function() StaticFindObject(nome):K2_DestroyActor() end); _G.HS3_PARAR(h) end
+end)
+return "medindo barracas"
+```

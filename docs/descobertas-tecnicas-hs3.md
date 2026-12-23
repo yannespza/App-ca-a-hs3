@@ -1287,3 +1287,17 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   `/HS3Core/Structures/Fence/SM_BarnFence_Pole_a` (21 × 21 × 123, escala 0,5 × 0,5 × 1,45). `SetActorScale3D` aceita escala diferente por eixo.
   A câmera fica no centro da estaca + metade da largura + 2,2 × escala. Sem serventia: `SM_Fence_3_Pole` (metal, fora de centro) e `SM_Signpost_Pole_a`.
 - Foto "de dia" durante a noite do jogo: `DirectionalLight` criado pelo mod com 80.000 (a força do sol do jogo), só enquanto fotografa.
+- **Posição entre sessões (sondas camera10–12, 23/12 14h):** o ponto da câmera no tronco, guardado de manhã, foi medido de novo depois de fechar e abrir o jogo:
+  chão -10238,4 (era -10238) e tronco a 0,1 cm. Árvore e terreno são fixos. Regra da câmera: guardar x, y, z e rumo exatos ao pôr (você está a menos de 3 m)
+  e **nunca medir de novo**; só conferir quando a impressão do jogo mudar (patch).
+
+## Barraca 3D fora do chão: medição das 12 do Colorado (23/12 14h10)
+
+- 10 das 12 estão no chão exato (0 cm no centro). As outras duas são as únicas SEM altura em `barraca3d_chao.txt`: **Barraca 10 (eaba49) +82 cm** (flutua) e
+  **Barraca 3 (b4248b) -58 cm** (enterrada). Sem altura guardada, a cada entrada vale a medida de longe (terreno grosseiro) até o caçador chegar a 300 m.
+  Alturas certas: eaba49 -33208, b4248b -29641. Não se sabe por que elas não foram medidas ao montar.
+- Mesmo com o centro certo, em ladeira a tenda (5 × 6,5 m, sempre de pé) fica com um canto no ar e outro enterrado: Barraca 1 de -136 a +138 cm, Barraca 4 de -97 a +93,
+  Barraca 8 de -65 a +50. Conserto possível: inclinar a tenda com o terreno.
+- Conserto possível para as sem medida: medir de longe com o `WorldPartitionStreamingSourceComponent` (3 s por barraca, terreno de verdade), sem precisar ir até lá.
+- Ao medir em cima de um objeto do mod, desligar a colisão dele (`SetCollisionEnabled(0)`): saindo de dentro dele, o traço passa do terreno e devolve nada.
+
