@@ -322,3 +322,116 @@ end)
 return "medido"
 ```
 
+## sonda_camera7c.lua
+
+Põe o modelo 3D da câmera no tronco mais perto e fotografa
+
+```lua
+-- Câmera da reserva, sonda 7 (23/12): o modelo SM_WildlifeCamera do próprio jogo, presa num tronco perto do caçador e numa estaca. Mede e fotografa.
+-- Some ao fechar o jogo (o jogo não guarda esses objetos).
+local DIR = HS3.dir .. "dev\\"
+local ARQ = DIR .. "camera7.txt"
+local f0 = io.open(ARQ, "w"); if f0 then f0:close() end
+local function p(s) local f = io.open(ARQ, "a"); if f then f:write(tostring(s) .. "\n"); f:close() end end
+local function ok(o) local a, v = pcall(function() return o ~= nil and o:IsValid() end); return a and v end
+local function caminho(o) return o:GetFullName():match("^%S+%s+(.+)$") end
+local pc = FindFirstOf("HS3PlayerController")
+if not ok(pc) or not ok(pc.Pawn) then return "sem jogador" end
+local pcNome = caminho(pc)
+local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+local K = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+local KSL = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+local KML = StaticFindObject("/Script/Engine.Default__KismetMathLibrary")
+local COR = { R = 0, G = 0, B = 0, A = 0 }
+local function TF(q, e) e = e or 1; return { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = q, Scale3D = { X = e, Y = e, Z = e } } end
+local function malha(c)
+    local m; pcall(function() m = StaticFindObject(c) end)
+    if not ok(m) then pcall(function() m = LoadAsset(c) end) end
+    if not ok(m) then pcall(function() m = StaticFindObject(c) end) end
+    return ok(m) and m or nil
+end
+local function cria(cls, pos)
+    local a
+    pcall(function() a = GS:BeginDeferredActorSpawnFromClass(pc, StaticFindObject(cls), TF(pos), 1, nil, 0) end)
+    if not ok(a) then error("nao criou") end
+    return a
+end
+local function termina(a, pos) if not pcall(function() GS:FinishSpawningActor(a, TF(pos), 0) end) then GS:FinishSpawningActor(a, TF(pos)) end end
+local function objeto(m, pos, rot)
+    local a = cria("/Script/Engine.StaticMeshActor", pos); local c = a.StaticMeshComponent
+    pcall(function() c:SetMobility(2) end); c:SetStaticMesh(m); termina(a, pos)
+    a:K2_SetActorLocationAndRotation(pos, rot, false, {}, true)
+    return a
+end
+local function traco(a, b)
+    local h = {}
+    if not KSL:LineTraceSingle(pc.Pawn, a, b, 0, false, {}, 0, h, true, COR, COR, 0) or not h.Location then return nil end
+    local n = ""; pcall(function() local c = h.Component; pcall(function() if c.get then c = c:get() end end); if ok(c) then n = c:GetFullName() end end)
+    return h, n
+end
+local function chao(x, y, topo)
+    local z = topo
+    for _ = 1, 30 do
+        local h, n = traco({ X = x, Y = y, Z = z }, { X = x, Y = y, Z = z - 20000 }); if not h then return nil end
+        if n:find("Landscape", 1, true) then return h.Location.Z end
+        z = h.Location.Z - 30
+    end
+end
+local mc = malha("/HS3Core/Props/WildlifeCamera/SM_WildlifeCamera.SM_WildlifeCamera")
+if not mc then p("malha NAO carregou"); return "sem malha" end
+local b = mc:GetBoundingBox()
+p(string.format("caixa min %.1f %.1f %.1f max %.1f %.1f %.1f", b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z))
+pcall(function() p("materiais " .. mc:GetMaterial(0):GetFullName()) end)
+-- tronco mais perto: leque de traços a 1,3 m do chão
+local NOMES = {}
+local P = pc.Pawn:K2_GetActorLocation(); local melhor
+for g = 0, 358, 2 do
+    local r = math.rad(g)
+    for d = 400, 5200, 1200 do
+        local x, y = P.X + math.cos(r) * d, P.Y + math.sin(r) * d; local z = chao(x, y, P.Z + 3000)
+        if z then
+            local h, n = traco({ X = x, Y = y, Z = z + 130 }, { X = x + math.cos(r) * 1200, Y = y + math.sin(r) * 1200, Z = z + 130 })
+            if h then NOMES[n:match("([^%.]+)$") or n] = (NOMES[n:match("([^%.]+)$") or n] or 0) + 1 end
+            if h and not n:find("Landscape", 1, true) and traco({ X = x, Y = y, Z = z + 260 }, { X = x + math.cos(r) * 1200, Y = y + math.sin(r) * 1200, Z = z + 260 }) then
+                local L = h.Location; local dd = math.sqrt((L.X - P.X) ^ 2 + (L.Y - P.Y) ^ 2)
+                if not melhor or dd < melhor.d then melhor = { d = dd, L = { X = L.X, Y = L.Y, Z = L.Z }, r = r, n = n } end
+            end
+        end
+    end
+end
+local kk = 0; for k, v in pairs(NOMES) do kk = kk + 1; if kk < 15 then p('  bateu em ' .. k .. ' ' .. v) end end
+local fotos = {}
+if melhor then
+    p(string.format("tronco a %.0f cm: %s", melhor.d, melhor.n:match("([^%.]+)$")))
+    local yaw = math.deg(melhor.r) + 180
+    local zc = chao(melhor.L.X - math.cos(melhor.r) * 60, melhor.L.Y - math.sin(melhor.r) * 60, melhor.L.Z + 500) or (melhor.L.Z - 130)
+    local pos = { X = melhor.L.X, Y = melhor.L.Y, Z = zc + 130 }
+    local a = objeto(mc, pos, { Pitch = 0, Yaw = yaw - 90, Roll = 0 }); p("camera no tronco " .. caminho(a)); p(string.format("lugar %.0f %.0f %.0f yaw %.0f", pos.X, pos.Y, pos.Z, yaw))
+    for i, v in ipairs({ { 90, 20, 35, "perto" }, { 90, 0, -40, "lado" }, { 350, 40, 25, "meio" }, { 120, 0, 180, "tras" } }) do
+        local g = math.rad(yaw + v[3]); local q = { X = pos.X + math.cos(g) * v[1], Y = pos.Y + math.sin(g) * v[1], Z = pos.Z + v[2] }
+        fotos[#fotos + 1] = { "mod_" .. v[4], q, { X = pos.X, Y = pos.Y, Z = pos.Z } }
+    end
+else p("nenhum tronco") end
+local i, n, cam, h = 1, 0, nil, nil
+h = _G.HS3_LOOP(100, function()
+    local e, m = pcall(function()
+        pc = StaticFindObject(pcNome); local v = fotos[i]
+        if not v then pcall(function() StaticFindObject(cam):K2_DestroyActor() end); _G.HS3_PARAR(h); p("fim"); return end
+        if not cam then
+            local a = cria("/Script/Engine.SceneCapture2D", v[2]); termina(a, v[2]); cam = caminho(a); local c = a.CaptureComponent2D
+            c.bCaptureEveryFrame = false; c.bCaptureOnMovement = false; c.bAlwaysPersistRenderingState = true; c.CaptureSource = 2; c.FOVAngle = 50.0
+            pcall(function()       -- é noite no jogo: uma luz só para a foto
+                local l = a:AddComponentByClass(StaticFindObject("/Script/Engine.PointLightComponent"), false, TF({ X = 0, Y = 0, Z = 0 }), false)
+                l:SetMobility(2); l:SetAttenuationRadius(1500.0); l:SetIntensity(3000.0); l:SetCastShadows(false)
+            end)
+            c.TextureTarget = K:CreateRenderTarget2D(pc, 1280, 720, 10, { R = 0, G = 0, B = 0, A = 1 }, false, false)
+        end
+        local a = StaticFindObject(cam)
+        if n == 0 then a:K2_SetActorLocationAndRotation(v[2], KML:FindLookAtRotation(v[2], v[3]), false, {}, true) end
+        a.CaptureComponent2D:CaptureScene(); n = n + 1
+        if n >= 14 then K:ExportRenderTarget(a, a.CaptureComponent2D.TextureTarget, HS3.dir .. "dev", "cam_" .. v[1] .. ".png"); local c = a.CaptureComponent2D; c.CaptureSource = 7; c:CaptureScene(); K:ExportRenderTarget(a, c.TextureTarget, HS3.dir .. "dev", "cam_" .. v[1] .. "_f7.png"); c.CaptureSource = 2; p("foto " .. v[1]); i = i + 1; n = 0 end
+    end)
+    if not e then p("ERRO " .. tostring(m)); pcall(function() StaticFindObject(cam):K2_DestroyActor() end); _G.HS3_PARAR(h) end
+end)
+return "montando"
+```

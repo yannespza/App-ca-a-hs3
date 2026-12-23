@@ -1277,3 +1277,8 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Os ícones brancos das pistas às vezes ainda aparecem na foto colorida mesmo escondendo os Niagara de perto (os criados depois?): refazer o esconde a cada foto.
 - `dev\\` do jogo ficou com as fotos de teste (`cam_*.png`).
 - Não feito: Texas, multijogador, câmera ligada o tempo todo por muitos minutos.
+- **Modelo 3D pronto (sonda_camera7, 23/12 11h37):** o jogo traz `/HS3Core/Props/WildlifeCamera/SM_WildlifeCamera` (material `MI_WildlifeCamera`), uma câmera de
+  trilha camuflada. Carrega com `LoadAsset`, como a barraca 3D, num `StaticMeshActor`. Mede 33 × 16 × 39 cm (grande: usar escala ~0,5). A frente é **+Y**:
+  com o traço batendo no tronco no rumo `r`, o yaw é `graus(r) + 180 - 90`. O tronco responde ao traço como `FoliageInstancedStaticMeshComponent`; traço a
+  1,3 m e a 2,6 m do chão separa tronco de moita. O jogo não guarda o objeto: recriar a cada reserva carregada.
+- A lista de arquivos do jogo sai do índice dos `pakchunk*-Windows.utoc` (não é criptografado): dá para procurar qualquer modelo `SM_*` pelo nome.
