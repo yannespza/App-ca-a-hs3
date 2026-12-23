@@ -109,7 +109,7 @@ function desenharInstalacao() {
       ? `<p class="compat-aviso"><b>O jogo agora tem ${esc(prot.nomes)}.</b> ${prot.falta_desligar ? "Feche o jogo: o mod sai assim que ele fechar." : "O mod foi desligado e o app parou de ler o jogo aberto. Jogue sem ele."}</p>
         <p class="item-sub">Achado: ${prot.achados.map(a => `${esc(a.nome)} (<code>${esc(a.arquivo)}</code>)`).join(", ")}. Se for engano, avise em Erros e sugestões.</p>`
       : prot.saiu ? "<p>O anti-trapaça saiu do jogo. O mod continua desligado até você ligar de novo.</p>"
-      : `<p>${prot.conferido && s.jogo ? "Nenhum anti-trapaça no jogo." : "Ainda não conferi (falta achar a pasta do jogo)."}</p>`,
+      : `<p>${prot.conferido && s.jogo ? "Nenhum anti-trapaça no jogo." + (prot.loja === false ? " A loja da Steam não respondeu (sem internet?); vale o que está na pasta do jogo." : "") : "Ainda não conferi (falta achar a pasta do jogo)."}</p>`,
       "Usar mod num jogo com anti-trapaça pode dar banimento da conta. Ao abrir, o app procura um na pasta do jogo e na página da loja da Steam, uma vez só. Se achar, desliga o mod sozinho e não deixa ligar. Depois de uma atualização do jogo, abra o app antes do jogo (se o app já estava aberto, feche e abra). Ele não enxerga checagens feitas só no servidor do jogo, então não é garantia."),
     ajBloco("Desligar o mod (emergência)", `<p>${cfg.mod_desligado
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."

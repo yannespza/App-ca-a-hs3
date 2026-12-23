@@ -18,6 +18,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `Scripts\mochila.lua`, `contratos.lua`, `hud.lua`, `exportar.lua`, `nitido.lua`, `licencas.lua`, `municao.lua`, `mortos.lua`, `trofeus.lua` | — | recarregados a cada uso (dá para corrigir com o jogo aberto) |
 | `state.json` | mod, 1 s | créditos, reputação, mapa, posição, pino |
 | `pos.txt` | mod, 0,2 s (só quando muda) | posição e direção do caçador, para a seta do mapa |
+| `tempos.json` | mod, 1 min | quanto cada parte do mod gastou da linha do jogo (o app mostra em `/api/lentidao`) |
 | `events.jsonl` | mod | `marcado`, `peso_marcado`, `abate`, `recompensa`, `compra`, `mochila`, `empalhado`, `foto_trofeu`, `tecla` |
 | `alvejados.json`, `mortos.json` | mod | animais com tiro seu (feridos/mortos) e mortos que o jogo marca no mapa |
 | `tocas_<mapa>.json` | mod | tocas, áreas de comer e pontos das aves da caça pequena carregados perto do caçador (`Scripts/tocas.lua`, a cada 60 s); o app junta tudo em `carreiras/<save>/tocas_<mapa>.json` |

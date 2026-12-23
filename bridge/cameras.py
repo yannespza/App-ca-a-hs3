@@ -488,7 +488,8 @@ class Cameras:
         if ev.get("acao") == "tirar":
             self._cam_tirar({"id": cam["id"]}, na_mao=True)
             return
-        novas = self._cam_recolher(cam) if cam["tipo"] == "simples" else sum(1 for f in cam["fotos"] if f.get("nova"))
+        # 23/12 (teste no jogo): a foto de teste não aparece no card, então também não conta como "foto nova" nele
+        novas = self._cam_recolher(cam) if cam["tipo"] == "simples" else sum(1 for f in cam["fotos"] if f.get("nova") and not f.get("teste"))
         self._cam_abrir = {"id": cam["id"], "ts": time.time()}         # o app do PC e o celular abrem nesta câmera
         if time.time() - getattr(self, "_cam_card_em", 0) < 10:
             return

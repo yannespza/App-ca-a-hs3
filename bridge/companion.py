@@ -6227,7 +6227,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     "ids_sim_exemplo": [str(k) for k in list(bs)[:5]], "ids_jogo_exemplo": [str(a_.get("id")) for a_ in base[:5]]}
         except Exception as e_:
             conf = {"erro": str(e_)}
-        return {"ok": True, "passos": lst, "memoria": mem, "conferencia": conf}
+        # 23/12: o lado do mod (tempos.json, gravado por ele a cada minuto): quanto cada parte gasta da linha do jogo
+        mod = self.cache.json(self.caminho("tempos.json"), None) if self.cfg.get("pasta_mod") else None
+        return {"ok": True, "passos": lst, "memoria": mem, "conferencia": conf, "mod": mod}
 
     def ciclo(self):
         t0 = time.perf_counter()

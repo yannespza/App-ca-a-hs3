@@ -419,13 +419,16 @@ local function passo(ctx)
             if F.fim < 6 then return end
             local K = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
             K:ExportRenderTarget(a, c.TextureTarget, ctx.DIR .. "cameras", F.ref .. (F.fase == 5 and "_flash.png" or "_fraco.png"))
-            -- a mesma foto com 1/14 da força: o app usa ela onde a primeira estourou (galho ou mato perto da lente)
             if F.fase == 5 then
+                -- cor pura, sem luz nenhuma: um fio de detalhe no fundo escuro. 23/12 17h45 (foto de teste pelo app): tirada
+                -- 0,4 s depois da foto com flash, quem se mexia saía com um vulto ao lado; agora é no mesmo instante.
+                c.CaptureSource = 7; c:CaptureScene()
+                K:ExportRenderTarget(a, c.TextureTarget, ctx.DIR .. "cameras", F.ref .. "_ir.png")
+                c.CaptureSource = 2
+                -- a mesma foto com 1/14 da força: o app usa ela onde a primeira estourou (galho ou mato perto da lente)
                 a:GetComponentByClass(StaticFindObject("/Script/Engine.SpotLightComponent")):SetIntensity(F.forca / 14)
                 F.fase, F.fim = 6, 2; return
             end
-            c.CaptureSource = 7; c:CaptureScene()        -- cor pura, sem luz nenhuma: um fio de detalhe no fundo escuro
-            K:ExportRenderTarget(a, c.TextureTarget, ctx.DIR .. "cameras", F.ref .. "_ir.png")
             fim(ctx, { ok = true, arquivo = F.ref .. ".png", flash = F.ref .. "_flash.png", bichos = F.bichos, hora = F.hora, teste = F.teste })
         end
     end

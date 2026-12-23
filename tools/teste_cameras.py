@@ -200,6 +200,12 @@ try:
     confere(len(ts["fotos"]) == 1 and len(ts["relatorios"]) == 1 and a.cards and a._cam_abrir["id"] == s["id"], "tecla E: recolhe, mostra o card no jogo e abre no app")
     a.cam_tecla({"camera": s["id"], "acao": "tirar"})
     confere(a.cam_dados()["estoque"]["simples"] == 1 and len(a.cam_lista()) == 1 and s["fotos"], "segurar E: volta ao estoque e as fotos ficam")
+    # com sinal e só a foto de teste: o card do jogo não fala em "foto nova" (ela não aparece nele)
+    cam["fotos"][:] = [{"arq": "t.jpg", "dia": 13, "ts": 2, "hora": 5, "nova": True, "teste": True, "colhida": True}]
+    cam["passagens"], cam["relatorios"] = [], []
+    a.cards, a._cam_card_em = [], 0
+    a.cam_tecla({"camera": cam["id"], "acao": "fotos"})
+    confere(a.cards and a.cards[-1][0][1]["linhas"] == ["Ainda não passou ninguém por aqui."], "tecla E só com a foto de teste: o card diz que ninguém passou")
     # limites
     a.cam_dados()["estoque"]["simples"] = 20
     for k in range(12):

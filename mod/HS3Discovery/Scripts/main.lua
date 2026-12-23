@@ -96,6 +96,37 @@ local function tagName(tag)
 end
 
 local function valid(o) return o ~= nil and o:IsValid() end
+
+-- 23/12 (usuário: "rode o jogo e o mod à procura de erros, falhas e otimização"): quanto cada parte do mod gasta da
+-- linha do jogo. Tudo aqui roda entre dois quadros: 50 ms numa parte = uma travadinha na tela. Soma por nome
+-- (vezes, total e a pior vez), grava em tempos.json a cada minuto e avisa no registro a parte que passou de 50 ms
+-- (no máximo 1 aviso por minuto de cada uma). os.clock() no Windows conta o relógio de parede, de 1 em 1 ms.
+local TEMPO = { partes = {}, ordem = {}, desde = os.time(), aviso = {} }
+function TEMPO.soma(nome, seg)
+    local p = TEMPO.partes[nome]
+    if not p then p = { n = 0, s = 0, max = 0 }; TEMPO.partes[nome] = p; TEMPO.ordem[#TEMPO.ordem + 1] = nome end
+    p.n = p.n + 1; p.s = p.s + seg
+    if seg > p.max then p.max = seg end
+    if seg >= 0.05 and os.time() - (TEMPO.aviso[nome] or 0) >= 60 then
+        TEMPO.aviso[nome] = os.time()
+        log(string.format("lento: %s levou %d ms", nome, math.floor(seg * 1000 + 0.5)))
+    end
+end
+-- mede do instante t0 até agora e devolve o agora (para medir a parte seguinte)
+function TEMPO.marca(nome, t0)
+    local t = os.clock()
+    TEMPO.soma(nome, t - t0)
+    return t
+end
+function TEMPO.gravar(arquivo)
+    local lista = {}
+    for _, nome in ipairs(TEMPO.ordem) do
+        local p = TEMPO.partes[nome]
+        lista[#lista + 1] = { nome = nome, vezes = p.n, total_ms = math.floor(p.s * 1000 + 0.5), max_ms = math.floor(p.max * 1000 + 0.5) }
+    end
+    local f = io.open(arquivo, "w")
+    if f then f:write(jsonEncode({ ts = os.time(), desde = TEMPO.desde, partes = lista })); f:close() end
+end
 local zonasFeitas = nil
 local calmoAte = os.time() + 60   -- os.time(): até quando evitar leituras extras (jogo abrindo, mapa carregando, viagem)
 -- 09/12 (usuário: "precisa ser 90 s? não pode ser 20, 30?"): depois de uma VIAGEM, as leituras leves voltam antes.
@@ -1647,7 +1678,14 @@ local function caoIr(x, y, z)
     return ok, e
 end
 
-local function loopJogo(ms, fn)
+local function loopJogo(ms, fn, nome)
+    nome = nome or ("outro laço de " .. ms .. " ms")
+    local bruto = fn
+    fn = function()
+        local t0 = os.clock()
+        bruto()
+        TEMPO.soma(nome, os.clock() - t0)
+    end
     if LoopInGameThreadWithDelay then
         return LoopInGameThreadWithDelay(ms, function() pcall(fn) end)
     end
@@ -2005,6 +2043,7 @@ end
 
 local function periodic()
     ticks = ticks + 1
+    local tm = os.clock()
     pcall(soltarMarcados)
     local _, _, curto = currentLevel()
     -- qualquer troca de mapa (menu, rancho, reserva): 60 s sem leituras extras enquanto o jogo carrega
@@ -2032,7 +2071,9 @@ local function periodic()
         local f2 = io.open(DIR .. "catalogo_v2.json", "rb")
         if f2 then f2:close() else pcall(iniciarCatalogo) end
     end
+    tm = TEMPO.marca("· troca de mapa", tm)
     if catalogo then pcall(passoCatalogo) end
+    tm = TEMPO.marca("· catálogo", tm)
     -- (cria widgets do jogo: só numa reserva já carregada; criar objeto durante carregamento fecha o jogo)
     -- (antes esperava o período calmo de 90 s; agora 10 s depois de o mapa trocar, com o jogador já no mundo)
     if ticks % 2 == 0 and curto and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
@@ -2047,6 +2088,7 @@ local function periodic()
             end
         end
     end
+    tm = TEMPO.marca("· caixa de objetivos (hud)", tm)
     -- barracas do app no mapa do jogo (Scripts\barracas.lua): só depois do carregamento, com o jogador no mundo
     if curto and os.time() > calmoAte and valid(FindFirstOf("HS3PlayerController")) then
         local f = io.open(DIR .. "barracas_jogo.txt", "rb")
@@ -2062,6 +2104,7 @@ local function periodic()
             end
         end
     end
+    tm = TEMPO.marca("· barracas no mapa do jogo", tm)
     -- barraca 3D (Scripts\barraca3d.lua): cria a barraca de lona das barracas do app; só depois do calmo
     -- (criar objeto com a reserva carregando fecha o jogo). 07/12 12h10 (usuário: "pedi para desmontar a barraca e
     -- demorou muito para sumir"): o calmo de 90 s depois de cada teleporte segurava também o APAGAR; apagar vale já
@@ -2081,6 +2124,7 @@ local function periodic()
             end
         end
     end
+    tm = TEMPO.marca("· barracas 3D", tm)
     -- câmeras de trilha (Scripts\\cameras.lua): mesma regra das barracas (criar só depois do calmo)
     if curto and (not soApagar or os.time() - nivelDesde >= 10) and valid(FindFirstOf("HS3PlayerController")) then
         local f = io.open(DIR .. "cameras_jogo.txt", "rb")
@@ -2095,7 +2139,9 @@ local function periodic()
             end
         end
     end
+    tm = TEMPO.marca("· câmeras de trilha", tm)
     pcall(passoMochila)
+    tm = TEMPO.marca("· mochila", tm)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
     if curto and os.time() > caoAte and ticks % 5 == 3 then pcall(aplicarAlcanceCao) end
     if curto and not calmo and ticks % 3 == 1 then              -- 22/12: pintura da F-150 escolhida no app
@@ -2109,9 +2155,13 @@ local function periodic()
         local okT, r = pcall(exportarTeclas)
         teclasLidas = okT and r or teclasLidas
     end
+    tm = TEMPO.marca("· cão, pintura e teclas", tm)
     if not calmo and ticks % 5 == 3 and #filaMochila == 0 then lerContratosJogo() end
+    tm = TEMPO.marca("· contratos do jogo", tm)
     if not calmo and ticks % 15 == 0 then pcall(writeEquipamento) end
+    tm = TEMPO.marca("· equipamento", tm)
     if os.time() > animaisAte and ticks % 2 == 0 then pcall(writeAnimals) end      -- posição dos animais a cada 2 s (antes 5 s)
+    tm = TEMPO.marca("· animais perto", tm)
     -- pontos descobertos a cada 5 min (o app marca na hora as estruturas por onde você passa)
     -- v0.1.34 tinha um gancho na descoberta: fechou o jogo ao descobrir uma estrutura. Não usar.
     if curto and ticks % 120 == 0 and zonasOk == curto and vezDaLista() then pcall(exportPois) end
@@ -2130,6 +2180,7 @@ local function periodic()
         local okC, feito = pcall(exportCalibres)
         if okC and feito then calibresFeito = curto end
     end
+    tm = TEMPO.marca("· pontos, zonas e calibres", tm)
     -- 05/12: horários reais de comer/dormir de cada espécie (Scripts\horarios.lua, só leitura; o app usa no
     -- horário das zonas e da tocaia em vez da tabela padrão). O módulo só recalcula ao ver espécie nova ou a cada 10 min.
     if curto and ticks % 30 == 17 and vezDaLista() then
@@ -2139,6 +2190,7 @@ local function periodic()
             if Hr then Hr.exportar({ DIR = DIR, nivel = curto, json = jsonEncode, log = log }) end
         end)
     end
+    tm = TEMPO.marca("· horários das espécies", tm)
     -- 19/12: pegada vista durante missão de pegadas da história -> leitura da carreira logo em seguida
     if curto and os.time() > calmoAte then pcall(pegadasOlhar, os.time()) end
     -- 07/12: carreira guardada pelo jogo (abates, armas, objetivos do diário, contratos de história) -> carreira.json
@@ -2151,6 +2203,7 @@ local function periodic()
             if Cr then local c = ctxScripts(); c.nivel = curto; Cr.exportar(c) end
         end)
     end
+    tm = TEMPO.marca("· carreira e pegadas", tm)
     -- 14/12: tocas e áreas de comer da caça pequena que estão carregadas perto (Scripts\tocas.lua, só leitura).
     -- Junta o que vai aparecendo enquanto o caçador anda e só regrava quando aparece zona nova.
     if curto and ticks % 60 == 27 and os.time() > calmoAte and vezDaLista() then   -- 27: livre da fila de leituras
@@ -2160,6 +2213,7 @@ local function periodic()
             if To then local c = ctxScripts(); c.nivel = curto; To.exportar(c) end
         end)
     end
+    tm = TEMPO.marca("· tocas", tm)
     -- logo que o mapa termina de carregar (fim do período calmo), exporta pontos e zonas uma vez
     -- (se as zonas falharem, tenta de novo a cada 10 s até gravar)
     if curto and (zonasFeitas ~= curto or zonasOk ~= curto) and ticks % 10 == 0 and vezDaLista() then
@@ -2167,12 +2221,14 @@ local function periodic()
         pcall(exportPois)                                -- névoa só quando o app pede (leitura pesada)
         if calibresFeito ~= curto then calibresEm = os.time() + 6 end
     end
+    tm = TEMPO.marca("· pontos e zonas (entrada)", tm)
     -- 02/12: arma na mão (a cada 2 s). Pedido do usuário: começa 10 s depois de entrar na reserva, sem esperar o
     -- período calmo (é só ler uma propriedade de objeto do inventário; o que fechou o jogo no carregamento foram
     -- listas dentro de listas do save). Viagem rápida no mesmo mapa não recarrega nada: continua lendo.
     if curto and ticks % 2 == 1 and os.time() - nivelDesde >= 10 and valid(FindFirstOf("HS3PlayerController")) then
         pcall(lerArmaMao)
     end
+    tm = TEMPO.marca("· arma na mão", tm)
     -- 02/12: comandos do cão que o jogo tem agora (para o app mostrar os novos do Advanced Dogs)
     if nivelBruto and ticks % 30 == 12 and os.time() > calmoAte then
         pcall(listarComandosCao)
@@ -2191,6 +2247,7 @@ local function periodic()
             trofeusAntes = total
         end)
     end
+    tm = TEMPO.marca("· comandos do cão e troféus", tm)
     -- animais mortos no mapa (natural = sem tiro do jogador); só regrava quando a lista muda (v0.1.43)
     if curto and ticks % 30 == 5 and os.time() > calmoAte then
         pcall(function()
@@ -2203,6 +2260,7 @@ local function periodic()
             end
         end)
     end
+    tm = TEMPO.marca("· mortos", tm)
     -- animais alvejados neste mapa (feridos ou mortos) para o card do app e o card de abate; só regrava quando muda.
     -- 02/12: a leitura completa (acertos de cada animal + todos os animais perto) a cada 4 s engasgava a tela de abate.
     -- Agora: a cada 4 s só conta os animais alvejados (barato); a leitura completa vai a cada 4 s só nos 3 min depois
@@ -2229,6 +2287,7 @@ local function periodic()
             end
         end)
     end
+    TEMPO.marca("· alvejados", tm)
 end
 
 -- utilidades disponíveis para scripts de desenvolvimento (pasta dev\)
@@ -2495,7 +2554,7 @@ local function lerComandos()
     return false
 end
 
-loopJogo(3000, tryHookSpotted)
+loopJogo(3000, tryHookSpotted, "gancho do binóculo")
 -- 07/12 (usuário: "dá para identificar o sexo do animal pelo chamado?"): sonda chamado-sexo 1 mostrou que o aviso de
 -- chamado do jogo recebe o payload HS3AnimalVocalizationMessage com VocalizationActor (o bicho que chamou). O gancho
 -- só guarda o NOME do ator e a hora; card.lua procura o ator depois, fora do gancho, e lê o sexo (sonda sexo 2:
@@ -2532,15 +2591,21 @@ local function tryHookChamado()
     end
     return ok
 end
-loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end)
-loopJogo(1000, function() pcall(writeState); pcall(periodic); pcall(lerComandos) end)
-loopJogo(150, emitirTeclas)          -- F7/F8/F9 respondem rápido
+loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end, "gancho do chamado")
+loopJogo(1000, function()
+    local t = os.clock()
+    pcall(writeState); t = TEMPO.marca("estado (state.json)", t)
+    pcall(periodic); t = TEMPO.marca("leituras de cada segundo", t)
+    pcall(lerComandos); TEMPO.marca("comandos do app", t)
+    if ticks % 60 == 50 then pcall(TEMPO.gravar, DIR .. "tempos.json") end
+end, "laço de 1 s (inteiro)")
+loopJogo(150, emitirTeclas, "teclas do app")          -- F7/F8/F9 respondem rápido
 loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a foto em andamento)
     local mc = modulos["cameras.lua"]
     if not mc then return end
     pcall(mc.passoTecla, ctxScripts())
     if mc.fotografando() then mc.passoFoto(ctxScripts()) end
-end)
+end, "câmeras (tecla E e foto)")
 -- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
 -- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas
 -- leituras do writeState (controle do jogador guardado pelo FindFirstOf; nada de lista nem GetClass).
@@ -2558,14 +2623,14 @@ loopJogo(200, function()
         local f = io.open(POS_FILE, "w")
         if f then f:write(t); f:close() end
     end)
-end)
+end, "posição (pos.txt)")
 loopJogo(100, function()             -- 02/12: relevo para a tocaia, em pedaços (só quando o app pediu)
     if not relevoAtivo then return end
     local m = modulo("relevo.lua")
     if not m then relevoAtivo = false; return end
     m.passo()
     if not m.ativo() then relevoAtivo = false end
-end)
+end, "relevo")
 
 -- registro muito grande: guarda só o fim
 do

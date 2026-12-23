@@ -1335,3 +1335,24 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Limites: atualização do jogo com o app já aberto só é vista na próxima abertura do app; checagem feita no servidor não aparece. Alarme falso: corrigir `CONHECIDOS`.
 - Todo caminho novo que instale o mod, ligue o UE4SS ou abra o processo do jogo precisa respeitar a proteção (testes: `tools/teste_protecao.py`).
 - Conferido sem o jogo (pasta de mentira). No PC faltam a troca do `dwmapi.dll` com o jogo aberto e a consulta à loja pelo Python.
+
+## Quanto o mod gasta da linha do jogo (23/12, medidor `TEMPO` do `main.lua`, `tempos.json`)
+
+- Tudo no mod roda entre dois quadros do jogo. O `main.lua` agora soma o tempo de cada laço e de cada parte do passo de
+  1 s, grava `tempos.json` a cada minuto (o app mostra em `/api/lentidao`, campo `mod`) e escreve `lento: <parte> levou N ms`
+  no `output.txt` quando uma parte passa de 50 ms (1 aviso por minuto de cada uma).
+- Medido no Colorado, 9 min, 12 barracas e 1 câmera: o mod inteiro gastou ~8 ms por segundo; **60% disso era uma coisa só**.
+- **Procurar com `StaticFindObject` um objeto que NÃO está carregado custa ~13 ms na reserva** (o UE4SS olha o jogo
+  inteiro); achar um que existe custa 0 ms (100 buscas em menos de 1 ms). `barraca3d.lua` procurava o item da loja
+  (`DA_DeployableBlind_Store`, só carregado com a loja aberta) a cada 2 s. Agora espera 20 s quando não acha.
+  Regra: nunca procurar por nome, de segundo em segundo, algo que pode não existir.
+- `FindFirstOf` de classe que não existe (ex.: `BP_Ford150_C` sem o carro por perto) custou no máximo 2 ms.
+- `ImportFileAsTexture2D` da lona (1024 px): 10 ms. Era feito a cada barraca criada; agora uma vez por reserva (fica o
+  nome da textura; `StaticFindObject` dela acha na hora).
+- Criar uma barraca 3D: até 47 ms (12 vezes ao entrar na reserva, uma a cada 2 s).
+- Foto de câmera à noite: 4 gravações de PNG, a pior com 92 ms. É uma travadinha por foto.
+- Resto, por segundo: `state.json` 1,5 ms; laço de 50 ms do `card.lua` 1,4 ms; animais perto 0,6 ms; `pos.txt` 0,5 ms.
+- Lado do app (`/api/lentidao`): ciclo médio de 12 ms. Passa de 0,5 s só quando o jogo grava (censo, a cada 5 min) e 1,6 s
+  uma vez ao entrar na reserva (abre o relevo de 13 MB). Não mexi: é o Python lendo arquivo grande.
+- Foto noturna: a "cor pura" (`CaptureSource` 7) era tirada 0,4 s depois da foto com flash e quem se mexia saía com um
+  vulto ao lado. Agora é tirada no mesmo instante (volta para `CaptureSource` 2 antes da foto de flash fraco).

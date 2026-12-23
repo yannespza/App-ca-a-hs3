@@ -122,7 +122,7 @@ class Protecao:
     def protecao_info(self):
         p = self.cfg.get("protecao") or {}
         return {"ativa": self.protecao_ativa(), "nomes": self.protecao_nomes(), "achados": p.get("achados") or [],
-                "desde": p.get("desde"), "conferido": getattr(self, "_protecao_visto", None),
+                "desde": p.get("desde"), "conferido": getattr(self, "_protecao_visto", None), "loja": getattr(self, "_protecao_loja", None),
                 "falta_desligar": bool(getattr(self, "_protecao_falta", False)),
                 "saiu": bool(p.get("saiu")) and bool(self.cfg.get("mod_desligado"))}
 
@@ -171,6 +171,8 @@ class Protecao:
         """A pergunta à loja da Steam, uma vez por abertura do app. Sem resposta, vale a última conhecida."""
         try:
             vac = perguntar_loja(contexto)
+            self._protecao_loja = vac is not None
+            print("proteção: loja da Steam", "conferida (sem anti-trapaça)" if vac is False else "conferida: TEM VAC" if vac else "não respondeu")
             if vac is not None and vac != bool((self.cfg.get("protecao") or {}).get("vac")):
                 self.conferir_protecao(vac)
         except Exception as e:

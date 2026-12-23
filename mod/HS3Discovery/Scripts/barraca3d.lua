@@ -117,11 +117,19 @@ local function medir(id, b)
     return { z = z, pitch = math.deg(math.atan(sx)), roll = -math.deg(math.atan(sy)), bom = true }
 end
 
+-- 23/12 (medido no jogo): abrir a imagem da lona leva ~10 ms e era feito de novo a cada barraca (12 imagens iguais na
+-- memória). Agora abre uma vez por reserva e as outras barracas usam a mesma; fica guardado só o nome dela (texto).
+local lonaNome = nil
 local function pintar(comp, DIR)
     pcall(function()
-        local pc = FindFirstOf("HS3PlayerController")
-        local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
-        local lona = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\barraca_lona_verde.png")
+        local lona = nil
+        if lonaNome then pcall(function() lona = StaticFindObject(lonaNome) end) end
+        if not ok(lona) then
+            local pc = FindFirstOf("HS3PlayerController")
+            local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
+            lona = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\barraca_lona_verde.png")
+            lonaNome = ok(lona) and lona:GetFullName():match("^%S+%s+(.+)$") or nil
+        end
         if ok(lona) then
             local mid = comp:CreateDynamicMaterialInstance(0, nil, FName("None"))
             mid:SetTextureParameterValue(FName("BC"), lona)
@@ -180,11 +188,15 @@ local function apagar(id, ctx)
     ctx.log("barraca 3D " .. id .. " desmontada")
 end
 
-local lojaVista = 0
+-- 23/12 (medido no jogo, Colorado): procurar um objeto que NÃO está carregado custa ~13 ms (o UE4SS olha o jogo
+-- inteiro), e o item da loja só carrega quando a loja abre. Procurado a cada 2 s, eram 13 ms de travada a cada 2 s,
+-- 60% de tudo o que o mod gastava. Agora: achou = confere de novo em 2 s (barato); não achou = só daqui a 20 s.
+local lojaVista, lojaEspera = 0, 2
 local function tirarDaLoja()
     local item = nil
     pcall(function() item = StaticFindObject(LOJA) end)
     if ok(item) then pcall(function() if not item.bIsDisabled then item.bIsDisabled = true end end) end
+    lojaEspera = ok(item) and 2 or 20
 end
 
 -- uma barraca por vez: com o caçador a até 300 m mede direto; longe, carrega o terreno só naquele lugar (~3 s)
@@ -241,6 +253,7 @@ function M.sincronizar(ctx)
     if not LG then LG = assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if ctx.nivel ~= nivelVisto then       -- reserva nova: tudo de novo
         criadas, falhas, provisorias, desistiu, medindo, nivelVisto = {}, {}, {}, {}, nil, ctx.nivel
+        lonaNome = nil
     end
     local l = lista(ctx.DIR, ctx.nivel)
     for id in pairs(criadas) do
@@ -273,7 +286,7 @@ function M.sincronizar(ctx)
         local okM, eM = pcall(passoMedida, l, ctx)
         if not okM then ctx.log("barraca 3D, medida: " .. tostring(eM)); pcall(soltarMedida); for id in pairs(provisorias) do desistiu[id] = true end end
     end
-    if os.time() - lojaVista >= 2 then
+    if os.time() - lojaVista >= lojaEspera then
         lojaVista = os.time()
         pcall(tirarDaLoja)
     end
