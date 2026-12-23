@@ -20,11 +20,12 @@ function desenharInstalacao() {
     `<p>${s.jogo ? (s.achado_sozinho ? "Achei o jogo sozinho:" : "Jogo encontrado em:") : "Não achei o Hunting Simulator 3. Clique em <b>Procurar…</b> e escolha a pasta <code>HS3</code> dentro de <code>steamapps\\common</code> (na Steam: botão direito no jogo › Gerenciar › Ver arquivos locais)."}</p>
      <div class="inst-caminho"><input id="inst-pasta" value="${esc(instPasta)}" placeholder="Ex.: D:\\SteamLibrary\\steamapps\\common\\HS3">
        <button class="kit-btn sec" onclick="instProcurar()">Procurar…</button><button class="kit-btn sec" onclick="instConferir()">Conferir</button></div>`);
+  const prot = (ultimoEstado || {}).protecao || {};
   const mod = passo(s.mod && s.ue4ss, 2, "Mod no jogo",
     `<p>O app precisa do <b>UE4SS</b> (carregador de mods) e do mod <b>HS3Discovery</b> dentro do jogo. Os dois vêm dentro deste programa.
       ${s.ue4ss ? "UE4SS: instalado ✔" : "UE4SS: falta"} · ${s.mod ? (s.atualizado ? "mod: instalado e atualizado ✔" : "mod: instalado, mas é de outra versão") : "mod: falta"}</p>
-     ${s.jogo_aberto ? `<p class="inst-aviso">Feche o jogo para instalar.</p>` : ""}
-     <button class="kit-btn" ${s.jogo && !s.jogo_aberto ? "" : "disabled"} onclick="instInstalar()">${s.mod ? "Reinstalar / atualizar o mod" : "Instalar no jogo"}</button>`);
+     ${prot.ativa ? `<p class="inst-aviso">Bloqueado: o jogo tem ${esc(prot.nomes)}.</p>` : s.jogo_aberto ? `<p class="inst-aviso">Feche o jogo para instalar.</p>` : ""}
+     <button class="kit-btn" ${s.jogo && !s.jogo_aberto && !prot.ativa ? "" : "disabled"} onclick="instInstalar()">${s.mod ? "Reinstalar / atualizar o mod" : "Instalar no jogo"}</button>`);
   const usar = passo(s.pronto, 3, "Pronto",
     s.pronto ? `<p>Tudo certo. Abra o jogo pela Steam e entre numa reserva: o app conecta sozinho. Na primeira vez, abra <b>Animais › Diário</b> e clique em “Ler dados do jogo”.</p>
                 <p>Save do jogo: ${s.save ? `<code>${esc(s.save)}</code> (o app não mexe nele)` : "não encontrado ainda (aparece depois de jogar a primeira vez)"}</p>`
@@ -104,10 +105,16 @@ function desenharInstalacao() {
       <div id="rel-lista"><small>Carregando os seus envios…</small></div>
       ${ajCfg("relatos_auto", true, "Enviar erros para correção", "Os erros técnicos vão sozinhos, e cada envio leva junto a versão, se o jogo e o mod estavam rodando e o fim do registro do app. Nada pessoal.")}`,
       "Vai direto para quem cuida do app. A resposta aparece aqui mesmo."),
+    ajBloco("Proteção contra anti-trapaça", prot.ativa
+      ? `<p class="compat-aviso"><b>O jogo agora tem ${esc(prot.nomes)}.</b> ${prot.falta_desligar ? "Feche o jogo: o mod sai assim que ele fechar." : "O mod foi desligado e o app parou de ler o jogo aberto. Jogue sem ele."}</p>
+        <p class="item-sub">Achado: ${prot.achados.map(a => `${esc(a.nome)} (<code>${esc(a.arquivo)}</code>)`).join(", ")}. Se for engano, avise em Erros e sugestões.</p>`
+      : prot.saiu ? "<p>O anti-trapaça saiu do jogo. O mod continua desligado até você ligar de novo.</p>"
+      : `<p>${prot.conferido && s.jogo ? "Nenhum anti-trapaça no jogo." : "Ainda não conferi (falta achar a pasta do jogo)."}</p>`,
+      "Usar mod num jogo com anti-trapaça pode dar banimento da conta. Ao abrir, o app procura um na pasta do jogo e na página da loja da Steam, uma vez só. Se achar, desliga o mod sozinho e não deixa ligar. Depois de uma atualização do jogo, abra o app antes do jogo (se o app já estava aberto, feche e abra). Ele não enxerga checagens feitas só no servidor do jogo, então não é garantia."),
     ajBloco("Desligar o mod (emergência)", `<p>${cfg.mod_desligado
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
-      <button class="kit-btn ${cfg.mod_desligado ? "" : "sec"}" onclick="modLigar(${cfg.mod_desligado ? "true" : "false"})">${cfg.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod"}</button>`), ...(s.pronto ? instalar : [])];
+      <button class="kit-btn ${cfg.mod_desligado ? "" : "sec"}" ${prot.ativa ? "disabled" : ""} onclick="modLigar(${cfg.mod_desligado ? "true" : "false"})">${cfg.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod"}</button>`), ...(s.pronto ? instalar : [])];
 
   // 22/12 (usuário: "criar abas nos ajustes pra não ficar uma lista enorme de coisas")
   const abas = [["geral", "Geral", geral], ["jogo", "No jogo", noJogo], ["voz", "Voz e Earl", vozAjustes()], ...(NO_PC ? [["carreira", "Carreira", carreira]] : []), ["ajuda", "Ajuda", ajudaAba]];
@@ -151,6 +158,24 @@ async function compatReler(botao) {
   const r = await post("/api/exportar_dados", {});
   if (r.ok) { botao.disabled = true; botao.textContent = "Lendo dados do jogo… (uns 10 a 15 minutos)"; }
   else moAviso(r.erro || "O jogo não respondeu.", "erro");
+}
+// 23/12: anti-trapaça achado no jogo: faixa no alto da tela até a pessoa fechar (cada achado aparece uma vez por aparelho)
+let protecaoFechada = null;
+function protecaoFaixa(p) {
+  const velha = document.getElementById("prot-faixa");
+  if (protecaoFechada === null) { try { protecaoFechada = localStorage.getItem("hs3_protecao") || ""; } catch { protecaoFechada = ""; } }
+  const vista = !p || !p.ativa ? "" : `${p.desde}:${p.falta_desligar ? 1 : 0}`;
+  if (!vista || vista === protecaoFechada) { if (velha) velha.remove(); return; }
+  if (velha && velha.dataset.chave === vista) return;
+  const el = velha || document.body.appendChild(document.createElement("div"));
+  el.id = "prot-faixa"; el.className = "esp-faixa prot-faixa"; el.dataset.chave = vista; el.setAttribute("role", "alert");
+  el.innerHTML = `<div><b>${p.falta_desligar ? "Feche o jogo agora" : "Mod desligado por segurança"}</b><small>O jogo agora tem ${esc(p.nomes)}. Usar mod assim pode dar banimento. ${p.falta_desligar ? "O mod sai assim que o jogo fechar." : "Se o jogo estiver aberto, feche e abra de novo: ele abre sem o mod."}</small></div>
+    <button class="mo-x" title="Fechar" aria-label="Fechar" onclick="protecaoFechar('${vista}')">✕</button>`;
+}
+function protecaoFechar(vista) {
+  protecaoFechada = vista;
+  try { localStorage.setItem("hs3_protecao", vista); } catch { /* sem armazenamento: volta a aparecer ao reabrir */ }
+  protecaoFaixa(null);
 }
 async function modLigar(ligar) {
   if (!ligar && !await perguntar("Desligar o mod?\n\nO jogo vai abrir sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos do cão). Dá para ligar de novo aqui. Feche o jogo antes.", "Desligar")) return;

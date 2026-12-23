@@ -178,6 +178,11 @@ SE ALGO DER ERRADO
 - A foto do F9 sai preta: coloque o jogo em Janela sem borda.
 - O jogo passou a fechar logo depois de uma atualização dele: Ajustes > Ajuda > "Desligar o
   mod" e espere a próxima versão do app.
+- Se um dia o jogo ganhar um anti-trapaça, o app desliga o mod sozinho, para de ler o jogo e
+  avisa na tela (Ajustes > Ajuda > "Proteção contra anti-trapaça"). Ele confere
+  uma vez, ao abrir: depois de uma atualização do jogo, abra o app antes do jogo (se o app já
+  estava aberto, feche e abra). Não é garantia contra banimento, porque checagem feita só no
+  servidor do jogo o app não enxerga.
 - Algum antivírus pode desconfiar do dwmapi.dll (é assim que o UE4SS entra no jogo):
   se ele apagar o arquivo, libere a pasta do jogo no antivírus e clique em Instalar de novo.
 - Quer avisar um erro ou dar uma ideia: Ajustes > Ajuda > Erros e sugestões.

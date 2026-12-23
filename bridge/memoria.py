@@ -70,10 +70,15 @@ if sys.platform == "win32":
 FORMATO = {"i32": "<i", "u32": "<I", "i64": "<q", "u64": "<Q", "f32": "<f", "f64": "<d"}
 
 
+BLOQUEADO = False      # 23/12: anti-trapaça no jogo (protecao.py): ninguém abre nem lê a memória dele
+
+
 class Leitor:
     """Abre o processo do jogo só para leitura."""
 
     def __init__(self):
+        if BLOQUEADO:
+            raise RuntimeError("leitura desligada: anti-trapaça no jogo")
         if sys.platform != "win32":
             raise RuntimeError("só no Windows")
         self.pid = self._pid()
@@ -120,7 +125,7 @@ class Leitor:
         """(base, tamanho) das regiões com dados legíveis (de fábrica, só as que o jogo escreve: dados vivos)."""
         mbi = MBI()
         end = 0
-        while K32.VirtualQueryEx(self.h, ctypes.c_void_p(end), ctypes.byref(mbi), ctypes.sizeof(mbi)):
+        while not BLOQUEADO and self.h and K32.VirtualQueryEx(self.h, ctypes.c_void_p(end), ctypes.byref(mbi), ctypes.sizeof(mbi)):
             base, tam = mbi.BaseAddress, mbi.RegionSize
             prot = mbi.Protect & 0xFF
             if mbi.State == MEM_COMMIT and not (mbi.Protect & PAGE_GUARD) and prot in (ESCREVIVEL if so_escrita else LEGIVEL):
@@ -130,6 +135,8 @@ class Leitor:
                 break
 
     def ler(self, end, tam):
+        if BLOQUEADO or not self.h:
+            return None
         buf = ctypes.create_string_buffer(tam)
         lido = ctypes.c_size_t(0)
         if not K32.ReadProcessMemory(self.h, ctypes.c_void_p(end), buf, tam, ctypes.byref(lido)):
@@ -328,8 +335,24 @@ class Rastro:
 RASTRO = Rastro()
 
 
+def bloquear(sim):
+    """Liga/desliga toda a leitura da memória do jogo. Ao bloquear, solta na hora o que estava aberto."""
+    global BLOQUEADO
+    if BLOQUEADO == bool(sim):
+        return
+    BLOQUEADO = bool(sim)
+    if sim:
+        for r in (RASTRO, TABELA_LOCAL):
+            with r.trava:
+                if r.lt is not None:
+                    r.lt.fechar()
+                r.lt, r.cache, r.estado = None, None, "bloqueado"
+
+
 def trilhas_reserva():
     """{id do bicho: [(x_cm, y_cm), ...]} (mais novo primeiro) de todos os bichos da simulação, ou None."""
+    if BLOQUEADO:
+        return None
     try:
         return RASTRO.trilhas()
     except Exception as e:
@@ -671,6 +694,8 @@ TABELA_LOCAL = TabelaLocal()
 
 
 def lideres_perto(posicoes):
+    if BLOQUEADO:
+        return None
     try:
         return TABELA_LOCAL.lideres(posicoes)
     except Exception as e:

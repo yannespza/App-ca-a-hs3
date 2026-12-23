@@ -75,6 +75,7 @@ from luneta import Luneta
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
 from cameras import Cameras
+from protecao import Protecao
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
@@ -162,6 +163,7 @@ CONFIG_PADRAO = {
     "bandos_memoria": True,           # 06/12: camada Bandos do mapa com a reserva toda ao vivo (lê a memória do jogo, só leitura)
     "aviso_bandos_aprendidos": True,  # 03/12: aviso (só texto) quando o app aprende os bandos da área onde você está
     "missao_tocaia_earl": True,       # 02/12: o Earl oferece missões de tocaia quando vê um alvo bom a até 750 m
+    "protecao": {},                   # 23/12: anti-trapaça achado no jogo (protecao.py)
     "mod_desligado": False,           # 02/12: UE4SS desligado em Ajustes (emergência depois de atualização do jogo)
     "relatos_auto": True,     # erros técnicos vão sozinhos para quem cuida do app
     "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
@@ -741,7 +743,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -857,6 +859,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if not w:
                 return {"ok": False, "erro": "Não achei o jogo nesta pasta (falta o HS3-Win64-Shipping.exe)."}
             if acao == "instalar":
+                if self.protecao_ativa():
+                    return {"ok": False, "erro": self.protecao_erro()}
                 if self.conectado():
                     return {"ok": False, "erro": "Feche o jogo antes de instalar (o jogo trava os arquivos do UE4SS)."}
                 try:
@@ -2817,6 +2821,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         w = instalador.win64_de(self.cfg.get("pasta_mod"))
         if not w:
             return {"ok": False, "erro": "Não achei a pasta do jogo."}
+        if ligar and self.protecao_ativa():      # 23/12: com anti-trapaça no jogo, não liga
+            return {"ok": False, "erro": self.protecao_erro()}
         if compat.jogo_rodando():
             return {"ok": False, "erro": "Feche o jogo primeiro (ele trava os arquivos do mod)."}
         dll, off = os.path.join(w, "dwmapi.dll"), os.path.join(w, "dwmapi.dll.desligado")
@@ -2828,11 +2834,15 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     instalador.instalar(w)
             elif os.path.exists(dll):
                 os.replace(dll, off)
-        except OSError as e:
+        except (OSError, RuntimeError) as e:
             return {"ok": False, "erro": f"Não consegui: {e}"}
         self.cfg["mod_desligado"] = not ligar
         salvar_json(CONFIG_PATH, self.cfg)
         return {"ok": True, "desligado": not ligar}
+
+    def salvar_cfg_protecao(self):
+        with self.lock:
+            salvar_json(CONFIG_PATH, self.cfg)
 
     # 09/12 22h (quedas 0x34 ao entrar na reserva, sempre na leitura de pontos e zonas do mod): as posições não mudam,
     # então o app entrega ao mod um arquivo Lua pronto (geo_<reserva>.lua) feito das leituras que já deram certo
@@ -2921,6 +2931,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 # mod mudo: o jogo leva minutos para carregar (intro, shaders, menu) antes de o UE4SS ligar o mod.
                 # Só reclama com o jogo aberto há mais de 5 min (contados pelo app) e o mod sem escrever há 3 min.
                 rodando = bool(self.cfg.get("pasta_mod")) and compat.jogo_rodando()
+                if getattr(self, "_protecao_falta", False) and not rodando:
+                    self.protecao_terminar()
                 if not rodando:
                     self._jogo_visto_em = None
                 elif not getattr(self, "_jogo_visto_em", None):
@@ -6744,7 +6756,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "cao_comandos_novos": self.cao_comandos_novos(), "cao_especial": self.cao_especial(),
                 "cao_especiais": self.cao_especiais(), "caes": self.caes_em_campo(),
-                "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None),
+                "licencas_alerta": getattr(self, "licencas_alerta", []), "municao_baixa": self.municao_baixa(), "cansadas": self.zonas_cansadas() if self.em_reserva() else [], "aviso_app": getattr(self, "aviso_app", None), "protecao": self.protecao_info(),
                 "carcaca_nova": getattr(self, "carcaca_nova", None), "na_estrutura": getattr(self, "na_estrutura", None), "boletim_novo": getattr(self, "boletim_novo", None),
                 "novidade_vista": self.dados.get("novidade_vista"),
                 "temporada": self._temporada_snap(),
@@ -7704,6 +7716,12 @@ def main():
     except Exception as e:
         print("vigia do jogo:", e)
     limpar_antigos(APP.cfg.get("pasta_mod"))
+    # 23/12: anti-trapaça no jogo? Confere antes de tudo o que mexe no mod ou lê o jogo; uma vez por abertura
+    try:
+        APP.conferir_protecao()
+    except Exception as e:
+        print("proteção:", repr(e))
+    APP.iniciar_protecao(CTX_SSL)
     # mod no jogo de outra versão (ex.: copiado à mão de um pacote antigo): acerta com o que veio no programa
     try:
         w = instalador.win64_de(APP.cfg.get("pasta_mod"))

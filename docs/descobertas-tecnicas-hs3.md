@@ -1325,3 +1325,13 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Não testado: Texas, multijogador, disparo automático pelo app no PC, quadros por segundo sem o limite de 30.
 - **Trazer o jogo para a frente:** abrir "Hs3-win64-shipping" pela lista de programas com o jogo já aberto pode abrir OUTRA cópia dele (23/12, 15h46: duas), e as cópias brigam pelos arquivos do
   mod (barracas piscando). Se outra janela tomar a frente, parar e avisar. A tela inicial do jogo usa o mapa `L_Hub` sem nenhum save carregado.
+
+## Proteção contra anti-trapaça (23/12, `bridge/protecao.py`)
+
+- Hoje: a pasta do jogo não tem EasyAntiCheat nem BattlEye, e a loja da Steam (app 2482760) não lista VAC (categoria 8) nem multijogador (1, 9, 36, 38).
+- O app olha a pasta do jogo (4 níveis, sem `Content` e `ue4ss`) e a loja UMA vez, ao abrir, e só (pedido do usuário). Se achar: `dwmapi.dll` vira
+  `dwmapi.dll.desligado`, a leitura da memória para (`memoria.bloquear`) e `instalar`/`ligar_mod(True)` são recusados. Não há "ligar mesmo assim".
+- Se o anti-trapaça sair, o mod só volta quando o jogador ligar. O estado fica em `config.json` (`protecao`).
+- Limites: atualização do jogo com o app já aberto só é vista na próxima abertura do app; checagem feita no servidor não aparece. Alarme falso: corrigir `CONHECIDOS`.
+- Todo caminho novo que instale o mod, ligue o UE4SS ou abra o processo do jogo precisa respeitar a proteção (testes: `tools/teste_protecao.py`).
+- Conferido sem o jogo (pasta de mentira). No PC faltam a troca do `dwmapi.dll` com o jogo aberto e a consulta à loja pelo Python.

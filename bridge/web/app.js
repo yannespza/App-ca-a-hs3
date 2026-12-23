@@ -725,6 +725,7 @@ function vigiarAvisos(d) {
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
   avisoVisto = a ? a.ts : null;
+  if (typeof protecaoFaixa === "function") protecaoFaixa(d.protecao);     // instalacao.js
   if (typeof loteAvisos === "function") loteAvisos(d);     // lote.js carrega depois do app.js
 }
 async function barraca(acao, id) {

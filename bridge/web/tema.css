@@ -659,6 +659,7 @@ body:not(.v-mapa) .aviso-teleporte { top: calc(var(--barra-h) + 12px); }
 .esp-faixa { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1200; display: flex; gap: 10px; align-items: center;
   background: var(--papel-2); border: 2px solid #9a2a1a; border-radius: 8px; padding: 8px 12px; max-width: min(560px, 94vw); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
 .esp-faixa small { display: block; opacity: .8; }
+.prot-faixa { bottom: auto; top: calc(12px + env(safe-area-inset-top)); z-index: 1300; width: max-content; }
 
 /* ---- 09/12 (usuário): tabelas diagramadas com a silhueta da espécie ----
    A · livro de registro = toda .tabela (linhas finas, números alinhados à direita)

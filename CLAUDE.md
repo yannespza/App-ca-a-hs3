@@ -94,6 +94,7 @@ Então escreva as mensagens de commit em português, pensando no usuário final.
   Regras em `bridge/historia.py` (sem jogo; testes em `tools/teste_historia.py`) e a parte que fala com o jogo em `bridge/historia_app.py`.
   Versão 3 do roteiro (17/12): `historia.VERSAO`; jornada de versão anterior volta para a capa. Duas missões pedem um animal certo do save
   (`historia_app.historia_lago` escolhe no censo e troca sozinho se ele morrer): nunca deixe uma missão sem saída (sem censo, vale qualquer macho).
+- Anti-trapaça no jogo desliga o mod e a leitura da memória (`bridge/protecao.py`). Código novo que instale o mod, ligue o UE4SS ou abra o processo do jogo tem que respeitar essa trava.
 - `bridge/caminhos.py` resolve as pastas tanto no `.exe` (PyInstaller, `sys._MEIPASS`) quanto rodando pelo Python.
   Módulo novo importado só dentro de função pode precisar de `--hidden-import` no `build.yml`.
 - Função local em Lua usada antes de declarada vira global `nil` (já causou bugs); o luacheck pega isso.

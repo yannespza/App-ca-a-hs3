@@ -9,6 +9,8 @@ import shutil
 import string
 import sys
 
+import protecao
+
 EXE_JOGO = "HS3-Win64-Shipping.exe"
 
 
@@ -141,6 +143,9 @@ def instalar(win64):
     s = situacao(win64)
     if not s["jogo"]:
         raise RuntimeError("Não achei o jogo nesta pasta (falta o HS3-Win64-Shipping.exe).")
+    achados = protecao.procurar(win64)              # 23/12: com anti-trapaça no jogo, o mod não entra
+    if achados:
+        raise RuntimeError(f"o jogo tem {achados[0]['nome']}, e usar o mod assim pode dar banimento.")
     if not s["ue4ss"]:
         kit = kit_ue4ss()
         if not os.path.isdir(kit):
