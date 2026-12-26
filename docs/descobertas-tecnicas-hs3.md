@@ -1463,6 +1463,15 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   - Sem jogo aberto por 3 min (ou com a opção desligada), o navegador sem janela é fechado e volta sozinho com o jogo.
   - **Mod:** se o jogo refaz o HUD (troca de reserva, ida à sede), a imagem do mini-mapa é outra e ele não reaparecia; o script
     agora zera o que sabia ao criar a imagem. Testado no jogo de mentira (`falso_ctl.txt` com `hud_novo`).
+  - **`salvar_json` com dois pedidos ao mesmo tempo:** os dois gravavam o mesmo `.tmp` e o segundo `os.replace` dava
+    `FileNotFoundError` (visto no registro às 17h02, quando o app do PC mandou o visual e o modo Noite juntos). Agora há uma
+    trava para gravar, e a página manda um pedido depois do outro.
+  - **Testado no jogo com a 0.1.568 (17h17–17h22):** Chrome 159 sem janela em modo visitante ligou em 1,5–2 s; `perfil_jogo`
+    apagado; painel abre em 0,28–0,38 s; reabre na aba em que parou; M troca para o mapa e fecha; 3 min e meio depois de fechar
+    o jogo o navegador foi fechado e voltou sozinho ao reabrir; depois de "Voltar ao menu principal" e CONTINUAR na mesma
+    sessão do jogo (HUD refeito) o mini-mapa reapareceu.
+  - **Achado e não mexido:** depois de "Voltar ao menu principal" e CONTINUAR sem fechar o jogo, o app NÃO levou de volta ao
+    último local (ao abrir o jogo do zero, levou). Falta ver o que o mod informa na tela de título para o app notar a saída.
   - **Tempos do mod no jogo (50 min, `tempos.json`):** "painel e mini-mapa no jogo" 0,14 ms por volta (1,4 ms por segundo, pior
     volta 26 ms ao abrir o painel); laço de 1 s inteiro 5,4 ms em média. **Não mexi:** `exportPois` (parte "pontos, zonas e
     calibres") leva 30 a 48 ms a cada 2 min; é a leitura das descobertas do save, que já fechou o jogo antes (09/12).

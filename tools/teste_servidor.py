@@ -228,6 +228,20 @@ try:
         confere(k.configurar("painel_no_jogo", False)["ok"] and k.painel_no_jogo_ligado() is False and k.configurar("painel_no_jogo", True)["ok"] and k.painel_no_jogo_ligado() is True,
                 "painel dentro do jogo: liga e desliga em Ajustes")
         confere(k.print_jogo().get("ok") is False, "print da tela: sem o jogo na frente não tira")
+        import tempfile as _tf
+        with _tf.TemporaryDirectory() as _pasta:
+            _alvo, _erros = os.path.join(_pasta, "c.json"), []
+
+            def _grava(i):
+                try:
+                    for _ in range(40):
+                        companion.salvar_json(_alvo, {"n": i, "texto": "x" * 2000})
+                except Exception as e:
+                    _erros.append(repr(e))
+            _linhas_g = [threading.Thread(target=_grava, args=(i,)) for i in range(6)]
+            [t.start() for t in _linhas_g]
+            [t.join() for t in _linhas_g]
+            confere(not _erros and "n" in json.load(open(_alvo, encoding="utf-8")), "gravações ao mesmo tempo do mesmo arquivo não se atropelam")
         _mj_ant, _salvar_ant, _gravou = getattr(k, "_mj", None), k.salvar_cfg_protecao, []
         k.salvar_cfg_protecao = lambda: _gravou.append(1)
         k._mj = companion.mochila_jogo.Controle(None, lambda: None, lambda: True, lambda: True, lambda t: None)

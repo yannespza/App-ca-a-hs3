@@ -49,8 +49,8 @@ function visualAvisar(nome) {
   const chave = nome + "|" + noite;
   if (chave === visualAvisado) return;
   visualAvisado = chave;
-  post("/api/config", { chave: "visual_pc", valor: nome }).catch(() => { visualAvisado = null; });
-  post("/api/config", { chave: "noite_pc", valor: noite === "1" }).catch(() => { visualAvisado = null; });
+  post("/api/config", { chave: "visual_pc", valor: nome }).then(() => post("/api/config", { chave: "noite_pc", valor: noite === "1" }))
+    .catch(() => { visualAvisado = null; });
 }
 
 function abrirVisuais() {

@@ -211,6 +211,9 @@ def carregar_json(path, padrao):
         return padrao
 
 
+_GRAVANDO = threading.Lock()
+
+
 def salvar_json(path, dados):
     if path == DADOS_PATH and isinstance(dados, dict):
         # o censo (fotos, eventos, último save) fica em censo_hs3.json: o arquivo principal é regravado
@@ -227,11 +230,14 @@ def salvar_json(path, dados):
     # O config.json continua legível (é pequeno e às vezes aberto à mão).
     texto = (json.dumps(dados, ensure_ascii=False, indent=1) if path == CONFIG_PATH
              else json.dumps(dados, ensure_ascii=False, separators=(",", ":")))
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(texto)
-    if path == DADOS_PATH:
-        copia_do_dia(path)
-    os.replace(tmp, path)
+    # 26/12 (conferência): dois pedidos de Ajustes no mesmo instante gravavam o mesmo .tmp e o segundo "os.replace"
+    # não achava o arquivo (FileNotFoundError no registro). Uma gravação de cada vez.
+    with _GRAVANDO:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(texto)
+        if path == DADOS_PATH:
+            copia_do_dia(path)
+        os.replace(tmp, path)
 
 
 def abrir_dados(path):
