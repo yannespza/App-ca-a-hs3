@@ -1403,6 +1403,14 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   continua com o teclado (andar com W) e ela some com o painel aberto. A barra de título fica para cima da borda da tela
   (janela em `y - altura da barra`), por isso o mini-mapa mora sempre no alto. Se o estilo não pegar ou der erro, a janela é
   fechada e o mini-mapa desiste até religar em Ajustes.
+- A janela nova do Edge nasce no outro monitor (escala 100%) e muda de tamanho ao ir para o monitor do jogo (150%): o mini-mapa
+  saiu pela metade (v0.1.560). A janela e a página são medidas juntas e o tamanho é pedido de novo até a página ficar certa
+  (v0.1.561). Ao nascer, ela aparece grande por um instante antes de ser escondida (`--window-size` não é respeitado).
+- Janela reaproveitada depois de o app se atualizar continua com a página da versão anterior: ao iniciar, o app fecha as janelas
+  que sobraram (painel e mini-mapa) e a próxima abertura carrega a página nova (v0.1.560).
+- Testado no jogo em 26/12 (v0.1.563): mini-mapa à direita e à esquerda, médio e grande; some com painel e menu Esc; painel com
+  Mochila, Manejo, Diário, Caçadas, Contratos, Ajustes e Viagem rápida (abas trocadas pelo pedido "ir"); "Trazer o carro" recusa
+  longe de um ponto de viagem (829 m da torre). Registros sem erro.
 - O app pode mandar o painel aberto mostrar uma aba: `POST /api/mochila_jogo {acao: "ir", qual: "manejo"}` (também
   "cacadas/recordes", "ajustes", "viagem"); a página vê em `config.painel_ir` do `/api/estado`.
 - Tecla do mapa (M): `RegisterHotKey` pega a tecla para o app, então o jogo não a recebe. Só fica presa com o jogo na frente, na
