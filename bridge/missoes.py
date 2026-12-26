@@ -143,7 +143,9 @@ def plural(nome, n=2):
     if n == 1 or not nome:
         return nome
     cab, sep, resto = nome.partition("-")
-    if cab.endswith("ão"):
+    if cab.lower() == "cão":                        # 26/12 (missão da história: "3 cões-da-pradaria")
+        cab = cab[:-2] + "ães"
+    elif cab.endswith("ão"):
         cab = cab[:-2] + "ões"
     elif cab.endswith(("r", "z")):
         cab += "es"
