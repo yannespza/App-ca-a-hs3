@@ -3799,8 +3799,16 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self._mochila_entrada_em = time.time() + 8 if nv and "Hub" not in nv else None
         quando = getattr(self, "_mochila_entrada_em", None)
         if quando and time.time() >= quando:
-            self._mochila_entrada_em = None
-            self.ler_mochila_agora()
+            # 26/12: o mod não lê a mochila nos primeiros ~90 s da reserva (jogo carregando) e o pedido se perdia: a aba
+            # Mochila dizia "atualizada há 9 min" logo depois de entrar. Pede de novo a cada 20 s até a leitura desta
+            # entrada chegar (no máximo 5 min).
+            entrou = getattr(self, "_reserva_entrou_em", 0)
+            lida = self.cache.json(self.caminho("mochila.json"), None) or {}
+            if entrou and (lida.get("ts") or 0) >= entrou:
+                self._mochila_entrada_em = None
+            else:
+                self.ler_mochila_agora()
+                self._mochila_entrada_em = time.time() + 20 if entrou and time.time() - entrou < 300 else None
 
     def _lida_mochila(self, pedir=True):
         """mochila.json + munição/acessórios das armas (armas.json); pede ao jogo uma leitura nova de vez em quando."""

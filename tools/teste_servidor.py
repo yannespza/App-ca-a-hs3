@@ -261,6 +261,34 @@ try:
         _env_ant, _em_ant, _pv_ant, _est_ant, _linhas = k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado, []
         k.enviar_comando = lambda l: _linhas.extend(l) or True
         k.em_reserva = lambda: True
+        # 26/12: a mochila pedida ao entrar na reserva é pedida de novo até a leitura chegar (o mod não lê nos 1os 90 s)
+        _cj_ant, _lida_falsa = k.cache.json, {"ts": time.time() - 600, "itens": [1]}
+        k.cache.json = lambda cam, pad: _lida_falsa if cam.endswith("mochila.json") else _cj_ant(cam, pad)
+        k.estado = {"mapa": "Colorado_BlockOut"}
+        k._reserva_vista = None
+        k.vigiar_entrada_reserva()
+        confere(k._reserva_entrou_em > 0 and not _linhas, "mochila ao entrar na reserva: espera o jogo carregar antes de pedir")
+        k._mochila_entrada_em = time.time() - 1
+        k.vigiar_entrada_reserva()
+        confere("mochila ler" in _linhas and k._mochila_entrada_em, "mochila ao entrar na reserva: pede e marca para pedir de novo")
+        del _linhas[:]
+        k._mochila_entrada_em = time.time() - 1
+        k.vigiar_entrada_reserva()
+        confere("mochila ler" in _linhas and k._mochila_entrada_em, "mochila ao entrar na reserva: leitura velha, pede de novo")
+        del _linhas[:]
+        _lida_falsa["ts"] = time.time()
+        k._mochila_entrada_em = time.time() - 1
+        k.vigiar_entrada_reserva()
+        confere(not _linhas and k._mochila_entrada_em is None, "mochila ao entrar na reserva: a leitura chegou, para de pedir")
+        k._reserva_entrou_em, k._mochila_entrada_em = 0, time.time() - 1
+        k.vigiar_entrada_reserva()
+        confere("mochila ler" in _linhas and k._mochila_entrada_em is None, "mochila com o app aberto depois do jogo: pede uma vez só")
+        k._reserva_entrou_em, k._mochila_entrada_em = time.time() - 400, time.time() - 1
+        _lida_falsa["ts"] = time.time() - 900
+        k.vigiar_entrada_reserva()
+        confere(k._mochila_entrada_em is None, "mochila ao entrar na reserva: desiste depois de 5 min")
+        k.cache.json = _cj_ant
+        del _linhas[:]
         k.estado = {"pos": {"x": 1000.0, "y": 2000.0}, "yaw": 0}
         try:
             k.ponto_viagem_perto = lambda pos: ("Acampamento", 250.0)
