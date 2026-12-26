@@ -20,14 +20,17 @@ precisar ir pro app"; "use outra tecla para a mochila ... com todas as funcional
 - Precisa do jogo em Janela sem borda: em tela cheia exclusiva nada aparece por cima.
 - 26/12 11h26 (usuário, lista de 26/12: "Faça tudo e use telas que temos com as abas. Assim não precisa de teclas novas"):
   o painel ganhou as 5 abas do app e os Ajustes; a janela é recortada no tamanho da página (no jogo, isso tirou o
-  título e os botões do Edge, mas a faixa da barra continua); e um mini-mapa fica no alto do jogo enquanto você anda
-  (classe Mini): outra janela do app (/?mini=1), pequena, que não pega mouse nem teclado, com a barra de título para
-  cima da borda da tela. Liga e desliga em Ajustes; nenhuma tecla.
+  título e os botões do Edge, mas a faixa da barra continua).
+- 26/12 15h10 (usuário: "Quero que coloque tudo dentro do jogo... sem precisar dar alt Tab ou ficar janela de navegador
+  por cima. Como os cards e fichas aparecem"): o painel e o mini-mapa passam a ser desenhados DENTRO do jogo pelo mod,
+  com fotos da página (tela_jogo.py, ControleTela aqui). A janela do Edge fica só de reserva: vale enquanto o jogo não
+  for reaberto com o mod novo, ou se o navegador sem janela não ligar. O mini-mapa só existe dentro do jogo.
 """
 import os
 import threading
 import time
 
+import tela_jogo
 import voz_cao
 
 TECLA_PADRAO, TECLA_MAPA = "Y", "M"
@@ -35,10 +38,8 @@ TITULO = "Painel no jogo"            # título da página em modo jogo: é como 
 ESPERA_ABRIR_S = 10
 MESMO_TOQUE_S = 0.4                  # o mesmo toque chega pelo teclado e pela página
 FORA_S = 0.3                         # outra janela na frente por esse tempo: a mochila se esconde
-MINI_TITULO = "Mini-mapa HS3"         # título da página /?mini=1
 MINI_TAM = {"p": 0.17, "m": 0.22, "g": 0.28}       # lado do mini-mapa, em fração da altura do jogo
-MINI_CANTOS = ("sd", "se")                         # no alto, à direita ou à esquerda (embaixo a barra do Edge ficaria à vista)
-MINI_ESPERA_S = 0.4                  # o jogo tem que ficar esse tempo "andando" para o mini-mapa aparecer
+MINI_CANTOS = ("se", "sd", "ie", "id")             # superior/inferior + esquerdo/direito (no alto à direita ficam as missões do jogo)
 TELA_CHEIA = "o painel do app não aparece com o jogo em tela cheia. Nas opções de vídeo do jogo, escolha Janela sem borda"
 
 
@@ -49,15 +50,6 @@ def lugar(ret, aba="painel"):
     pl, pa = (0.96, 0.95) if aba == "mapa" else (0.70, 0.90)
     larg, alt = min(lj, max(round(lj * pl), 1000)), min(aj, max(round(aj * pa), 700))
     return e + (lj - larg) // 2, t + (aj - alt) // 2, larg, alt
-
-
-def lugar_mini(ret, canto="sd", tam="m"):
-    """(x, y, lado) do mini-mapa: encostado no alto da janela do jogo, com uma margem do lado."""
-    e, t, d, b = ret
-    lj, aj = max(1, d - e), max(1, b - t)
-    lado = min(lj, aj, max(160, round(aj * MINI_TAM.get(tam, MINI_TAM["m"]))))
-    mx = round(lj * 0.012)
-    return (e + mx if canto == "se" else d - lado - mx), t, lado
 
 
 def pagina_dentro(janela, pagina):
@@ -106,7 +98,6 @@ class Janelas:
                                (g.DeleteObject, [wintypes.HANDLE], wintypes.BOOL)):
             f.argtypes, f.restype = args, volta
         self.recorte = {}                 # janela -> (largura, altura, fx, fy, raio) do recorte em uso
-        self.mini_medida = {}             # janela do mini-mapa -> (lado, dx, dy, largura, altura, largura da página)
 
     def prender(self, vk):
         """Pega a tecla para o app: enquanto presa, ela não chega ao jogo nem a outro programa. None solta. Vale também
@@ -275,61 +266,6 @@ class Janelas:
         except Exception as e:
             print("painel no jogo (barra de título):", e)
 
-    # ---- mini-mapa: uma janela que não pega mouse nem teclado
-    def vidro(self, h, alfa=238):
-        """Esconde a janela e a deixa "de vidro": os cliques passam para o jogo, ela nunca fica com o teclado e não
-        aparece na barra de tarefas. Devolve se o Windows aceitou."""
-        self.u.ShowWindow(h, 0)
-        quer = 0x80000 | 0x20 | 0x08000000 | 0x80          # em camadas, transparente ao mouse, nunca ativa, sem botão na barra
-        self.u.SetWindowLongPtrW(h, -20, self.u.GetWindowLongPtrW(h, -20) | quer)
-        self.u.SetLayeredWindowAttributes(h, 0, alfa, 2)
-        self.u.SetWindowPos(h, None, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020)     # o estilo novo passa a valer
-        return self.e_vidro(h)
-
-    def e_vidro(self, h):
-        return self.u.GetWindowLongPtrW(h, -20) & 0x08000020 == 0x08000020
-
-    def mostrar_mini(self, h, x, y, lado, direita=True):
-        """Põe o mini-mapa no lugar sem tirar o teclado do jogo: a página fica com lado x lado e o canto de cima em
-        (x, y). A barra de título do Edge fica para cima da borda da tela: recortar a janela não some com ela (26/12, no
-        jogo: a barra continuava à vista). Devolve False se não deu para medir a página."""
-        sem_foco, em_cima = 0x0010, self.wt.HWND(-1)
-        g = self.mini_medida.get(h)
-        if not g or g[0] != lado:
-            self.sem_recorte(h)                                                  # o que uma versão anterior tenha deixado
-            # ainda escondida. A janela cresce o que a barra e as bordas comem, para a página ficar quadrada. Recém-criada
-            # em outro monitor, o Windows muda o tamanho dela ao trocar de tela (26/12, no jogo: o mini-mapa saiu pela
-            # metade): mede a janela e a página juntas e pede de novo até a página ficar do tamanho certo
-            larg, alt = lado, lado
-            for _ in range(4):
-                self.u.SetWindowPos(h, em_cima, x, y, larg, alt, sem_foco)
-                m, j = self._medir_parada(h), self._ret(h)
-                if not m or not j:
-                    return False
-                if abs(m[2] - lado) <= 2 and abs(m[3] - lado) <= 2:
-                    break
-                larg, alt = lado + (j[2] - j[0] - m[2]), lado + (j[3] - j[1] - m[3])
-            g = self.mini_medida[h] = (lado, m[0], m[1], j[2] - j[0], j[3] - j[1], m[2])
-        _, dx, dy, larg, alt, pagina = g
-        if direita and pagina > lado:                                            # o Edge não deixou tão pequena: encosta na margem da direita
-            x += lado - pagina
-        self.u.SetWindowPos(h, em_cima, x - dx, y - dy, larg, alt, sem_foco)
-        self.u.ShowWindow(h, 4)                                                  # mostra sem ativar
-        return True
-
-    def _medir_parada(self, h):
-        """A medida da página depois que a janela parou de mudar de tamanho (mudar de monitor muda a escala)."""
-        antes = None
-        for _ in range(12):
-            time.sleep(0.05)
-            r = self._ret(h)
-            if r and r == antes:
-                m = self.medir(h)
-                if m:
-                    return m
-            antes = r
-        return None
-
     def esconder(self, h):
         self.u.ShowWindow(h, 0)
 
@@ -459,102 +395,85 @@ class Controle:
             self.jan.trazer(self.jogo)
 
 
-class Mini:
-    """O mini-mapa no canto do jogo (testável: jan e abrir vêm de fora). Aparece enquanto você anda na reserva; some com
-    o painel aberto, com um menu ou o mapa do jogo na tela e com outra janela na frente."""
+class ControleTela(Controle):
+    """As mesmas duas teclas, com o painel desenhado DENTRO do jogo (tela_jogo.Tela) no lugar da janela do Edge. O jogo
+    continua na frente o tempo todo: não há janela para pegar nem devolver o teclado."""
 
-    def __init__(self, jan, abrir, avisar):
-        self.jan, self.abrir_pagina, self.avisar = jan, abrir, avisar
-        self.h = None
-        self.visivel = False
-        self.onde = None                  # (x, y, lado) em que está
-        self.quer_desde = None
-        self.pedida_em = None             # quando a janela foi pedida ao Edge
-        self.tentar_em = 0
-        self.falhas = 0
-        self.desistiu = False
+    def __init__(self, jan, tela, pode, jogo_na_frente, avisar):
+        super().__init__(jan, lambda: None, pode, jogo_na_frente, avisar)
+        self.tela = tela
+        self.recusou = None               # aba pedida que o jogo não mostrou: quem chamou abre a janela de reserva
+        tela.fechar_pedido = self._pedir_fechar
+        tela.escrevendo = lambda: self.escrevendo
 
-    def passo(self, agora, quer, jogo=None, canto="sd", tam="m"):
-        if self.desistiu:
+    def _pedir_fechar(self):
+        self.pedido = "fechar"
+
+    def _passo(self, agora, tecla, mapa, vk_mapa_jogo, mapa_vale):
+        apertou = [q for q, t in (("painel", tecla), ("mapa", mapa)) if t and not self.antes[q]]
+        self.antes = {"painel": tecla, "mapa": mapa}
+        pedido, self.pedido = self.pedido, None
+        if self.abrir_mapa_jogo and agora >= self.abrir_mapa_jogo:
+            self.abrir_mapa_jogo = None
+            if vk_mapa_jogo and self.jogo_na_frente():
+                self.jan.apertar(vk_mapa_jogo)
             return
-        if self.pedida_em is not None:                 # a janela está nascendo: assim que aparece é escondida
-            return self._nasceu(agora, jogo)
-        if not quer:
-            self.quer_desde = None
+        if "mapa" in apertou and (agora < self.solta_ate or not (mapa_vale or self.aberta)):
+            apertou.remove("mapa")
+        if not self.aberta:
+            apertou = [q for q in apertou if agora - self.ultima.get(q, -9) >= MESMO_TOQUE_S]
+            if apertou and self.jogo_na_frente() and self.pode():
+                self.ultima[apertou[0]] = agora
+                self.mostrar(apertou[0])
+            return
+        if pedido == "fechar" or not self.jogo_na_frente() or not self.tela.viva():      # botão, clique fora, alt-tab, tela de abate
             return self.esconder()
-        if self.quer_desde is None:
-            self.quer_desde = agora
-        if agora - self.quer_desde < MINI_ESPERA_S:
+        if pedido == "mapa_jogo":
+            self.esconder()
+            self.abrir_mapa_jogo, self.solta_ate = agora + 0.3, agora + 1.2
             return
-        if not self.jan.existe(self.h):
-            self.h, self.visivel, self.onde = self.jan.achar(MINI_TITULO), False, None
-            if self.h and not self.jan.vidro(self.h):
-                return self._desistir("o Windows não deixou a janela do mini-mapa sem mouse")
-        if not self.h:
-            if agora < self.tentar_em:
-                return
-            if not self.abrir_pagina():
-                return self._desistir("o mini-mapa precisa do Edge ou do Chrome")
-            self.pedida_em, self.jogo = agora, jogo
-            return
-        alvo = lugar_mini(self.jan.retangulo(jogo), canto, tam) if jogo else self.onde
-        if not alvo or (self.visivel and alvo == self.onde):
-            return
-        if not self.jan.e_vidro(self.h) and not self.jan.vidro(self.h):
-            return self._desistir("o Windows não deixou a janela do mini-mapa sem mouse")
-        if not self.jan.mostrar_mini(self.h, *alvo, direita=canto != "se"):   # sem medir a página não dá para esconder a barra: melhor não mostrar
-            self.jan.esconder(self.h)
-            self.falhas += 1
-            self.quer_desde = agora + 5 * self.falhas
-            if self.falhas >= 4:
-                self._desistir("não consegui ajustar a janela do mini-mapa")
-            return
-        self.visivel, self.onde, self.falhas = True, alvo, 0
+        if apertou and not self.escrevendo:
+            self.tecla(apertou[0], agora)
 
-    def _nasceu(self, agora, jogo):
-        h = self.jan.achar(MINI_TITULO, "mini=1")
-        if not h:
-            if agora - self.pedida_em > ESPERA_ABRIR_S:
-                self.pedida_em, self.falhas = None, self.falhas + 1
-                self.tentar_em = agora + 60 * self.falhas
-                if self.falhas >= 3:
-                    self._desistir("a janela do mini-mapa não abriu")
+    def tecla(self, qual, agora):
+        with self.trava:
+            if not self.aberta:
+                return {"fechou": True}
+            if agora - self.ultima.get(qual, -9) < MESMO_TOQUE_S:
+                return {"aba": self.aba}
+            self.ultima[qual] = agora
+            if qual == self.aba:
+                self.esconder()
+                return {"fechou": True}
+            self.aba = qual
+            self.tela.ir(qual)
+            return {"aba": qual}
+
+    def aba_mudou(self, qual):
+        """A página trocou de aba por um clique: o mapa é maior que o resto, e o tamanho no jogo acompanha."""
+        with self.trava:
+            if self.aberta and qual != self.aba:
+                self.aba = qual
+                self.tela.ir(qual, trocar=False)
+            else:
+                self.aba = qual
+
+    def mostrar(self, aba="painel"):
+        self.jogo, self.aba = self.jan.frente(), aba
+        r = self.tela.abrir(aba, self.jogo)
+        if r is None:                      # o jogo recusou agora (menu dele aberto, tela de abate): nada a fazer
             return
-        self.pedida_em, self.h, self.visivel, self.onde = None, h, False, None
-        try:
-            ok = self.jan.vidro(h)
-        except Exception as e:
-            print("mini-mapa:", repr(e))
-            ok = False
-        jogo = jogo or getattr(self, "jogo", None)
-        if self.jan.existe(jogo) and self.jan.frente() != jogo:       # ao nascer ela pegou o teclado: devolve ao jogo
-            self.jan.trazer(jogo)
-        if not ok:
-            return self._desistir("o Windows não deixou a janela do mini-mapa sem mouse")
-        self.quer_desde = agora + 1.5                  # a página ainda está carregando
-
-    def _desistir(self, motivo):
-        self.desistiu = True
-        self.fechar()
-        self.avisar("mini-mapa desligado até abrir o app de novo: " + motivo)
-
-    def esconder(self):
-        if self.visivel and self.jan.existe(self.h):
-            self.jan.esconder(self.h)
-        self.visivel = False
+        if not r:
+            self.recusou = aba
+            return
+        self.aberta, self.visto, self.fora, self.pedido, self.escrevendo = True, True, None, None, False
 
     def recolher(self):
-        """O app reiniciou: a janela que sobrou é fechada (a página dela é a da versão anterior)."""
-        h = self.jan.achar(MINI_TITULO)
-        if h:
-            self.jan.esconder(h)
-            self.jan.fechar(h)
-        self.h = None
+        self.tela.fechar()
 
-    def fechar(self):
-        if self.jan.existe(self.h):
-            self.jan.fechar(self.h)
-        self.h, self.visivel = None, False
+    def esconder(self, voltar=True):
+        self.aberta, self.fora = False, None
+        self.tela.fechar()
 
 
 class MochilaJogo:
@@ -595,12 +514,25 @@ class MochilaJogo:
     def minimapa_ligado(self):
         return bool(self.cfg.get("minimapa", True))
 
+    def painel_no_jogo_ligado(self):
+        """O painel e o mini-mapa desenhados dentro do jogo (Ajustes). Com anti-trapaça no jogo, nada disso liga."""
+        return bool(self.cfg.get("painel_no_jogo", True)) and not self.protecao_ativa()
+
     def cuidar_mochila_jogo(self):
-        ligado = (any(self._mj_teclas()) or (self.minimapa_ligado() and not getattr(self, "_mini_desistiu", False))) and os.name == "nt"
-        t = getattr(self, "_mj_thread", None)
+        ligado = (any(self._mj_teclas()) or (self.minimapa_ligado() and self.painel_no_jogo_ligado())) and os.name == "nt"
+        t = getattr(self, "_mj_linha", None)
         if ligado and not (t and t.is_alive()):
-            self._mj_thread = threading.Thread(target=self._mj_laco, daemon=True)
-            self._mj_thread.start()
+            self._mj_linha = threading.Thread(target=self._mj_laco, daemon=True)
+            self._mj_linha.start()
+
+    def _mj_tela(self, avisar):
+        """O desenhista do painel dentro do jogo: um só enquanto o app vive (o navegador sem janela fica ligado)."""
+        t = getattr(self, "_tela", None)
+        if not t:
+            local = os.environ.get("LOCALAPPDATA") or os.path.dirname(os.path.abspath(__file__))
+            t = self._tela = tela_jogo.Tela(f"http://127.0.0.1:{self.cfg['porta']}", lambda: self.caminho("cards"), avisar,
+                                            os.path.join(local, "HS3Companion", "perfil_jogo"))
+        return t
 
     def _mj_laco(self):
         try:
@@ -613,52 +545,67 @@ class MochilaJogo:
         def avisar(t):
             self.aviso_tecla = {"ts": time.time(), "texto": t[0].upper() + t[1:] + "."}
             print("painel no jogo:", t)
-        c = self._mj = Controle(jan, lambda: self._mj_abrir_pagina(jan), self.em_reserva, voz_cao.jogo_na_frente, avisar)
-        c.recolher()
-        mini = self._mini = Mini(jan, lambda: abrir_janela_so_app(self, "/?mini=1"), avisar)
-        mini.desistiu = getattr(self, "_mini_desistiu", False)      # vale até fechar o app ou religar o mini-mapa em Ajustes
-        mini.recolher()
-        vez, vale_mapa, vk_jogo = 0, False, None
+        tela = self._mj_tela(avisar)
+        ce = Controle(jan, lambda: self._mj_abrir_pagina(jan), self.em_reserva, voz_cao.jogo_na_frente, avisar)      # janela do Edge (reserva)
+        ct = ControleTela(jan, tela, self.em_reserva, voz_cao.jogo_na_frente, avisar)                                # dentro do jogo
+        c = self._mj = ce
+        self._mj_edge = ce
+        ce.recolher()
+        ct.recolher()
+        sobra = jan.achar("Mini-mapa HS3")          # a janela do mini-mapa das versões até a 0.1.563
+        if sobra:
+            jan.esconder(sobra)
+            jan.fechar(sobra)
+        vez, vale_mapa, vk_jogo, avisou = 0, False, None, False
         while True:
             time.sleep(0.02)
             painel, mapa = self._mj_teclas()
-            self._mini_desistiu = mini.desistiu
-            com_mini = self.minimapa_ligado() and not mini.desistiu
+            no_jogo = self.painel_no_jogo_ligado()
+            com_mini = self.minimapa_ligado() and no_jogo
             if not painel and not mapa and not com_mini:
-                if c.aberta:
-                    c.esconder()
+                for x in (ce, ct):
+                    if x.aberta:
+                        x.esconder()
                 jan.prender(None)
-                mini.fechar()
+                tela.passo_mini(False)
                 return
             try:
                 agora, vez = time.monotonic(), vez + 1
+                if not ce.aberta and not ct.aberta:        # fechado: escolhe por onde o próximo abre
+                    novo = ct if no_jogo and tela.disponivel() else ce
+                    if novo is not c:
+                        novo.antes = dict(c.antes)         # tecla que já estava apertada não vale de novo
+                        c = self._mj = novo
+                aberta = ce.aberta or ct.aberta
+                solta_ate = max(ce.solta_ate, ct.solta_ate)
                 vk = voz_cao.TECLAS[mapa][0] if mapa else None
                 if vez % 5 == 1:                        # a cada 0,1 s: o M é do app ou do jogo agora?
-                    vale_mapa = bool(mapa and not c.aberta and agora >= c.solta_ate and voz_cao.jogo_na_frente()
-                                     and self.em_reserva() and not jan.mouse_solto() and not jan.tela_cheia())
+                    vale_mapa = bool(mapa and not aberta and agora >= solta_ate and voz_cao.jogo_na_frente()
+                                     and self.em_reserva() and not jan.mouse_solto() and (c is ct or not jan.tela_cheia()))
                     if vez % 250 == 1:
                         n = self._tecla_mapa_jogo()
                         vk_jogo = voz_cao.TECLAS[n][0] if n else None
-                jan.prender(vk if vale_mapa and not c.aberta and agora >= c.solta_ate and vk > 6 else None)     # botão do mouse não prende
+                jan.prender(vk if vale_mapa and not aberta and agora >= solta_ate and vk > 6 else None)     # botão do mouse não prende
                 foi = voz_cao.tecla_foi_apertada
                 m = bool(vk and (foi(vk) | jan.presa_apertada()))
                 c.passo(agora, bool(painel and foi(voz_cao.TECLAS[painel][0])), m, vk_jogo, vale_mapa)
-                if vez % 10 == 3 or mini.pedida_em is not None or (c.aberta and mini.visivel):      # a cada 0,2 s; nascendo ou com o painel abrindo, na hora
+                if c is ct and ct.recusou:              # por dentro do jogo não deu (navegador sem janela): abre já pela janela
+                    aba, ct.recusou = ct.recusou, None
+                    ce.antes = dict(ct.antes)
+                    c = self._mj = ce
+                    ce.mostrar(aba)
+                if c is ce and ce.aberta and no_jogo and not avisou and not tela.falhou and not tela.mod_vivo():
+                    avisou = True                       # o jogo aberto ainda está com o mod de antes da atualização
+                    avisar("para o painel abrir dentro do jogo, feche e abra o jogo uma vez (por enquanto ele abre numa janela por cima)")
+                if vez % 12 == 5:                       # 4 vezes por segundo: o mini-mapa e o navegador sem janela
+                    reserva = self.em_reserva()
+                    if no_jogo and reserva and tela.disponivel() and not tela.pronta():
+                        tela.aquecer()
                     na_frente = voz_cao.jogo_na_frente()
-                    quer = bool(com_mini and na_frente and not c.aberta and self.em_reserva() and not jan.mouse_solto() and not jan.tela_cheia())
-                    if not com_mini and mini.h:
-                        mini.fechar()
-                    try:
-                        mini.passo(agora, quer, jan.frente() if na_frente else None, self.cfg.get("minimapa_canto", "sd"), self.cfg.get("minimapa_tamanho", "m"))
-                    except Exception as e:               # qualquer erro: a janela é fechada na hora e o mini-mapa se desliga
-                        print("mini-mapa:", repr(e))
-                        mini.pedida_em = None
-                        try:
-                            mini._desistir("erro ao cuidar da janela")
-                        except Exception:
-                            mini.desistiu = True
+                    tela.passo_mini(com_mini and reserva and not ce.aberta, self.cfg.get("minimapa_canto", "se"),
+                                    MINI_TAM.get(self.cfg.get("minimapa_tamanho", "m"), MINI_TAM["m"]), jan.frente() if na_frente else None)
             except Exception as e:
-                print("painel no jogo:", e)
+                print("painel no jogo:", repr(e))
                 time.sleep(1)
 
     def _mj_abrir_pagina(self, jan):
@@ -687,30 +634,21 @@ class MochilaJogo:
         elif acao == "tecla" and qual in ("painel", "mapa"):
             return {"ok": True, **c.tecla(qual, time.monotonic())}
         elif acao == "aba" and qual in ("painel", "mapa"):
-            c.aba = qual
+            if isinstance(c, ControleTela):
+                c.aba_mudou(qual)
+            else:
+                c.aba = qual
         elif acao in ("escrevendo", "parou"):
             c.escrevendo = acao == "escrevendo"
         return {"ok": True, "aba": c.aba}
 
-    def mini_mapa_religar(self):
-        """Ligaram o mini-mapa em Ajustes: ele tenta de novo, mesmo que tenha desistido antes."""
-        self._mini_desistiu = False
-        m = getattr(self, "_mini", None)
-        if m:
-            m.desistiu, m.falhas, m.tentar_em = False, 0, 0
-
     def mochila_jogo_sair(self):
-        """O app vai fechar: as janelas escondidas não podem ficar para trás."""
-        c, m = getattr(self, "_mj", None), getattr(self, "_mini", None)
+        """O app vai fechar: nada fica para trás (janela escondida, painel no jogo, navegador sem janela)."""
+        c, t = getattr(self, "_mj_edge", None), getattr(self, "_tela", None)
         try:
             if c and c.jan.existe(c.h):
                 c.jan.fechar(c.h)
-            if m:
-                m.fechar()
+            if t:
+                t.desligar()
         except Exception as e:
             print("painel no jogo:", e)
-
-
-def abrir_janela_so_app(app, caminho):
-    """Abre a página numa janela do Edge/Chrome, pequena; sem eles não abre nada (nunca uma aba do navegador)."""
-    return bool(app.abrir_janela_app(caminho, so_app=True, extras=("--window-size=420,420",)))

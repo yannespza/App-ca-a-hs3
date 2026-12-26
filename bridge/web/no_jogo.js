@@ -1,13 +1,23 @@
-// Duas janelas do app por cima do jogo (26/12, bridge/mochila_jogo.py), esta mesma página com outro endereço:
-// /?mochila=1 é o painel (as 5 abas do app e os Ajustes) e /?mini=1 é o mini-mapa do canto. MINI e NO_JOGO são
-// decididos no index.html, antes de tudo (NO_JOGO vale nas duas: sem sons, falas nem avisos de versão).
+// O app dentro do jogo (26/12), esta mesma página com outro endereço: /?mochila=1 é o painel (as 5 abas do app e os
+// Ajustes) e /?mini=1 é o mini-mapa. MINI, TELA e NO_JOGO são decididos no index.html, antes de tudo (NO_JOGO vale nas
+// duas: sem sons, falas nem avisos de versão).
+// Com &tela=1 (TELA) a página é montada por um navegador sem janela e o mod mostra as fotos dela no jogo, como os cards
+// (bridge/tela_jogo.py): quem acorda, faz dormir e repassa mouse e teclas é o app. Sem &tela=1 ela é a janela do
+// Edge por cima do jogo (bridge/mochila_jogo.py), que continua valendo enquanto o jogo não for reaberto com o mod novo.
 
 // ---- mini-mapa: só o mapa, com você sempre no meio. A janela não recebe mouse nem teclado
 if (MINI) (() => {
   const ZOOM = 0.5;                       // ~3 m por ponto: uns 600 m de lado a lado
   marcarSeguindo(false);                  // quem segue é o laço daqui, 5 vezes por segundo e sem animação
   mapa.dragging.disable(); mapa.scrollWheelZoom.disable(); mapa.doubleClickZoom.disable(); mapa.keyboard.disable();
-  addEventListener("resize", () => mapa.invalidateSize({ animate: false }));
+  // dentro do jogo a página tem o tamanho da foto (475 px num jogo em 4K): o desenho cresce na mesma proporção
+  const zoom = () => {
+    const z = Math.max(1, innerWidth / 317), m = $("mapa");
+    m.style.zoom = z.toFixed(3); m.style.width = (innerWidth / z).toFixed(1) + "px"; m.style.height = (innerHeight / z).toFixed(1) + "px";
+    mapa.invalidateSize({ animate: false });
+  };
+  addEventListener("resize", zoom);
+  zoom();
   setInterval(() => {
     const eu = !document.hidden && marcJogador && marcJogador.getLatLng();
     if (eu) mapa.setView(eu, ZOOM, { animate: false });
@@ -19,7 +29,9 @@ if (MINI) (() => {
 else if (NO_JOGO) (() => {
   // desenhada para ~1300 px de largura; em tela maior (4K) cresce junto (o mapa em si não: #mapa em tema.css)
   // a janela do mapa (96% da tela) é maior que a do painel (70%): a letra fica do mesmo tamanho nas duas
-  const escala = () => document.documentElement.style.setProperty("--nj-z", Math.min(3, Math.max(1, innerWidth / (innerWidth > screen.width * 0.85 ? 1780 : 1300))).toFixed(3));
+  // dentro do jogo (TELA) a página tem o tamanho da foto que vai para o jogo, e o app diz se é o mapa (njAcordar)
+  let telaBase = 1300;
+  const escala = () => document.documentElement.style.setProperty("--nj-z", Math.min(3, Math.max(TELA ? 0.5 : 1, innerWidth / (TELA ? telaBase : innerWidth > screen.width * 0.85 ? 1780 : 1300))).toFixed(3));
   escala();
   addEventListener("resize", escala);
 
@@ -57,27 +69,41 @@ else if (NO_JOGO) (() => {
   const pedida = async () => { try { return (await post("/api/mochila_jogo", {})).aba || "painel"; } catch { return "painel"; } };
 
   // escondida = página parada: nenhum pedido ao app de segundo em segundo
-  let parada = false, voltouEm = Date.now(), fechouEm = 0;
+  let parada = TELA, voltouEm = Date.now(), fechouEm = 0;
   Object.defineProperty(document, "hidden", { configurable: true, get: () => parada });
-  addEventListener("blur", () => { parada = true; });
   const acordar = () => {
     if (!parada || Date.now() - fechouEm < 400) return;
     parada = false; voltouEm = Date.now();
     atualizar();
     pedida().then(irQual);
   };
-  // 26/12 (no jogo): o Edge nem sempre avisa "focus" ao mostrar a janela de novo, e ela ficava com os dados de antes.
-  // Qualquer sinal de vida acorda; o mouse é posto no meio dela ao abrir, então sempre chega um
-  for (const ev of ["focus", "pointermove", "pointerdown", "keydown", "resize"]) addEventListener(ev, acordar, true);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acordar(); else parada = true; });
-  setInterval(() => { if (parada && document.hasFocus()) acordar(); }, 300);
-  pedida().then(q => {
-    if (q !== "mapa") return irPara(doPainel);
-    irQual(q);
-    // a primeira vez: a posição e a imagem do mapa ainda estão chegando
-    let n = 0;
-    const t = setInterval(() => { if (++n > 20 || abaAtual !== "mapa") return clearInterval(t); if (camadaImagem && ultimoEstado?.estado?.pos) { clearInterval(t); setTimeout(enquadrar, 200); } }, 250);
-  });
+  if (TELA) {
+    // dentro do jogo quem acorda e faz dormir é o app (tela_jogo.py), na hora em que mostra e esconde o painel
+    setTimeout(() => irPara(doPainel));
+    window.njAcordar = (qual, trocar = true) => {
+      telaBase = qual === "mapa" ? 1780 : 1300; escala();
+      if (abaAtual === "mapa") for (const ms of [0, 150]) setTimeout(() => mapa.invalidateSize(), ms);
+      if (!trocar) return;
+      parada = false; voltouEm = Date.now(); atualizar(); irQual(qual === "mapa" ? "mapa" : "painel");
+    };
+    // o visual é o do app do PC (o navegador sem janela tem a memória dele, separada)
+    setInterval(() => { const v = (ultimoEstado || {}).config?.visual_pc; if (v && v !== visualAtual()) aplicarVisual(v, true); }, 2000);
+    window.njDormir = () => { hiCalar(); parada = true; document.querySelector(".nj-lista")?.remove(); };
+  } else {
+    addEventListener("blur", () => { parada = true; });
+    // 26/12 (no jogo): o Edge nem sempre avisa "focus" ao mostrar a janela de novo, e ela ficava com os dados de antes.
+    // Qualquer sinal de vida acorda; o mouse é posto no meio dela ao abrir, então sempre chega um
+    for (const ev of ["focus", "pointermove", "pointerdown", "keydown", "resize"]) addEventListener(ev, acordar, true);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acordar(); else parada = true; });
+    setInterval(() => { if (parada && document.hasFocus()) acordar(); }, 300);
+    pedida().then(q => {
+      if (q !== "mapa") return irPara(doPainel);
+      irQual(q);
+      // a primeira vez: a posição e a imagem do mapa ainda estão chegando
+      let n = 0;
+      const t = setInterval(() => { if (++n > 20 || abaAtual !== "mapa") return clearInterval(t); if (camadaImagem && ultimoEstado?.estado?.pos) { clearInterval(t); setTimeout(enquadrar, 200); } }, 250);
+    });
+  }
   let faixa = "";                        // créditos e tecla chegam depois da página
   setInterval(() => { if (!parada && njFaixa() !== faixa) { faixa = njFaixa(); desenharPartes(); } }, 1000);
   // o app pode mandar o painel aberto mostrar uma aba (POST /api/mochila_jogo { acao: "ir", qual }): "manejo",
@@ -121,7 +147,7 @@ else if (NO_JOGO) (() => {
     const ocupada = document.querySelector(".mo-modal, .pergunta-fundo");
     if (e.key === "Escape") { if (!ocupada) { e.preventDefault(); njFechar(); } return; }     // com janela aberta, Esc fecha só ela
     if (escreve(document.activeElement) || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (document.querySelector(".aj-detectando")) return;          // escolhendo uma tecla nos Ajustes: ela não fecha o painel
+    if (document.querySelector(".aj-detectando") || TELA) return;  // escolhendo uma tecla nos Ajustes, ela não fecha o painel; dentro do jogo as teclas do painel são do app
     const q = qualTecla(nomeTecla(e.code));
     if (q) { e.preventDefault(); toque(q); }
   }, true);
@@ -130,6 +156,30 @@ else if (NO_JOGO) (() => {
     if (q) { e.preventDefault(); toque(q); }
   }, true);
   addEventListener("mouseup", (e) => { if (e.button > 2) e.preventDefault(); }, true);        // voltar/avançar do navegador
+  // sem janela, a lista de um <select> não aparece na foto da página: no lugar dela, uma lista desenhada aqui
+  if (TELA) addEventListener("mousedown", (e) => {
+    const s = e.target.closest?.("select");
+    if (!s || s.disabled || e.button) return;
+    e.preventDefault();
+    document.querySelector(".nj-lista")?.remove();
+    const r = s.getBoundingClientRect(), cx = document.createElement("div"), embaixo = innerHeight - r.bottom, cima = r.top;
+    cx.className = "nj-lista";
+    cx.style.cssText = `left:${Math.round(r.left)}px;min-width:${Math.round(r.width)}px;` + (embaixo >= 220 || embaixo >= cima
+      ? `top:${Math.round(r.bottom)}px;max-height:${Math.round(embaixo - 10)}px` : `bottom:${Math.round(innerHeight - r.top)}px;max-height:${Math.round(cima - 10)}px`);
+    cx.innerHTML = [...s.options].map((o, i) => `<button type="button" class="${i === s.selectedIndex ? "ativo" : ""}" data-i="${i}" ${o.disabled ? "disabled" : ""}>${esc(o.textContent)}</button>`).join("");
+    const fora = (ev) => { if (!cx.contains(ev.target)) { cx.remove(); removeEventListener("mousedown", fora, true); } };
+    cx.onclick = (ev) => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      cx.remove(); removeEventListener("mousedown", fora, true);
+      if (s.selectedIndex === +b.dataset.i) return;
+      s.selectedIndex = +b.dataset.i;
+      s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    document.body.append(cx);
+    cx.querySelector(".ativo")?.scrollIntoView({ block: "nearest" });
+    setTimeout(() => addEventListener("mousedown", fora, true));
+  }, true);
   // o que abriria outra janela do navegador por cima do jogo (álbum, links) fica para o app
   const soNoApp = () => moAviso("Isso abre no app, fora do jogo.", "erro");
   addEventListener("click", (e) => { if (e.target.closest?.("a[target=_blank]")) { e.preventDefault(); e.stopPropagation(); soNoApp(); } }, true);

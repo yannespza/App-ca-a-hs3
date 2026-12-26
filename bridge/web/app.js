@@ -828,7 +828,7 @@ function abrirTempo() {
 async function passarTempo(corpo) {
   const r = await post("/api/tempo", corpo);
   moFecharModal();
-  if (!r.ok) alert(r.erro || "Não consegui passar o tempo.");
+  if (!r.ok) perguntar(r.erro || "Não consegui passar o tempo.", "Entendi");
 }
 // o mapa segue o jogador; arrastar solta, o botão "Eu" volta a seguir
 let seguindo = true;

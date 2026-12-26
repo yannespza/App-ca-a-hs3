@@ -1096,6 +1096,12 @@ body.no-jogo .mo-pil { padding: 3px 7px; font-size: 12px; }
 body.no-jogo .mo-esp-lista { font-size: 13px; }
 body.no-jogo .mo-esp-linha { flex-wrap: wrap; }
 @media (max-width: 900px) { body.no-jogo .mochila { grid-template-columns: minmax(0, 1fr); } body.no-jogo .mochila > *, body.no-jogo #mo-p1 > *, body.no-jogo .mo-topo > * { grid-column: 1 !important; grid-row: auto !important; } }
+/* Dentro do jogo a lista de um <select> é desenhada pela página (no_jogo.js) */
+.nj-lista { position: fixed; z-index: 100000; display: grid; overflow: auto; padding: 4px; background: var(--papel, #f3ead3); color: var(--tinta, #2b1e12);
+  border: 2px solid var(--tinta, #2b1e12); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.nj-lista button { all: unset; padding: 7px 12px; font: inherit; font-size: 15px; cursor: pointer; border-radius: 4px; white-space: nowrap; }
+.nj-lista button:hover, .nj-lista button.ativo { background: var(--tinta, #2b1e12); color: var(--papel, #f3ead3); }
+.nj-lista button[disabled] { opacity: .45; pointer-events: none; }
 /* Ajustes: uma escolha curta (canto e tamanho do mini-mapa) */
 .aj-escolha { display: inline-flex; align-items: center; gap: 8px; margin: 4px 14px 4px 0; }
 .aj-escolha select { padding: 5px 8px; }
@@ -1113,5 +1119,5 @@ body.mini { overflow: hidden; background: #14110d; }
 body.mini > :not(.app), body.mini .app > :not(.palco), body.mini .palco > :not(.mapa-papel), body.mini .mapa-papel > :not(#mapa) { display: none !important; }
 body.mini .app, body.mini .palco, body.mini .mapa-papel { display: block !important; position: static !important; margin: 0 !important; padding: 0 !important; border: 0 !important; transform: none !important; }
 html body.mini #mapa { position: fixed !important; top: 0 !important; left: 0 !important; right: auto !important; bottom: auto !important; width: 100vw; height: 100vh;
-  border: 3px solid #1d150d; border-radius: 0 0 14px 14px; box-sizing: border-box; z-index: 1; }
+  border: 3px solid #1d150d; border-radius: 0; box-sizing: border-box; z-index: 1; }
 body.mini .leaflet-control-container, body.mini .leaflet-tooltip-pane, body.mini .leaflet-popup-pane { display: none !important; }

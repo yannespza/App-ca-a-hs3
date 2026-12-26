@@ -2619,6 +2619,11 @@ loopJogo(100, function()             -- 26/12: lista de munição na tela
     local mt = modulo("municao_tela.lua")
     if mt then mt.passo(ctxMunicaoTela) end
 end, "munição na tela")
+local ctxPainelTela = { DIR = DIR, log = log }
+loopJogo(100, function()             -- 26/12: painel do app e mini-mapa dentro do jogo (fotos da página, como os cards)
+    local pt = modulo("painel_tela.lua")
+    if pt then pt.passo(ctxPainelTela) end
+end, "painel e mini-mapa no jogo")
 loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a foto em andamento)
     local mc = modulos["cameras.lua"]
     if not mc then return end

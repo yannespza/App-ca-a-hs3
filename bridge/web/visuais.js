@@ -33,8 +33,19 @@ function aplicarVisual(nome, salvar) {
   b.classList.toggle("noite", nome === "rancho" && noite);
   const bn = document.getElementById("btn-noite"); if (bn) bn.style.display = nome === "rancho" ? "" : "none";
   if (salvar) { try { localStorage.setItem("hs3_visual", nome); } catch {} }
+  visualAvisar(nome);
   // o mapa muda de tamanho com o visual: o Leaflet precisa saber
   [80, 400, 1200].forEach(ms => setTimeout(() => { try { mapa.invalidateSize(); } catch {} }, ms));
+}
+
+// o painel dentro do jogo usa o visual do app do PC (26/12): o app guarda qual é. Só conta o visual que alguém
+// escolheu neste navegador (um navegador que nunca escolheu não troca o do painel)
+let visualAvisado = null;
+function visualAvisar(nome) {
+  let escolhido = null; try { escolhido = localStorage.getItem("hs3_visual"); } catch {}
+  if (!escolhido || typeof NO_PC === "undefined" || !NO_PC || NO_JOGO || nome === visualAvisado || typeof post !== "function") return;
+  visualAvisado = nome;
+  post("/api/config", { chave: "visual_pc", valor: nome }).catch(() => { visualAvisado = null; });
 }
 
 function abrirVisuais() {

@@ -136,17 +136,22 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse
   livre para clicar na que quiser. Clique fora ou aperte T de novo para fechar sem trocar.
-- Y (dentro da reserva): abre o app por cima do jogo, com o mouse livre e as mesmas abas do
-  app: Mapa, Mochila (com Loja e Caminhonete), Missões, Animais, Caçadas e os Ajustes que se
-  mexem jogando. Abre na aba em que você parou.
-  Y de novo, Esc ou um clique no jogo volta a jogar. O jogo não pausa. Precisa do jogo em
-  JANELA SEM BORDA. A primeira vez demora um pouco mais.
+- Y (dentro da reserva): abre o app DENTRO do jogo, como os cards e as fichas, com o mouse livre
+  e as mesmas abas do app: Mapa, Mochila (com Loja e Caminhonete), Missões, Animais, Caçadas e os
+  Ajustes que se mexem jogando. Abre na aba em que você parou.
+  Y de novo, Esc ou um clique fora do painel volta a jogar. O jogo não pausa. Não é uma janela:
+  não precisa sair do jogo e funciona também em tela cheia. O app tem que estar aberto, e o
+  computador precisa ter o Edge ou o Chrome (ele trabalha escondido, sem abrir janela).
+  Depois de atualizar o app, feche e abra o jogo uma vez; até lá o painel abre numa janela por
+  cima do jogo (essa precisa de JANELA SEM BORDA). Para ficar sempre com a janela: Ajustes >
+  No jogo > "Painel e mini-mapa desenhados dentro do jogo" desligado.
 - M (dentro da reserva): abre o mapa do app no lugar do mapa do jogo, com tudo o que ele faz. M de
   novo volta a jogar. O botão "Mapa do jogo" abre o original. Para ficar só com o do jogo, desligue
   a tecla em Ajustes.
-- Mini-mapa (sem tecla): um mapa pequeno do app fica no alto do jogo enquanto você anda na
-  reserva, com você no meio. Não pega o mouse nem o teclado e some com o painel, um menu ou o
-  mapa do jogo abertos. Lado, tamanho e desligar: Ajustes > No jogo. Precisa de JANELA SEM BORDA.
+- Mini-mapa (sem tecla): um mapa pequeno do app fica num canto do jogo enquanto você anda na
+  reserva, com você no meio. É desenhado dentro do jogo: não pega o mouse nem o teclado e some
+  com o painel, um menu, o mapa do jogo ou a tela de abate abertos. Canto (de fábrica no alto à
+  esquerda; no alto à direita ficam as missões do jogo), tamanho e desligar: Ajustes > No jogo.
 - No mapa do app: "Viagem rápida" lista os pontos de viagem do mais perto ao mais longe, e
   "Trazer o carro" faz o mesmo que o F8.
 - E (segurar) no card de pegada: rastrear.

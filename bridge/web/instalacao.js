@@ -85,8 +85,9 @@ function desenharInstalacao() {
       ${lunetaTeclaEscolha()}
       ${municaoTeclaEscolha()}`),
     ajBloco("Painel e mini-mapa no jogo", `
-      ${ajCfg("minimapa", true, "Mini-mapa no alto do jogo", "Um mapa pequeno do app fica no alto da tela enquanto você anda na reserva, com você no meio: animais marcados, zonas, pino, rota e barracas, como no mapa do app. Ele não pega o mouse nem o teclado, e some quando o painel, um menu ou o mapa do jogo estão abertos. Precisa do jogo em Janela sem borda.")}
-      <div class="aj-filhos aj-mini">${ajEscolha("minimapa_canto", cfg.minimapa_canto || "sd", "Lado", [["se", "No alto, à esquerda"], ["sd", "No alto, à direita"]])}
+      ${ajCfg("painel_no_jogo", true, "Painel e mini-mapa desenhados dentro do jogo", "O painel do app (Mochila, Missões, Animais, Caçadas, Mapa e Ajustes) e o mini-mapa aparecem dentro do jogo, como os cards e as fichas: sem janela por cima e sem sair do jogo, e funcionam também com o jogo em Tela cheia. O app precisa estar aberto e o computador precisa ter o Edge ou o Chrome (ele trabalha escondido, sem abrir janela). Na primeira vez depois de atualizar, feche e abra o jogo. Desligado, o painel abre numa janela por cima do jogo (jogo em Janela sem borda) e não há mini-mapa.")}
+      ${ajCfg("minimapa", true, "Mini-mapa num canto do jogo", "Um mapa pequeno do app fica num canto da tela enquanto você anda na reserva, com você no meio: animais marcados, zonas, pino, rota e barracas, como no mapa do app. Ele não pega o mouse nem o teclado, e some quando o painel, um menu, o mapa do jogo ou a tela de abate estão abertos.")}
+      <div class="aj-filhos aj-mini">${ajEscolha("minimapa_canto", cfg.minimapa_canto || "se", "Canto", [["se", "No alto, à esquerda"], ["sd", "No alto, à direita (onde ficam as missões do jogo)"], ["ie", "Embaixo, à esquerda"], ["id", "Embaixo, à direita"]])}
         ${ajEscolha("minimapa_tamanho", cfg.minimapa_tamanho || "m", "Tamanho", [["p", "Pequeno"], ["m", "Médio"], ["g", "Grande"]])}</div>
       ${mochilaTeclaEscolha()}${mapaTeclaEscolha()}`)];
 

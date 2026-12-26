@@ -218,16 +218,20 @@ try:
     # --- 26/12: mini-mapa (opções e o que a página pergunta) e o carro pelo botão do mapa, com a regra do F8
     try:
         _cf = json.loads(get("/api/estado")[1])["config"]
-        confere(_cf.get("minimapa") is True and _cf.get("minimapa_canto") == "sd" and _cf.get("minimapa_tamanho") == "m" and _cf.get("painel_ir") is None,
-                "mini-mapa: ligado de fábrica, no alto à direita, médio")
-        confere(k.configurar("minimapa_canto", "se")["ok"] and k.cfg["minimapa_canto"] == "se" and not k.configurar("minimapa_canto", "ie").get("ok")
-                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: lado e tamanho só com valores que existem")
-        k._mini_desistiu = True
-        k.configurar("minimapa", False)
-        _des = k._mini_desistiu
-        k.configurar("minimapa", True)
-        confere(_des and not k._mini_desistiu, "mini-mapa: religar em Ajustes faz tentar de novo")
-        k.cfg["minimapa_canto"], k.cfg["minimapa_tamanho"] = "sd", "m"
+        confere(_cf.get("minimapa") is True and _cf.get("minimapa_canto") == "se" and _cf.get("minimapa_tamanho") == "m" and _cf.get("painel_ir") is None
+                and _cf.get("painel_no_jogo") is True and _cf.get("visual_pc") == "",
+                "painel e mini-mapa dentro do jogo: ligados de fábrica; mini-mapa no alto à esquerda, médio")
+        confere(k.configurar("minimapa_canto", "id")["ok"] and k.cfg["minimapa_canto"] == "id" and not k.configurar("minimapa_canto", "xx").get("ok")
+                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: canto e tamanho só com valores que existem")
+        confere(k.configurar("visual_pc", "cabana")["ok"] and k.cfg["visual_pc"] == "cabana"
+                and not k.configurar("visual_pc", "../x").get("ok") and not k.configurar("visual_pc", 3).get("ok"), "o visual do app do PC fica guardado para o painel do jogo")
+        confere(k.configurar("painel_no_jogo", False)["ok"] and k.painel_no_jogo_ligado() is False and k.configurar("painel_no_jogo", True)["ok"] and k.painel_no_jogo_ligado() is True,
+                "painel dentro do jogo: liga e desliga em Ajustes")
+        _pa_ant = k.protecao_ativa
+        k.protecao_ativa = lambda: True
+        confere(k.painel_no_jogo_ligado() is False, "com anti-trapaça no jogo, nada é desenhado dentro dele")
+        k.protecao_ativa = _pa_ant
+        k.cfg["minimapa_canto"], k.cfg["minimapa_tamanho"], k.cfg["visual_pc"] = "se", "m", ""
         _env_ant, _em_ant, _pv_ant, _est_ant, _linhas = k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado, []
         k.enviar_comando = lambda l: _linhas.extend(l) or True
         k.em_reserva = lambda: True

@@ -1,0 +1,801 @@
+"""Painel e mini-mapa DENTRO do jogo, como os cards (26/12 15h10, usuário: "Quero que coloque tudo dentro do jogo...
+eu faria TUDO dentro do jogo sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os cards e fichas
+aparecem").
+
+Como funciona:
+- A página do app (a mesma do painel, /?mochila=1&tela=1, e a do mini-mapa, /?mini=1) é montada por um Edge/Chrome SEM
+  janela (--headless), que só este programa enxerga, pelo protocolo de depuração do navegador (CDP) em 127.0.0.1.
+- Cada vez que a página muda, o navegador manda uma foto dela (JPEG). A foto vai para cards\\ e o mod a mostra no jogo
+  (Scripts\\painel_tela.lua), com o mouse solto, do jeito da lista de munição.
+- O mouse, a roda e as teclas são lidos pelo Windows enquanto o painel está aberto e repassados à página. O jogo não
+  recebe nada nesse tempo (modo "só interface" do próprio jogo).
+- Medido no jogo em 26/12 (sonda_painel1): carregar um JPEG de 1950x1410 custa 9 ms ao jogo; o do mini-mapa, 1 ms.
+
+Nada aqui mexe no jogo: só arquivos em cards\\ e o que o mod já sabia fazer (imagem no HUD e mouse solto).
+"""
+import base64
+import ctypes
+import json
+import os
+import socket
+import struct
+import subprocess
+import threading
+import time
+import urllib.request
+
+FOTO_MAX = 2200                         # largura máxima da foto mandada ao jogo (mais que isso pesa e pouco se nota)
+QUALIDADE = 82
+ENTRE_FOTOS_S = 0.09                    # no máximo ~11 fotos por segundo
+ENTRE_FOTOS_MINI_S = 0.5
+ESPERA_MOD_S = 1.8                      # o mod lê os pedidos a cada 0,1 s
+VIVO_S = 3                              # de quanto em quanto tempo o mod fica sabendo que o app continua aqui
+ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO, ARQ_MINI = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt", "ptela_mini.txt"
+ARQ_MOD = "ptela_mod.txt"             # o script do mod regrava a cada 10 s enquanto o jogo roda
+MOD_VIVO_S = 25
+
+
+# ---------------------------------------------------------------- conversa com o navegador (WebSocket + CDP)
+class Ws:
+    """O mínimo de WebSocket para falar com o navegador na própria máquina (só biblioteca padrão)."""
+
+    def __init__(self, url, espera=5):
+        resto = url.split("://", 1)[1]
+        onde, _, caminho = resto.partition("/")
+        host, _, porta = onde.partition(":")
+        self.s = socket.create_connection((host, int(porta or 80)), espera)
+        chave = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall((f"GET /{caminho} HTTP/1.1\r\nHost: {onde}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        f"Sec-WebSocket-Key: {chave}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
+        cab = b""
+        while b"\r\n\r\n" not in cab:
+            parte = self.s.recv(4096)
+            if not parte:
+                raise OSError("o navegador fechou a conexão")
+            cab += parte
+        if b" 101 " not in cab.split(b"\r\n", 1)[0]:
+            raise OSError("o navegador recusou a conexão: " + cab[:80].decode("latin-1"))
+        self.sobra = bytearray(cab.split(b"\r\n\r\n", 1)[1])
+        self.s.settimeout(None)
+        self.trava = threading.Lock()
+
+    def _mandar(self, codigo, dados):
+        n, mascara = len(dados), os.urandom(4)
+        cab = bytes([0x80 | codigo]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536
+                                        else bytes([0x80 | 127]) + struct.pack(">Q", n)) + mascara
+        chave = int.from_bytes((mascara * (n // 4 + 1))[:n], "big") if n else 0
+        corpo = (int.from_bytes(dados, "big") ^ chave).to_bytes(n, "big") if n else b""
+        with self.trava:
+            self.s.sendall(cab + corpo)
+
+    def enviar(self, texto):
+        self._mandar(1, texto.encode("utf-8"))
+
+    def _ler(self, n):
+        while len(self.sobra) < n:
+            parte = self.s.recv(max(65536, n - len(self.sobra)))
+            if not parte:
+                raise OSError("conexão fechada")
+            self.sobra += parte
+        dados = bytes(self.sobra[:n])
+        del self.sobra[:n]
+        return dados
+
+    def receber(self):
+        """A próxima mensagem de texto, ou None se o navegador fechou."""
+        partes = []
+        while True:
+            a, b = self._ler(2)
+            fim, codigo, n = a & 0x80, a & 0x0F, b & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._ler(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._ler(8))[0]
+            mascara = self._ler(4) if b & 0x80 else None
+            dados = self._ler(n)
+            if mascara:
+                dados = bytes(c ^ mascara[i % 4] for i, c in enumerate(dados))
+            if codigo == 8:
+                return None
+            if codigo == 9:
+                self._mandar(10, dados)
+                continue
+            if codigo == 10:
+                continue
+            partes.append(dados)
+            if fim:
+                return b"".join(partes).decode("utf-8", "replace")
+
+    def fechar(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+
+class Cdp:
+    """Pedidos e avisos de uma página do navegador. Os avisos (fotos da tela) chegam em outra linha do programa."""
+
+    def __init__(self, url_ws, ao_aviso):
+        self.ws, self.ao_aviso = Ws(url_ws), ao_aviso
+        self.n, self.espera, self.viva = 0, {}, True
+        self.trava = threading.Lock()
+        threading.Thread(target=self._ler, daemon=True).start()
+
+    def _ler(self):
+        while True:
+            try:
+                t = self.ws.receber()
+            except Exception:
+                t = None
+            if t is None:
+                break
+            try:
+                m = json.loads(t)
+            except ValueError:
+                continue
+            if "id" in m:
+                with self.trava:
+                    ev = self.espera.pop(m["id"], None)
+                if ev:
+                    ev[1].append(m.get("result") if "error" not in m else None)
+                    ev[0].set()
+            elif "method" in m:
+                try:
+                    self.ao_aviso(m["method"], m.get("params") or {})
+                except Exception as e:
+                    print("painel no jogo (aviso do navegador):", repr(e))
+        self.viva = False
+        with self.trava:
+            presos, self.espera = list(self.espera.values()), {}
+        for ev in presos:
+            ev[0].set()
+
+    def pedir(self, metodo, params=None, espera=4.0):
+        """Faz o pedido e espera a resposta (None se falhou). espera=0: não espera."""
+        if not self.viva:
+            return None
+        with self.trava:
+            self.n += 1
+            n = self.n
+            ev = (threading.Event(), [])
+            if espera:
+                self.espera[n] = ev
+        try:
+            self.ws.enviar(json.dumps({"id": n, "method": metodo, "params": params or {}}))
+        except OSError:
+            self.viva = False
+            return None
+        if not espera:
+            return {}
+        if not ev[0].wait(espera):
+            with self.trava:
+                self.espera.pop(n, None)
+            return None
+        return ev[1][0] if ev[1] else None
+
+    def fechar(self):
+        self.viva = False
+        self.ws.fechar()
+
+
+def navegadores():
+    """Edge e Chrome instalados, na ordem de preferência (a mesma da janela do app)."""
+    achados = []
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+        if not base:
+            continue
+        for exe in (os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+                    os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")):
+            if os.path.isfile(exe) and exe not in achados:
+                achados.append(exe)
+    return achados
+
+
+class Navegador:
+    """Um Edge/Chrome sem janela, com perfil próprio, que só serve para montar as páginas mostradas no jogo."""
+
+    def __init__(self, perfil, exes=None, extras=()):
+        self.perfil, self.exes, self.extras = perfil, exes, tuple(extras)
+        self.porta, self.proc = None, None
+
+    def _porta_do_arquivo(self):
+        try:
+            with open(os.path.join(self.perfil, "DevToolsActivePort"), encoding="utf-8") as f:
+                return int(f.readline().strip())
+        except (OSError, ValueError):
+            return None
+
+    def _responde(self, porta):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/json/version", timeout=1.5) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def ligar(self, espera=12):
+        """Liga (ou reaproveita o que sobrou de antes de o app reiniciar). Devolve se está respondendo."""
+        if self.porta and self._responde(self.porta):
+            return True
+        porta = self._porta_do_arquivo()
+        if porta and self._responde(porta):
+            self.porta = porta
+            return True
+        exes = self.exes if self.exes is not None else navegadores()
+        if not exes:
+            return False
+        os.makedirs(self.perfil, exist_ok=True)
+        try:
+            os.remove(os.path.join(self.perfil, "DevToolsActivePort"))
+        except OSError:
+            pass
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+        try:
+            self.proc = subprocess.Popen(
+                [exes[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.perfil}", "--no-first-run",
+                 "--no-default-browser-check", "--disable-component-update", "--mute-audio", "--disable-gpu",
+                 "--disable-extensions", "--disable-background-networking", "--disable-renderer-backgrounding",
+                 "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
+                 "--disable-features=CalculateNativeWinOcclusion", *self.extras, "about:blank"],
+                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError as e:
+            print("painel no jogo (navegador):", repr(e))
+            return False
+        fim = time.monotonic() + espera
+        while time.monotonic() < fim:
+            time.sleep(0.15)
+            porta = self._porta_do_arquivo()
+            if porta and self._responde(porta):
+                self.porta = porta
+                return True
+            if self.proc.poll() is not None and not self._porta_do_arquivo():
+                break
+        return False
+
+    def _json(self, caminho, metodo="GET"):
+        pedido = urllib.request.Request(f"http://127.0.0.1:{self.porta}{caminho}", method=metodo)
+        with urllib.request.urlopen(pedido, timeout=4) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def nova_pagina(self):
+        """Abre uma página em branco e devolve o endereço da conversa com ela."""
+        return self._json("/json/new?about:blank", "PUT")["webSocketDebuggerUrl"]
+
+    def fechar_paginas(self, menos=()):
+        """Fecha as páginas que sobraram (de antes de o app reiniciar: elas têm a versão anterior do app)."""
+        try:
+            for p in self._json("/json/list"):
+                if p.get("type") == "page" and p.get("webSocketDebuggerUrl") not in menos:
+                    self._json("/json/close/" + p["id"])
+        except Exception:
+            pass
+
+    def desligar(self):
+        """Fecha o navegador sem janela, também o que foi reaproveitado de antes (esse não é filho deste programa)."""
+        if self.porta:
+            try:
+                Cdp(self._json("/json/version")["webSocketDebuggerUrl"], lambda *_: None).pedir("Browser.close", espera=1.5)
+            except Exception:
+                pass
+        if self.proc and self.proc.poll() is None:
+            try:
+                self.proc.wait(timeout=2)
+            except Exception:
+                try:
+                    self.proc.terminate()
+                except OSError:
+                    pass
+        self.proc = self.porta = None
+
+
+class Pagina:
+    """Uma página do app montada sem janela: tamanho, fotos a cada mudança, mouse e teclas. As fotos saem do tamanho da
+    página (larg x alt); quem aumenta a letra é a própria página (zoom), como já fazia em 4K."""
+
+    def __init__(self, nav, url, larg, alt, ao_foto, entre_fotos=ENTRE_FOTOS_S):
+        self.ao_foto, self.entre_fotos = ao_foto, entre_fotos
+        self.filmando, self.ultima_foto, self.botoes = False, 0, 0
+        self.medida = None
+        self.endereco = nav.nova_pagina()
+        self.cdp = Cdp(self.endereco, self._aviso)
+        self.cdp.pedir("Page.enable")
+        self.tamanho(larg, alt)
+        self.cdp.pedir("Emulation.setFocusEmulationEnabled", {"enabled": True})
+        self.cdp.pedir("Page.navigate", {"url": url}, espera=10)
+
+    def viva(self):
+        return self.cdp.viva
+
+    def tamanho(self, larg, alt):
+        if self.medida == (larg, alt):
+            return
+        self.medida = (larg, alt)
+        self.cdp.pedir("Emulation.setDeviceMetricsOverride", {"width": larg, "height": alt, "deviceScaleFactor": 1, "mobile": False})
+
+    def filmar(self, sim):
+        if sim == self.filmando:
+            return
+        self.filmando = sim
+        if sim:
+            self.cdp.pedir("Page.startScreencast", {"format": "jpeg", "quality": QUALIDADE, "everyNthFrame": 1})
+        else:
+            self.cdp.pedir("Page.stopScreencast")
+
+    def _aviso(self, metodo, p):
+        if metodo == "Page.screencastFrame":
+            falta = self.entre_fotos - (time.monotonic() - self.ultima_foto)
+            if falta > 0:
+                time.sleep(falta)                 # a próxima foto só vem depois do "recebi": é o freio
+            self.ultima_foto = time.monotonic()
+            try:
+                if self.filmando:
+                    self.ao_foto(base64.b64decode(p.get("data") or ""))
+            finally:
+                self.cdp.pedir("Page.screencastFrameAck", {"sessionId": p.get("sessionId")}, espera=0)
+        elif metodo == "Page.javascriptDialogOpening":
+            self.cdp.pedir("Page.handleJavaScriptDialog", {"accept": False}, espera=0)
+
+    def js(self, expressao, espera=4.0):
+        r = self.cdp.pedir("Runtime.evaluate", {"expression": expressao, "returnByValue": True, "awaitPromise": False}, espera=espera)
+        return ((r or {}).get("result") or {}).get("value") if espera else None
+
+    def mouse(self, tipo, x, y, botao="none", dy=0):
+        """tipo: mover, apertar, soltar, roda. x e y em px da página."""
+        p = {"x": x, "y": y, "button": botao, "buttons": self.botoes, "modifiers": 0}
+        if tipo == "apertar":
+            self.botoes |= {"left": 1, "right": 2, "middle": 4}.get(botao, 0)
+            p.update(type="mousePressed", buttons=self.botoes, clickCount=1)
+        elif tipo == "soltar":
+            self.botoes &= ~{"left": 1, "right": 2, "middle": 4}.get(botao, 0)
+            p.update(type="mouseReleased", buttons=self.botoes, clickCount=1)
+        elif tipo == "roda":
+            p.update(type="mouseWheel", deltaX=0, deltaY=dy)
+        else:
+            p.update(type="mouseMoved", button="left" if self.botoes & 1 else "none")
+        self.cdp.pedir("Input.dispatchMouseEvent", p, espera=0)
+
+    def tecla(self, vk, nome, texto=""):
+        """Uma tecla inteira (desce e sobe). texto: a letra que ela escreve, se escreve."""
+        base = {"windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk, "key": nome if not texto else texto, "code": nome}
+        self.cdp.pedir("Input.dispatchKeyEvent", dict(base, type="keyDown" if texto else "rawKeyDown", **({"text": texto} if texto else {})), espera=0)
+        self.cdp.pedir("Input.dispatchKeyEvent", dict(base, type="keyUp"), espera=0)
+
+    def fechar(self):
+        self.cdp.fechar()
+
+
+# ---------------------------------------------------------------- mouse, roda e teclas, lidos pelo Windows
+TECLAS_NOME = {8: "Backspace", 9: "Tab", 13: "Enter", 27: "Escape", 33: "PageUp", 34: "PageDown", 35: "End", 36: "Home",
+               37: "ArrowLeft", 38: "ArrowUp", 39: "ArrowRight", 40: "ArrowDown", 46: "Delete"}
+
+
+class Entrada:
+    """Enquanto o painel está aberto, um gancho do Windows conta o que o mouse e o teclado fazem. O gancho só anota: quem
+    conversa com a página é outra linha (a do Tela), para o mouse do computador nunca esperar por nós."""
+
+    def __init__(self):
+        self.fila, self.trava = [], threading.Lock()
+        self.linha, self.id_linha, self.ligada = None, None, False
+
+    def ligar(self):
+        if self.ligada or os.name != "nt":
+            return
+        self.ligada = True
+        self.linha = threading.Thread(target=self._gancho, daemon=True)
+        self.linha.start()
+
+    def desligar(self):
+        if not self.ligada:
+            return
+        self.ligada = False
+        if self.id_linha:
+            ctypes.windll.user32.PostThreadMessageW(self.id_linha, 0x0012, 0, 0)      # WM_QUIT
+        with self.trava:
+            self.fila = []
+
+    def colher(self):
+        with self.trava:
+            f, self.fila = self.fila, []
+        return f
+
+    def _gancho(self):
+        from ctypes import wintypes
+        u, k = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32")
+        self.id_linha = k.GetCurrentThreadId()
+        try:
+            u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+            u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))      # as posições do mouse em pixels de verdade
+        except Exception:
+            pass
+
+        class Mouse(ctypes.Structure):
+            _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG), ("dados", wintypes.DWORD), ("flags", wintypes.DWORD),
+                        ("hora", wintypes.DWORD), ("extra", ctypes.c_void_p)]
+
+        class Tecla(ctypes.Structure):
+            _fields_ = [("vk", wintypes.DWORD), ("scan", wintypes.DWORD), ("flags", wintypes.DWORD), ("hora", wintypes.DWORD),
+                        ("extra", ctypes.c_void_p)]
+        tipo = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        u.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+        u.CallNextHookEx.restype = ctypes.c_ssize_t
+        u.SetWindowsHookExW.argtypes = [ctypes.c_int, tipo, wintypes.HINSTANCE, wintypes.DWORD]
+        u.SetWindowsHookExW.restype = wintypes.HHOOK
+        nomes = {0x0200: "mover", 0x0201: "apertar", 0x0202: "soltar", 0x0204: "apertar", 0x0205: "soltar", 0x020A: "roda"}
+
+        def do_mouse(n, w, l):
+            if n == 0 and w in nomes:
+                m = ctypes.cast(l, ctypes.POINTER(Mouse)).contents
+                dy = ctypes.c_short(m.dados >> 16).value if w == 0x020A else 0
+                with self.trava:
+                    if w == 0x0200 and self.fila and self.fila[-1][0] == "mover":
+                        self.fila[-1] = ("mover", m.x, m.y, "none", 0)           # só a última posição interessa
+                    else:
+                        self.fila.append((nomes[w], m.x, m.y, "right" if w in (0x0204, 0x0205) else "left", dy))
+            return u.CallNextHookEx(None, n, w, l)
+
+        def do_teclado(n, w, l):
+            if n == 0 and w in (0x0100, 0x0104):                                  # tecla desceu
+                t = ctypes.cast(l, ctypes.POINTER(Tecla)).contents
+                with self.trava:
+                    self.fila.append(("tecla", t.vk, t.scan, "", 0))
+            return u.CallNextHookEx(None, n, w, l)
+        f1, f2 = tipo(do_mouse), tipo(do_teclado)
+        g1, g2 = u.SetWindowsHookExW(14, f1, None, 0), u.SetWindowsHookExW(13, f2, None, 0)
+        msg = wintypes.MSG()
+        try:
+            while self.ligada and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                pass
+        finally:
+            for g in (g1, g2):
+                if g:
+                    u.UnhookWindowsHookEx(g)
+            self.id_linha = None
+
+
+def letra_da_tecla(vk, scan):
+    """A letra que a tecla escreve agora (com Shift e Caps Lock), ou "" se não escreve. Sem acentos compostos."""
+    if os.name != "nt":
+        return ""
+    u = ctypes.windll.user32
+    if u.GetAsyncKeyState(0x11) & 0x8000 or u.GetAsyncKeyState(0x12) & 0x8000:      # Ctrl ou Alt: não é escrita
+        return ""
+    estado = (ctypes.c_ubyte * 256)()
+    if u.GetAsyncKeyState(0x10) & 0x8000:
+        estado[0x10] = 0x80
+    if u.GetKeyState(0x14) & 1:
+        estado[0x14] = 1
+    buf = ctypes.create_unicode_buffer(8)
+    n = u.ToUnicode(vk, scan, estado, buf, 8, 4)          # 4: não mexe no estado do teclado do Windows
+    return buf.value[:1] if n == 1 and buf.value >= " " else ""
+
+
+def area_do_jogo(hwnd):
+    """(x, y, largura, altura) da área de desenho da janela do jogo, em pixels de verdade da tela."""
+    from ctypes import wintypes
+    u = ctypes.WinDLL("user32")
+    antes = None
+    try:
+        u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        antes = u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+    except Exception:
+        pass
+    try:
+        r, p = wintypes.RECT(), wintypes.POINT(0, 0)
+        if not u.GetClientRect(wintypes.HWND(hwnd), ctypes.byref(r)) or not u.ClientToScreen(wintypes.HWND(hwnd), ctypes.byref(p)):
+            return None
+        return (p.x, p.y, r.right - r.left, r.bottom - r.top) if r.right > r.left and r.bottom > r.top else None
+    finally:
+        if antes:
+            u.SetThreadDpiAwarenessContext(ctypes.c_void_p(antes))
+
+
+# ---------------------------------------------------------------- o painel e o mini-mapa no jogo
+def lugar_painel(larg, alt, aba):
+    """(x, y, largura, altura) do painel na tela do jogo: o mapa quase do tamanho do jogo; o resto no meio."""
+    pl, pa = (0.96, 0.95) if aba == "mapa" else (0.70, 0.90)
+    w, h = min(larg, max(1000, round(larg * pl))), min(alt, max(700, round(alt * pa)))
+    return (larg - w) // 2, (alt - h) // 2, w, h
+
+
+def medida_pagina(w, h):
+    """(largura, altura) da página, que é o tamanho da foto: o do lugar no jogo, até FOTO_MAX de largura."""
+    f = min(1.0, FOTO_MAX / w)
+    return max(400, round(w * f)), max(300, round(h * f))
+
+
+class Tela:
+    """O painel (e o mini-mapa) desenhado dentro do jogo. Testável: pasta de cards, navegador e relógio vêm de fora."""
+
+    def __init__(self, url_app, pasta_cards, avisar, perfil, exes=None, entrada=None, area=area_do_jogo, extras=()):
+        self.url_app, self.pasta_cards, self.avisar, self.area = url_app.rstrip("/"), pasta_cards, avisar, area
+        self.nav = Navegador(perfil, exes, extras)
+        self.entrada = entrada or Entrada()
+        self.trava = threading.RLock()
+        self.pag = self.pag_mini = None
+        self.aquecendo = False
+        self.aberta = self.filma = False
+        self.seq, self.n_foto, self.aba = 0, 0, "painel"
+        self.lugar = self.jogo = None           # (x, y, w, h) do painel na tela do jogo; (x, y, w, h) da tela do jogo
+        self.falhou = None                      # motivo, se não dá para usar (sem navegador)
+        self.relogio = time.time                # o dos arquivos (testes trocam)
+        self.vivo_visto, self.sem_memoria = (-9, False), False
+        self.sem_foto = 0                       # vezes seguidas em que a página não mandou foto
+        self.vivo_em = 0
+        self.linha_entrada = None
+        self.escrevendo = lambda: False
+        self.fechar_pedido = None               # quem fecha de verdade é o controle (clique fora do painel)
+        self.mini = {"n": 0, "bate": 0, "quer": False, "canto": "se", "lado": 0, "ult": 0}
+
+    # ---- arquivos trocados com o mod
+    def _pasta(self):
+        p = self.pasta_cards()
+        return p if p and os.path.isdir(p) else None
+
+    def _gravar(self, nome, dados):
+        pasta = self._pasta()
+        if not pasta:
+            return False
+        tmp = os.path.join(pasta, nome + ".tmp")
+        try:
+            with open(tmp, "wb") as f:
+                f.write(dados if isinstance(dados, bytes) else dados.encode("utf-8"))
+            os.replace(tmp, os.path.join(pasta, nome))
+            return True
+        except OSError:
+            return False
+
+    def _estado_mod(self):
+        pasta = self._pasta()
+        try:
+            with open(os.path.join(pasta, ARQ_ESTADO), encoding="utf-8") as f:
+                return f.read().split()
+        except (OSError, TypeError):
+            return []
+
+    def mod_vivo(self):
+        """O jogo aberto está rodando o script do painel? Depois de atualizar o app, só ao fechar e abrir o jogo."""
+        agora = time.monotonic()
+        if agora - self.vivo_visto[0] < 0.5 and not self.sem_memoria:      # perguntado 50 vezes por segundo: o disco, 2
+            return self.vivo_visto[1]
+        pasta = self._pasta()
+        try:
+            vivo = bool(pasta) and self.relogio() - os.path.getmtime(os.path.join(pasta, ARQ_MOD)) < MOD_VIVO_S
+        except OSError:
+            vivo = False
+        self.vivo_visto = (agora, vivo)
+        return vivo
+
+    def disponivel(self):
+        return not self.falhou and self.mod_vivo()
+
+    # ---- navegador sem janela
+    def aquecer(self):
+        """Liga o navegador e carrega as páginas, sem prender ninguém (a primeira vez leva alguns segundos)."""
+        with self.trava:
+            if self.aquecendo or self.falhou or (self.pag and self.pag.viva()):
+                return
+            self.aquecendo = True
+        threading.Thread(target=self._aquecer, daemon=True).start()
+
+    def _aquecer(self):
+        try:
+            if not self.nav.ligar():
+                self.falhou = "o painel dentro do jogo precisa do Edge ou do Chrome"
+                return
+            self.nav.fechar_paginas()
+            pag = Pagina(self.nav, self.url_app + "/?mochila=1&tela=1", *medida_pagina(2688, 1944), self._foto)
+            mini = Pagina(self.nav, self.url_app + "/?mini=1", 475, 475, self._foto_mini, ENTRE_FOTOS_MINI_S)
+            with self.trava:
+                self.pag, self.pag_mini = pag, mini
+        except Exception as e:
+            print("painel no jogo (aquecer):", repr(e))
+        finally:
+            self.aquecendo = False
+
+    def pronta(self):
+        return bool(self.pag and self.pag.viva())
+
+    # ---- painel
+    def abrir(self, aba, hwnd_jogo):
+        """Mostra o painel no jogo. True: o mod mostrou. None: agora não (menu do jogo aberto, tela de abate, o jogo
+        demorou). False: por aqui não dá (sem o script no jogo, sem navegador): quem chamou usa a janela de antes."""
+        if not self.disponivel():
+            return False
+        if not self.pronta():
+            self.aquecer()
+            fim = time.monotonic() + 8
+            while time.monotonic() < fim and not self.pronta() and not self.falhou:
+                time.sleep(0.1)
+            if not self.pronta():
+                return False
+        jogo = self.area(hwnd_jogo)
+        if not jogo:
+            return False
+        with self.trava:
+            self.seq += 1
+            seq, self.aba, self.jogo = self.seq, aba, jogo
+            self.lugar = lugar_painel(jogo[2], jogo[3], aba)
+            self.pag.tamanho(*medida_pagina(self.lugar[2], self.lugar[3]))
+            self.n_foto, self.filma = 0, True
+        self.pag.js(f"window.njAcordar && njAcordar('{aba}')")
+        time.sleep(0.12)                                  # a página troca de aba e se redesenha
+        self.pag.filmar(False)
+        self.pag.filmar(True)                             # a primeira foto vem na hora
+        fim = time.monotonic() + 2.5
+        while time.monotonic() < fim and not self.n_foto:
+            time.sleep(0.02)
+        if not self.n_foto:
+            self._parar_pagina()
+            self.sem_foto += 1
+            if self.sem_foto >= 2:                            # não é um soluço: por aqui não vai dar (fica a janela)
+                self.falhou = "o navegador sem janela não mandou a imagem do painel"
+                print("painel no jogo:", self.falhou)
+            return False
+        self.sem_foto = 0
+        try:
+            os.remove(os.path.join(self._pasta(), ARQ_ESTADO))
+        except OSError:
+            pass
+        self._gravar(ARQ_CMD, f"abrir\t{seq}\tptela_{self.n_foto % 4}.jpg\t{self.lugar[2]}\t{self.lugar[3]}")
+        fim = time.monotonic() + ESPERA_MOD_S
+        resposta = []
+        while time.monotonic() < fim:
+            time.sleep(0.05)
+            resposta = self._estado_mod()
+            if len(resposta) >= 2 and resposta[1] == str(seq):
+                break
+        if len(resposta) < 2 or resposta[1] != str(seq) or resposta[0] != "aberta":
+            self._parar_pagina()                                       # recusada (menu do jogo, tela de abate) ou o jogo travou um instante
+            self._gravar(ARQ_CMD, f"fechar\t{seq}")                    # se o pedido ainda for lido, não abre atrasado
+            return None
+        with self.trava:
+            self.aberta, self.vivo_em = True, time.monotonic()
+        self.entrada.ligar()
+        if not (self.linha_entrada and self.linha_entrada.is_alive()):
+            self.linha_entrada = threading.Thread(target=self._repassar, daemon=True)
+            self.linha_entrada.start()
+        return True
+
+    def _parar_pagina(self):
+        self.filma = False
+        if self.pag and self.pag.viva():
+            self.pag.filmar(False)
+            self.pag.js("window.njDormir && njDormir()", espera=0)
+
+    def ir(self, aba, trocar=True):
+        """Com o painel aberto, passa do mapa para o resto ou o contrário: o tamanho no jogo muda junto. trocar=False:
+        a página já trocou de aba sozinha (clique numa aba), só falta o tamanho."""
+        with self.trava:
+            if not self.aberta or not self.jogo:
+                return
+            self.aba = aba
+            self.lugar = lugar_painel(self.jogo[2], self.jogo[3], aba)
+            self.pag.tamanho(*medida_pagina(self.lugar[2], self.lugar[3]))
+        self.pag.js(f"window.njAcordar && njAcordar('{aba}', {'true' if trocar else 'false'})", espera=0)
+
+    def fechar(self):
+        with self.trava:
+            era, self.aberta = self.aberta, False
+            seq = self.seq
+        self.entrada.desligar()
+        if not era:
+            return
+        self._parar_pagina()
+        self._gravar(ARQ_CMD, f"fechar\t{seq}")
+
+    def viva(self):
+        """Com o painel aberto: o mod continua mostrando? (ele fecha sozinho na tela de abate, por exemplo)"""
+        if not self.aberta:
+            return False
+        if not self.pronta():
+            return False
+        e = self._estado_mod()
+        if len(e) >= 2 and e[0] == "fechada" and e[1] == str(self.seq):
+            return False
+        agora = time.monotonic()
+        if agora - self.vivo_em >= VIVO_S:
+            self.vivo_em = agora
+            self._gravar(ARQ_CMD, f"vivo\t{self.seq}")
+        return True
+
+    def _foto(self, jpeg):
+        with self.trava:
+            if not self.filma or not jpeg:
+                return
+            self.n_foto += 1
+            n, seq, lugar = self.n_foto, self.seq, self.lugar
+        nome = f"ptela_{n % 4}.jpg"
+        if self._gravar(nome, jpeg):
+            self._gravar(ARQ_QUADRO, f"{seq}\t{n}\t{nome}\t{lugar[2]}\t{lugar[3]}")
+
+    def _repassar(self):
+        """Mouse, roda e teclas do Windows para a página, enquanto o painel está aberto."""
+        while self.aberta:
+            time.sleep(0.012)
+            eventos = self.entrada.colher()
+            with self.trava:
+                lugar, jogo, pag = self.lugar, self.jogo, self.pag
+            if not eventos or not lugar or not jogo or not pag:
+                continue
+            larg, alt = medida_pagina(lugar[2], lugar[3])
+            for tipo, a, b, botao, dy in eventos:
+                if not self.aberta:
+                    break
+                if tipo == "tecla":
+                    self._tecla(pag, a, b)
+                    continue
+                x, y = (a - jogo[0] - lugar[0]) * larg / lugar[2], (b - jogo[1] - lugar[1]) * alt / lugar[3]
+                dentro = 0 <= x < larg and 0 <= y < alt
+                if tipo == "apertar" and not dentro:
+                    if self.fechar_pedido:
+                        self.fechar_pedido()               # clicou fora do painel: volta ao jogo
+                    continue
+                if tipo == "roda":
+                    if dentro:
+                        pag.mouse("roda", x, y, dy=-dy)
+                elif dentro or pag.botoes:                 # arrastando, o mouse pode sair do painel
+                    pag.mouse(tipo, min(max(x, 0), larg - 1), min(max(y, 0), alt - 1), botao)
+
+    def _tecla(self, pag, vk, scan):
+        if vk == 27:
+            return pag.tecla(27, "Escape")
+        if not self.escrevendo():
+            if vk in (33, 34, 35, 36, 38, 40):             # rolar pelo teclado vale sempre
+                pag.tecla(vk, TECLAS_NOME[vk])
+            return
+        if vk in TECLAS_NOME:
+            return pag.tecla(vk, TECLAS_NOME[vk], "\r" if vk == 13 else "")
+        letra = letra_da_tecla(vk, scan)
+        if letra:
+            pag.tecla(vk, letra, letra)
+
+    # ---- mini-mapa
+    def passo_mini(self, quer, canto="se", tam_fracao=0.22, hwnd_jogo=None):
+        """Chamado algumas vezes por segundo: liga, desliga e mantém o mini-mapa do jogo."""
+        m = self.mini
+        if quer and self.disponivel() and not self.pronta():
+            self.aquecer()
+        quer = bool(quer and self.pronta() and self.pag_mini and self.pag_mini.viva() and self.disponivel())
+        agora = time.monotonic()
+        if not quer:
+            if m["quer"]:
+                m["quer"] = False
+                self.pag_mini and self.pag_mini.viva() and self.pag_mini.filmar(False)
+                self._gravar(ARQ_MINI, "0")
+            return
+        jogo = self.area(hwnd_jogo) if hwnd_jogo else None
+        lado = max(200, round(jogo[3] * tam_fracao)) if jogo else (m["lado"] or 475)
+        if lado != m["lado"] or canto != m["canto"] or not m["quer"]:
+            m["lado"], m["canto"], m["quer"] = lado, canto, True
+            self.pag_mini.tamanho(lado, lado)
+            self.pag_mini.filmar(True)
+            m["ult"] = 0
+        if agora - m["ult"] >= 1:                           # o mod precisa ver que o app continua aqui
+            m["ult"], m["bate"] = agora, m["bate"] + 1
+            self._linha_mini()
+
+    def _linha_mini(self):
+        m = self.mini
+        if m["n"]:
+            self._gravar(ARQ_MINI, f"{m['n']}\tpmini_{m['n'] % 3}.jpg\t{m['canto']}\t{m['lado']}\t{m['bate']}")
+
+    def _foto_mini(self, jpeg):
+        m = self.mini
+        if not m["quer"] or not jpeg:
+            return
+        n = m["n"] + 1
+        if self._gravar(f"pmini_{n % 3}.jpg", jpeg):
+            m["n"] = n
+            self._linha_mini()
+
+    def desligar(self):
+        """O app vai fechar: nada fica no jogo nem na memória."""
+        try:
+            self.fechar()
+            self._gravar(ARQ_MINI, "0")
+            for p in (self.pag, self.pag_mini):
+                if p:
+                    p.fechar()
+            self.nav.desligar()
+        except Exception as e:
+            print("painel no jogo (desligar):", repr(e))

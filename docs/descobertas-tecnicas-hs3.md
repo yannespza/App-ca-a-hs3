@@ -1390,6 +1390,39 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   138 telas fotografadas antes e depois, sem diferença.
 - `tools/dev-mod/` guarda as sondas antigas (81 arquivos parecidos entre si de propósito: são o histórico dos testes). Não vão no app.
 
+## Painel do app e mini-mapa desenhados dentro do jogo (26/12 15h10, `tela_jogo.py` + `Scripts/painel_tela.lua`)
+
+Pedido do dono: "Quero que coloque tudo dentro do jogo... sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os
+cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserva.
+
+- **Como funciona:** um Edge/Chrome sem janela (`--headless=new`, perfil próprio em `%LOCALAPPDATA%\HS3Companion\perfil_jogo`) monta
+  a mesma página do painel (`/?mochila=1&tela=1`) e a do mini-mapa (`/?mini=1`). O app conversa com ele pelo protocolo de depuração
+  (`--remote-debugging-port=0`, porta lida de `DevToolsActivePort`; WebSocket escrito à mão, sem biblioteca): `Page.startScreencast`
+  manda um JPEG a cada mudança da página, o app grava em `cards\ptela_N.jpg` e o mod mostra com `ImportFileAsTexture2D` numa
+  `UMG.Image` do HUD (o mesmo caminho da lista de munição). Mouse, roda e teclas: ganchos do Windows (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`)
+  só enquanto o painel está aberto, repassados com `Input.dispatchMouseEvent` / `dispatchKeyEvent`.
+- **Custo medido no jogo (sonda de 26/12 15h12, 4K, escala do HUD 1,000):** carregar uma imagem de 1950x1410 leva 28–36 ms em PNG e
+  **9 ms em JPEG**; 1300x940: 13 ms e 4–5 ms; 475x475 (mini-mapa): ~1 ms em JPEG. Por isso tudo vai em JPEG. `ImportFileAsTexture2D`
+  aceita JPEG; `KismetSystemLibrary:CollectGarbage()` pode ser chamado pelo mod.
+- **A foto do `Page.startScreencast` ignora `deviceScaleFactor`:** sai sempre no tamanho CSS da página. Então a página é que fica do
+  tamanho da foto (até 2200 px de largura, `FOTO_MAX`) e aumenta a própria letra (`--nj-z`, como já fazia em 4K). `Page.captureScreenshot`
+  de 2400 px levou 0,47 s sem placa de vídeo: lento demais, só o screencast é usado. O freio das fotos é o "recebi"
+  (`screencastFrameAck`), mandado no mínimo 0,09 s depois da foto anterior.
+- **Memória:** cada foto vira uma textura nova (2200x1591 = 14 MB) e a antiga só sai na limpeza do jogo. O mod pede a limpeza a cada
+  25 fotos do painel e ao fechar; o mini-mapa (0,9 MB por foto, no máximo 2 por segundo) fica por conta da limpeza de um em um minuto do jogo.
+- **Tamanho da imagem no HUD:** `SetBrushFromTexture(tex, false)` + `SetDesiredSizeOverride`. O script confere com `GetDesiredSize`
+  alguns instantes depois e, se o jogo não tiver obedecido, passa a usar `SetBrushFromTexture(tex, true)` + `SetRenderScale`.
+- **O jogo aberto tem o script?** O mod regrava `cards\ptela_mod.txt` a cada 10 s. Sem a marca fresca (jogo ainda não reaberto depois
+  da atualização) o app usa a janela do Edge e avisa uma vez. Com a marca e sem resposta em 1,8 s (jogo travado um instante), só não abre.
+- **Segurança:** recusa com a tela de abate, com janela do jogo aberta (`bShowMouseCursor`) e sem personagem; fecha sozinho sem o
+  "vivo" do app por 12 s; o mini-mapa some sem o contador do app por 5 s. Com anti-trapaça no jogo nada disso liga (`painel_no_jogo_ligado`).
+- **Visual:** o navegador sem janela tem a memória dele; o app do PC conta ao servidor o visual escolhido (`config.visual_pc`) e a página
+  de dentro do jogo acompanha.
+- **`zoom` do CSS e o Leaflet:** com `zoom` num elemento de largura `100vw`, o mapa media a largura sem o zoom e o jogador ficava fora do
+  meio do mini-mapa. A largura e a altura do `#mapa` passam a ser a da página dividida pelo zoom.
+- **Testes sem o jogo:** `tools/teste_tela.py` roda o `painel_tela.lua` de verdade num jogo de mentira (`tools/jogo_falso_painel.lua`,
+  precisa do programa `lua`) conversando com o `tela_jogo.py` pelos arquivos de `cards`.
+
 ## Painel do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`)
 
 - Abas (26/12 11h26, "use telas que temos com as abas"): as mesmas 5 do app (`GRUPOS` em app.js) numa faixa no alto (`njGrupos`),

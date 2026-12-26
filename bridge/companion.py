@@ -175,8 +175,9 @@ CONFIG_PADRAO = {
     "municao_tecla": "T",     # 26/12: segurar abre a lista de munição na tela do jogo ("" = desligada; municao_tela.py)
     "mochila_tecla": "Y",     # 26/12: abre o app por cima do jogo ("" = desligada; mochila_jogo.py)
     "mapa_tecla": "M",        # 26/12: o mapa do app no lugar do mapa do jogo ("" = desligada; mochila_jogo.py)
-    "minimapa": True,         # 26/12: mini-mapa do app no canto do jogo (mochila_jogo.Mini)
-    "minimapa_canto": "sd",   # sd ou se: no alto, à direita ou à esquerda
+    "painel_no_jogo": True,   # 26/12: painel e mini-mapa desenhados DENTRO do jogo pelo mod (tela_jogo.py); desligado, o painel abre numa janela por cima
+    "minimapa": True,         # 26/12: mini-mapa do app num canto do jogo (só dentro do jogo)
+    "minimapa_canto": "se",   # se, sd, ie, id: superior/inferior + esquerdo/direito (no alto à direita ficam as missões do jogo)
     "minimapa_tamanho": "m",  # p, m, g
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
@@ -3195,7 +3196,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "minimapa"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "minimapa", "painel_no_jogo"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -3203,8 +3204,6 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     if m_.get("status") == "ativa" and m_.get("imersao"):
                         m_["imersao"] = False
                 self.salvar_pendente = True
-            if chave == "minimapa" and valor:
-                self.mini_mapa_religar()
             if chave == "versoes_teste":         # procura de novo já no canal escolhido
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
@@ -3215,7 +3214,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
                 self.enviar_comando(["cao_alcance"])
             return {"ok": True}
-        if (chave == "minimapa_canto" and valor in mochila_jogo.MINI_CANTOS) or (chave == "minimapa_tamanho" and valor in mochila_jogo.MINI_TAM):
+        if (chave == "minimapa_canto" and valor in mochila_jogo.MINI_CANTOS) or (chave == "minimapa_tamanho" and valor in mochila_jogo.MINI_TAM) \
+                or (chave == "visual_pc" and isinstance(valor, str) and valor.isalpha() and valor.islower() and len(valor) <= 12):
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
@@ -6847,7 +6847,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                            "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
                            "mapa_teclas": self.mapa_teclas_info(),
-                           "minimapa": self.minimapa_ligado(), "minimapa_canto": "se" if self.cfg.get("minimapa_canto") == "se" else "sd",
+                           "minimapa": self.minimapa_ligado(), "painel_no_jogo": bool(self.cfg.get("painel_no_jogo", True)), "visual_pc": self.cfg.get("visual_pc", ""),
+                           "minimapa_canto": self.cfg.get("minimapa_canto") if self.cfg.get("minimapa_canto") in mochila_jogo.MINI_CANTOS else "se",
                            "minimapa_tamanho": self.cfg.get("minimapa_tamanho", "m"), "painel_ir": getattr(self, "_mj_ir", None),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),

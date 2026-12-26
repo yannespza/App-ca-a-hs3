@@ -28,6 +28,10 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `mapa_*.png/json`, `pois_*.json`, `nevoa_*.bin`, `calibres.json`, `catalogo_v2.json`, `jogo_dados.json`, `img\` | mod | mapa, pontos, névoa, tabela de calibres, loja, diário de campo e imagens |
 | `cmd.txt` | app | comandos (`add_credits`, `add_rep`, `pin`, `teleport`, `comprar`, `mochila …`, `exportar_dados`, `nitido`) |
 | `cards\munt_cmd.txt` / `cards\munt_estado.txt` | app / mod | lista de munição na tela do jogo: pedidos (`abrir`, `clique`, `fechar`, `mao`) e a resposta do mod |
+| `cards\ptela_cmd.txt` / `cards\ptela_estado.txt` | app / mod | painel do app dentro do jogo: pedidos (`abrir`, `vivo`, `fechar`) e a resposta do mod (`aberta`, `recusada`, `fechada`) |
+| `cards\ptela_quadro.txt`, `cards\ptela_N.jpg` | app | a foto mais nova do painel (a página é montada por um navegador sem janela) e o tamanho dela na tela do jogo |
+| `cards\ptela_mini.txt`, `cards\pmini_N.jpg` | app | o mini-mapa: foto, canto, lado e um contador que mostra que o app continua aberto (`0` = esconder) |
+| `cards\ptela_mod.txt` | mod | regravado a cada 10 s: é assim que o app sabe que o jogo aberto já roda `Scripts\painel_tela.lua` |
 | `carro_pintura.txt`, `pintura\` | app | pintura da F-150 escolhida em Mochila › Caminhonete e as imagens dela (`Scripts\pintura.lua` aplica e responde em `carro_pintura_ok.txt`) |
 | `hud.txt` | app | contratos do app para a caixa de objetivos do jogo |
 | `roupa_vestida.json` | mod | resultado do comando `vestir` (roupa da missão da história) |
