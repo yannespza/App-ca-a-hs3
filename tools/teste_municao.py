@@ -1,4 +1,4 @@
-"""Lista de munição na tela do jogo (bridge/municao_tela.py e Scripts/municao_tela.lua, 26/12).
+"""Lista de munição e Mochila na tela do jogo (bridge/municao_tela.py, Scripts/municao_tela.lua e bridge/mochila_jogo.py, 26/12).
 A parte do mod roda num jogo de mentira quando o pacote lupa está instalado (pip install lupa); no CI ela é pulada.
 python tools/teste_municao.py"""
 import os
@@ -8,6 +8,7 @@ import tempfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "..", "bridge"))
 
+import mochila_jogo as mj  # noqa: E402
 import municao_tela as mt  # noqa: E402
 import voz_cao  # noqa: E402
 
@@ -200,6 +201,113 @@ if LuaRuntime:
         confere(acoes() == [] and not os.path.exists(os.path.join(tmp, "cards", "munt_cmd.txt")), "mod: pedido estragado é descartado")
 else:
     print("(sem o pacote lupa: a parte do mod não rodou)")
+
+# ---- Mochila por cima do jogo (bridge/mochila_jogo.py): quando mostra e quando esconde
+JOGO, BAG, OUTRA = 10, 20, 30
+
+
+class Jan:
+    """Windows de mentira: quem está na frente, quais janelas existem, o que foi pedido."""
+    def __init__(self):
+        self.na_frente, self.vivas, self.feito, self.cheia, self.pega = JOGO, {JOGO, OUTRA}, [], False, True
+
+    def frente(self):
+        return self.na_frente
+
+    def existe(self, h):
+        return h in self.vivas
+
+    def achar(self):
+        return BAG if BAG in self.vivas else None
+
+    def retangulo(self, h):
+        return (0, 0, 3840, 2160)
+
+    def tela_cheia(self):
+        return self.cheia
+
+    def mostrar(self, h, *lugar):
+        self.feito.append(("mostrar", lugar))
+        if self.pega:
+            self.na_frente = h
+
+    def esconder(self, h):
+        self.feito.append("esconder")
+
+    def trazer(self, h):
+        self.feito.append(("trazer", h))
+        self.na_frente = h
+
+
+def nova(**k):
+    j, avisos = Jan(), []
+    for n, v in k.items():
+        setattr(j, n, v)
+
+    def abrir():
+        j.feito.append("abrir")
+        j.vivas.add(BAG)
+        return BAG
+    c = mj.Controle(j, abrir, lambda: True, lambda: j.na_frente == JOGO, avisos.append)
+    c.passo(0, False)
+    return c, j, avisos
+
+
+def feitos(j):
+    r = [f if isinstance(f, str) else f[0] for f in j.feito]
+    j.feito.clear()
+    return r
+
+
+confere(mj.lugar((0, 0, 3840, 2160)) == (576, 108, 2688, 1944), "mochila: no meio do jogo em 4K")
+confere(mj.lugar((-1920, 0, 0, 1080)) == (-1632, 54, 1344, 972), "mochila: vale com o jogo no outro monitor")
+confere(mj.lugar((0, 0, 1280, 720)) == (140, 10, 1000, 700), "mochila: jogo pequeno ainda deixa ler")
+c, j, av = nova()
+c.passo(1, True)
+confere(feitos(j) == ["abrir", "mostrar"] and c.aberta, "mochila: a tecla abre a janela")
+for i in range(5):
+    c.passo(1.1 + i, i < 2)
+confere(feitos(j) == [] and c.aberta, "mochila: segurar a tecla não fecha, e ela fica aberta")
+c.passo(8, True)
+confere(feitos(j) == [] and c.aberta, "mochila: com ela na frente, a tecla é da página (pode ser letra do nome do setup)")
+c.pedido = "fechar"
+c.passo(8.1, True)
+confere(feitos(j) == ["esconder", "trazer"] and j.na_frente == JOGO and not c.aberta, "mochila: a página pede e o jogo volta para a frente")
+c.passo(8.2, True)
+confere(not c.aberta, "mochila: a tecla que fechou, ainda apertada, não abre de novo")
+c.passo(9, False)
+c.passo(9.1, True)
+confere(feitos(j) == ["mostrar"], "mochila: a segunda vez usa a janela guardada")
+j.na_frente = JOGO
+c.passo(9.2, False)
+c.passo(9.3, False)
+confere(c.aberta, "mochila: piscada de foco não fecha")
+c.passo(9.6, False)
+confere(feitos(j) == ["esconder"] and not c.aberta, "mochila: clicar no jogo esconde")
+c.passo(10, True)
+j.vivas.discard(BAG)
+j.na_frente = OUTRA
+j.feito.clear()
+c.passo(10.1, False)
+confere(feitos(j) == ["trazer"] and c.h is None, "mochila: fechada no X, o jogo volta")
+c.passo(10.2, False)
+c.passo(11, True)
+confere(feitos(j) == ["abrir", "mostrar"], "mochila: depois do X, abre uma janela nova")
+c, j, av = nova(pega=False)
+c.passo(1, True)
+c.passo(1.1, False)
+c.passo(3, False)
+confere(c.aberta, "mochila: se o Windows não passar a frente, ela continua na tela")
+c.passo(4, True)
+confere(not c.aberta, "mochila: e a tecla fecha")
+c, j, av = nova(cheia=True)
+c.passo(1, True)
+confere(feitos(j) == [] and av == [mj.TELA_CHEIA], "mochila: jogo em tela cheia, avisa e não abre")
+c, j, av = nova(na_frente=OUTRA)
+c.passo(1, True)
+confere(feitos(j) == [], "mochila: fora do jogo a tecla não faz nada")
+confere(voz_cao.tecla_que_vale({"municao_tecla": "Y"}, "mochila_tecla", "Y") is None
+        and voz_cao.tecla_que_vale({}, "mochila_tecla", "Y") == "Y", "mochila: tecla repetida com outra opção não vale")
 
 print("FALHAS:", falhas)
 if __name__ == "__main__":

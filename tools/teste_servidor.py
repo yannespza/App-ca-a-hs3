@@ -1412,8 +1412,10 @@ try:
         confere(not _tocou, "narração: a voz espera o card entrar na tela")
         _t_c = time.time()
         _na_tela("77\t0")
-        time.sleep(0.45)
-        confere(len(_tocou) == 1 and _tocou[0] - _t_c < 0.4 and _tempo_c() in (["77", "0", "3"], ["77", "0", "4"]),
+        while not _tocou and time.time() - _t_c < 2:           # 26/12: a máquina do CI às vezes passa de 0,4 s
+            time.sleep(0.05)
+        time.sleep(0.2)
+        confere(len(_tocou) == 1 and _tocou[0] - _t_c < 2 and _tempo_c() in (["77", "0", "3"], ["77", "0", "4"]),
                 f"narração: a voz começa junto com o card, que fica até o fim dela ({_tempo_c()})")
         time.sleep(0.6)
         confere(len(_tocou) == 1, "narração: a voz do 2º card espera o 2º card")

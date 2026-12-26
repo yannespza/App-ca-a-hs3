@@ -56,7 +56,7 @@ document.querySelectorAll("[data-ajuda]").forEach(el => el.insertAdjacentHTML("b
 
 // primeira vez: avisa que existem os "?"
 try {
-  if (!localStorage.getItem("hs3_ajuda_vista")) {
+  if (!NO_JOGO && !localStorage.getItem("hs3_ajuda_vista")) {
     localStorage.setItem("hs3_ajuda_vista", "1");
     setTimeout(() => moAviso("Dica: toque nos “?” para saber o que cada parte do app faz."), 2500);
   }

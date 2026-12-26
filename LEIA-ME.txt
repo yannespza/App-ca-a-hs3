@@ -136,13 +136,17 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse
   livre para clicar na que quiser. Clique fora ou aperte T de novo para fechar sem trocar.
+- Y (dentro da reserva): abre a Mochila do app por cima do jogo, com o mouse livre: trocar armas,
+  munição e acessórios, salvar e aplicar setups, voltar ao anterior, montar automática e Loja.
+  Y de novo, Esc ou um clique no jogo volta a jogar. O jogo não pausa. Precisa do jogo em
+  JANELA SEM BORDA. A primeira vez demora um pouco mais.
 - E (segurar) no card de pegada: rastrear.
 - Voz do cão (segurar a tecla, opcional): ligue em Ajustes > Voz e Earl. Espere o bipe e
   fale "vem", "junto", "fica", "vai lá", "examina" ou "muito bem", ou assobie. O comando
   especial muda com a raça: Labrador "busca", Coonhound e Foxhound "pega", Bávaro "cheira
   isso", Braco "procura", Beagle "persegue".
 - Pergunte ao Earl (segurar a tecla, opcional): também em Ajustes > Voz e Earl.
-As teclas da luneta, da munição, do cão e do Earl podem ser trocadas em Ajustes. Use uma
+As teclas da luneta, da munição, da mochila, do cão e do Earl podem ser trocadas em Ajustes. Use uma
 tecla diferente para cada uma.
 
 

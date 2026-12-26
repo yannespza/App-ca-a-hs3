@@ -13,7 +13,7 @@ function falarAqui() {
 }
 function falarAquiTrocar(sim) { localStorage.setItem(FALAR_CHAVE, sim ? "1" : "0"); if (sim) falar("Avisos falados ligados neste aparelho."); }
 function falar(texto) {
-  if (!texto) return;
+  if (!texto || NO_JOGO) return;
   if (!falarAqui()) return;     // 03/12: um interruptor só, o de cada aparelho (Ajustes › Falar neste aparelho)
   // app do celular (02/12): o WebView do Android não tem speechSynthesis; fala pela voz do Android
   try { if (window.HS3 && HS3.falar) { HS3.falar(String(texto).replace(/\$/g, " ").replace(/\s+/g, " ")); return; } } catch (e) {}

@@ -1369,3 +1369,16 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - O mouse volta ao jogo sozinho em 20 s sem resposta do app, na tela de abate ou em qualquer erro.
 - A conferir no jogo: se o CommonUI aceita os dois modos de entrada; se `nil` passa no lugar do widget; posição da faixa; Esc com a
   lista aberta; pente e reserva depois da troca; um tiro de verdade com a munição nova.
+
+## Mochila do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`) — AINDA NÃO TESTADA NO PC
+
+- Tecla padrão Y. Uma segunda janela do Edge/Chrome (mesmo perfil da janela do app) abre `/?mochila=1`: a mesma página, com
+  `NO_JOGO` ligado e só o grupo Mochila (Mochila, Loja, Caminhonete). O mod não participa; não pede reabrir o jogo.
+- A janela é achada pelo título ("Mochila no jogo"), posta sempre por cima (`HWND_TOPMOST`) no meio da janela do jogo
+  (70% x 90%) e, ao fechar, só escondida (`SW_HIDE`). Escondida, a página não faz pedidos (`document.hidden` fingido por foco).
+- Pegar a frente de um processo de fundo: tecla vazia (`keybd_event(0)`) + `SetForegroundWindow`; se não der, minimizar e restaurar.
+- Com a janela na frente, quem fecha pela tecla é a página (sabe se há texto sendo escrito) por `POST /api/mochila_jogo`.
+- Tela cheia exclusiva: `SHQueryUserNotificationState` = 3 → avisa e não abre.
+- `zoom` no `<html>` pela largura (1300 px = 1): em 4K fica legível. Alturas em `vh` precisam ser divididas por `--nj-z`.
+- A conferir no PC: a janela pega e devolve a frente? A câmera do jogo volta a responder na hora? Tempo da primeira abertura? A
+  barra de título do Edge incomoda?

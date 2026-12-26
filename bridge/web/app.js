@@ -400,7 +400,7 @@ function abrirGrupo(g) {
 function desenharPartes() {
   const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = GRUPOS[g] || [];
   document.body.classList.toggle("tem-partes", partes.length > 1);
-  const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("");
+  const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("") + (NO_JOGO && typeof njFaixa === "function" ? njFaixa() : "");
   document.querySelectorAll(".partes").forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
   document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.classList.toggle("ativo", b.dataset.grupo === g));
 }
@@ -679,6 +679,7 @@ document.addEventListener("pointerdown", () => { try { somCtx = somCtx || new (w
 const SONS = { carcaca: [[660, 0], [880, 0.18], [990, 0.36]], bom: [[784, 0], [988, 0.12], [1175, 0.24], [1568, 0.36]],
   raro: [[523, 0], [784, 0.1], [1047, 0.2], [1568, 0.3], [2093, 0.4]], foto: [[1800, 0], [1200, 0.05]], tecla: [[880, 0]] };
 function tocarAviso(tipo) {
+  if (NO_JOGO) return;                                  // 26/12: a janela por cima do jogo não repete sons nem falas
   try {
     somCtx = somCtx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = somCtx.currentTime;
@@ -696,7 +697,7 @@ function tocarAviso(tipo) {
 // ---- novidades da versão: aparece uma vez a cada atualização (vale no PC e no celular)
 let novidadesChecadas = false;
 async function mostrarNovidades(vista) {
-  if (novidadesChecadas) return;
+  if (novidadesChecadas || NO_JOGO) return;
   novidadesChecadas = true;
   let lista = [];
   try { lista = await (await fetch("/novidades.json", { cache: "no-store" })).json(); } catch { return; }
@@ -1641,6 +1642,7 @@ try { if (localStorage.getItem("hs3_noite") === "1") setTimeout(() => alternarNo
 const earlEmAba = () => window.innerWidth <= 1000 || document.body.classList.contains("vertical");
 function alternarVertical(forcar) {
   const v = forcar !== undefined ? forcar : !document.body.classList.contains("vertical");
+  if (NO_JOGO) return;
   document.body.classList.toggle("vertical", v && window.innerWidth > 820);
   try { localStorage.setItem("hs3_vertical", v ? "1" : "0"); } catch {}
   const b = $("btn-vertical"); if (b) b.textContent = v ? "⇆ Horizontal" : "⇅ Vertical";
@@ -1806,7 +1808,7 @@ async function renderArmario(forcar) {
       </div>
     </div>
     <div class="mo-bloco">
-      <div class="mo-rotulo">1 · O que você vai caçar? ${ajuda("mochila_especies")}</div>
+      <div class="mo-rotulo">${NO_JOGO ? "" : "1 · "}O que você vai caçar? ${ajuda("mochila_especies")}</div>
       ${especiesHtml}
       <div class="mo-sub-rotulo">Contratos ${ajuda("mochila_contratos")}</div>
       <div class="mo-contratos">${contratos}</div>
@@ -1815,7 +1817,7 @@ async function renderArmario(forcar) {
       ${licHtml}
     </div>`;
   $("mo-p3").innerHTML = `<div class="mo-bloco">
-      <div class="mo-rotulo">2 · Sua mochila no jogo <span class="mo-dica">verde = serve para o que você escolheu</span></div>
+      <div class="mo-rotulo">${NO_JOGO ? "" : "2 · "}Sua mochila no jogo <span class="mo-dica">verde = serve para o que você escolheu</span></div>
       <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}</div>
       ${lida ? `<div class="mo-tabuleiro">${secao(MO_TIPOS[0])}${secao(MO_TIPOS[1])}${secao(MO_TIPOS[2])}</div>`
              : `<div class="mo-vazio-grande"><b>${d.em_reserva ? "Lendo a mochila…" : "Entre numa reserva no jogo"}</b><span>Os espaços aparecem aqui assim que o jogo responder.</span></div>`}

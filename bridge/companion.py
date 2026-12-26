@@ -73,6 +73,7 @@ import ameaca
 from earl_acoes import EarlAcoes
 from luneta import Luneta
 from municao_tela import MunicaoTela
+from mochila_jogo import MochilaJogo
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
 from cameras import Cameras
@@ -171,6 +172,7 @@ CONFIG_PADRAO = {
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
     "municao_tecla": "T",     # 26/12: segurar abre a lista de munição na tela do jogo ("" = desligada; municao_tela.py)
+    "mochila_tecla": "Y",     # 26/12: abre a Mochila do app por cima do jogo ("" = desligada; mochila_jogo.py)
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
     "cameras_avisos": True,       # aviso no jogo quando a câmera com sinal pega algo importante
@@ -745,7 +747,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3209,8 +3211,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
                 self.enviar_comando(["cao_alcance"])
             return {"ok": True}
-        # 10/12: tecla da luneta; 26/12: a da lista de munição na tela ("" desliga)
-        if chave in ("luneta_tecla", "municao_tecla") and (valor in voz_cao.TECLAS or valor == ""):
+        # 10/12: tecla da luneta; 26/12: a da lista de munição e a da mochila na tela ("" desliga)
+        if chave in ("luneta_tecla", "municao_tecla", "mochila_tecla") and (valor in voz_cao.TECLAS or valor == ""):
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
@@ -6422,6 +6424,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
             self._passo("cuidar_municao_tela", self.cuidar_municao_tela)
+            self._passo("cuidar_mochila_jogo", self.cuidar_mochila_jogo)
             self._passo("cuidar_earl", self.cuidar_earl)
             self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área
             self._passo("avulsas", self.avulsas_cuidar)
@@ -6464,6 +6467,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self._passo("manter_ofertas", self.manter_ofertas)
 
     GRAVAR_DEPOIS_S = 120
+
+    def abrir_janela_app(self, caminho):
+        abrir_janela(f"http://localhost:{self.cfg['porta']}{caminho}")
 
     def gravar_ao_sair(self):
         """Antes de o app fechar ou reiniciar: grava o que estava esperando (sem travar a saída se o ciclo estiver preso)."""
@@ -6802,7 +6808,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
-                           "municao_teclas": self.municao_teclas_info(),
+                           "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
@@ -7451,7 +7457,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(403, {"ok": False, "erro": "Pedido de outro site recusado."})
         if not self.porteiro():
             return
-        if self.path in ("/api/sair", "/api/instalacao", "/api/celular", "/api/historia_voltar") and not self.local():
+        if self.path in ("/api/sair", "/api/instalacao", "/api/celular", "/api/historia_voltar", "/api/mochila_jogo") and not self.local():
             return self.responder(403, {"ok": False, "erro": "Isso só pode ser feito no app do PC."})
         tam = int(self.headers.get("Content-Length") or 0)
         try:
@@ -7461,7 +7467,7 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path
         if p == "/api/sair":
             self.responder(200, {"ok": True})
-            threading.Timer(0.5, lambda: (APP.gravar_ao_sair(), os._exit(0))).start()
+            threading.Timer(0.5, lambda: (APP.mochila_jogo_sair(), APP.gravar_ao_sair(), os._exit(0))).start()
             return
         if p == "/api/celular":
             if corpo.get("acao") == "novo_pin":
@@ -7470,6 +7476,8 @@ class Handler(BaseHTTPRequestHandler):
                 APP.cfg["celular"] = bool(corpo["ligado"])
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
+        if p == "/api/mochila_jogo":   # 26/12: a mochila por cima do jogo pede para fechar
+            return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao")))
         if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
             if self.local() and str(corpo.get("t", ""))[:200] != getattr(APP, "_tela_txt", None):   # só quando muda
                 APP._tela_txt = str(corpo.get("t", ""))[:200]
@@ -7634,7 +7642,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.luneta_alternar())
         if p == "/api/detectar_tecla":   # 19/12: espera o jogador apertar a tecla/botão que quer usar (só no PC)
             chave = corpo.get("chave")
-            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla", "municao_tecla"):
+            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla", "municao_tecla", "mochila_tecla"):
                 return self.responder(200, {"ok": False, "erro": "Opção desconhecida."})
             if not self.local() or os.name != "nt":
                 return self.responder(200, {"ok": False, "erro": "Isso funciona só no app aberto no PC."})

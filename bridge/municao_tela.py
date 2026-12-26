@@ -163,9 +163,7 @@ class MunicaoTela:
         return self.tecla_info("municao_tecla", self.municao_tecla())
 
     def _munt_tecla_vale(self):
-        """A tecla escolhida, se outra opção do app não usa a mesma (os Ajustes avisam)."""
-        t = self.municao_tecla()
-        return None if t in voz_cao.teclas_do_app(self.cfg, "municao_tecla") else t
+        return voz_cao.tecla_que_vale(self.cfg, "municao_tecla", self.municao_tecla())
 
     def cuidar_municao_tela(self):
         ligado = bool(self._munt_tecla_vale()) and os.name == "nt"

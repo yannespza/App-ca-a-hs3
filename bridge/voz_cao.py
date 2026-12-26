@@ -626,11 +626,17 @@ def teclas_do_app(cfg, menos=None):
     if cfg.get("voz_cao") and menos != "voz_cao_tecla":
         r[tecla_da_config(cfg.get("voz_cao_tecla"))] = "voz do cão (app)"
     for chave, padrao, nome in (("luneta_tecla", "H", "luneta (app)"), ("earl_tecla", None, "Pergunte ao Earl (app)"),
-                                ("municao_tecla", "T", "lista de munição (app)")):
+                                ("municao_tecla", "T", "lista de munição (app)"),
+                                ("mochila_tecla", "Y", "mochila na tela (app)")):
         t = cfg.get(chave, padrao)
         if chave != menos and t in TECLAS:
             r.setdefault(t, nome)
     return r
+
+
+def tecla_que_vale(cfg, chave, t):
+    """A tecla escolhida, se outra opção do app não usa a mesma (os Ajustes avisam)."""
+    return None if t in teclas_do_app(cfg, chave) else t
 
 
 def ocupadas_com_app(cfg, acoes, menos=None):

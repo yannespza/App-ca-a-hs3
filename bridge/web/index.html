@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <title>Painel do Caçador HS3</title>
+<script>var NO_JOGO=/[?&]mochila=1/.test(location.search);if(NO_JOGO)document.title="Mochila no jogo"</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="/lib/leaflet.css">
@@ -18,6 +19,7 @@
 <meta name="theme-color" content="#3a2316">
 </head>
 <body>
+<script>if(NO_JOGO)document.body.className="no-jogo"</script>
 <script>try{var bv=localStorage.getItem("hs3_visual");if(bv&&bv!=="rancho"&&/^[a-z]+$/.test(bv))document.body.className+=" v-org v-"+bv}catch(e){}</script>
 <div class="app">
 
@@ -214,5 +216,6 @@
 <script src="/cameras.js"></script>
 <script src="/historia.js"></script>
 <script src="/marcos.js"></script>
+<script src="/no_jogo.js"></script>
 </body>
 </html>
