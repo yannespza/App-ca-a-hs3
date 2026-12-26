@@ -1689,6 +1689,7 @@ try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alterna
 (() => {
   let t, ult = "";
   const manda = () => {
+    if (NO_JOGO) return;                      // as páginas montadas para o jogo não são a janela do app
     const s = `${innerWidth}x${innerHeight} escala=${devicePixelRatio} tela=${screen.width}x${screen.height} ` +
       `pos=${screenX},${screenY} vertical=${document.body.classList.contains("vertical")} topo=${Math.round($("btn-menu")?.closest(".topo")?.offsetHeight || 0)}`;
     if (s === ult) return;
