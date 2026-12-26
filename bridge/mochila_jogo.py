@@ -212,7 +212,7 @@ class MochilaJogo:
                     c.esconder()
                 return
             try:
-                c.passo(time.monotonic(), voz_cao.tecla_apertada(voz_cao.TECLAS[nome][0]))
+                c.passo(time.monotonic(), voz_cao.tecla_foi_apertada(voz_cao.TECLAS[nome][0]))
             except Exception as e:
                 print("mochila no jogo:", e)
                 time.sleep(1)

@@ -3257,7 +3257,17 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
 
     def equipamento(self):
         e = self.cache.json(self.caminho("equipamento.json"), {})
-        return e if isinstance(e, dict) else {}       # arquivo pela metade (o mod gravando) vira lista/None
+        e = e if isinstance(e, dict) else {}          # arquivo pela metade (o mod gravando) vira lista/None
+        # 26/12 (no jogo): no menu o mod grava tudo vazio, e nos 90 s depois de carregar o mapa ele não lê de novo; a
+        # tecla da munição dizia "pegue a arma na mão". Vale a última leitura boa deste mesmo save
+        save = self.cfg.get("carreira_atual")
+        if e.get("mochila") or e.get("comprados"):
+            self._equip_bom = (save, e)
+        else:
+            antes = getattr(self, "_equip_bom", None)
+            if antes and antes[0] == save:
+                return antes[1]
+        return e
 
     def tabela_calibres(self):
         """Tabela espécie × calibre do jogo. Cada reserva exporta só o que carregou, então o app junta tudo

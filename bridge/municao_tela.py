@@ -200,8 +200,8 @@ class MunicaoTela:
                         self.aviso_tecla = {"ts": time.time(), "texto": f"Munição: {r.get('erro')}."}
                     continue
                 esq, dir_ = (VK_DIR, VK_ESQ) if _botoes_trocados() else (VK_ESQ, VK_DIR)
-                foi = voz_cao.tecla_foi_apertada            # clique rápido, entre duas leituras, também vale
-                ac = k.aberto(ap(vk), foi(esq), foi(dir_), any(ap(v) for v in VK_JANELAS))
+                foi = voz_cao.tecla_foi_apertada            # toque rápido, entre duas leituras, também vale
+                ac = k.aberto(foi(vk), foi(esq), foi(dir_), any([foi(v) for v in VK_JANELAS]))
                 if not ac and (agora - abriu > LISTA_S or not voz_cao.jogo_na_frente()):
                     ac = "fechar"
                 if ac:

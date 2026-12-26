@@ -330,6 +330,23 @@ def na_mao(item, espaco, mochila, classe="B_GunInstance_X_C"):
     return painel.arma_na_mao(c)
 
 
+import companion
+
+
+def equip(leituras):
+    """O que equipamento() devolve a cada leitura (carreira, conteúdo do arquivo)."""
+    c, r = types.SimpleNamespace(cfg={}, caminho=lambda n: n), []
+    for carreira, arq in leituras:
+        c.cfg["carreira_atual"], c.cache = carreira, types.SimpleNamespace(json=lambda n, p=None, a=arq: a)
+        r.append(companion.Companion.equipamento(c))
+    return r
+
+
+CHEIA, VAZIA = {"mochila": [{"item": "x"}], "comprados": []}, {"mochila": [], "comprados": []}
+confere(equip([("A", CHEIA), ("A", VAZIA)])[1] is CHEIA, "mochila vazia do menu: vale a última leitura boa")
+confere(equip([("A", CHEIA), ("B", VAZIA)])[1] is VAZIA and equip([("A", VAZIA)])[0] is VAZIA and equip([("A", [])])[0] == {},
+        "outra carreira ou primeira leitura: não inventa mochila")
+
 HELIX = "ID_Merkel_Helix_Speedster"
 confere(na_mao("ID_Beretta_BRX1", 4, [HELIX, "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_C", "mão: a variante é reconhecida")
 confere(na_mao("ID_Beretta_BRX1", 4, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_C"

@@ -1357,7 +1357,7 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Foto noturna: a "cor pura" (`CaptureSource` 7) era tirada 0,4 s depois da foto com flash e quem se mexia saía com um
   vulto ao lado. Agora é tirada no mesmo instante (volta para `CaptureSource` 2 antes da foto de flash fraco).
 
-## Lista de munição na tela do jogo (26/12, `municao_tela.py` + `Scripts/municao_tela.lua`) — AINDA NÃO TESTADA NO JOGO
+## Lista de munição na tela do jogo (26/12, `municao_tela.py` + `Scripts/municao_tela.lua`)
 
 - Pedido (07h34): segurar uma tecla por 1 s, a lista aparece e o mouse fica livre para clicar, como na tela de abate.
 - O app lê a tecla (padrão T) e o clique pelo Windows, desenha a lista e escreve `cards\munt_cmd.txt`; o mod lê a cada 0,1 s.
@@ -1367,18 +1367,28 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Linha debaixo do mouse: `WidgetLayoutLibrary` (`GetMousePositionOnViewport`, `GetViewportSize` ÷ `GetViewportScale`).
 - Troca: o caminho de sempre (`mochila.lua` › `municao` + `repuxar`), sem esperar o laço de 1 s.
 - O mouse volta ao jogo sozinho em 20 s sem resposta do app, na tela de abate ou em qualquer erro.
-- A conferir no jogo: se o CommonUI aceita os dois modos de entrada; se `nil` passa no lugar do widget; posição da faixa; Esc com a
-  lista aberta; pente e reserva depois da troca; um tiro de verdade com a munição nova.
+- Testada no jogo em 26/12 (HELIX e BRX 1 Carbon): abre, acende a linha certa, o clique não atira, troca sem mexer no pente,
+  fecha com a tecla, com clique fora, com Esc e sozinha; câmera e andar voltam na hora. Falta só um tiro de verdade.
+- Variante de arma: `EquippedInstance` da BRX 1 Carbon (`ID_Beretta_BRX1_C`) é `B_GunInstance_Beretta_BRX1_C`, igual à da BRX 1.
+  `painel.arma_na_mao` acha a variante na mochila (e pelo espaço, se houver duas); o comando "abrir" leva o nome cru do mod.
+- `SaveInventoryData(true)` para o jogo ~0,8 s; com `false` ("não preciso na hora") para 0 ms e o save sai em ~1 s.
+- `exportarTeclas`: cada tecla vem embrulhada (`LocalUnrealParam`); sem `k:get()` tudo vira `nil`.
+- No menu o `equipamento.json` sai vazio e só é refeito 90 s depois de o mapa carregar (período calmo). O app usa a última leitura
+  boa da mesma carreira (`companion.equipamento`).
+- Toque mais curto que a volta de 20 ms: `GetAsyncKeyState` também no bit "apertada desde a última consulta".
 
-## Mochila do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`) — AINDA NÃO TESTADA NO PC
+## Mochila do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`)
 
 - Tecla padrão Y. Uma segunda janela do Edge/Chrome (mesmo perfil da janela do app) abre `/?mochila=1`: a mesma página, com
   `NO_JOGO` ligado e só o grupo Mochila (Mochila, Loja, Caminhonete). O mod não participa; não pede reabrir o jogo.
 - A janela é achada pelo título ("Mochila no jogo"), posta sempre por cima (`HWND_TOPMOST`) no meio da janela do jogo
   (70% x 90%) e, ao fechar, só escondida (`SW_HIDE`). Escondida, a página não faz pedidos (`document.hidden` fingido por foco).
 - Pegar a frente de um processo de fundo: tecla vazia (`keybd_event(0)`) + `SetForegroundWindow`; se não der, minimizar e restaurar.
-- Com a janela na frente, quem fecha pela tecla é a página (sabe se há texto sendo escrito) por `POST /api/mochila_jogo`.
+- A tecla fecha pelo app e pela página; a página avisa quando você escreve num campo (`POST /api/mochila_jogo`: fechar, escrevendo, parou).
 - Tela cheia exclusiva: `SHQueryUserNotificationState` = 3 → avisa e não abre.
 - `zoom` no `<html>` pela largura (1300 px = 1): em 4K fica legível. Alturas em `vh` precisam ser divididas por `--nj-z`.
-- A conferir no PC: a janela pega e devolve a frente? A câmera do jogo volta a responder na hora? Tempo da primeira abertura? A
-  barra de título do Edge incomoda?
+- Testada no PC em 26/12: abre por cima, pega e devolve a frente; munição, acessório, trocar, tirar, montar automática, setups,
+  "Setup anterior", recarregar, Loja, Caminhonete e licença funcionam com o jogo aberto.
+- Criada em monitor de outra escala, a janela era aumentada 1,5 vez pelo Windows ao mudar de tela: o tamanho é pedido de novo até
+  ficar certo em duas conferências. O Edge não avisa `focus` ao reexibir a janela: a página também acorda com mouse, tamanho e
+  `hasFocus()`.
