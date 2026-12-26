@@ -1439,8 +1439,9 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   da lista; roda do mouse; M com o painel aberto troca para o mapa (96% da tela), roda aproxima e arrastar move; lista da Viagem
   rápida; lista de escolha dos Ajustes; fechar com Y, com Esc (primeiro a janelinha, depois o painel), com "Voltar ao jogo" e com
   clique fora. `SetDesiredSizeOverride` valeu (o script não precisou esticar). 175 fotos em 110 s de uso; nenhum erro no
-  `output.txt` nem no `UE4SS.log`. **Não testado:** M abrindo direto no mapa a partir do jogo (a ferramenta de teste não deixa
-  apertar uma tecla que o app registrou como atalho), viajar pela lista, escrever numa caixa de texto, jogo em tela cheia de verdade.
+  `output.txt` nem no `UE4SS.log`. Às 16h38, com a permissão de atalhos do sistema na ferramenta de teste: M no jogo abre direto o mapa do
+  app dentro do jogo, M de novo fecha, "Mapa do jogo" abre o original e o M seguinte fecha só ele (o do app não reabre).
+  **Não testado:** viajar pela lista, escrever numa caixa de texto, jogo em tela cheia de verdade.
 - **Print com o que o app desenha no jogo:** o F9 esconde o HUD (onde o painel e o mini-mapa moram). `POST /api/print_jogo`
   (só pedido do próprio PC e com o jogo na frente) guarda a tela inteira em `prints\` do app, fora do álbum.
 - **Testes sem o jogo:** `tools/teste_tela.py` roda o `painel_tela.lua` de verdade num jogo de mentira (`tools/jogo_falso_painel.lua`,
