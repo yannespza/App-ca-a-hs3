@@ -183,11 +183,13 @@ class Controle:
         self.abrir_mapa_jogo = None
         self.trava = threading.RLock()    # a página responde por outra linha do programa
 
-    def passo(self, agora, tecla, mapa=False, vk_mapa_jogo=None):
+    def passo(self, agora, tecla, mapa=False, vk_mapa_jogo=None, mapa_vale=True):
+        """mapa_vale: a tecla do mapa é do app neste instante. O que conta é a hora em que ela desceu: no toque que fecha o
+        mapa do jogo ela ainda era do jogo (26/12, no jogo: o do app abria em seguida)."""
         with self.trava:
-            self._passo(agora, tecla, mapa, vk_mapa_jogo)
+            self._passo(agora, tecla, mapa, vk_mapa_jogo, mapa_vale)
 
-    def _passo(self, agora, tecla, mapa, vk_mapa_jogo):
+    def _passo(self, agora, tecla, mapa, vk_mapa_jogo, mapa_vale):
         apertou = [q for q, t in (("painel", tecla), ("mapa", mapa)) if t and not self.antes[q]]
         self.antes = {"painel": tecla, "mapa": mapa}
         pedido, self.pedido = self.pedido, None
@@ -196,7 +198,7 @@ class Controle:
             if vk_mapa_jogo and self.jogo_na_frente():
                 self.jan.apertar(vk_mapa_jogo)
             return
-        if agora < self.solta_ate and "mapa" in apertou:
+        if "mapa" in apertou and (agora < self.solta_ate or not (mapa_vale or self.aberta)):
             apertou.remove("mapa")
         if not self.aberta:
             if apertou and self.jogo_na_frente() and self.pode():
@@ -338,7 +340,7 @@ class MochilaJogo:
                 jan.prender(vk if vale_mapa and not c.aberta and agora >= c.solta_ate and vk > 6 else None)     # botão do mouse não prende
                 foi = voz_cao.tecla_foi_apertada
                 m = bool(vk and (foi(vk) | jan.presa_apertada()))
-                c.passo(agora, bool(painel and foi(voz_cao.TECLAS[painel][0])), m and (vale_mapa or c.aberta), vk_jogo)
+                c.passo(agora, bool(painel and foi(voz_cao.TECLAS[painel][0])), m, vk_jogo, vale_mapa)
             except Exception as e:
                 print("painel no jogo:", e)
                 time.sleep(1)

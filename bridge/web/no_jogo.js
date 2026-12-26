@@ -26,9 +26,16 @@ if (NO_JOGO) (() => {
     if (aba === "mapa") for (const ms of [0, 120, 400]) setTimeout(() => mapa.invalidateSize(), ms);
     post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel" }).catch(() => {});
   };
+  // o mapa abre com você à vista e a tela toda ocupada, mesmo perto da borda da reserva
+  const enquadrar = () => {
+    const eu = ultimoEstado?.estado?.pos;
+    marcarSeguindo(false);
+    if (eu) mapa.setView(toLL(eu), Math.max(mapa.getZoom(), -1, mapa.getBoundsZoom(limites, true)), { animate: false });
+    mapa.panInsideBounds(limites, { animate: false });
+  };
   const irQual = (qual) => {
     if (document.querySelector(".mo-modal") && (qual === "mapa") === (abaAtual === "mapa")) return;
-    if (qual === "mapa") { irPara("mapa"); centralizar(); }
+    if (qual === "mapa") { irPara("mapa"); enquadrar(); setTimeout(enquadrar, 420); }
     else { irPara(abaAtual === "mapa" ? doPainel : abaAtual); if (abaAtual === "armario") renderArmario(true); }
   };
   const pedida = async () => { try { return (await post("/api/mochila_jogo", {})).aba || "painel"; } catch { return "painel"; } };
@@ -48,7 +55,13 @@ if (NO_JOGO) (() => {
   for (const ev of ["focus", "pointermove", "pointerdown", "keydown", "resize"]) addEventListener(ev, acordar, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acordar(); else parada = true; });
   setInterval(() => { if (parada && document.hasFocus()) acordar(); }, 300);
-  pedida().then(q => q === "mapa" ? irPara("mapa") : irPara(doPainel));
+  pedida().then(q => {
+    if (q !== "mapa") return irPara(doPainel);
+    irQual(q);
+    // a primeira vez: a posição e a imagem do mapa ainda estão chegando
+    let n = 0;
+    const t = setInterval(() => { if (++n > 20 || abaAtual !== "mapa") return clearInterval(t); if (camadaImagem && ultimoEstado?.estado?.pos) { clearInterval(t); setTimeout(enquadrar, 200); } }, 250);
+  });
   let faixa = "";                        // créditos e tecla chegam depois da página
   setInterval(() => { if (!parada && njFaixa() !== faixa) { faixa = njFaixa(); desenharPartes(); } }, 1000);
 
