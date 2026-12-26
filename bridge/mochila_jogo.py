@@ -255,6 +255,12 @@ class Controle:
         self.aberta, self.visto, self.fora, self.pedido = True, self.jan.frente() == self.h, None, None
         self.escrevendo = False
 
+    def recolher(self):
+        """O app reiniciou (atualização) com o painel aberto: a janela que sobrou por cima do jogo é escondida e reaproveitada."""
+        self.h = self.jan.achar()
+        if self.h:
+            self.jan.esconder(self.h)
+
     def esconder(self, voltar=True):
         self.aberta, self.fora = False, None
         if self.jan.existe(self.h):
@@ -319,6 +325,7 @@ class MochilaJogo:
             self.aviso_tecla = {"ts": time.time(), "texto": t[0].upper() + t[1:] + "."}
             print("painel no jogo:", t)
         c = self._mj = Controle(jan, lambda: self._mj_abrir_pagina(jan), self.em_reserva, voz_cao.jogo_na_frente, avisar)
+        c.recolher()
         vez, vale_mapa, vk_jogo = 0, False, None
         while True:
             time.sleep(0.02)
