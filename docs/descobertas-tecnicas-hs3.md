@@ -1399,8 +1399,8 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   a mesma página do painel (`/?mochila=1&tela=1`) e a do mini-mapa (`/?mini=1`). O app conversa com ele pelo protocolo de depuração
   (`--remote-debugging-port=0`, porta lida de `DevToolsActivePort`; WebSocket escrito à mão, sem biblioteca): `Page.startScreencast`
   manda um JPEG a cada mudança da página, o app grava em `cards\ptela_N.jpg` e o mod mostra com `ImportFileAsTexture2D` numa
-  `UMG.Image` do HUD (o mesmo caminho da lista de munição). Mouse, roda e teclas: ganchos do Windows (`WH_MOUSE_LL`, `WH_KEYBOARD_LL`)
-  só enquanto o painel está aberto, repassados com `Input.dispatchMouseEvent` / `dispatchKeyEvent`.
+  `UMG.Image` do HUD (o mesmo caminho da lista de munição). Mouse, roda e teclas são lidos pelo Windows só enquanto o painel
+  está aberto (ver "Mouse e teclado" abaixo) e repassados com `Input.dispatchMouseEvent` / `dispatchKeyEvent`.
 - **Custo medido no jogo (sonda de 26/12 15h12, 4K, escala do HUD 1,000):** carregar uma imagem de 1950x1410 leva 28–36 ms em PNG e
   **9 ms em JPEG**; 1300x940: 13 ms e 4–5 ms; 475x475 (mini-mapa): ~1 ms em JPEG. Por isso tudo vai em JPEG. `ImportFileAsTexture2D`
   aceita JPEG; `KismetSystemLibrary:CollectGarbage()` pode ser chamado pelo mod.
@@ -1420,6 +1420,29 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   de dentro do jogo acompanha.
 - **`zoom` do CSS e o Leaflet:** com `zoom` num elemento de largura `100vw`, o mapa media a largura sem o zoom e o jogador ficava fora do
   meio do mini-mapa. A largura e a altura do `#mapa` passam a ser a da página dividida pelo zoom.
+- **O Edge troca de processo ao abrir (v0.1.564, no PC do dono):** o `msedge.exe` lançado saiu em menos de 1 s e deixou outro
+  no lugar; o app achou que o navegador tinha fechado e desistiu em silêncio (o outro ficou vivo, com a porta aberta e a página
+  `edge://sync-confirmation-dialog/`). Desde a 0.1.565 quem diz que ligou é a porta respondendo, as conversas locais não passam
+  por proxy, toda falha vai para o registro e há nova tentativa em 90 s. Ao fechar, o navegador é fechado pela porta (`Browser.close`).
+- **Mouse e teclado (0.1.565):** "entrada crua" do Windows (`WM_INPUT` com `RIDEV_INPUTSINK` numa janela só de mensagens), que
+  entrega cópias sem ninguém esperar por nós; a posição vem de `GetCursorPos`. Ganchos (`WH_MOUSE_LL`) ficaram só de reserva,
+  porque cada evento do mouse esperaria o Python.
+- **O jogo recebe o Esc mesmo com `SetInputMode_UIOnlyEx`** e abre o menu de pausa por cima do painel (visto em 26/12 16h22).
+  Desde a 0.1.566 um gancho só do teclado segura o Esc enquanto o painel está aberto e o jogo está na frente (devolve 1); as outras
+  teclas passam direto. Fechado o painel, o Esc volta a ser do jogo.
+- **Lista de escolha (`<select>`):** o navegador sem janela não tem onde desenhar a lista nativa; a página desenha a dela
+  (`.nj-lista`). Com `zoom` no `html`, `getBoundingClientRect` vem em pontos da tela e `left/top` de um `position: fixed` são
+  lidos em pontos da página: é preciso dividir pelo zoom (sem isso a lista nascia fora da tela).
+- **Testado no jogo em 26/12, 16h20–16h32 (v0.1.565 e 0.1.566, 4K, Colorado):** mini-mapa no alto à esquerda com você no meio,
+  some com o painel e com o menu de pausa e volta depois; andar com W com ele à vista; Y abre o painel em 0,26–0,34 s (foto da
+  página em ~0,2 s, resposta do jogo em ~0,1 s); cliques nas abas Mochila, Missões, Animais, Caçadas e Ajustes; clique num item
+  da lista; roda do mouse; M com o painel aberto troca para o mapa (96% da tela), roda aproxima e arrastar move; lista da Viagem
+  rápida; lista de escolha dos Ajustes; fechar com Y, com Esc (primeiro a janelinha, depois o painel), com "Voltar ao jogo" e com
+  clique fora. `SetDesiredSizeOverride` valeu (o script não precisou esticar). 175 fotos em 110 s de uso; nenhum erro no
+  `output.txt` nem no `UE4SS.log`. **Não testado:** M abrindo direto no mapa a partir do jogo (a ferramenta de teste não deixa
+  apertar uma tecla que o app registrou como atalho), viajar pela lista, escrever numa caixa de texto, jogo em tela cheia de verdade.
+- **Print com o que o app desenha no jogo:** o F9 esconde o HUD (onde o painel e o mini-mapa moram). `POST /api/print_jogo`
+  (só pedido do próprio PC e com o jogo na frente) guarda a tela inteira em `prints\` do app, fora do álbum.
 - **Testes sem o jogo:** `tools/teste_tela.py` roda o `painel_tela.lua` de verdade num jogo de mentira (`tools/jogo_falso_painel.lua`,
   precisa do programa `lua`) conversando com o `tela_jogo.py` pelos arquivos de `cards`.
 
