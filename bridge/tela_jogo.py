@@ -390,6 +390,8 @@ class Entrada:
         self.fila, self.trava = [], threading.Lock()
         self.linha, self.id_linha, self.ligada = None, None, False
         self.jeito = None
+        self.engole_esc = lambda: False           # o Esc é só do painel agora? (painel aberto e o jogo na frente)
+        self.esc_preso = False
 
     def ligar(self):
         if self.ligada or os.name != "nt":
@@ -419,6 +421,9 @@ class Entrada:
             self.jeito = jeito
             print("painel no jogo: mouse e teclado lidos por", "entrada crua do Windows" if jeito == "crua" else "ganchos do Windows")
 
+    def janela_na_frente(self):
+        return ctypes.windll.user32.GetForegroundWindow() if os.name == "nt" else None
+
     def _por(self, tipo, x, y, botao="left", dy=0):
         with self.trava:
             if tipo == "mover" and self.fila and self.fila[-1][0] == "mover":
@@ -443,6 +448,38 @@ class Entrada:
         finally:
             if self.linha is minha:
                 self.id_linha = None
+
+    def _gancho_esc(self, u):
+        """Prende o Esc enquanto o painel está aberto: sem isso o jogo também o recebe e abre o menu de pausa por cima
+        do painel (visto no jogo em 26/12). Um gancho só do teclado, que só segura essa tecla; as outras passam direto.
+        Devolve (gancho, função guardada) para quem chamou soltar depois."""
+        from ctypes import wintypes
+
+        class Tecla(ctypes.Structure):
+            _fields_ = [("vk", wintypes.DWORD), ("scan", wintypes.DWORD), ("flags", wintypes.DWORD), ("hora", wintypes.DWORD),
+                        ("extra", ctypes.c_void_p)]
+        tipo = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+        u.CallNextHookEx.argtypes = [wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+        u.CallNextHookEx.restype = ctypes.c_ssize_t
+        u.SetWindowsHookExW.argtypes = [ctypes.c_int, tipo, wintypes.HINSTANCE, wintypes.DWORD]
+        u.SetWindowsHookExW.restype = wintypes.HHOOK
+        u.UnhookWindowsHookEx.argtypes = [wintypes.HHOOK]
+
+        def do_teclado(n, w, l):
+            try:
+                if n == 0:
+                    t = ctypes.cast(l, ctypes.POINTER(Tecla)).contents
+                    if t.vk == 27 and self.engole_esc():
+                        if w in (0x0100, 0x0104):
+                            self._por("tecla", 27, t.scan, "", 0)
+                        return 1                                    # o jogo não fica sabendo
+            except Exception:
+                pass
+            return u.CallNextHookEx(None, n, w, l)
+        f = tipo(do_teclado)
+        g = u.SetWindowsHookExW(13, f, None, 0)
+        self.esc_preso = bool(g)
+        return g, f
 
     def _crua(self, u):
         """Entrada crua. Devolve False se o Windows não aceitou (aí quem chamou usa os ganchos)."""
@@ -505,7 +542,7 @@ class Entrada:
                                 self._por("roda", ponto.x, ponto.y, "left", ctypes.c_short(m.usButtonData).value)
                         elif cab.dwType == 1:                           # teclado
                             t = Teclado.from_buffer(buf, tam_cabeca)
-                            if not t.Flags & 1 and t.VKey < 255:        # tecla desceu
+                            if not t.Flags & 1 and t.VKey < 255 and not (t.VKey == 27 and self.esc_preso):      # tecla desceu
                                 self._por("tecla", t.VKey, t.MakeCode, "", 0)
                 except Exception:
                     pass
@@ -529,9 +566,16 @@ class Entrada:
             if not u.RegisterRawInputDevices(pedidos, 2, ctypes.sizeof(Aparelho)):
                 return False
             self._dizer("crua")
+            esc, guardada_esc = self._gancho_esc(u)
             msg = wintypes.MSG()
-            while self.ligada and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-                u.DispatchMessageW(ctypes.byref(msg))
+            try:
+                while self.ligada and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                    u.DispatchMessageW(ctypes.byref(msg))
+            finally:
+                self.esc_preso = False
+                if esc:
+                    u.UnhookWindowsHookEx(esc)
+                del guardada_esc
             return True
         finally:
             # nota: tirar o registro vale para o programa todo; ninguém mais no app usa entrada crua
@@ -566,9 +610,12 @@ class Entrada:
             return u.CallNextHookEx(None, n, w, l)
 
         def do_teclado(n, w, l):
-            if n == 0 and w in (0x0100, 0x0104):                                  # tecla desceu
+            if n == 0:
                 t = ctypes.cast(l, ctypes.POINTER(Tecla)).contents
-                self._por("tecla", t.vk, t.scan, "", 0)
+                if w in (0x0100, 0x0104):                                         # tecla desceu
+                    self._por("tecla", t.vk, t.scan, "", 0)
+                if t.vk == 27 and self.engole_esc():
+                    return 1                                                      # o Esc é só do painel
             return u.CallNextHookEx(None, n, w, l)
         f1, f2 = tipo(do_mouse), tipo(do_teclado)
         g1, g2 = u.SetWindowsHookExW(14, f1, None, 0), u.SetWindowsHookExW(13, f2, None, 0)
@@ -790,6 +837,9 @@ class Tela:
             return None
         with self.trava:
             self.aberta, self.vivo_em = True, time.monotonic()
+        self.hwnd_jogo = hwnd_jogo
+        if hasattr(self.entrada, "janela_na_frente"):
+            self.entrada.engole_esc = lambda: self.aberta and self.entrada.janela_na_frente() == self.hwnd_jogo
         self.aberta_em = time.monotonic()
         print(f"painel no jogo: aberto ({aba}) em {self.aberta_em - t0:.2f} s (foto da página em {t1 - t0:.2f} s, jogo em {self.aberta_em - t1:.2f} s), "
               f"jogo {jogo[2]}x{jogo[3]} em {jogo[0]},{jogo[1]}, painel {self.lugar[2]}x{self.lugar[3]}, foto {'x'.join(map(str, self.pag.medida or ()))}")

@@ -166,10 +166,14 @@ else if (NO_JOGO) (() => {
     if (!s || s.disabled || e.button) return;
     e.preventDefault();
     document.querySelector(".nj-lista")?.remove();
+    // a página inteira tem zoom (--nj-z): as medidas vêm em pontos da tela e a posição da lista é dada em pontos da
+    // página, z vezes menores (26/12, no jogo: sem a conta a lista nascia fora da tela)
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     const r = s.getBoundingClientRect(), cx = document.createElement("div"), embaixo = innerHeight - r.bottom, cima = r.top;
+    const px = (v) => Math.round(v / z) + "px";
     cx.className = "nj-lista";
-    cx.style.cssText = `left:${Math.round(r.left)}px;min-width:${Math.round(r.width)}px;` + (embaixo >= 220 || embaixo >= cima
-      ? `top:${Math.round(r.bottom)}px;max-height:${Math.round(embaixo - 10)}px` : `bottom:${Math.round(innerHeight - r.top)}px;max-height:${Math.round(cima - 10)}px`);
+    cx.style.cssText = `left:${px(r.left)};min-width:${px(r.width)};` + (embaixo >= 220 || embaixo >= cima
+      ? `top:${px(r.bottom)};max-height:${px(embaixo - 10)}` : `bottom:${px(innerHeight - r.top)};max-height:${px(cima - 10)}`);
     cx.innerHTML = [...s.options].map((o, i) => `<button type="button" class="${i === s.selectedIndex ? "ativo" : ""}" data-i="${i}" ${o.disabled ? "disabled" : ""}>${esc(o.textContent)}</button>`).join("");
     const fora = (ev) => { if (!cx.contains(ev.target)) { cx.remove(); removeEventListener("mousedown", fora, true); } };
     cx.onclick = (ev) => {
