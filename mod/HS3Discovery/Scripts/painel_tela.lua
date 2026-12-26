@@ -10,8 +10,8 @@
 --      fechar seq
 --  * cards\ptela_quadro.txt = "seq n foto.jpg larg alt": a foto mais nova do painel (lida a cada PASSO ms com ele aberto)
 --  * cards\ptela_estado.txt = "aberta seq" | "recusada seq motivo" | "fechada seq motivo" (o app lê)
---  * cards\ptela_mini.txt = "n foto.jpg canto lado bate" ou "0": o mini-mapa (lido a cada 0,1 s; não é apagado). "bate"
---    muda a cada segundo enquanto o app está vivo; parado por MINI_LIMITE s, o mini-mapa some.
+--  * cards\ptela_mini.txt = "n foto.jpg canto lado bate" ou "0": o mini-mapa (lido a cada 0,5 s; não é apagado). "bate"
+--    muda a cada 3 s enquanto o app está vivo; parado por MINI_LIMITE s, o mini-mapa some.
 --  * cards\ptela_mod.txt: este script regrava a cada 10 s enquanto o jogo roda. É assim que o app sabe que o jogo
 --    aberto já tem este script (depois de atualizar, só vale ao fechar e abrir o jogo).
 --
@@ -22,12 +22,19 @@
 local M = {}
 _G.HS3_PTELA = _G.HS3_PTELA or {}
 local L = _G.HS3_PTELA
-local PASSO, LIMITE, LIMPAR, MINI_LIMITE = 30, 12, 25, 5
+local PASSO, LIMITE, LIMPAR, MINI_LIMITE = 30, 12, 25, 12
+local MINI_LER = 5                     -- o arquivo do mini-mapa é lido a cada 5 voltas (0,5 s); o app o regrava a cada 3 s
 local SEM_TOQUE, RECOLHIDO = 3, 1
 local ESQ, CENTRO, DIR_, CIMA, BAIXO = 1, 2, 3, 1, 3
 local IMG_PAINEL, IMG_MINI = "HS3PainelTela", "HS3MiniMapa"
 
 local function ok(o) return o ~= nil and o:IsValid() end
+-- 26/12 (conferência): uma volta deste script levou 962 ms uma vez, com o jogo no menu de pausa, e não deu para saber em
+-- que passo. Cada passo que pode demorar (arquivo, imagem, procura de janelas) avisa no registro se passar de 50 ms.
+local function demorou(ctx, nome, t0)
+    local ms = (os.clock() - t0) * 1000
+    if ms >= 50 then ctx.log(string.format("painel no jogo: lento em %s: %d ms", nome, math.floor(ms + 0.5))) end
+end
 local function estado(ctx, t)
     local f = io.open(ctx.DIR .. "cards\\ptela_estado.txt", "w"); if f then f:write(t); f:close() end
 end
@@ -176,18 +183,28 @@ function M.fechar(ctx, motivo)
     L.atual = nil
     if not a then return end
     pcall(function() if ok(a.img) then a.img:SetVisibility(RECOLHIDO) end end)
+    local t0 = os.clock()
     local fez, e = pcall(prenderMouse, a)
     if not fez then ctx.log("painel no jogo: devolver o mouse: " .. tostring(e)) end
+    demorou(ctx, "devolver o mouse", t0); t0 = os.clock()
     estado(ctx, "fechada " .. a.seq .. " " .. motivo)
+    demorou(ctx, "gravar o estado", t0); t0 = os.clock()
     limpar()
+    demorou(ctx, "pedir a limpeza", t0)
 end
 
 local function quadro(ctx, a)
-    local t = ler(ctx.DIR .. "cards\\ptela_quadro.txt"); if not t or t == a.lido then return end
+    local t0 = os.clock()
+    local t = ler(ctx.DIR .. "cards\\ptela_quadro.txt")
+    demorou(ctx, "ler o arquivo da foto do painel", t0)
+    if not t or t == a.lido then return end
     a.lido = t
     local q = M.lerQuadro(t)
     if not q or q.seq ~= a.seq or q.n == a.n then return end
-    if pintar(a.pc, a.img, ctx.DIR .. "cards\\" .. q.foto, q.larg, q.alt) then
+    t0 = os.clock()
+    local pintou = pintar(a.pc, a.img, ctx.DIR .. "cards\\" .. q.foto, q.larg, q.alt)
+    demorou(ctx, "carregar a foto do painel", t0)
+    if pintou then
         a.n, a.t0, a.larg, a.alt = q.n, os.time(), q.larg, q.alt
         a.fotos = a.fotos + 1
         if a.fotos % LIMPAR == 0 then limpar() end
@@ -201,15 +218,20 @@ local function abrir(ctx, p)
     if _G.HS3_TELA_ABATE or not ok(pc) or not ok(pc.Pawn) then motivo = "agora_nao"
     elseif pc.bShowMouseCursor then motivo = "menu" end      -- já há uma janela do jogo (ou a lista de munição) aberta
     if motivo then estado(ctx, "recusada " .. p.seq .. " " .. motivo); return end
+    local t0 = os.clock()
     local img = imagem(IMG_PAINEL)
+    demorou(ctx, "achar a imagem do painel", t0); t0 = os.clock()
     if not img or not pintar(pc, img, ctx.DIR .. "cards\\" .. p.foto, p.larg, p.alt) then
         estado(ctx, "recusada " .. p.seq .. " imagem"); return
     end
+    demorou(ctx, "carregar a primeira foto", t0); t0 = os.clock()
     p.pc, p.img, p.t0, p.janelas, p.fotos, p.n, p.voltas = pc, img, os.time(), janelas(), 0, -1, 0
+    demorou(ctx, "contar as janelas do jogo", t0); t0 = os.clock()
     L.atual = p
     img:SetVisibility(SEM_TOQUE)
     soltarMouse(pc)
     estado(ctx, "aberta " .. p.seq)
+    demorou(ctx, "soltar o mouse e gravar o estado", t0)
     if L.laco then return end
     L.laco = true
     local h
@@ -237,8 +259,16 @@ local function esconderMini()
     pcall(function() local img = L.imgs and L.imgs[IMG_MINI]; if ok(img) then img:SetVisibility(RECOLHIDO) end end)
 end
 local function mini(ctx)
-    local t = ler(ctx.DIR .. "cards\\ptela_mini.txt")
-    local m = t and M.lerMini(t)
+    -- o arquivo só é aberto a cada 0,5 s (o mini-mapa muda no máximo 2 vezes por segundo); nas outras voltas vale o
+    -- que foi lido, e o que muda na hora (menu do jogo aberto, painel, tela de abate) continua conferido a cada volta
+    L.mini_vez = (L.mini_vez or 0) + 1
+    if L.mini_vez % MINI_LER == 1 or L.mini_m == nil then
+        local t0 = os.clock()
+        local t = ler(ctx.DIR .. "cards\\ptela_mini.txt")
+        demorou(ctx, "ler o arquivo do mini-mapa", t0)
+        L.mini_m = t and M.lerMini(t) or false
+    end
+    local m = L.mini_m
     if not m then L.mini_bate = nil; return esconderMini() end
     if m.bate ~= L.mini_bate then L.mini_bate, L.mini_visto = m.bate, os.time() end
     if os.time() - (L.mini_visto or 0) > MINI_LIMITE then return esconderMini() end
@@ -246,7 +276,10 @@ local function mini(ctx)
     if L.atual or _G.HS3_TELA_ABATE or not ok(pc) or not ok(pc.Pawn) or pc.bShowMouseCursor then return esconderMini() end
     local img = imagem(IMG_MINI); if not ok(img) then return end
     if m.n ~= L.mini_n or m.lado ~= L.mini_lado then
-        if not pintar(pc, img, ctx.DIR .. "cards\\" .. m.foto, m.lado, m.lado) then return end
+        local t0 = os.clock()
+        local pintou = pintar(pc, img, ctx.DIR .. "cards\\" .. m.foto, m.lado, m.lado)
+        demorou(ctx, "carregar a foto do mini-mapa", t0)
+        if not pintou then return end
         L.mini_n, L.mini_lado = m.n, m.lado
     end
     if m.canto ~= L.mini_canto or not L.mini_visivel then
@@ -274,12 +307,17 @@ function M.passo(ctx)
     local agora = os.time()
     if agora - (L.marca or 0) >= 10 then                   -- o app vê por aqui que o jogo aberto tem este script
         L.marca = agora
+        local t0 = os.clock()
         local f = io.open(ctx.DIR .. "cards\\ptela_mod.txt", "w"); if f then f:write(tostring(agora)); f:close() end
+        demorou(ctx, "gravar a marca do script", t0)
     end
     local fezM, eM = pcall(mini, ctx)
     if not fezM and eM ~= L.mini_erro then L.mini_erro = eM; ctx.log("mini-mapa no jogo: " .. tostring(eM)) end
     local arq = ctx.DIR .. "cards\\ptela_cmd.txt"
-    local t = ler(arq); if not t then return end
+    local t0 = os.clock()
+    local t = ler(arq)
+    demorou(ctx, "ler o pedido do app", t0)
+    if not t then return end
     os.remove(arq)
     local p = M.lerPedido(t); if not p then return end
     local a = L.atual

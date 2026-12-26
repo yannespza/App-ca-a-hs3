@@ -35,6 +35,7 @@ VIVO_S = 3                              # de quanto em quanto tempo o mod fica s
 ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO, ARQ_MINI = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt", "ptela_mini.txt"
 ARQ_MOD = "ptela_mod.txt"             # o script do mod regrava a cada 10 s enquanto o jogo roda
 MOD_VIVO_S = 25
+BATE_S = 3                              # de quanto em quanto tempo o arquivo do mini-mapa é regravado só para dizer "estou aqui"
 OCIOSO_S = 180                          # sem jogo aberto por este tempo, o navegador sem janela é fechado
 DE_NOVO_S = 90                          # depois de uma falha do navegador sem janela, quando tentar de novo
 
@@ -1092,7 +1093,7 @@ class Tela:
             self.pag_mini.tamanho(lado, lado)
             self.pag_mini.filmar(True)
             m["ult"] = 0
-        if agora - m["ult"] >= 1:                           # o mod precisa ver que o app continua aqui
+        if agora - m["ult"] >= BATE_S:                      # o mod precisa ver que o app continua aqui
             m["ult"], m["bate"] = agora, m["bate"] + 1
             self._linha_mini()
 

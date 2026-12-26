@@ -1470,6 +1470,13 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
     apagado; painel abre em 0,28–0,38 s; reabre na aba em que parou; M troca para o mapa e fecha; 3 min e meio depois de fechar
     o jogo o navegador foi fechado e voltou sozinho ao reabrir; depois de "Voltar ao menu principal" e CONTINUAR na mesma
     sessão do jogo (HUD refeito) o mini-mapa reapareceu.
+  - **Uma volta de 962 ms do `painel_tela.lua` (17h31, jogo no menu de pausa, uma vez em ~1h30 de uso):** só esta parte do
+    mod passou de 62 ms na sessão; não deu para saber o passo. É a parte que mais abre arquivo recém-gravado (o app regravava
+    `ptela_mini.txt` a cada segundo e o mod o abria 10 vezes por segundo). Desde a 0.1.572 o mod abre esse arquivo a cada 0,5 s,
+    o app só o regrava a cada 3 s quando nada muda, e cada passo que pode demorar (arquivo, imagem, procura de janelas) escreve
+    `painel no jogo: lento em <passo>: N ms` no `output.txt` se passar de 50 ms. Se voltar a acontecer, o registro diz onde.
+  - A página montada para o jogo gravava a aba "Mochila" ao nascer, por cima da aba guardada (o painel abria na Mochila
+    depois de atualizar o app); e escrevia o tamanho dela no registro como se fosse a janela do app. Corrigidos (0.1.570/571).
   - **Achado e não mexido:** depois de "Voltar ao menu principal" e CONTINUAR sem fechar o jogo, o app NÃO levou de volta ao
     último local (ao abrir o jogo do zero, levou). Falta ver o que o mod informa na tela de título para o app notar a saída.
   - **Tempos do mod no jogo (50 min, `tempos.json`):** "painel e mini-mapa no jogo" 0,14 ms por volta (1,4 ms por segundo, pior

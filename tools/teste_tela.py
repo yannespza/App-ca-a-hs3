@@ -250,7 +250,7 @@ with tempfile.TemporaryDirectory() as tmp:
     t.mini["ult"] = 0
     t.passo_mini(True, "se", 0.22, 1)
     m2 = ler(mod, "ptela_mini.txt").split("\t")
-    confere(m2[:4] == m[:4] and m2[4] != m[4], "mini-mapa: a cada segundo o app mostra que continua aqui")
+    confere(m2[:4] == m[:4] and m2[4] != m[4], "mini-mapa: de tempos em tempos o app mostra que continua aqui")
     t.passo_mini(True, "id", 0.28, 1)
     confere(ler(mod, "ptela_mini.txt").split("\t")[2:4] == ["id", "605"], "mini-mapa: muda de canto e de tamanho na hora")
     t.passo_mini(False)
