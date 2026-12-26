@@ -297,16 +297,18 @@ class Janelas:
         g = self.mini_medida.get(h)
         if not g or g[0] != lado:
             self.sem_recorte(h)                                                  # o que uma versão anterior tenha deixado
-            self.u.SetWindowPos(h, em_cima, x, y, lado, lado, sem_foco)          # ainda escondida
-            m = self._medir_parada(h)
-            if not m:
-                return False
-            # a janela cresce o que a barra e as bordas comem, para a página ficar quadrada
-            self.u.SetWindowPos(h, em_cima, x, y, lado + (lado - m[2]), lado + (lado - m[3]), sem_foco)
-            m = self._medir_parada(h)
-            j = self._ret(h)
-            if not m or not j:
-                return False
+            # ainda escondida. A janela cresce o que a barra e as bordas comem, para a página ficar quadrada. Recém-criada
+            # em outro monitor, o Windows muda o tamanho dela ao trocar de tela (26/12, no jogo: o mini-mapa saiu pela
+            # metade): mede a janela e a página juntas e pede de novo até a página ficar do tamanho certo
+            larg, alt = lado, lado
+            for _ in range(4):
+                self.u.SetWindowPos(h, em_cima, x, y, larg, alt, sem_foco)
+                m, j = self._medir_parada(h), self._ret(h)
+                if not m or not j:
+                    return False
+                if abs(m[2] - lado) <= 2 and abs(m[3] - lado) <= 2:
+                    break
+                larg, alt = lado + (j[2] - j[0] - m[2]), lado + (j[3] - j[1] - m[3])
             g = self.mini_medida[h] = (lado, m[0], m[1], j[2] - j[0], j[3] - j[1], m[2])
         _, dx, dy, larg, alt, pagina = g
         if direita and pagina > lado:                                            # o Edge não deixou tão pequena: encosta na margem da direita
