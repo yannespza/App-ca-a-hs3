@@ -234,6 +234,10 @@ class Jan:
     def esconder(self, h):
         self.feito.append("esconder")
 
+    def fechar(self, h):
+        self.feito.append("fechar")
+        self.vivas.discard(h)
+
     def apertar(self, vk):
         self.feito.append(("apertar", vk))
 
@@ -326,9 +330,9 @@ confere(c.aberta, "painel: no toque seguinte abre normalmente")
 c, j, av = nova()
 j.vivas.add(BAG)
 c.recolher()
-confere(feitos(j) == ["esconder"] and c.h == BAG, "painel: a janela que sobrou de antes de o app reiniciar é escondida")
+confere(feitos(j) == ["esconder", "fechar"] and c.h is None and BAG not in j.vivas, "painel: a janela que sobrou de antes de o app reiniciar é fechada")
 c.passo(1, True)
-confere(feitos(j) == ["mostrar"], "painel: e serve para a próxima vez")
+confere(feitos(j) == ["abrir", "mostrar"], "painel: a próxima vez abre a página da versão nova")
 # duas teclas, a mesma janela (26/12: o mapa do app no lugar do mapa do jogo)
 confere(mj.lugar((0, 0, 3840, 2160), "mapa") == (77, 54, 3686, 2052), "mapa: quase do tamanho do jogo")
 c, j, av = nova()
@@ -491,8 +495,9 @@ confere(m.desistiu and not m.visivel and j.feito.count("esconder") == 4 and j.fe
 m, j, avisos = mini_nova()
 j.vivas.add(MINI)                             # sobrou de antes de o app reiniciar
 m.recolher()
+confere(feitos(j) == ["esconder", "fechar"] and MINI not in j.vivas, "mini-mapa: a janela que sobrou de antes de o app reiniciar é fechada")
 m.passo(0, True, JOGO); m.passo(0.5, True, JOGO)
-confere(feitos(j) == ["esconder", "vidro", "mini"], "mini-mapa: a janela que sobrou é reaproveitada")
+confere(feitos(j) == ["abrir"], "mini-mapa: e nasce outra, com a página da versão nova")
 
 # ---- arma na mão que divide o objeto com as variantes (26/12, no jogo: BRX 1 Carbon)
 import types

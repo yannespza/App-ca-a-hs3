@@ -439,10 +439,13 @@ class Controle:
         self.escrevendo = False
 
     def recolher(self):
-        """O app reiniciou (atualização) com o painel aberto: a janela que sobrou por cima do jogo é escondida e reaproveitada."""
-        self.h = self.jan.achar()
-        if self.h:
-            self.jan.esconder(self.h)
+        """O app reiniciou (atualização): a janela que sobrou é escondida e fechada. Reaproveitada, ela continuava com a
+        página da versão anterior (26/12, no jogo: o painel não entendia um pedido novo do app)."""
+        h = self.jan.achar()
+        if h:
+            self.jan.esconder(h)
+            self.jan.fechar(h)
+        self.h = None
 
     def esconder(self, voltar=True):
         self.aberta, self.fora = False, None
@@ -539,10 +542,12 @@ class Mini:
         self.visivel = False
 
     def recolher(self):
-        """O app reiniciou: a janela que sobrou é reaproveitada, escondida."""
-        self.h = self.jan.achar(MINI_TITULO)
-        if self.h:
-            self.jan.esconder(self.h)
+        """O app reiniciou: a janela que sobrou é fechada (a página dela é a da versão anterior)."""
+        h = self.jan.achar(MINI_TITULO)
+        if h:
+            self.jan.esconder(h)
+            self.jan.fechar(h)
+        self.h = None
 
     def fechar(self):
         if self.jan.existe(self.h):
