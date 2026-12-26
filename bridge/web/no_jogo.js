@@ -87,7 +87,11 @@ else if (NO_JOGO) (() => {
       parada = false; voltouEm = Date.now(); atualizar(); irQual(qual === "mapa" ? "mapa" : "painel");
     };
     // o visual é o do app do PC (o navegador sem janela tem a memória dele, separada)
-    setInterval(() => { const v = (ultimoEstado || {}).config?.visual_pc; if (v && v !== visualAtual()) aplicarVisual(v, true); }, 2000);
+    setInterval(() => {
+      const c = (ultimoEstado || {}).config || {}, v = c.visual_pc;
+      if (v && v !== visualAtual()) aplicarVisual(v, true);
+      if (visualAtual() === "rancho" && typeof c.noite_pc === "boolean" && document.body.classList.contains("noite") !== c.noite_pc) alternarNoite(c.noite_pc);
+    }, 2000);
     window.njDormir = () => { hiCalar(); parada = true; document.querySelector(".nj-lista")?.remove(); };
   } else {
     addEventListener("blur", () => { parada = true; });

@@ -3196,7 +3196,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "minimapa", "painel_no_jogo"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "minimapa", "painel_no_jogo", "noite_pc"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -4587,6 +4587,24 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             avaliar_missoes(self.dados, {"tipo": "zona_descoberta", "id": h, "grupo": z.get("grupo"),
                                          "especie": z.get("especie"), "ts": time.time()}, self.reserva())
         self.salvar_pendente = True
+
+    PASTA_PRINTS = os.path.join(BASE_DIR, "prints")
+
+    def print_jogo(self):
+        """Print da tela do PC como ela está, com o que o app desenha dentro do jogo (o F9 esconde o HUD, e o painel e o
+        mini-mapa moram nele). Só com o jogo na frente; guarda as 40 mais novas em prints\\, fora do álbum de troféus."""
+        if os.name != "nt" or not voz_cao.jogo_na_frente():
+            return {"ok": False, "erro": "O jogo precisa estar na frente."}
+        try:
+            from PIL import ImageGrab
+            os.makedirs(self.PASTA_PRINTS, exist_ok=True)
+            nome = time.strftime("jogo_%Y%m%d_%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}.jpg"
+            ImageGrab.grab(all_screens=False).convert("RGB").save(os.path.join(self.PASTA_PRINTS, nome), quality=90)
+            for velho in sorted(f for f in os.listdir(self.PASTA_PRINTS) if f.startswith("jogo_") and f.endswith(".jpg"))[:-40]:
+                os.remove(os.path.join(self.PASTA_PRINTS, velho))
+            return {"ok": True, "arquivo": nome}
+        except Exception as e:
+            return {"ok": False, "erro": repr(e)[:160]}
 
     PASTA_TROFEUS = os.path.join(BASE_DIR, "trofeus")
 
@@ -6847,7 +6865,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                            "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
                            "mapa_teclas": self.mapa_teclas_info(),
-                           "minimapa": self.minimapa_ligado(), "painel_no_jogo": bool(self.cfg.get("painel_no_jogo", True)), "visual_pc": self.cfg.get("visual_pc", ""),
+                           "minimapa": self.minimapa_ligado(), "painel_no_jogo": bool(self.cfg.get("painel_no_jogo", True)), "visual_pc": self.cfg.get("visual_pc", ""), "noite_pc": self.cfg.get("noite_pc"),
                            "minimapa_canto": self.cfg.get("minimapa_canto") if self.cfg.get("minimapa_canto") in mochila_jogo.MINI_CANTOS else "se",
                            "minimapa_tamanho": self.cfg.get("minimapa_tamanho", "m"), "painel_ir": getattr(self, "_mj_ir", None),
                            "earl": self.earl_status(),
@@ -7596,6 +7614,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.responder(200, APP.acao_barraca(corpo))
         if p == "/api/carro":
             return self.responder(200, APP.trazer_carro(corpo))
+        if p == "/api/print_jogo":            # 26/12: print da tela com o jogo na frente (só pedido feito no próprio PC)
+            return self.responder(200, APP.print_jogo() if self.local() else {"ok": False, "erro": "Só no PC do jogo."})
         if p == "/api/placar_aceitar":
             return self.responder(200, APP.placar_aceitar(corpo.get("apelido"), corpo.get("aceito") is True))
         if p == "/api/placar_sair":

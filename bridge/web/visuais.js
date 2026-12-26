@@ -38,14 +38,19 @@ function aplicarVisual(nome, salvar) {
   [80, 400, 1200].forEach(ms => setTimeout(() => { try { mapa.invalidateSize(); } catch {} }, ms));
 }
 
-// o painel dentro do jogo usa o visual do app do PC (26/12): o app guarda qual é. Só conta o visual que alguém
-// escolheu neste navegador (um navegador que nunca escolheu não troca o do painel)
+// o painel dentro do jogo usa o visual do app do PC, com o modo Noite do Rancho (26/12): o app guarda qual é. Só conta
+// o que alguém escolheu neste navegador (um navegador que nunca escolheu não troca o do painel)
 let visualAvisado = null;
 function visualAvisar(nome) {
-  let escolhido = null; try { escolhido = localStorage.getItem("hs3_visual"); } catch {}
-  if (!escolhido || typeof NO_PC === "undefined" || !NO_PC || NO_JOGO || nome === visualAvisado || typeof post !== "function") return;
-  visualAvisado = nome;
+  let escolhido = null, noite = null;
+  try { escolhido = localStorage.getItem("hs3_visual"); noite = localStorage.getItem("hs3_noite"); } catch {}
+  if ((!escolhido && noite === null) || typeof NO_PC === "undefined" || !NO_PC || NO_JOGO || typeof post !== "function") return;
+  nome = nome || visualAtual();
+  const chave = nome + "|" + noite;
+  if (chave === visualAvisado) return;
+  visualAvisado = chave;
   post("/api/config", { chave: "visual_pc", valor: nome }).catch(() => { visualAvisado = null; });
+  post("/api/config", { chave: "noite_pc", valor: noite === "1" }).catch(() => { visualAvisado = null; });
 }
 
 function abrirVisuais() {

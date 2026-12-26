@@ -1671,6 +1671,7 @@ function alternarNoite(forcar) {
   document.body.classList.toggle("noite", v);
   try { localStorage.setItem("hs3_noite", v ? "1" : "0"); } catch {}
   const b = $("btn-noite"); if (b) b.innerHTML = v ? 'Dia' : 'Noite';
+  if (typeof visualAvisar === "function") visualAvisar();
 }
 try { if (localStorage.getItem("hs3_noite") === "1") setTimeout(() => alternarNoite(true), 0); } catch {}
 const earlEmAba = () => window.innerWidth <= 1000 || document.body.classList.contains("vertical");

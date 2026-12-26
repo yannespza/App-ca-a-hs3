@@ -227,6 +227,7 @@ try:
                 and not k.configurar("visual_pc", "../x").get("ok") and not k.configurar("visual_pc", 3).get("ok"), "o visual do app do PC fica guardado para o painel do jogo")
         confere(k.configurar("painel_no_jogo", False)["ok"] and k.painel_no_jogo_ligado() is False and k.configurar("painel_no_jogo", True)["ok"] and k.painel_no_jogo_ligado() is True,
                 "painel dentro do jogo: liga e desliga em Ajustes")
+        confere(k.print_jogo().get("ok") is False, "print da tela: sem o jogo na frente não tira")
         _pa_ant = k.protecao_ativa
         k.protecao_ativa = lambda: True
         confere(k.painel_no_jogo_ligado() is False, "com anti-trapaça no jogo, nada é desenhado dentro dele")

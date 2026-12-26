@@ -33,6 +33,7 @@ VIVO_S = 3                              # de quanto em quanto tempo o mod fica s
 ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO, ARQ_MINI = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt", "ptela_mini.txt"
 ARQ_MOD = "ptela_mod.txt"             # o script do mod regrava a cada 10 s enquanto o jogo roda
 MOD_VIVO_S = 25
+DE_NOVO_S = 90                          # depois de uma falha do navegador sem janela, quando tentar de novo
 
 
 # ---------------------------------------------------------------- conversa com o navegador (WebSocket + CDP)
@@ -179,6 +180,10 @@ class Cdp:
         self.ws.fechar()
 
 
+# as conversas com o navegador são todas dentro do computador: nunca por proxy (o urllib usaria o do Windows, se houver)
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def navegadores():
     """Edge e Chrome instalados, na ordem de preferência (a mesma da janela do app)."""
     achados = []
@@ -198,6 +203,7 @@ class Navegador:
     def __init__(self, perfil, exes=None, extras=()):
         self.perfil, self.exes, self.extras = perfil, exes, tuple(extras)
         self.porta, self.proc = None, None
+        self.erro = None                        # por que não ligou, para o registro
 
     def _porta_do_arquivo(self):
         try:
@@ -208,9 +214,10 @@ class Navegador:
 
     def _responde(self, porta):
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{porta}/json/version", timeout=1.5) as r:
+            with _LOCAL.open(f"http://127.0.0.1:{porta}/json/version", timeout=1.5) as r:
                 return r.status == 200
-        except Exception:
+        except Exception as e:
+            self.erro = repr(e)[:120]
             return False
 
     def ligar(self, espera=12):
@@ -223,7 +230,9 @@ class Navegador:
             return True
         exes = self.exes if self.exes is not None else navegadores()
         if not exes:
+            self.erro = "sem Edge nem Chrome"
             return False
+        self.erro = None
         os.makedirs(self.perfil, exist_ok=True)
         try:
             os.remove(os.path.join(self.perfil, "DevToolsActivePort"))
@@ -233,28 +242,30 @@ class Navegador:
         try:
             self.proc = subprocess.Popen(
                 [exes[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.perfil}", "--no-first-run",
-                 "--no-default-browser-check", "--disable-component-update", "--mute-audio", "--disable-gpu",
+                 "--no-default-browser-check", "--disable-component-update", "--mute-audio", "--disable-gpu", "--disable-sync",
                  "--disable-extensions", "--disable-background-networking", "--disable-renderer-backgrounding",
                  "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
                  "--disable-features=CalculateNativeWinOcclusion", *self.extras, "about:blank"],
                 env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as e:
-            print("painel no jogo (navegador):", repr(e))
+            self.erro = repr(e)[:120]
             return False
+        # o programa lançado pode sair logo e deixar outro no lugar (o Edge faz isso; visto no PC do dono em 26/12):
+        # quem diz que ligou é a porta respondendo, não o processo que foi lançado
         fim = time.monotonic() + espera
+        porta = None
         while time.monotonic() < fim:
             time.sleep(0.15)
             porta = self._porta_do_arquivo()
             if porta and self._responde(porta):
                 self.porta = porta
                 return True
-            if self.proc.poll() is not None and not self._porta_do_arquivo():
-                break
+        self.erro = f"a porta {porta} não respondeu ({self.erro})" if porta else "o navegador não abriu a porta de conversa"
         return False
 
     def _json(self, caminho, metodo="GET"):
         pedido = urllib.request.Request(f"http://127.0.0.1:{self.porta}{caminho}", method=metodo)
-        with urllib.request.urlopen(pedido, timeout=4) as r:
+        with _LOCAL.open(pedido, timeout=4) as r:
             return json.loads(r.read().decode("utf-8"))
 
     def nova_pagina(self):
@@ -370,18 +381,23 @@ TECLAS_NOME = {8: "Backspace", 9: "Tab", 13: "Enter", 27: "Escape", 33: "PageUp"
 
 
 class Entrada:
-    """Enquanto o painel está aberto, um gancho do Windows conta o que o mouse e o teclado fazem. O gancho só anota: quem
-    conversa com a página é outra linha (a do Tela), para o mouse do computador nunca esperar por nós."""
+    """Enquanto o painel está aberto, conta o que o mouse e o teclado fazem, para o app repassar à página.
+    Jeito de fábrica: "entrada crua" do Windows (WM_INPUT numa janela invisível só de mensagens). O Windows entrega uma
+    cópia do que o mouse e o teclado fazem, sem ninguém ficar esperando por nós: o mouse do computador nunca trava por
+    causa do app. Se o Windows recusar o registro, usa ganchos (WH_MOUSE_LL / WH_KEYBOARD_LL), que só anotam."""
 
     def __init__(self):
         self.fila, self.trava = [], threading.Lock()
         self.linha, self.id_linha, self.ligada = None, None, False
+        self.jeito = None
 
     def ligar(self):
         if self.ligada or os.name != "nt":
             return
+        if self.linha and self.linha.is_alive():
+            self.linha.join(0.6)                  # a da vez anterior ainda está desfazendo o registro
         self.ligada = True
-        self.linha = threading.Thread(target=self._gancho, daemon=True)
+        self.linha = threading.Thread(target=self._rodar, daemon=True)
         self.linha.start()
 
     def desligar(self):
@@ -398,15 +414,134 @@ class Entrada:
             f, self.fila = self.fila, []
         return f
 
-    def _gancho(self):
-        from ctypes import wintypes
-        u, k = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("kernel32")
-        self.id_linha = k.GetCurrentThreadId()
+    def _dizer(self, jeito):
+        if jeito != self.jeito:
+            self.jeito = jeito
+            print("painel no jogo: mouse e teclado lidos por", "entrada crua do Windows" if jeito == "crua" else "ganchos do Windows")
+
+    def _por(self, tipo, x, y, botao="left", dy=0):
+        with self.trava:
+            if tipo == "mover" and self.fila and self.fila[-1][0] == "mover":
+                self.fila[-1] = ("mover", x, y, "none", 0)           # só a última posição interessa
+            else:
+                self.fila.append((tipo, x, y, botao, dy))
+
+    def _rodar(self):
+        minha = threading.current_thread()
         try:
-            u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
-            u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))      # as posições do mouse em pixels de verdade
-        except Exception:
-            pass
+            u = ctypes.WinDLL("user32", use_last_error=True)
+            self.id_linha = ctypes.WinDLL("kernel32").GetCurrentThreadId()
+            try:
+                u.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+                u.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))      # as posições do mouse em pixels de verdade
+            except Exception:
+                pass
+            if not self._crua(u):
+                self._ganchos(u)
+        except Exception as e:
+            print("painel no jogo (mouse e teclado):", repr(e))
+        finally:
+            if self.linha is minha:
+                self.id_linha = None
+
+    def _crua(self, u):
+        """Entrada crua. Devolve False se o Windows não aceitou (aí quem chamou usa os ganchos)."""
+        from ctypes import wintypes
+        LRESULT = ctypes.c_ssize_t
+        PROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+        class Classe(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("style", wintypes.UINT), ("lpfnWndProc", PROC), ("cbClsExtra", ctypes.c_int),
+                        ("cbWndExtra", ctypes.c_int), ("hInstance", wintypes.HINSTANCE), ("hIcon", wintypes.HANDLE),
+                        ("hCursor", wintypes.HANDLE), ("hbrBackground", wintypes.HANDLE), ("lpszMenuName", wintypes.LPCWSTR),
+                        ("lpszClassName", wintypes.LPCWSTR), ("hIconSm", wintypes.HANDLE)]
+
+        class Aparelho(ctypes.Structure):
+            _fields_ = [("usUsagePage", wintypes.USHORT), ("usUsage", wintypes.USHORT), ("dwFlags", wintypes.DWORD), ("hwndTarget", wintypes.HWND)]
+
+        class Cabeca(ctypes.Structure):
+            _fields_ = [("dwType", wintypes.DWORD), ("dwSize", wintypes.DWORD), ("hDevice", wintypes.HANDLE), ("wParam", wintypes.WPARAM)]
+
+        class MouseCerto(ctypes.Structure):                              # 2 bytes de folga depois de usFlags: os botões começam em 4
+            _fields_ = [("usFlags", wintypes.USHORT), ("_folga", wintypes.USHORT), ("usButtonFlags", wintypes.USHORT), ("usButtonData", wintypes.USHORT),
+                        ("ulRawButtons", wintypes.ULONG), ("lLastX", wintypes.LONG), ("lLastY", wintypes.LONG), ("ulExtra", wintypes.ULONG)]
+
+        class Teclado(ctypes.Structure):
+            _fields_ = [("MakeCode", wintypes.USHORT), ("Flags", wintypes.USHORT), ("Reserved", wintypes.USHORT), ("VKey", wintypes.USHORT),
+                        ("Message", wintypes.UINT), ("Extra", wintypes.ULONG)]
+        u.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        u.DefWindowProcW.restype = LRESULT
+        u.GetRawInputData.argtypes = [wintypes.HANDLE, wintypes.UINT, ctypes.c_void_p, ctypes.POINTER(wintypes.UINT), wintypes.UINT]
+        u.GetRawInputData.restype = wintypes.UINT
+        u.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                      ctypes.c_int, wintypes.HWND, wintypes.HANDLE, wintypes.HINSTANCE, ctypes.c_void_p]
+        u.CreateWindowExW.restype = wintypes.HWND
+        u.DestroyWindow.argtypes = [wintypes.HWND]
+        u.RegisterClassExW.argtypes = [ctypes.POINTER(Classe)]
+        u.RegisterClassExW.restype = wintypes.ATOM
+        u.UnregisterClassW.argtypes = [wintypes.LPCWSTR, wintypes.HINSTANCE]
+        u.RegisterRawInputDevices.argtypes = [ctypes.POINTER(Aparelho), wintypes.UINT, wintypes.UINT]
+        tam_cabeca = ctypes.sizeof(Cabeca)
+        buf = ctypes.create_string_buffer(256)
+        ponto = wintypes.POINT()
+
+        def proc(h, msg, w, l):
+            if msg == 0x00FF:                                           # WM_INPUT
+                try:
+                    n = wintypes.UINT(256)
+                    lido = u.GetRawInputData(wintypes.HANDLE(l), 0x10000003, buf, ctypes.byref(n), tam_cabeca)
+                    if 0 < lido <= 256:
+                        cab = Cabeca.from_buffer(buf)
+                        if cab.dwType == 0:                             # mouse
+                            m = MouseCerto.from_buffer(buf, tam_cabeca)
+                            u.GetCursorPos(ctypes.byref(ponto))
+                            b = m.usButtonFlags
+                            if m.lLastX or m.lLastY or not b:
+                                self._por("mover", ponto.x, ponto.y, "none")
+                            for bit, tipo, botao in ((0x1, "apertar", "left"), (0x2, "soltar", "left"), (0x4, "apertar", "right"), (0x8, "soltar", "right")):
+                                if b & bit:
+                                    self._por(tipo, ponto.x, ponto.y, botao)
+                            if b & 0x400:
+                                self._por("roda", ponto.x, ponto.y, "left", ctypes.c_short(m.usButtonData).value)
+                        elif cab.dwType == 1:                           # teclado
+                            t = Teclado.from_buffer(buf, tam_cabeca)
+                            if not t.Flags & 1 and t.VKey < 255:        # tecla desceu
+                                self._por("tecla", t.VKey, t.MakeCode, "", 0)
+                except Exception:
+                    pass
+            return u.DefWindowProcW(h, msg, w, l)
+        guardada = PROC(proc)
+        nome = "HS3CompanionEntrada"
+        modulo = ctypes.WinDLL("kernel32").GetModuleHandleW
+        modulo.restype = wintypes.HINSTANCE
+        inst = modulo(None)
+        classe = Classe(cbSize=ctypes.sizeof(Classe), lpfnWndProc=guardada, hInstance=inst, lpszClassName=nome)
+        u.UnregisterClassW(nome, inst)                                  # sobra de uma vez anterior
+        if not u.RegisterClassExW(ctypes.byref(classe)):
+            return False
+        janela = u.CreateWindowExW(0, nome, nome, 0, 0, 0, 0, 0, wintypes.HWND(-3), None, inst, None)      # -3: só de mensagens
+        if not janela:
+            u.UnregisterClassW(nome, inst)
+            return False
+        try:
+            INPUTSINK, REMOVE = 0x100, 0x1
+            pedidos = (Aparelho * 2)(Aparelho(1, 2, INPUTSINK, janela), Aparelho(1, 6, INPUTSINK, janela))
+            if not u.RegisterRawInputDevices(pedidos, 2, ctypes.sizeof(Aparelho)):
+                return False
+            self._dizer("crua")
+            msg = wintypes.MSG()
+            while self.ligada and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                u.DispatchMessageW(ctypes.byref(msg))
+            return True
+        finally:
+            # nota: tirar o registro vale para o programa todo; ninguém mais no app usa entrada crua
+            tirar = (Aparelho * 2)(Aparelho(1, 2, REMOVE, None), Aparelho(1, 6, REMOVE, None))
+            u.RegisterRawInputDevices(tirar, 2, ctypes.sizeof(Aparelho))
+            u.DestroyWindow(janela)
+            u.UnregisterClassW(nome, inst)
+
+    def _ganchos(self, u):
+        from ctypes import wintypes
 
         class Mouse(ctypes.Structure):
             _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG), ("dados", wintypes.DWORD), ("flags", wintypes.DWORD),
@@ -420,27 +555,24 @@ class Entrada:
         u.CallNextHookEx.restype = ctypes.c_ssize_t
         u.SetWindowsHookExW.argtypes = [ctypes.c_int, tipo, wintypes.HINSTANCE, wintypes.DWORD]
         u.SetWindowsHookExW.restype = wintypes.HHOOK
+        u.UnhookWindowsHookEx.argtypes = [wintypes.HHOOK]
         nomes = {0x0200: "mover", 0x0201: "apertar", 0x0202: "soltar", 0x0204: "apertar", 0x0205: "soltar", 0x020A: "roda"}
 
         def do_mouse(n, w, l):
             if n == 0 and w in nomes:
                 m = ctypes.cast(l, ctypes.POINTER(Mouse)).contents
                 dy = ctypes.c_short(m.dados >> 16).value if w == 0x020A else 0
-                with self.trava:
-                    if w == 0x0200 and self.fila and self.fila[-1][0] == "mover":
-                        self.fila[-1] = ("mover", m.x, m.y, "none", 0)           # só a última posição interessa
-                    else:
-                        self.fila.append((nomes[w], m.x, m.y, "right" if w in (0x0204, 0x0205) else "left", dy))
+                self._por(nomes[w], m.x, m.y, "none" if w == 0x0200 else "right" if w in (0x0204, 0x0205) else "left", dy)
             return u.CallNextHookEx(None, n, w, l)
 
         def do_teclado(n, w, l):
             if n == 0 and w in (0x0100, 0x0104):                                  # tecla desceu
                 t = ctypes.cast(l, ctypes.POINTER(Tecla)).contents
-                with self.trava:
-                    self.fila.append(("tecla", t.vk, t.scan, "", 0))
+                self._por("tecla", t.vk, t.scan, "", 0)
             return u.CallNextHookEx(None, n, w, l)
         f1, f2 = tipo(do_mouse), tipo(do_teclado)
         g1, g2 = u.SetWindowsHookExW(14, f1, None, 0), u.SetWindowsHookExW(13, f2, None, 0)
+        self._dizer("ganchos")
         msg = wintypes.MSG()
         try:
             while self.ligada and u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -449,7 +581,6 @@ class Entrada:
             for g in (g1, g2):
                 if g:
                     u.UnhookWindowsHookEx(g)
-            self.id_linha = None
 
 
 def letra_da_tecla(vk, scan):
@@ -519,6 +650,7 @@ class Tela:
         self.falhou = None                      # motivo, se não dá para usar (sem navegador)
         self.relogio = time.time                # o dos arquivos (testes trocam)
         self.vivo_visto, self.sem_memoria = (-9, False), False
+        self.tentar_em = 0
         self.sem_foto = 0                       # vezes seguidas em que a página não mandou foto
         self.vivo_em = 0
         self.linha_entrada = None
@@ -566,7 +698,13 @@ class Tela:
         return vivo
 
     def disponivel(self):
+        if self.falhou and time.monotonic() >= self.tentar_em:      # o que deu errado pode ter passado: tenta de novo
+            self.falhou = None
         return not self.falhou and self.mod_vivo()
+
+    def _falhar(self, motivo):
+        self.falhou, self.tentar_em = motivo, time.monotonic() + DE_NOVO_S
+        print("painel no jogo:", motivo)
 
     # ---- navegador sem janela
     def aquecer(self):
@@ -579,16 +717,17 @@ class Tela:
 
     def _aquecer(self):
         try:
+            t0 = time.monotonic()
             if not self.nav.ligar():
-                self.falhou = "o painel dentro do jogo precisa do Edge ou do Chrome"
-                return
+                return self._falhar(f"o navegador sem janela não ligou: {self.nav.erro}")
             self.nav.fechar_paginas()
             pag = Pagina(self.nav, self.url_app + "/?mochila=1&tela=1", *medida_pagina(2688, 1944), self._foto)
             mini = Pagina(self.nav, self.url_app + "/?mini=1", 475, 475, self._foto_mini, ENTRE_FOTOS_MINI_S)
             with self.trava:
                 self.pag, self.pag_mini = pag, mini
+            print(f"painel no jogo: navegador sem janela pronto em {time.monotonic() - t0:.1f} s (porta {self.nav.porta})")
         except Exception as e:
-            print("painel no jogo (aquecer):", repr(e))
+            self._falhar(f"as páginas do navegador sem janela não abriram: {e!r}"[:200])
         finally:
             self.aquecendo = False
 
@@ -611,6 +750,7 @@ class Tela:
         jogo = self.area(hwnd_jogo)
         if not jogo:
             return False
+        t0 = time.monotonic()
         with self.trava:
             self.seq += 1
             seq, self.aba, self.jogo = self.seq, aba, jogo
@@ -628,10 +768,10 @@ class Tela:
             self._parar_pagina()
             self.sem_foto += 1
             if self.sem_foto >= 2:                            # não é um soluço: por aqui não vai dar (fica a janela)
-                self.falhou = "o navegador sem janela não mandou a imagem do painel"
-                print("painel no jogo:", self.falhou)
+                self._falhar("o navegador sem janela não mandou a imagem do painel")
             return False
         self.sem_foto = 0
+        t1 = time.monotonic()
         try:
             os.remove(os.path.join(self._pasta(), ARQ_ESTADO))
         except OSError:
@@ -650,6 +790,9 @@ class Tela:
             return None
         with self.trava:
             self.aberta, self.vivo_em = True, time.monotonic()
+        self.aberta_em = time.monotonic()
+        print(f"painel no jogo: aberto ({aba}) em {self.aberta_em - t0:.2f} s (foto da página em {t1 - t0:.2f} s, jogo em {self.aberta_em - t1:.2f} s), "
+              f"jogo {jogo[2]}x{jogo[3]} em {jogo[0]},{jogo[1]}, painel {self.lugar[2]}x{self.lugar[3]}, foto {'x'.join(map(str, self.pag.medida or ()))}")
         self.entrada.ligar()
         if not (self.linha_entrada and self.linha_entrada.is_alive()):
             self.linha_entrada = threading.Thread(target=self._repassar, daemon=True)
@@ -682,6 +825,7 @@ class Tela:
             return
         self._parar_pagina()
         self._gravar(ARQ_CMD, f"fechar\t{seq}")
+        print(f"painel no jogo: fechado depois de {time.monotonic() - getattr(self, 'aberta_em', 0):.0f} s, {self.n_foto} fotos")
 
     def viva(self):
         """Com o painel aberto: o mod continua mostrando? (ele fecha sozinho na tela de abate, por exemplo)"""
