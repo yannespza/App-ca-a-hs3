@@ -215,6 +215,34 @@ try:
         confere(st == 200, "POST /api/novidade_vista responde")
     except Exception as e:
         confere(False, f"POST /api/novidade_vista responde ({e})")
+    # --- 26/12: mini-mapa (opções e o que a página pergunta) e o carro pelo botão do mapa, com a regra do F8
+    try:
+        _m = json.loads(get("/api/mini")[1])
+        _cf = json.loads(get("/api/estado")[1])["config"]
+        confere(_m == {"ok": True, "fx": 1.0, "fy": 1.0} and _cf.get("minimapa") is True and _cf.get("minimapa_canto") == "sd" and _cf.get("minimapa_tamanho") == "m",
+                "mini-mapa: ligado de fábrica, em cima à direita, médio")
+        confere(k.configurar("minimapa_canto", "ie")["ok"] and k.cfg["minimapa_canto"] == "ie" and not k.configurar("minimapa_canto", "meio").get("ok")
+                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: canto e tamanho só com valores que existem")
+        k._mini_desistiu = True
+        k.configurar("minimapa", False)
+        _des = k._mini_desistiu
+        k.configurar("minimapa", True)
+        confere(_des and not k._mini_desistiu, "mini-mapa: religar em Ajustes faz tentar de novo")
+        k.cfg["minimapa_canto"], k.cfg["minimapa_tamanho"] = "sd", "m"
+        _env_ant, _em_ant, _pv_ant, _est_ant, _linhas = k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado, []
+        k.enviar_comando = lambda l: _linhas.extend(l) or True
+        k.em_reserva = lambda: True
+        k.estado = {"pos": {"x": 1000.0, "y": 2000.0}, "yaw": 0}
+        try:
+            k.ponto_viagem_perto = lambda pos: ("Acampamento", 250.0)
+            _r1 = json.loads(post("/api/carro", {"aqui": True})[1])
+            k.ponto_viagem_perto = lambda pos: ("Acampamento", 20.0)
+            _r2 = json.loads(post("/api/carro", {"aqui": True})[1])
+            confere(not _r1["ok"] and "250 m" in _r1["erro"] and _r2["ok"] and _linhas == ["carro 1000 3000"], f"carro pelo mapa: só perto de um ponto de viagem ({_linhas})")
+        finally:
+            k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado = _env_ant, _em_ant, _pv_ant, _est_ant
+    except Exception as e:
+        confere(False, f"mini-mapa e carro pelo mapa ({e})")
     confere(not k.lock.meu(), "cadeado solto depois dos pedidos")
 
     # 08/12 (revisão): pedido de ação vindo de outro site (o navegador manda Origin) é recusado; do próprio app, não

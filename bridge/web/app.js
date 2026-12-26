@@ -385,10 +385,9 @@ const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "
   enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 // 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
-// 26/12 (usuário: a tela por cima do jogo também com o mapa, os contratos do Earl e a História, em abas): lá é um grupo só.
-// As outras partes (Diário, Troféus…) não têm aba fixa: ela aparece quando um botão leva até lá
-const NJ_ABAS = ["mapa", "armario", "loja", "pinturas", "contratos", "historia"];
-const GRUPOS = NO_JOGO ? { jogo: [...NJ_ABAS, "enciclopedia", "manejo", "pequena", "trofeus", "cameras", "cacadas"] } : { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
+// 26/12 (usuário: "use telas que temos com as abas"): o painel por cima do jogo tem as mesmas 5 abas, numa faixa no alto
+// (no_jogo.js), e as partes de cada uma embaixo, como aqui
+const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
   animais: ["enciclopedia", "manejo", "pequena", "trofeus", "cameras"], cacadas: ["cacadas"] };
 const PARTE_NOME = { mapa: "Mapa", cacadas: "Caçadas", armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
   pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete", cameras: "Câmeras" };
@@ -402,10 +401,11 @@ function abrirGrupo(g) {
 }
 // os botões das partes: no alto do painel e, nos contratos do Earl, no alto do quadro dele
 function desenharPartes() {
-  const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = (GRUPOS[g] || []).filter(a => !NO_JOGO || a === aba || NJ_ABAS.includes(a));
+  const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = GRUPOS[g] || [];
   document.body.classList.toggle("tem-partes", partes.length > 1);
-  const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("") + (NO_JOGO && typeof njFaixa === "function" ? njFaixa() : "");
-  document.querySelectorAll(".partes").forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
+  const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("");
+  if (NO_JOGO && typeof njGrupos === "function") njGrupos(g);
+  document.querySelectorAll(".partes:not(.nj-barra)").forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
   document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.classList.toggle("ativo", b.dataset.grupo === g));
 }
 function iconeAbaPequena() {
@@ -554,6 +554,36 @@ async function irAte(ev) {
   mapa.closePopup();
   if (!r.ok) await perguntar(r.erro || "Não deu para viajar.", "Ok");
   else marcarSeguindo(true);
+}
+// 26/12 (lista do usuário, item 5: as ações à mão sem tecla nova): o carro até você, como o F8 do jogo
+async function carroAqui() {
+  const r = await post("/api/carro", { aqui: true }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (r.ok) moAviso("Trazendo o carro para perto de você.", "ok"); else perguntar(r.erro || "Não deu para trazer o carro.", "Ok");
+}
+// e a viagem rápida numa lista, do ponto mais perto ao mais longe (os mesmos pontos que valem no mapa)
+let viagemPontos = [];
+function abrirViagem() {
+  const eu = ultimoEstado?.estado?.pos;
+  let pontos = [];
+  try { pontos = JSON.parse(poisTexto || "[]").filter(p => p.descoberto && PODE_IR.has(p.categoria)).map(p => ({ nome: p.nome, tipo: p.categoria, ic: iconePoi(p).options.html, d: { x: p.x, y: p.y, z: p.z || 0, cat: p.categoria } })); } catch {}
+  for (const b of (ultimoEstado || {}).barracas || []) if (!b.pendente) pontos.push({ nome: b.nome, tipo: "barraca", ic: imgMapa("DA_Campsite_MapIconData", "⛺", "img-jogo"), barraca: b.id, d: b });
+  for (const p of pontos) p.m = eu ? Math.hypot(p.d.x - eu.x, p.d.y - eu.y) / 100 : null;
+  viagemPontos = pontos.sort((a, b) => (a.m ?? 0) - (b.m ?? 0) || a.nome.localeCompare(b.nome));
+  const TIPO = { npc: "Agente", acampamento: "Acampamento", torre: "Torre", barraca: "Barraca" };
+  moModal(`<header class="mo-jan-topo"><div><h3>Viagem rápida</h3><small>${pontos.length ? "Do mais perto ao mais longe" : "Nenhum ponto de viagem descoberto nesta reserva"}</small></div>
+      <button class="mo-x" onclick="moFecharModal()" aria-label="Fechar">✕</button></header>
+    <div class="mo-jan-corpo"><div class="viagem-lista">${pontos.map((p, n) => `<button class="viagem-item" onclick="viagemIr(${n})"><span class="viagem-ic">${p.ic || ""}</span>
+      <span class="viagem-nome"><b>${esc(p.nome)}</b><small>${TIPO[p.tipo] || ""}</small></span><span class="viagem-m">${p.m == null ? "" : metros(p.m)}</span></button>`).join("")}</div></div>
+    <footer class="mo-jan-rodape"><button class="sec" onclick="moFecharModal()">Fechar</button></footer>`);
+}
+async function viagemIr(n) {
+  const p = viagemPontos[n];
+  if (!p) return;
+  moFecharModal();
+  if (p.barraca) return barraca("ir", p.barraca);
+  let r;
+  try { r = await post("/api/ir", p.d); } catch { r = { ok: false, erro: "Sem resposta do app." }; }
+  if (!r.ok) perguntar(r.erro || "Não deu para viajar.", "Ok"); else marcarSeguindo(true);
 }
 function perguntarPino(ll, rotulo, destino) {
   marcarSeguindo(false);
@@ -895,7 +925,7 @@ function atualizarMarcadores(d) {
   }
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
-  $("btn-tempo").style.display = d.em_reserva && d.reserva ? "" : "none";
+  for (const b of ["btn-tempo", "btn-viagem", "btn-carro"]) $(b).style.display = d.em_reserva && d.reserva ? "" : "none";
   // 07/12 10h55: a data do jogo saiu (o jogo deixa o calendário parado em 1º nov, só a hora anda): Dia N do app + hora
   // 18/12: Ano N e Dia N do calendário dos bichos DESTA reserva (save do jogo); o contador do app só sem o save lido
   if (st.hora != null) {

@@ -372,6 +372,114 @@ confere(feitos(j) == [], "mochila: fora do jogo a tecla não faz nada")
 confere(voz_cao.tecla_que_vale({"municao_tecla": "Y"}, "mochila_tecla", "Y") is None
         and voz_cao.tecla_que_vale({}, "mochila_tecla", "Y") == "Y", "mochila: tecla repetida com outra opção não vale")
 
+# ---- mini-mapa no canto do jogo (mochila_jogo.Mini): quando aparece, onde, e o que faz se a janela não ajuda
+MINI = 40
+confere(mj.lugar_mini((0, 0, 2560, 1440)) == (2212, 32, 317, 317), "mini-mapa: em cima, à direita, com margem")
+confere(mj.lugar_mini((0, 0, 2560, 1440), "ie", "p") == (31, 1163, 245, 245), "mini-mapa: embaixo, à esquerda, pequeno")
+confere(mj.lugar_mini((-1920, 0, 0, 1080), "se", "g") == (-1897, 24, 302, 302), "mini-mapa: vale com o jogo no outro monitor")
+confere(mj.lugar_mini((0, 0, 2560, 1440), "xx", "zz") == mj.lugar_mini((0, 0, 2560, 1440)), "mini-mapa: canto ou tamanho estranho vira o de fábrica")
+
+
+class JanMini(Jan):
+    def __init__(self):
+        super().__init__()
+        self.aceita_vidro, self.mede, self.de_vidro, self.recortada, self.titulo_em = True, (1.0, 1.0), set(), set(), None
+
+    def achar(self, *titulos):
+        return MINI if MINI in self.vivas else None
+
+    def retangulo(self, h):
+        return (0, 0, 2560, 1440)
+
+    def vidro(self, h):
+        self.feito.append("vidro")
+        if self.aceita_vidro:
+            self.de_vidro.add(h)
+        return self.aceita_vidro
+
+    def e_vidro(self, h):
+        return h in self.de_vidro
+
+    def tem_recorte(self, h):
+        return h in self.recortada
+
+    def mostrar_mini(self, h, x, y, lado):
+        self.feito.append(("mini", (x, y, lado)))
+        if self.mede:
+            self.recortada.add(h)
+        return self.mede
+
+    def fechar(self, h):
+        self.feito.append("fechar")
+        self.vivas.discard(h)
+
+
+def mini_nova(abre=True, **k):
+    j, avisos = JanMini(), []
+    for n, v in k.items():
+        setattr(j, n, v)
+
+    def abrir():
+        j.feito.append("abrir")
+        if abre:
+            j.vivas.add(MINI)
+            j.na_frente = MINI                # ao nascer, a janela pega o teclado
+        return abre
+    return mj.Mini(j, abrir, avisos.append), j, avisos
+
+
+m, j, avisos = mini_nova()
+m.passo(0, True, JOGO)
+confere(feitos(j) == [], "mini-mapa: espera o jogo ficar um instante andando")
+m.passo(0.5, True, JOGO)
+confere(feitos(j) == ["abrir"], "mini-mapa: pede a janela uma vez")
+m.passo(0.52, True, None)
+confere(feitos(j) == ["vidro", "trazer"] and j.na_frente == JOGO, "mini-mapa: a janela nasce, vira vidro e o teclado volta para o jogo")
+m.passo(0.7, True, JOGO)
+confere(feitos(j) == [], "mini-mapa: espera a página carregar")
+m.passo(2.5, True, JOGO)
+confere(j.feito == [("mini", (2212, 32, 317))] and m.visivel, "mini-mapa: aparece no canto")
+feitos(j)
+m.passo(2.7, True, JOGO)
+confere(feitos(j) == [], "mini-mapa: no lugar, não mexe mais")
+m.passo(2.9, True, JOGO, "ie", "g")
+confere(j.feito == [("mini", (31, 1005, 403))], "mini-mapa: muda de canto e de tamanho na hora")
+feitos(j)
+m.passo(3.1, False, JOGO)
+confere(feitos(j) == ["esconder"] and not m.visivel, "mini-mapa: some com o painel, um menu ou outra janela na frente")
+m.passo(3.3, False, None)
+confere(feitos(j) == [], "mini-mapa: escondido, não mexe")
+m.passo(3.5, True, JOGO)
+m.passo(3.7, True, JOGO)
+confere(feitos(j) == [], "mini-mapa: volta só depois de um instante")
+m.passo(4.0, True, JOGO)
+confere(feitos(j) == ["mini"], "mini-mapa: volta sem abrir outra janela")
+j.recortada.clear()
+m.passo(4.2, True, JOGO)
+confere(feitos(j) == ["mini"], "mini-mapa: se o Edge tirar o recorte, ele é refeito")
+confere(m.fracao == (1.0, 1.0), "mini-mapa: a fração à vista fica guardada para a página")
+
+m, j, avisos = mini_nova(aceita_vidro=False)
+m.passo(0, True, JOGO); m.passo(0.5, True, JOGO); m.passo(0.52, True, JOGO)
+confere(m.desistiu and "fechar" in feitos(j) and len(avisos) == 1 and MINI not in j.vivas, "mini-mapa: janela que pegaria o mouse é fechada, com aviso")
+m.passo(9, True, JOGO)
+confere(feitos(j) == [], "mini-mapa: depois de desistir, não tenta mais")
+
+m, j, avisos = mini_nova(abre=False)
+m.passo(0, True, JOGO); m.passo(0.5, True, JOGO)
+confere(m.desistiu and len(avisos) == 1 and feitos(j) == ["abrir"], "mini-mapa: sem Edge nem Chrome, avisa e desiste (nunca abre aba)")
+
+m, j, avisos = mini_nova(mede=None)
+for t in (0, 0.5, 0.52, 2.5, 8, 20, 40, 70):
+    m.passo(t, True, JOGO)
+confere(m.desistiu and not m.visivel and j.feito.count("esconder") == 4 and j.feito[-1] == "fechar" and len(avisos) == 1, "mini-mapa: sem conseguir tirar a barra de título, não fica na tela")
+
+m, j, avisos = mini_nova()
+j.vivas.add(MINI)                             # sobrou de antes de o app reiniciar
+m.recolher()
+m.passo(0, True, JOGO); m.passo(0.5, True, JOGO)
+confere(feitos(j) == ["esconder", "vidro", "mini"], "mini-mapa: a janela que sobrou é reaproveitada")
+
 # ---- arma na mão que divide o objeto com as variantes (26/12, no jogo: BRX 1 Carbon)
 import types
 

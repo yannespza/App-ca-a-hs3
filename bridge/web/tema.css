@@ -1023,8 +1023,15 @@ body.no-jogo .palco { display: block !important; flex: 1; min-height: 0; height:
 body.no-jogo .mapa-papel { position: relative; height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; }
 body.no-jogo .nj-barra { display: flex; flex: none; flex-wrap: nowrap; align-items: center; position: relative; z-index: 5; padding: 10px 26px; }
 body.no-jogo .nj-barra > button { padding: 6px 15px; white-space: nowrap; }
-@media (max-width: 1250px) { body.no-jogo .nj-barra { gap: 5px; padding: 8px 12px; } body.no-jogo .nj-barra > button { padding: 6px 9px; font-size: 14px; } body.no-jogo .nj-barra .ic-aba { display: none; } }
-body.no-jogo .painel-papel { top: 0 !important; }
+body.no-jogo .nj-barra > button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@media (max-width: 1250px) { body.no-jogo .nj-barra { gap: 5px; padding: 8px 12px; } body.no-jogo .nj-barra > button { padding: 6px 9px; font-size: 14px; } body.no-jogo .nj-barra .ic-aba, body.no-jogo .nj-barra > button svg { display: none; } }
+/* 26/12: as partes da aba (Mochila | Loja…) numa segunda faixa, mais baixa que a do app */
+body.no-jogo:not(.tem-partes) .painel-papel { top: 0 !important; }
+body.no-jogo.tem-partes .mapa-papel > .partes, body.no-jogo.tem-partes[data-aba="contratos"] .lado > .partes { gap: 6px; padding: 6px 26px !important; }
+body.no-jogo[data-aba="contratos"] .lado > .partes { margin: 0 0 12px; position: static; }
+body.no-jogo .mapa-papel > .partes button, body.no-jogo .lado > .partes button { min-height: 34px; padding: 3px 14px; font-size: 15px; }
+body.no-jogo .mapa-papel > .partes .ic-aba, body.no-jogo .lado > .partes .ic-aba { width: 19px; height: 19px; }
+body.no-jogo .aj-nota { margin-right: auto; align-self: center; }
 /* o mapa mede o mouse em pixels da tela: ele fica sem a ampliação das letras */
 body.no-jogo #mapa { zoom: calc(1 / var(--nj-z, 1)); }
 body.no-jogo:not(.v-mapa) #mapa { top: calc(var(--barra-h) * var(--nj-z, 1)) !important; }
@@ -1089,3 +1096,22 @@ body.no-jogo .mo-pil { padding: 3px 7px; font-size: 12px; }
 body.no-jogo .mo-esp-lista { font-size: 13px; }
 body.no-jogo .mo-esp-linha { flex-wrap: wrap; }
 @media (max-width: 900px) { body.no-jogo .mochila { grid-template-columns: minmax(0, 1fr); } body.no-jogo .mochila > *, body.no-jogo #mo-p1 > *, body.no-jogo .mo-topo > * { grid-column: 1 !important; grid-row: auto !important; } }
+/* Ajustes: uma escolha curta (canto e tamanho do mini-mapa) */
+.aj-escolha { display: inline-flex; align-items: center; gap: 8px; margin: 4px 14px 4px 0; }
+.aj-escolha select { padding: 5px 8px; }
+/* Viagem rápida em lista (26/12) */
+.viagem-lista { display: grid; gap: 6px; }
+.viagem-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 12px; text-align: left; background: var(--papel); color: var(--tinta);
+  border: 1px solid var(--linha-2); border-radius: 6px; cursor: pointer; font: inherit; }
+.viagem-item:hover { border-color: var(--tinta); }
+.viagem-ic { display: grid; place-items: center; } .viagem-ic .mk-poi { position: static; } .viagem-ic img, .viagem-ic svg { width: 26px; height: 26px; }
+.viagem-nome b { display: block; } .viagem-nome small { opacity: .75; }
+.viagem-m { font: 700 16px var(--cond); white-space: nowrap; }
+
+/* ---- Mini-mapa no canto do jogo (26/12, /?mini=1, no_jogo.js): só o mapa, do tamanho da janela */
+body.mini { overflow: hidden; background: #14110d; }
+body.mini > :not(.app), body.mini .app > :not(.palco), body.mini .palco > :not(.mapa-papel), body.mini .mapa-papel > :not(#mapa) { display: none !important; }
+body.mini .app, body.mini .palco, body.mini .mapa-papel { display: block !important; position: static !important; margin: 0 !important; padding: 0 !important; border: 0 !important; transform: none !important; }
+html body.mini #mapa { position: fixed !important; top: 0 !important; left: 0 !important; right: auto !important; bottom: auto !important; width: 100vw; height: 100vh;
+  border: 3px solid #1d150d; border-radius: 6%; box-sizing: border-box; z-index: 1; }
+body.mini .leaflet-control-container, body.mini .leaflet-tooltip-pane, body.mini .leaflet-popup-pane { display: none !important; }

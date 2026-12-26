@@ -1,28 +1,57 @@
-// Painel por cima do jogo (26/12, bridge/mochila_jogo.py): esta mesma página aberta em /?mochila=1, com o Mapa, as partes
-// da Mochila, os contratos do Earl e a História (GRUPOS em app.js). NO_JOGO é decidido no index.html, antes de tudo.
-// Aqui: tamanho das letras, a barra das abas, as duas teclas (painel e mapa), fechar e pausar escondida.
-if (NO_JOGO) (() => {
-  document.title = "Painel no jogo";
+// Duas janelas do app por cima do jogo (26/12, bridge/mochila_jogo.py), esta mesma página com outro endereço:
+// /?mochila=1 é o painel (as 5 abas do app e os Ajustes) e /?mini=1 é o mini-mapa do canto. MINI e NO_JOGO são
+// decididos no index.html, antes de tudo (NO_JOGO vale nas duas: sem sons, falas nem avisos de versão).
+
+// ---- mini-mapa: só o mapa, com você sempre no meio. A janela não recebe mouse nem teclado
+if (MINI) (() => {
+  const ZOOM = 0.5;                       // ~3 m por ponto: uns 600 m de lado a lado
+  marcarSeguindo(false);                  // quem segue é o laço daqui, 5 vezes por segundo e sem animação
+  mapa.dragging.disable(); mapa.scrollWheelZoom.disable(); mapa.doubleClickZoom.disable(); mapa.keyboard.disable();
+  const caixa = $("mapa");
+  let fx = 1, fy = 1;
+  const tamanho = () => {
+    caixa.style.width = (fx * 100) + "vw"; caixa.style.height = (fy * 100) + "vh";
+    mapa.invalidateSize({ animate: false });
+  };
+  const ler = async () => {
+    if (document.hidden) return;
+    try {
+      const r = await (await fetch("/api/mini")).json();
+      if (r.ok && (r.fx !== fx || r.fy !== fy)) { fx = r.fx; fy = r.fy; tamanho(); }
+    } catch {}
+  };
+  addEventListener("resize", tamanho);
+  ler(); setInterval(ler, 2000);
+  setInterval(() => {
+    const eu = !document.hidden && marcJogador && marcJogador.getLatLng();
+    if (eu) mapa.setView(eu, ZOOM, { animate: false });
+  }, 200);
+  njVigia();
+})();
+
+// ---- painel: tamanho das letras, a faixa das abas, as duas teclas (painel e mapa), fechar e pausar escondida
+else if (NO_JOGO) (() => {
   // desenhada para ~1300 px de largura; em tela maior (4K) cresce junto (o mapa em si não: #mapa em tema.css)
   // a janela do mapa (96% da tela) é maior que a do painel (70%): a letra fica do mesmo tamanho nas duas
   const escala = () => document.documentElement.style.setProperty("--nj-z", Math.min(3, Math.max(1, innerWidth / (innerWidth > screen.width * 0.85 ? 1780 : 1300))).toFixed(3));
   escala();
   addEventListener("resize", escala);
 
-  // uma barra só, em cima de tudo: serve para qualquer aba
-  const barra = document.querySelector(".mapa-papel > .partes");
-  document.querySelector(".lado > .partes").remove();
-  barra.classList.add("nj-barra");
+  // 26/12 (usuário: "use telas que temos com as abas"): em cima de tudo, as 5 abas do app e os Ajustes (njGrupos);
+  // as partes de cada aba (Mochila | Loja…) continuam onde o app as põe
+  const barra = document.createElement("nav");
+  barra.className = "partes nj-barra";
+  barra.setAttribute("role", "tablist");
   document.querySelector(".app").prepend(barra);
 
-  // a aba do painel (Mochila, Contratos, História…) em que você parou; o mapa tem a tecla dele
+  // a aba do painel (Mochila, Contratos, Diário…) em que você parou; o mapa tem a tecla dele
   let doPainel = "armario";
-  try { const u = localStorage.getItem("hs3_nj_painel"); if (u !== "mapa" && GRUPOS.jogo.includes(u)) doPainel = u; } catch {}
+  try { const u = localStorage.getItem("hs3_nj_painel"); if (u !== "mapa" && grupoDe(u)) doPainel = u; } catch {}
   const irOriginal = irPara;
   irPara = (aba) => {
     irOriginal(aba);
     if (abaAtual !== aba) return;
-    if (aba !== "mapa" && NJ_ABAS.includes(aba)) { doPainel = aba; try { localStorage.setItem("hs3_nj_painel", aba); } catch {} }
+    if (aba !== "mapa") { doPainel = aba; try { localStorage.setItem("hs3_nj_painel", aba); } catch {} }
     if (aba === "mapa") for (const ms of [0, 120, 400]) setTimeout(() => mapa.invalidateSize(), ms);
     post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel" }).catch(() => {});
   };
@@ -33,6 +62,7 @@ if (NO_JOGO) (() => {
     if (eu) mapa.setView(toLL(eu), Math.max(mapa.getZoom(), -1, mapa.getBoundsZoom(limites, true)), { animate: false });
     mapa.panInsideBounds(limites, { animate: false });
   };
+  window.njEnquadrar = () => { enquadrar(); setTimeout(enquadrar, 420); };       // a aba Mapa, clicada na faixa
   const irQual = (qual) => {
     if (document.querySelector(".mo-modal") && (qual === "mapa") === (abaAtual === "mapa")) return;
     if (qual === "mapa") { irPara("mapa"); enquadrar(); setTimeout(enquadrar, 420); }
@@ -86,6 +116,7 @@ if (NO_JOGO) (() => {
     const ocupada = document.querySelector(".mo-modal, .pergunta-fundo");
     if (e.key === "Escape") { if (!ocupada) { e.preventDefault(); njFechar(); } return; }     // com janela aberta, Esc fecha só ela
     if (escreve(document.activeElement) || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.querySelector(".aj-detectando")) return;          // escolhendo uma tecla nos Ajustes: ela não fecha o painel
     const q = qualTecla(nomeTecla(e.code));
     if (q) { e.preventDefault(); toque(q); }
   }, true);
@@ -94,14 +125,32 @@ if (NO_JOGO) (() => {
     if (q) { e.preventDefault(); toque(q); }
   }, true);
   addEventListener("mouseup", (e) => { if (e.button > 2) e.preventDefault(); }, true);        // voltar/avançar do navegador
+  // o que abriria outra janela do navegador por cima do jogo (álbum, links) fica para o app
+  const soNoApp = () => moAviso("Isso abre no app, fora do jogo.", "erro");
+  addEventListener("click", (e) => { if (e.target.closest?.("a[target=_blank]")) { e.preventDefault(); e.stopPropagation(); soNoApp(); } }, true);
+  window.open = () => { soNoApp(); return null; };
 
-  // o app fechou sem avisar (caiu): a janela escondida se fecha sozinha
+  njVigia();
+})();
+// o app fechou sem avisar (caiu): a janela escondida se fecha sozinha
+function njVigia() {
   let falhas = 0;
   setInterval(async () => {
     try { await fetch("/manifest.webmanifest", { cache: "no-store" }); falhas = 0; } catch { if (++falhas >= 3) window.close(); }
   }, 60000);
-})();
-// o fim da faixa de partes: créditos, o mapa do jogo e o botão de voltar (desenharPartes em app.js)
+}
+// a faixa de cima do painel: as 5 abas do app, os Ajustes e o fim (desenharPartes em app.js chama a cada troca)
+let njGruposHtml = "";
+function njGrupos(g) {
+  const barra = document.querySelector(".nj-barra");
+  if (!barra) return;
+  const nome = (k) => (document.querySelector(`#abas button[data-grupo="${k}"] span`) || {}).textContent || k;
+  const eng = (document.querySelector(".trilho-config svg") || {}).outerHTML || "";
+  const html = Object.keys(GRUPOS).map(k => `<button role="tab" aria-selected="${k === g}" class="${k === g ? "ativo" : ""}" data-grupo="${k}" onclick="abrirGrupo('${k}')${k === "mapa" ? ";njEnquadrar()" : ""}">${abaIcone(GRUPO_ICONE[k])}<span>${esc(nome(k))}</span></button>`).join("")
+    + `<button class="nj-aj" data-grupo="ajustes" onclick="abrirInstalacao()" title="Cards, mini-mapa, teclas, voz e visual, sem sair do jogo">${eng}<span>Ajustes</span></button>` + njFaixa();
+  if (html !== njGruposHtml) barra.innerHTML = njGruposHtml = html;
+}
+// o fim da faixa: créditos, o mapa do jogo e o botão de voltar
 function njFaixa() {
   const mapaAberto = document.body.dataset.aba === "mapa", c = (ultimoEstado || {}).config || {}, v = mapaAberto ? c.mapa_teclas : c.mochila_teclas;
   const rot = v && (v.teclas.find(k => k.k === v.tecla) || {}).rotulo, cr = $("p-saldo").textContent;

@@ -73,6 +73,7 @@ import ameaca
 from earl_acoes import EarlAcoes
 from luneta import Luneta
 from municao_tela import MunicaoTela
+import mochila_jogo
 from mochila_jogo import MochilaJogo
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
@@ -174,6 +175,9 @@ CONFIG_PADRAO = {
     "municao_tecla": "T",     # 26/12: segurar abre a lista de munição na tela do jogo ("" = desligada; municao_tela.py)
     "mochila_tecla": "Y",     # 26/12: abre o app por cima do jogo ("" = desligada; mochila_jogo.py)
     "mapa_tecla": "M",        # 26/12: o mapa do app no lugar do mapa do jogo ("" = desligada; mochila_jogo.py)
+    "minimapa": True,         # 26/12: mini-mapa do app no canto do jogo (mochila_jogo.Mini)
+    "minimapa_canto": "sd",   # sd, se, id, ie: superior/inferior + direito/esquerdo
+    "minimapa_tamanho": "m",  # p, m, g
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
     "cameras_avisos": True,       # aviso no jogo quando a câmera com sinal pega algo importante
@@ -2005,11 +2009,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if not pos or not self.em_reserva():
                 return []
             if ev.get("tecla") == "carro":       # F8: carro a ~10 m, do lado direito de onde você olha
-                # regra (02/12): só perto de um ponto de viagem (agente, acampamento, torre ou barraca do app)
-                perto = self.ponto_viagem_perto(pos)
-                if not perto or perto[1] > self.CARRO_RAIO_M:
-                    onde = f"{perto[0]} a {perto[1]:.0f} m" if perto else "nenhum descoberto nesta reserva"
-                    self.aviso_tecla = {"ts": time.time(), "texto": f"F8: o carro só vem até {self.CARRO_RAIO_M} m de um agente, acampamento, torre ou barraca. Mais perto: {onde}."}
+                r = self.carro_aqui()
+                if not r["ok"] and r.get("onde"):
+                    onde = r["onde"]
+                    self.aviso_tecla = {"ts": time.time(), "texto": "F8: " + r["erro"][0].lower() + r["erro"][1:]}
                     try:      # no jogo, pelo mesmo caminho do card de abate
                         self.desenhar_abate(None, None, {
                             "categoria": "abate", "tipo": "abate", "icone": "trilha", "cor": (150, 110, 60),
@@ -2020,10 +2023,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     except Exception as e:
                         print("card do carro:", e)
                     return []
-                yaw = math.radians(((self.estado or {}).get("yaw") or 0) + 90)
-                x, y = pos["x"] + math.cos(yaw) * 1000, pos["y"] + math.sin(yaw) * 1000
-                self.enviar_comando([f"carro {x:.0f} {y:.0f}"])
-                self.aviso_tecla = {"ts": time.time(), "texto": "F8: trazendo o carro para perto de você."}
+                if r["ok"]:
+                    self.aviso_tecla = {"ts": time.time(), "texto": "F8: trazendo o carro para perto de você."}
             elif ev.get("tecla") == "andar":     # F6 (04/12): anda sozinho pela rota do GPS (pino ou paradas)
                 self.iniciar_autoandar()
             elif ev.get("tecla") == "camera":    # F5 (23/12): põe uma câmera de trilha na árvore para onde ele olha (ou numa estaca)
@@ -3194,7 +3195,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes"):
+                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "minimapa"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -3202,6 +3203,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                     if m_.get("status") == "ativa" and m_.get("imersao"):
                         m_["imersao"] = False
                 self.salvar_pendente = True
+            if chave == "minimapa" and valor:
+                self.mini_mapa_religar()
             if chave == "versoes_teste":         # procura de novo já no canal escolhido
                 at = getattr(self, "atualizador", None) or globals().get("ATUALIZADOR")
                 if at is not None:
@@ -3211,6 +3214,10 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.escrever_flag_card()
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
                 self.enviar_comando(["cao_alcance"])
+            return {"ok": True}
+        if (chave == "minimapa_canto" and valor in mochila_jogo.MINI_CANTOS) or (chave == "minimapa_tamanho" and valor in mochila_jogo.MINI_TAM):
+            self.cfg[chave] = valor
+            salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
         # 10/12: tecla da luneta; 26/12: a da lista de munição e a da mochila na tela ("" desliga)
         if chave in ("luneta_tecla", "municao_tecla", "mochila_tecla", "mapa_tecla") and (valor in voz_cao.TECLAS or valor == ""):
@@ -4924,8 +4931,27 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 melhor = (nome, d)
         return melhor            # (nome, metros) do mais perto, mesmo longe; quem chama confere o raio
 
+    def carro_aqui(self):
+        """O carro a ~10 m, do lado direito de onde você olha: o F8 do jogo e o botão "Trazer o carro" do mapa (26/12).
+        Regra de 02/12: só perto de um ponto de viagem (agente, acampamento, torre ou barraca do app)."""
+        pos = (self.estado or {}).get("pos") or {}
+        if not pos or not self.em_reserva():
+            return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
+        perto = self.ponto_viagem_perto(pos)
+        if not perto or perto[1] > self.CARRO_RAIO_M:
+            onde = f"{perto[0]} a {perto[1]:.0f} m" if perto else "nenhum descoberto nesta reserva"
+            return {"ok": False, "onde": onde,
+                    "erro": f"O carro só vem até {self.CARRO_RAIO_M} m de um agente, acampamento, torre ou barraca. Mais perto: {onde}."}
+        yaw = math.radians(((self.estado or {}).get("yaw") or 0) + 90)
+        x, y = pos["x"] + math.cos(yaw) * 1000, pos["y"] + math.sin(yaw) * 1000
+        if not self.enviar_comando([f"carro {x:.0f} {y:.0f}"]):
+            return {"ok": False, "erro": "O jogo não está respondendo."}
+        return {"ok": True}
+
     def trazer_carro(self, corpo):
         """Traz o último carro usado para ~12 m de um ponto (acampamento), do lado de onde você vem."""
+        if corpo.get("aqui"):
+            return self.carro_aqui()
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
         try:
@@ -6479,8 +6505,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     GRAVAR_DEPOIS_S = 120
 
-    def abrir_janela_app(self, caminho):
-        abrir_janela(f"http://localhost:{self.cfg['porta']}{caminho}")
+    def abrir_janela_app(self, caminho, so_app=False, extras=()):
+        return abrir_janela(f"http://localhost:{self.cfg['porta']}{caminho}", so_app, extras)
 
     def gravar_ao_sair(self):
         """Antes de o app fechar ou reiniciar: grava o que estava esperando (sem travar a saída se o ciclo estiver preso)."""
@@ -6821,6 +6847,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                            "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
                            "mapa_teclas": self.mapa_teclas_info(),
+                           "minimapa": self.minimapa_ligado(), "minimapa_canto": self.cfg.get("minimapa_canto", "sd"),
+                           "minimapa_tamanho": self.cfg.get("minimapa_tamanho", "m"),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
@@ -6842,8 +6870,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             }
 
 
-def abrir_janela(url):
-    """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador."""
+def abrir_janela(url, so_app=False, extras=()):
+    """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador. so_app: sem o Edge e o
+    Chrome não abre nada (o mini-mapa não pode virar uma aba do navegador). extras: opções a mais para o navegador; a
+    última repetida é a que vale. Devolve se abriu."""
     candidatos = []
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
         if not base:
@@ -6860,11 +6890,14 @@ def abrir_janela(url):
             try:
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
                 subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900", f"--user-data-dir={perfil}",
-                                  "--no-first-run", "--no-default-browser-check", "--disable-component-update"], env=env)
-                return
+                                  "--no-first-run", "--no-default-browser-check", "--disable-component-update", *extras], env=env)
+                return True
             except Exception:
                 pass
+    if so_app:
+        return False
     webbrowser.open(url)
+    return True
 
 
 def iniciar_nova_instancia(exe, args):
@@ -7105,6 +7138,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
         if caminho == "/api/pos":
             return self.responder(200, APP.pos_rapida())
+        if caminho == "/api/mini":   # 26/12: a página do mini-mapa pergunta quanto dela está à vista
+            return self.responder(200, APP.mini_mapa_info())
         if caminho == "/api/estado":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             return self.responder(200, APP.snapshot_leve((q.get("pv") or [""])[0]))
