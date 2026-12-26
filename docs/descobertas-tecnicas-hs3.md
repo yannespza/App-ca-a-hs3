@@ -1395,7 +1395,7 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 Pedido do dono: "Quero que coloque tudo dentro do jogo... sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os
 cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserva.
 
-- **Como funciona:** um Edge/Chrome sem janela (`--headless=new`, perfil próprio em `%LOCALAPPDATA%\HS3Companion\perfil_jogo`) monta
+- **Como funciona:** um Chrome/Edge sem janela (`--headless=new --guest`, perfil próprio em `%LOCALAPPDATA%\HS3Companion\perfil_tela`) monta
   a mesma página do painel (`/?mochila=1&tela=1`) e a do mini-mapa (`/?mini=1`). O app conversa com ele pelo protocolo de depuração
   (`--remote-debugging-port=0`, porta lida de `DevToolsActivePort`; WebSocket escrito à mão, sem biblioteca): `Page.startScreencast`
   manda um JPEG a cada mudança da página, o app grava em `cards\ptela_N.jpg` e o mod mostra com `ImportFileAsTexture2D` numa
@@ -1443,7 +1443,29 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   app dentro do jogo, M de novo fecha, "Mapa do jogo" abre o original e o M seguinte fecha só ele (o do app não reabre).
   **Não testado:** viajar pela lista, escrever numa caixa de texto, jogo em tela cheia de verdade.
 - **Print com o que o app desenha no jogo:** o F9 esconde o HUD (onde o painel e o mini-mapa moram). `POST /api/print_jogo`
-  (só pedido do próprio PC e com o jogo na frente) guarda a tela inteira em `prints\` do app, fora do álbum.
+  (só pedido do próprio PC e com o jogo na frente) guarda a tela inteira em `%LOCALAPPDATA%\HS3Companion\prints` (as 12 mais
+  novas), fora do álbum e fora do OneDrive.
+- **Conferência de 26/12, 16h45 (v0.1.567):**
+  - **O Edge entra sozinho na conta da Microsoft do Windows num perfil novo** e começa a sincronizar (favoritos, senhas, foto
+    da conta apareceram em `perfil_jogo` em minutos; `--disable-sync` não impede). O navegador sem janela passou a ser o
+    **Chrome quando existe** (Edge só se não houver), em **modo visitante** (`--guest`: sem conta, sem histórico, nada no
+    disco) e num perfil novo (`perfil_tela`); o `perfil_jogo` é fechado e apagado ao abrir o app.
+  - **No visitante o navegador recusa criar página pelo protocolo** (`/json/new` dá 500, `Target.createTarget` não responde) e
+    o modo sem janela não aceita dois endereços na linha de comando ("Multiple targets are not supported in headless mode").
+    A segunda página (mini-mapa) nasce de dentro da primeira: `window.open(marca, "_blank", "noopener")` com
+    `userGesture: true`, achada depois pelo endereço em `Target.getTargets`. Fechar a última página acaba com o visitante: uma fica sempre.
+  - Como o visitante esquece tudo, a aba em que o jogador parou fica no `config.json` (`painel_aba`) e vai no `njAcordar`.
+  - **O screencast manda a mesma foto sem parar com a página parada** (51 fotos iguais em 10 s na página do mini-mapa). O app
+    compara com a anterior e só grava quando muda: o mod deixou de carregar 2 imagens iguais por segundo com você parado.
+  - A espera entre fotos era feita na linha que lê o navegador, e as respostas aos outros pedidos ficavam presas atrás dela
+    (até 0,5 s na página do mini-mapa). Agora há uma linha só para as fotos.
+  - Ao atualizar, o app saía sem fechar o navegador sem janela (o da versão nova reaproveitava o antigo pela porta). Agora fecha.
+  - Sem jogo aberto por 3 min (ou com a opção desligada), o navegador sem janela é fechado e volta sozinho com o jogo.
+  - **Mod:** se o jogo refaz o HUD (troca de reserva, ida à sede), a imagem do mini-mapa é outra e ele não reaparecia; o script
+    agora zera o que sabia ao criar a imagem. Testado no jogo de mentira (`falso_ctl.txt` com `hud_novo`).
+  - **Tempos do mod no jogo (50 min, `tempos.json`):** "painel e mini-mapa no jogo" 0,14 ms por volta (1,4 ms por segundo, pior
+    volta 26 ms ao abrir o painel); laço de 1 s inteiro 5,4 ms em média. **Não mexi:** `exportPois` (parte "pontos, zonas e
+    calibres") leva 30 a 48 ms a cada 2 min; é a leitura das descobertas do save, que já fechou o jogo antes (09/12).
 - **Testes sem o jogo:** `tools/teste_tela.py` roda o `painel_tela.lua` de verdade num jogo de mentira (`tools/jogo_falso_painel.lua`,
   precisa do programa `lua`) conversando com o `tela_jogo.py` pelos arquivos de `cards`.
 

@@ -74,6 +74,7 @@ from earl_acoes import EarlAcoes
 from luneta import Luneta
 from municao_tela import MunicaoTela
 import mochila_jogo
+import tela_jogo
 from mochila_jogo import MochilaJogo
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
@@ -697,6 +698,7 @@ class Atualizador:
             self.estado = "reiniciando"
             time.sleep(1.5)  # deixa o app receber o estado "reiniciando"
             if APP is not None:
+                APP.mochila_jogo_sair()        # o navegador sem janela do painel não fica para trás
                 APP.gravar_ao_sair()
             iniciar_nova_instancia(exe_atual, ["--sem-navegador", "--aguardar-porta"])
             os._exit(0)
@@ -4588,11 +4590,24 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                                          "especie": z.get("especie"), "ts": time.time()}, self.reserva())
         self.salvar_pendente = True
 
-    PASTA_PRINTS = os.path.join(BASE_DIR, "prints")
+    # fora da pasta do app, que fica no OneDrive de quem a pôs em Documentos (cada print tem 1 a 3 MB)
+    PASTA_PRINTS = os.path.join(os.environ.get("LOCALAPPDATA") or BASE_DIR, "HS3Companion", "prints")
+
+    def limpar_prints_antigos(self):
+        """Os prints das versões 0.1.565 e 0.1.566 ficavam na pasta do app (no OneDrive): saem de lá. Só os arquivos que
+        o app criou; a pasta só é apagada se ficar vazia."""
+        velha = os.path.join(BASE_DIR, "prints")
+        try:
+            for f in os.listdir(velha):
+                if f.startswith("jogo_") and f.endswith(".jpg"):
+                    os.remove(os.path.join(velha, f))
+            os.rmdir(velha)
+        except OSError:
+            pass
 
     def print_jogo(self):
         """Print da tela do PC como ela está, com o que o app desenha dentro do jogo (o F9 esconde o HUD, e o painel e o
-        mini-mapa moram nele). Só com o jogo na frente; guarda as 40 mais novas em prints\\, fora do álbum de troféus."""
+        mini-mapa moram nele). Só com o jogo na frente; guarda as 12 mais novas, fora do álbum de troféus."""
         if os.name != "nt" or not voz_cao.jogo_na_frente():
             return {"ok": False, "erro": "O jogo precisa estar na frente."}
         try:
@@ -4600,9 +4615,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             os.makedirs(self.PASTA_PRINTS, exist_ok=True)
             nome = time.strftime("jogo_%Y%m%d_%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}.jpg"
             ImageGrab.grab(all_screens=False).convert("RGB").save(os.path.join(self.PASTA_PRINTS, nome), quality=90)
-            for velho in sorted(f for f in os.listdir(self.PASTA_PRINTS) if f.startswith("jogo_") and f.endswith(".jpg"))[:-40]:
+            for velho in sorted(f for f in os.listdir(self.PASTA_PRINTS) if f.startswith("jogo_") and f.endswith(".jpg"))[:-12]:
                 os.remove(os.path.join(self.PASTA_PRINTS, velho))
-            return {"ok": True, "arquivo": nome}
+            return {"ok": True, "arquivo": os.path.join(self.PASTA_PRINTS, nome)}
         except Exception as e:
             return {"ok": False, "erro": repr(e)[:160]}
 
@@ -6523,8 +6538,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     GRAVAR_DEPOIS_S = 120
 
-    def abrir_janela_app(self, caminho, so_app=False, extras=()):
-        return abrir_janela(f"http://localhost:{self.cfg['porta']}{caminho}", so_app, extras)
+    def abrir_janela_app(self, caminho):
+        return abrir_janela(f"http://localhost:{self.cfg['porta']}{caminho}")
 
     def gravar_ao_sair(self):
         """Antes de o app fechar ou reiniciar: grava o que estava esperando (sem travar a saída se o ciclo estiver preso)."""
@@ -6889,32 +6904,22 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             }
 
 
-def abrir_janela(url, so_app=False, extras=()):
-    """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador. so_app: sem o Edge e o
-    Chrome não abre nada (o mini-mapa não pode virar uma aba do navegador). extras: opções a mais para o navegador; a
-    última repetida é a que vale. Devolve se abriu."""
-    candidatos = []
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-        if not base:
-            continue
-        candidatos += [os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
-                       os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
-    for exe in candidatos:
-        if os.path.isfile(exe):
-            # 02/12: o perfil da janela (cache do Edge, ~600 MB) saiu da pasta do app, que fica no OneDrive: lá o
-            # OneDrive ficava enviando arquivo de cache o tempo todo, inclusive durante o jogo. Agora fica no
-            # AppData\Local (fora da nuvem) e sem as atualizações de componentes do Edge (modelos de 170 MB).
-            local = os.environ.get("LOCALAPPDATA")
-            perfil = os.path.join(local, "HS3Companion", "perfil_janela") if local else os.path.join(BASE_DIR, "perfil_janela")
-            try:
-                env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-                subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900", f"--user-data-dir={perfil}",
-                                  "--no-first-run", "--no-default-browser-check", "--disable-component-update", *extras], env=env)
-                return True
-            except Exception:
-                pass
-    if so_app:
-        return False
+def abrir_janela(url):
+    """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador. Sem nenhum dos dois, abre
+    no navegador padrão."""
+    for exe in tela_jogo.navegadores():
+        # 02/12: o perfil da janela (cache do Edge, ~600 MB) saiu da pasta do app, que fica no OneDrive: lá o
+        # OneDrive ficava enviando arquivo de cache o tempo todo, inclusive durante o jogo. Agora fica no
+        # AppData\Local (fora da nuvem) e sem as atualizações de componentes do Edge (modelos de 170 MB).
+        local = os.environ.get("LOCALAPPDATA")
+        perfil = os.path.join(local, "HS3Companion", "perfil_janela") if local else os.path.join(BASE_DIR, "perfil_janela")
+        try:
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+            subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900", f"--user-data-dir={perfil}",
+                              "--no-first-run", "--no-default-browser-check", "--disable-component-update"], env=env)
+            return True
+        except Exception:
+            pass
     webbrowser.open(url)
     return True
 
@@ -7548,7 +7553,7 @@ class Handler(BaseHTTPRequestHandler):
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
         if p == "/api/mochila_jogo":   # 26/12: a mochila por cima do jogo pede para fechar
-            return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao"), corpo.get("qual")))
+            return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao"), corpo.get("qual"), corpo.get("nome")))
         if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
             if self.local() and str(corpo.get("t", ""))[:200] != getattr(APP, "_tela_txt", None):   # só quando muda
                 APP._tela_txt = str(corpo.get("t", ""))[:200]
@@ -7784,6 +7789,7 @@ def main():
             aviso_porta_ocupada(cfg["porta"])
         return
     APP = Companion()
+    APP.limpar_prints_antigos()
     imagens.SIL_JOGO = APP.silhueta_jogo_arquivo      # 14/12: cards dentro do jogo com a silhueta do próprio jogo
     # 08/12: o card do troféu saiu do app (usuário: "não compensa"); apaga o recorte automático que ficou baixado
     sobra = os.path.join(BASE_DIR, "recorte")

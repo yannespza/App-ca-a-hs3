@@ -17,6 +17,8 @@ import base64
 import ctypes
 import json
 import os
+import queue
+import shutil
 import socket
 import struct
 import subprocess
@@ -33,6 +35,7 @@ VIVO_S = 3                              # de quanto em quanto tempo o mod fica s
 ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO, ARQ_MINI = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt", "ptela_mini.txt"
 ARQ_MOD = "ptela_mod.txt"             # o script do mod regrava a cada 10 s enquanto o jogo roda
 MOD_VIVO_S = 25
+OCIOSO_S = 180                          # sem jogo aberto por este tempo, o navegador sem janela é fechado
 DE_NOVO_S = 90                          # depois de uma falha do navegador sem janela, quando tentar de novo
 
 
@@ -184,15 +187,18 @@ class Cdp:
 _LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def navegadores():
-    """Edge e Chrome instalados, na ordem de preferência (a mesma da janela do app)."""
+def navegadores(escondido=False):
+    """Edge e Chrome instalados, na ordem de preferência. Para a janela do app o Edge vem antes (todo Windows tem).
+    escondido: para o navegador sem janela o Chrome vem antes, porque o Edge entra sozinho na conta da Microsoft do
+    Windows e começa a sincronizar favoritos e senhas no perfil novo (visto no PC do dono em 26/12)."""
+    marcas = [("Microsoft", "Edge", "Application", "msedge.exe"), ("Google", "Chrome", "Application", "chrome.exe")]
+    if escondido:
+        marcas.reverse()
     achados = []
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
-        if not base:
-            continue
-        for exe in (os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
-                    os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")):
-            if os.path.isfile(exe) and exe not in achados:
+    for marca in marcas:
+        for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), os.environ.get("LOCALAPPDATA")):
+            exe = base and os.path.join(base, *marca)
+            if exe and os.path.isfile(exe) and exe not in achados:
                 achados.append(exe)
     return achados
 
@@ -204,6 +210,8 @@ class Navegador:
         self.perfil, self.exes, self.extras = perfil, exes, tuple(extras)
         self.porta, self.proc = None, None
         self.erro = None                        # por que não ligou, para o registro
+        self.geral = None                       # a conversa com o navegador em si (abrir e fechar páginas)
+        self.usadas = set()
 
     def _porta_do_arquivo(self):
         try:
@@ -228,7 +236,7 @@ class Navegador:
         if porta and self._responde(porta):
             self.porta = porta
             return True
-        exes = self.exes if self.exes is not None else navegadores()
+        exes = self.exes if self.exes is not None else navegadores(escondido=True)
         if not exes:
             self.erro = "sem Edge nem Chrome"
             return False
@@ -239,13 +247,14 @@ class Navegador:
         except OSError:
             pass
         env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
+        # --guest: modo visitante. Sem conta, sem sincronizar, sem histórico; nada do que a página guarda fica no disco
         try:
             self.proc = subprocess.Popen(
                 [exes[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.perfil}", "--no-first-run",
                  "--no-default-browser-check", "--disable-component-update", "--mute-audio", "--disable-gpu", "--disable-sync",
                  "--disable-extensions", "--disable-background-networking", "--disable-renderer-backgrounding",
                  "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
-                 "--disable-features=CalculateNativeWinOcclusion", *self.extras, "about:blank"],
+                 "--disable-features=CalculateNativeWinOcclusion", "--guest", *self.extras, "about:blank"],
                 env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as e:
             self.erro = repr(e)[:120]
@@ -268,16 +277,51 @@ class Navegador:
         with _LOCAL.open(pedido, timeout=4) as r:
             return json.loads(r.read().decode("utf-8"))
 
-    def nova_pagina(self):
-        """Abre uma página em branco e devolve o endereço da conversa com ela."""
-        return self._json("/json/new?about:blank", "PUT")["webSocketDebuggerUrl"]
+    def _geral(self):
+        if not (self.geral and self.geral.viva):
+            self.geral = Cdp(self._json("/json/version")["webSocketDebuggerUrl"], lambda *_: None)
+        return self.geral
 
-    def fechar_paginas(self, menos=()):
-        """Fecha as páginas que sobraram (de antes de o app reiniciar: elas têm a versão anterior do app)."""
+    def paginas(self):
+        """As páginas abertas agora: [{targetId, browserContextId, url}]."""
+        r = self._geral().pedir("Target.getTargets") or {}
+        return [a for a in r.get("targetInfos") or [] if a.get("type") == "page"]
+
+    def _conversa(self, alvo):
+        return f"ws://127.0.0.1:{self.porta}/devtools/page/{alvo}"
+
+    def nova_pagina(self):
+        """Uma página em branco e o endereço da conversa com ela. A primeira é a que o navegador abriu ao ligar. No modo
+        visitante o navegador recusa criar página pelo protocolo (/json/new e Target.createTarget): as outras são
+        abertas de dentro da primeira (window.open sem dono), e ficam no mesmo visitante."""
+        abertas = self.paginas()
+        livres = [a for a in abertas if a["targetId"] not in self.usadas]
+        if not livres:
+            if not abertas:
+                raise OSError("o navegador ficou sem nenhuma página")
+            marca = f"about:blank#hs3-{time.monotonic_ns()}"
+            dona = Cdp(self._conversa(abertas[0]["targetId"]), lambda *_: None)
+            try:
+                dona.pedir("Runtime.evaluate", {"expression": f"window.open('{marca}', '_blank', 'noopener')", "userGesture": True})
+            finally:
+                dona.fechar()
+            fim = time.monotonic() + 4
+            while not livres and time.monotonic() < fim:
+                time.sleep(0.05)
+                livres = [a for a in self.paginas() if a.get("url") == marca]
+            if not livres:
+                raise OSError("o navegador não abriu a página")
+        alvo = livres[0]["targetId"]
+        self.usadas.add(alvo)
+        return self._conversa(alvo)
+
+    def fechar_paginas(self):
+        """Fica só uma página (as que sobraram de antes de o app reiniciar têm a versão anterior do app; a que fica é
+        carregada de novo por quem a pegar). Uma tem que ficar: fechada a última, o modo visitante acaba."""
+        self.usadas = set()
         try:
-            for p in self._json("/json/list"):
-                if p.get("type") == "page" and p.get("webSocketDebuggerUrl") not in menos:
-                    self._json("/json/close/" + p["id"])
+            for a in self.paginas()[1:]:
+                self._geral().pedir("Target.closeTarget", {"targetId": a["targetId"]})
         except Exception:
             pass
 
@@ -285,9 +329,11 @@ class Navegador:
         """Fecha o navegador sem janela, também o que foi reaproveitado de antes (esse não é filho deste programa)."""
         if self.porta:
             try:
-                Cdp(self._json("/json/version")["webSocketDebuggerUrl"], lambda *_: None).pedir("Browser.close", espera=1.5)
+                self._geral().pedir("Browser.close", espera=1.5)
             except Exception:
                 pass
+        if self.geral:
+            self.geral.fechar()
         if self.proc and self.proc.poll() is None:
             try:
                 self.proc.wait(timeout=2)
@@ -296,7 +342,22 @@ class Navegador:
                     self.proc.terminate()
                 except OSError:
                     pass
-        self.proc = self.porta = None
+        self.proc = self.porta = self.geral = None
+        self.usadas = set()
+
+
+def fechar_sobra(perfil):
+    """Fecha o navegador sem janela que ficou de uma versão anterior (outro perfil) e apaga a pasta dele."""
+    try:
+        nav = Navegador(perfil, exes=[])
+        porta = nav._porta_do_arquivo()
+        if porta and nav._responde(porta):
+            nav.porta = porta
+            nav.desligar()
+            time.sleep(2)
+        shutil.rmtree(perfil, True)
+    except Exception as e:
+        print("painel no jogo (perfil antigo):", repr(e))
 
 
 class Pagina:
@@ -307,12 +368,18 @@ class Pagina:
         self.ao_foto, self.entre_fotos = ao_foto, entre_fotos
         self.filmando, self.ultima_foto, self.botoes = False, 0, 0
         self.medida = None
+        self.igual = None                       # a última foto entregue: o navegador repete a mesma com a página parada
+        self.fila = queue.Queue(maxsize=2)
         self.endereco = nav.nova_pagina()
         self.cdp = Cdp(self.endereco, self._aviso)
+        threading.Thread(target=self._fotos, daemon=True).start()
         self.cdp.pedir("Page.enable")
         self.tamanho(larg, alt)
         self.cdp.pedir("Emulation.setFocusEmulationEnabled", {"enabled": True})
-        self.cdp.pedir("Page.navigate", {"url": url}, espera=10)
+        r = self.cdp.pedir("Page.navigate", {"url": url}, espera=10)
+        if not r or r.get("errorText"):
+            self.cdp.fechar()
+            raise OSError(f"a página não carregou ({(r or {}).get('errorText') or 'sem resposta'})")
 
     def viva(self):
         return self.cdp.viva
@@ -328,23 +395,41 @@ class Pagina:
             return
         self.filmando = sim
         if sim:
+            self.igual = None                             # a primeira foto vale, mesmo igual à de antes
             self.cdp.pedir("Page.startScreencast", {"format": "jpeg", "quality": QUALIDADE, "everyNthFrame": 1})
         else:
             self.cdp.pedir("Page.stopScreencast")
 
     def _aviso(self, metodo, p):
+        """Chamado pela linha que lê o navegador: só anota. Quem espera e grava é a linha das fotos (se esta esperasse,
+        as respostas aos outros pedidos ficariam presas atrás da espera)."""
         if metodo == "Page.screencastFrame":
+            try:
+                self.fila.put_nowait(p)
+            except queue.Full:
+                self.cdp.pedir("Page.screencastFrameAck", {"sessionId": p.get("sessionId")}, espera=0)
+        elif metodo == "Page.javascriptDialogOpening":
+            self.cdp.pedir("Page.handleJavaScriptDialog", {"accept": False}, espera=0)
+
+    def _fotos(self):
+        while self.cdp.viva:
+            try:
+                p = self.fila.get(timeout=1)
+            except queue.Empty:
+                continue
             falta = self.entre_fotos - (time.monotonic() - self.ultima_foto)
             if falta > 0:
                 time.sleep(falta)                 # a próxima foto só vem depois do "recebi": é o freio
             self.ultima_foto = time.monotonic()
             try:
-                if self.filmando:
-                    self.ao_foto(base64.b64decode(p.get("data") or ""))
+                dados = base64.b64decode(p.get("data") or "") if self.filmando else b""
+                if dados and dados != self.igual:
+                    self.igual = dados
+                    self.ao_foto(dados)
+            except Exception as e:
+                print("painel no jogo (foto):", repr(e))
             finally:
                 self.cdp.pedir("Page.screencastFrameAck", {"sessionId": p.get("sessionId")}, espera=0)
-        elif metodo == "Page.javascriptDialogOpening":
-            self.cdp.pedir("Page.handleJavaScriptDialog", {"accept": False}, espera=0)
 
     def js(self, expressao, espera=4.0):
         r = self.cdp.pedir("Runtime.evaluate", {"expression": expressao, "returnByValue": True, "awaitPromise": False}, espera=espera)
@@ -698,6 +783,8 @@ class Tela:
         self.relogio = time.time                # o dos arquivos (testes trocam)
         self.vivo_visto, self.sem_memoria = (-9, False), False
         self.tentar_em = 0
+        self.ocioso_desde = None
+        self.aba_guardada = lambda: None        # a aba do painel em que o jogador parou (o app guarda; o visitante não)
         self.sem_foto = 0                       # vezes seguidas em que a página não mandou foto
         self.vivo_em = 0
         self.linha_entrada = None
@@ -752,6 +839,34 @@ class Tela:
     def _falhar(self, motivo):
         self.falhou, self.tentar_em = motivo, time.monotonic() + DE_NOVO_S
         print("painel no jogo:", motivo)
+        self._largar()                          # a próxima tentativa começa do zero
+
+    def _largar(self):
+        """Fecha as páginas e o navegador sem janela. Voltam sozinhos quando forem precisos."""
+        with self.trava:
+            paginas, self.pag, self.pag_mini = (self.pag, self.pag_mini), None, None
+            self.mini.update(quer=False, n=0, lado=0)
+        for p in paginas:
+            if p:
+                p.fechar()
+        try:
+            self.nav.desligar()
+        except Exception as e:
+            print("painel no jogo (fechar o navegador):", repr(e))
+
+    def poupar(self, preciso):
+        """Chamado algumas vezes por segundo. Sem jogo aberto (ou com o painel dentro do jogo desligado) por OCIOSO_S, o
+        navegador sem janela é fechado: não fica gastando memória com o app aberto à toa."""
+        if preciso or self.aberta or self.aquecendo:
+            self.ocioso_desde = None
+            return
+        agora = time.monotonic()
+        if self.ocioso_desde is None:
+            self.ocioso_desde = agora
+        if agora - self.ocioso_desde >= OCIOSO_S and (self.pag or self.nav.porta):
+            self._gravar(ARQ_MINI, "0")
+            self._largar()
+            print("painel no jogo: navegador sem janela fechado (sem jogo há alguns minutos)")
 
     # ---- navegador sem janela
     def aquecer(self):
@@ -804,7 +919,9 @@ class Tela:
             self.lugar = lugar_painel(jogo[2], jogo[3], aba)
             self.pag.tamanho(*medida_pagina(self.lugar[2], self.lugar[3]))
             self.n_foto, self.filma = 0, True
-        self.pag.js(f"window.njAcordar && njAcordar('{aba}')")
+        guardada = self.aba_guardada() or ""
+        guardada = guardada if guardada.isalpha() and len(guardada) <= 20 else ""
+        self.pag.js(f"window.njAcordar && njAcordar('{aba}', true, '{guardada}')")
         time.sleep(0.12)                                  # a página troca de aba e se redesenha
         self.pag.filmar(False)
         self.pag.filmar(True)                             # a primeira foto vem na hora
@@ -987,9 +1104,6 @@ class Tela:
         try:
             self.fechar()
             self._gravar(ARQ_MINI, "0")
-            for p in (self.pag, self.pag_mini):
-                if p:
-                    p.fechar()
-            self.nav.desligar()
+            self._largar()
         except Exception as e:
             print("painel no jogo (desligar):", repr(e))

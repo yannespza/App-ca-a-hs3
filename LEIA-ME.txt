@@ -141,7 +141,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
   Ajustes que se mexem jogando. Abre na aba em que você parou.
   Y de novo, Esc ou um clique fora do painel volta a jogar. O jogo não pausa. Não é uma janela:
   não precisa sair do jogo e funciona também em tela cheia. O app tem que estar aberto, e o
-  computador precisa ter o Edge ou o Chrome (ele trabalha escondido, sem abrir janela).
+  computador precisa ter o Chrome ou o Edge (ele trabalha escondido, sem abrir janela, em modo
+  visitante: sem conta e sem guardar nada; fecha sozinho alguns minutos depois de o jogo fechar).
   Depois de atualizar o app, feche e abra o jogo uma vez; até lá o painel abre numa janela por
   cima do jogo (essa precisa de JANELA SEM BORDA). Para ficar sempre com a janela: Ajustes >
   No jogo > "Painel e mini-mapa desenhados dentro do jogo" desligado.

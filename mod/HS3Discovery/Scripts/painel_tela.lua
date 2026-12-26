@@ -90,6 +90,8 @@ local function imagem(nome)
     local slot = raiz:AddChildToOverlay(img)
     if ok(slot) then slot:SetHorizontalAlignment(CENTRO); slot:SetVerticalAlignment(CENTRO) end
     L.imgs[nome] = img
+    -- imagem nova (o HUD é refeito ao trocar de reserva ou voltar da sede): o que se sabia da anterior não vale
+    if nome == IMG_MINI then L.mini_visivel, L.mini_n, L.mini_canto = false, nil, nil end
     return img
 end
 
@@ -103,7 +105,7 @@ local function escala(pc)
 end
 
 -- A foto pode ser menor que o lugar dela na tela (o painel em 4K). Dois jeitos de dar o tamanho, e o segundo só entra
--- se o primeiro não valer neste jogo (conferido uma vez, com o painel à vista: M.conferirTamanho):
+-- se o primeiro não valer neste jogo (conferido uma vez, com a imagem à vista: conferirTamanho):
 --   "pedido": a imagem pede o tamanho certo (SetDesiredSizeOverride)
 --   "escala": a imagem fica do tamanho da foto e é esticada em volta do meio (SetRenderScale)
 local function pintar(pc, img, arquivo, larg, alt)

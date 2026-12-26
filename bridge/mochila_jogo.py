@@ -184,19 +184,9 @@ class Janelas:
         self.u.EnumChildWindows(h, self.PROC(ver), 0)
         return max(achadas)[1] if achadas else None
 
-    def medir(self, h):
-        """(dx, dy, largura, altura) da página dentro da janela, nas medidas de quem chama; None se não achar."""
-        f = self.conteudo(h)
-        j, c = self._ret(h), f and self._ret(f)
-        if not j or not c or not pagina_dentro(j, c):
-            return None
-        return c[0] - j[0], c[1] - j[1], c[2] - c[0], c[3] - c[1]
-
-    def recortar(self, h, fx=1.0, fy=1.0, canto=0.0):
-        """Só a página fica à vista: a barra de título e as bordas do Edge somem (26/12, lista do usuário, item 6). fx e
-        fy: a fração da página, a partir do canto de cima, que fica (o mini-mapa pode ser menor que a menor janela que o
-        Edge aceita); canto: o arredondado, em fração do lado. As contas são em pixels de verdade, valha o que valer a
-        escala do Windows para este programa."""
+    def recortar(self, h):
+        """Só a página fica à vista: o título e os botões do Edge somem (26/12, lista do usuário, item 6; a faixa da
+        barra continua). As contas são em pixels de verdade, valha o que valer a escala do Windows para este programa."""
         f = self.conteudo(h)
         if not f:
             return False
@@ -211,9 +201,7 @@ class Janelas:
             if not j or not c or not pagina_dentro(j, c):
                 return False
             e, t = c[0] - j[0], c[1] - j[1]
-            larg, alt = round((c[2] - c[0]) * min(1.0, fx)), round((c[3] - c[1]) * min(1.0, fy))
-            r = round(min(larg, alt) * canto)
-            rg = self.g.CreateRoundRectRgn(e, t, e + larg + 1, t + alt + 1, 2 * r, 2 * r) if r else self.g.CreateRectRgn(e, t, e + larg, t + alt)
+            rg = self.g.CreateRectRgn(e, t, e + c[2] - c[0], t + c[3] - c[1])
             if not rg:
                 return False
             if not self.u.SetWindowRgn(h, rg, True):
@@ -237,13 +225,13 @@ class Janelas:
 
     def recortar_painel(self, h, larg, alt):
         """O painel sem a barra de título. O recorte fica guardado com a janela: da segunda vez ela já abre sem a barra."""
-        chave = (larg, alt, 1.0, 1.0, 0)
+        chave = (larg, alt)
         if self.recorte.get(h) == chave and self.tem_recorte(h):
             return
         self.recorte[h] = chave if self.recortar(h) else None
 
     def mostrar(self, h, x, y, larg, alt):
-        if self.recorte.get(h) != (larg, alt, 1.0, 1.0, 0):                      # tamanho novo: o recorte de antes não serve
+        if self.recorte.get(h) != (larg, alt):                      # tamanho novo: o recorte de antes não serve
             self.sem_recorte(h)
         self.u.ShowWindow(h, 1)                                                  # sai de escondida ou minimizada
         self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)        # sempre por cima
@@ -531,7 +519,10 @@ class MochilaJogo:
         if not t:
             local = os.environ.get("LOCALAPPDATA") or os.path.dirname(os.path.abspath(__file__))
             t = self._tela = tela_jogo.Tela(f"http://127.0.0.1:{self.cfg['porta']}", lambda: self.caminho("cards"), avisar,
-                                            os.path.join(local, "HS3Companion", "perfil_jogo"))
+                                            os.path.join(local, "HS3Companion", "perfil_tela"))
+            t.aba_guardada = lambda: self.cfg.get("painel_aba")
+            # o perfil das versões 0.1.564 a 0.1.566: o Edge tinha entrado sozinho na conta da Microsoft nele
+            threading.Thread(target=tela_jogo.fechar_sobra, args=(os.path.join(local, "HS3Companion", "perfil_jogo"),), daemon=True).start()
         return t
 
     def _mj_laco(self):
@@ -598,6 +589,7 @@ class MochilaJogo:
                     avisou = True                       # o jogo aberto ainda está com o mod de antes da atualização
                     avisar("para o painel abrir dentro do jogo, feche e abra o jogo uma vez (por enquanto ele abre numa janela por cima)")
                 if vez % 12 == 5:                       # 4 vezes por segundo: o mini-mapa e o navegador sem janela
+                    tela.poupar(no_jogo and tela.mod_vivo())
                     reserva = self.em_reserva()
                     if no_jogo and reserva and tela.disponivel() and not tela.pronta():
                         tela.aquecer()
@@ -618,7 +610,7 @@ class MochilaJogo:
             time.sleep(0.05)
         return None
 
-    def mochila_jogo_pedido(self, acao=None, qual=None):
+    def mochila_jogo_pedido(self, acao=None, qual=None, nome=None):
         """/api/mochila_jogo: a página pede para fechar ou para abrir o mapa do jogo, repassa uma das teclas, diz em que aba
         está, ou avisa que você começou ou parou de escrever. Devolve a aba que vale."""
         c = getattr(self, "_mj", None)
@@ -634,6 +626,10 @@ class MochilaJogo:
         elif acao == "tecla" and qual in ("painel", "mapa"):
             return {"ok": True, **c.tecla(qual, time.monotonic())}
         elif acao == "aba" and qual in ("painel", "mapa"):
+            # a aba em que você parou fica com o app (o navegador sem janela é visitante: não guarda nada)
+            if qual == "painel" and isinstance(nome, str) and nome.isalpha() and len(nome) <= 20 and nome != self.cfg.get("painel_aba"):
+                self.cfg["painel_aba"] = nome
+                self.salvar_cfg_protecao()                # grava o config.json
             if isinstance(c, ControleTela):
                 c.aba_mudou(qual)
             else:

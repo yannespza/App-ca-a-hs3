@@ -9,7 +9,7 @@ local function anota(...)
     for i = 1, #c do c[i] = type(c[i]) == "number" and string.format("%.0f", c[i]) or tostring(c[i]) end
     logf:write(table.concat(c, "\t"), "\n"); logf:flush()
 end
-local function obj(t) t = t or {}; t.IsValid = function() return true end; return t end
+local function obj(t) t = t or {}; t.IsValid = function(eu) return not eu.morto end; return t end
 
 local filhos = {}
 local function imagem(nome)
@@ -65,6 +65,7 @@ local apaga = os.remove
 os.remove = function(c) return apaga((c:gsub("\\", "/"))) end
 
 local t0, passo, agora = os.time(), 0, 0
+local hudNovo = false
 while os.time() - t0 < SEGUNDOS do
     os.execute("sleep 0.03")
     agora = agora + 0.03
@@ -77,6 +78,13 @@ while os.time() - t0 < SEGUNDOS do
         if not menu and pc.menu then pc.bShowMouseCursor = false end
         pc.menu = menu
         _G.HS3_TELA_ABATE = c:find("abate") ~= nil or nil
+        local novo = c:find("hud_novo") ~= nil                 -- o jogo refez o HUD (troca de reserva): as imagens de antes morrem
+        if novo and not hudNovo then
+            for _, f in ipairs(filhos) do f.morto = true end
+            filhos = {}
+            anota("hud_novo")
+        end
+        hudNovo = novo
         M.passo(ctx)
     end
     for h, l in pairs(lacos) do

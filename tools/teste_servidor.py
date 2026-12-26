@@ -228,6 +228,17 @@ try:
         confere(k.configurar("painel_no_jogo", False)["ok"] and k.painel_no_jogo_ligado() is False and k.configurar("painel_no_jogo", True)["ok"] and k.painel_no_jogo_ligado() is True,
                 "painel dentro do jogo: liga e desliga em Ajustes")
         confere(k.print_jogo().get("ok") is False, "print da tela: sem o jogo na frente não tira")
+        _mj_ant, _salvar_ant, _gravou = getattr(k, "_mj", None), k.salvar_cfg_protecao, []
+        k.salvar_cfg_protecao = lambda: _gravou.append(1)
+        k._mj = companion.mochila_jogo.Controle(None, lambda: None, lambda: True, lambda: True, lambda t: None)
+        k.cfg.pop("painel_aba", None)
+        k.mochila_jogo_pedido("aba", "painel", "contratos")
+        k.mochila_jogo_pedido("aba", "painel", "contratos")
+        k.mochila_jogo_pedido("aba", "mapa", "mapa")
+        k.mochila_jogo_pedido("aba", "painel", "x');alert('")
+        confere(k.cfg.get("painel_aba") == "contratos" and _gravou == [1], "painel no jogo: o app guarda a aba em que você parou (uma gravação por troca)")
+        k._mj, k.salvar_cfg_protecao = _mj_ant, _salvar_ant
+        k.cfg.pop("painel_aba", None)
         _pa_ant = k.protecao_ativa
         k.protecao_ativa = lambda: True
         confere(k.painel_no_jogo_ligado() is False, "com anti-trapaça no jogo, nada é desenhado dentro dele")

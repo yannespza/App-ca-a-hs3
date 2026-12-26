@@ -181,6 +181,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # abre de verdade
     mod_de_mentira("aberta N")
     confere(t.abrir("painel", 1) is True and t.aberta and ent.ligada and t.viva(), "mod mostrou: painel aberto, mouse e teclas passam a ser lidos")
+    feito_abrir = list(t.pag.feito)
     q = (ler(mod, "ptela_quadro.txt") or "").split("\t")
     confere(len(q) == 5 and q[0] == str(t.seq) and q[3:] == ["2688", "1944"] and os.path.isfile(os.path.join(mod, "cards", q[2])),
             "cada foto vai para um arquivo e uma linha diz qual é a mais nova")
@@ -216,6 +217,10 @@ with tempfile.TemporaryDirectory() as tmp:
     espera(lambda: len(t.pag.feito) >= 2)
     confere(t.pag.feito == [("tecla", 8, "Backspace", ""), ("tecla", 13, "Enter", "\r")], "escrevendo numa caixa: apagar e Enter chegam à página")
     t.escrevendo = lambda: False
+
+    # a aba em que o jogador parou vai junto no pedido de acordar (o navegador visitante não guarda nada)
+    confere(any(f == ("js", "window.njAcordar && njAcordar('mapa', true, '')") or f == ("js", "window.njAcordar && njAcordar('painel', true, '')") for f in feito_abrir),
+            "acordar: sem aba guardada, a página fica na dela")
 
     # mapa: outro tamanho no jogo
     t.ir("mapa")
@@ -253,6 +258,48 @@ with tempfile.TemporaryDirectory() as tmp:
     t.relogio = lambda: time.time() + 60
     t.passo_mini(True, "se", 0.22, 1)
     confere(ler(mod, "ptela_mini.txt") == "0", "mini-mapa: sem o script rodando no jogo, não manda nada")
+
+    # a aba guardada pelo app, o navegador que descansa sem jogo e a falha que recomeça do zero
+    t, mod, ent = nova_tela(os.path.join(tmp, "g"))
+    t.aba_guardada = lambda: "contratos"
+    mod_de_mentira("aberta N")
+    t.abrir("painel", 1)
+    confere(("js", "window.njAcordar && njAcordar('painel', true, 'contratos')") in t.pag.feito, "acordar: a página recebe a aba em que você parou")
+    t.aba_guardada = lambda: "x');alert('"
+    t.fechar()
+    mod_de_mentira("aberta N")
+    t.abrir("painel", 1)
+    confere(t.pag.feito[-1] != () and not any("alert" in f[1] for f in t.pag.feito if f[0] == "js"), "acordar: aba guardada estranha não entra no pedido")
+    t.fechar()
+
+    class Nav:
+        porta, desligado = 1, 0
+
+        def desligar(self):
+            self.desligado += 1
+            self.porta = None
+    t.nav = Nav()
+    tj.OCIOSO_S = 0.2
+    t.poupar(True)
+    time.sleep(0.3)
+    t.poupar(True)
+    confere(t.pag is not None and t.nav.desligado == 0, "com o jogo aberto, o navegador sem janela fica ligado")
+    t.poupar(False)
+    time.sleep(0.3)
+    t.poupar(False)
+    confere(t.pag is None and t.pag_mini is None and t.nav.desligado == 1 and ler(mod, "ptela_mini.txt") == "0" and not t.pronta(),
+            "sem jogo por um tempo, o navegador sem janela é fechado e o mini-mapa sai")
+    t.poupar(False)
+    confere(t.nav.desligado == 1, "e não é fechado duas vezes")
+    t.pag, t.pag_mini = Pag(t._foto, fotografa=False), Pag(t._foto_mini)
+    t.nav.porta = 1
+    t.abrir("painel", 1)
+    t.abrir("painel", 1)
+    confere(t.falhou and t.pag is None and t.nav.desligado == 2, "falha repetida: páginas e navegador são largados para recomeçar do zero")
+    tj.DE_NOVO_S, velho = 0, tj.DE_NOVO_S
+    t.tentar_em = 0
+    confere(t.disponivel() and not t.falhou, "passado o tempo de espera, tenta de novo")
+    tj.DE_NOVO_S = velho
 
     # ---- o script do mod de verdade, num jogo de mentira
     lua = next((c for c in ("lua5.4", "lua", "lua5.3", "lua5.1") if shutil.which(c)), None)
@@ -295,6 +342,11 @@ with tempfile.TemporaryDirectory() as tmp:
                            and tem("slot", "HS3MiniMapa", "v", "1"), 2), "mod: mini-mapa aparece no alto, à esquerda, do tamanho pedido")
             t.passo_mini(True, "id", 0.22, 1)
             confere(espera(lambda: tem("slot", "HS3MiniMapa", "h", "3") and tem("slot", "HS3MiniMapa", "v", "3"), 2), "mod: mini-mapa muda de canto")
+            n_log = len(log())
+            ctl("hud_novo")
+            confere(espera(lambda: any(l[:3] == ["visivel", "HS3MiniMapa", "3"] for l in log()[n_log:])
+                           and any(l[:2] == ["foto", "HS3MiniMapa"] for l in log()[n_log:]), 3),
+                    "mod: HUD refeito pelo jogo (troca de reserva): o mini-mapa é desenhado de novo")
             ctl("menu")
             time.sleep(0.4)
             confere(t.abrir("painel", 1) is None and log()[-1][:3] == ["visivel", "HS3MiniMapa", "1"],

@@ -51,7 +51,7 @@ else if (NO_JOGO) (() => {
     if (abaAtual !== aba) return;
     if (aba !== "mapa") { doPainel = aba; try { localStorage.setItem("hs3_nj_painel", aba); } catch {} }
     if (aba === "mapa") for (const ms of [0, 120, 400]) setTimeout(() => mapa.invalidateSize(), ms);
-    post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel" }).catch(() => {});
+    post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel", nome: aba }).catch(() => {});
   };
   // o mapa abre com você à vista e a tela toda ocupada, mesmo perto da borda da reserva
   const enquadrar = () => {
@@ -77,10 +77,15 @@ else if (NO_JOGO) (() => {
     atualizar();
     pedida().then(irQual);
   };
+  let njAcordou = false;
   if (TELA) {
     // dentro do jogo quem acorda e faz dormir é o app (tela_jogo.py), na hora em que mostra e esconde o painel
     setTimeout(() => irPara(doPainel));
-    window.njAcordar = (qual, trocar = true) => {
+    // guardada: a aba em que você parou, que o app guarda (este navegador é visitante e esquece tudo ao fechar)
+    window.njAcordar = (qual, trocar = true, guardada = "") => {
+      const primeira = !njAcordou;
+      njAcordou = true;
+      if (primeira && guardada && guardada !== "mapa" && grupoDe(guardada)) { doPainel = guardada; if (abaAtual !== "mapa") irPara(guardada); }
       telaBase = qual === "mapa" ? 1780 : 1300; escala();
       if (abaAtual === "mapa") for (const ms of [0, 150]) setTimeout(() => mapa.invalidateSize(), ms);
       if (!trocar) return;
