@@ -19,10 +19,27 @@ NOV = os.path.join(RAIZ, "bridge", "web", "novidades.json")
 MOD_FIXO = ("main.lua", "barraca3d.lua", "carreira.lua", "card.lua", "barracas.lua", "cameras.lua", "lugar.lua")
 
 
+def mod_fixo():
+    """MOD_FIXO mais todo script que o mod carrega com modulo("nome.lua"): esses ficam na memória do jogo até ele fechar
+    (26/12: painel_tela.lua mudou e o popup dizia que não precisava reabrir o jogo)."""
+    import re
+    nomes = set(MOD_FIXO)
+    pasta = os.path.join(RAIZ, "mod", "HS3Discovery", "Scripts")
+    try:
+        for arq in os.listdir(pasta):
+            if arq.endswith(".lua"):
+                with open(os.path.join(pasta, arq), encoding="utf-8") as f:
+                    nomes.update(re.findall(r'modulo\("([\w]+\.lua)"\)', f.read()))
+    except OSError:
+        pass
+    return tuple(sorted(nomes))
+
+
 def precisa(mudados):
     """(jogo, celular): precisa fechar e abrir o jogo? precisa reinstalar o app do celular?"""
     cel = any(m.startswith("android/") for m in mudados)
-    jogo = any(m.startswith("ue4ss_kit/") or (m.startswith("mod/") and m.endswith(MOD_FIXO)) for m in mudados)
+    fixos = tuple("/" + n for n in mod_fixo())
+    jogo = any(m.startswith("ue4ss_kit/") or (m.startswith("mod/") and m.endswith(fixos)) for m in mudados)
     return jogo, cel
 
 

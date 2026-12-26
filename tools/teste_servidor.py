@@ -711,6 +711,10 @@ try:
     confere(_na.precisa(["mod/HS3Discovery/Scripts/autoteste.lua", "bridge/x.py"]) == (False, False)
             and _na.precisa(["mod/HS3Discovery/Scripts/main.lua"]) == (True, False) and _na.precisa(["android/app/x"]) == (False, True),
             "popup automático: só main.lua e os scripts fixos pedem reabrir o jogo")
+    confere(_na.precisa(["mod/HS3Discovery/Scripts/painel_tela.lua"]) == (True, False)
+            and _na.precisa(["mod/HS3Discovery/Scripts/municao_tela.lua"]) == (True, False)
+            and _na.precisa(["mod/HS3Discovery/Scripts/mochila.lua"]) == (False, False),
+            "popup automático: script que fica na memória do jogo (painel, lista de munição) pede reabrir o jogo")
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
 
