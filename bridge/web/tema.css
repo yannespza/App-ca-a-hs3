@@ -1066,19 +1066,53 @@ body.no-jogo .mo-janela { max-height: calc(92vh / var(--nj-z, 1)); }
 /* a mochila primeiro (esquerda) e o que caçar ao lado; os setups no alto */
 body.no-jogo .mochila { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: 12px 14px; max-width: none; }
 body.no-jogo #mo-p1 { display: contents; }
-body.no-jogo #mo-p1 > .mo-topo { grid-column: 1 / -1; gap: 6px 16px; }
+body.no-jogo #mo-p1 > .mo-topo { display: contents; }
+body.no-jogo .mo-topo > .mo-setups { grid-column: 1; grid-row: 1; }
+body.no-jogo .mo-topo .btn-papel { font-size: 12.5px !important; padding: 5px 10px !important; min-height: 32px; }
+body.no-jogo #mo-setup-nome { height: 34px; padding: 4px 8px; }
 body.no-jogo #mo-p1 > .mo-topo h2 { display: none; }
 body.no-jogo #mo-p1 > .mo-bloco { grid-column: 2; grid-row: 2; }
 body.no-jogo #mo-p3 { grid-column: 1; grid-row: 2; }
 body.no-jogo .painel-papel { padding: 14px 18px !important; }
 body.no-jogo .mo-bloco { padding: 12px 14px; }
-body.no-jogo .mo-tabuleiro { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-body.no-jogo .mo-montar { margin-bottom: 12px; }
-body.no-jogo .mo-principal { padding: 8px 16px; }
+body.no-jogo .mo-tabuleiro { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+body.no-jogo #mo-p3 > .mo-bloco { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; }
+body.no-jogo #mo-p3 .mo-tabuleiro, body.no-jogo #mo-p3 .mo-vazio-grande { grid-column: 1 / -1; }
+body.no-jogo #mo-p3 .mo-rotulo { margin: 0; }
+body.no-jogo #mo-p3 .mo-rotulo .mo-dica { display: block; margin: 0; }
+body.no-jogo .mo-montar { margin: 0; justify-self: end; }
+body.no-jogo .mo-principal { padding: 5px 14px; }
+body.no-jogo .mo-principal b { font-size: 17px; }
+body.no-jogo .mo-principal-ico { width: 32px; height: 32px; font-size: 18px; }
 body.no-jogo .mo-sec.armas .mo-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 body.no-jogo .mo-sec.objetos .mo-grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-body.no-jogo .mo-foto.larga { width: 110px; }
-body.no-jogo .mo-pil { padding: 5px 9px; font-size: 13px; }
+/* 26/12 08h16 (usuário: "só tem as armas, não vi equipamentos"): armas baixas, para os 8 espaços e o GPS caberem sem rolar */
+body.no-jogo .mo-topo > div:first-child { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+body.no-jogo .mo-status { font-size: 12.5px; }
+body.no-jogo .mo-setups { margin: 0; }
+body.no-jogo .mo-slot { min-height: 0; padding: 8px 10px; row-gap: 6px; column-gap: 10px; align-content: start; }
+body.no-jogo .mo-foto, body.no-jogo .mo-foto.larga { height: 58px; }
+body.no-jogo .mo-foto { width: 58px; }
+body.no-jogo .mo-foto.larga { width: 104px; }
+body.no-jogo .mo-motivo { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+body.no-jogo .mo-sec header { margin-bottom: 4px; }
+body.no-jogo .mo-pilulas { gap: 5px; }
+body.no-jogo .mo-slot-baixo { flex-flow: row wrap; align-items: center; gap: 6px 12px; }
+body.no-jogo .mo-slot-baixo > :is(.mo-pilulas, .mo-serve) { flex: 1 0 100%; }
+body.no-jogo .mo-aces { margin: 0; }
+body.no-jogo .mo-sec.gps { margin-top: 14px; }
+body.no-jogo .mo-sec.gps .mo-grade { grid-template-columns: minmax(0, 1fr); }
+body.no-jogo .mo-slot-botoes { padding-top: 6px; }
+body.no-jogo .mo-slot-botoes button { padding: 3px 11px; min-height: 28px; }
+body.no-jogo .mo-sec:not(.armas) .mo-slot { grid-template-columns: auto minmax(0, 1fr) auto; }
+body.no-jogo .mo-sec:not(.armas) .mo-slot.vazio { grid-template-columns: none; }
+body.no-jogo .mo-sec:not(.armas) .mo-slot-botoes { grid-column: 3; flex-direction: column; border: 0; padding: 0; }
+body.no-jogo .mo-sec:not(.armas) .mo-foto { width: 50px; height: 50px; }
+body.no-jogo .mo-sec:not(.armas) .mo-slot-nome { font-size: 15px; }
+body.no-jogo .mo-slot-info { gap: 2px; }
+body.no-jogo .mo-slot-info > .mo-selo { align-self: flex-start; font-size: 11px; }
+body.no-jogo .mo-ver-esp { align-self: center; padding: 2px 0; border: 0; background: none; color: inherit; font: 600 13px var(--corpo, inherit); text-decoration: underline; cursor: pointer; }
+body.no-jogo .mo-pil { padding: 3px 7px; font-size: 12px; }
 body.no-jogo .mo-esp-lista { font-size: 13px; }
 body.no-jogo .mo-esp-linha { flex-wrap: wrap; }
-@media (max-width: 900px) { body.no-jogo .mochila { display: flex; } }
+@media (max-width: 900px) { body.no-jogo .mochila { grid-template-columns: minmax(0, 1fr); } body.no-jogo .mochila > *, body.no-jogo #mo-p1 > *, body.no-jogo .mo-topo > * { grid-column: 1 !important; grid-row: auto !important; } }

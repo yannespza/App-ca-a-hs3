@@ -1666,6 +1666,8 @@ try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alterna
 })();
 const moMunSel = {};   // munição escolhida no carrossel (ainda não mandada para o jogo), por arma
 const moMunRes = {};   // aba de reserva aberta na lista "serve para", por arma
+const moMunAberta = {};   // por cima do jogo a lista de animais da munição abre só quando pedida (26/12)
+function moMunVer(arma) { moMunAberta[arma] = !moMunAberta[arma]; renderArmario(true); }
 function moMunEscolher(arma, k) { moMunSel[arma] = k; renderArmario(true); }
 function moMunAba(arma, i) { moMunRes[arma] = i; renderArmario(true); }
 async function renderArmario(forcar) {
@@ -1775,7 +1777,8 @@ async function renderArmario(forcar) {
           : esp.length ? tit + lista(esp) : `<small class="mo-serve-nada">Não serve para nenhum animal desta lista</small>`;
         mun = ms.length ? `<div class="mo-pilulas" onclick="event.stopPropagation()">${ms.map((x, i) =>
               `<button class="mo-pil ${i === k ? "sel" : ""} ${x.serve ? "" : "ruim"}" onclick="moMunEscolher('${esc(it.id)}', ${i})">${x.serve ? "✔" : "✖"} ${esc(x.nome)}${x.atual ? ` <small>carregada</small>` : ""}</button>`).join("")}</div>
-            <div class="mo-serve" onclick="event.stopPropagation()">${serve}</div>
+            ${NO_JOGO ? `<button class="mo-ver-esp" onclick="event.stopPropagation();moMunVer('${esc(it.id)}')">${moMunAberta[it.id] ? "▾" : "▸"} Animais do ${esc(m.nome)}${esp.length ? ` (${esp.length})` : ""}</button>` : ""}
+            ${!NO_JOGO || moMunAberta[it.id] ? `<div class="mo-serve" onclick="event.stopPropagation()">${serve}</div>` : ""}
             ${mudou ? `<button class="btn-papel verde mo-mun-ok" ${pode ? "" : "disabled"} onclick="event.stopPropagation();delete moMunSel['${esc(it.id)}'];moAcao({acao:'municao',arma:'${esc(it.id)}',municao:'${esc(m.id)}'})">Mandar ${esc(m.nome)} para o jogo</button>` : ""}`
           : `<div class="mo-aviso">Você não tem munição para esta arma</div>`;
       }
@@ -1815,11 +1818,12 @@ async function renderArmario(forcar) {
       ${coberturaHtml}
       ${extrasReq.length ? `<div class="mo-precisa"><span>Também pede:</span>${extrasReq.map(r => `<b>${esc(r)}</b>`).join("")}</div>` : ""}
       ${licHtml}
+      ${NO_JOGO && lida ? secao(MO_TIPOS[2]) : ""}
     </div>`;
   $("mo-p3").innerHTML = `<div class="mo-bloco">
       <div class="mo-rotulo">${NO_JOGO ? "" : "2 · "}Sua mochila no jogo <span class="mo-dica">verde = serve para o que você escolheu</span></div>
       <div class="mo-montar">${botaoMontar}${plano.length ? ajuda("mochila_montar") : ""}</div>
-      ${lida ? `<div class="mo-tabuleiro">${secao(MO_TIPOS[0])}${secao(MO_TIPOS[1])}${secao(MO_TIPOS[2])}</div>`
+      ${lida ? `<div class="mo-tabuleiro">${secao(MO_TIPOS[0])}${secao(MO_TIPOS[1])}${NO_JOGO ? "" : secao(MO_TIPOS[2])}</div>`
              : `<div class="mo-vazio-grande"><b>${d.em_reserva ? "Lendo a mochila…" : "Entre numa reserva no jogo"}</b><span>Os espaços aparecem aqui assim que o jogo responder.</span></div>`}
     </div>
 `;
