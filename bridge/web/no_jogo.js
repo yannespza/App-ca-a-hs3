@@ -45,13 +45,16 @@ else if (NO_JOGO) (() => {
   // a aba do painel (Mochila, Contratos, Diário…) em que você parou; o mapa tem a tecla dele
   let doPainel = "armario";
   try { const u = localStorage.getItem("hs3_nj_painel"); if (u !== "mapa" && grupoDe(u)) doPainel = u; } catch {}
+  let njAcordou = false;                 // dentro do jogo: o app já mandou abrir o painel alguma vez
   const irOriginal = irPara;
   irPara = (aba) => {
     irOriginal(aba);
     if (abaAtual !== aba) return;
     if (aba !== "mapa") { doPainel = aba; try { localStorage.setItem("hs3_nj_painel", aba); } catch {} }
     if (aba === "mapa") for (const ms of [0, 120, 400]) setTimeout(() => mapa.invalidateSize(), ms);
-    post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel", nome: aba }).catch(() => {});
+    // o nome da aba só vai depois de o painel ter sido aberto uma vez: a aba em que a página nasce não é escolha de ninguém
+    // e apagaria a que o app guardou (26/12, no jogo: depois de atualizar, o painel abria na Mochila)
+    post("/api/mochila_jogo", { acao: "aba", qual: aba === "mapa" ? "mapa" : "painel", nome: !TELA || njAcordou ? aba : undefined }).catch(() => {});
   };
   // o mapa abre com você à vista e a tela toda ocupada, mesmo perto da borda da reserva
   const enquadrar = () => {
@@ -77,7 +80,6 @@ else if (NO_JOGO) (() => {
     atualizar();
     pedida().then(irQual);
   };
-  let njAcordou = false;
   if (TELA) {
     // dentro do jogo quem acorda e faz dormir é o app (tela_jogo.py), na hora em que mostra e esconde o painel
     setTimeout(() => irPara(doPainel));
