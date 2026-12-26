@@ -1477,6 +1477,11 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
     `painel no jogo: lento em <passo>: N ms` no `output.txt` se passar de 50 ms. Se voltar a acontecer, o registro diz onde.
   - A página montada para o jogo gravava a aba "Mochila" ao nascer, por cima da aba guardada (o painel abria na Mochila
     depois de atualizar o app); e escrevia o tamanho dela no registro como se fosse a janela do app. Corrigidos (0.1.570/571).
+  - O aviso de versão nova dizia "não precisa fechar o jogo" quando só o `painel_tela.lua` mudava, mas ele fica na memória
+    do jogo (`modulo()`). `tools/novidades_auto.py` agora conta como fixo todo script carregado com `modulo("x.lua")` (0.1.573).
+  - **Mochila não era lida ao entrar na reserva:** o app pedia 8 s depois de entrar e o mod descarta `mochila ler` nos
+    primeiros ~90 s (`calmoAte`); a aba Mochila dizia "atualizada há 9 min". O app agora pede de novo a cada 20 s até a
+    leitura dessa entrada chegar, no máximo 5 min (0.1.574).
   - **Achado e não mexido:** depois de "Voltar ao menu principal" e CONTINUAR sem fechar o jogo, o app NÃO levou de volta ao
     último local (ao abrir o jogo do zero, levou). Falta ver o que o mod informa na tela de título para o app notar a saída.
   - **Tempos do mod no jogo (50 min, `tempos.json`):** "painel e mini-mapa no jogo" 0,14 ms por volta (1,4 ms por segundo, pior
