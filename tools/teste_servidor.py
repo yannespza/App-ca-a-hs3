@@ -217,12 +217,11 @@ try:
         confere(False, f"POST /api/novidade_vista responde ({e})")
     # --- 26/12: mini-mapa (opções e o que a página pergunta) e o carro pelo botão do mapa, com a regra do F8
     try:
-        _m = json.loads(get("/api/mini")[1])
         _cf = json.loads(get("/api/estado")[1])["config"]
-        confere(_m == {"ok": True, "fx": 1.0, "fy": 1.0} and _cf.get("minimapa") is True and _cf.get("minimapa_canto") == "sd" and _cf.get("minimapa_tamanho") == "m",
-                "mini-mapa: ligado de fábrica, em cima à direita, médio")
-        confere(k.configurar("minimapa_canto", "ie")["ok"] and k.cfg["minimapa_canto"] == "ie" and not k.configurar("minimapa_canto", "meio").get("ok")
-                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: canto e tamanho só com valores que existem")
+        confere(_cf.get("minimapa") is True and _cf.get("minimapa_canto") == "sd" and _cf.get("minimapa_tamanho") == "m" and _cf.get("painel_ir") is None,
+                "mini-mapa: ligado de fábrica, no alto à direita, médio")
+        confere(k.configurar("minimapa_canto", "se")["ok"] and k.cfg["minimapa_canto"] == "se" and not k.configurar("minimapa_canto", "ie").get("ok")
+                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: lado e tamanho só com valores que existem")
         k._mini_desistiu = True
         k.configurar("minimapa", False)
         _des = k._mini_desistiu

@@ -176,7 +176,7 @@ CONFIG_PADRAO = {
     "mochila_tecla": "Y",     # 26/12: abre o app por cima do jogo ("" = desligada; mochila_jogo.py)
     "mapa_tecla": "M",        # 26/12: o mapa do app no lugar do mapa do jogo ("" = desligada; mochila_jogo.py)
     "minimapa": True,         # 26/12: mini-mapa do app no canto do jogo (mochila_jogo.Mini)
-    "minimapa_canto": "sd",   # sd, se, id, ie: superior/inferior + direito/esquerdo
+    "minimapa_canto": "sd",   # sd ou se: no alto, à direita ou à esquerda
     "minimapa_tamanho": "m",  # p, m, g
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
@@ -6847,8 +6847,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                            "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
                            "mapa_teclas": self.mapa_teclas_info(),
-                           "minimapa": self.minimapa_ligado(), "minimapa_canto": self.cfg.get("minimapa_canto", "sd"),
-                           "minimapa_tamanho": self.cfg.get("minimapa_tamanho", "m"),
+                           "minimapa": self.minimapa_ligado(), "minimapa_canto": "se" if self.cfg.get("minimapa_canto") == "se" else "sd",
+                           "minimapa_tamanho": self.cfg.get("minimapa_tamanho", "m"), "painel_ir": getattr(self, "_mj_ir", None),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
@@ -7138,8 +7138,6 @@ class Handler(BaseHTTPRequestHandler):
                                         "url_qr": f"http://{ip}:{porta}/?pin={APP.cfg.get('pin')}" if ip else None})
         if caminho == "/api/pos":
             return self.responder(200, APP.pos_rapida())
-        if caminho == "/api/mini":   # 26/12: a página do mini-mapa pergunta quanto dela está à vista
-            return self.responder(200, APP.mini_mapa_info())
         if caminho == "/api/estado":
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             return self.responder(200, APP.snapshot_leve((q.get("pv") or [""])[0]))

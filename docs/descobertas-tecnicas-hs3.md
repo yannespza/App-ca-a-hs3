@@ -1395,13 +1395,16 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - Abas (26/12 11h26, "use telas que temos com as abas"): as mesmas 5 do app (`GRUPOS` em app.js) numa faixa no alto (`njGrupos`),
   mais os Ajustes (só as abas No jogo, Voz e Earl e Geral); as partes de cada aba ficam onde o app as põe. Link que abriria outra
   janela do navegador (álbum) é barrado no painel.
-- Barra de título do Edge: `SetWindowRgn` recorta a janela no retângulo do filho `Chrome_RenderWidgetHostHWND` (a página). As contas
-  são feitas com a linha em `SetThreadDpiAwarenessContext(-4)`, para valerem em pixels de verdade. Sem achar o filho, fica como era.
+- Barra de título do Edge: `SetWindowRgn` no retângulo do filho `Chrome_RenderWidgetHostHWND` (a página), com a linha em
+  `SetThreadDpiAwarenessContext(-4)`. **Testado no jogo em 26/12: não some com a barra.** No painel saíram o título e os botões,
+  mas a faixa escura (~29 px) continua desenhada; na janela do mini-mapa a barra ficou inteira, com o X.
 - Mini-mapa (`Mini`, página `/?mini=1`): outra janela do Edge, `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`
-  (os cliques passam para o jogo, nunca pega o teclado), mostrada com `SW_SHOWNOACTIVATE`. Ao nascer ela pega o teclado por um
-  instante: é escondida na hora e o jogo volta para a frente. Se o Edge não aceitar o tamanho pedido (janela mínima), a página é
-  recortada na fração que cabe e lê essa fração em `/api/mini`. Se o estilo não pegar, ou o recorte for desfeito mais de 5 vezes,
-  o mini-mapa desiste até religar em Ajustes (nunca fica uma janela que pegue o mouse por cima do jogo).
+  (os cliques passam para o jogo, nunca pega o teclado), mostrada com `SW_SHOWNOACTIVATE`. Testado no jogo: aparece, o jogo
+  continua com o teclado (andar com W) e ela some com o painel aberto. A barra de título fica para cima da borda da tela
+  (janela em `y - altura da barra`), por isso o mini-mapa mora sempre no alto. Se o estilo não pegar ou der erro, a janela é
+  fechada e o mini-mapa desiste até religar em Ajustes.
+- O app pode mandar o painel aberto mostrar uma aba: `POST /api/mochila_jogo {acao: "ir", qual: "manejo"}` (também
+  "cacadas/recordes", "ajustes", "viagem"); a página vê em `config.painel_ir` do `/api/estado`.
 - Tecla do mapa (M): `RegisterHotKey` pega a tecla para o app, então o jogo não a recebe. Só fica presa com o jogo na frente, na
   reserva, com o mouse preso (`GetCursorInfo`: com menu ou mapa do jogo aberto o ponteiro aparece e o M é do jogo) e sem tela cheia.
 - "Mapa do jogo": esconde a janela, solta a tecla e aperta a tecla do mapa do jogo (`IA_Shortcut_Map` de `teclas_jogo.txt`).

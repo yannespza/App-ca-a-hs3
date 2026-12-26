@@ -7,21 +7,7 @@ if (MINI) (() => {
   const ZOOM = 0.5;                       // ~3 m por ponto: uns 600 m de lado a lado
   marcarSeguindo(false);                  // quem segue é o laço daqui, 5 vezes por segundo e sem animação
   mapa.dragging.disable(); mapa.scrollWheelZoom.disable(); mapa.doubleClickZoom.disable(); mapa.keyboard.disable();
-  const caixa = $("mapa");
-  let fx = 1, fy = 1;
-  const tamanho = () => {
-    caixa.style.width = (fx * 100) + "vw"; caixa.style.height = (fy * 100) + "vh";
-    mapa.invalidateSize({ animate: false });
-  };
-  const ler = async () => {
-    if (document.hidden) return;
-    try {
-      const r = await (await fetch("/api/mini")).json();
-      if (r.ok && (r.fx !== fx || r.fy !== fy)) { fx = r.fx; fy = r.fy; tamanho(); }
-    } catch {}
-  };
-  addEventListener("resize", tamanho);
-  ler(); setInterval(ler, 2000);
+  addEventListener("resize", () => mapa.invalidateSize({ animate: false }));
   setInterval(() => {
     const eu = !document.hidden && marcJogador && marcJogador.getLatLng();
     if (eu) mapa.setView(eu, ZOOM, { animate: false });
@@ -94,6 +80,24 @@ else if (NO_JOGO) (() => {
   });
   let faixa = "";                        // créditos e tecla chegam depois da página
   setInterval(() => { if (!parada && njFaixa() !== faixa) { faixa = njFaixa(); desenharPartes(); } }, 1000);
+  // o app pode mandar o painel aberto mostrar uma aba (POST /api/mochila_jogo { acao: "ir", qual }): "manejo",
+  // "cacadas/recordes", "ajustes", "viagem"… O pedido que já estava lá quando a página abriu não conta
+  let irVisto;
+  setInterval(() => {
+    const ir = (ultimoEstado || {}).config?.painel_ir;
+    if (!ultimoEstado || parada || (ir || {}).n === irVisto) return;
+    const primeiro = irVisto === undefined;
+    irVisto = (ir || {}).n ?? null;
+    if (primeiro || !ir) return;
+    const [aba, parte] = String(ir.aba).split("/");
+    if (document.querySelector(".mo-modal")) moFecharModal();
+    if (aba === "ajustes") return abrirInstalacao();
+    if (aba === "viagem") { irPara("mapa"); njEnquadrar(); return abrirViagem(); }
+    if (!grupoDe(aba)) return;
+    irPara(aba);
+    if (aba === "mapa") njEnquadrar();
+    if (parte && aba === "cacadas") cacAba(parte);
+  }, 500);
 
   const parar = () => { hiCalar(); parada = true; fechouEm = Date.now(); };
   window.njFechar = () => { parar(); post("/api/mochila_jogo", { acao: "fechar" }); };

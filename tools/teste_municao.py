@@ -374,16 +374,16 @@ confere(voz_cao.tecla_que_vale({"municao_tecla": "Y"}, "mochila_tecla", "Y") is 
 
 # ---- mini-mapa no canto do jogo (mochila_jogo.Mini): quando aparece, onde, e o que faz se a janela não ajuda
 MINI = 40
-confere(mj.lugar_mini((0, 0, 2560, 1440)) == (2212, 32, 317, 317), "mini-mapa: em cima, à direita, com margem")
-confere(mj.lugar_mini((0, 0, 2560, 1440), "ie", "p") == (31, 1163, 245, 245), "mini-mapa: embaixo, à esquerda, pequeno")
-confere(mj.lugar_mini((-1920, 0, 0, 1080), "se", "g") == (-1897, 24, 302, 302), "mini-mapa: vale com o jogo no outro monitor")
-confere(mj.lugar_mini((0, 0, 2560, 1440), "xx", "zz") == mj.lugar_mini((0, 0, 2560, 1440)), "mini-mapa: canto ou tamanho estranho vira o de fábrica")
+confere(mj.lugar_mini((0, 0, 2560, 1440)) == (2212, 0, 317), "mini-mapa: no alto, à direita, com margem do lado")
+confere(mj.lugar_mini((0, 0, 2560, 1440), "se", "p") == (31, 0, 245), "mini-mapa: no alto, à esquerda, pequeno")
+confere(mj.lugar_mini((-1920, 0, 0, 1080), "se", "g") == (-1897, 0, 302), "mini-mapa: vale com o jogo no outro monitor")
+confere(mj.lugar_mini((0, 0, 2560, 1440), "ie", "zz") == mj.lugar_mini((0, 0, 2560, 1440)), "mini-mapa: canto ou tamanho estranho vira o de fábrica")
 
 
 class JanMini(Jan):
     def __init__(self):
         super().__init__()
-        self.aceita_vidro, self.mede, self.de_vidro, self.recortada, self.titulo_em = True, (1.0, 1.0), set(), set(), None
+        self.aceita_vidro, self.mede, self.de_vidro = True, True, set()
 
     def achar(self, *titulos):
         return MINI if MINI in self.vivas else None
@@ -400,13 +400,8 @@ class JanMini(Jan):
     def e_vidro(self, h):
         return h in self.de_vidro
 
-    def tem_recorte(self, h):
-        return h in self.recortada
-
-    def mostrar_mini(self, h, x, y, lado):
-        self.feito.append(("mini", (x, y, lado)))
-        if self.mede:
-            self.recortada.add(h)
+    def mostrar_mini(self, h, x, y, lado, direita=True):
+        self.feito.append(("mini", (x, y, lado), direita))
         return self.mede
 
     def fechar(self, h):
@@ -438,12 +433,12 @@ confere(feitos(j) == ["vidro", "trazer"] and j.na_frente == JOGO, "mini-mapa: a 
 m.passo(0.7, True, JOGO)
 confere(feitos(j) == [], "mini-mapa: espera a página carregar")
 m.passo(2.5, True, JOGO)
-confere(j.feito == [("mini", (2212, 32, 317))] and m.visivel, "mini-mapa: aparece no canto")
+confere(j.feito == [("mini", (2212, 0, 317), True)] and m.visivel, "mini-mapa: aparece no canto")
 feitos(j)
 m.passo(2.7, True, JOGO)
 confere(feitos(j) == [], "mini-mapa: no lugar, não mexe mais")
-m.passo(2.9, True, JOGO, "ie", "g")
-confere(j.feito == [("mini", (31, 1005, 403))], "mini-mapa: muda de canto e de tamanho na hora")
+m.passo(2.9, True, JOGO, "se", "g")
+confere(j.feito == [("mini", (31, 0, 403), False)], "mini-mapa: muda de lado e de tamanho na hora")
 feitos(j)
 m.passo(3.1, False, JOGO)
 confere(feitos(j) == ["esconder"] and not m.visivel, "mini-mapa: some com o painel, um menu ou outra janela na frente")
@@ -454,10 +449,6 @@ m.passo(3.7, True, JOGO)
 confere(feitos(j) == [], "mini-mapa: volta só depois de um instante")
 m.passo(4.0, True, JOGO)
 confere(feitos(j) == ["mini"], "mini-mapa: volta sem abrir outra janela")
-j.recortada.clear()
-m.passo(4.2, True, JOGO)
-confere(feitos(j) == ["mini"], "mini-mapa: se o Edge tirar o recorte, ele é refeito")
-confere(m.fracao == (1.0, 1.0), "mini-mapa: a fração à vista fica guardada para a página")
 
 m, j, avisos = mini_nova(aceita_vidro=False)
 m.passo(0, True, JOGO); m.passo(0.5, True, JOGO); m.passo(0.52, True, JOGO)
@@ -492,10 +483,10 @@ m, j, avisos = mini_nova(abre=False)
 m.passo(0, True, JOGO); m.passo(0.5, True, JOGO)
 confere(m.desistiu and len(avisos) == 1 and feitos(j) == ["abrir"], "mini-mapa: sem Edge nem Chrome, avisa e desiste (nunca abre aba)")
 
-m, j, avisos = mini_nova(mede=None)
+m, j, avisos = mini_nova(mede=False)
 for t in (0, 0.5, 0.52, 2.5, 8, 20, 40, 70):
     m.passo(t, True, JOGO)
-confere(m.desistiu and not m.visivel and j.feito.count("esconder") == 4 and j.feito[-1] == "fechar" and len(avisos) == 1, "mini-mapa: sem conseguir tirar a barra de título, não fica na tela")
+confere(m.desistiu and not m.visivel and j.feito.count("esconder") == 4 and j.feito[-1] == "fechar" and len(avisos) == 1, "mini-mapa: sem conseguir medir a página, não fica na tela")
 
 m, j, avisos = mini_nova()
 j.vivas.add(MINI)                             # sobrou de antes de o app reiniciar
