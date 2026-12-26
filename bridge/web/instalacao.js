@@ -85,7 +85,7 @@ function desenharInstalacao() {
       ${lunetaTeclaEscolha()}
       ${municaoTeclaEscolha()}`),
     ajBloco("Painel e mini-mapa no jogo", `
-      ${ajCfg("minimapa", true, "Mini-mapa no canto do jogo", "Um mapa pequeno do app fica no alto da tela enquanto você anda na reserva, com você no meio: animais marcados, zonas, pino, rota e barracas, como no mapa do app. Ele não pega o mouse nem o teclado, e some quando o painel, um menu ou o mapa do jogo estão abertos. Precisa do jogo em Janela sem borda.")}
+      ${ajCfg("minimapa", true, "Mini-mapa no alto do jogo", "Um mapa pequeno do app fica no alto da tela enquanto você anda na reserva, com você no meio: animais marcados, zonas, pino, rota e barracas, como no mapa do app. Ele não pega o mouse nem o teclado, e some quando o painel, um menu ou o mapa do jogo estão abertos. Precisa do jogo em Janela sem borda.")}
       <div class="aj-filhos aj-mini">${ajEscolha("minimapa_canto", cfg.minimapa_canto || "sd", "Lado", [["se", "No alto, à esquerda"], ["sd", "No alto, à direita"]])}
         ${ajEscolha("minimapa_tamanho", cfg.minimapa_tamanho || "m", "Tamanho", [["p", "Pequeno"], ["m", "Médio"], ["g", "Grande"]])}</div>
       ${mochilaTeclaEscolha()}${mapaTeclaEscolha()}`)];
