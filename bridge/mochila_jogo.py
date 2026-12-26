@@ -60,6 +60,18 @@ def lugar_mini(ret, canto="sd", tam="m"):
     return (d - lado - mx if canto[1] == "d" else e + mx), (t + my if canto[0] == "s" else b - lado - my), lado, lado
 
 
+def pagina_dentro(janela, pagina):
+    """A página medida faz sentido dentro da janela? Ela tem que estar toda dentro, ocupar quase toda a largura e a maior
+    parte da altura, e sobrar em cima no máximo uma barra de título. Se não, nada é recortado: melhor a barra do Edge à
+    vista do que um painel cortado no lugar errado."""
+    je, jt, jd, jb = janela
+    pe, pt, pd, pb = pagina
+    lj, aj, lp, ap = jd - je, jb - jt, pd - pe, pb - pt
+    if lp < 50 or ap < 50 or pe < je or pt < jt or pd > jd or pb > jb:
+        return False
+    return lp >= lj * 0.9 and ap >= aj * 0.6 and pt - jt <= max(140, aj * 0.25) and jb - pb <= max(40, aj * 0.08)
+
+
 class Janelas:
     """O que se pede ao Windows. Ligação própria com a user32: os tipos daqui não mexem nos da voz e das teclas."""
 
@@ -184,7 +196,7 @@ class Janelas:
         """(dx, dy, largura, altura) da página dentro da janela, nas medidas de quem chama; None se não achar."""
         f = self.conteudo(h)
         j, c = self._ret(h), f and self._ret(f)
-        if not j or not c or c[2] - c[0] < 50 or c[3] - c[1] < 50:
+        if not j or not c or not pagina_dentro(j, c):
             return None
         return c[0] - j[0], c[1] - j[1], c[2] - c[0], c[3] - c[1]
 
@@ -204,7 +216,7 @@ class Janelas:
             pass
         try:
             j, c = self._ret(h), self._ret(f)
-            if not j or not c or c[2] - c[0] < 50 or c[3] - c[1] < 50:
+            if not j or not c or not pagina_dentro(j, c):
                 return False
             e, t = c[0] - j[0], c[1] - j[1]
             larg, alt = round((c[2] - c[0]) * min(1.0, fx)), round((c[3] - c[1]) * min(1.0, fy))
@@ -511,12 +523,16 @@ class Mini:
                     self._desistir("a janela do mini-mapa não abriu")
             return
         self.pedida_em, self.h, self.visivel, self.onde = None, h, False, None
-        ok = self.jan.vidro(h)
+        try:
+            ok = self.jan.vidro(h)
+        except Exception as e:
+            print("mini-mapa:", repr(e))
+            ok = False
         jogo = jogo or getattr(self, "jogo", None)
         if self.jan.existe(jogo) and self.jan.frente() != jogo:       # ao nascer ela pegou o teclado: devolve ao jogo
             self.jan.trazer(jogo)
         if not ok:
-            self._desistir("o Windows não deixou a janela do mini-mapa sem mouse")
+            return self._desistir("o Windows não deixou a janela do mini-mapa sem mouse")
         self.quer_desde = agora + 1.5                  # a página ainda está carregando
 
     def _desistir(self, motivo):
@@ -634,12 +650,13 @@ class MochilaJogo:
                         mini.fechar()
                     try:
                         mini.passo(agora, quer, jan.frente() if na_frente else None, self.cfg.get("minimapa_canto", "sd"), self.cfg.get("minimapa_tamanho", "m"))
-                    except Exception as e:               # o mini-mapa nunca atrapalha as teclas do painel
+                    except Exception as e:               # qualquer erro: a janela é fechada na hora e o mini-mapa se desliga
                         print("mini-mapa:", repr(e))
-                        mini.falhas += 1
                         mini.pedida_em = None
-                        if mini.falhas >= 3:
+                        try:
                             mini._desistir("erro ao cuidar da janela")
+                        except Exception:
+                            mini.desistiu = True
             except Exception as e:
                 print("painel no jogo:", e)
                 time.sleep(1)

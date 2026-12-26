@@ -465,6 +465,29 @@ confere(m.desistiu and "fechar" in feitos(j) and len(avisos) == 1 and MINI not i
 m.passo(9, True, JOGO)
 confere(feitos(j) == [], "mini-mapa: depois de desistir, não tenta mais")
 
+# a medida da página só vale se couber na janela como uma página do Edge cabe (se não, nada é recortado)
+J = (100, 100, 1892, 1396)
+confere(mj.pagina_dentro(J, (107, 137, 1885, 1389)), "recorte: página com a barra de título em cima vale")
+confere(mj.pagina_dentro(J, J), "recorte: página do tamanho da janela vale")
+confere(not mj.pagina_dentro(J, (107, 137, 800, 1389)) and not mj.pagina_dentro(J, (107, 700, 1885, 1389))
+        and not mj.pagina_dentro(J, (0, 0, 1778, 1252)) and not mj.pagina_dentro(J, (107, 137, 137, 167)),
+        "recorte: medida estranha (estreita, baixa demais, fora da janela ou minúscula) não recorta")
+
+
+class JanErro(JanMini):
+    def vidro(self, h):
+        raise OSError("user32")
+
+
+j, avisos = JanErro(), []
+def _abrir_erro():
+    j.vivas.add(MINI)
+    j.na_frente = MINI
+    return True
+m = mj.Mini(j, _abrir_erro, avisos.append)
+m.passo(0, True, JOGO); m.passo(0.5, True, JOGO); m.passo(0.52, True, None)
+confere(m.desistiu and MINI not in j.vivas and j.na_frente == JOGO and len(avisos) == 1, "mini-mapa: erro ao preparar a janela fecha ela e devolve o jogo")
+
 m, j, avisos = mini_nova(abre=False)
 m.passo(0, True, JOGO); m.passo(0.5, True, JOGO)
 confere(m.desistiu and len(avisos) == 1 and feitos(j) == ["abrir"], "mini-mapa: sem Edge nem Chrome, avisa e desiste (nunca abre aba)")
