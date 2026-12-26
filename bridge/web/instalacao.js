@@ -296,8 +296,8 @@ const lunetaTeclaEscolha = () => teclaEscolha("luneta_tecla", ((ultimoEstado || 
   t => `Com a arma na mão, aperte ${t} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.`);
 const municaoTeclaEscolha = () => teclaEscolha("municao_tecla", ((ultimoEstado || {}).config || {}).municao_teclas, "Tecla da munição",
   t => `Com a arma na mão, segure ${t} por 1 segundo: aparece no jogo a lista das munições que você tem para ela, e o mouse fica livre para clicar na que quiser. A arma é guardada e puxada já com a munição nova. Para fechar sem trocar, clique fora da lista ou aperte ${t} de novo.`);
-const mochilaTeclaEscolha = () => teclaEscolha("mochila_tecla", ((ultimoEstado || {}).config || {}).mochila_teclas, "Tecla da mochila",
-  t => `Dentro da reserva, aperte ${t}: a Mochila do app abre por cima do jogo, com o mouse livre, e tudo o que ela faz (trocar armas, munição e acessórios, salvar e aplicar setups, voltar ao anterior, montar automática, Loja). Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. Precisa do jogo em Janela sem borda. A primeira vez demora um pouco mais.`);
+const mochilaTeclaEscolha = () => teclaEscolha("mochila_tecla", ((ultimoEstado || {}).config || {}).mochila_teclas, "Tecla do painel no jogo",
+  t => `Dentro da reserva, aperte ${t}: o app abre por cima do jogo, com o mouse livre, em abas: Mochila (tudo o que ela faz: trocar armas, munição e acessórios, setups, montar automática), Loja, Caminhonete, Contratos do Earl e História. Ele abre na aba em que você parou. Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. Precisa do jogo em Janela sem borda. A primeira vez demora um pouco mais.`);
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
 // na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.

@@ -384,7 +384,8 @@ const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "
   enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 // 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
-const GRUPOS = { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
+// 26/12 (usuário: a tela por cima do jogo também com os contratos do Earl e a História, em abas): lá é um grupo só
+const GRUPOS = NO_JOGO ? { jogo: ["armario", "loja", "pinturas", "contratos", "historia"] } : { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
   animais: ["enciclopedia", "manejo", "pequena", "trofeus", "cameras"], cacadas: ["cacadas"] };
 const PARTE_NOME = { armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
   pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete", cameras: "Câmeras" };
@@ -986,7 +987,7 @@ function renderOfertas(d) {
       ${indoTocaia(m)}
       ${licencaTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
-        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver espreita</button>` : ""}
+        <span>${m.tocaia && !NO_JOGO && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver espreita</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
@@ -1535,7 +1536,7 @@ document.querySelectorAll(".segmentos button").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.onclick = () => abrirGrupo(b.dataset.grupo));
 function irPara(aba) {
-  if (!grupoDe(aba)) return;
+  if (!grupoDe(aba)) { if (NO_JOGO) moAviso("Essa parte fica no app, fora do jogo."); return; }
   abaAtual = aba;
   document.body.dataset.aba = abaAtual;
   try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}

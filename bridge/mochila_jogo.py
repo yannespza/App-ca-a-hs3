@@ -1,10 +1,12 @@
-"""Mochila do app por cima do jogo (26/12).
+"""Painel do app por cima do jogo (26/12): Mochila, Loja, Caminhonete, contratos do Earl e História, em abas.
 
 Usuário (26/12 07h55 e 08h00): "abrir a mochila inteira do app na tela do jogo ... faria todas as alterações por lá sem
 precisar ir pro app"; "use outra tecla para a mochila ... com todas as funcionalidades do app".
 
 - Uma segunda janela do app (Edge/Chrome em modo aplicativo, página /?mochila=1), sempre por cima, no meio do jogo. É a
-  mesma aba Mochila (com Loja e Caminhonete), então toda função nova dela aparece aqui sozinha.
+  mesma aba Mochila (com Loja e Caminhonete), então toda função nova dela aparece aqui sozinha. 26/12 09h47 (usuário:
+  "Conseguimos fazer o mesmo com a tela de missões do Earl e modo história? Pode ser a mesma tecla e trocamos em abas"):
+  as duas entraram na mesma janela. Ela abre na aba em que você parou.
 - A tecla mostra; de novo (ou Esc, ou o botão, ou clicar no jogo) esconde e devolve o jogo. A janela fica guardada
   escondida: só a primeira vez demora.
 - Com a janela na frente o Windows manda teclado e mouse para ela: nada chega ao jogo. O mod não participa.
@@ -19,10 +21,10 @@ import time
 import voz_cao
 
 TECLA_PADRAO = "Y"
-TITULO = "Mochila no jogo"           # título da página em modo jogo: é como a janela é achada
+TITULO = "Painel no jogo"            # título da página em modo jogo: é como a janela é achada
 ESPERA_ABRIR_S = 10
 FORA_S = 0.3                         # outra janela na frente por esse tempo: a mochila se esconde
-TELA_CHEIA = "a mochila não aparece com o jogo em tela cheia. Nas opções de vídeo do jogo, escolha Janela sem borda"
+TELA_CHEIA = "o painel do app não aparece com o jogo em tela cheia. Nas opções de vídeo do jogo, escolha Janela sem borda"
 
 
 def lugar(ret):
@@ -162,7 +164,7 @@ class Controle:
         if not self.h:
             self.h = self.abrir_pagina()
         if not self.h:
-            return self.avisar("não consegui abrir a janela da mochila (ela precisa do Edge ou do Chrome)")
+            return self.avisar("não consegui abrir o painel do app no jogo (ela precisa do Edge ou do Chrome)")
         self.jan.mostrar(self.h, *lugar(self.jan.retangulo(self.jogo)))
         self.aberta, self.visto, self.fora, self.pedido = True, self.jan.frente() == self.h, None, None
         self.escrevendo = False

@@ -1054,7 +1054,15 @@ body.noite .pin-status.ok { color: var(--musgo); }
 /* ---- Mochila por cima do jogo (26/12, /?mochila=1, no_jogo.js): só as partes da Mochila, em toda a janela */
 html:has(> body.no-jogo) { zoom: var(--nj-z, 1); }
 body.no-jogo { overflow: hidden; }
-body.no-jogo .trilho, body.no-jogo .topo, body.no-jogo .lado { display: none !important; }
+body.no-jogo .trilho, body.no-jogo .topo, body.no-jogo:not([data-aba="contratos"]) .lado { display: none !important; }
+/* contratos do Earl: o quadro dele ocupa a janela toda */
+body.no-jogo[data-aba="contratos"] .lado { display: flex; height: 100%; margin: 0; border-radius: 0; }
+body.no-jogo[data-aba="contratos"] .lado > .partes { flex: none; flex-wrap: nowrap; align-items: center; }
+body.no-jogo[data-aba="contratos"] .npc { align-items: center; }
+body.no-jogo[data-aba="contratos"] .npc-frase { align-self: flex-end; max-width: 55%; height: 0; margin: -48px 6px 60px 0; text-align: right; }
+body.no-jogo.v-parque[data-aba="contratos"] .npc-frase { color: #f3d98b; }
+body.no-jogo[data-aba="contratos"] .mapa-papel { display: none !important; }
+body.no-jogo.v-mapa[data-aba="contratos"] .lado { position: static !important; width: auto !important; max-height: none !important; }
 body.no-jogo .app { display: block !important; height: calc(100vh / var(--nj-z, 1)) !important; min-height: 0; padding: 0 !important; margin: 0 !important; }
 body.no-jogo .palco { display: block !important; height: 100%; padding: 0 !important; margin: 0 !important; }
 body.no-jogo .mapa-papel { position: relative; height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; }

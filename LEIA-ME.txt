@@ -136,8 +136,9 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse
   livre para clicar na que quiser. Clique fora ou aperte T de novo para fechar sem trocar.
-- Y (dentro da reserva): abre a Mochila do app por cima do jogo, com o mouse livre: trocar armas,
-  munição e acessórios, salvar e aplicar setups, voltar ao anterior, montar automática e Loja.
+- Y (dentro da reserva): abre o app por cima do jogo, com o mouse livre, em abas: Mochila (trocar
+  armas, munição e acessórios, setups, montar automática), Loja, Caminhonete, Contratos do Earl e
+  História. Abre na aba em que você parou.
   Y de novo, Esc ou um clique no jogo volta a jogar. O jogo não pausa. Precisa do jogo em
   JANELA SEM BORDA. A primeira vez demora um pouco mais.
 - E (segurar) no card de pegada: rastrear.

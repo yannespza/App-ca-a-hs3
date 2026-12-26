@@ -1,7 +1,7 @@
-// Mochila por cima do jogo (26/12, bridge/mochila_jogo.py): esta mesma página aberta em /?mochila=1, só com as partes da
-// Mochila. NO_JOGO é decidido no index.html, antes de tudo. Aqui: tamanho das letras, fechar e pausar escondida.
+// Painel por cima do jogo (26/12, bridge/mochila_jogo.py): esta mesma página aberta em /?mochila=1, só com as partes da
+// Mochila, os contratos do Earl e a História (GRUPOS em app.js). NO_JOGO é decidido no index.html, antes de tudo. Aqui: tamanho das letras, fechar e pausar escondida.
 if (NO_JOGO) (() => {
-  document.title = "Mochila no jogo";
+  document.title = "Painel no jogo";
   // desenhada para ~1300 px de largura; em tela maior (4K) cresce junto
   const escala = () => document.documentElement.style.setProperty("--nj-z", Math.min(3, Math.max(1, innerWidth / 1300, 1)).toFixed(3));
   escala();
@@ -16,19 +16,21 @@ if (NO_JOGO) (() => {
     parada = false; voltouEm = Date.now();
     atualizar();
     if (document.querySelector(".mo-modal")) return;
-    irPara("armario");
-    renderArmario(true);
+    irPara(abaAtual);                    // volta na aba em que você parou, com os dados de agora
+    if (abaAtual === "armario") renderArmario(true);
   };
   // 26/12 (no jogo): o Edge nem sempre avisa "focus" ao mostrar a janela de novo, e ela ficava com os dados de antes.
   // Qualquer sinal de vida acorda; o mouse é posto no meio dela ao abrir, então sempre chega um
   for (const ev of ["focus", "pointermove", "pointerdown", "keydown", "resize"]) addEventListener(ev, acordar, true);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") acordar(); else parada = true; });
   setInterval(() => { if (parada && document.hasFocus()) acordar(); }, 300);
-  irPara("armario");
+  let ultima = null;
+  try { ultima = localStorage.getItem("hs3_parte_jogo"); } catch {}
+  irPara(grupoDe(ultima) ? ultima : "armario");
   let faixa = "";                        // créditos e tecla chegam depois da página
   setInterval(() => { if (!parada && njFaixa() !== faixa) { faixa = njFaixa(); desenharPartes(); } }, 1000);
 
-  window.njFechar = () => { parada = true; fechouEm = Date.now(); post("/api/mochila_jogo", { acao: "fechar" }); };
+  window.njFechar = () => { hiCalar(); parada = true; fechouEm = Date.now(); post("/api/mochila_jogo", { acao: "fechar" }); };
   const nomeTecla = (c) => /^Key[A-Z]$|^Digit\d$/.test(c) ? c.slice(-1) : /^Numpad\d$/.test(c) ? "Num" + c.slice(-1) : c;
   const aTecla = () => ((ultimoEstado || {}).config || {}).mochila_teclas?.tecla || "";
   const vale = () => Date.now() - voltouEm > 300;                 // a tecla que abriu não fecha em seguida

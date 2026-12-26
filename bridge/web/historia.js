@@ -240,7 +240,7 @@ function hiMissao(d) {
       <div class="hi-bot">
         ${k.arma ? `<button class="btn-papel" ${pode ? "" : "disabled"} onclick="hiEspaco={tipo:'arma'};hiMsg='';renderHistoria(true)">${imgMapa("DA_LoadoutBench_MapIconData")} Mochila da missão</button>` : ""}
         ${botRoupa}
-        <button class="btn-papel" onclick="hiVerNoMapa()">${imgMapa("DA_QuickWaypoint_MapIconData")} Ver no mapa</button>
+        ${NO_JOGO ? "" : `<button class="btn-papel" onclick="hiVerNoMapa()">${imgMapa("DA_QuickWaypoint_MapIconData")} Ver no mapa</button>`}
         <button class="btn-papel cinza" onclick="hiAcao({acao:'${d.pausada ? "retomar" : "pausar"}'})">${d.pausada ? "Retomar história" : "Pausar história"}</button></div>
     </section>
     <section class="cac-bloco hi-m2"><h3>Onde e quando</h3>
