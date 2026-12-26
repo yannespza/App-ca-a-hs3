@@ -212,6 +212,7 @@ class Navegador:
         self.erro = None                        # por que não ligou, para o registro
         self.geral = None                       # a conversa com o navegador em si (abrir e fechar páginas)
         self.usadas = set()
+        self.vez = 0                            # qual dos navegadores instalados tentar (o seguinte, se um não ligar)
 
     def _porta_do_arquivo(self):
         try:
@@ -248,9 +249,10 @@ class Navegador:
             pass
         env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
         # --guest: modo visitante. Sem conta, sem sincronizar, sem histórico; nada do que a página guarda fica no disco
+        exe = exes[self.vez % len(exes)]
         try:
             self.proc = subprocess.Popen(
-                [exes[0], "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.perfil}", "--no-first-run",
+                [exe, "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={self.perfil}", "--no-first-run",
                  "--no-default-browser-check", "--disable-component-update", "--mute-audio", "--disable-gpu", "--disable-sync",
                  "--disable-extensions", "--disable-background-networking", "--disable-renderer-backgrounding",
                  "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows",
@@ -269,13 +271,22 @@ class Navegador:
             if porta and self._responde(porta):
                 self.porta = porta
                 return True
-        self.erro = f"a porta {porta} não respondeu ({self.erro})" if porta else "o navegador não abriu a porta de conversa"
+        self.erro = (f"a porta {porta} não respondeu ({self.erro})" if porta else "o navegador não abriu a porta de conversa") \
+            + f" [{os.path.basename(exe)}]"
+        self.vez += 1                                         # da próxima vez, o outro navegador (se houver)
         return False
 
     def _json(self, caminho, metodo="GET"):
         pedido = urllib.request.Request(f"http://127.0.0.1:{self.porta}{caminho}", method=metodo)
         with _LOCAL.open(pedido, timeout=4) as r:
             return json.loads(r.read().decode("utf-8"))
+
+    def qual(self):
+        """Nome e versão do navegador ligado, para o registro."""
+        try:
+            return self._json("/json/version").get("Browser") or "?"
+        except Exception:
+            return "?"
 
     def _geral(self):
         if not (self.geral and self.geral.viva):
@@ -887,7 +898,7 @@ class Tela:
             mini = Pagina(self.nav, self.url_app + "/?mini=1", 475, 475, self._foto_mini, ENTRE_FOTOS_MINI_S)
             with self.trava:
                 self.pag, self.pag_mini = pag, mini
-            print(f"painel no jogo: navegador sem janela pronto em {time.monotonic() - t0:.1f} s (porta {self.nav.porta})")
+            print(f"painel no jogo: navegador sem janela pronto em {time.monotonic() - t0:.1f} s (porta {self.nav.porta}, {self.nav.qual()})")
         except Exception as e:
             self._falhar(f"as páginas do navegador sem janela não abriram: {e!r}"[:200])
         finally:
