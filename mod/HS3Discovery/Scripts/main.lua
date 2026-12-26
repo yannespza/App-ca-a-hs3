@@ -2331,6 +2331,19 @@ local function trocarLuneta(arma, acessorio, modo)
     end)
 end
 
+-- 26/12: escolher a munição na tela do jogo (Scripts\municao_tela.lua; o app lê a tecla e o clique)
+local function itemNaMao()
+    local im = inventarioJogador()
+    if not im or not valid(im.EquippedInstance) then return nil end
+    local classe = im.EquippedInstance:GetClass():GetFName():ToString()
+    return "ID_" .. (classe:match("^B_%w-Instance_(.+)_C$") or classe:match("^(.+)_C$") or classe)
+end
+local ctxMunicaoTela = { DIR = DIR, log = log, mao = itemNaMao, reler = lerArmaMao,
+    trocar = function(arma, municao)      -- troca e guarda/puxa a arma na hora; o save vai no fim, como nas outras trocas
+        rodarMochila(function(mo, ctx) mo.municao(ctx, arma, municao); mo.repuxar(ctx) end)
+        mochilaMexeu = true
+    end }
+
 local function lerComandos()
     -- 04/12: primeiro troca o nome (cmd.txt -> cmd.lendo) e só depois lê. Antes lia e apagava: um comando escrito
     -- pelo app entre as duas coisas se perdia, e no Windows o apagar falhava com o app escrevendo, e os mesmos
@@ -2600,6 +2613,10 @@ loopJogo(1000, function()
     if ticks % 60 == 50 then pcall(TEMPO.gravar, DIR .. "tempos.json") end
 end, "laço de 1 s (inteiro)")
 loopJogo(150, emitirTeclas, "teclas do app")          -- F7/F8/F9 respondem rápido
+loopJogo(100, function()             -- 26/12: lista de munição na tela
+    local mt = modulo("municao_tela.lua")
+    if mt then mt.passo(ctxMunicaoTela) end
+end, "munição na tela")
 loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a foto em andamento)
     local mc = modulos["cameras.lua"]
     if not mc then return end

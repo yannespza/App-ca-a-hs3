@@ -27,6 +27,7 @@ O botão "Procurar atualização" do app baixa a versão nova, troca o `.exe` e 
 | `animais.json`, `equipamento.json`, `mochila.json`, `armas.json`, `contratos_jogo.json` | mod | animais vivos, inventário/roupa, mochila, munição e acessórios das armas da mochila, contratos do jogo |
 | `mapa_*.png/json`, `pois_*.json`, `nevoa_*.bin`, `calibres.json`, `catalogo_v2.json`, `jogo_dados.json`, `img\` | mod | mapa, pontos, névoa, tabela de calibres, loja, diário de campo e imagens |
 | `cmd.txt` | app | comandos (`add_credits`, `add_rep`, `pin`, `teleport`, `comprar`, `mochila …`, `exportar_dados`, `nitido`) |
+| `cards\munt_cmd.txt` / `cards\munt_estado.txt` | app / mod | lista de munição na tela do jogo: pedidos (`abrir`, `clique`, `fechar`, `mao`) e a resposta do mod |
 | `carro_pintura.txt`, `pintura\` | app | pintura da F-150 escolhida em Mochila › Caminhonete e as imagens dela (`Scripts\pintura.lua` aplica e responde em `carro_pintura_ok.txt`) |
 | `hud.txt` | app | contratos do app para a caixa de objetivos do jogo |
 | `roupa_vestida.json` | mod | resultado do comando `vestir` (roupa da missão da história) |

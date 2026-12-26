@@ -81,7 +81,8 @@ function desenharInstalacao() {
       ${ajCfg("pouso_seguro", true, "Pouso seguro no teleporte", "A viagem do app chega um pouco acima do chão, você fica parado no ar enquanto o terreno do lugar carrega (até 12 s) e só então é posto em pé no chão. Evita nascer dentro da terra ou cair do alto. Vale na próxima vez que abrir o jogo.")}
       ${ajCfg("barraca_fisica", true, "Barracas do app no jogo (3D)", "Cada barraca montada pelo botão “Barraca” do app aparece no jogo como uma barraca de lona verde, 10 m à sua frente, com colisão. Desmontar no app tira ela do jogo. Com isso ligado, os Esconderijos portáteis saem da loja do jogo.")}
       ${ajCfg("cao_alcance_maior", false, "Cães com alcance maior (150 m)", "Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m, visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.")}
-      ${lunetaTeclaEscolha()}`)];
+      ${lunetaTeclaEscolha()}
+      ${municaoTeclaEscolha()}`)];
 
   const carreira = [ajBloco("Carreiras e jogo novo", `<p>${carr ? `Carreira em uso: <b>${esc(carr)}</b>` : "O app descobre o save quando você entra no jogo."}</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button>`,
@@ -274,10 +275,8 @@ function vozCaoStatus() {
   return `<p>${v.pronto ? `Voz do cão pronta: segure ${rot} no jogo.` + tec : "Voz do cão abrindo o reconhecedor do Windows…"}${ult}</p>${vozTeclaEscolha(v)}${cao}${pal ? `<details class="aj-det"><summary>Palavras que valem agora</summary><ul class="voz-palavras">${pal}</ul></details>` : ""}`;
 }
 
-// 10/12 (usuário: "tecla H que tira e põe a luneta da arma na mão, liga e desliga"): a tecla da luneta.
-function lunetaTeclaEscolha() {
-  const c = (ultimoEstado || {}).config || {};
-  const v = c.luneta_teclas;
+// Escolha de uma tecla do app nos Ajustes: a da luneta (10/12) e a da lista de munição na tela do jogo (26/12).
+function teclaEscolha(chave, v, rotulo, explica) {
   if (!v) return "";
   const livres = v.livres || [];
   const ops = k => `<option value="${esc(k.k)}" ${k.k === v.tecla ? "selected" : ""}>${esc(k.rotulo)}${k.ocupada ? ` — no jogo: ${esc(k.ocupada)}` : ""}</option>`;
@@ -285,12 +284,16 @@ function lunetaTeclaEscolha() {
   const resto = v.teclas.filter(k => !sug.includes(k));
   const rot = (v.teclas.find(k => k.k === v.tecla) || {}).rotulo;
   const aviso = v.ocupada ? `<p style="color:#b3261e">A tecla ${esc(rot)} também faz algo no jogo (${esc(v.ocupada)}). Escolha uma das livres.</p>` : "";
-  return `<div class="aj-op"><label>Tecla da luneta: <select onchange="post('/api/config', { chave: 'luneta_tecla', valor: this.value })">
+  return `<div class="aj-op"><label>${rotulo}: <select onchange="post('/api/config', { chave: '${chave}', valor: this.value })">
       <option value="" ${v.tecla ? "" : "selected"}>Desligada</option>
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
-      ${ajMais("x")}${ajTexto(`Com a arma na mão, aperte ${v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.`)}
-      <div class="aj-botoes aj-larg">${detectarBtn("luneta_tecla")}</div>${aviso}</div>`;
+      ${ajMais("x")}${ajTexto(explica(v.tecla ? `<b>${esc(rot)}</b>` : "a tecla"))}
+      <div class="aj-botoes aj-larg">${detectarBtn(chave)}</div>${aviso}</div>`;
 }
+const lunetaTeclaEscolha = () => teclaEscolha("luneta_tecla", ((ultimoEstado || {}).config || {}).luneta_teclas, "Tecla da luneta",
+  t => `Com a arma na mão, aperte ${t} para tirar a luneta (mira aberta) e de novo para pôr a mesma luneta de volta. A arma é guardada e puxada na hora; a troca fica salva na mochila do jogo. Não precisa ligar a voz.`);
+const municaoTeclaEscolha = () => teclaEscolha("municao_tecla", ((ultimoEstado || {}).config || {}).municao_teclas, "Tecla da munição",
+  t => `Com a arma na mão, segure ${t} por 1 segundo: aparece no jogo a lista das munições que você tem para ela, e o mouse fica livre para clicar na que quiser. A arma é guardada e puxada já com a munição nova. Para fechar sem trocar, clique fora da lista ou aperte ${t} de novo.`);
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
 // na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.

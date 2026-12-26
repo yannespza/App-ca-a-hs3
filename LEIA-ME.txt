@@ -134,14 +134,16 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F8: traz o seu carro (até 60 m de um agente, acampamento, torre ou barraca).
 - F9: foto do troféu, sem a interface do jogo, direto para a Sala de troféus.
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
+- T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse
+  livre para clicar na que quiser. Clique fora ou aperte T de novo para fechar sem trocar.
 - E (segurar) no card de pegada: rastrear.
 - Voz do cão (segurar a tecla, opcional): ligue em Ajustes > Voz e Earl. Espere o bipe e
   fale "vem", "junto", "fica", "vai lá", "examina" ou "muito bem", ou assobie. O comando
   especial muda com a raça: Labrador "busca", Coonhound e Foxhound "pega", Bávaro "cheira
   isso", Braco "procura", Beagle "persegue".
 - Pergunte ao Earl (segurar a tecla, opcional): também em Ajustes > Voz e Earl.
-As teclas da luneta, do cão e do Earl podem ser trocadas em Ajustes. Use teclas diferentes
-para o cão e para o Earl.
+As teclas da luneta, da munição, do cão e do Earl podem ser trocadas em Ajustes. Use uma
+tecla diferente para cada uma.
 
 
 CARDS NO JOGO

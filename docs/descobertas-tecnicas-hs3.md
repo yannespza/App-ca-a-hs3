@@ -1356,3 +1356,16 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   uma vez ao entrar na reserva (abre o relevo de 13 MB). Não mexi: é o Python lendo arquivo grande.
 - Foto noturna: a "cor pura" (`CaptureSource` 7) era tirada 0,4 s depois da foto com flash e quem se mexia saía com um
   vulto ao lado. Agora é tirada no mesmo instante (volta para `CaptureSource` 2 antes da foto de flash fraco).
+
+## Lista de munição na tela do jogo (26/12, `municao_tela.py` + `Scripts/municao_tela.lua`) — AINDA NÃO TESTADA NO JOGO
+
+- Pedido (07h34): segurar uma tecla por 1 s, a lista aparece e o mouse fica livre para clicar, como na tela de abate.
+- O app lê a tecla (padrão T) e o clique pelo Windows, desenha a lista e escreve `cards\munt_cmd.txt`; o mod lê a cada 0,1 s.
+- Mouse solto: `WidgetBlueprintLibrary:SetInputMode_UIOnlyEx(pc, nil, 0, true)` + `bShowMouseCursor`. Nesse modo o jogo não
+  recebe clique (não atira). Volta com `SetInputMode_GameOnly`. Se abriu janela do jogo por cima (mais `CommonActivatableWidget`
+  ativos do que antes), usa `SetInputMode_GameAndUIEx` e deixa o mouse com ela.
+- Linha debaixo do mouse: `WidgetLayoutLibrary` (`GetMousePositionOnViewport`, `GetViewportSize` ÷ `GetViewportScale`).
+- Troca: o caminho de sempre (`mochila.lua` › `municao` + `repuxar`), sem esperar o laço de 1 s.
+- O mouse volta ao jogo sozinho em 20 s sem resposta do app, na tela de abate ou em qualquer erro.
+- A conferir no jogo: se o CommonUI aceita os dois modos de entrada; se `nil` passa no lugar do widget; posição da faixa; Esc com a
+  lista aberta; pente e reserva depois da troca; um tiro de verdade com a munição nova.

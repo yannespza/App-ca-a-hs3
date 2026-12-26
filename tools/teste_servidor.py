@@ -1876,6 +1876,12 @@ if _rc.returncode != 0:
     print(_rc.stdout[-3000:], _rc.stderr[-2000:])
 confere(_rc.returncode == 0, "câmeras de trilha: compra, disparo, relatório e limites (tools/teste_cameras.py)")
 
+_rm = subprocess.run([sys.executable, os.path.join(AQUI, "teste_municao.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _rm.returncode != 0:
+    print(_rm.stdout[-3000:], _rm.stderr[-2000:])
+confere(_rm.returncode == 0, "munição na tela do jogo: teclas, lista e mod (tools/teste_municao.py)")
+
 _rp = subprocess.run([sys.executable, os.path.join(AQUI, "teste_protecao.py")], capture_output=True, text=True, encoding="utf-8",
                      env=dict(os.environ, PYTHONIOENCODING="utf-8"))
 if _rp.returncode != 0:

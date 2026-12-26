@@ -43,12 +43,12 @@ class Luneta:
         return t if t in voz_cao.TECLAS else None          # "" = desligada
 
     def luneta_teclas_info(self):
-        """Para os Ajustes: as teclas com o que o jogo (ou a voz do cão) já faz com elas e as livres."""
+        return self.tecla_info("luneta_tecla", self.luneta_tecla())
+
+    def tecla_info(self, chave, t):
+        """Para os Ajustes: as teclas com o que o jogo (ou outra opção do app) já faz com elas e as livres."""
         acoes, do_jogo = voz_cao.ler_teclas_jogo(self.caminho("teclas_jogo.txt"))
-        ocup = voz_cao.teclas_ocupadas(acoes)
-        if self.cfg.get("voz_cao"):
-            ocup.setdefault(voz_cao.tecla_da_config(self.cfg.get("voz_cao_tecla")), "voz do cão (app)")
-        t = self.luneta_tecla()
+        ocup = voz_cao.ocupadas_com_app(self.cfg, acoes, chave)
         return {"tecla": t or "", "ocupada": ocup.get(t) if t else None, "livres": voz_cao.teclas_livres(ocup),
                 "lidas_do_jogo": do_jogo,
                 "teclas": [{"k": k, "rotulo": v[2], "ocupada": ocup.get(k)} for k, v in voz_cao.TECLAS.items()]}

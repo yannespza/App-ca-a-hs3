@@ -72,6 +72,7 @@ from contrato_card import CardContrato
 import ameaca
 from earl_acoes import EarlAcoes
 from luneta import Luneta
+from municao_tela import MunicaoTela
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
 from cameras import Cameras
@@ -169,6 +170,7 @@ CONFIG_PADRAO = {
     "voz_cao": False,         # 09/12: comandos do cão por voz (segurar N no jogo); desligado de fábrica (voz_cao.py)
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
+    "municao_tecla": "T",     # 26/12: segurar abre a lista de munição na tela do jogo ("" = desligada; municao_tela.py)
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
     "cameras_avisos": True,       # aviso no jogo quando a câmera com sinal pega algo importante
@@ -743,7 +745,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3207,7 +3209,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
                 self.enviar_comando(["cao_alcance"])
             return {"ok": True}
-        if chave == "luneta_tecla" and (valor in voz_cao.TECLAS or valor == ""):   # 10/12: tecla da luneta ("" desliga)
+        # 10/12: tecla da luneta; 26/12: a da lista de munição na tela ("" desliga)
+        if chave in ("luneta_tecla", "municao_tecla") and (valor in voz_cao.TECLAS or valor == ""):
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
@@ -6418,6 +6421,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("voz_remover", self.voz_remover)
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
+            self._passo("cuidar_municao_tela", self.cuidar_municao_tela)
             self._passo("cuidar_earl", self.cuidar_earl)
             self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área
             self._passo("avulsas", self.avulsas_cuidar)
@@ -6798,6 +6802,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "cao_alcance_maior": self.cfg.get("cao_alcance_maior") is True,
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
+                           "municao_teclas": self.municao_teclas_info(),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
@@ -7629,7 +7634,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.luneta_alternar())
         if p == "/api/detectar_tecla":   # 19/12: espera o jogador apertar a tecla/botão que quer usar (só no PC)
             chave = corpo.get("chave")
-            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla"):
+            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla", "municao_tecla"):
                 return self.responder(200, {"ok": False, "erro": "Opção desconhecida."})
             if not self.local() or os.name != "nt":
                 return self.responder(200, {"ok": False, "erro": "Isso funciona só no app aberto no PC."})

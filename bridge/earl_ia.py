@@ -355,12 +355,7 @@ class EarlIA:
 
     def earl_status(self):
         acoes, do_jogo = voz_cao.ler_teclas_jogo(self.caminho("teclas_jogo.txt"))
-        ocup = voz_cao.teclas_ocupadas(acoes)
-        if self.cfg.get("voz_cao"):
-            ocup.setdefault(voz_cao.tecla_da_config(self.cfg.get("voz_cao_tecla")), "voz do cão (app)")
-        lt = self.cfg.get("luneta_tecla")
-        if lt in voz_cao.TECLAS:
-            ocup.setdefault(lt, "luneta (app)")
+        ocup = voz_cao.ocupadas_com_app(self.cfg, acoes, "earl_tecla")
         t = self.earl_tecla()
         ch = str(self.cfg.get("gemini_chave") or "")
         return {"ligado": self.cfg.get("earl_ia") is True, "tecla": t or "", "rotulo": voz_cao.TECLAS[t][2] if t else "",

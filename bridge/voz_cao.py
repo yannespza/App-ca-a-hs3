@@ -620,6 +620,26 @@ def teclas_ocupadas(acoes):
     return ocup
 
 
+def teclas_do_app(cfg, menos=None):
+    """As teclas que o próprio app usa, para uma não ser sugerida para outra coisa. menos = a opção que está sendo escolhida."""
+    r = {}
+    if cfg.get("voz_cao") and menos != "voz_cao_tecla":
+        r[tecla_da_config(cfg.get("voz_cao_tecla"))] = "voz do cão (app)"
+    for chave, padrao, nome in (("luneta_tecla", "H", "luneta (app)"), ("earl_tecla", None, "Pergunte ao Earl (app)"),
+                                ("municao_tecla", "T", "lista de munição (app)")):
+        t = cfg.get(chave, padrao)
+        if chave != menos and t in TECLAS:
+            r.setdefault(t, nome)
+    return r
+
+
+def ocupadas_com_app(cfg, acoes, menos=None):
+    ocup = teclas_ocupadas(acoes)
+    for t, nome in teclas_do_app(cfg, menos).items():
+        ocup.setdefault(t, nome)
+    return ocup
+
+
 def teclas_livres(ocupadas, quantas=6):
     livres = [k for k in SUGESTAO if k not in ocupadas]
     return livres[:quantas]
@@ -814,10 +834,7 @@ class VozCao:
     def voz_tecla_info(self):
         """10/12: tecla da voz, as teclas livres sugeridas e, se a escolhida estiver ocupada no jogo, o que ela faz lá."""
         acoes, do_jogo = ler_teclas_jogo(self.caminho("teclas_jogo.txt") if hasattr(self, "caminho") else "")
-        ocup = teclas_ocupadas(acoes)
-        lt = self.cfg.get("luneta_tecla", "H")
-        if lt in TECLAS:
-            ocup.setdefault(lt, "luneta (app)")
+        ocup = ocupadas_com_app(self.cfg, acoes, "voz_cao_tecla")
         t = self.voz_tecla()
         return {"tecla": t, "tecla_rotulo": TECLAS[t][2], "tecla_ocupada": ocup.get(t), "teclas_livres": teclas_livres(ocup),
                 "teclas_lidas_do_jogo": do_jogo,
