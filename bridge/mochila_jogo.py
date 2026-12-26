@@ -8,8 +8,8 @@ precisar ir pro app"; "use outra tecla para a mochila ... com todas as funcional
 - A tecla mostra; de novo (ou Esc, ou o botão, ou clicar no jogo) esconde e devolve o jogo. A janela fica guardada
   escondida: só a primeira vez demora.
 - Com a janela na frente o Windows manda teclado e mouse para ela: nada chega ao jogo. O mod não participa.
-- Quem fecha pela tecla com a janela na frente é a página (no_jogo.js): só ela sabe se você está escrevendo o nome de um
-  setup. Ela pede em /api/mochila_jogo.
+- A tecla fecha pelo app e pela página (no_jogo.js), que também cuida do Esc e do botão e pede em /api/mochila_jogo. Só a
+  página sabe se você está escrevendo o nome de um setup: ela avisa, e a tecla então é só uma letra.
 - Precisa do jogo em Janela sem borda: em tela cheia exclusiva nada aparece por cima.
 """
 import os
@@ -86,7 +86,16 @@ class Janelas:
 
     def mostrar(self, h, x, y, larg, alt):
         self.u.ShowWindow(h, 1)                                                  # sai de escondida ou minimizada
-        self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)        # sempre por cima
+        # 26/12 (no jogo): criada em outro monitor, com outra escala, o Windows a aumentava ao mudar de tela (a primeira
+        # abertura saía 1,5 vez maior). Repete até ficar do tamanho pedido em duas conferências seguidas
+        certas = 0
+        for _ in range(12):
+            if self.retangulo(h) != (x, y, x + larg, y + alt) or not certas:
+                self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)    # sempre por cima
+            time.sleep(0.05)
+            certas = certas + 1 if self.retangulo(h) == (x, y, x + larg, y + alt) else 0
+            if certas == 2:
+                break
         self.trazer(h)
         self.u.SetCursorPos(x + larg // 2, y + alt // 2)
 
@@ -115,7 +124,7 @@ class Controle:
     def __init__(self, jan, abrir, pode, jogo_na_frente, avisar):
         self.jan, self.abrir_pagina, self.pode, self.jogo_na_frente, self.avisar = jan, abrir, pode, jogo_na_frente, avisar
         self.h = self.jogo = None
-        self.aberta = self.visto = False
+        self.aberta = self.visto = self.escrevendo = False
         self.antes = True                 # tecla já apertada ao começar não conta
         self.fora = None
         self.pedido = None
@@ -134,6 +143,8 @@ class Controle:
         frente = self.jan.frente()
         if frente == self.h:
             self.visto, self.fora = True, None
+            if apertou and not self.escrevendo:
+                self.esconder()
             return
         if apertou and frente == self.jogo:           # a janela não pegou a frente: a tecla ainda fecha
             return self.esconder()
@@ -154,6 +165,7 @@ class Controle:
             return self.avisar("não consegui abrir a janela da mochila (ela precisa do Edge ou do Chrome)")
         self.jan.mostrar(self.h, *lugar(self.jan.retangulo(self.jogo)))
         self.aberta, self.visto, self.fora, self.pedido = True, self.jan.frente() == self.h, None, None
+        self.escrevendo = False
 
     def esconder(self, voltar=True):
         self.aberta, self.fora = False, None
@@ -216,11 +228,14 @@ class MochilaJogo:
         return None
 
     def mochila_jogo_pedido(self, acao):
-        """/api/mochila_jogo: a página pede para fechar."""
+        """/api/mochila_jogo: a página pede para fechar, ou avisa que você começou ou parou de escrever."""
         c = getattr(self, "_mj", None)
-        if acao != "fechar" or not c:
+        if acao not in ("fechar", "escrevendo", "parou") or not c:
             return {"ok": False}
-        c.pedido = "fechar"
+        if acao == "fechar":
+            c.pedido = "fechar"
+        else:
+            c.escrevendo = acao == "escrevendo"
         return {"ok": True}
 
     def mochila_jogo_sair(self):

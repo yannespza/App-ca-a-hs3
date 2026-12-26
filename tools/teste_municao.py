@@ -93,7 +93,7 @@ confere(App(cfg)._munt_tecla_vale() == "T" and App(dict(cfg, earl_tecla="T"))._m
 WEB = os.path.join(AQUI, "..", "bridge", "web")
 oito = [{"id": f"M{i}", "nome": f"Chumbo para aves médio cal. {i}", "atual": i == 2, "especies": ["Faisão", "Codorna"] * i} for i in range(8)]
 im, faixa = mt.desenhar("Uma arma com um nome bem comprido que não cabe inteiro nesta linha da lista", oito, WEB)
-confere(im.size == (mt.LARG, mt.altura(8)) and faixa.size == (mt.LARG, mt.LINHA) and im.height < 1080, "8 munições cabem na metade da altura da tela")
+confere(im.size == (mt.LARG, mt.altura(8)) and faixa.size == (mt.LARG, mt.LINHA) and im.height < 1300, "8 munições cabem em 60% da altura da tela")
 
 # ---- o mod, num jogo de mentira
 try:
@@ -268,8 +268,9 @@ confere(feitos(j) == ["abrir", "mostrar"] and c.aberta, "mochila: a tecla abre a
 for i in range(5):
     c.passo(1.1 + i, i < 2)
 confere(feitos(j) == [] and c.aberta, "mochila: segurar a tecla não fecha, e ela fica aberta")
+c.escrevendo = True
 c.passo(8, True)
-confere(feitos(j) == [] and c.aberta, "mochila: com ela na frente, a tecla é da página (pode ser letra do nome do setup)")
+confere(feitos(j) == [] and c.aberta, "mochila: escrevendo o nome do setup, a tecla é só uma letra")
 c.pedido = "fechar"
 c.passo(8.1, True)
 confere(feitos(j) == ["esconder", "trazer"] and j.na_frente == JOGO and not c.aberta, "mochila: a página pede e o jogo volta para a frente")
@@ -278,6 +279,12 @@ confere(not c.aberta, "mochila: a tecla que fechou, ainda apertada, não abre de
 c.passo(9, False)
 c.passo(9.1, True)
 confere(feitos(j) == ["mostrar"], "mochila: a segunda vez usa a janela guardada")
+c.passo(9.12, False)
+c.passo(9.13, True)
+confere(feitos(j) == ["esconder", "trazer"] and not c.aberta, "mochila: a tecla fecha com ela na frente")
+c.passo(9.14, False)
+c.passo(9.15, True)
+feitos(j)
 j.na_frente = JOGO
 c.passo(9.2, False)
 c.passo(9.3, False)
@@ -308,6 +315,27 @@ c.passo(1, True)
 confere(feitos(j) == [], "mochila: fora do jogo a tecla não faz nada")
 confere(voz_cao.tecla_que_vale({"municao_tecla": "Y"}, "mochila_tecla", "Y") is None
         and voz_cao.tecla_que_vale({}, "mochila_tecla", "Y") == "Y", "mochila: tecla repetida com outra opção não vale")
+
+# ---- arma na mão que divide o objeto com as variantes (26/12, no jogo: BRX 1 Carbon)
+import types
+
+import painel
+
+
+def na_mao(item, espaco, mochila, classe="B_GunInstance_X_C"):
+    eq = {"mochila": [{"item": "HS3InventoryItemDefinition:" + i, "tipo": "Inventory.Weapon", "idx": n} for n, i in enumerate(mochila)]}
+    arq = {"arma_mao.json": {"item": item, "espaco": espaco, "classe": classe}}
+    c = types.SimpleNamespace(conectado=lambda: True, caminho=lambda n: n, equipamento=lambda: eq,
+                              cache=types.SimpleNamespace(json=lambda n, p=None: arq.get(n, p)))
+    return painel.arma_na_mao(c)
+
+
+HELIX = "ID_Merkel_Helix_Speedster"
+confere(na_mao("ID_Beretta_BRX1", 4, [HELIX, "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_C", "mão: a variante é reconhecida")
+confere(na_mao("ID_Beretta_BRX1", 4, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_C"
+        and na_mao("ID_Beretta_BRX1", 0, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_B", "mão: duas variantes, vale o espaço")
+confere(na_mao("ID_Bushnell_R5", 1, [HELIX, "ID_Beretta_BRX1_C"], "B_BinocularInstance_X_C") is None
+        and na_mao("ID_Outra", 4, [HELIX, "ID_Beretta_BRX1_C"]) is None, "mão: binóculo ou arma de fora não vira arma da mochila")
 
 print("FALHAS:", falhas)
 if __name__ == "__main__":

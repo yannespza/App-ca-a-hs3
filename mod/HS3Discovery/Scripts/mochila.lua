@@ -199,7 +199,9 @@ end
 function M.salvar(ctx)
     if not M.pronto() then return end
     local im = inv()
-    if im then pcall(function() im:SaveInventoryData(true) end) end
+    -- 26/12 (sonda_salvar1/2, no jogo): com true o jogo para ~0,8 s gravando; com false ("não preciso na hora") não para
+    -- nada e o arquivo do save sai cerca de 1 s depois
+    if im then pcall(function() im:SaveInventoryData(false) end) end
     local ch = chunkArmas()
     if ch then pcall(function() ch:SaveWeaponCosmetics() end) end
     local r = M.ler(ctx)

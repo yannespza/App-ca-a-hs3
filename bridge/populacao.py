@@ -13,6 +13,7 @@ import glob
 import os
 import re
 import struct
+import time
 import zlib
 
 import tiros_save
@@ -68,6 +69,10 @@ def criacao(caminho):
     except OSError:
         return None
     if _CRIACAO.get(caminho, (None,))[0] == mt:
+        return _CRIACAO[caminho][1]
+    # 26/12 (aviso do jogo "Nem todos os dados foram salvos" ao entrar): não abre o arquivo enquanto o jogo grava, que
+    # pode ser duas vezes seguidas; a data de criação não muda de uma gravação para a outra
+    if caminho in _CRIACAO and _CRIACAO[caminho][1] and 0 <= time.time() - mt < 5:
         return _CRIACAO[caminho][1]
     data = None
     try:

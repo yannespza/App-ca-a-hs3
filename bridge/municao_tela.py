@@ -99,10 +99,10 @@ def _especies(cal, calibres, reserva):
 
 
 # ------------------------------------------------------------------ desenho
-LARG, TOPO, LINHA, PE = 900, 118, 92, 62          # na medida do HUD do jogo (tela 4K = 3840 x 2160)
+LARG, TOPO, LINHA, PE = 1200, 157, 123, 82       # na medida do HUD do jogo (tela 4K = 3840 x 2160)
 FUNDO, BORDA = (22, 15, 10, 226), (232, 214, 170, 150)
 CREME, OURO, CINZA = (243, 239, 228, 255), (240, 217, 160, 255), (207, 200, 180, 255)
-MARGEM = 34
+MARGEM = 45
 
 
 def altura(n):
@@ -125,31 +125,31 @@ def desenhar(nome_arma, ops, pasta_web):
     def f(nome, px):
         return ImageFont.truetype(os.path.join(pasta_web, "fontes", nome + "-normal.ttf"), px)
 
-    f_tit, f_nome, f_sub = f("oswald-latin-700", 40), f("oswald-latin-500", 34), f("barlow-latin-500", 25)
+    f_tit, f_nome, f_sub = f("oswald-latin-700", 53), f("oswald-latin-500", 45), f("barlow-latin-500", 33)
     alt = altura(len(ops))
     im = Image.new("RGBA", (LARG, alt), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, LARG - 1, alt - 1), radius=14, fill=FUNDO, outline=BORDA, width=3)
-    d.text((MARGEM, 16), "MUNIÇÃO", font=f_sub, fill=OURO)
+    d.rounded_rectangle((0, 0, LARG - 1, alt - 1), radius=18, fill=FUNDO, outline=BORDA, width=4)
+    d.text((MARGEM, 21), "MUNIÇÃO", font=f_sub, fill=OURO)
     tit = nome_arma
     while tit and d.textlength(tit, font=f_tit) > LARG - 2 * MARGEM:
         tit = tit[:-2].rstrip() + "…"
-    d.text((MARGEM, 44), tit, font=f_tit, fill=CREME)
+    d.text((MARGEM, 58), tit, font=f_tit, fill=CREME)
     for i, o in enumerate(ops):
         y = TOPO + i * LINHA
         d.line((MARGEM, y, LARG - MARGEM, y), fill=(232, 214, 170, 60), width=2)
-        d.text((MARGEM, y + 6), o["nome"], font=f_nome, fill=OURO if o["atual"] else CREME)
+        d.text((MARGEM, y + 8), o["nome"], font=f_nome, fill=OURO if o["atual"] else CREME)
         if o["atual"]:
             lx = d.textlength("NA ARMA", font=f_sub)
-            d.text((LARG - MARGEM - lx, y + 14), "NA ARMA", font=f_sub, fill=OURO)
+            d.text((LARG - MARGEM - lx, y + 19), "NA ARMA", font=f_sub, fill=OURO)
         t = cabem(d, o["especies"], f_sub, LARG - 2 * MARGEM) if o["especies"] else "nenhum animal desta reserva"
-        d.text((MARGEM, y + 51), t, font=f_sub, fill=CINZA)
+        d.text((MARGEM, y + 68), t, font=f_sub, fill=CINZA)
     y = TOPO + len(ops) * LINHA
     d.line((MARGEM, y, LARG - MARGEM, y), fill=(232, 214, 170, 60), width=2)
     pe = "Clique para trocar · clique fora para fechar"
-    d.text(((LARG - d.textlength(pe, font=f_sub)) / 2, y + 14), pe, font=f_sub, fill=CINZA)
+    d.text(((LARG - d.textlength(pe, font=f_sub)) / 2, y + 19), pe, font=f_sub, fill=CINZA)
     faixa = Image.new("RGBA", (LARG, LINHA), (0, 0, 0, 0))
-    ImageDraw.Draw(faixa).rounded_rectangle((12, 3, LARG - 13, LINHA - 3), radius=8, fill=(240, 217, 160, 46), outline=OURO, width=3)
+    ImageDraw.Draw(faixa).rounded_rectangle((16, 4, LARG - 17, LINHA - 4), radius=10, fill=(240, 217, 160, 46), outline=OURO, width=4)
     return im, faixa
 
 
@@ -200,7 +200,8 @@ class MunicaoTela:
                         self.aviso_tecla = {"ts": time.time(), "texto": f"Munição: {r.get('erro')}."}
                     continue
                 esq, dir_ = (VK_DIR, VK_ESQ) if _botoes_trocados() else (VK_ESQ, VK_DIR)
-                ac = k.aberto(ap(vk), ap(esq), ap(dir_), any(ap(v) for v in VK_JANELAS))
+                foi = voz_cao.tecla_foi_apertada            # clique rápido, entre duas leituras, também vale
+                ac = k.aberto(ap(vk), foi(esq), foi(dir_), any(ap(v) for v in VK_JANELAS))
                 if not ac and (agora - abriu > LISTA_S or not voz_cao.jogo_na_frente()):
                     ac = "fechar"
                 if ac:
@@ -274,7 +275,7 @@ class MunicaoTela:
         os.makedirs(self.caminho("cards"), exist_ok=True)
         im.save(self.caminho(os.path.join("cards", lista)), compress_level=1)
         dest.save(self.caminho(os.path.join("cards", faixa)), compress_level=1)
-        item = str(arma["item"]).split(":")[-1]
+        item = str((self.cache.json(self.caminho("arma_mao.json"), None) or {}).get("item") or "")     # como o mod a vê
         atual = next((i + 1 for i, o in enumerate(ops) if o["atual"]), 0)
         if not self._munt_mandar("abrir", seq, arma["id"], item, lista, faixa, LARG, im.height, TOPO, LINHA, atual,
                                  ",".join(o["id"] for o in ops)):

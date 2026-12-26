@@ -1397,7 +1397,7 @@ local function writeEquipamento()
     pcall(function()
         FindFirstOf("HS3InventoryManagerComponent").CachedInventoryList.Items:ForEach(function(_, e)
             local it = e:get()
-            eq.mochila[#eq.mochila + 1] = { item = pidStr(it.SaveInfo.AssetId), tipo = tagName(it.SaveInfo.Type), cargas = it.Charges }
+            eq.mochila[#eq.mochila + 1] = { item = pidStr(it.SaveInfo.AssetId), tipo = tagName(it.SaveInfo.Type), idx = it.SaveInfo.SlotTypeIndex, cargas = it.Charges }
         end)
     end)
     pcall(function()
@@ -2027,6 +2027,8 @@ local function exportarTeclas()
             local teclas = {}
             if type(arr) == "table" then
                 for _, k in ipairs(arr) do
+                    -- 26/12: nesta versão a tecla vem embrulhada (LocalUnrealParam); sem o get() vinha "nil" em todas
+                    if type(k) == "userdata" and k.get then pcall(function() k = k:get() end) end
                     local kn = k.KeyName
                     teclas[#teclas + 1] = type(kn) == "userdata" and kn:ToString() or tostring(kn)
                 end

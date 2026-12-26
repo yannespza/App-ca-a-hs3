@@ -96,6 +96,17 @@ def arma_na_mao(c):
         it = str(x.get("item") or "").split(":")[-1]
         if it in nomes:
             return it
+    # 26/12 (no jogo: a BRX 1 Carbon, ID_Beretta_BRX1_C, na mão vira B_GunInstance_Beretta_BRX1_C): variantes da mesma arma
+    # dividem o objeto, e o nome não bate com o da mochila. Vale a única arma da mochila que começa por ele; se as duas
+    # começam (BRX 1 de duas cores), o espaço decide: 0 = arma 1, 4 = arma 2
+    if "GunInstance" in str(r.get("classe") or ""):
+        raiz = "ID_" + item.removeprefix("ID_") + "_"
+        var = [m for m in (c.equipamento() or {}).get("mochila") or [] if m.get("tipo") == "Inventory.Weapon"
+               and str(m.get("item") or "").split(":")[-1].startswith(raiz)]
+        if len(var) > 1:
+            var = [m for m in var if m.get("idx") == {0: 0, 4: 1}.get(r.get("espaco"), -1)]
+        if var:
+            return str(var[0]["item"]).split(":")[-1]
     return None                                   # binóculo, chamador, mão vazia...
 
 
