@@ -627,7 +627,7 @@ def teclas_do_app(cfg, menos=None):
         r[tecla_da_config(cfg.get("voz_cao_tecla"))] = "voz do cão (app)"
     for chave, padrao, nome in (("luneta_tecla", "H", "luneta (app)"), ("earl_tecla", None, "Pergunte ao Earl (app)"),
                                 ("municao_tecla", "T", "lista de munição (app)"),
-                                ("mochila_tecla", "Y", "painel no jogo (app)")):
+                                ("mochila_tecla", "Y", "painel no jogo (app)"), ("mapa_tecla", "M", "mapa (app)")):
         t = cfg.get(chave, padrao)
         if chave != menos and t in TECLAS:
             r.setdefault(t, nome)

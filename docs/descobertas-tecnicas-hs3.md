@@ -1377,7 +1377,15 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   boa da mesma carreira (`companion.equipamento`).
 - Toque mais curto que a volta de 20 ms: `GetAsyncKeyState` também no bit "apertada desde a última consulta".
 
-## Mochila do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`)
+## Painel do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`)
+
+- Abas: Mapa, Mochila, Loja, Caminhonete, Contratos do Earl, História (`NJ_ABAS` em app.js). As outras partes ganham uma aba só
+  enquanto estão à vista (ex.: um botão do mapa que leva ao Diário).
+- Tecla do mapa (M): `RegisterHotKey` pega a tecla para o app, então o jogo não a recebe. Só fica presa com o jogo na frente, na
+  reserva, com o mouse preso (`GetCursorInfo`: com menu ou mapa do jogo aberto o ponteiro aparece e o M é do jogo) e sem tela cheia.
+- "Mapa do jogo": esconde a janela, solta a tecla e aperta a tecla do mapa do jogo (`IA_Shortcut_Map` de `teclas_jogo.txt`).
+- O mesmo toque é visto pelo app (teclado) e pela página: quem chega em segundo lugar, em até 0,4 s, só recebe a resposta.
+- `zoom` no `<html>` com Leaflet: `#mapa` leva o zoom inverso, senão o clique erra o lugar.
 
 - Tecla padrão Y. Uma segunda janela do Edge/Chrome (mesmo perfil da janela do app) abre `/?mochila=1`: a mesma página, com
   `NO_JOGO` ligado e só o grupo Mochila (Mochila, Loja, Caminhonete). O mod não participa; não pede reabrir o jogo.

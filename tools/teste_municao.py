@@ -234,6 +234,9 @@ class Jan:
     def esconder(self, h):
         self.feito.append("esconder")
 
+    def apertar(self, vk):
+        self.feito.append(("apertar", vk))
+
     def trazer(self, h):
         self.feito.append(("trazer", h))
         self.na_frente = h
@@ -280,6 +283,7 @@ c.passo(9, False)
 c.passo(9.1, True)
 confere(feitos(j) == ["mostrar"], "mochila: a segunda vez usa a janela guardada")
 c.passo(9.12, False)
+c.ultima.clear()                  # como se tivesse passado meio segundo
 c.passo(9.13, True)
 confere(feitos(j) == ["esconder", "trazer"] and not c.aberta, "mochila: a tecla fecha com ela na frente")
 c.passo(9.14, False)
@@ -307,6 +311,36 @@ c.passo(3, False)
 confere(c.aberta, "mochila: se o Windows não passar a frente, ela continua na tela")
 c.passo(4, True)
 confere(not c.aberta, "mochila: e a tecla fecha")
+# duas teclas, a mesma janela (26/12: o mapa do app no lugar do mapa do jogo)
+confere(mj.lugar((0, 0, 3840, 2160), "mapa") == (77, 54, 3686, 2052), "mapa: quase do tamanho do jogo")
+c, j, av = nova()
+c.passo(1, False, True)
+confere(feitos(j) == ["abrir", "mostrar"] and c.aba == "mapa", "mapa: a tecla abre na aba Mapa")
+confere(c.tecla("mapa", 1.1) == {"aba": "mapa"} and c.aberta, "mapa: o toque que abriu, visto também pela página, não fecha")
+c.passo(1.2, False, False)
+c.passo(2, True, False)
+confere(c.aberta and c.aba == "painel" and feitos(j) == [], "mapa: a tecla do painel troca de aba")
+confere(c.tecla("painel", 2.1) == {"aba": "painel"} and c.aberta, "mapa: a página, no mesmo toque, recebe a aba nova")
+c.passo(2.2, False, False)
+confere(c.tecla("mapa", 3) == {"aba": "mapa"}, "mapa: a página viu a tecla antes do app: troca")
+c.passo(3.05, False, True)
+confere(c.aberta and c.aba == "mapa", "mapa: e o app não fecha pelo mesmo toque")
+c.passo(3.2, False, False)
+c.passo(4, False, True)
+confere(not c.aberta and j.na_frente == JOGO and c.tecla("mapa", 4.1) == {"fechou": True}, "mapa: a mesma tecla fecha, e a página fica sabendo")
+c.passo(4.2, False, False)
+c.passo(5, False, True)
+feitos(j)
+c.pedido = "mapa_jogo"
+c.passo(5.1, False, False, 77)
+confere(not c.aberta and feitos(j) == ["esconder", "trazer"], "mapa do jogo: a janela sai")
+c.passo(5.45, False, False, 77)
+confere(feitos(j) == ["apertar"], "mapa do jogo: a tecla dele é apertada com o jogo na frente")
+c.passo(5.5, False, True, 77)
+c.passo(5.6, False, False, 77)
+confere(not c.aberta, "mapa do jogo: esse toque não abre o do app")
+c.passo(7, False, True, 77)
+confere(c.aberta and c.aba == "mapa", "mapa do jogo: depois a tecla volta a ser do app")
 c, j, av = nova(cheia=True)
 c.passo(1, True)
 confere(feitos(j) == [] and av == [mj.TELA_CHEIA], "mochila: jogo em tela cheia, avisa e não abre")
@@ -353,6 +387,18 @@ confere(na_mao("ID_Beretta_BRX1", 4, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"])
         and na_mao("ID_Beretta_BRX1", 0, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"]) == "ID_Beretta_BRX1_B", "mão: duas variantes, vale o espaço")
 confere(na_mao("ID_Bushnell_R5", 1, [HELIX, "ID_Beretta_BRX1_C"], "B_BinocularInstance_X_C") is None
         and na_mao("ID_Outra", 4, [HELIX, "ID_Beretta_BRX1_C"]) is None, "mão: binóculo ou arma de fora não vira arma da mochila")
+
+# ---- a tecla do mapa nos Ajustes: a do mapa do jogo não conta como ocupada
+class Aj(mj.MochilaJogo):
+    cfg = {}
+    caminho = staticmethod(lambda n: n)
+    tecla_info = __import__("luneta").Luneta.tecla_info
+
+
+i = Aj().mapa_teclas_info()
+confere(i["tecla"] == "M" and not i["ocupada"] and i["livres"][0] == "M" and "M" not in i["livres"][1:]
+        and next(k for k in i["teclas"] if k["k"] == "J")["ocupada"], "mapa: M é a de fábrica e vale, as outras do jogo avisam")
+confere(Aj()._mj_teclas() == ("Y", "M"), "mapa: as duas teclas de fábrica valem juntas")
 
 print("FALHAS:", falhas)
 if __name__ == "__main__":

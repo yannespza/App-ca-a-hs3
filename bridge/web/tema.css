@@ -1051,24 +1051,33 @@ body.noite .pin-status.ok { color: var(--musgo); }
 .cam-loja > .cam-ic { width: 54px; height: 54px; margin-bottom: 6px; }
 @media (max-width: 560px) { .cam-fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .cam-foto span { display: block; } .cam-foto b, .cam-foto small { display: block; } .cam-item, .cam-por { padding: 12px; } .cam-escolha button { min-height: 44px; } }
 
-/* ---- Mochila por cima do jogo (26/12, /?mochila=1, no_jogo.js): só as partes da Mochila, em toda a janela */
+/* ---- Painel por cima do jogo (26/12, /?mochila=1, no_jogo.js): a barra das abas em cima e a aba no resto da janela */
 html:has(> body.no-jogo) { zoom: var(--nj-z, 1); }
 body.no-jogo { overflow: hidden; }
 body.no-jogo .trilho, body.no-jogo .topo, body.no-jogo:not([data-aba="contratos"]) .lado { display: none !important; }
 /* contratos do Earl: o quadro dele ocupa a janela toda */
 body.no-jogo[data-aba="contratos"] .lado { display: flex; height: 100%; margin: 0; border-radius: 0; }
-body.no-jogo[data-aba="contratos"] .lado > .partes { flex: none; flex-wrap: nowrap; align-items: center; }
 body.no-jogo[data-aba="contratos"] .npc { align-items: center; }
 body.no-jogo[data-aba="contratos"] .npc-frase { align-self: flex-end; max-width: 55%; height: 0; margin: -48px 6px 60px 0; text-align: right; }
 body.no-jogo.v-parque[data-aba="contratos"] .npc-frase { color: #f3d98b; }
 body.no-jogo[data-aba="contratos"] .mapa-papel { display: none !important; }
 body.no-jogo.v-mapa[data-aba="contratos"] .lado { position: static !important; width: auto !important; max-height: none !important; }
-body.no-jogo .app { display: block !important; height: calc(100vh / var(--nj-z, 1)) !important; min-height: 0; padding: 0 !important; margin: 0 !important; }
-body.no-jogo .palco { display: block !important; height: 100%; padding: 0 !important; margin: 0 !important; }
+body.no-jogo .app { display: flex !important; flex-direction: column; height: calc(100vh / var(--nj-z, 1)) !important; min-height: 0; padding: 0 !important; margin: 0 !important; }
+body.no-jogo .palco { display: block !important; flex: 1; min-height: 0; height: auto; padding: 0 !important; margin: 0 !important; }
 body.no-jogo .mapa-papel { position: relative; height: 100% !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; }
-body.no-jogo .mapa-papel > .partes { flex-wrap: nowrap; align-items: center; padding: 10px 26px !important; }
+body.no-jogo .nj-barra { display: flex; flex: none; flex-wrap: nowrap; align-items: center; position: relative; z-index: 5; padding: 10px 26px; }
+body.no-jogo .nj-barra > button { padding: 6px 15px; white-space: nowrap; }
+@media (max-width: 1250px) { body.no-jogo .nj-barra { gap: 5px; padding: 8px 12px; } body.no-jogo .nj-barra > button { padding: 6px 9px; font-size: 14px; } body.no-jogo .nj-barra .ic-aba { display: none; } }
+body.no-jogo .painel-papel { top: 0 !important; }
+/* o mapa mede o mouse em pixels da tela: ele fica sem a ampliação das letras */
+body.no-jogo #mapa { zoom: calc(1 / var(--nj-z, 1)); }
+body.no-jogo:not(.v-mapa) #mapa { top: calc(var(--barra-h) * var(--nj-z, 1)) !important; }
+body.no-jogo.v-mapa .barra-mapa { top: 12px !important; right: 14px !important; }
+body.no-jogo.v-mapa .hud-tele { bottom: 14px !important; }
+body.no-jogo.v-mapa .leaflet-bottom.leaflet-right { right: 0 !important; bottom: 0 !important; }
+body.no-jogo.v-mapa .painel-papel { padding-top: 14px !important; }
 body.no-jogo .nj-fim { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; font: 700 18px var(--cond); white-space: nowrap; }
-body.no-jogo .nj-fim button { background: var(--blaze, #a5401a); color: #fff; }
+body.no-jogo .nj-fim .nj-volta { background: var(--blaze, #a5401a); color: #fff; }
 body.no-jogo .nj-fim kbd { padding: 0 7px; border: 1px solid currentColor; border-radius: 4px; font: inherit; }
 body.no-jogo .mo-janela { max-height: calc(92vh / var(--nj-z, 1)); }
 /* a mochila primeiro (esquerda) e o que caçar ao lado; os setups no alto */

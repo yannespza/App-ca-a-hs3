@@ -136,11 +136,14 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse
   livre para clicar na que quiser. Clique fora ou aperte T de novo para fechar sem trocar.
-- Y (dentro da reserva): abre o app por cima do jogo, com o mouse livre, em abas: Mochila (trocar
-  armas, munição e acessórios, setups, montar automática), Loja, Caminhonete, Contratos do Earl e
-  História. Abre na aba em que você parou.
+- Y (dentro da reserva): abre o app por cima do jogo, com o mouse livre, em abas: Mapa,
+  Mochila (trocar armas, munição e acessórios, setups, montar automática), Loja, Caminhonete,
+  Contratos do Earl e História. Abre na aba em que você parou.
   Y de novo, Esc ou um clique no jogo volta a jogar. O jogo não pausa. Precisa do jogo em
   JANELA SEM BORDA. A primeira vez demora um pouco mais.
+- M (dentro da reserva): abre o mapa do app no lugar do mapa do jogo, com tudo o que ele faz. M de
+  novo volta a jogar. O botão "Mapa do jogo" abre o original. Para ficar só com o do jogo, desligue
+  a tecla em Ajustes.
 - E (segurar) no card de pegada: rastrear.
 - Voz do cão (segurar a tecla, opcional): ligue em Ajustes > Voz e Earl. Espere o bipe e
   fale "vem", "junto", "fica", "vai lá", "examina" ou "muito bem", ou assobie. O comando

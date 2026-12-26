@@ -384,10 +384,12 @@ const ABA_ICONE = { historia: ["mapa", "DA_Lodge_MapIconData"], mapa: ["mapa", "
   enciclopedia: ["tag", "Inventory.Objects.Opticals"], contratos: ["mapa", "DA_ContractZone_NavigationData"], manejo: ["tag", "Contract.Reward.HerdScoreIncrease"],
   trofeus: ["tag", "Animals.Organs.Antler"], pequena: ["tag", "Animals.HuntType.Small"], cacadas: ["mapa", "DA_HuntHistory_MapIconData"] };
 // 22/12 (usuário: "simplificar as abas sem perder informações"): 5 abas no menu; cada uma abre na última parte usada
-// 26/12 (usuário: a tela por cima do jogo também com os contratos do Earl e a História, em abas): lá é um grupo só
-const GRUPOS = NO_JOGO ? { jogo: ["armario", "loja", "pinturas", "contratos", "historia"] } : { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
+// 26/12 (usuário: a tela por cima do jogo também com o mapa, os contratos do Earl e a História, em abas): lá é um grupo só.
+// As outras partes (Diário, Troféus…) não têm aba fixa: ela aparece quando um botão leva até lá
+const NJ_ABAS = ["mapa", "armario", "loja", "pinturas", "contratos", "historia"];
+const GRUPOS = NO_JOGO ? { jogo: [...NJ_ABAS, "enciclopedia", "manejo", "pequena", "trofeus", "cameras", "cacadas"] } : { mapa: ["mapa"], mochila: ["armario", "loja", "pinturas"], missoes: ["historia", "contratos"],
   animais: ["enciclopedia", "manejo", "pequena", "trofeus", "cameras"], cacadas: ["cacadas"] };
-const PARTE_NOME = { armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
+const PARTE_NOME = { mapa: "Mapa", cacadas: "Caçadas", armario: "Mochila", loja: "Loja", historia: "História", contratos: "Contratos do Earl", enciclopedia: "Diário", manejo: "Manejo",
   pequena: "Caça pequena", trofeus: "Troféus vistos", pinturas: "Caminhonete", cameras: "Câmeras" };
 const GRUPO_ICONE = { mapa: "mapa", mochila: "armario", missoes: "contratos", animais: "trofeus", cacadas: "cacadas" };
 const grupoDe = (aba) => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(aba));
@@ -399,7 +401,7 @@ function abrirGrupo(g) {
 }
 // os botões das partes: no alto do painel e, nos contratos do Earl, no alto do quadro dele
 function desenharPartes() {
-  const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = GRUPOS[g] || [];
+  const aba = document.body.dataset.aba || "mapa", g = grupoDe(aba), partes = (GRUPOS[g] || []).filter(a => !NO_JOGO || a === aba || NJ_ABAS.includes(a));
   document.body.classList.toggle("tem-partes", partes.length > 1);
   const html = partes.length < 2 ? "" : partes.map(a => `<button role="tab" aria-selected="${a === aba}" class="${a === aba ? "ativo" : ""}" data-parte="${a}" onclick="irPara('${a}')">${abaIcone(a)}<span>${PARTE_NOME[a]}</span></button>`).join("") + (NO_JOGO && typeof njFaixa === "function" ? njFaixa() : "");
   document.querySelectorAll(".partes").forEach(el => { if (el.innerHTML !== html) el.innerHTML = html; });
@@ -987,7 +989,7 @@ function renderOfertas(d) {
       ${indoTocaia(m)}
       ${licencaTocaia(m)}
       <div class="of-rodape"><span class="recomp">${recompensa(m)}</span>
-        <span>${m.tocaia && !NO_JOGO && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver espreita</button>` : ""}
+        <span>${m.tocaia && typeof verTocaiaMissao === "function" ? `<button class="btn-papel" onclick="verTocaiaMissao('${esc(m.tocaia.especie)}', ${m.tocaia.zona.x}, ${m.tocaia.zona.y}, '${esc(m.id)}')">Ver espreita</button>` : ""}
         <button class="btn-papel cinza" onclick="acao('recusar','${m.id}')">Outro</button>
         <button class="btn-papel verde" onclick="acao('aceitar','${m.id}')">${m.taxa ? `Aceitar · taxa $${fmt(m.taxa)}` : "Aceitar"}</button></span></div>
     </div>`).join("");
@@ -1536,7 +1538,7 @@ document.querySelectorAll(".segmentos button").forEach(b => b.onclick = () => {
 });
 document.querySelectorAll("#abas button[data-grupo]").forEach(b => b.onclick = () => abrirGrupo(b.dataset.grupo));
 function irPara(aba) {
-  if (!grupoDe(aba)) { if (NO_JOGO) moAviso("Essa parte fica no app, fora do jogo."); return; }
+  if (!grupoDe(aba)) return;
   abaAtual = aba;
   document.body.dataset.aba = abaAtual;
   try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}

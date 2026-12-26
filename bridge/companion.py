@@ -172,7 +172,8 @@ CONFIG_PADRAO = {
     "voz_cao_tecla": "N",     # 10/12: tecla da voz (Ajustes; o app sugere as que o jogo não usa)
     "luneta_tecla": "H",      # 10/12: tecla que tira/põe a luneta da arma na mão ("" = desligada; luneta.py)
     "municao_tecla": "T",     # 26/12: segurar abre a lista de munição na tela do jogo ("" = desligada; municao_tela.py)
-    "mochila_tecla": "Y",     # 26/12: abre a Mochila do app por cima do jogo ("" = desligada; mochila_jogo.py)
+    "mochila_tecla": "Y",     # 26/12: abre o app por cima do jogo ("" = desligada; mochila_jogo.py)
+    "mapa_tecla": "M",        # 26/12: o mapa do app no lugar do mapa do jogo ("" = desligada; mochila_jogo.py)
     "painel_abate": True,     # 22/12: ficha do app no lugar da do jogo na tela de abate (Scripts\\painel_abate.lua)
     "cameras_ligadas": True,      # 23/12: câmeras de trilha (cameras.py)
     "cameras_avisos": True,       # aviso no jogo quando a câmera com sinal pega algo importante
@@ -3212,7 +3213,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.enviar_comando(["cao_alcance"])
             return {"ok": True}
         # 10/12: tecla da luneta; 26/12: a da lista de munição e a da mochila na tela ("" desliga)
-        if chave in ("luneta_tecla", "municao_tecla", "mochila_tecla") and (valor in voz_cao.TECLAS or valor == ""):
+        if chave in ("luneta_tecla", "municao_tecla", "mochila_tecla", "mapa_tecla") and (valor in voz_cao.TECLAS or valor == ""):
             self.cfg[chave] = valor
             salvar_json(CONFIG_PATH, self.cfg)
             return {"ok": True}
@@ -6819,6 +6820,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "voz_cao": self.cfg.get("voz_cao") is True, "voz_cao_status": self.voz_cao_status(),
                            "luneta_tecla": self.luneta_tecla() or "", "luneta_teclas": self.luneta_teclas_info(),
                            "municao_teclas": self.municao_teclas_info(), "mochila_teclas": self.mochila_teclas_info(),
+                           "mapa_teclas": self.mapa_teclas_info(),
                            "earl": self.earl_status(),
                 "imersao": self.imersao(), "placar_ativo": self.placar_ativo(),
                            "descobrir_zonas_jogo": self.cfg.get("descobrir_zonas_jogo") is True,
@@ -7487,7 +7489,7 @@ class Handler(BaseHTTPRequestHandler):
             salvar_json(CONFIG_PATH, APP.cfg)
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
         if p == "/api/mochila_jogo":   # 26/12: a mochila por cima do jogo pede para fechar
-            return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao")))
+            return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao"), corpo.get("qual")))
         if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
             if self.local() and str(corpo.get("t", ""))[:200] != getattr(APP, "_tela_txt", None):   # só quando muda
                 APP._tela_txt = str(corpo.get("t", ""))[:200]
@@ -7652,7 +7654,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, APP.luneta_alternar())
         if p == "/api/detectar_tecla":   # 19/12: espera o jogador apertar a tecla/botão que quer usar (só no PC)
             chave = corpo.get("chave")
-            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla", "municao_tecla", "mochila_tecla"):
+            if chave not in ("voz_cao_tecla", "luneta_tecla", "earl_tecla", "municao_tecla", "mochila_tecla", "mapa_tecla"):
                 return self.responder(200, {"ok": False, "erro": "Opção desconhecida."})
             if not self.local() or os.name != "nt":
                 return self.responder(200, {"ok": False, "erro": "Isso funciona só no app aberto no PC."})

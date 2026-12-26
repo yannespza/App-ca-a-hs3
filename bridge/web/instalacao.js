@@ -84,7 +84,7 @@ function desenharInstalacao() {
       ${ajCfg("cao_alcance_maior", false, "Cães com alcance maior (150 m)", "Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m, visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.")}
       ${lunetaTeclaEscolha()}
       ${municaoTeclaEscolha()}
-      ${mochilaTeclaEscolha()}`)];
+      ${mochilaTeclaEscolha()}${mapaTeclaEscolha()}`)];
 
   const carreira = [ajBloco("Carreiras e jogo novo", `<p>${carr ? `Carreira em uso: <b>${esc(carr)}</b>` : "O app descobre o save quando você entra no jogo."}</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button>`,
@@ -297,7 +297,9 @@ const lunetaTeclaEscolha = () => teclaEscolha("luneta_tecla", ((ultimoEstado || 
 const municaoTeclaEscolha = () => teclaEscolha("municao_tecla", ((ultimoEstado || {}).config || {}).municao_teclas, "Tecla da munição",
   t => `Com a arma na mão, segure ${t} por 1 segundo: aparece no jogo a lista das munições que você tem para ela, e o mouse fica livre para clicar na que quiser. A arma é guardada e puxada já com a munição nova. Para fechar sem trocar, clique fora da lista ou aperte ${t} de novo.`);
 const mochilaTeclaEscolha = () => teclaEscolha("mochila_tecla", ((ultimoEstado || {}).config || {}).mochila_teclas, "Tecla do painel no jogo",
-  t => `Dentro da reserva, aperte ${t}: o app abre por cima do jogo, com o mouse livre, em abas: Mochila (tudo o que ela faz: trocar armas, munição e acessórios, setups, montar automática), Loja, Caminhonete, Contratos do Earl e História. Ele abre na aba em que você parou. Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. Precisa do jogo em Janela sem borda. A primeira vez demora um pouco mais.`);
+  t => `Dentro da reserva, aperte ${t}: o app abre por cima do jogo, com o mouse livre, em abas: Mapa, Mochila (tudo o que ela faz: trocar armas, munição e acessórios, setups, montar automática), Loja, Caminhonete, Contratos do Earl e História. Ele abre na aba em que você parou. Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. Precisa do jogo em Janela sem borda. A primeira vez demora um pouco mais.`);
+const mapaTeclaEscolha = () => teclaEscolha("mapa_tecla", ((ultimoEstado || {}).config || {}).mapa_teclas, "Tecla do mapa do app",
+  t => `Dentro da reserva, ${t} abre o mapa do app por cima do jogo, no lugar do mapa do jogo, com tudo o que ele faz. Aperte de novo, Esc ou clique no jogo para voltar. Para ver o mapa original, use o botão "Mapa do jogo" lá dentro. Com um menu do jogo aberto e fora da reserva, a tecla continua sendo do jogo. Para voltar ao mapa do jogo de vez, escolha Desligada.`);
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
 // na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.
