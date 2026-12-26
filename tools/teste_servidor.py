@@ -270,11 +270,11 @@ try:
         confere(k._reserva_entrou_em > 0 and not _linhas, "mochila ao entrar na reserva: espera o jogo carregar antes de pedir")
         k._mochila_entrada_em = time.time() - 1
         k.vigiar_entrada_reserva()
-        confere("mochila ler" in _linhas and k._mochila_entrada_em, "mochila ao entrar na reserva: pede e marca para pedir de novo")
+        confere(_linhas == ["mochila ler", "mochila armas"] and k._mochila_entrada_em, "mochila ao entrar na reserva: pede e marca para pedir de novo")
         del _linhas[:]
         k._mochila_entrada_em = time.time() - 1
         k.vigiar_entrada_reserva()
-        confere("mochila ler" in _linhas and k._mochila_entrada_em, "mochila ao entrar na reserva: leitura velha, pede de novo")
+        confere(_linhas == ["mochila ler"] and k._mochila_entrada_em, "mochila ao entrar na reserva: leitura velha, pede de novo (só a mochila)")
         del _linhas[:]
         _lida_falsa["ts"] = time.time()
         k._mochila_entrada_em = time.time() - 1

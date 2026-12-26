@@ -3797,6 +3797,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             self._reserva_entrou_em = time.time() if hasattr(self, "_reserva_vista") else 0
             self._reserva_vista = nv
             self._mochila_entrada_em = time.time() + 8 if nv and "Hub" not in nv else None
+            self._mochila_entrada_vez = 0
         quando = getattr(self, "_mochila_entrada_em", None)
         if quando and time.time() >= quando:
             # 26/12: o mod não lê a mochila nos primeiros ~90 s da reserva (jogo carregando) e o pedido se perdia: a aba
@@ -3806,8 +3807,13 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             lida = self.cache.json(self.caminho("mochila.json"), None) or {}
             if entrou and (lida.get("ts") or 0) >= entrou:
                 self._mochila_entrada_em = None
+            elif getattr(self, "_mochila_entrada_vez", 0) and entrou:
+                self._mochila_pedida = time.time()          # de novo: só a mochila (as armas já foram lidas no 1º pedido)
+                self.enviar_comando(["mochila ler"])
+                self._mochila_entrada_em = time.time() + 20 if time.time() - entrou < 300 else None
             else:
                 self.ler_mochila_agora()
+                self._mochila_entrada_vez = 1
                 self._mochila_entrada_em = time.time() + 20 if entrou and time.time() - entrou < 300 else None
 
     def _lida_mochila(self, pedir=True):
