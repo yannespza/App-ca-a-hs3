@@ -82,13 +82,14 @@ else if (NO_JOGO) (() => {
   setInterval(() => { if (!parada && njFaixa() !== faixa) { faixa = njFaixa(); desenharPartes(); } }, 1000);
   // o app pode mandar o painel aberto mostrar uma aba (POST /api/mochila_jogo { acao: "ir", qual }): "manejo",
   // "cacadas/recordes", "ajustes", "viagem"… O pedido que já estava lá quando a página abriu não conta
-  let irVisto;
+  let irVisto, irPronto = false;
   setInterval(() => {
-    const ir = (ultimoEstado || {}).config?.painel_ir;
-    if (!ultimoEstado || parada || (ir || {}).n === irVisto) return;
-    const primeiro = irVisto === undefined;
-    irVisto = (ir || {}).n ?? null;
-    if (primeiro || !ir) return;
+    if (!ultimoEstado || parada) return;
+    const ir = ultimoEstado.config?.painel_ir, n = ir ? ir.n : null;
+    if (!irPronto) { irPronto = true; irVisto = n; return; }
+    if (n === irVisto) return;
+    irVisto = n;
+    if (!ir) return;
     const [aba, parte] = String(ir.aba).split("/");
     if (document.querySelector(".mo-modal")) moFecharModal();
     if (aba === "ajustes") return abrirInstalacao();
