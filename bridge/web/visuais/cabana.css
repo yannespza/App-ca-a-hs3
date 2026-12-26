@@ -27,7 +27,7 @@ body.v-cabana {
 .v-cabana .num b { color: var(--tinta); }
 .v-cabana .num:first-child b { color: var(--latao); }
 .v-cabana .trilha { background: rgba(217,164,65,.2); } .v-cabana .trilha i { background: var(--latao); }
-.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span,
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .segmentos button, .v-cabana .camadas span,
 .v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .leaflet-control-zoom a, .v-cabana .cac-abas button {
   background: #2e2017 !important; color: var(--tinta) !important; border: 1px solid rgba(217,164,65,.6) !important; box-shadow: 0 2px 0 #0e0805 !important; }
 .v-cabana .btn:not(.sec):not(.fantasma), .v-cabana .btn-papel.verde, .v-cabana .kit-btn:not(.sec), .v-cabana .segmentos button.ativo, .v-cabana .camadas input:checked + span,
@@ -57,7 +57,7 @@ body.v-cabana {
 }
 .v-cabana .trilho button.trilho-config { margin-top: auto !important; } @media (max-width:820px){ .v-cabana .trilho button.trilho-config { margin-top: 0 !important; } }
 /* ===== botões e fontes: placas de latão ===== */
-.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span, .v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .leaflet-control-zoom a, .v-cabana .cac-abas button
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .segmentos button, .v-cabana .camadas span, .v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .leaflet-control-zoom a, .v-cabana .cac-abas button
 { font: 700 12px "Cinzel", Georgia, serif !important; letter-spacing: 1.6px !important; text-transform: uppercase;
   background: linear-gradient(#3c2b1e, #241810) !important; color: #f1dfb6 !important; border: 1px solid #d9a441 !important; border-radius: 3px !important;
   outline: 1px solid rgba(217,164,65,.35); outline-offset: 2px; box-shadow: 0 3px 6px rgba(0,0,0,.45) !important; }
@@ -76,7 +76,7 @@ body.v-cabana {
   .v-cabana .trilho button { font-size: 9.5px !important; letter-spacing: .2px !important; }
 }
 /* 04/12 tarde: arrumação — letras mais compactas, títulos dos contratos sem caixa alta */
-.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .mo-seta, .v-cabana .segmentos button, .v-cabana .camadas span,
+.v-cabana .btn, .v-cabana .btn-papel, .v-cabana .kit-btn, .v-cabana .btn-mapa, .v-cabana .segmentos button, .v-cabana .camadas span,
 .v-cabana .loja-secoes button, .v-cabana .filtros button, .v-cabana .ag-i, .v-cabana .cac-abas button {
   font-size: 11px !important; letter-spacing: .7px !important; outline-offset: 1px; padding-left: 10px !important; padding-right: 10px !important; }
 .v-cabana .segmentos { gap: 5px; } .v-cabana .segmentos button { padding: 6px 8px !important; }

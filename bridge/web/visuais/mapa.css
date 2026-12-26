@@ -44,7 +44,7 @@
 }
 /* ===== botões e fontes: pílulas modernas ===== */
 body.v-mapa { font-family: "Nunito", system-ui, sans-serif !important; }
-.v-mapa .btn, .v-mapa .btn-papel, .v-mapa .kit-btn, .v-mapa .btn-mapa, .v-mapa .mo-seta, .v-mapa .segmentos button, .v-mapa .camadas span, .v-mapa .loja-secoes button, .v-mapa .filtros button, .v-mapa .ag-i, .v-mapa .leaflet-control-zoom a, .v-mapa .cac-abas button
+.v-mapa .btn, .v-mapa .btn-papel, .v-mapa .kit-btn, .v-mapa .btn-mapa, .v-mapa .segmentos button, .v-mapa .camadas span, .v-mapa .loja-secoes button, .v-mapa .filtros button, .v-mapa .ag-i, .v-mapa .leaflet-control-zoom a, .v-mapa .cac-abas button
 { font: 800 13px "Nunito", system-ui, sans-serif !important; letter-spacing: .2px !important; text-transform: none !important;
   background: #fbf6ea !important; color: #3a2316 !important; border: 0 !important; border-radius: 999px !important;
   box-shadow: 0 2px 8px rgba(40,24,12,.22) !important; padding: 7px 14px !important; }
@@ -92,7 +92,7 @@ body.v-mapa:not([data-aba="mapa"]):not([data-aba="contratos"]) .lado { display: 
   .v-mapa[data-aba="contratos"] .lado { left: 8px; right: 8px; top: 78px; bottom: 92px; }
 }
 .v-mapa .painel-papel { background: #efe7d2 !important; }
-.v-mapa .cac-bloco, .v-mapa .item, .v-mapa .mo-bloco, .v-mapa .mo-opcao, .v-mapa .sala-i, .v-mapa .mj-esp, .v-mapa .mj-bol, .v-mapa .mj-indice, .v-mapa .rec {
+.v-mapa .cac-bloco, .v-mapa .item, .v-mapa .mo-bloco, .v-mapa .mo-opcao, .v-mapa .sala-i, .v-mapa .mj-esp, .v-mapa .rec {
   border: 0 !important; border-radius: 16px !important; background: #fbf6ea !important; box-shadow: 0 1px 6px rgba(40,24,12,.12) !important; }
 .v-mapa .mo-janela { border: 0 !important; border-radius: 20px !important; box-shadow: 0 12px 40px rgba(40,24,12,.35) !important; }
 .v-mapa input, .v-mapa select, .v-mapa textarea { border: 1.5px solid #d8ccb0 !important; border-radius: 12px !important; background: #fff !important; }

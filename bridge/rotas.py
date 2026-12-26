@@ -310,45 +310,62 @@ class Agua(AguaFina):
             margem = 40 * self.n // 1024           # ~480 m de folga em volta (a máscara fina tem o dobro de células)
         x0, x1 = max(0, min(ax, bx) - margem), min(self.n - 1, max(ax, bx) + margem)
         y0, y1 = max(0, min(ay, by) - margem), min(self.n - 1, max(ay, by) + margem)
-        h = lambda x, y: math.hypot(x - bx, y - by)
-        fila, custo, ant, vistos = [(h(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
-        passos = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
-        while fila:
-            _, c, x, y = heapq.heappop(fila)
-            if (x, y) == (bx, by):
-                break
-            vistos += 1
-            if vistos > limite:
-                return None
-            if c > custo.get((x, y), math.inf):
-                continue
-            for dx, dy, w in passos:
-                nx_, ny_ = x + dx, y + dy
-                if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
-                    continue
-                # água só se não tiver outro jeito (04/12: 400x; o personagem não entra na água fora das passagens)
-                pen = 400 if self.agua(nx_, ny_) and (nx_, ny_) != (bx, by) else 1
-                nc = c + w * pen
-                if nc < custo.get((nx_, ny_), math.inf):
-                    custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
-                    heapq.heappush(fila, (nc + h(nx_, ny_), nc, nx_, ny_))
-        if (bx, by) not in ant:
+        # água só se não tiver outro jeito (04/12: 400x; o personagem não entra na água fora das passagens)
+        cel = _astar((ax, ay), (bx, by), (x0, x1, y0, y1), _OITO, lambda x, y: 400 if self.agua(x, y) else 1, limite)
+        if not cel:
             return None
-        cel, u = [], (bx, by)
-        while u is not None:
-            cel.append(u)
-            u = ant[u]
-        cel.reverse()
-        # só os pontos onde a direção muda
-        pts = [cel[0]]
-        for i in range(1, len(cel) - 1):
-            d1 = (cel[i][0] - cel[i - 1][0], cel[i][1] - cel[i - 1][1])
-            d2 = (cel[i + 1][0] - cel[i][0], cel[i + 1][1] - cel[i][1])
-            if d1 != d2:
-                pts.append(cel[i])
-        pts.append(cel[-1])
+        pts = _cantos(cel)
         desvio = any(self.agua(x, y) for x, y in _linha(cel[0], cel[-1]))
         return {"pontos": [list(a)] + [self.mundo_de(x, y) for x, y in pts[1:-1]] + [list(b)], "desvia_agua": desvio}
+
+
+_OITO = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+
+
+def _astar(ini, fim, caixa, passos, custo_cel, limite):
+    """A* em 8 direções dentro da caixa (x0, x1, y0, y1). custo_cel(x, y) multiplica o passo; a célula de chegada vale 1.
+    Devolve as células do caminho, da saída à chegada, ou None."""
+    (ax, ay), (bx, by) = ini, fim
+    x0, x1, y0, y1 = caixa
+    h = lambda x, y: math.hypot(x - bx, y - by)
+    fila, custo, ant, vistos = [(h(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
+    while fila:
+        _, c, x, y = heapq.heappop(fila)
+        if (x, y) == (bx, by):
+            break
+        vistos += 1
+        if vistos > limite:
+            return None
+        if c > custo.get((x, y), math.inf):
+            continue
+        for dx, dy, w in passos:
+            nx_, ny_ = x + dx, y + dy
+            if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
+                continue
+            nc = c + w * (custo_cel(nx_, ny_) if (nx_, ny_) != (bx, by) else 1)
+            if nc < custo.get((nx_, ny_), math.inf):
+                custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
+                heapq.heappush(fila, (nc + h(nx_, ny_), nc, nx_, ny_))
+    if (bx, by) not in ant:
+        return None
+    cel, u = [], (bx, by)
+    while u is not None:
+        cel.append(u)
+        u = ant[u]
+    cel.reverse()
+    return cel
+
+
+def _cantos(cel):
+    """Só as células onde a direção muda (com a primeira e a última)."""
+    pts = [cel[0]]
+    for i in range(1, len(cel) - 1):
+        d1 = (cel[i][0] - cel[i - 1][0], cel[i][1] - cel[i - 1][1])
+        d2 = (cel[i + 1][0] - cel[i][0], cel[i + 1][1] - cel[i][1])
+        if d1 != d2:
+            pts.append(cel[i])
+    pts.append(cel[-1])
+    return pts
 
 
 def _linha(a, b):
@@ -502,9 +519,7 @@ class Terreno(Grade):
             return [list(a), list(b)]
         x0, x1 = max(0, min(ax, bx) - margem), min(self.n - 1, max(ax, bx) + margem)
         y0, y1 = max(0, min(ay, by) - margem), min(self.n - 1, max(ay, by) + margem)
-        hz = lambda x, y: math.hypot(x - bx, y - by)
-        fila, custo, ant, vistos = [(hz(ax, ay), 0.0, ax, ay)], {(ax, ay): 0.0}, {(ax, ay): None}, 0
-        passos = [(1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1), (1, 1, 1.414), (1, -1, 1.414), (-1, 1, 1.414), (-1, -1, 1.414)]
+        passos = _OITO
         if vento_para is not None:
             # andar contra o vento (o seu cheiro fica para trás): andar com o vento nas costas custa até 2,5x
             vx, vy = math.cos(math.radians(vento_para)), math.sin(math.radians(vento_para))
@@ -519,37 +534,10 @@ class Terreno(Grade):
                     v += extra(*self.mundo_de(x, y))
                 memo[k] = v
             return memo[k]
-        while fila:
-            _, c, x, y = heapq.heappop(fila)
-            if (x, y) == (bx, by):
-                break
-            vistos += 1
-            if vistos > limite:
-                return None
-            if c > custo.get((x, y), math.inf):
-                continue
-            for dx, dy, w in passos:
-                nx_, ny_ = x + dx, y + dy
-                if not (x0 <= nx_ <= x1 and y0 <= ny_ <= y1):
-                    continue
-                nc = c + w * (c_cel(nx_, ny_) if (nx_, ny_) != (bx, by) else 1)
-                if nc < custo.get((nx_, ny_), math.inf):
-                    custo[(nx_, ny_)], ant[(nx_, ny_)] = nc, (x, y)
-                    heapq.heappush(fila, (nc + hz(nx_, ny_), nc, nx_, ny_))
-        if (bx, by) not in ant:
+        cel = _astar((ax, ay), (bx, by), (x0, x1, y0, y1), passos, c_cel, limite)
+        if not cel:
             return None
-        cel, u = [], (bx, by)
-        while u is not None:
-            cel.append(u)
-            u = ant[u]
-        cel.reverse()
-        pts = [cel[0]]
-        for i in range(1, len(cel) - 1):
-            d1 = (cel[i][0] - cel[i - 1][0], cel[i][1] - cel[i - 1][1])
-            d2 = (cel[i + 1][0] - cel[i][0], cel[i + 1][1] - cel[i][1])
-            if d1 != d2:
-                pts.append(cel[i])
-        pts.append(cel[-1])
+        pts = _cantos(cel)
         return [list(a)] + [self.mundo_de(x, y) for x, y in pts[1:-1]] + [list(b)]
 
 

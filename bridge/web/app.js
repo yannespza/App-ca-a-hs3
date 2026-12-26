@@ -109,7 +109,8 @@ async function carregarOcupadas() {
       .bindTooltip(`${esc(z.especie_nome || "")}: ${z.n} na zona agora`).addTo(grupoOcupadas);
   }
 }
-setInterval(() => { if (nivelAtual && !document.hidden) carregarOcupadas(); }, 5000);
+// 26/12: só com o mapa à vista (irPara pede na hora ao voltar para ele)
+setInterval(() => { if (nivelAtual && !document.hidden && abaAtual === "mapa") carregarOcupadas(); }, 5000);
 // a cada hora nova do jogo, redesenha as zonas (as ativas mudam)
 let hZonasVista = null;
 setInterval(() => {
@@ -465,7 +466,7 @@ function girarJogador(yaw) {
 }
 let posRapidaOk = 0;
 setInterval(async () => {
-  if (document.hidden || !marcJogador || !nivelAtual) return;
+  if (document.hidden || !marcJogador || !nivelAtual || abaAtual !== "mapa") return;     // 26/12: 5 pedidos por segundo só com o mapa à vista
   try {
     const r = await fetch("/api/pos").then(x => x.json());
     if (!r.ok) return;
@@ -1550,7 +1551,7 @@ function irPara(aba) {
   if (abaAtual === "historia" && typeof renderHistoria === "function") renderHistoria(true);  // 17/12: aba História
   if (abaAtual === "trofeus" && typeof carregarTrofeus === "function") { renderTrofeus(); carregarTrofeus(true); }   // 05/12: aba Troféus
   document.querySelector(".mapa-papel").classList.toggle("so-mapa", abaAtual === "mapa");
-  if (abaAtual === "mapa") setTimeout(() => mapa.invalidateSize(), 50);
+  if (abaAtual === "mapa") { setTimeout(() => mapa.invalidateSize(), 50); if (nivelAtual) carregarOcupadas(); if (bandosTimer) carregarBandos(); }
   if (abaAtual === "cacadas") { cacAba(cacAbaAtual); renderSalaTrofeus(); }     // 03/12: Resumo traz os últimos 7 dias (vem com o resto das caçadas)
   if (abaAtual === "armario") {                         // 03/12: abrir a Mochila pede ao jogo uma leitura nova na hora
     post("/api/mochila_ler", {}).catch(() => {});

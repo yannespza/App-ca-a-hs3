@@ -26,7 +26,7 @@ body.v-parque {
 .v-parque .trilho button.ativo svg { stroke: var(--placa-esc); }
 .v-parque .trilho button.trilho-config { margin-left: auto; margin-top: 0 !important; }
 .v-parque .palco { grid-column: 1; grid-row: 3; padding: 16px 20px 18px; }
-.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .mo-seta, .v-parque .segmentos button, .v-parque .camadas span,
+.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .segmentos button, .v-parque .camadas span,
 .v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button {
   background: #f7f1e1 !important; color: var(--tinta) !important; border: 2px solid var(--placa) !important; border-radius: 6px !important; box-shadow: 0 2px 0 var(--placa) !important; }
 .v-parque .btn:not(.sec):not(.fantasma), .v-parque .btn-papel.verde, .v-parque .kit-btn:not(.sec), .v-parque .mo-principal,
@@ -74,7 +74,7 @@ body.v-parque {
   .v-parque .local h1#nome-reserva { font: 400 24px/1 var(--oeste); color: var(--amarelo); letter-spacing: 1px; margin-top: 0; }
 }
 /* ===== botões e fontes: plaquinhas de madeira entalhada ===== */
-.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .mo-seta, .v-parque .segmentos button, .v-parque .camadas span, .v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button
+.v-parque .btn, .v-parque .btn-papel, .v-parque .kit-btn, .v-parque .btn-mapa, .v-parque .segmentos button, .v-parque .camadas span, .v-parque .loja-secoes button, .v-parque .filtros button, .v-parque .ag-i, .v-parque .leaflet-control-zoom a, .v-parque .cac-abas button
 { font: 700 13.5px "Zilla Slab", Georgia, serif !important; letter-spacing: 1.2px !important; text-transform: uppercase;
   background: repeating-linear-gradient(92deg, rgba(0,0,0,0) 0 7px, rgba(0,0,0,.07) 7px 9px), linear-gradient(#6b4528, #4f311c) !important;
   color: #f2c94c !important; border: 2px solid #2e1c10 !important; border-radius: 5px !important;

@@ -143,7 +143,6 @@ button, input, select { font: inherit; color: inherit; }
 .mk-jogador { width: 32px; height: 32px; }
 .mk-jogador svg { width: 32px; height: 32px; filter: drop-shadow(0 0 4px rgba(0,0,0,.8)); }
 .mk-jogador svg path, .mk-jogador svg polygon { fill: var(--blaze); }
-.mk-parada { width: 26px; height: 26px; border-radius: 50%; background: #3a2416; border: 3px solid #f0b428; color: #f6f0d8; font: 700 14px/20px sans-serif; text-align: center; box-shadow: 0 1px 5px #000a; }
 .mk-pino { font-size: 30px; line-height: 30px; text-align: center; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
 .mk-animal { width: 34px; height: 34px; border-radius: 50%; background: rgba(18,28,25,.92); border: 2px solid var(--nevoa);
   display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.6); }
@@ -238,14 +237,9 @@ button, input, select { font: inherit; color: inherit; }
 .obj-jogo.feito { color: var(--musgo); }
 .do-jogo .barra { margin-top: 4px; }
 .do-jogo .barra div { background: var(--agua); }
-
-.chat-log { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; padding-right: 4px; }
 .msg { padding: 9px 12px; border-radius: 12px; max-width: 90%; white-space: pre-wrap; }
 .msg.user { align-self: flex-end; background: var(--blaze); color: var(--papel); border-bottom-right-radius: 4px; }
 .msg.assistant { align-self: flex-start; background: var(--casca-2); border: 1px solid var(--linha); border-bottom-left-radius: 4px; }
-.chat-form { display: flex; gap: 6px; margin-top: 10px; }
-.chat-form input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--linha-2); background: var(--papel-2); }
-.chat-form input::placeholder { color: var(--liquen); }
 
 /* ---------- caçadas ---------- */
 .cac-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -262,7 +256,6 @@ button, input, select { font: inherit; color: inherit; }
 .barra-lin span { overflow-wrap: break-word; line-height: 1.2; }
 .barra-lin i { height: 8px; border-radius: 5px; background: linear-gradient(90deg, var(--blaze) var(--p), var(--linha) var(--p)); }
 .barra-lin b { text-align: right; font: 700 16px var(--cond); }
-.tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tabela th { text-align: left; font-weight: 600; color: var(--liquen); font-size: 12.5px; padding: 6px 10px; border-bottom: 1px solid var(--linha-2); }
 .tabela td { padding: 8px 10px; border-bottom: 1px solid var(--linha); }
 .tabela td small { color: var(--liquen); }
@@ -740,7 +733,6 @@ body.apk .so-apk { display: inline-flex !important; }
 .mk-barraca.pendente { opacity: .55; }
 
 /* carrossel de munição */
-@media (max-width: 820px) { .mo-carrossel { grid-template-columns: 34px 1fr 34px; } .mo-carrossel > span, .mo-mun-n { display: none; } .mo-seta { width: 34px; height: 34px; } }
 
 /* silhuetas por espécie (máscara: a cor vem do texto) */
 .sil-img { display: inline-block; width: 100%; height: 100%; min-width: 14px; min-height: 12px; background: currentColor;
@@ -752,8 +744,6 @@ body.apk .so-apk { display: inline-flex !important; }
 
 .mo-mun-ok { width: 100%; margin-top: 6px; }
 #barraca-n { opacity: .8; margin-left: 4px; font-weight: 600; }
-@media (max-width: 820px) { .mo-carrossel { grid-template-columns: 34px 1fr 34px !important; } }
-@media (max-width: 820px) { .mo-mun-nome .mo-mun-n { display: inline; } }
 
 .num.clicavel { cursor: pointer; }
 .num.clicavel:hover { border-color: var(--blaze); }
@@ -762,8 +752,6 @@ body.apk .so-apk { display: inline-flex !important; }
 
 /* genética 90% ou mais: ícone dourado */
 .mk-animal.dourado { background: radial-gradient(circle at 35% 30%, #ffe9a3, #d9a520 55%, #8a6410); border-color: #ffe08a; box-shadow: 0 0 14px #f5c542cc; }
-.mk-animal.dourado svg { fill: #3a2a05; }
-.mk-animal.dourado .sil-img { color: #3a2a05; }
 
 /* animais: menores, macho azul, fêmea rosa, abatido cinza com ✕ */
 .mk-animal { width: 27px; height: 27px; position: relative; }
@@ -910,8 +898,8 @@ body.apk .so-apk { display: inline-flex !important; }
 /* Caçadas: semana, conquistas, dinheiro, cães */
 .cac-abas { flex-wrap: wrap; }
 .cac-album { margin-left: 8px; font-size: 12px; padding: 3px 10px; vertical-align: middle; }
-.cac-censo .sobe, .din-i .sobe { color: var(--musgo, #657e44); font-weight: 700; }
-.cac-censo .desce, .din-i .desce { color: var(--sangue, #a64430); font-weight: 700; }
+.din-i .sobe { color: var(--musgo, #657e44); font-weight: 700; }
+.din-i .desce { color: var(--sangue, #a64430); font-weight: 700; }
 .conq-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .conq { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; border: 1px solid var(--linha, #cfc099); opacity: .75; }
 .conq.feita { opacity: 1; border-color: var(--ambar, #b68620); background: #b6862014; }
@@ -1001,14 +989,10 @@ body.apk .so-apk { display: inline-flex !important; }
 .ag-agora { font-weight: 600; color: var(--ambar); margin: 2px 0 4px; }
 .ag-grupo.ag-comendo .ag-agora { color: #679f37; }
 .ag-esp { margin-top: 4px; }
-.rt-tab { width: 100%; border-collapse: collapse; font-size: 13px; }
-.rt-tab th, .rt-tab td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--linha); }
-.rt-tab th { font-weight: 600; color: var(--liquen); font-size: 12px; }
 .rt-item { border-left: 3px solid var(--linha-2); padding: 6px 10px; margin: 8px 0; }
 .rt-item.ok { border-left-color: #679f37; }
 .rt-item p { margin: 4px 0 0; line-height: 1.4; }
 .rt-topo small { color: var(--liquen); margin-left: 4px; }
-@media (max-width: 700px) { .rt-tab th:nth-child(6), .rt-tab td:nth-child(6) { display: none; } }
 /* 06/12 (sugestão 4): agenda do dia na ficha do animal */
 .ficha-agenda { margin: 2px 0 6px; }
 .ficha-agenda .ag-barra { height: 10px; margin-top: 2px; }
@@ -1168,7 +1152,7 @@ body.apk .so-apk { display: inline-flex !important; }
 .ic-jogo-g { width: 60px; height: 60px; max-width: 70%; max-height: 70%; opacity: .8; }
 .fa-org-ic { width: 1.25em; height: 1.25em; margin-right: 4px; }
 .fa-moeda { width: 1.4em; height: 1.4em; margin-right: 4px; }
-.col-med .img-jogo, .conq-ic .img-jogo { width: 22px; height: 22px; }
+.conq-ic .img-jogo { width: 22px; height: 22px; }
 .mk-missao .mk-img { width: 26px; height: 26px; }
 .ficha-dicas-peq { margin: 6px 0; padding: 6px 8px; border-left: 3px solid #7a9a3a; background: rgba(122,154,58,.10); font-size: 12px; line-height: 1.35; }
 .ficha-dicas-peq p { margin: 2px 0; }

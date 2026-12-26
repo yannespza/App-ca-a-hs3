@@ -7281,7 +7281,14 @@ class Handler(BaseHTTPRequestHandler):
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             ids = [x for x in (q.get("missoes", [""])[0]).split(",") if x]
             esp = [x for x in (q.get("especies", [""])[0]).split(",") if re.fullmatch(r"[\w.]+", x)]
-            return self.responder(200, APP.dados_mochila(ids, esp))
+            r = APP.dados_mochila(ids, esp)
+            # 26/12: a página usa munição e acessórios completos só das armas que estão na mochila (r["mochila"]). Nas
+            # outras 80 e tantas que você tem basta saber quais munições existem: a resposta cai de ~800 KB para ~60 KB
+            if r.get("possuidos"):
+                r = dict(r, possuidos=[dict({k: v for k, v in p.items() if k not in ("acessorios", "cobre")},
+                                            municoes=[{"id": m["id"]} for m in p["municoes"]]) if "municoes" in p else p
+                                       for p in r["possuidos"]])
+            return self.responder(200, r)
         if caminho == "/api/loja":
             return self.responder(200, APP.dados_loja())
         if caminho == "/api/carreira":

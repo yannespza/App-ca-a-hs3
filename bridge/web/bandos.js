@@ -131,7 +131,7 @@ function ligarBandos(ligado) {
     grupoBandos.addTo(mapa);
     carregarBandos();
     clearInterval(bandosTimer);
-    bandosTimer = setInterval(carregarBandos, 4000);      // 08/12 (usuário: "pode ler mais rápido"): relê a cada 4 s (antes 10 s)
+    bandosTimer = setInterval(() => { if (abaAtual === "mapa") carregarBandos(); }, 4000);      // 08/12 (usuário: "pode ler mais rápido"): relê a cada 4 s (antes 10 s)
   } else {
     mapa.removeLayer(grupoBandos);
     clearInterval(bandosTimer);

@@ -134,18 +134,21 @@ class Janelas:
 
     def mostrar(self, h, x, y, larg, alt):
         self.u.ShowWindow(h, 1)                                                  # sai de escondida ou minimizada
+        self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)        # sempre por cima
+        self.trazer(h)                                                           # teclado e mouse já são dela
+        self.u.SetCursorPos(x + larg // 2, y + alt // 2)
         # 26/12 (no jogo): criada em outro monitor, com outra escala, o Windows a aumentava ao mudar de tela (a primeira
-        # abertura saía 1,5 vez maior). Repete até ficar do tamanho pedido em duas conferências seguidas
+        # abertura saía 1,5 vez maior). Confere e pede de novo até ficar do tamanho certo duas vezes seguidas
         certas = 0
         for _ in range(12):
-            if self.retangulo(h) != (x, y, x + larg, y + alt) or not certas:
-                self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)    # sempre por cima
             time.sleep(0.05)
-            certas = certas + 1 if self.retangulo(h) == (x, y, x + larg, y + alt) else 0
-            if certas == 2:
-                break
-        self.trazer(h)
-        self.u.SetCursorPos(x + larg // 2, y + alt // 2)
+            if self.retangulo(h) == (x, y, x + larg, y + alt):
+                certas += 1
+                if certas == 2:
+                    break
+            else:
+                certas = 0
+                self.u.SetWindowPos(h, self.wt.HWND(-1), x, y, larg, alt, 0x0040)
 
     def esconder(self, h):
         self.u.ShowWindow(h, 0)
@@ -201,6 +204,8 @@ class Controle:
         if "mapa" in apertou and (agora < self.solta_ate or not (mapa_vale or self.aberta)):
             apertou.remove("mapa")
         if not self.aberta:
+            # a página fechou por este mesmo toque antes de o app o ver: não abre de novo
+            apertou = [q for q in apertou if agora - self.ultima.get(q, -9) >= MESMO_TOQUE_S]
             if apertou and self.jogo_na_frente() and self.pode():
                 self.ultima[apertou[0]] = agora
                 self.mostrar(apertou[0])

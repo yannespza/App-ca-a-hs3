@@ -35,7 +35,7 @@ body.v-caderno {
 .v-caderno .num-sub { color: var(--liquen); font-family: var(--maq); }
 .v-caderno .trilha { background: rgba(35,48,30,.15); } .v-caderno .trilha i { background: var(--tinta); }
 .v-caderno .palco { grid-column: 1; padding: 14px 10px 18px 22px; }
-.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .mo-seta, .v-caderno .segmentos button, .v-caderno .camadas span,
+.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .segmentos button, .v-caderno .camadas span,
 .v-caderno .loja-secoes button, .v-caderno .filtros button, .v-caderno .ag-i, .v-caderno .leaflet-control-zoom a, .v-caderno .cac-abas button {
   font-family: var(--maq) !important; font-weight: 700; letter-spacing: 0 !important; background: var(--papel) !important; color: var(--tinta) !important;
   border: 1.5px solid var(--tinta) !important; border-radius: 3px !important; box-shadow: 2px 2px 0 var(--tinta) !important; }
@@ -85,7 +85,7 @@ body.v-caderno {
 .v-caderno .num.clicavel { box-shadow: none !important; background: transparent !important; }
 /* ===== botões e fontes: etiquetas e carimbos ===== */
 body.v-caderno { --maq: "Special Elite", "Courier New", monospace; }
-.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .mo-seta, .v-caderno .segmentos button, .v-caderno .camadas span, .v-caderno .loja-secoes button, .v-caderno .filtros button, .v-caderno .ag-i, .v-caderno .leaflet-control-zoom a, .v-caderno .cac-abas button
+.v-caderno .btn, .v-caderno .btn-papel, .v-caderno .kit-btn, .v-caderno .btn-mapa, .v-caderno .segmentos button, .v-caderno .camadas span, .v-caderno .loja-secoes button, .v-caderno .filtros button, .v-caderno .ag-i, .v-caderno .leaflet-control-zoom a, .v-caderno .cac-abas button
 { font: 400 13px "Special Elite", "Courier New", monospace !important; letter-spacing: 0 !important; text-transform: none !important;
   background: #eadfc2 !important; color: #23301e !important; border: 1.5px dashed #23301e !important; border-radius: 2px !important; box-shadow: 1px 2px 0 rgba(35,48,30,.25) !important; }
 .v-caderno .camadas input:checked + span, .v-caderno .segmentos button.ativo, .v-caderno .cac-abas button.ativo, .v-caderno .filtros button.ativo, .v-caderno .loja-secoes button.ativo {

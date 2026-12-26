@@ -841,6 +841,14 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
                         and "Credits" in (c.get("moeda") or "Currency.Credits")]
     # munição de cada arma: a que você tem e que serve
     municoes = [p for p in possuidos if p["grupo"] == "Munição"]
+    # 26/12: 85 armas x ~5 munições pediam 426 vezes a mesma conta (80% do tempo da Mochila); agora uma vez por calibre
+    esp_carga, esp_mapa = {}, {}
+
+    def especies_de(cal):
+        if cal not in esp_carga:
+            esp_carga[cal] = especies_da_carga(cal, calibres, nome_especie)
+            esp_mapa[cal] = especies_por_mapa(cal, calibres, nome_especie, dados.get("animais"))
+        return esp_carga[cal], esp_mapa[cal]
     for a in possuidos:
         if a["grupo"] != "Armas":
             continue
@@ -850,8 +858,7 @@ def mochila(dados, calibres, equip, lida, missoes, nome_especie, grupo_de, grupo
         opcoes.sort(key=lambda m: (not m["serve"], -len(m.get("cobre") or []), m["nome"]))
         a["municoes"] = [{"id": m["id"], "nome": m["nome"], "serve": m["serve"], "atual": m["id"] == a.get("municao_atual"),
                           "cobre": m.get("cobre") or [],
-                          "especies": especies_da_carga(m.get("calibre"), calibres, nome_especie),
-                          "por_mapa": especies_por_mapa(m.get("calibre"), calibres, nome_especie, dados.get("animais"))} for m in opcoes]
+                          "especies": especies_de(m.get("calibre"))[0], "por_mapa": especies_de(m.get("calibre"))[1]} for m in opcoes]
         # o que esta arma consegue cobrir com a munição que você tem
         a["cobre"] = sorted(set().union(*(set(m["cobre"]) for m in a["municoes"]))) if a["municoes"] else []
         a["acessorios"] = acessorios_da_arma(por_id.get(a["id"]) or {}, municao_atual.get(a["id"]), acessorios_seus, req, por_id, acessorios_venda)

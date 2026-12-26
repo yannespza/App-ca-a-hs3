@@ -33,7 +33,7 @@ body.v-tatico {
 .v-tatico .num-sub { color: var(--liquen); font-size: 11px; }
 .v-tatico .trilha { background: #2d3726; height: 3px; } .v-tatico .trilha i { background: var(--laranja); }
 .v-tatico .palco { padding: 14px 16px 16px; grid-template-columns: minmax(0,1fr) 360px; }
-.v-tatico .btn, .v-tatico .btn-papel, .v-tatico .kit-btn, .v-tatico .btn-mapa, .v-tatico .mo-seta, .v-tatico .segmentos button, .v-tatico .camadas span,
+.v-tatico .btn, .v-tatico .btn-papel, .v-tatico .kit-btn, .v-tatico .btn-mapa, .v-tatico .segmentos button, .v-tatico .camadas span,
 .v-tatico .loja-secoes button, .v-tatico .filtros button, .v-tatico .ag-i, .v-tatico .leaflet-control-zoom a, .v-tatico .cac-abas button {
   font-family: var(--cond) !important; letter-spacing: 1px !important; background: rgba(21,26,17,.88) !important; color: var(--tinta) !important;
   border: 1px solid #46533b !important; border-radius: 3px !important; box-shadow: none !important; }
@@ -79,7 +79,7 @@ body.v-tatico {
 }
 @media (max-width: 820px) { .v-tatico .palco { grid-template-columns: minmax(0,1fr) !important; } }
 /* ===== botões e fontes: chanfrados de HUD ===== */
-.v-tatico .btn, .v-tatico .btn-papel, .v-tatico .kit-btn, .v-tatico .btn-mapa, .v-tatico .mo-seta, .v-tatico .segmentos button, .v-tatico .camadas span, .v-tatico .loja-secoes button, .v-tatico .filtros button, .v-tatico .ag-i, .v-tatico .leaflet-control-zoom a, .v-tatico .cac-abas button
+.v-tatico .btn, .v-tatico .btn-papel, .v-tatico .kit-btn, .v-tatico .btn-mapa, .v-tatico .segmentos button, .v-tatico .camadas span, .v-tatico .loja-secoes button, .v-tatico .filtros button, .v-tatico .ag-i, .v-tatico .leaflet-control-zoom a, .v-tatico .cac-abas button
 { font: 700 13px "Rajdhani", "Bahnschrift", sans-serif !important; letter-spacing: 1.6px !important; text-transform: uppercase;
   background: #29321f !important; color: #e3e8d7 !important; border: 0 !important; border-radius: 0 !important;
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);

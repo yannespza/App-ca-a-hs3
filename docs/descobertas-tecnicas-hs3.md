@@ -1377,6 +1377,19 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
   boa da mesma carreira (`companion.equipamento`).
 - Toque mais curto que a volta de 20 ms: `GetAsyncKeyState` também no bit "apertada desde a última consulta".
 
+## Revisão de 26/12: o que foi medido (PC do dono, jogo aberto no Colorado)
+
+- Ciclo do app: 17 ms em média (1 por segundo). Passa de 0,5 s só quando o jogo grava o save (a cada ~5 min), por causa da
+  leitura dos bichos na memória. Mod: nenhuma parte passa de 2 ms em média; `SaveInventoryData(false)` acabou com o tranco de 0,8 s.
+- `/api/mochila` era o pedido mais pesado da página: 800 KB e 110 ms a cada 8 s, porque cada uma das ~85 armas do jogador levava
+  munições e acessórios completos, e a lista de espécies de cada calibre era refeita 426 vezes. Agora a conta é feita uma vez por
+  calibre (76 → 13 ms) e a página recebe o completo só das armas da mochila (130 KB).
+- Com o mapa escondido, a página não pede `/api/pos` (5 por segundo), zonas com bicho nem bandos; ao voltar ao mapa pede na hora.
+- As duas rotinas de rota (a pé pela água e pelo terreno) usam o mesmo A* (`rotas._astar`); 480 rotas comparadas, todas iguais.
+- Estilos: 6 regras repetidas e 163 seletores de classes que não existem mais (chat antigo, coleção, rota com paradas) saíram;
+  138 telas fotografadas antes e depois, sem diferença.
+- `tools/dev-mod/` guarda as sondas antigas (81 arquivos parecidos entre si de propósito: são o histórico dos testes). Não vão no app.
+
 ## Painel do app por cima do jogo (26/12, `mochila_jogo.py` + `web/no_jogo.js`)
 
 - Abas: Mapa, Mochila, Loja, Caminhonete, Contratos do Earl, História (`NJ_ABAS` em app.js). As outras partes ganham uma aba só
