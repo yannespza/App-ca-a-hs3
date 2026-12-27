@@ -224,6 +224,7 @@ async function desinstalarJa() {
   if (b) { b.disabled = true; b.textContent = "Tirando…"; }
   const r = await post("/api/desinstalar", { acao: "confirmar", progresso, placar }).catch(() => ({ erro: "O app não respondeu." }));
   if (!r.ok) { if (b) { b.disabled = false; b.textContent = "Desinstalar"; } return moAviso(r.erro || "Não deu certo.", "erro"); }
+  for (let i = setTimeout(() => {}, 0); i > 0; i--) clearInterval(i);      // o app está saindo: a página para de perguntar
   document.body.innerHTML = `<div class="des-fim"><h2>Pronto, o app saiu</h2>
     <p>Falta um passo: ao fechar esta janela, a pasta do app abre. Apague nela o <b>${esc(r.exe)}</b>.</p><p><code>${esc(r.pasta)}</code></p>
     ${r.sobrou.length ? `<p>Também ficou lá, e é seu: ${esc(r.sobrou.join(", "))}.</p>` : ""}

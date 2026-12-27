@@ -55,7 +55,7 @@ jobs:
               preso.close(); p.wait(timeout=40); time.sleep(3)
               print("jogo:", os.listdir(win64), "| app:", os.listdir(app), "| local:", os.listdir(local))
               assert os.listdir(win64) == [instalador.EXE_JOGO]
-              assert sorted(os.listdir(app)) == sorted(["HS3Companion.exe", "minhas notas.txt"] + ([] if progresso else ["carreiras"]))
+              assert sorted(os.listdir(app)) == sorted(["HS3Companion.exe", "minhas notas.txt"] + ([] if progresso else ["carreiras", "censo_hs3.json", "dados_hs3.json"]))
               assert not os.path.exists(os.path.join(local, "HS3Companion"))
               os.remove(os.path.join(app, "HS3Companion.exe")); print("o exe sai à mão sem estar preso")
           rodar(False); rodar(True)
