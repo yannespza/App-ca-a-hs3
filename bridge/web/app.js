@@ -745,7 +745,7 @@ async function mostrarNovidades(vista) {
 }
 function fecharNovidades(id) { moFecharModal(); post("/api/novidade_vista", { id }); }
 function vigiarAvisos(d) {
-  if (d.edicao === "jogadores" && !d.permissoes_vistas) return void (typeof permissoesAbrir === "function" && permissoesAbrir(true));   // instalacao.js
+  if (d.edicao === "jogadores" && !d.permissoes_vistas) return void (typeof permissoesAbrir === "function" && permissoesAbrir());   // instalacao.js
   if ("novidade_vista" in d) mostrarNovidades(d.novidade_vista);
   const fn = d.foto_nova;
   // 07/12 (usuário: "não tem mais aviso sonoro de confirmação da foto do F9"): o som saiu junto com os avisos da caçada

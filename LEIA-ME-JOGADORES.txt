@@ -20,7 +20,7 @@ O QUE SÓ FAZ SE VOCÊ LIGAR (Ajustes > Ajuda > Permissões)
 - Acompanhar teclado e mouse enquanto o jogo está aberto, para as teclas e o painel dentro do jogo.
 - Usar o microfone, para os comandos do cão por voz.
 - Aceitar o celular na rede da sua casa, com PIN.
-- Enviar erros técnicos ao autor.
+- Enviar ao autor os erros e o fim do registro do programa (pode ter lugares do mapa do jogo).
 O placar e as perguntas ao Earl também só usam a internet se você entrar neles.
 
 O QUE ELE NÃO FAZ

@@ -42,10 +42,25 @@ def _post(caminho, corpo, prefer=None, timeout=12):
     return json.loads(txt)
 
 
+_PASTA_USUARIO = re.compile(r"([\\/]+(?:Users|Usuários|Usuarios)[\\/]+)[^\\/\r\n\"'<>|:*?]+", re.I)
+
+
+def sem_nome(v):
+    """Tira o nome da pasta do Windows (C:\\Users\\fulano) de tudo o que vai num relato (27/12)."""
+    if isinstance(v, str):
+        return _PASTA_USUARIO.sub(r"\1***", v)
+    if isinstance(v, dict):
+        return {k: sem_nome(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [sem_nome(x) for x in v]
+    return v
+
+
 def enviar(inst, token, versao, tipo, texto, dados=None, assinatura=None):
     """Envia um relato. Devolve {"ok": bool, "erro": str?}."""
-    corpo = {"tipo": tipo, "texto": (texto or "").strip()[:4000], "versao": str(versao)[:40], "instalacao": inst,
-             "token": token, "assinatura": assinatura, "dados": dados or {}}
+    texto, dados = sem_nome(texto or ""), sem_nome(dados or {})
+    corpo = {"tipo": tipo, "texto": texto.strip()[:4000], "versao": str(versao)[:40], "instalacao": inst,
+             "token": token, "assinatura": assinatura, "dados": dados}
     if not corpo["texto"]:
         return {"ok": False, "erro": "Escreva alguma coisa."}
     try:

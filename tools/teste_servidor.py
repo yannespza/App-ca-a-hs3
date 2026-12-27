@@ -759,6 +759,9 @@ try:
         with open(os.path.join(_d, "edicao.txt"), "w", encoding="utf-8") as _f:
             _f.write("jogadores\n")
         confere(_ed.ler(_d) == "jogadores", "edição: o arquivo do pacote liga a edição")
+    _sn = relatos.sem_nome({"log": ["erro em C:\\Users\\Fulano Silva\\OneDrive\\x.py", "D:\\Steam\\a"], "n": 3})
+    confere("Fulano" not in str(_sn) and _sn["log"][0].endswith("***\\OneDrive\\x.py") and _sn["log"][1] == "D:\\Steam\\a" and _sn["n"] == 3,
+            "relatos: o nome da pasta do Windows não vai")
     _ed.JOGADORES = True
     try:
         _atj = companion.Atualizador({})
