@@ -745,6 +745,7 @@ async function mostrarNovidades(vista) {
 }
 function fecharNovidades(id) { moFecharModal(); post("/api/novidade_vista", { id }); }
 function vigiarAvisos(d) {
+  if (d.edicao === "jogadores" && !d.permissoes_vistas) return void (typeof permissoesAbrir === "function" && permissoesAbrir(true));   // instalacao.js
   if ("novidade_vista" in d) mostrarNovidades(d.novidade_vista);
   const fn = d.foto_nova;
   // 07/12 (usuário: "não tem mais aviso sonoro de confirmação da foto do F9"): o som saiu junto com os avisos da caçada
@@ -1326,7 +1327,7 @@ function mostrarAtualizacao(a, versao) {
   const m = $("btn-menu"); if (m) m.classList.toggle("tem-nova", !!a.disponivel);   // bolinha no ☰ quando há versão nova
   b.disabled = ["baixando", "reiniciando", "verificando"].includes(a.estado);
   b.title = a.erro || "";
-  b.textContent = a.estado === "baixando" ? "Baixando…" : a.estado === "reiniciando" ? "Reiniciando…"
+  b.textContent = a.manual ? "Ver versões na página" : a.estado === "baixando" ? "Baixando…" : a.estado === "reiniciando" ? "Reiniciando…"
     : a.estado === "verificando" ? "Verificando…" : a.disponivel ? `Atualizar para v${a.nova}${a.teste ? " (teste)" : ""}` : "Procurar atualização";
 }
 // 08/12: aviso de versão nova assim que o app abre (uma vez por abertura; "Depois" deixa para a próxima)
@@ -1359,6 +1360,7 @@ async function atualizarJa() {
 }
 async function clicarAtualizar() {
   const a = ultimaAtualizacao;
+  if (a && a.manual) return void window.open("https://github.com/yannespza/App-ca-a-hs3/releases", "_blank", "noopener");   // edição para jogadores
   if (a && a.disponivel) {
     if (!await perguntar(`Atualizar para a versão ${a.nova}?\n\nO programa reinicia sozinho em alguns segundos. A parte do mod vale na próxima vez que você abrir o jogo.`)) return;
     atualizando = true; versaoAntes = ultimoEstado && ultimoEstado.versao;

@@ -41,6 +41,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import carreira
+import edicao
 import extras
 import imagens
 import iniciantes
@@ -193,6 +194,8 @@ CONFIG_PADRAO = {
     # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
     "versoes_teste": False,
 }
+if edicao.JOGADORES:            # 27/12: na edição para outros jogadores, cada permissão começa desligada (edicao.py)
+    CONFIG_PADRAO.update(edicao.de_fabrica())
 CONFIG_OBSOLETAS = {"modelo", "modelo_ia", "gps_app", "gps_so_gps", "gps_fundo", "gps_zoom"}
 
 from especies import (grupo_de, TITULOS_JOGO, nome_especie, SEXO, NOME_ZONA_TIPO,
@@ -583,6 +586,8 @@ class Atualizador:
         return max(boas, key=lambda x: _versao_tupla(x["tag_name"].lstrip("v")))
 
     def verificar(self):
+        if edicao.JOGADORES:        # 27/12: esta edição não baixa nem troca nada sozinha; a pessoa baixa pela página
+            return
         self.estado = "verificando"
         self.erro = None
         try:
@@ -643,11 +648,13 @@ class Atualizador:
     def info(self):
         return {"atual": VERSAO, "nova": self.ultima and self.ultima["versao"], "disponivel": self.disponivel(),
                 "estado": self.estado, "erro": self.erro, "teste": bool(self.ultima and self.ultima.get("teste")),
-                "canal_teste": bool(self.cfg.get("versoes_teste")),
+                "canal_teste": bool(self.cfg.get("versoes_teste")), "manual": edicao.JOGADORES,
                 "resumo": self.ultima.get("resumo") if self.ultima and self.disponivel() else None,
                 "resumo_pronto": bool(self.ultima and self.ultima.get("resumo_pronto"))}
 
     def atualizar(self):
+        if edicao.JOGADORES:
+            return False
         if not self.ultima:
             self.verificar()
         if not self.ultima:
@@ -3200,6 +3207,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
+        if chave == "permissoes_vistas" or (chave.startswith("permissao_") and chave[10:] in edicao.PERMISSOES):    # 27/12
+            if chave == "permissoes_vistas":
+                self.cfg[chave] = True
+            else:
+                edicao.aplicar(self.cfg, chave[10:], valor is True)
+            salvar_json(CONFIG_PATH, self.cfg)
+            self._snap = None
+            return {"ok": True}
         if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
@@ -6916,6 +6931,8 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            "manejo_no_jogo": self.cfg.get("manejo_no_jogo", True),
                            "relatos_auto": self.cfg.get("relatos_auto", True),
                            "contratos_no_jogo": self.cfg.get("contratos_no_jogo", True)},
+                "edicao": edicao.ler() if edicao.JOGADORES else "", "permissoes": edicao.situacao(self.cfg),
+                "permissoes_vistas": self.cfg.get("permissoes_vistas") is True,
                 "pasta_mod": self.cfg["pasta_mod"],
                 "pasta_mod_existe": os.path.isdir(self.cfg["pasta_mod"] or ""),
                 "carreira": self.nome_carreira(),
@@ -7866,7 +7883,8 @@ def main():
     threading.Thread(target=APP.vigia, daemon=True).start()
     try:      # 06/12: pesquisa da posição ao vivo dos bandos (só leitura da memória do jogo; só com pedido em dev\)
         import memoria
-        memoria.iniciar(APP.cfg.get("pasta_mod"))
+        if not edicao.JOGADORES:
+            memoria.iniciar(APP.cfg.get("pasta_mod"))
     except Exception as e:
         print("pesquisa de memória:", e)
     # "0.0.0.0" = também a rede de casa (celular, com PIN). Na primeira vez o Windows pergunta se libera: clique em Permitir.

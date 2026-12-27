@@ -743,6 +743,30 @@ try:
             and _na.precisa(["mod/HS3Discovery/Scripts/municao_tela.lua"]) == (True, False)
             and _na.precisa(["mod/HS3Discovery/Scripts/mochila.lua"]) == (False, False),
             "popup automático: script que fica na memória do jogo (painel, lista de munição) pede reabrir o jogo")
+    # 27/12: edição para outros jogadores: permissões desligadas de fábrica, uma a uma
+    import edicao as _ed
+    import tempfile as _tf
+    confere(_ed.JOGADORES is False and companion.CONFIG_PADRAO["relatos_auto"] is True, "edição: o app do dono continua com a configuração dele")
+    _cj = {**companion.CONFIG_PADRAO, **_ed.de_fabrica()}
+    confere(not any(_ed.situacao(_cj).values()) and _cj["mochila_tecla"] == "" and _cj["celular"] is False, "edição para jogadores: tudo desligado de fábrica")
+    for _n in _ed.PERMISSOES:
+        _ed.aplicar(_cj, _n, True)
+        confere([k for k, v in _ed.situacao(_cj).items() if v] == [_n], f"edição para jogadores: permissão {_n} liga só ela")
+        _ed.aplicar(_cj, _n, False)
+        confere(not any(_ed.situacao(_cj).values()), f"edição para jogadores: permissão {_n} desliga")
+    with _tf.TemporaryDirectory() as _d:
+        confere(_ed.ler(_d) == "", "edição: sem o arquivo, é o app normal")
+        with open(os.path.join(_d, "edicao.txt"), "w", encoding="utf-8") as _f:
+            _f.write("jogadores\n")
+        confere(_ed.ler(_d) == "jogadores", "edição: o arquivo do pacote liga a edição")
+    _ed.JOGADORES = True
+    try:
+        _atj = companion.Atualizador({})
+        _atj._req = lambda *a, **k: confere(False, "edição para jogadores não procura nem baixa versão sozinha")
+        _atj.verificar()
+        confere(_atj.atualizar() is False and _atj.info()["manual"] is True, "edição para jogadores: atualização só pela página")
+    finally:
+        _ed.JOGADORES = False
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
 

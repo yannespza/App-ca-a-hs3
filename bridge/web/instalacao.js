@@ -107,6 +107,7 @@ function desenharInstalacao() {
       <button class="kit-btn sec" onclick="compatRelatar()">Enviar relatório</button>
       ${cp.precisa_reler ? `<button class="kit-btn" onclick="compatReler(this)">Ler os dados de novo</button>` : ""}`,
       "Quando o jogo atualiza, o app confere sozinho (ao entrar numa reserva) se o que ele usa dentro do jogo continua no lugar. O que quebrou é desligado para não fechar o jogo, e o resto continua."),
+    ...(NO_PC && (ultimoEstado || {}).edicao === "jogadores" ? [ajBloco("Permissões", `<p>O que o programa pode fazer neste computador.</p><button class="kit-btn" onclick="permissoesAbrir()">Ver e mudar</button>`)] : []),
     ajBloco("Erros e sugestões", `<div class="rel-form"><select id="rel-tipo"><option value="erro">Erro</option><option value="sugestao">Sugestão</option></select>
         <textarea id="rel-texto" rows="4" maxlength="4000" placeholder="O que aconteceu? O que você esperava? (ou a sua ideia)"></textarea>
         <button class="kit-btn" onclick="relEnviar()">Enviar</button></div>
@@ -262,6 +263,31 @@ async function instZerar() {
 const NO_PC = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 if (!NO_PC) document.body.classList.add("remoto");
 else verificarInstalacao();
+
+// 27/12: edição para outros jogadores: o que mexe com o computador vem desligado; a pessoa liga só o que quiser (edicao.py)
+const PERMISSOES = [
+  ["memoria", "Ler a memória do jogo", "Mostra os bandos ao vivo no mapa. Só leitura: o programa olha a memória do Hunting Simulator 3 e não escreve nada nela."],
+  ["teclas", "Teclas e painel dentro do jogo", "Abre o app dentro do jogo (tecla Y), o mapa (M), a munição (T) e a luneta (H). Para isso o programa acompanha o teclado e o mouse enquanto o jogo está aberto. Nada do que você digita é guardado ou enviado."],
+  ["voz", "Comandos do cão por voz", "Usa o microfone e o reconhecimento de voz do Windows só enquanto você segura a tecla N."],
+  ["celular", "Usar no celular", "Deixa o celular abrir o app pela sua rede de casa, com PIN. O firewall do Windows pode perguntar. Vale ao abrir o programa de novo."],
+  ["relatos", "Enviar erros para correção", "Quando algo quebra, manda o erro técnico para o autor do app. Não vai nome, save nem posição."]];
+let permAberta = false;
+function permissoesAbrir(primeira) {
+  if (!NO_PC || NO_JOGO || permAberta) return;
+  permAberta = true;
+  const v = (ultimoEstado || {}).permissoes || {};
+  const m = moModal(`<header class="mo-jan-topo"><div><h3>O que o programa pode fazer?</h3><small>Tudo vem desligado. Ligue só o que quiser; dá para mudar depois em Ajustes › Ajuda.</small></div></header>
+    <div class="mo-jan-corpo novidades">${PERMISSOES.map(([k, nome, txt]) => `<label class="opcao-hud" style="margin:10px 0"><input type="checkbox" ${v[k] ? "checked" : ""} onchange="post('/api/config', { chave: 'permissao_${k}', valor: this.checked })"><span><b>${nome}</b><br><small>${txt}</small></span></label>`).join("")}
+      <p class="item-sub">Mesmo com tudo desligado funcionam o mapa, os animais marcados, os contratos, a mochila e as estatísticas. O mod entra no jogo e o app não mexe no seu save.</p>
+      <div style="text-align:right;margin-top:12px"><button class="btn-papel verde" onclick="permissoesPronto()">Pronto</button></div></div>`);
+  m.onclick = null;
+}
+async function permissoesPronto() {
+  await post("/api/config", { chave: "permissoes_vistas", valor: true });
+  moFecharModal();
+  await atualizar();
+  permAberta = false;
+}
 
 // 03/12: uma opção liga/desliga a ficha e os cards de som e de indício
 async function cardsDoApp(on) {

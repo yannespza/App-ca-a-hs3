@@ -1,0 +1,115 @@
+name: Edição para jogadores (não publica)
+
+# 27/12: gera e confere a edição com permissões desligadas. Não cria versão nem release: o resultado fica só como
+# arquivo da execução. Publicar depende do ok do dono.
+on:
+  push:
+    branches: [edicao-jogadores]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gerar:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      VERSAO: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyinstaller certifi pillow pyflakes
+      - run: python -m pyflakes bridge tools
+      - run: python tools/teste_servidor.py
+
+      - name: Gerar a pasta do programa
+        shell: bash
+        run: |
+          printf '%s' "$VERSAO" > bridge/versao.txt
+          printf 'jogadores' > bridge/edicao.txt
+          python - <<'P'
+          import json, os
+          v = os.environ["VERSAO"]
+          json.dump([{"id": "jogadores-" + v, "titulo": "Edição para jogadores", "itens": [
+              "Tudo o que mexe com o computador vem desligado; ligue em Ajustes › Ajuda › Permissões.",
+              "Versão nova só chega se você baixar pela página."]}],
+              open("bridge/web/novidades.json", "w", encoding="utf-8"), ensure_ascii=False)
+          P
+          python tools/versao_exe.py "$VERSAO" versao_exe.txt
+          cd bridge
+          pyinstaller --onedir --noconsole --noupx --name HS3Companion --icon icon.ico --version-file ../versao_exe.txt \
+            --add-data "web;web" --add-data "estradas;estradas" --add-data "versao.txt;." --add-data "edicao.txt;." \
+            --add-data "../mod/HS3Discovery;HS3Discovery" --add-data "../ue4ss_kit;ue4ss_kit" \
+            --exclude-module PIL._avif \
+            --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import ficha_png --hidden-import populacao \
+            --hidden-import censo --hidden-import relatos --hidden-import compat --hidden-import rotas \
+            --hidden-import situacao_png --hidden-import historia_png --hidden-import memoria --hidden-import simulacao companion.py
+
+      - name: Montar o zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pacote | Out-Null
+          Copy-Item -Recurse bridge/dist/HS3Companion pacote/PainelHS3
+          Copy-Item LEIA-ME-JOGADORES.txt pacote/PainelHS3/LEIA-ME.txt
+          Compress-Archive -Path pacote/PainelHS3 -DestinationPath PainelHS3-Jogadores.zip -Force
+          Get-FileHash PainelHS3-Jogadores.zip, pacote/PainelHS3/HS3Companion.exe | Format-List
+          (Get-Item pacote/PainelHS3/HS3Companion.exe).VersionInfo | Format-List CompanyName, FileDescription, FileVersion, ProductName
+          "{0} arquivos; exe {1:N1} MB; zip {2:N1} MB" -f (Get-ChildItem -Recurse -File pacote).Count, ((Get-Item pacote/PainelHS3/HS3Companion.exe).Length/1MB), ((Get-Item PainelHS3-Jogadores.zip).Length/1MB)
+
+      - name: Abrir de verdade e conferir que tudo vem desligado
+        shell: bash
+        run: |
+          mkdir teste && cd teste && 7z x -y ../PainelHS3-Jogadores.zip > /dev/null
+          python - <<'P'
+          import json, os, subprocess, time, urllib.request
+          pasta = os.path.abspath("PainelHS3")
+          p = subprocess.Popen([os.path.join(pasta, "HS3Companion.exe"), "--sem-navegador"], cwd=pasta)
+          def pedir(rota, corpo=None):
+              r = urllib.request.Request("http://127.0.0.1:8765" + rota, None if corpo is None else json.dumps(corpo).encode(), {"Content-Type": "application/json"})
+              return urllib.request.urlopen(r, timeout=10).read()
+          t0 = time.time()
+          while True:
+              try:
+                  e = json.loads(pedir("/api/estado")); break
+              except Exception:
+                  assert time.time() - t0 < 90 and p.poll() is None, "o programa não abriu"
+                  time.sleep(1)
+          print("abriu em %.1f s" % (time.time() - t0), e["versao"], e["edicao"], e["permissoes"])
+          assert e["edicao"] == "jogadores" and e["versao"] == os.environ["VERSAO"] and not any(e["permissoes"].values())
+          for rota in ("/", "/app.js", "/instalacao.js", "/novidades.json", "/api/instalacao"):
+              assert pedir(rota), rota
+          for nome in list(e["permissoes"]):
+              if nome != "voz":
+                  pedir("/api/config", {"chave": "permissao_" + nome, "valor": True})
+          time.sleep(3)
+          e = json.loads(pedir("/api/estado")); print("ligadas:", e["permissoes"])
+          assert all(v for k, v in e["permissoes"].items() if k != "voz") and p.poll() is None
+          assert json.loads(pedir("/api/atualizar", {}))["ok"] is False
+          p.kill()
+          log = open(os.path.join(pasta, "hs3companion.log"), encoding="utf-8").read(); print(log[-2500:])
+          assert "Traceback" not in log
+          P
+
+      - name: Defender do Windows, na edição nova e na versão de hoje
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        continue-on-error: true
+        run: |
+          gh release download v0.1.575 --repo ${{ github.repository }} --pattern HS3Companion.zip --output hoje.zip
+          Expand-Archive hoje.zip hoje
+          try { Update-MpSignature -ErrorAction Stop } catch { "assinaturas: $_" }
+          Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          foreach ($a in "pacote", "PainelHS3-Jogadores.zip", "hoje\HS3Companion.exe") {
+            "=== $a"; & $mp -Scan -ScanType 3 -File (Resolve-Path $a).Path -DisableRemediation; "codigo $LASTEXITCODE"
+          }
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PainelHS3-Jogadores
+          path: PainelHS3-Jogadores.zip

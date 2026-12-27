@@ -1,0 +1,43 @@
+PAINEL DO CAÇADOR HS3 – EDIÇÃO PARA JOGADORES
+Projeto de fã, gratuito e não oficial. Autor: yannespza
+Código aberto para leitura: https://github.com/yannespza/App-ca-a-hs3
+
+COMO USAR
+1. Extraia o zip inteiro numa pasta sua (ex.: Documentos\PainelHS3). Não rode de dentro do zip.
+2. Abra HS3Companion.exe. A pasta _internal precisa ficar ao lado dele.
+3. O programa mostra o que pode fazer no computador. Tudo vem desligado: ligue só o que quiser.
+4. Com o jogo fechado, clique em "Instalar no jogo". Depois abra o jogo pela Steam.
+
+O QUE ELE FAZ
+- Instala um mod no jogo: o carregador UE4SS e a pasta HS3Discovery, dentro da pasta do Hunting Simulator 3.
+  O mod roda DENTRO do jogo: lê os dados, mostra cards e contratos e pode mudar coisas na partida (viagem
+  rápida, dinheiro dos contratos, passar o tempo).
+- Abre uma página no seu próprio computador (http://localhost:8765) com o mapa e o resto do app.
+- Pergunta à loja da Steam se o jogo ganhou proteção anti-trapaça. Se ganhar, o mod é desligado.
+
+O QUE SÓ FAZ SE VOCÊ LIGAR (Ajustes > Ajuda > Permissões)
+- Ler a memória do jogo (só leitura), para mostrar os bandos ao vivo.
+- Acompanhar teclado e mouse enquanto o jogo está aberto, para as teclas e o painel dentro do jogo.
+- Usar o microfone, para os comandos do cão por voz.
+- Aceitar o celular na rede da sua casa, com PIN.
+- Enviar erros técnicos ao autor.
+O placar e as perguntas ao Earl também só usam a internet se você entrar neles.
+
+O QUE ELE NÃO FAZ
+- Não baixa nem troca o programa sozinho: versão nova, você baixa pela página.
+- Não pede senha e não precisa de administrador.
+- Não mexe no save, a não ser que você use o botão "Voltar para a cópia".
+
+BANIMENTO
+Hoje não encontramos anti-trapaça no jogo, mas é um mod e ninguém pode garantir o futuro. Se isso preocupa você,
+use só o site do ranking, que não instala nada: https://hs3-players-rankings.vercel.app
+
+ANTIVÍRUS
+O programa não tem assinatura digital paga, então o Windows pode avisar que não o conhece. Confira antes de abrir:
+compare o sha256 da página de download com o do arquivo no virustotal.com. Se o seu antivírus marcar, não desligue
+a proteção: avise o autor.
+
+COMO TIRAR
+1. Com o jogo fechado, apague da pasta HS3\HS3\Binaries\Win64: o arquivo dwmapi.dll e a pasta ue4ss.
+   (Se você já usava UE4SS com outros mods, apague só ue4ss\Mods\HS3Discovery.)
+2. Apague a pasta do programa e a pasta %LOCALAPPDATA%\HS3Companion, se existir.
