@@ -1532,3 +1532,13 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Criada em monitor de outra escala, a janela era aumentada 1,5 vez pelo Windows ao mudar de tela: o tamanho é pedido de novo até
   ficar certo em duas conferências. O Edge não avisa `focus` ao reexibir a janela: a página também acorda com mouse, tamanho e
   `hasFocus()`.
+
+## Desinstalador (27/12/2026)
+- Ajustes › Ajuda › Desinstalar o app. Regras e listas do que sai em `bridge/desinstalador.py`; testes em `tools/teste_desinstalar.py`.
+- Apaga só pelo nome o que o app criou; o que não conhece fica e aparece na tela final. O save do jogo não entra em nenhuma lista.
+- UE4SS só sai se não houver outra pasta em `ue4ss\Mods` além de `HS3Discovery` e `shared`.
+- Depois de confirmar, `_GRAVANDO` fica preso de propósito: ninguém regrava config.json enquanto o app sai.
+- O perfil da janela (`perfil_janela`) só sai depois que a janela fecha: o app espera até 2 min, abre a pasta e termina.
+- O `.exe` não se apaga sozinho (o Windows não deixa apagar um programa aberto): a pessoa apaga no fim.
+- O pedido de confirmar só vale com `Origin` da própria página, para um site qualquer não conseguir desinstalar.
+- Provado no Windows do GitHub com o exe de verdade e um jogo de mentira, com e sem o progresso (execução 52121710476).

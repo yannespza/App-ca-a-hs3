@@ -51,6 +51,7 @@ import marcos
 import simulacao
 import espreita
 import instalador
+import desinstalador
 import missoes
 import manejo
 import mapa
@@ -2854,6 +2855,57 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         self.cfg["mod_desligado"] = not ligar
         salvar_json(CONFIG_PATH, self.cfg)
         return {"ok": True, "desligado": not ligar}
+
+    # --- desinstalar (27/12; desinstalador.py)
+    def _pasta_local(self):
+        raiz = os.environ.get("LOCALAPPDATA")
+        return os.path.join(raiz, "HS3Companion") if raiz else ""
+
+    def desinstalar_plano(self):
+        w = instalador.win64_de(self.cfg.get("pasta_mod")) or instalador.achar_jogo()
+        return {"ok": True, **desinstalador.plano(BASE_DIR, w, self._pasta_local()), "jogo_aberto": bool(compat.jogo_rodando()),
+                "placar": self.placar_ativo(), "pode": bool(getattr(sys, "frozen", False))}
+
+    def desinstalar(self, progresso=False, placar=True):
+        if not getattr(sys, "frozen", False):
+            return {"ok": False, "erro": "Só o programa instalado pode ser desinstalado por aqui."}
+        if compat.jogo_rodando():
+            return {"ok": False, "erro": "Feche o jogo primeiro (ele trava os arquivos do mod)."}
+        if placar and self.placar_ativo():        # o código que apaga os números do servidor está na configuração
+            r = self.placar_sair()
+            if not r.get("ok"):
+                return {"ok": False, "erro": r["erro"] + " Ou desmarque a opção do placar."}
+        w = instalador.win64_de(self.cfg.get("pasta_mod")) or instalador.achar_jogo()
+        ficou = desinstalador.outros_mods(w) if w else []
+        self.mochila_jogo_sair()
+        self.gravar_ao_sair()
+        _GRAVANDO.acquire()                       # daqui em diante ninguém mais grava: o app está saindo
+        self.cfg["pasta_mod"] = ""
+        erros = desinstalador.tirar_do_jogo(w, instalador.kit_ue4ss())
+        erros += desinstalador.tirar_do_app(BASE_DIR, self._pasta_local(), progresso is True)
+        print("desinstalar:", "sem erros" if not erros else "; ".join(erros))
+        return {"ok": True, "erros": erros, "outros_mods": ficou, "pasta": BASE_DIR, "exe": os.path.basename(sys.executable),
+                "sobrou": desinstalador.sobrou(BASE_DIR, sys.executable)}
+
+    def desinstalar_fim(self):
+        """Espera a janela do app fechar (até 2 min), tira o resto, abre a pasta do programa e sai."""
+        try:
+            for _ in range(120):
+                if desinstalador.tirar_janela(self._pasta_local()):
+                    break
+                time.sleep(1)
+            shutil.rmtree(os.path.join(BASE_DIR, "_mod_nao_instalado_"), True)
+            log = sys.stdout
+            sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+            log.close()
+            os.remove(os.path.join(BASE_DIR, desinstalador.LOG))
+        except Exception:
+            pass
+        try:
+            os.startfile(BASE_DIR)
+        except Exception:
+            pass
+        os._exit(0)
 
     def salvar_cfg_protecao(self):
         with self.lock:
@@ -7553,7 +7605,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(403, {"ok": False, "erro": "Pedido de outro site recusado."})
         if not self.porteiro():
             return
-        if self.path in ("/api/sair", "/api/instalacao", "/api/celular", "/api/historia_voltar", "/api/mochila_jogo") and not self.local():
+        if self.path in ("/api/sair", "/api/instalacao", "/api/celular", "/api/historia_voltar", "/api/mochila_jogo", "/api/desinstalar") and not self.local():
             return self.responder(403, {"ok": False, "erro": "Isso só pode ser feito no app do PC."})
         tam = int(self.headers.get("Content-Length") or 0)
         try:
@@ -7564,6 +7616,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/sair":
             self.responder(200, {"ok": True})
             threading.Timer(0.5, lambda: (APP.mochila_jogo_sair(), APP.gravar_ao_sair(), os._exit(0))).start()
+            return
+        if p == "/api/desinstalar":
+            if not origem or origem == "null":       # apaga coisas: só vale vindo da própria página do app
+                return self.responder(403, {"ok": False, "erro": "Abra os Ajustes do app para desinstalar."})
+            r = APP.desinstalar_plano() if corpo.get("acao") != "confirmar" else APP.desinstalar(corpo.get("progresso") is True, corpo.get("placar") is not False)
+            self.responder(200, r)
+            if r.get("ok") and corpo.get("acao") == "confirmar":
+                threading.Thread(target=APP.desinstalar_fim, daemon=False).start()
             return
         if p == "/api/celular":
             if corpo.get("acao") == "novo_pin":
