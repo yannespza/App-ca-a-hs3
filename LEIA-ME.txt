@@ -207,8 +207,23 @@ SE ALGO DER ERRADO
 - Algum antivírus pode desconfiar do dwmapi.dll (é assim que o UE4SS entra no jogo):
   se ele apagar o arquivo, libere a pasta do jogo no antivírus e clique em Instalar de novo.
 - Quer avisar um erro ou dar uma ideia: Ajustes > Ajuda > Erros e sugestões.
-- Para tirar tudo do jogo: apague o arquivo dwmapi.dll e a pasta ue4ss dentro de
-  HS3\HS3\Binaries\Win64. O jogo volta ao normal.
+
+
+DESINSTALAR
+1. Feche o jogo e abra o app.
+2. Ajustes > Ajuda > Desinstalar o app. Ele mostra o que vai sair antes de apagar.
+   Sai: o mod e o UE4SS da pasta do jogo (o UE4SS fica se houver outro mod usando ele), a
+   configuração, o PIN, a chave do Gemini e as imagens guardadas.
+   Não sai: o save do jogo, que o desinstalador não toca. O seu progresso no app (carreiras,
+   troféus com foto, cópias do save) só sai se você marcar, e vai para a Lixeira.
+3. No fim a pasta do app abre: apague o HS3Companion.exe.
+4. O app do celular você desinstala no próprio celular.
+- Se o app não abrir, faça à mão: apague o arquivo dwmapi.dll e a pasta ue4ss dentro de
+  HS3\HS3\Binaries\Win64 (o jogo volta ao normal), a pasta do app e a pasta
+  %LOCALAPPDATA%\HS3Companion.
+
+
+OUTRAS NOTAS
 
 NÃO PASSE A SUA PASTA DO APP PARA OUTRA PESSOA: ela tem o seu histórico, o PIN do celular
 e a sua chave. Mande o link do download.

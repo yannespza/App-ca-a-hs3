@@ -48,6 +48,7 @@ luacheck mod/HS3Discovery/Scripts          # Lua do mod (config em .luacheckrc)
 python -m pyflakes bridge tools            # Python
 sh tools/checar_web.sh                     # JS da página junto, como o navegador carrega (precisa de node)
 python tools/teste_servidor.py             # servidor, pagamentos e vigia de erros (não fala com o jogo)
+python tools/teste_desinstalar.py          # desinstalador (bridge/desinstalador.py)
 python tools/teste_tocaia.py               # regras da tocaia
 python tools/teste_autoandar.py            # andar automático e modo rota
 ```

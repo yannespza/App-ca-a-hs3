@@ -1,0 +1,62 @@
+name: Prova do desinstalador (não publica)
+on:
+  push:
+    branches: [desinstalador]
+permissions:
+  contents: read
+jobs:
+  prova:
+    runs-on: windows-latest
+    env: { PYTHONIOENCODING: utf-8 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller certifi pillow pyflakes
+      - run: python -m pyflakes bridge tools
+      - run: python tools/teste_desinstalar.py
+      - name: Gerar o exe como na versão de verdade
+        shell: bash
+        run: |
+          printf '9.9.9' > bridge/versao.txt
+          cd bridge && pyinstaller --onefile --noconsole --name HS3Companion --icon icon.ico --add-data "web;web" --add-data "estradas;estradas" --add-data "versao.txt;." --add-data "../mod/HS3Discovery;HS3Discovery" --add-data "../ue4ss_kit;ue4ss_kit" --hidden-import tkinter --hidden-import tkinter.filedialog --hidden-import ficha_png --hidden-import populacao --hidden-import censo --hidden-import relatos --hidden-import compat --hidden-import rotas --hidden-import situacao_png --hidden-import historia_png --hidden-import memoria --hidden-import simulacao companion.py
+      - name: Instalar num jogo de mentira e desinstalar pelo exe
+        shell: bash
+        run: |
+          python - <<'P'
+          import json, os, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.request
+          sys.path.insert(0, "bridge")
+          import instalador
+          def por(c, t="x"):
+              os.makedirs(os.path.dirname(c), exist_ok=True); open(c, "w", encoding="utf-8").write(t)
+          def rodar(progresso):
+              t = tempfile.mkdtemp(); app = os.path.join(t, "Meu App"); win64 = os.path.join(t, "Steam", "steamapps", "common", "HS3", "HS3", "Binaries", "Win64")
+              local = os.path.join(t, "Local"); os.makedirs(app); por(os.path.join(win64, instalador.EXE_JOGO)); instalador.instalar(win64)
+              shutil.copy2("bridge/dist/HS3Companion.exe", app)
+              por(os.path.join(app, "carreiras", "s0", "guardado.json")); por(os.path.join(app, "minhas notas.txt"))
+              por(os.path.join(app, "config.json"), json.dumps({"pasta_mod": os.path.join(win64, "ue4ss", "Mods", "HS3Discovery"), "relatos_auto": False, "versao_config": 4}))
+              por(os.path.join(local, "HS3Companion", "perfil_janela", "aberto")); preso = open(os.path.join(local, "HS3Companion", "perfil_janela", "aberto"))
+              p = subprocess.Popen([os.path.join(app, "HS3Companion.exe"), "--sem-navegador"], cwd=app, env={**os.environ, "LOCALAPPDATA": local})
+              def pedir(rota, corpo=None, origem="http://localhost:8765"):
+                  h = {"Content-Type": "application/json", **({"Origin": origem} if origem else {})}
+                  r = urllib.request.Request("http://localhost:8765" + rota, None if corpo is None else json.dumps(corpo).encode(), h)
+                  return json.loads(urllib.request.urlopen(r, timeout=60).read())
+              for i in range(90):
+                  try: pedir("/api/estado"); break
+                  except Exception: time.sleep(1)
+              time.sleep(5)
+              for ruim in (None, "null", "http://site.ruim"):
+                  try: pedir("/api/desinstalar", {"acao": "confirmar"}, ruim); raise SystemExit("aceitou pedido de fora")
+                  except urllib.error.HTTPError as e: assert e.code == 403, e.code
+              print("plano", pedir("/api/desinstalar", {"acao": "ver"}))
+              r = pedir("/api/desinstalar", {"acao": "confirmar", "progresso": progresso}); print("resultado", r)
+              assert r["ok"] and not r["erros"], r
+              time.sleep(4); assert p.poll() is None, "devia esperar a janela fechar"
+              preso.close(); p.wait(timeout=40); time.sleep(3)
+              print("jogo:", os.listdir(win64), "| app:", os.listdir(app), "| local:", os.listdir(local))
+              assert os.listdir(win64) == [instalador.EXE_JOGO]
+              assert sorted(os.listdir(app)) == sorted(["HS3Companion.exe", "minhas notas.txt"] + ([] if progresso else ["carreiras"]))
+              assert not os.path.exists(os.path.join(local, "HS3Companion"))
+              os.remove(os.path.join(app, "HS3Companion.exe")); print("o exe sai à mão sem estar preso")
+          rodar(False); rodar(True)
+          P

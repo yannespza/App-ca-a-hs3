@@ -122,7 +122,9 @@ function desenharInstalacao() {
     ajBloco("Desligar o mod (emergência)", `<p>${cfg.mod_desligado
         ? "<b>O mod está desligado.</b> O jogo abre sem nada do app dentro dele (cards, barracas, espreita no mapa, comandos). O app continua lendo o save."
         : "Se uma atualização do jogo fizer ele fechar sozinho por causa do mod, desligue aqui e jogue sem mod até a próxima versão do app."}</p>
-      <button class="kit-btn ${cfg.mod_desligado ? "" : "sec"}" ${prot.ativa ? "disabled" : ""} onclick="modLigar(${cfg.mod_desligado ? "true" : "false"})">${cfg.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod"}</button>`), ...(s.pronto ? instalar : [])];
+      <button class="kit-btn ${cfg.mod_desligado ? "" : "sec"}" ${prot.ativa ? "disabled" : ""} onclick="modLigar(${cfg.mod_desligado ? "true" : "false"})">${cfg.mod_desligado ? "Ligar o mod de novo" : "Desligar o mod"}</button>`), ...(s.pronto ? instalar : []),
+    ...(NO_PC ? [ajBloco("Desinstalar o app", `<p>Tira o mod do jogo e o app deste computador. O save do jogo não é tocado. Antes de apagar, o app mostra o que sai.</p>
+      <button class="kit-btn sec" onclick="desinstalarAbrir()">Desinstalar…</button>`)] : [])];
 
   // 22/12 (usuário: "criar abas nos ajustes pra não ficar uma lista enorme de coisas")
   // 26/12 (lista do usuário, item 3): no painel por cima do jogo ficam só os ajustes que se mexem jogando
@@ -194,6 +196,39 @@ async function modLigar(ligar) {
   const r = await post("/api/mod_ligar", { ligar });
   moAviso(r.ok ? (r.desligado ? "Mod desligado. Pode abrir o jogo." : "Mod ligado de novo. Abra o jogo.") : (r.erro || "Não deu certo."), r.ok ? "ok" : "erro");
   if (r.ok) setTimeout(abrirInstalacao, 800);
+}
+// 27/12: desinstalar: mostra o que sai, a pessoa confirma, e no fim falta só apagar o .exe
+async function desinstalarAbrir() {
+  const p = await post("/api/desinstalar", { acao: "ver" }).catch(() => ({}));
+  if (!p.ok) return moAviso(p.erro || "O app não respondeu.", "erro");
+  const trava = p.jogo_aberto ? "Feche o jogo primeiro." : !p.pode ? "Só o programa instalado pode ser desinstalado por aqui." : "";
+  const op = (id, marcada, nome, txt) => `<label class="opcao-hud" style="margin:10px 0"><input type="checkbox" id="${id}" ${marcada ? "checked" : ""}><span><b>${nome}</b><br><small>${txt}</small></span></label>`;
+  moModal(`<header class="mo-jan-topo"><div><h3>Desinstalar o app</h3><small>O save do jogo não é tocado</small></div><button class="mo-x" onclick="moFecharModal()" aria-label="Fechar">✕</button></header>
+    <div class="mo-jan-corpo novidades"><h4>O que sai</h4><ul>
+      ${p.mod ? "<li>O mod HS3Discovery, da pasta do jogo</li>" : ""}
+      ${p.ue4ss ? "<li>O UE4SS (carregador de mods), da pasta do jogo</li>" : ""}
+      <li>A configuração do app, com o PIN do celular e a chave do Gemini</li><li>As imagens e vozes guardadas para o app abrir rápido</li></ul>
+      ${p.outros_mods.length ? `<p class="item-sub">O UE4SS fica, porque há outros mods na pasta dele: ${esc(p.outros_mods.slice(0, 6).join(", "))}${p.outros_mods.length > 6 ? "…" : ""}.</p>` : ""}
+      ${p.progresso.length ? op("des-progresso", false, "Apagar também o meu progresso no app", "Carreiras, contratos, troféus com foto e cópias do save. Vai para a Lixeira. Sem marcar, fica na pasta do app, e volta se você instalar de novo.") : ""}
+      ${p.placar ? op("des-placar", true, "Sair do placar com os amigos", "Apaga do servidor o seu apelido e os seus números.") : ""}
+      <p class="item-sub">O app do celular você desinstala no próprio celular.</p>
+      ${trava ? `<p class="inst-aviso">${trava}</p>` : ""}
+      <div style="text-align:right;margin-top:12px"><button class="btn-papel" onclick="moFecharModal()">Cancelar</button>
+        <button class="btn-papel verde" id="des-ok" ${trava ? "disabled" : ""} onclick="desinstalarJa()">Desinstalar</button></div></div>`);
+}
+async function desinstalarJa() {
+  const marcada = id => { const e = document.getElementById(id); return e ? e.checked : undefined; };
+  const progresso = marcada("des-progresso") === true, placar = marcada("des-placar") !== false;
+  if (!await perguntar(progresso ? "Desinstalar o app e mandar o seu progresso para a Lixeira?" : "Desinstalar o app? O seu progresso fica guardado na pasta dele.", "Desinstalar")) return;
+  const b = document.getElementById("des-ok");
+  if (b) { b.disabled = true; b.textContent = "Tirando…"; }
+  const r = await post("/api/desinstalar", { acao: "confirmar", progresso, placar }).catch(() => ({ erro: "O app não respondeu." }));
+  if (!r.ok) { if (b) { b.disabled = false; b.textContent = "Desinstalar"; } return moAviso(r.erro || "Não deu certo.", "erro"); }
+  document.body.innerHTML = `<div class="des-fim"><h2>Pronto, o app saiu</h2>
+    <p>Falta um passo: ao fechar esta janela, a pasta do app abre. Apague nela o <b>${esc(r.exe)}</b>.</p><p><code>${esc(r.pasta)}</code></p>
+    ${r.sobrou.length ? `<p>Também ficou lá, e é seu: ${esc(r.sobrou.join(", "))}.</p>` : ""}
+    ${r.erros.length ? `<p><b>Não consegui apagar:</b></p><ul>${r.erros.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
+    <button class="btn-papel verde" onclick="window.close()">Fechar</button></div>`;
 }
 async function compatTestar() {
   const r = await post("/api/compat/testar", {});
