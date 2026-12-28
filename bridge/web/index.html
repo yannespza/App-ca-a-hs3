@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <title>Painel do Caçador HS3</title>
-<script>var MINI=/[?&]mini=1/.test(location.search),TELA=/[?&]tela=1/.test(location.search),NO_JOGO=MINI||/[?&]mochila=1/.test(location.search);if(NO_JOGO)document.title=MINI?"Mini-mapa HS3":"Painel no jogo"</script>
+<script>var TELA=/[?&]tela=1/.test(location.search),NO_JOGO=/[?&]mochila=1/.test(location.search);if(NO_JOGO)document.title="Painel no jogo"</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="stylesheet" href="/lib/leaflet.css">
@@ -15,12 +15,12 @@
 <link rel="stylesheet" href="/tema.css">
 <link rel="stylesheet" href="/historia.css">
 <link rel="stylesheet" href="/visuais/base.css">
-<script>try{var hv=!MINI&&localStorage.getItem("hs3_visual");if(hv&&hv!=="rancho"&&/^[a-z]+$/.test(hv))document.write('<link rel="stylesheet" id="visual-css" href="/visuais/'+hv+'.css">')}catch(e){}</script>
+<script>try{var hv=localStorage.getItem("hs3_visual");if(hv&&hv!=="rancho"&&/^[a-z]+$/.test(hv))document.write('<link rel="stylesheet" id="visual-css" href="/visuais/'+hv+'.css">')}catch(e){}</script>
 <meta name="theme-color" content="#3a2316">
 </head>
 <body>
-<script>if(NO_JOGO)document.body.className=MINI?"mini":"no-jogo"</script>
-<script>try{var bv=!MINI&&localStorage.getItem("hs3_visual");if(bv&&bv!=="rancho"&&/^[a-z]+$/.test(bv))document.body.className+=" v-org v-"+bv}catch(e){}</script>
+<script>if(NO_JOGO)document.body.className="no-jogo"</script>
+<script>try{var bv=localStorage.getItem("hs3_visual");if(bv&&bv!=="rancho"&&/^[a-z]+$/.test(bv))document.body.className+=" v-org v-"+bv}catch(e){}</script>
 <div class="app">
 
   <!-- trilho de navegação -->

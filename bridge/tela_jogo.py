@@ -1,15 +1,14 @@
-"""Painel e mini-mapa DENTRO do jogo, como os cards (26/12 15h10, usuário: "Quero que coloque tudo dentro do jogo...
+"""Painel do app DENTRO do jogo, como os cards (26/12 15h10, usuário: "Quero que coloque tudo dentro do jogo...
 eu faria TUDO dentro do jogo sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os cards e fichas
 aparecem").
 
 Como funciona:
-- A página do app (a mesma do painel, /?mochila=1&tela=1, e a do mini-mapa, /?mini=1) é montada por um Edge/Chrome SEM
-  janela (--headless), que só este programa enxerga, pelo protocolo de depuração do navegador (CDP) em 127.0.0.1.
+- A página do painel (/?mochila=1&tela=1) é montada por um Edge/Chrome SEM janela (--headless), que só este programa enxerga, pelo protocolo de depuração do navegador (CDP) em 127.0.0.1.
 - Cada vez que a página muda, o navegador manda uma foto dela (JPEG). A foto vai para cards\\ e o mod a mostra no jogo
   (Scripts\\painel_tela.lua), com o mouse solto, do jeito da lista de munição.
 - O mouse, a roda e as teclas são lidos pelo Windows enquanto o painel está aberto e repassados à página. O jogo não
   recebe nada nesse tempo (modo "só interface" do próprio jogo).
-- Medido no jogo em 26/12 (sonda_painel1): carregar um JPEG de 1950x1410 custa 9 ms ao jogo; o do mini-mapa, 1 ms.
+- Medido no jogo em 26/12 (sonda_painel1): carregar um JPEG de 1950x1410 custa 9 ms ao jogo.
 
 Nada aqui mexe no jogo: só arquivos em cards\\ e o que o mod já sabia fazer (imagem no HUD e mouse solto).
 """
@@ -29,13 +28,12 @@ import urllib.request
 FOTO_MAX = 2200                         # largura máxima da foto mandada ao jogo (mais que isso pesa e pouco se nota)
 QUALIDADE = 82
 ENTRE_FOTOS_S = 0.09                    # no máximo ~11 fotos por segundo
-ENTRE_FOTOS_MINI_S = 0.5
 ESPERA_MOD_S = 1.8                      # o mod lê os pedidos a cada 0,1 s
 VIVO_S = 3                              # de quanto em quanto tempo o mod fica sabendo que o app continua aqui
-ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO, ARQ_MINI = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt", "ptela_mini.txt"
+ARQ_CMD, ARQ_ESTADO, ARQ_QUADRO = "ptela_cmd.txt", "ptela_estado.txt", "ptela_quadro.txt"
+SOBRAS = ("ptela_mini.txt", "pmini_0.jpg", "pmini_1.jpg", "pmini_2.jpg")      # do mini-mapa, que existiu até 27/12
 ARQ_MOD = "ptela_mod.txt"             # o script do mod regrava a cada 10 s enquanto o jogo roda
 MOD_VIVO_S = 25
-BATE_S = 3                              # de quanto em quanto tempo o arquivo do mini-mapa é regravado só para dizer "estou aqui"
 OCIOSO_S = 180                          # sem jogo aberto por este tempo, o navegador sem janela é fechado
 DE_NOVO_S = 90                          # depois de uma falha do navegador sem janela, quando tentar de novo
 
@@ -212,7 +210,6 @@ class Navegador:
         self.porta, self.proc = None, None
         self.erro = None                        # por que não ligou, para o registro
         self.geral = None                       # a conversa com o navegador em si (abrir e fechar páginas)
-        self.usadas = set()
         self.vez = 0                            # qual dos navegadores instalados tentar (o seguinte, se um não ligar)
 
     def _porta_do_arquivo(self):
@@ -295,47 +292,23 @@ class Navegador:
         return self.geral
 
     def paginas(self):
-        """As páginas abertas agora: [{targetId, browserContextId, url}]."""
+        """As páginas abertas agora: [{targetId, url...}]."""
         r = self._geral().pedir("Target.getTargets") or {}
         return [a for a in r.get("targetInfos") or [] if a.get("type") == "page"]
 
-    def _conversa(self, alvo):
-        return f"ws://127.0.0.1:{self.porta}/devtools/page/{alvo}"
-
-    def nova_pagina(self):
-        """Uma página em branco e o endereço da conversa com ela. A primeira é a que o navegador abriu ao ligar. No modo
-        visitante o navegador recusa criar página pelo protocolo (/json/new e Target.createTarget): as outras são
-        abertas de dentro da primeira (window.open sem dono), e ficam no mesmo visitante."""
+    def pagina_livre(self):
+        """O endereço da conversa com a página que o navegador abriu ao ligar (é a única usada). As que sobraram de antes
+        de o app reiniciar são fechadas. Uma tem que ficar: fechada a última, o modo visitante acaba, e nele o navegador
+        recusa criar página pelo protocolo (/json/new e Target.createTarget)."""
         abertas = self.paginas()
-        livres = [a for a in abertas if a["targetId"] not in self.usadas]
-        if not livres:
-            if not abertas:
-                raise OSError("o navegador ficou sem nenhuma página")
-            marca = f"about:blank#hs3-{time.monotonic_ns()}"
-            dona = Cdp(self._conversa(abertas[0]["targetId"]), lambda *_: None)
+        if not abertas:
+            raise OSError("o navegador ficou sem nenhuma página")
+        for a in abertas[1:]:
             try:
-                dona.pedir("Runtime.evaluate", {"expression": f"window.open('{marca}', '_blank', 'noopener')", "userGesture": True})
-            finally:
-                dona.fechar()
-            fim = time.monotonic() + 4
-            while not livres and time.monotonic() < fim:
-                time.sleep(0.05)
-                livres = [a for a in self.paginas() if a.get("url") == marca]
-            if not livres:
-                raise OSError("o navegador não abriu a página")
-        alvo = livres[0]["targetId"]
-        self.usadas.add(alvo)
-        return self._conversa(alvo)
-
-    def fechar_paginas(self):
-        """Fica só uma página (as que sobraram de antes de o app reiniciar têm a versão anterior do app; a que fica é
-        carregada de novo por quem a pegar). Uma tem que ficar: fechada a última, o modo visitante acaba."""
-        self.usadas = set()
-        try:
-            for a in self.paginas()[1:]:
                 self._geral().pedir("Target.closeTarget", {"targetId": a["targetId"]})
-        except Exception:
-            pass
+            except Exception:
+                pass
+        return f"ws://127.0.0.1:{self.porta}/devtools/page/{abertas[0]['targetId']}"
 
     def desligar(self):
         """Fecha o navegador sem janela, também o que foi reaproveitado de antes (esse não é filho deste programa)."""
@@ -355,7 +328,6 @@ class Navegador:
                 except OSError:
                     pass
         self.proc = self.porta = self.geral = None
-        self.usadas = set()
 
 
 def fechar_sobra(perfil):
@@ -376,13 +348,13 @@ class Pagina:
     """Uma página do app montada sem janela: tamanho, fotos a cada mudança, mouse e teclas. As fotos saem do tamanho da
     página (larg x alt); quem aumenta a letra é a própria página (zoom), como já fazia em 4K."""
 
-    def __init__(self, nav, url, larg, alt, ao_foto, entre_fotos=ENTRE_FOTOS_S):
-        self.ao_foto, self.entre_fotos = ao_foto, entre_fotos
+    def __init__(self, nav, url, larg, alt, ao_foto):
+        self.ao_foto = ao_foto
         self.filmando, self.ultima_foto, self.botoes = False, 0, 0
         self.medida = None
         self.igual = None                       # a última foto entregue: o navegador repete a mesma com a página parada
         self.fila = queue.Queue(maxsize=2)
-        self.endereco = nav.nova_pagina()
+        self.endereco = nav.pagina_livre()
         self.cdp = Cdp(self.endereco, self._aviso)
         threading.Thread(target=self._fotos, daemon=True).start()
         self.cdp.pedir("Page.enable")
@@ -429,7 +401,7 @@ class Pagina:
                 p = self.fila.get(timeout=1)
             except queue.Empty:
                 continue
-            falta = self.entre_fotos - (time.monotonic() - self.ultima_foto)
+            falta = ENTRE_FOTOS_S - (time.monotonic() - self.ultima_foto)
             if falta > 0:
                 time.sleep(falta)                 # a próxima foto só vem depois do "recebi": é o freio
             self.ultima_foto = time.monotonic()
@@ -764,11 +736,10 @@ def area_do_jogo(hwnd):
             u.SetThreadDpiAwarenessContext(ctypes.c_void_p(antes))
 
 
-# ---------------------------------------------------------------- o painel e o mini-mapa no jogo
-def lugar_painel(larg, alt, aba):
-    """(x, y, largura, altura) do painel na tela do jogo: o mapa quase do tamanho do jogo; o resto no meio."""
-    pl, pa = (0.96, 0.95) if aba == "mapa" else (0.70, 0.90)
-    w, h = min(larg, max(1000, round(larg * pl))), min(alt, max(700, round(alt * pa)))
+# ---------------------------------------------------------------- o painel no jogo
+def lugar_painel(larg, alt):
+    """(x, y, largura, altura) do painel na tela do jogo, no meio dela."""
+    w, h = min(larg, max(1000, round(larg * 0.70))), min(alt, max(700, round(alt * 0.90)))
     return (larg - w) // 2, (alt - h) // 2, w, h
 
 
@@ -779,17 +750,17 @@ def medida_pagina(w, h):
 
 
 class Tela:
-    """O painel (e o mini-mapa) desenhado dentro do jogo. Testável: pasta de cards, navegador e relógio vêm de fora."""
+    """O painel desenhado dentro do jogo. Testável: pasta de cards, navegador e relógio vêm de fora."""
 
     def __init__(self, url_app, pasta_cards, avisar, perfil, exes=None, entrada=None, area=area_do_jogo, extras=()):
         self.url_app, self.pasta_cards, self.avisar, self.area = url_app.rstrip("/"), pasta_cards, avisar, area
         self.nav = Navegador(perfil, exes, extras)
         self.entrada = entrada or Entrada()
         self.trava = threading.RLock()
-        self.pag = self.pag_mini = None
+        self.pag = None
         self.aquecendo = False
         self.aberta = self.filma = False
-        self.seq, self.n_foto, self.aba = 0, 0, "painel"
+        self.seq, self.n_foto = 0, 0
         self.lugar = self.jogo = None           # (x, y, w, h) do painel na tela do jogo; (x, y, w, h) da tela do jogo
         self.falhou = None                      # motivo, se não dá para usar (sem navegador)
         self.relogio = time.time                # o dos arquivos (testes trocam)
@@ -802,7 +773,11 @@ class Tela:
         self.linha_entrada = None
         self.escrevendo = lambda: False
         self.fechar_pedido = None               # quem fecha de verdade é o controle (clique fora do painel)
-        self.mini = {"n": 0, "bate": 0, "quer": False, "canto": "se", "lado": 0, "ult": 0}
+        for nome in SOBRAS:
+            try:
+                os.remove(os.path.join(self._pasta() or "", nome))
+            except OSError:
+                pass
 
     # ---- arquivos trocados com o mod
     def _pasta(self):
@@ -854,13 +829,11 @@ class Tela:
         self._largar()                          # a próxima tentativa começa do zero
 
     def _largar(self):
-        """Fecha as páginas e o navegador sem janela. Voltam sozinhos quando forem precisos."""
+        """Fecha a página e o navegador sem janela. Voltam sozinhos quando forem precisos."""
         with self.trava:
-            paginas, self.pag, self.pag_mini = (self.pag, self.pag_mini), None, None
-            self.mini.update(quer=False, n=0, lado=0)
-        for p in paginas:
-            if p:
-                p.fechar()
+            pag, self.pag = self.pag, None
+        if pag:
+            pag.fechar()
         try:
             self.nav.desligar()
         except Exception as e:
@@ -876,13 +849,12 @@ class Tela:
         if self.ocioso_desde is None:
             self.ocioso_desde = agora
         if agora - self.ocioso_desde >= OCIOSO_S and (self.pag or self.nav.porta):
-            self._gravar(ARQ_MINI, "0")
             self._largar()
             print("painel no jogo: navegador sem janela fechado (sem jogo há alguns minutos)")
 
     # ---- navegador sem janela
     def aquecer(self):
-        """Liga o navegador e carrega as páginas, sem prender ninguém (a primeira vez leva alguns segundos)."""
+        """Liga o navegador e carrega a página, sem prender ninguém (a primeira vez leva alguns segundos)."""
         with self.trava:
             if self.aquecendo or self.falhou or (self.pag and self.pag.viva()):
                 return
@@ -894,14 +866,12 @@ class Tela:
             t0 = time.monotonic()
             if not self.nav.ligar():
                 return self._falhar(f"o navegador sem janela não ligou: {self.nav.erro}")
-            self.nav.fechar_paginas()
             pag = Pagina(self.nav, self.url_app + "/?mochila=1&tela=1", *medida_pagina(2688, 1944), self._foto)
-            mini = Pagina(self.nav, self.url_app + "/?mini=1", 475, 475, self._foto_mini, ENTRE_FOTOS_MINI_S)
             with self.trava:
-                self.pag, self.pag_mini = pag, mini
+                self.pag = pag
             print(f"painel no jogo: navegador sem janela pronto em {time.monotonic() - t0:.1f} s (porta {self.nav.porta}, {self.nav.qual()})")
         except Exception as e:
-            self._falhar(f"as páginas do navegador sem janela não abriram: {e!r}"[:200])
+            self._falhar(f"a página do navegador sem janela não abriu: {e!r}"[:200])
         finally:
             self.aquecendo = False
 
@@ -909,7 +879,7 @@ class Tela:
         return bool(self.pag and self.pag.viva())
 
     # ---- painel
-    def abrir(self, aba, hwnd_jogo):
+    def abrir(self, hwnd_jogo):
         """Mostra o painel no jogo. True: o mod mostrou. None: agora não (menu do jogo aberto, tela de abate, o jogo
         demorou). False: por aqui não dá (sem o script no jogo, sem navegador): quem chamou usa a janela de antes."""
         if not self.disponivel():
@@ -927,13 +897,13 @@ class Tela:
         t0 = time.monotonic()
         with self.trava:
             self.seq += 1
-            seq, self.aba, self.jogo = self.seq, aba, jogo
-            self.lugar = lugar_painel(jogo[2], jogo[3], aba)
+            seq, self.jogo = self.seq, jogo
+            self.lugar = lugar_painel(jogo[2], jogo[3])
             self.pag.tamanho(*medida_pagina(self.lugar[2], self.lugar[3]))
             self.n_foto, self.filma = 0, True
         guardada = self.aba_guardada() or ""
         guardada = guardada if guardada.isalpha() and len(guardada) <= 20 else ""
-        self.pag.js(f"window.njAcordar && njAcordar('{aba}', true, '{guardada}')")
+        self.pag.js(f"window.njAcordar && njAcordar('{guardada}')")
         time.sleep(0.12)                                  # a página troca de aba e se redesenha
         self.pag.filmar(False)
         self.pag.filmar(True)                             # a primeira foto vem na hora
@@ -970,7 +940,7 @@ class Tela:
         if hasattr(self.entrada, "janela_na_frente"):
             self.entrada.engole_esc = lambda: self.aberta and self.entrada.janela_na_frente() == self.hwnd_jogo
         self.aberta_em = time.monotonic()
-        print(f"painel no jogo: aberto ({aba}) em {self.aberta_em - t0:.2f} s (foto da página em {t1 - t0:.2f} s, jogo em {self.aberta_em - t1:.2f} s), "
+        print(f"painel no jogo: aberto em {self.aberta_em - t0:.2f} s (foto da página em {t1 - t0:.2f} s, jogo em {self.aberta_em - t1:.2f} s), "
               f"jogo {jogo[2]}x{jogo[3]} em {jogo[0]},{jogo[1]}, painel {self.lugar[2]}x{self.lugar[3]}, foto {'x'.join(map(str, self.pag.medida or ()))}")
         self.entrada.ligar()
         if not (self.linha_entrada and self.linha_entrada.is_alive()):
@@ -983,17 +953,6 @@ class Tela:
         if self.pag and self.pag.viva():
             self.pag.filmar(False)
             self.pag.js("window.njDormir && njDormir()", espera=0)
-
-    def ir(self, aba, trocar=True):
-        """Com o painel aberto, passa do mapa para o resto ou o contrário: o tamanho no jogo muda junto. trocar=False:
-        a página já trocou de aba sozinha (clique numa aba), só falta o tamanho."""
-        with self.trava:
-            if not self.aberta or not self.jogo:
-                return
-            self.aba = aba
-            self.lugar = lugar_painel(self.jogo[2], self.jogo[3], aba)
-            self.pag.tamanho(*medida_pagina(self.lugar[2], self.lugar[3]))
-        self.pag.js(f"window.njAcordar && njAcordar('{aba}', {'true' if trocar else 'false'})", espera=0)
 
     def fechar(self):
         with self.trava:
@@ -1072,50 +1031,10 @@ class Tela:
         if letra:
             pag.tecla(vk, letra, letra)
 
-    # ---- mini-mapa
-    def passo_mini(self, quer, canto="se", tam_fracao=0.22, hwnd_jogo=None):
-        """Chamado algumas vezes por segundo: liga, desliga e mantém o mini-mapa do jogo."""
-        m = self.mini
-        if quer and self.disponivel() and not self.pronta():
-            self.aquecer()
-        quer = bool(quer and self.pronta() and self.pag_mini and self.pag_mini.viva() and self.disponivel())
-        agora = time.monotonic()
-        if not quer:
-            if m["quer"]:
-                m["quer"] = False
-                self.pag_mini and self.pag_mini.viva() and self.pag_mini.filmar(False)
-                self._gravar(ARQ_MINI, "0")
-            return
-        jogo = self.area(hwnd_jogo) if hwnd_jogo else None
-        lado = max(200, round(jogo[3] * tam_fracao)) if jogo else (m["lado"] or 475)
-        if lado != m["lado"] or canto != m["canto"] or not m["quer"]:
-            m["lado"], m["canto"], m["quer"] = lado, canto, True
-            self.pag_mini.tamanho(lado, lado)
-            self.pag_mini.filmar(True)
-            m["ult"] = 0
-        if agora - m["ult"] >= BATE_S:                      # o mod precisa ver que o app continua aqui
-            m["ult"], m["bate"] = agora, m["bate"] + 1
-            self._linha_mini()
-
-    def _linha_mini(self):
-        m = self.mini
-        if m["n"]:
-            self._gravar(ARQ_MINI, f"{m['n']}\tpmini_{m['n'] % 3}.jpg\t{m['canto']}\t{m['lado']}\t{m['bate']}")
-
-    def _foto_mini(self, jpeg):
-        m = self.mini
-        if not m["quer"] or not jpeg:
-            return
-        n = m["n"] + 1
-        if self._gravar(f"pmini_{n % 3}.jpg", jpeg):
-            m["n"] = n
-            self._linha_mini()
-
     def desligar(self):
         """O app vai fechar: nada fica no jogo nem na memória."""
         try:
             self.fechar()
-            self._gravar(ARQ_MINI, "0")
             self._largar()
         except Exception as e:
             print("painel no jogo (desligar):", repr(e))

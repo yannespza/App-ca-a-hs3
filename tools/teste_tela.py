@@ -1,4 +1,4 @@
-"""Painel do app e mini-mapa desenhados dentro do jogo (bridge/tela_jogo.py, Scripts/painel_tela.lua e o ControleTela de
+"""Painel do app desenhado dentro do jogo (bridge/tela_jogo.py, Scripts/painel_tela.lua e o ControleTela de
 bridge/mochila_jogo.py, 26/12). Sem navegador: a página é de mentira. Com o programa lua instalado, o script do mod
 roda de verdade num jogo de mentira (tools/jogo_falso_painel.lua) e conversa com o app pelos arquivos de cards.
 python tools/teste_tela.py"""
@@ -36,10 +36,9 @@ def espera(cond, segundos=3.0):
 
 
 # ---- tamanhos
-confere(tj.lugar_painel(3840, 2160, "painel") == (576, 108, 2688, 1944), "lugar: o painel ocupa 70% x 90% do jogo, no meio")
-confere(tj.lugar_painel(3840, 2160, "mapa") == (77, 54, 3686, 2052), "lugar: o mapa ocupa quase o jogo todo")
-confere(tj.lugar_painel(1280, 720, "painel") == (140, 10, 1000, 700), "lugar: em jogo pequeno o painel não fica menor que 1000 x 700")
-confere(tj.lugar_painel(800, 600, "mapa") == (0, 0, 800, 600), "lugar: nem maior que o jogo")
+confere(tj.lugar_painel(3840, 2160) == (576, 108, 2688, 1944), "lugar: o painel ocupa 70% x 90% do jogo, no meio")
+confere(tj.lugar_painel(1280, 720) == (140, 10, 1000, 700), "lugar: em jogo pequeno o painel não fica menor que 1000 x 700")
+confere(tj.lugar_painel(800, 600) == (0, 0, 800, 600), "lugar: nem maior que o jogo")
 confere(tj.medida_pagina(2688, 1944) == (2200, 1591) and tj.medida_pagina(1344, 972) == (1344, 972),
         "foto: do tamanho do lugar no jogo, até 2200 de largura")
 
@@ -114,7 +113,7 @@ def nova_tela(pasta, com_script=True, fotografa=True):
             f.write("1")
     ent, avisos = Ent(), []
     t = tj.Tela("http://x", lambda: os.path.join(mod, "cards"), avisos.append, os.path.join(pasta, "perfil"), [], ent, lambda h: (100, 50, 3840, 2160))
-    t.pag, t.pag_mini = Pag(t._foto, fotografa), Pag(t._foto_mini)
+    t.pag = Pag(t._foto, fotografa)
     t.sem_memoria = True
     return t, mod, ent
 
@@ -135,7 +134,7 @@ def responder(mod, texto):
 with tempfile.TemporaryDirectory() as tmp:
     # o jogo aberto ainda está com o mod de antes da atualização (sem a marca do script): nem tenta
     t, mod, ent = nova_tela(os.path.join(tmp, "a"), com_script=False)
-    confere(not t.mod_vivo() and not t.disponivel() and t.abrir("painel", 1) is False and ler(mod, "ptela_cmd.txt") is None,
+    confere(not t.mod_vivo() and not t.disponivel() and t.abrir(1) is False and ler(mod, "ptela_cmd.txt") is None,
             "jogo com o mod de antes (sem a marca do script): o painel no jogo não é usado")
     t, mod, ent = nova_tela(os.path.join(tmp, "a2"))
     t.relogio = lambda: time.time() + 60
@@ -148,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
     pedidos_mod = []
     grava = t._gravar
     t._gravar = lambda nome, dados: (pedidos_mod.append(dados) if nome == "ptela_cmd.txt" else None, grava(nome, dados))[1]
-    r = t.abrir("painel", 1)
+    r = t.abrir(1)
     confere(r is None and t.disponivel() and not t.aberta and not ent.ligada and not t.pag.filmando,
             "jogo que não responde a tempo: não abre agora, e continua valendo")
     confere(pedidos_mod[0].split("\t")[:2] == ["abrir", "1"] and pedidos_mod[0].split("\t")[3:] == ["2688", "1944"] and pedidos_mod[-1] == "fechar\t1",
@@ -158,9 +157,9 @@ with tempfile.TemporaryDirectory() as tmp:
     # página que não manda foto: não pede nada ao mod
     t, mod, ent = nova_tela(os.path.join(tmp, "c"), fotografa=False)
     antes = time.monotonic()
-    confere(t.abrir("painel", 1) is False and ler(mod, "ptela_cmd.txt") is None and t.disponivel() and time.monotonic() - antes < 4,
+    confere(t.abrir(1) is False and ler(mod, "ptela_cmd.txt") is None and t.disponivel() and time.monotonic() - antes < 4,
             "página sem foto: por dentro do jogo não dá (quem chamou usa a janela)")
-    confere(t.abrir("painel", 1) is False and not t.disponivel(), "página sem foto duas vezes seguidas: desiste do painel dentro do jogo")
+    confere(t.abrir(1) is False and not t.disponivel(), "página sem foto duas vezes seguidas: desiste do painel dentro do jogo")
 
     # o mod recusa (menu do jogo aberto, tela de abate)
     t, mod, ent = nova_tela(os.path.join(tmp, "d"))
@@ -176,11 +175,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 responder(mod, resposta.replace("N", seq))
         threading.Thread(target=roda, daemon=True).start()
     mod_de_mentira("recusada N menu")
-    confere(t.abrir("painel", 1) is None and t.disponivel() and not t.aberta, "mod recusou (menu do jogo): devolve None e continua valendo")
+    confere(t.abrir(1) is None and t.disponivel() and not t.aberta, "mod recusou (menu do jogo): devolve None e continua valendo")
 
     # abre de verdade
     mod_de_mentira("aberta N")
-    confere(t.abrir("painel", 1) is True and t.aberta and ent.ligada and t.viva(), "mod mostrou: painel aberto, mouse e teclas passam a ser lidos")
+    confere(t.abrir(1) is True and t.aberta and ent.ligada and t.viva(), "mod mostrou: painel aberto, mouse e teclas passam a ser lidos")
     feito_abrir = list(t.pag.feito)
     q = (ler(mod, "ptela_quadro.txt") or "").split("\t")
     confere(len(q) == 5 and q[0] == str(t.seq) and q[3:] == ["2688", "1944"] and os.path.isfile(os.path.join(mod, "cards", q[2])),
@@ -219,15 +218,7 @@ with tempfile.TemporaryDirectory() as tmp:
     t.escrevendo = lambda: False
 
     # a aba em que o jogador parou vai junto no pedido de acordar (o navegador visitante não guarda nada)
-    confere(any(f == ("js", "window.njAcordar && njAcordar('mapa', true, '')") or f == ("js", "window.njAcordar && njAcordar('painel', true, '')") for f in feito_abrir),
-            "acordar: sem aba guardada, a página fica na dela")
-
-    # mapa: outro tamanho no jogo
-    t.ir("mapa")
-    confere(t.lugar == (77, 54, 3686, 2052) and t.pag.medida == (2200, 1225) and t.pag.feito[-1] == ("js", "window.njAcordar && njAcordar('mapa', true)"),
-            "trocar para o mapa: o painel cresce e a página troca de aba")
-    t.ir("painel", trocar=False)
-    confere(t.lugar[2:] == (2688, 1944) and t.pag.feito[-1] == ("js", "window.njAcordar && njAcordar('painel', false)"), "aba trocada por clique: só o tamanho muda")
+    confere(("js", "window.njAcordar && njAcordar('')") in feito_abrir, "acordar: sem aba guardada, a página fica na dela")
 
     # "vivo" de tempos em tempos; o mod fecha sozinho (tela de abate)
     os.remove(os.path.join(mod, "cards", "ptela_cmd.txt")) if os.path.exists(os.path.join(mod, "cards", "ptela_cmd.txt")) else None
@@ -241,34 +232,23 @@ with tempfile.TemporaryDirectory() as tmp:
     t._foto(jpeg())
     confere(ler(mod, "ptela_quadro.txt") == antes, "foto atrasada depois de fechar não vira quadro")
 
-    # mini-mapa
-    confere(ler(mod, "ptela_mini.txt") is None, "mini-mapa: nada antes de pedir")
-    t.passo_mini(True, "se", 0.22, 1)
-    m = (ler(mod, "ptela_mini.txt") or "").split("\t")
-    confere(len(m) == 5 and m[1].startswith("pmini_") and m[2:4] == ["se", "475"] and t.pag_mini.medida == (475, 475) and t.pag_mini.filmando,
-            "mini-mapa: foto, canto e lado (22% da altura do jogo) vão para o mod")
-    t.mini["ult"] = 0
-    t.passo_mini(True, "se", 0.22, 1)
-    m2 = ler(mod, "ptela_mini.txt").split("\t")
-    confere(m2[:4] == m[:4] and m2[4] != m[4], "mini-mapa: de tempos em tempos o app mostra que continua aqui")
-    t.passo_mini(True, "id", 0.28, 1)
-    confere(ler(mod, "ptela_mini.txt").split("\t")[2:4] == ["id", "605"], "mini-mapa: muda de canto e de tamanho na hora")
-    t.passo_mini(False)
-    confere(ler(mod, "ptela_mini.txt") == "0" and not t.pag_mini.filmando, "mini-mapa: desligado, some do jogo e a página para de filmar")
-    t.relogio = lambda: time.time() + 60
-    t.passo_mini(True, "se", 0.22, 1)
-    confere(ler(mod, "ptela_mini.txt") == "0", "mini-mapa: sem o script rodando no jogo, não manda nada")
+    # o que o mini-mapa das versões de 26/12 deixou em cards sai (sem isso o mod de antes o mostrava parado)
+    for nome in tj.SOBRAS:
+        with open(os.path.join(mod, "cards", nome), "w") as f:
+            f.write("1")
+    tj.Tela("http://x", lambda: os.path.join(mod, "cards"), print, tmp, [], Ent())
+    confere(not any(os.path.exists(os.path.join(mod, "cards", nome)) for nome in tj.SOBRAS), "sobras do mini-mapa saem da pasta do mod")
 
     # a aba guardada pelo app, o navegador que descansa sem jogo e a falha que recomeça do zero
     t, mod, ent = nova_tela(os.path.join(tmp, "g"))
     t.aba_guardada = lambda: "contratos"
     mod_de_mentira("aberta N")
-    t.abrir("painel", 1)
-    confere(("js", "window.njAcordar && njAcordar('painel', true, 'contratos')") in t.pag.feito, "acordar: a página recebe a aba em que você parou")
+    t.abrir(1)
+    confere(("js", "window.njAcordar && njAcordar('contratos')") in t.pag.feito, "acordar: a página recebe a aba em que você parou")
     t.aba_guardada = lambda: "x');alert('"
     t.fechar()
     mod_de_mentira("aberta N")
-    t.abrir("painel", 1)
+    t.abrir(1)
     confere(t.pag.feito[-1] != () and not any("alert" in f[1] for f in t.pag.feito if f[0] == "js"), "acordar: aba guardada estranha não entra no pedido")
     t.fechar()
 
@@ -287,15 +267,15 @@ with tempfile.TemporaryDirectory() as tmp:
     t.poupar(False)
     time.sleep(0.3)
     t.poupar(False)
-    confere(t.pag is None and t.pag_mini is None and t.nav.desligado == 1 and ler(mod, "ptela_mini.txt") == "0" and not t.pronta(),
-            "sem jogo por um tempo, o navegador sem janela é fechado e o mini-mapa sai")
+    confere(t.pag is None and t.nav.desligado == 1 and not t.pronta(),
+            "sem jogo por um tempo, o navegador sem janela é fechado")
     t.poupar(False)
     confere(t.nav.desligado == 1, "e não é fechado duas vezes")
-    t.pag, t.pag_mini = Pag(t._foto, fotografa=False), Pag(t._foto_mini)
+    t.pag = Pag(t._foto, fotografa=False)
     t.nav.porta = 1
-    t.abrir("painel", 1)
-    t.abrir("painel", 1)
-    confere(t.falhou and t.pag is None and t.nav.desligado == 2, "falha repetida: páginas e navegador são largados para recomeçar do zero")
+    t.abrir(1)
+    t.abrir(1)
+    confere(t.falhou and t.pag is None and t.nav.desligado == 2, "falha repetida: página e navegador são largados para recomeçar do zero")
     tj.DE_NOVO_S, velho = 0, tj.DE_NOVO_S
     t.tentar_em = 0
     confere(t.disponivel() and not t.falhou, "passado o tempo de espera, tenta de novo")
@@ -323,42 +303,32 @@ with tempfile.TemporaryDirectory() as tmp:
                 f.write(texto)
         try:
             confere(espera(t.disponivel, 3), "mod: o script deixa a marca de que está rodando")
-            confere(t.abrir("painel", 1) is True, "mod: abre o painel quando o app pede")
+            confere(t.abrir(1) is True, "mod: abre o painel quando o app pede")
             confere(tem("foto", "HS3PainelTela") and tem("tamanho", "HS3PainelTela", "2688", "1944") and tem("mouse", "solto") and tem("visivel", "HS3PainelTela", "3"),
                     "mod: mostra a foto no tamanho pedido, sem pegar clique, e solta o mouse")
             n = sum(1 for l in log() if l[:2] == ["foto", "HS3PainelTela"])
             t._foto(jpeg(cor=(10, 90, 10)))
             confere(espera(lambda: sum(1 for l in log() if l[:2] == ["foto", "HS3PainelTela"]) > n, 2), "mod: troca a foto quando chega uma nova")
-            t.ir("mapa")
-            t._foto(jpeg(cor=(10, 10, 90)))
-            confere(espera(lambda: tem("tamanho", "HS3PainelTela", "3686", "2052"), 2), "mod: o painel muda de tamanho com a foto do mapa")
-            t.passo_mini(True, "se", 0.22, 1)
-            time.sleep(0.5)
-            confere(not tem("visivel", "HS3MiniMapa", "3"), "mod: com o painel aberto, o mini-mapa não aparece")
             t.fechar()
             confere(espera(lambda: tem("mouse", "preso") and (ler(mod, "ptela_estado.txt") or "").startswith("fechada"), 2) and tem("visivel", "HS3PainelTela", "1"),
                     "mod: fecha, esconde a imagem e devolve o mouse ao jogo")
-            confere(espera(lambda: tem("visivel", "HS3MiniMapa", "3") and tem("tamanho", "HS3MiniMapa", "475", "475") and tem("slot", "HS3MiniMapa", "h", "1")
-                           and tem("slot", "HS3MiniMapa", "v", "1"), 2), "mod: mini-mapa aparece no alto, à esquerda, do tamanho pedido")
-            t.passo_mini(True, "id", 0.22, 1)
-            confere(espera(lambda: tem("slot", "HS3MiniMapa", "h", "3") and tem("slot", "HS3MiniMapa", "v", "3"), 2), "mod: mini-mapa muda de canto")
-            n_log = len(log())
             ctl("hud_novo")
-            confere(espera(lambda: any(l[:3] == ["visivel", "HS3MiniMapa", "3"] for l in log()[n_log:])
-                           and any(l[:2] == ["foto", "HS3MiniMapa"] for l in log()[n_log:]), 3),
-                    "mod: HUD refeito pelo jogo (troca de reserva): o mini-mapa é desenhado de novo")
+            time.sleep(0.4)
+            n_log = len(log())
+            confere(t.abrir(1) is True and any(l[:3] == ["visivel", "HS3PainelTela", "3"] for l in log()[n_log:]),
+                    "mod: HUD refeito pelo jogo (troca de reserva): o painel é desenhado na imagem nova")
+            t.fechar()
+            espera(lambda: (ler(mod, "ptela_estado.txt") or "").startswith("fechada"), 2)
             ctl("menu")
             time.sleep(0.4)
-            confere(t.abrir("painel", 1) is None and log()[-1][:3] == ["visivel", "HS3MiniMapa", "1"],
-                    "mod: com janela do jogo aberta, recusa o painel e esconde o mini-mapa")
+            confere(t.abrir(1) is None, "mod: com janela do jogo aberta, recusa o painel")
             ctl("")
             time.sleep(0.4)
-            confere(t.abrir("mapa", 1) is True, "mod: abre de novo depois")
+            confere(t.abrir(1) is True, "mod: abre de novo depois")
             ctl("abate")
             confere(espera(lambda: not t.viva(), 2) and (ler(mod, "ptela_estado.txt") or "").endswith("abate"), "mod: na tela de abate fecha sozinho e avisa o app")
             t.fechar()
             ctl("")
-            t.passo_mini(False)
             confere(not [l for l in log() if l[0] in ("LOG", "sem_arquivo", "jpeg_ruim", "escala")], "mod: nenhum erro nem foto lida pela metade")
         finally:
             jogo.terminate()
@@ -368,7 +338,7 @@ with tempfile.TemporaryDirectory() as tmp:
             jogo = subprocess.Popen([lua, os.path.join(AQUI, "jogo_falso_painel.lua"), mod + "/", "8", jeito])
             try:
                 espera(t.disponivel, 3)
-                abriu = t.abrir("painel", 1)
+                abriu = t.abrir(1)
                 t._foto(jpeg(cor=(1, 2, 3)))
                 confere(abriu is True and espera(lambda: tem("escala", "HS3PainelTela", "42.000", "40.500")
                                                    and any(l[:2] == ["foto", "HS3PainelTela"] and l[-1] == "casada" for l in log()), 3),
@@ -380,18 +350,15 @@ with tempfile.TemporaryDirectory() as tmp:
         print("(sem o programa lua: o script do mod não rodou)")
 
 
-# ---- as duas teclas com o painel dentro do jogo (mochila_jogo.ControleTela)
+# ---- a tecla com o painel dentro do jogo (mochila_jogo.ControleTela)
 class TelaFalsa:
     def __init__(self, abre=True):
         self.abre, self.feito, self.esta_viva = abre, [], True
         self.fechar_pedido = self.escrevendo = None
 
-    def abrir(self, aba, jogo):
-        self.feito.append(("abrir", aba))
+    def abrir(self, jogo):
+        self.feito.append("abrir")
         return self.abre
-
-    def ir(self, aba, trocar=True):
-        self.feito.append(("ir", aba, trocar))
 
     def fechar(self):
         self.feito.append("fechar")
@@ -401,14 +368,8 @@ class TelaFalsa:
 
 
 class Jan:
-    def __init__(self):
-        self.feito = []
-
     def frente(self):
         return 10
-
-    def apertar(self, vk):
-        self.feito.append(("apertar", vk))
 
 
 def novo(abre=True, na_frente=True, pode=True):
@@ -427,48 +388,31 @@ def feitos(tela):
 
 c, tela, est = novo()
 c.passo(1, True)
-confere(feitos(tela) == [("abrir", "painel")] and c.aberta, "tecla do painel: abre dentro do jogo")
+confere(feitos(tela) == ["abrir"] and c.aberta, "tecla do painel: abre dentro do jogo")
 c.passo(1.1, True)
 c.passo(1.2, False)
 confere(feitos(tela) == [] and c.aberta, "tecla segurada não fecha")
-c.passo(2, False, True)
-confere(feitos(tela) == [("ir", "mapa", True)] and c.aba == "mapa", "a outra tecla troca para o mapa")
-c.passo(2.1, False, False)
-c.passo(3, False, True)
-confere(feitos(tela) == ["fechar"] and not c.aberta, "a tecla da aba à vista fecha")
-c.passo(3.1, False, False)
-c.passo(4, False, True, None, False)
-confere(feitos(tela) == [], "tecla do mapa que ainda é do jogo não abre o do app")
-c.passo(4.1, False, False)
-c.passo(5, False, True)
-confere(feitos(tela) == [("abrir", "mapa")], "tecla do mapa abre direto no mapa")
+c.passo(2, True)
+confere(feitos(tela) == ["fechar"] and not c.aberta, "a mesma tecla fecha")
+c.passo(2.1, False)
+c.passo(3, True)
+c.passo(3.1, False)
+feitos(tela)
 tela.fechar_pedido()
-c.passo(5.2, False, True)
+c.passo(3.3, False)
 confere(feitos(tela) == ["fechar"] and not c.aberta, "clique fora do painel (ou o botão Voltar) fecha")
-
-c, tela, est = novo()
-c.passo(1, True)
-c.passo(1.2, False)
-c.aba_mudou("mapa")
-confere(feitos(tela) == [("abrir", "painel"), ("ir", "mapa", False)] and c.aba == "mapa", "aba Mapa clicada na página: o painel cresce no jogo")
-c.aba_mudou("mapa")
-confere(feitos(tela) == [], "a mesma aba de novo não mexe em nada")
-c.pedido = "mapa_jogo"
-c.passo(2, False)
-c.passo(2.4, False, False, 0x4D)
-confere(feitos(tela) == ["fechar"] and c.jan.feito == [("apertar", 0x4D)], "botão Mapa do jogo: fecha o painel e aperta a tecla do jogo")
 
 c, tela, est = novo()
 c.passo(1, True)
 c.passo(1.2, False)
 tela.esta_viva = False
 c.passo(1.4, False)
-confere(feitos(tela) == [("abrir", "painel"), "fechar"] and not c.aberta, "o mod fechou o painel (tela de abate): o app acompanha")
+confere(feitos(tela) == ["abrir", "fechar"] and not c.aberta, "o mod fechou o painel (tela de abate): o app acompanha")
 c, tela, est = novo()
 c.passo(1, True)
 est["frente"] = False
 c.passo(1.2, False)
-confere(feitos(tela) == [("abrir", "painel"), "fechar"], "outra janela na frente (alt-tab): o painel some do jogo")
+confere(feitos(tela) == ["abrir", "fechar"], "outra janela na frente (alt-tab): o painel some do jogo")
 c.passo(2, True)
 confere(feitos(tela) == [], "fora do jogo a tecla não abre")
 c, tela, est = novo(pode=False)
@@ -476,10 +420,10 @@ c.passo(1, True)
 confere(feitos(tela) == [], "fora da reserva a tecla não abre")
 c, tela, est = novo(abre=False)
 c.passo(1, True)
-confere(c.recusou == "painel" and not c.aberta, "o jogo não mostrou (mod de antes): quem chamou fica sabendo para abrir a janela")
+confere(c.recusou and not c.aberta, "o jogo não mostrou (mod de antes): quem chamou fica sabendo para abrir a janela")
 c, tela, est = novo(abre=None)
 c.passo(1, True)
-confere(c.recusou is None and not c.aberta, "o jogo recusou agora (menu aberto): não abre nada")
+confere(not c.recusou and not c.aberta, "o jogo recusou agora (menu aberto): não abre nada")
 c, tela, est = novo()
 c.passo(1, True)
 c.escrevendo = True

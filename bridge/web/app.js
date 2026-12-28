@@ -558,7 +558,7 @@ async function irAte(ev) {
 // 26/12 (lista do usuário, item 5: as ações à mão sem tecla nova): o carro até você, como o F8 do jogo
 async function carroAqui() {
   const r = await post("/api/carro", { aqui: true }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
-  if (r.ok) moAviso("Trazendo o carro para perto de você.", "ok"); else perguntar(r.erro || "Não deu para trazer o carro.", "Ok");
+  if (r.ok) moAviso("Pedi o carro ao jogo.", "ok"); else perguntar(r.erro || "Não deu para trazer o carro.", "Ok");
 }
 // e a viagem rápida numa lista, do ponto mais perto ao mais longe (os mesmos pontos que valem no mapa)
 let viagemPontos = [];

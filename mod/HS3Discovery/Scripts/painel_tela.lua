@@ -1,4 +1,4 @@
--- O painel do app e o mini-mapa DENTRO do jogo, como os cards (26/12, usuário: "Quero que coloque tudo dentro do jogo...
+-- O painel do app DENTRO do jogo, como os cards (26/12, usuário: "Quero que coloque tudo dentro do jogo...
 -- sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os cards e fichas aparecem").
 --
 -- Quem faz o quê:
@@ -10,23 +10,20 @@
 --      fechar seq
 --  * cards\ptela_quadro.txt = "seq n foto.jpg larg alt": a foto mais nova do painel (lida a cada PASSO ms com ele aberto)
 --  * cards\ptela_estado.txt = "aberta seq" | "recusada seq motivo" | "fechada seq motivo" (o app lê)
---  * cards\ptela_mini.txt = "n foto.jpg canto lado bate" ou "0": o mini-mapa (lido a cada 0,5 s; não é apagado). "bate"
---    muda a cada 3 s enquanto o app está vivo; parado por MINI_LIMITE s, o mini-mapa some.
 --  * cards\ptela_mod.txt: este script regrava a cada 10 s enquanto o jogo roda. É assim que o app sabe que o jogo
 --    aberto já tem este script (depois de atualizar, só vale ao fechar e abrir o jogo).
 --
--- Medido no jogo em 26/12 (sonda_painel1): carregar um JPEG de 1950x1410 leva 9 ms; o do mini-mapa (475 px), 1 ms.
+-- Medido no jogo em 26/12 (sonda_painel1): carregar um JPEG de 1950x1410 leva 9 ms.
 -- Cada foto vira uma textura nova e a antiga só sai da memória na limpeza do jogo: a cada LIMPAR fotos do painel a
 -- limpeza é pedida (o jogo já faz uma por minuto sozinho).
 -- Segurança: o controle volta ao jogo sempre que o painel fecha, por qualquer motivo. Só funções do próprio jogo.
 local M = {}
 _G.HS3_PTELA = _G.HS3_PTELA or {}
 local L = _G.HS3_PTELA
-local PASSO, LIMITE, LIMPAR, MINI_LIMITE = 30, 12, 25, 12
-local MINI_LER = 5                     -- o arquivo do mini-mapa é lido a cada 5 voltas (0,5 s); o app o regrava a cada 3 s
+local PASSO, LIMITE, LIMPAR = 30, 12, 25
 local SEM_TOQUE, RECOLHIDO = 3, 1
-local ESQ, CENTRO, DIR_, CIMA, BAIXO = 1, 2, 3, 1, 3
-local IMG_PAINEL, IMG_MINI = "HS3PainelTela", "HS3MiniMapa"
+local CENTRO = 2
+local IMG_PAINEL = "HS3PainelTela"
 
 local function ok(o) return o ~= nil and o:IsValid() end
 -- 26/12 (conferência): uma volta deste script levou 962 ms uma vez, com o jogo no menu de pausa, e não deu para saber em
@@ -68,37 +65,26 @@ function M.lerQuadro(t)
     return q
 end
 
-function M.lerMini(t)
-    local c = campos(t)
-    local m = { n = tonumber(c[1]), foto = c[2], canto = c[3], lado = tonumber(c[4]), bate = c[5] }
-    if not m.n or m.n < 1 or not foto_ok(m.foto) or not m.lado or m.lado < 50 then return nil end
-    if not (m.canto == "sd" or m.canto == "se" or m.canto == "id" or m.canto == "ie") then m.canto = "se" end
-    return m
-end
-
--- o jogador e as imagens ficam guardados: nada de procurar objeto a cada volta (regra de 02/12, card.lua)
+-- o jogador e a imagem ficam guardados: nada de procurar objeto a cada volta (regra de 02/12, card.lua)
 local function jogador()
     if not ok(L.pc) then L.pc = FindFirstOf("HS3PlayerController") end
     return L.pc
 end
-local function imagem(nome)
-    L.imgs = L.imgs or {}
-    if ok(L.imgs[nome]) then return L.imgs[nome] end
+local function imagem()
+    if ok(L.img) then return L.img end                     -- o HUD é refeito ao trocar de reserva: aí a de antes não vale
     local hud = FindFirstOf("W_HS3DefaultHUDLayout_C"); if not ok(hud) then return nil end
     local tree = hud.WidgetTree; if not ok(tree) then return nil end
     local raiz = tree.RootWidget; if not ok(raiz) then return nil end
     for k = 0, raiz:GetChildrenCount() - 1 do
         local c = raiz:GetChildAt(k)
-        if ok(c) and c:GetFName():ToString():find(nome, 1, true) then L.imgs[nome] = c; return c end
+        if ok(c) and c:GetFName():ToString():find(IMG_PAINEL, 1, true) then L.img = c; return c end
     end
-    local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), tree, FName(nome))
+    local img = StaticConstructObject(StaticFindObject("/Script/UMG.Image"), tree, FName(IMG_PAINEL))
     if not ok(img) then return nil end
     img:SetVisibility(RECOLHIDO)
     local slot = raiz:AddChildToOverlay(img)
     if ok(slot) then slot:SetHorizontalAlignment(CENTRO); slot:SetVerticalAlignment(CENTRO) end
-    L.imgs[nome] = img
-    -- imagem nova (o HUD é refeito ao trocar de reserva ou voltar da sede): o que se sabia da anterior não vale
-    if nome == IMG_MINI then L.mini_visivel, L.mini_n, L.mini_canto = false, nil, nil end
+    L.img = img
     return img
 end
 
@@ -144,7 +130,6 @@ local function conferirTamanho(ctx, pc, img, larg)
     L.modo = "escala"
     ctx.log(string.format("painel no jogo: a imagem ficou com %.0f em vez de %.0f; passa a ser esticada", d.X, larg / e))
     if L.atual then L.atual.n, L.atual.lido = -1, nil end
-    L.mini_n = nil
 end
 
 local function limpar()
@@ -219,7 +204,7 @@ local function abrir(ctx, p)
     elseif pc.bShowMouseCursor then motivo = "menu" end      -- já há uma janela do jogo (ou a lista de munição) aberta
     if motivo then estado(ctx, "recusada " .. p.seq .. " " .. motivo); return end
     local t0 = os.clock()
-    local img = imagem(IMG_PAINEL)
+    local img = imagem()
     demorou(ctx, "achar a imagem do painel", t0); t0 = os.clock()
     if not img or not pintar(pc, img, ctx.DIR .. "cards\\" .. p.foto, p.larg, p.alt) then
         estado(ctx, "recusada " .. p.seq .. " imagem"); return
@@ -252,56 +237,6 @@ local function abrir(ctx, p)
     end)
 end
 
--- o mini-mapa: uma imagem pequena num canto, que nunca pega o mouse. Some com o painel, com menu do jogo e na tela de abate
-local function esconderMini()
-    if not L.mini_visivel then return end
-    L.mini_visivel = false
-    pcall(function() local img = L.imgs and L.imgs[IMG_MINI]; if ok(img) then img:SetVisibility(RECOLHIDO) end end)
-end
-local function mini(ctx)
-    -- o arquivo só é aberto a cada 0,5 s (o mini-mapa muda no máximo 2 vezes por segundo); nas outras voltas vale o
-    -- que foi lido, e o que muda na hora (menu do jogo aberto, painel, tela de abate) continua conferido a cada volta
-    L.mini_vez = (L.mini_vez or 0) + 1
-    if L.mini_vez % MINI_LER == 1 or L.mini_m == nil then
-        local t0 = os.clock()
-        local t = ler(ctx.DIR .. "cards\\ptela_mini.txt")
-        demorou(ctx, "ler o arquivo do mini-mapa", t0)
-        L.mini_m = t and M.lerMini(t) or false
-    end
-    local m = L.mini_m
-    if not m then L.mini_bate = nil; return esconderMini() end
-    if m.bate ~= L.mini_bate then L.mini_bate, L.mini_visto = m.bate, os.time() end
-    if os.time() - (L.mini_visto or 0) > MINI_LIMITE then return esconderMini() end
-    local pc = jogador()
-    if L.atual or _G.HS3_TELA_ABATE or not ok(pc) or not ok(pc.Pawn) or pc.bShowMouseCursor then return esconderMini() end
-    local img = imagem(IMG_MINI); if not ok(img) then return end
-    if m.n ~= L.mini_n or m.lado ~= L.mini_lado then
-        local t0 = os.clock()
-        local pintou = pintar(pc, img, ctx.DIR .. "cards\\" .. m.foto, m.lado, m.lado)
-        demorou(ctx, "carregar a foto do mini-mapa", t0)
-        if not pintou then return end
-        L.mini_n, L.mini_lado = m.n, m.lado
-    end
-    if m.canto ~= L.mini_canto or not L.mini_visivel then
-        local slot = img.Slot
-        if ok(slot) then
-            local e = escala(pc)
-            local mx, my = 28 / e, 28 / e
-            slot:SetHorizontalAlignment(m.canto:sub(2, 2) == "d" and DIR_ or ESQ)
-            slot:SetVerticalAlignment(m.canto:sub(1, 1) == "s" and CIMA or BAIXO)
-            slot:SetPadding({ Left = mx, Right = mx, Top = my, Bottom = my })
-        end
-        L.mini_canto = m.canto
-        img:SetVisibility(SEM_TOQUE)
-        L.mini_visivel = true
-        L.mini_voltas = 0
-    end
-    if not L.modo then
-        L.mini_voltas = (L.mini_voltas or 0) + 1
-        if L.mini_voltas % 5 == 0 then pcall(conferirTamanho, ctx, pc, img, m.lado) end
-    end
-end
-
 -- chamado a cada 0,1 s pelo main.lua. ctx = { DIR, log }
 function M.passo(ctx)
     local agora = os.time()
@@ -311,8 +246,6 @@ function M.passo(ctx)
         local f = io.open(ctx.DIR .. "cards\\ptela_mod.txt", "w"); if f then f:write(tostring(agora)); f:close() end
         demorou(ctx, "gravar a marca do script", t0)
     end
-    local fezM, eM = pcall(mini, ctx)
-    if not fezM and eM ~= L.mini_erro then L.mini_erro = eM; ctx.log("mini-mapa no jogo: " .. tostring(eM)) end
     local arq = ctx.DIR .. "cards\\ptela_cmd.txt"
     local t0 = os.clock()
     local t = ler(arq)

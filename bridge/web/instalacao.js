@@ -84,12 +84,9 @@ function desenharInstalacao() {
       ${ajCfg("cao_alcance_maior", false, "Cães com alcance maior (150 m)", "Ligado: até 150 m o cão atende o seu comando (de fábrica: 80 m), fareja e enxerga animais (de fábrica: faro 80 m, visão 55 m) e faz o acuar e o traz (de fábrica: acuar 100 m, traz 40 m). O ouvido fica nos 250 m do jogo. Vale na hora, só enquanto o jogo está aberto; desligar volta aos números do jogo. Não mexe no save.")}
       ${lunetaTeclaEscolha()}
       ${municaoTeclaEscolha()}`),
-    ajBloco("Painel e mini-mapa no jogo", `
-      ${ajCfg("painel_no_jogo", true, "Painel e mini-mapa desenhados dentro do jogo", "O painel do app (Mochila, Missões, Animais, Caçadas, Mapa e Ajustes) e o mini-mapa aparecem dentro do jogo, como os cards e as fichas: sem janela por cima e sem sair do jogo, e funcionam também com o jogo em Tela cheia. O app precisa estar aberto e o computador precisa ter o Edge ou o Chrome (ele trabalha escondido, sem abrir janela). Na primeira vez depois de atualizar, feche e abra o jogo. Desligado, o painel abre numa janela por cima do jogo (jogo em Janela sem borda) e não há mini-mapa.")}
-      ${ajCfg("minimapa", true, "Mini-mapa num canto do jogo", "Um mapa pequeno do app fica num canto da tela enquanto você anda na reserva, com você no meio: animais marcados, zonas, pino, rota e barracas, como no mapa do app. Ele não pega o mouse nem o teclado, e some quando o painel, um menu, o mapa do jogo ou a tela de abate estão abertos.")}
-      <div class="aj-filhos aj-mini">${ajEscolha("minimapa_canto", cfg.minimapa_canto || "se", "Canto", [["se", "No alto, à esquerda"], ["sd", "No alto, à direita (onde ficam as missões do jogo)"], ["ie", "Embaixo, à esquerda"], ["id", "Embaixo, à direita"]])}
-        ${ajEscolha("minimapa_tamanho", cfg.minimapa_tamanho || "m", "Tamanho", [["p", "Pequeno"], ["m", "Médio"], ["g", "Grande"]])}</div>
-      ${mochilaTeclaEscolha()}${mapaTeclaEscolha()}`)];
+    ajBloco("Painel no jogo", `
+      ${ajCfg("painel_no_jogo", true, "Painel desenhado dentro do jogo", "O painel do app (Mochila e Missões) aparece dentro do jogo, como os cards e as fichas: sem janela por cima e sem sair do jogo, e funciona também com o jogo em Tela cheia. O app precisa estar aberto e o computador precisa ter o Edge ou o Chrome (ele trabalha escondido, sem abrir janela). Na primeira vez depois de atualizar, feche e abra o jogo. Desligado, o painel abre numa janela por cima do jogo (jogo em Janela sem borda).")}
+      ${mochilaTeclaEscolha()}`)];
 
   const carreira = [ajBloco("Carreiras e jogo novo", `<p>${carr ? `Carreira em uso: <b>${esc(carr)}</b>` : "O app descobre o save quando você entra no jogo."}</p>
       <button class="kit-btn sec" onclick="instZerar()">Começar do zero no app</button>`,
@@ -127,15 +124,13 @@ function desenharInstalacao() {
       <button class="kit-btn sec" onclick="desinstalarAbrir()">Desinstalar…</button>`)] : [])];
 
   // 22/12 (usuário: "criar abas nos ajustes pra não ficar uma lista enorme de coisas")
-  // 26/12 (lista do usuário, item 3): no painel por cima do jogo ficam só os ajustes que se mexem jogando
-  const abas = NO_JOGO ? [["jogo", "No jogo", noJogo], ["voz", "Voz e Earl", vozAjustes()], ["geral", "Geral", geral]]
-    : [["geral", "Geral", geral], ["jogo", "No jogo", noJogo], ["voz", "Voz e Earl", vozAjustes()], ...(NO_PC ? [["carreira", "Carreira", carreira]] : []), ["ajuda", "Ajuda", ajudaAba]];
-  if (!abas.some(a => a[0] === ajAba)) ajAba = NO_JOGO ? "jogo" : s.pronto || !NO_PC ? "geral" : "ajuda";
+  const abas = [["geral", "Geral", geral], ["jogo", "No jogo", noJogo], ["voz", "Voz e Earl", vozAjustes()], ...(NO_PC ? [["carreira", "Carreira", carreira]] : []), ["ajuda", "Ajuda", ajudaAba]];
+  if (!abas.some(a => a[0] === ajAba)) ajAba = s.pronto || !NO_PC ? "geral" : "ajuda";
   moModal(`<header class="mo-jan-topo"><div><h3>Ajustes</h3><small>HS3 Companion ${esc((ultimoEstado || {}).versao || "")}</small></div>
       <button class="mo-x" onclick="instFechar()" aria-label="Fechar">✕</button></header>
     <nav class="cac-abas aj-abas" role="tablist">${abas.map(([k, n]) => `<button role="tab" data-aj="${k}" class="${k === ajAba ? "ativo" : ""}" onclick="ajTrocar('${k}')">${n}</button>`).join("")}</nav>
     <div class="mo-jan-corpo inst">${abas.map(([k, , h]) => `<div class="aj-pag" data-aj="${k}" ${k === ajAba ? "" : "hidden"}>${ajColunas(h)}</div>`).join("")}</div>
-    <footer class="mo-jan-rodape">${NO_JOGO ? `<small class="item-sub aj-nota">Carreira, instalação e ajuda ficam nos Ajustes do app, fora do jogo.</small>` : ""}${s.pronto || !NO_PC || NO_JOGO ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);
+    <footer class="mo-jan-rodape">${s.pronto || !NO_PC ? `<button class="ok" onclick="instFechar()">Fechar</button>` : `<button class="sec" onclick="instFechar()">Fazer isso depois</button>`}</footer>`);
   relCarregar();
   if (typeof hiAjustes === "function") hiAjustes();
 }
@@ -163,7 +158,7 @@ const ajCfg = (chave, fabrica, nome, explica) => {
   return ajOp(fabrica ? v !== false : !!v, `post('/api/config', { chave: '${chave}', valor: this.checked })`, nome, explica);
 };
 // uma escolha entre poucas, guardada na configuração do app
-const ajEscolha = (chave, atual, nome, ops) => `<label class="aj-escolha"><span>${nome}</span><select onchange="post('/api/config', { chave: '${chave}', valor: this.value })">${ops.map(([v, n]) => `<option value="${v}" ${v === atual ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+
 // duas colunas no PC (blocos alternados, sem vão entre eles); no celular, uma só, na ordem certa
 const ajColunas = (bl) => [0, 1].map(c => `<div class="aj-col">${bl.map((b, n) => n % 2 === c ? b.replace('class="aj-bloco"', `class="aj-bloco" style="order:${n}"`) : "").join("")}</div>`).join("");
 const ajBloco = (titulo, corpo, explica) => `<section class="aj-bloco"><div class="aj-tit"><h4>${titulo}</h4>${ajMais(explica)}${ajTexto(explica)}</div>${corpo}</section>`;
@@ -342,9 +337,7 @@ const lunetaTeclaEscolha = () => teclaEscolha("luneta_tecla", ((ultimoEstado || 
 const municaoTeclaEscolha = () => teclaEscolha("municao_tecla", ((ultimoEstado || {}).config || {}).municao_teclas, "Tecla da munição",
   t => `Com a arma na mão, segure ${t} por 1 segundo: aparece no jogo a lista das munições que você tem para ela, e o mouse fica livre para clicar na que quiser. A arma é guardada e puxada já com a munição nova. Para fechar sem trocar, clique fora da lista ou aperte ${t} de novo.`);
 const mochilaTeclaEscolha = () => teclaEscolha("mochila_tecla", ((ultimoEstado || {}).config || {}).mochila_teclas, "Tecla do painel no jogo",
-  t => `Dentro da reserva, aperte ${t}: o app abre por cima do jogo, com o mouse livre e as mesmas abas do app: Mapa, Mochila (com Loja e Caminhonete), Missões, Animais, Caçadas e os Ajustes. Ele abre na aba em que você parou. Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. Precisa do jogo em Janela sem borda. A primeira vez demora um pouco mais.`);
-const mapaTeclaEscolha = () => teclaEscolha("mapa_tecla", ((ultimoEstado || {}).config || {}).mapa_teclas, "Tecla do mapa do app",
-  t => `Dentro da reserva, ${t} abre o mapa do app por cima do jogo, no lugar do mapa do jogo, com tudo o que ele faz. Aperte de novo, Esc ou clique no jogo para voltar. Para ver o mapa original, use o botão "Mapa do jogo" lá dentro. Com um menu do jogo aberto e fora da reserva, a tecla continua sendo do jogo. Para voltar ao mapa do jogo de vez, escolha Desligada.`);
+  t => `Dentro da reserva, aperte ${t}: o painel do app abre dentro do jogo, com o mouse livre: Mochila (com Loja e Caminhonete) e Missões (História e contratos do Earl). O resto fica no app. Ele abre na aba em que você parou. Aperte ${t} de novo, Esc ou clique no jogo para voltar. O jogo não pausa. A primeira vez demora um pouco mais.`);
 
 // 21/12 (usuário: "só perguntas ao Earl por enquanto ... Coloque a opção de escolher a tecla em ajustes e podendo clicar
 // na tecla pra reconhecer no app. Ou botão do mouse."): Pergunte ao Earl, com a chave grátis do Gemini do próprio usuário.
@@ -481,9 +474,6 @@ async function detectarTecla(chave, btn) {
   const txt = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Aperte a tecla ou o botão do mouse… (Esc cancela)";
-  // no painel por cima do jogo, a tecla apertada agora é a escolha, não o pedido de fechar o painel
-  btn.classList.add("aj-detectando");
-  if (NO_JOGO) post("/api/mochila_jogo", { acao: "escrevendo" }).catch(() => {});
   try {
     const r = await post("/api/detectar_tecla", { chave });
     if (r && r.ok) moAviso(`Tecla escolhida: ${r.rotulo}.`);
@@ -491,8 +481,6 @@ async function detectarTecla(chave, btn) {
   } catch { moAviso("Não deu para ler a tecla.", "erro"); }
   btn.disabled = false;
   btn.textContent = txt;
-  btn.classList.remove("aj-detectando");
-  if (NO_JOGO) setTimeout(() => post("/api/mochila_jogo", { acao: "parou" }).catch(() => {}), 500);
   if (typeof atualizar === "function") atualizar();
 }
 

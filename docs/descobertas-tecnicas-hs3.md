@@ -1392,6 +1392,10 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 
 ## Painel do app e mini-mapa desenhados dentro do jogo (26/12 15h10, `tela_jogo.py` + `Scripts/painel_tela.lua`)
 
+> **27/12 23h19, decisão do dono: o mapa do app (tecla M), o mini-mapa e as abas Animais, Caçadas e Ajustes saíram do jogo em
+> definitivo.** No painel (Y) ficam só Mochila e Missões. O que esta seção e a seguinte contam sobre mapa e mini-mapa é
+> histórico: o código foi retirado. Não propor de novo.
+
 Pedido do dono: "Quero que coloque tudo dentro do jogo... sem precisar dar alt Tab ou ficar janela de navegador por cima. Como os
 cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserva.
 
@@ -1542,3 +1546,16 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - O `.exe` não se apaga sozinho (o Windows não deixa apagar um programa aberto): a pessoa apaga no fim.
 - O pedido de confirmar só vale com `Origin` da própria página, para um site qualquer não conseguir desinstalar.
 - Provado no Windows do GitHub com o exe de verdade e um jogo de mentira, com e sem o progresso (execução 52121710476).
+
+## Trazer o carro, F8 (27/12/2026, `Scripts/carro.lua`)
+
+- `HS3PlayerStateComponent_Vehicle` herda de `HS3PlayerStateComponent_SpawnActor`: `SpawnedActors` é a lista dos carros chamados
+  na garagem desde que a reserva foi carregada (`MaxAmountOfSpawnedActors` = 1). Ela **começa vazia** a cada entrada na reserva.
+- `Server_TeleportSpawnedVehicle` com a lista vazia não faz nada e não dá erro. O mod registrava "carro trazido: OK" quatro vezes
+  seguidas sem carro nenhum no jogo. Agora lê a lista antes, confere a posição do carro 1,2 s depois e manda o evento `carro`
+  (`veio`, `pedido`, `sem_carro`, `nao_saiu`, `sem_chao`, `erro`, `sem_jogador`); sem carro, um card no jogo explica.
+- O último carro usado em cada reserva está em `VehicleSaveData.VehicleSaveData` (mapa: nível → `VehicleId`,
+  ex. `HS3VehicleDataAsset:FordF150_DefinitionData`).
+- **Não funciona, fecha o jogo:** `Server_SpawnActorFromDataAsset(ficha, transform)` chamado pelo mod (27/12 23h24, ficha já
+  carregada, `pcall` em volta não segura). Suspeita, não provada: a classe do carro (`VehicleClass`, ponteiro macio) não estava
+  carregada; a garagem do jogo carrega antes.

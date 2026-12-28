@@ -1,4 +1,4 @@
-"""Painel do app por cima do jogo (26/12): Mapa, Mochila, Loja, Caminhonete, contratos do Earl e História, em abas.
+"""Painel do app dentro do jogo (26/12): Mochila (com Loja e Caminhonete) e Missões (História e contratos do Earl).
 
 Usuário (26/12 07h55 e 08h00): "abrir a mochila inteira do app na tela do jogo ... faria todas as alterações por lá sem
 precisar ir pro app"; "use outra tecla para a mochila ... com todas as funcionalidades do app".
@@ -12,19 +12,13 @@ precisar ir pro app"; "use outra tecla para a mochila ... com todas as funcional
 - Com a janela na frente o Windows manda teclado e mouse para ela: nada chega ao jogo. O mod não participa.
 - A tecla fecha pelo app e pela página (no_jogo.js), que também cuida do Esc e do botão e pede em /api/mochila_jogo. Só a
   página sabe se você está escrevendo o nome de um setup: ela avisa, e a tecla então é só uma letra.
-- 26/12 09h50 (usuário: "substituir o mapa do jogo pelo mapa do app com todas as funcionalidades. Apertando a tecla M
-  mesmo"): a tecla do mapa abre a mesma janela na aba Mapa, quase do tamanho do jogo. O M também abre o mapa do jogo, então
-  o app pega a tecla para si (RegisterHotKey) só enquanto o jogo está na frente, você está na reserva e o mouse está preso
-  no jogo. Com um menu do jogo aberto (ou o mapa dele), na Sede e na tela inicial, o M continua sendo do jogo. O botão
-  "Mapa do jogo" abre o original.
-- Precisa do jogo em Janela sem borda: em tela cheia exclusiva nada aparece por cima.
-- 26/12 11h26 (usuário, lista de 26/12: "Faça tudo e use telas que temos com as abas. Assim não precisa de teclas novas"):
-  o painel ganhou as 5 abas do app e os Ajustes; a janela é recortada no tamanho da página (no jogo, isso tirou o
-  título e os botões do Edge, mas a faixa da barra continua).
 - 26/12 15h10 (usuário: "Quero que coloque tudo dentro do jogo... sem precisar dar alt Tab ou ficar janela de navegador
-  por cima. Como os cards e fichas aparecem"): o painel e o mini-mapa passam a ser desenhados DENTRO do jogo pelo mod,
-  com fotos da página (tela_jogo.py, ControleTela aqui). A janela do Edge fica só de reserva: vale enquanto o jogo não
-  for reaberto com o mod novo, ou se o navegador sem janela não ligar. O mini-mapa só existe dentro do jogo.
+  por cima. Como os cards e fichas aparecem"): o painel passou a ser desenhado DENTRO do jogo pelo mod, com fotos da
+  página (tela_jogo.py, ControleTela aqui). A janela do Edge fica só de reserva: vale enquanto o jogo não for reaberto
+  com o mod novo, ou se o navegador sem janela não ligar. Ela precisa do jogo em Janela sem borda.
+- 27/12 23h19 (usuário: "Mapa do app não vai pro jogo, nem mini mapa. Pode tirar em definitivo. No Y mantenha somente
+  Mochila e missões do earl com a historia. O resto ficam só no app"): o mapa (tecla M), o mini-mapa e as abas Animais,
+  Caçadas e Ajustes saíram do jogo. Não propor de novo. As abas que valem estão em ABAS (e em no_jogo.js).
 """
 import os
 import threading
@@ -33,22 +27,20 @@ import time
 import tela_jogo
 import voz_cao
 
-TECLA_PADRAO, TECLA_MAPA = "Y", "M"
+TECLA_PADRAO = "Y"
+ABAS = ("armario", "loja", "pinturas", "historia", "contratos")      # as que existem no painel (no_jogo.js)
 TITULO = "Painel no jogo"            # título da página em modo jogo: é como a janela é achada
 ESPERA_ABRIR_S = 10
 MESMO_TOQUE_S = 0.4                  # o mesmo toque chega pelo teclado e pela página
 FORA_S = 0.3                         # outra janela na frente por esse tempo: a mochila se esconde
-MINI_TAM = {"p": 0.17, "m": 0.22, "g": 0.28}       # lado do mini-mapa, em fração da altura do jogo
-MINI_CANTOS = ("se", "sd", "ie", "id")             # superior/inferior + esquerdo/direito (no alto à direita ficam as missões do jogo)
 TELA_CHEIA = "o painel do app não aparece com o jogo em tela cheia. Nas opções de vídeo do jogo, escolha Janela sem borda"
 
 
-def lugar(ret, aba="painel"):
-    """(x, y, largura, altura) no meio da janela do jogo (esquerda, topo, direita, baixo). O mapa ocupa quase tudo."""
+def lugar(ret):
+    """(x, y, largura, altura) no meio da janela do jogo (esquerda, topo, direita, baixo)."""
     e, t, d, b = ret
     lj, aj = max(1, d - e), max(1, b - t)
-    pl, pa = (0.96, 0.95) if aba == "mapa" else (0.70, 0.90)
-    larg, alt = min(lj, max(round(lj * pl), 1000)), min(aj, max(round(aj * pa), 700))
+    larg, alt = min(lj, max(round(lj * 0.70), 1000)), min(aj, max(round(aj * 0.90), 700))
     return e + (lj - larg) // 2, t + (aj - alt) // 2, larg, alt
 
 
@@ -84,9 +76,6 @@ class Janelas:
             f = getattr(u, nome)
             f.argtypes, f.restype = args, volta
 
-        u.RegisterHotKey.argtypes, u.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT], [wintypes.HWND, ctypes.c_int]
-        u.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT, wintypes.UINT]
-        self.presa = None                 # a tecla que está presa agora (só a linha do laço mexe nisto)
         g = self.g = ctypes.WinDLL("gdi32")
         P = ctypes.c_ssize_t
         for f, args, volta in ((u.GetWindowLongPtrW, [wintypes.HWND, ctypes.c_int], P), (u.SetWindowLongPtrW, [wintypes.HWND, ctypes.c_int, P], P),
@@ -98,41 +87,6 @@ class Janelas:
                                (g.DeleteObject, [wintypes.HANDLE], wintypes.BOOL)):
             f.argtypes, f.restype = args, volta
         self.recorte = {}                 # janela -> (largura, altura, fx, fy, raio) do recorte em uso
-
-    def prender(self, vk):
-        """Pega a tecla para o app: enquanto presa, ela não chega ao jogo nem a outro programa. None solta. Vale também
-        com Shift, Ctrl e Alt apertados (correr, agachar e olhar em volta)."""
-        if vk == self.presa:
-            return
-        if self.presa is not None:
-            for m in range(8):
-                self.u.UnregisterHotKey(None, 0x3A0 + m)
-        self.presa = vk
-        if vk is not None and not self.u.RegisterHotKey(None, 0x3A0, 0x4000, vk):       # 0x4000: segurar não repete
-            print("mapa no jogo: outro programa já usa essa tecla; o mapa do jogo abre junto")
-        if vk is not None:
-            for m in range(1, 8):
-                self.u.RegisterHotKey(None, 0x3A0 + m, 0x4000 | m, vk)
-
-    def presa_apertada(self):
-        """Chegou um toque da tecla presa desde a última consulta?"""
-        msg, veio = self.wt.MSG(), False
-        while self.u.PeekMessageW(self.ct.byref(msg), None, 0x0312, 0x0312, 1):
-            veio = True
-        return veio
-
-    def mouse_solto(self):
-        """O ponteiro do mouse está à vista: o jogo tem um menu, o mapa ou outra tela aberta."""
-        class Info(self.ct.Structure):
-            _fields_ = [("tam", self.wt.DWORD), ("flags", self.wt.DWORD), ("cursor", self.wt.HANDLE), ("pos", self.wt.POINT)]
-        i = Info(self.ct.sizeof(Info), 0, None, self.wt.POINT())
-        return bool(self.u.GetCursorInfo(self.ct.byref(i)) and i.flags & 1 and i.cursor)
-
-    def apertar(self, vk):
-        cod = self.u.MapVirtualKeyW(vk, 0)
-        self.u.keybd_event(vk, cod, 0, 0)
-        time.sleep(0.06)
-        self.u.keybd_event(vk, cod, 2, 0)
 
     def frente(self):
         return self.u.GetForegroundWindow()
@@ -274,59 +228,37 @@ class Janelas:
 
 
 class Controle:
-    """Quando mostrar e quando esconder (testável: jan e abrir vêm de fora). Duas teclas, a mesma janela: "painel"
-    (Mochila, contratos, História) e "mapa". A tecla da aba que está à vista fecha; a da outra troca de aba."""
+    """Quando mostrar e quando esconder o painel (testável: jan e abrir vêm de fora). A mesma tecla abre e fecha."""
 
     def __init__(self, jan, abrir, pode, jogo_na_frente, avisar):
         self.jan, self.abrir_pagina, self.pode, self.jogo_na_frente, self.avisar = jan, abrir, pode, jogo_na_frente, avisar
         self.h = self.jogo = None
         self.aberta = self.visto = self.escrevendo = False
-        self.aba = "painel"
-        self.antes = {"painel": True, "mapa": True}     # tecla já apertada ao começar não conta
-        self.ultima = {}                  # quando cada tecla foi atendida: a página e o app veem o mesmo toque
+        self.antes = True                 # tecla já apertada ao começar não conta
+        self.ultima = -9                  # quando a tecla foi atendida: a página e o app veem o mesmo toque
         self.fora = None
         self.pedido = None
-        self.solta_ate = 0                # até quando a tecla do mapa é do jogo
-        self.abrir_mapa_jogo = None
         self.trava = threading.RLock()    # a página responde por outra linha do programa
 
-    def passo(self, agora, tecla, mapa=False, vk_mapa_jogo=None, mapa_vale=True):
-        """mapa_vale: a tecla do mapa é do app neste instante. O que conta é a hora em que ela desceu: no toque que fecha o
-        mapa do jogo ela ainda era do jogo (26/12, no jogo: o do app abria em seguida)."""
+    def passo(self, agora, tecla):
         with self.trava:
-            self._passo(agora, tecla, mapa, vk_mapa_jogo, mapa_vale)
-
-    def _passo(self, agora, tecla, mapa, vk_mapa_jogo, mapa_vale):
-        apertou = [q for q, t in (("painel", tecla), ("mapa", mapa)) if t and not self.antes[q]]
-        self.antes = {"painel": tecla, "mapa": mapa}
-        pedido, self.pedido = self.pedido, None
-        if self.abrir_mapa_jogo and agora >= self.abrir_mapa_jogo:
-            self.abrir_mapa_jogo = None
-            if vk_mapa_jogo and self.jogo_na_frente():
-                self.jan.apertar(vk_mapa_jogo)
-            return
-        if "mapa" in apertou and (agora < self.solta_ate or not (mapa_vale or self.aberta)):
-            apertou.remove("mapa")
-        if not self.aberta:
+            apertou, self.antes = tecla and not self.antes, tecla
+            pedido, self.pedido = self.pedido, None
+            if self.aberta:
+                return self._com_ela_aberta(agora, apertou, pedido)
             # a página fechou por este mesmo toque antes de o app o ver: não abre de novo
-            apertou = [q for q in apertou if agora - self.ultima.get(q, -9) >= MESMO_TOQUE_S]
-            if apertou and self.jogo_na_frente() and self.pode():
-                self.ultima[apertou[0]] = agora
-                self.mostrar(apertou[0])
-            return
-        if not self.jan.existe(self.h):               # fechou no X
+            if apertou and agora - self.ultima >= MESMO_TOQUE_S and self.jogo_na_frente() and self.pode():
+                self.ultima = agora
+                self.mostrar()
+
+    def _com_ela_aberta(self, agora, apertou, pedido):
+        if not self.jan.existe(self.h) or pedido == "fechar":         # fechou no X, ou a página pediu
             return self.esconder()
-        if pedido == "fechar":
-            return self.esconder()
-        if pedido == "mapa_jogo":
-            self.esconder()
-            self.abrir_mapa_jogo, self.solta_ate = agora + 0.3, agora + 1.2
-            return
         frente = self.jan.frente()
         if frente == self.h:
             self.visto, self.fora = True, None
             if apertou and not self.escrevendo:
-                self.tecla(apertou[0], agora)
+                self.tecla(agora)
             return
         if apertou and frente == self.jogo:           # a janela não pegou a frente: a tecla ainda fecha
             return self.esconder()
@@ -335,32 +267,25 @@ class Controle:
             if agora - self.fora >= FORA_S:           # clicou no jogo ou foi para outra janela
                 self.esconder(voltar=False)
 
-    def tecla(self, qual, agora):
-        """Uma das duas teclas, com a janela na frente. Devolve à página o que ela deve mostrar."""
+    def tecla(self, agora):
+        """A tecla com o painel à vista: fecha. Devolve True se ele está fechado depois dela."""
         with self.trava:
-            if not self.aberta:
-                return {"fechou": True}
-            if agora - self.ultima.get(qual, -9) < MESMO_TOQUE_S:
-                return {"aba": self.aba}
-            self.ultima[qual] = agora
-            if qual == self.aba:
+            if self.aberta and agora - self.ultima >= MESMO_TOQUE_S:
+                self.ultima = agora
                 self.esconder()
-                return {"fechou": True}
-            self.aba = qual
-            return {"aba": qual}
+            return not self.aberta
 
-    def mostrar(self, aba="painel"):
+    def mostrar(self):
         if self.jan.tela_cheia():
             return self.avisar(TELA_CHEIA)
-        self.jogo, self.aba = self.jan.frente(), aba
+        self.jogo = self.jan.frente()
         if not self.jan.existe(self.h):
             self.h = self.jan.achar()
         if not self.h:
             self.h = self.abrir_pagina()
         if not self.h:
-            self.solta_ate = time.monotonic() + 60    # sem a janela, o M volta a ser do jogo
             return self.avisar("não consegui abrir o painel do app no jogo (ele precisa do Edge ou do Chrome)")
-        self.jan.mostrar(self.h, *lugar(self.jan.retangulo(self.jogo), aba))
+        self.jan.mostrar(self.h, *lugar(self.jan.retangulo(self.jogo)))
         self.aberta, self.visto, self.fora, self.pedido = True, self.jan.frente() == self.h, None, None
         self.escrevendo = False
 
@@ -384,75 +309,32 @@ class Controle:
 
 
 class ControleTela(Controle):
-    """As mesmas duas teclas, com o painel desenhado DENTRO do jogo (tela_jogo.Tela) no lugar da janela do Edge. O jogo
+    """A mesma tecla, com o painel desenhado DENTRO do jogo (tela_jogo.Tela) no lugar da janela do Edge. O jogo
     continua na frente o tempo todo: não há janela para pegar nem devolver o teclado."""
 
     def __init__(self, jan, tela, pode, jogo_na_frente, avisar):
         super().__init__(jan, lambda: None, pode, jogo_na_frente, avisar)
         self.tela = tela
-        self.recusou = None               # aba pedida que o jogo não mostrou: quem chamou abre a janela de reserva
+        self.recusou = False              # o jogo não mostrou: quem chamou abre a janela de reserva
         tela.fechar_pedido = self._pedir_fechar
         tela.escrevendo = lambda: self.escrevendo
 
     def _pedir_fechar(self):
         self.pedido = "fechar"
 
-    def _passo(self, agora, tecla, mapa, vk_mapa_jogo, mapa_vale):
-        apertou = [q for q, t in (("painel", tecla), ("mapa", mapa)) if t and not self.antes[q]]
-        self.antes = {"painel": tecla, "mapa": mapa}
-        pedido, self.pedido = self.pedido, None
-        if self.abrir_mapa_jogo and agora >= self.abrir_mapa_jogo:
-            self.abrir_mapa_jogo = None
-            if vk_mapa_jogo and self.jogo_na_frente():
-                self.jan.apertar(vk_mapa_jogo)
-            return
-        if "mapa" in apertou and (agora < self.solta_ate or not (mapa_vale or self.aberta)):
-            apertou.remove("mapa")
-        if not self.aberta:
-            apertou = [q for q in apertou if agora - self.ultima.get(q, -9) >= MESMO_TOQUE_S]
-            if apertou and self.jogo_na_frente() and self.pode():
-                self.ultima[apertou[0]] = agora
-                self.mostrar(apertou[0])
-            return
+    def _com_ela_aberta(self, agora, apertou, pedido):
         if pedido == "fechar" or not self.jogo_na_frente() or not self.tela.viva():      # botão, clique fora, alt-tab, tela de abate
             return self.esconder()
-        if pedido == "mapa_jogo":
-            self.esconder()
-            self.abrir_mapa_jogo, self.solta_ate = agora + 0.3, agora + 1.2
-            return
         if apertou and not self.escrevendo:
-            self.tecla(apertou[0], agora)
+            self.tecla(agora)
 
-    def tecla(self, qual, agora):
-        with self.trava:
-            if not self.aberta:
-                return {"fechou": True}
-            if agora - self.ultima.get(qual, -9) < MESMO_TOQUE_S:
-                return {"aba": self.aba}
-            self.ultima[qual] = agora
-            if qual == self.aba:
-                self.esconder()
-                return {"fechou": True}
-            self.aba = qual
-            self.tela.ir(qual)
-            return {"aba": qual}
-
-    def aba_mudou(self, qual):
-        """A página trocou de aba por um clique: o mapa é maior que o resto, e o tamanho no jogo acompanha."""
-        with self.trava:
-            if self.aberta and qual != self.aba:
-                self.aba = qual
-                self.tela.ir(qual, trocar=False)
-            else:
-                self.aba = qual
-
-    def mostrar(self, aba="painel"):
-        self.jogo, self.aba = self.jan.frente(), aba
-        r = self.tela.abrir(aba, self.jogo)
+    def mostrar(self):
+        self.jogo = self.jan.frente()
+        r = self.tela.abrir(self.jogo)
         if r is None:                      # o jogo recusou agora (menu dele aberto, tela de abate): nada a fazer
             return
         if not r:
-            self.recusou = aba
+            self.recusou = True
             return
         self.aberta, self.visto, self.fora, self.pedido, self.escrevendo = True, True, None, None, False
 
@@ -472,42 +354,21 @@ class MochilaJogo:
     def mochila_teclas_info(self):
         return self.tecla_info("mochila_tecla", self.mochila_tecla())
 
-    def mapa_tecla(self):
-        t = self.cfg.get("mapa_tecla", TECLA_MAPA)
-        return t if t in voz_cao.TECLAS else None
+    def _mj_tecla(self):
+        """A tecla do painel que vale agora; None se está desligada ou repetida com outra do app."""
+        return voz_cao.tecla_que_vale(self.cfg, "mochila_tecla", self.mochila_tecla())
 
-    def mapa_teclas_info(self):
-        """Como as outras, mas a tecla do mapa do jogo não é "ocupada": o app fica no lugar dele."""
-        i = self.tecla_info("mapa_tecla", self.mapa_tecla())
-        do_jogo = self._tecla_mapa_jogo()
-        for k in i["teclas"]:
-            if k["k"] == do_jogo:
-                k["ocupada"] = None
-        if i["tecla"] == do_jogo:
-            i["ocupada"] = None
-        if do_jogo:
-            i["livres"] = [do_jogo] + [k for k in i["livres"] if k != do_jogo]
-        return i
-
-    def _tecla_mapa_jogo(self):
-        """A tecla que abre o mapa do jogo (M de fábrica), pelo nome do app."""
-        ues = voz_cao.ler_teclas_jogo(self.caminho("teclas_jogo.txt"))[0].get("IA_Shortcut_Map") or []
-        return next((n for n, v in voz_cao.TECLAS.items() if v[1] in ues), None)
-
-    def _mj_teclas(self):
-        """(tecla do painel, tecla do mapa) que valem agora; None na que está desligada ou repetida."""
-        return (voz_cao.tecla_que_vale(self.cfg, "mochila_tecla", self.mochila_tecla()),
-                voz_cao.tecla_que_vale(self.cfg, "mapa_tecla", self.mapa_tecla()))
-
-    def minimapa_ligado(self):
-        return bool(self.cfg.get("minimapa", True))
+    def _mj_aba(self):
+        """A aba em que você parou. Uma que não existe mais no painel (Mapa, Animais, Ajustes... até 27/12) não conta."""
+        a = self.cfg.get("painel_aba")
+        return a if a in ABAS else None
 
     def painel_no_jogo_ligado(self):
-        """O painel e o mini-mapa desenhados dentro do jogo (Ajustes). Com anti-trapaça no jogo, nada disso liga."""
+        """O painel desenhado dentro do jogo (Ajustes). Com anti-trapaça no jogo, nada disso liga."""
         return bool(self.cfg.get("painel_no_jogo", True)) and not self.protecao_ativa()
 
     def cuidar_mochila_jogo(self):
-        ligado = (any(self._mj_teclas()) or (self.minimapa_ligado() and self.painel_no_jogo_ligado())) and os.name == "nt"
+        ligado = self._mj_tecla() and os.name == "nt"
         t = getattr(self, "_mj_linha", None)
         if ligado and not (t and t.is_alive()):
             self._mj_linha = threading.Thread(target=self._mj_laco, daemon=True)
@@ -520,7 +381,7 @@ class MochilaJogo:
             local = os.environ.get("LOCALAPPDATA") or os.path.dirname(os.path.abspath(__file__))
             t = self._tela = tela_jogo.Tela(f"http://127.0.0.1:{self.cfg['porta']}", lambda: self.caminho("cards"), avisar,
                                             os.path.join(local, "HS3Companion", "perfil_tela"))
-            t.aba_guardada = lambda: self.cfg.get("painel_aba")
+            t.aba_guardada = self._mj_aba
             # o perfil das versões 0.1.564 a 0.1.566: o Edge tinha entrado sozinho na conta da Microsoft nele
             threading.Thread(target=tela_jogo.fechar_sobra, args=(os.path.join(local, "HS3Companion", "perfil_jogo"),), daemon=True).start()
         return t
@@ -543,59 +404,34 @@ class MochilaJogo:
         self._mj_edge = ce
         ce.recolher()
         ct.recolher()
-        sobra = jan.achar("Mini-mapa HS3")          # a janela do mini-mapa das versões até a 0.1.563
-        if sobra:
-            jan.esconder(sobra)
-            jan.fechar(sobra)
-        vez, vale_mapa, vk_jogo, avisou = 0, False, None, False
+        vez, avisou = 0, False
         while True:
             time.sleep(0.02)
-            painel, mapa = self._mj_teclas()
-            no_jogo = self.painel_no_jogo_ligado()
-            com_mini = self.minimapa_ligado() and no_jogo
-            if not painel and not mapa and not com_mini:
+            painel, no_jogo = self._mj_tecla(), self.painel_no_jogo_ligado()
+            if not painel:
                 for x in (ce, ct):
                     if x.aberta:
                         x.esconder()
-                jan.prender(None)
-                tela.passo_mini(False)
                 return
             try:
                 agora, vez = time.monotonic(), vez + 1
                 if not ce.aberta and not ct.aberta:        # fechado: escolhe por onde o próximo abre
                     novo = ct if no_jogo and tela.disponivel() else ce
                     if novo is not c:
-                        novo.antes = dict(c.antes)         # tecla que já estava apertada não vale de novo
+                        novo.antes = c.antes               # tecla que já estava apertada não vale de novo
                         c = self._mj = novo
-                aberta = ce.aberta or ct.aberta
-                solta_ate = max(ce.solta_ate, ct.solta_ate)
-                vk = voz_cao.TECLAS[mapa][0] if mapa else None
-                if vez % 5 == 1:                        # a cada 0,1 s: o M é do app ou do jogo agora?
-                    vale_mapa = bool(mapa and not aberta and agora >= solta_ate and voz_cao.jogo_na_frente()
-                                     and self.em_reserva() and not jan.mouse_solto() and (c is ct or not jan.tela_cheia()))
-                    if vez % 250 == 1:
-                        n = self._tecla_mapa_jogo()
-                        vk_jogo = voz_cao.TECLAS[n][0] if n else None
-                jan.prender(vk if vale_mapa and not aberta and agora >= solta_ate and vk > 6 else None)     # botão do mouse não prende
-                foi = voz_cao.tecla_foi_apertada
-                m = bool(vk and (foi(vk) | jan.presa_apertada()))
-                c.passo(agora, bool(painel and foi(voz_cao.TECLAS[painel][0])), m, vk_jogo, vale_mapa)
+                c.passo(agora, voz_cao.tecla_foi_apertada(voz_cao.TECLAS[painel][0]))
                 if c is ct and ct.recusou:              # por dentro do jogo não deu (navegador sem janela): abre já pela janela
-                    aba, ct.recusou = ct.recusou, None
-                    ce.antes = dict(ct.antes)
+                    ct.recusou, ce.antes = False, ct.antes
                     c = self._mj = ce
-                    ce.mostrar(aba)
+                    ce.mostrar()
                 if c is ce and ce.aberta and no_jogo and not avisou and not tela.falhou and not tela.mod_vivo():
                     avisou = True                       # o jogo aberto ainda está com o mod de antes da atualização
                     avisar("para o painel abrir dentro do jogo, feche e abra o jogo uma vez (por enquanto ele abre numa janela por cima)")
-                if vez % 12 == 5:                       # 4 vezes por segundo: o mini-mapa e o navegador sem janela
+                if vez % 12 == 5:                       # 4 vezes por segundo: o navegador sem janela
                     tela.poupar(no_jogo and tela.mod_vivo())
-                    reserva = self.em_reserva()
-                    if no_jogo and reserva and tela.disponivel() and not tela.pronta():
+                    if no_jogo and self.em_reserva() and tela.disponivel() and not tela.pronta():
                         tela.aquecer()
-                    na_frente = voz_cao.jogo_na_frente()
-                    tela.passo_mini(com_mini and reserva and not ce.aberta, self.cfg.get("minimapa_canto", "se"),
-                                    MINI_TAM.get(self.cfg.get("minimapa_tamanho", "m"), MINI_TAM["m"]), jan.frente() if na_frente else None)
             except Exception as e:
                 print("painel no jogo:", repr(e))
                 time.sleep(1)
@@ -610,33 +446,24 @@ class MochilaJogo:
             time.sleep(0.05)
         return None
 
-    def mochila_jogo_pedido(self, acao=None, qual=None, nome=None):
-        """/api/mochila_jogo: a página pede para fechar ou para abrir o mapa do jogo, repassa uma das teclas, diz em que aba
-        está, ou avisa que você começou ou parou de escrever. Devolve a aba que vale."""
+    def mochila_jogo_pedido(self, acao=None, nome=None):
+        """/api/mochila_jogo: a página pede para fechar, repassa a tecla, diz em que aba está, ou avisa que você começou
+        ou parou de escrever. "fechou" diz se o painel está fechado depois do pedido."""
         c = getattr(self, "_mj", None)
-        if not c or acao not in (None, "fechar", "mapa_jogo", "tecla", "aba", "escrevendo", "parou", "ir"):
+        if not c or acao not in ("fechar", "tecla", "aba", "escrevendo", "parou"):
             return {"ok": False}
-        if acao == "ir":                  # o app manda o painel mostrar uma aba (a página vê em /api/estado: painel_ir)
-            if not isinstance(qual, str) or not qual or len(qual) > 40:
-                return {"ok": False}
-            self._mj_ir = {"aba": qual, "n": int(time.time() * 1000)}
-            return {"ok": True, "aba": c.aba}
-        if acao in ("fechar", "mapa_jogo"):
+        if acao == "fechar":
             c.pedido = acao
-        elif acao == "tecla" and qual in ("painel", "mapa"):
-            return {"ok": True, **c.tecla(qual, time.monotonic())}
-        elif acao == "aba" and qual in ("painel", "mapa"):
+        elif acao == "tecla":
+            return {"ok": True, "fechou": c.tecla(time.monotonic())}
+        elif acao == "aba":
             # a aba em que você parou fica com o app (o navegador sem janela é visitante: não guarda nada)
-            if qual == "painel" and isinstance(nome, str) and nome.isalpha() and len(nome) <= 20 and nome != self.cfg.get("painel_aba"):
+            if nome in ABAS and nome != self.cfg.get("painel_aba"):
                 self.cfg["painel_aba"] = nome
                 self.salvar_cfg_protecao()                # grava o config.json
-            if isinstance(c, ControleTela):
-                c.aba_mudou(qual)
-            else:
-                c.aba = qual
-        elif acao in ("escrevendo", "parou"):
+        else:
             c.escrevendo = acao == "escrevendo"
-        return {"ok": True, "aba": c.aba}
+        return {"ok": True}
 
     def mochila_jogo_sair(self):
         """O app vai fechar: nada fica para trás (janela escondida, painel no jogo, navegador sem janela)."""

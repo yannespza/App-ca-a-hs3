@@ -215,14 +215,12 @@ try:
         confere(st == 200, "POST /api/novidade_vista responde")
     except Exception as e:
         confere(False, f"POST /api/novidade_vista responde ({e})")
-    # --- 26/12: mini-mapa (opções e o que a página pergunta) e o carro pelo botão do mapa, com a regra do F8
+    # --- 26/12: painel dentro do jogo (opções e o que a página pergunta) e o carro pelo botão do mapa, com a regra do F8
     try:
         _cf = json.loads(get("/api/estado")[1])["config"]
-        confere(_cf.get("minimapa") is True and _cf.get("minimapa_canto") == "se" and _cf.get("minimapa_tamanho") == "m" and _cf.get("painel_ir") is None
-                and _cf.get("painel_no_jogo") is True and _cf.get("visual_pc") == "",
-                "painel e mini-mapa dentro do jogo: ligados de fábrica; mini-mapa no alto à esquerda, médio")
-        confere(k.configurar("minimapa_canto", "id")["ok"] and k.cfg["minimapa_canto"] == "id" and not k.configurar("minimapa_canto", "xx").get("ok")
-                and k.configurar("minimapa_tamanho", "g")["ok"] and not k.configurar("minimapa_tamanho", "x").get("ok"), "mini-mapa: canto e tamanho só com valores que existem")
+        confere(_cf.get("painel_no_jogo") is True and _cf.get("visual_pc") == "" and not [c for c in _cf if "mini" in c or "mapa_tecla" in c],
+                "painel dentro do jogo: ligado de fábrica; mapa e mini-mapa não existem mais")
+        confere(not k.configurar("mapa_tecla", "M").get("ok") and not k.configurar("minimapa", True).get("ok"), "mapa e mini-mapa no jogo: opções recusadas")
         confere(k.configurar("visual_pc", "cabana")["ok"] and k.cfg["visual_pc"] == "cabana"
                 and not k.configurar("visual_pc", "../x").get("ok") and not k.configurar("visual_pc", 3).get("ok"), "o visual do app do PC fica guardado para o painel do jogo")
         confere(k.configurar("painel_no_jogo", False)["ok"] and k.painel_no_jogo_ligado() is False and k.configurar("painel_no_jogo", True)["ok"] and k.painel_no_jogo_ligado() is True,
@@ -242,22 +240,23 @@ try:
             [t.start() for t in _linhas_g]
             [t.join() for t in _linhas_g]
             confere(not _erros and "n" in json.load(open(_alvo, encoding="utf-8")), "gravações ao mesmo tempo do mesmo arquivo não se atropelam")
+        import mochila_jogo
         _mj_ant, _salvar_ant, _gravou = getattr(k, "_mj", None), k.salvar_cfg_protecao, []
         k.salvar_cfg_protecao = lambda: _gravou.append(1)
-        k._mj = companion.mochila_jogo.Controle(None, lambda: None, lambda: True, lambda: True, lambda t: None)
+        k._mj = mochila_jogo.Controle(None, lambda: None, lambda: True, lambda: True, lambda t: None)
         k.cfg.pop("painel_aba", None)
-        k.mochila_jogo_pedido("aba", "painel", "contratos")
-        k.mochila_jogo_pedido("aba", "painel", "contratos")
-        k.mochila_jogo_pedido("aba", "mapa", "mapa")
-        k.mochila_jogo_pedido("aba", "painel", "x');alert('")
-        confere(k.cfg.get("painel_aba") == "contratos" and _gravou == [1], "painel no jogo: o app guarda a aba em que você parou (uma gravação por troca)")
+        for _aba in ("contratos", "contratos", "mapa", "ajustes", "x');alert('", None):
+            k.mochila_jogo_pedido("aba", _aba)
+        confere(k.cfg.get("painel_aba") == "contratos" and _gravou == [1], "painel no jogo: o app guarda a aba em que você parou (uma gravação por troca; só as do painel)")
+        k.cfg["painel_aba"] = "manejo"
+        confere(k._mj_aba() is None, "painel no jogo: aba guardada que saiu do jogo não vale")
         k._mj, k.salvar_cfg_protecao = _mj_ant, _salvar_ant
         k.cfg.pop("painel_aba", None)
         _pa_ant = k.protecao_ativa
         k.protecao_ativa = lambda: True
         confere(k.painel_no_jogo_ligado() is False, "com anti-trapaça no jogo, nada é desenhado dentro dele")
         k.protecao_ativa = _pa_ant
-        k.cfg["minimapa_canto"], k.cfg["minimapa_tamanho"], k.cfg["visual_pc"] = "se", "m", ""
+        k.cfg["visual_pc"] = ""
         _env_ant, _em_ant, _pv_ant, _est_ant, _linhas = k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado, []
         k.enviar_comando = lambda l: _linhas.extend(l) or True
         k.em_reserva = lambda: True
@@ -299,7 +298,7 @@ try:
         finally:
             k.enviar_comando, k.em_reserva, k.ponto_viagem_perto, k.estado = _env_ant, _em_ant, _pv_ant, _est_ant
     except Exception as e:
-        confere(False, f"mini-mapa e carro pelo mapa ({e})")
+        confere(False, f"painel no jogo e carro pelo mapa ({e})")
     confere(not k.lock.meu(), "cadeado solto depois dos pedidos")
 
     # 08/12 (revisão): pedido de ação vindo de outro site (o navegador manda Origin) é recusado; do próprio app, não
@@ -1966,6 +1965,12 @@ _rc = subprocess.run([sys.executable, os.path.join(AQUI, "teste_cameras.py")], c
 if _rc.returncode != 0:
     print(_rc.stdout[-3000:], _rc.stderr[-2000:])
 confere(_rc.returncode == 0, "câmeras de trilha: compra, disparo, relatório e limites (tools/teste_cameras.py)")
+
+_rv = subprocess.run([sys.executable, os.path.join(AQUI, "teste_carro.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _rv.returncode != 0:
+    print(_rv.stdout[-3000:], _rv.stderr[-2000:])
+confere(_rv.returncode == 0, "trazer o carro (F8): mod e avisos (tools/teste_carro.py)")
 
 _rm = subprocess.run([sys.executable, os.path.join(AQUI, "teste_municao.py")], capture_output=True, text=True, encoding="utf-8",
                      env=dict(os.environ, PYTHONIOENCODING="utf-8"))

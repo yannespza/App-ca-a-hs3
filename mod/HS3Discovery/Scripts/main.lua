@@ -2401,20 +2401,11 @@ local function lerComandos()
                     local x, y, z = line:match("^teleport%s+(%S+)%s+(%S+)%s*(%S*)")
                     teleportar(tonumber(x), tonumber(y), tonumber(z))
                 elseif cmd == "carro" then
-                    -- carro x y [z]: traz o último veículo usado (com o setup dele) para perto do ponto (testado 27/11)
+                    -- carro x y [z]: traz para perto do ponto o carro já chamado na garagem (carro.lua)
                     local x, y, z = line:match("^carro%s+(%S+)%s+(%S+)%s*(%S*)")
                     x, y, z = tonumber(x), tonumber(y), tonumber(z)
-                    if x and y then
-                        z = z or alturaChao(x, y)
-                        if not z then log("carro: sem altura do chão no destino")
-                        else
-                            local ok, e = pcall(function()
-                                FindFirstOf("HS3PlayerStateComponent_Vehicle"):Server_TeleportSpawnedVehicle({ Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
-                                    Translation = { X = x, Y = y, Z = z + 100 }, Scale3D = { X = 1, Y = 1, Z = 1 } })
-                            end)
-                            log("carro trazido: " .. (ok and "OK" or tostring(e)))
-                        end
-                    end
+                    local m = x and y and modulo("carro.lua")
+                    if m then m.trazer(ctxScripts(), x, y, z or alturaChao(x, y)) end
                 elseif cmd == "descobrir" then
                     -- descobrir <hash> <hash> ...: zonas de bandos aprendidos pelo app viram descobertas no mapa do jogo
                     local hs = {}
@@ -2620,10 +2611,10 @@ loopJogo(100, function()             -- 26/12: lista de munição na tela
     if mt then mt.passo(ctxMunicaoTela) end
 end, "munição na tela")
 local ctxPainelTela = { DIR = DIR, log = log }
-loopJogo(100, function()             -- 26/12: painel do app e mini-mapa dentro do jogo (fotos da página, como os cards)
+loopJogo(100, function()             -- 26/12: painel do app dentro do jogo (fotos da página, como os cards)
     local pt = modulo("painel_tela.lua")
     if pt then pt.passo(ctxPainelTela) end
-end, "painel e mini-mapa no jogo")
+end, "painel no jogo")
 loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a foto em andamento)
     local mc = modulos["cameras.lua"]
     if not mc then return end

@@ -52,7 +52,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_voz.py
 
-      - name: Testes do painel e do mini-mapa dentro do jogo (app e script do mod num jogo de mentira)
+      - name: Testes do painel dentro do jogo (app e script do mod num jogo de mentira)
         env:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_tela.py

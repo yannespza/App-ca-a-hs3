@@ -217,7 +217,7 @@ pag('Espreita em uso','Chegar, esperar e atirar',
 pag('Andar pela reserva','Pino, andar sozinho, barracas, carro e tempo',
  col(h('Pino e rota')+p('Clique num ponto do mapa. O app traça o caminho pelas estradas e trilhas, desviando de rio e de morro impossível.')+
      h('Andar sozinho · F6')+p('Com um pino no mapa, aperte {{F6}} no jogo. O personagem segue a rota. {{Shift}} corre; {{S}}, {{W}} ou {{F6}} param. Pare antes de chegar perto dos bichos: ele não agacha.')+
-     h('Carro · F8')+p('Traz o último carro que você usou. Vale a até 60 m de um acampamento, torre, agente ou barraca.')+
+     h('Carro · F8')+p('Traz o carro que você pegou na garagem. Vale a até 60 m de um acampamento, torre, agente ou barraca.')+
      h('Viagem rápida')+p('Clique num acampamento, torre, agente ou barraca e toque em viajar.'),
      '<div style="height:.1mm"></div>'+img('mapa_perto',(120,396,868,840),'Você, os dois cães e as zonas em volta.',mw=748)),
  h2('Barracas de viagem','os seus próprios pontos'),
@@ -482,7 +482,7 @@ pag('Problemas e soluções','O que fazer quando algo não sai como esperado',
  foto('t:20261128_113706','Boa caçada!','50% 45%'))
 pag('Para imprimir','Teclas e frases, numa folha só',
  h2('Teclas no jogo'),
- tab(('Tecla','O que faz'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz o seu carro para perto'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
+ tab(('Tecla','O que faz'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz para perto o carro que você pegou na garagem'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
  col(h2('Para o cão')+'<div style="height:2mm"></div>'+tab(('Todos','Cada raça'),('vem · junto · fica','Labrador: **busca**'),('vai lá','Coonhound, Foxhound: **pega**'),('examina','Bávaro: **cheira isso**'),('muito bem','Braco: **procura**'),('assobio','Beagle: **persegue**')),
      h2('Para o Earl')+'<div style="height:2mm"></div>'+frases('Onde come o …?','Qual arma eu uso para …?','Monta a mochila para …','Põe munição de … no rifle','Aceita o contrato do …','Marca no mapa o … mais perto','Desfaz')),
  h2('Antes de sair'),
