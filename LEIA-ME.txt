@@ -132,7 +132,8 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F7: marca o lugar onde você está no mapa do app.
 - F5: põe uma câmera de trilha. Perto dela, E mostra as fotos e segurar E tira.
 - F8: traz o seu carro (até 60 m de um agente, acampamento, torre ou barraca).
-  Pegue um carro na garagem primeiro: a cada vez que você entra na reserva, o jogo começa sem carro.
+  É o último carro que você pegou na garagem. Logo depois de entrar na reserva o jogo ainda está
+  carregando o carro: o F8 espera até 30 segundos por ele. Sem carro nenhum, pegue um na garagem.
 - F9: foto do troféu, sem a interface do jogo, direto para a Sala de troféus.
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse

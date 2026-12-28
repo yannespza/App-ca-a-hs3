@@ -217,7 +217,7 @@ pag('Espreita em uso','Chegar, esperar e atirar',
 pag('Andar pela reserva','Pino, andar sozinho, barracas, carro e tempo',
  col(h('Pino e rota')+p('Clique num ponto do mapa. O app traça o caminho pelas estradas e trilhas, desviando de rio e de morro impossível.')+
      h('Andar sozinho · F6')+p('Com um pino no mapa, aperte {{F6}} no jogo. O personagem segue a rota. {{Shift}} corre; {{S}}, {{W}} ou {{F6}} param. Pare antes de chegar perto dos bichos: ele não agacha.')+
-     h('Carro · F8')+p('Traz o carro que você pegou na garagem. Vale a até 60 m de um acampamento, torre, agente ou barraca.')+
+     h('Carro · F8')+p('Traz o último carro que você pegou na garagem. Vale a até 60 m de um acampamento, torre, agente ou barraca. Logo depois de entrar na reserva, ele espera o jogo carregar o carro.')+
      h('Viagem rápida')+p('Clique num acampamento, torre, agente ou barraca e toque em viajar.'),
      '<div style="height:.1mm"></div>'+img('mapa_perto',(120,396,868,840),'Você, os dois cães e as zonas em volta.',mw=748)),
  h2('Barracas de viagem','os seus próprios pontos'),

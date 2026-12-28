@@ -5026,17 +5026,20 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
     def _carro_resposta(self, m):
         if m in ("veio", "pedido"):              # "pedido": não deu para conferir onde ele ficou
             self.aviso_tecla = {"ts": time.time(), "texto": "O carro está perto de você." if m == "veio" else "Carro pedido ao jogo."}
+        elif m == "procurando":                  # 28/12: logo depois de entrar na reserva o jogo ainda não repôs o carro
+            self.carro_nao_veio("o jogo ainda está carregando o seu carro. Ele vem sozinho em até 30 segundos.",
+                                "O jogo ainda está carregando o carro", [("Espere", "até 30 segundos"), ("Não precisa", "apertar de novo")], "Buscando o carro")
         elif m == "sem_carro":
-            self.carro_nao_veio("nenhum foi chamado desde que você entrou nesta reserva. Pegue um na garagem; depois o F8 traz.",
-                                "Pegue o carro na garagem primeiro", [("Por quê", "nenhum foi chamado nesta entrada na reserva"), ("Depois", "o F8 traz ele até você")])
+            self.carro_nao_veio("o jogo não tem carro seu nesta reserva. Pegue um na garagem; depois o F8 traz.",
+                                "Pegue o carro na garagem primeiro", [("Por quê", "o jogo não tem carro seu nesta reserva"), ("Depois", "o F8 traz ele até você")])
         else:
             self.carro_nao_veio("o jogo não trouxe desta vez. Tente de outro lugar, mais plano.", "O jogo não trouxe desta vez", [("Tente", "de outro lugar, mais plano")])
 
-    def carro_nao_veio(self, texto, titulo, linhas):
+    def carro_nao_veio(self, texto, titulo, linhas, titulo_card="O carro não veio"):
         """O motivo no app e num card dentro do jogo, pelo mesmo caminho do card de abate."""
         self.aviso_tecla = {"ts": time.time(), "texto": "Carro: " + texto[0].lower() + texto[1:]}
         try:
-            self.desenhar_abate(None, None, {"categoria": "abate", "tipo": "abate", "icone": "trilha", "cor": (150, 110, 60), "titulo": "O carro não veio",
+            self.desenhar_abate(None, None, {"categoria": "abate", "tipo": "abate", "icone": "trilha", "cor": (150, 110, 60), "titulo": titulo_card,
                                              "especie_nome": titulo, "silhueta": (None, None), "linhas": linhas})
         except Exception as e:
             print("card do carro:", e)

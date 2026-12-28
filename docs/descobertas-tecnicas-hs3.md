@@ -1551,6 +1551,10 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 
 - `HS3PlayerStateComponent_Vehicle` herda de `HS3PlayerStateComponent_SpawnActor`: `SpawnedActors` é a lista dos carros chamados
   na garagem desde que a reserva foi carregada (`MaxAmountOfSpawnedActors` = 1). Ela **começa vazia** a cada entrada na reserva.
+  **Correção de 28/12:** ao entrar na reserva o jogo repõe sozinho o último carro (no casarão ou onde ficou) e a lista se enche,
+  mas só quando o save termina de carregar (lista vazia às 9:36:53, save carregado às 9:37:18, carro na lista depois).
+  `carro.lua` espera até 30 s (evento `procurando`) antes de dizer `sem_carro`. Em 27/12 a lista ficou vazia a sessão inteira:
+  provavelmente não havia carro guardado no save daquela reserva.
 - `Server_TeleportSpawnedVehicle` com a lista vazia não faz nada e não dá erro. O mod registrava "carro trazido: OK" quatro vezes
   seguidas sem carro nenhum no jogo. Agora lê a lista antes, confere a posição do carro 1,2 s depois e manda o evento `carro`
   (`veio`, `pedido`, `sem_carro`, `nao_saiu`, `sem_chao`, `erro`, `sem_jogador`); sem carro, um card no jogo explica.
