@@ -1553,14 +1553,21 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   na garagem desde que a reserva foi carregada (`MaxAmountOfSpawnedActors` = 1). Ela **começa vazia** a cada entrada na reserva.
   **Correção de 28/12 (medido duas vezes no Colorado):** a cada entrada na reserva o jogo cria sozinho o último carro, sempre
   na **vaga da sede de caça** (-231418, -233396 no Colorado, a ~43 m do ponto "Sede de caça"), e **só quando o jogador chega
-  perto da sede**. Longe dela (acampamento a 6 km) a lista ficou vazia por 5 min e não existia nenhum `BP_Ford150_C` no mundo;
+  perto da sede**. Longe dela (acampamento a 4,6 km) a lista ficou vazia por 5 min e não existia nenhum `BP_Ford150_C` no mundo;
   viajando para 20 m da sede, o carro estava na lista em menos de 20 s. Ele **não volta para onde foi deixado**: deixado ao lado
   do acampamento, saindo ao menu e voltando, não estava lá (2 min parado a 20 m do lugar) e estava de novo na vaga da sede.
-  Depois de criado, `Server_TeleportSpawnedVehicle` traz de qualquer distância (testado a 6 km). A distância exata do gatilho
+  Depois de criado, `Server_TeleportSpawnedVehicle` traz de qualquer distância (testado a 4,6 km, v0.1.584 e v0.1.585). A distância exata do gatilho
   não foi medida. A primeira leitura de 28/12 ("é questão de tempo, o save ainda carregando") estava **errada**: a linha
   "save carregado" do mod só marca a primeira leitura do slot, e o dono tinha andado até o casarão entre os dois F8.
   `carro.lua`: lista vazia responde `sem_carro` na hora; só com `espera` no comando (o app manda quando a sede está a até
   400 m) aguarda 10 s (evento `procurando`). Em 27/12 a lista ficou vazia a sessão inteira: ele não tinha passado pela sede.
+  Conferido no jogo na v0.1.585: longe da sede o card diz "Passe pela sede de caça primeiro" com a distância ("a 4,6 km").
+- Onde o jogo põe o caçador ao entrar na reserva (28/12, 5 entradas): no ponto de viagem rápida mais perto de onde ele saiu
+  (saindo a 20 m do acampamento, nasceu no ponto do acampamento). É o "voltar ao último local" do app que leva de volta, 20 s
+  depois, para o lugar guardado; esse lugar não é regravado nos 45 s depois de uma viagem do app (sair do jogo logo depois de
+  viajar faz o app levar de volta ao lugar anterior).
+- Junto da sede de caça do Colorado não há agente, acampamento, torre nem barraca a 60 m (o mais perto estava a 900 m): o F8 é
+  recusado ali pela regra do ponto de viagem. Não faz falta, o carro nasce a 45 m.
 - `Server_TeleportSpawnedVehicle` com a lista vazia não faz nada e não dá erro. O mod registrava "carro trazido: OK" quatro vezes
   seguidas sem carro nenhum no jogo. Agora lê a lista antes, confere a posição do carro 1,2 s depois e manda o evento `carro`
   (`veio`, `pedido`, `sem_carro`, `nao_saiu`, `sem_chao`, `erro`, `sem_jogador`); sem carro, um card no jogo explica.
