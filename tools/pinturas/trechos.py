@@ -1,6 +1,6 @@
-import pickle,json
-from toc import Toc
-r=pickle.load(open('toc.pkl','rb')); t=r['pakchunk0-Windows']
+import json
+from indice import Toc
+t=Toc('pakchunk0-Windows.utoc')               # o índice; o .ucas de 13 GB não precisa vir
 B='../../../HS3/Plugins/GameFeatures/HS3Vehicles/Content/Vehicles/FordF150/'
 nomes=['SM_FordF150Raptor_Body.uasset','SM_FordF150Raptor_Body.ubulk','SM_FordF150Raptor_Tire_BL.uasset','SM_FordF150Raptor_Tire_FL.uasset','SKM_FordF150Raptor.uasset','MI_Ford_F150_Body.uasset']+[f'T_FordF150Raptor_{x}.ubulk' for x in('Body_N','Body_ARM','Body_BC','Rim_BC','Rim_N','Tire_BC','Lights_BC','Glass_BC','Body_a_GrimeMask')]
 L=[];tot=0

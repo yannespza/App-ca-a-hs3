@@ -1,4 +1,4 @@
-import struct,sys
+import struct
 class Toc:
     def __init__(s,p):
         d=open(p,'rb').read(); s.p=p

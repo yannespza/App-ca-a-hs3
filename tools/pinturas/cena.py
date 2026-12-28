@@ -1,4 +1,4 @@
-import numpy as np, ctypes as C, carro3d as c3
+import numpy as np, ctypes as C
 lib=C.CDLL('./rast.so'); fp=np.ctypeslib.ndpointer
 lib.raster.argtypes=[fp('f4'),fp('i4'),C.c_int,C.c_int,C.c_int,fp('f4'),fp('i4'),fp('f4'),C.c_int,C.c_int]
 lib.assa.argtypes=[fp('f4'),fp('i4'),C.c_int,C.c_int,fp('i4'),fp('f4'),fp('u1')]

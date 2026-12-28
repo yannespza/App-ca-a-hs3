@@ -1,4 +1,4 @@
-import struct,io,sys,numpy as np
+import struct,io
 from PIL import Image
 def dds(nome,n,cc):
     d=open('cru/'+nome,'rb').read(); bl=8 if cc==b'DXT1' else 16; tam=(n//4)**2*bl

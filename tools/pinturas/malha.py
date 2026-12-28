@@ -1,6 +1,6 @@
 import struct,sys,numpy as np
 def ler(nome):
-    d=open('cru/'+nome,'rb').read(); a=np.frombuffer(d[:len(d)//4*4],'<i4'); res=[]
+    d=open('cru/'+nome,'rb').read(); res=[]
     for s in range(4):
         b=np.frombuffer(d[s:s+(len(d)-s)//4*4],'<i4')
         i=np.where((b[:-3]==12)&(b[2:-1]==12)&(b[1:-2]==b[3:])&(b[1:-2]>3))[0]
@@ -16,7 +16,7 @@ def lod(d,o,n):
     uv=np.frombuffer(d,'<f4' if full else '<f2',cu*2,uvp).reshape(n,nt,2).astype('f8')
     if es==8: T=np.frombuffer(d,'i1',ct*8,tan[0]).reshape(n,2,4)/127.
     else: T=np.frombuffer(d,'<i2',ct*8,tan[0]).reshape(n,2,4)/32767.
-    csf=d[p:p+2]; p+=2; cs,cn=struct.unpack_from('<2i',d,p); p+=8; 
+    p+=2; cs,cn=struct.unpack_from('<2i',d,p); p+=8; 
     cor=None
     if cn: 
         ce,cc=struct.unpack_from('<2i',d,p); p+=8; cor=np.frombuffer(d,'u1',ce*cc,p).reshape(cc,ce); p+=ce*cc

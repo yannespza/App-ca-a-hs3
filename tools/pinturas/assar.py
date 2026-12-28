@@ -1,5 +1,5 @@
 # mapa da pintura: cada pixel da imagem -> ponto(s) 3D da lataria
-import numpy as np,cv2,carro3d as c3,cena,sys
+import numpy as np,carro3d as c3,cena,sys
 N=int(sys.argv[1]) if len(sys.argv)>1 else 2048
 L=c3.carrega();f,n=0,41176;I=L['idx'][:3*n].reshape(-1,3).astype('i4');P=L['pos'];NN=L['T'][:,1,:3];UV=L['uv'][:,0]
 c=UV[I].mean(1); 

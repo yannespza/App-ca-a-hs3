@@ -1,5 +1,5 @@
-import bpy,numpy as np,math,sys,os
-from mathutils import Vector,Matrix
+import bpy,numpy as np,math,os
+from mathutils import Vector
 import carro3d as c3
 D=os.getcwd()+'/'
 bpy.ops.wm.read_factory_settings(use_empty=True)

@@ -49,7 +49,6 @@ class Tela:
         yy,xx=np.nonzero(ok);lut=np.zeros((lab.max()+1,3),'f4');lut[lab[yy,xx]]=T[yy,xx];cheio=lut[lab]
         T2=cv2.resize(cheio,(2048,2048),interpolation=cv2.INTER_AREA);al=cv2.resize(a4,(2048,2048),interpolation=cv2.INTER_AREA)[...,None]
         o=cv2.cvtColor(cv2.imread('tx_Body_BC.png'),cv2.COLOR_BGR2RGB).astype('f4')
-        cob=cv2.resize(_p['cob'].astype('u1'),(2048,2048),interpolation=cv2.INTER_NEAREST)
         # peça sem pintura mais próxima, para não sobrar fio azul na borda
         np_=(al[...,0]<.02)&(np.abs(o-o.mean(2,keepdims=True)).max(2)<14)|((al[...,0]<.02)&(o[:,:,2]<o[:,:,0]+20))
         _,lb=cv2.distanceTransformWithLabels((~np_).astype('u1'),cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL);yy,xx=np.nonzero(np_);l2=np.zeros((lb.max()+1,3),'f4');l2[lb[yy,xx]]=o[yy,xx];fixo=l2[lb]

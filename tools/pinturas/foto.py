@@ -1,4 +1,4 @@
-import sys,cena_bl as c,cv2,numpy as np,roda,time
+import sys,cena_bl as c,roda
 from foto_cores import R,FOSCO
 a=sys.argv;vs=a[2].split(',');w,h,s=[int(x) for x in a[3].split('x')]
 for id in a[1].split(','):

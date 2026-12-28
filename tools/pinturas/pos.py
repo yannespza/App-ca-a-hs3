@@ -1,4 +1,4 @@
-import numpy as np,cv2,carro3d as c3,sys
+import numpy as np,carro3d as c3
 def pos(N):
     L=c3.carrega();I=L['idx'].reshape(-1,3);z=np.load('assado_%d.npz'%N);o={}
     for c in(0,1):

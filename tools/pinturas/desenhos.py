@@ -1,6 +1,7 @@
 # 28/12: as 10 pinturas da F-150, desenhadas no carro em 3D (medidas em cm do próprio jogo). Ver LEIA-ME.md desta pasta.
 import numpy as np,math
-from tinta import *
+from tinta import (AY, NX, NY, NZ, Nn, P, Tela, X, Y, Z, borda, cairo, esp, fig,
+                   hexc, rgb, ruido_sim, texto)
 def suave(t): t=np.clip(t,0,1);return t*t*(3-2*t)
 def escudo(c,l,a):
     c.new_path();c.move_to(0,-a/2);c.curve_to(l*.18,-a*.43,l*.36,-a*.42,l*.5,-a*.44);c.curve_to(l*.5,-a*.05,l*.5,a*.2,0,a/2);c.curve_to(-l*.5,a*.2,-l*.5,-a*.05,-l*.5,-a*.44);c.curve_to(-l*.36,-a*.42,-l*.18,-a*.43,0,-a/2);c.close_path()
@@ -158,9 +159,8 @@ def outono():
 def expedicao():
     sand,graf,lar='#c9b083','#26292c','#e0661a'
     T=Tela(sand);k=.55;d=(X-(38+(Z-85)*k))/math.hypot(1,k)
-    frente=(X>0)
     # curvas de nível, tom sobre tom
-    n=ruido_sim(1/75,3,.45,77);f=np.abs(((n*9)%1)-.5);g=np.quantile(np.abs(n),.5)
+    n=ruido_sim(1/75,3,.45,77);f=np.abs(((n*9)%1)-.5)
     T.cor(graf,borda(d));T.cor('#3d4246',borda(d)*np.clip((f-.44)/.02,0,1));T.cor('#b89c6c',borda(-d-22)*np.clip((f-.445)/.02,0,1)*(X>-400))
     for a,b,cor in((3,11,lar),(14,17,graf),(19.5,20.6,lar)): T.cor(cor,borda(np.minimum(-d-a,b+d)))
     d2=(-(X+214)-(Z-90)*k)/math.hypot(1,k);T.cor(graf,borda(d2)*(X<-150));T.cor(lar,borda(np.minimum(-d2-2.4,7+d2))*(X<-150))
@@ -194,7 +194,7 @@ def resgate():
     na_porta(T,boia(36),36,36,44,91)
     f,l,a=letra('RESGATE',9.2,br,2.6,'barlow-condensed-latin-800-normal');na_cacamba(T,f,l,a,-188,120)
     # zebrado em V na tampa
-    q=((AY*.9+Z)%22);tz=ATRAS&(Z<118)|(ATRAS&(Z<90));T.cor(am,(borda(np.minimum(q,11-q)))*(ATRAS&(AY<90)&(Z<92)))
+    q=((AY*.9+Z)%22);T.cor(am,(borda(np.minimum(q,11-q)))*(ATRAS&(AY<90)&(Z<92)))
     teto(T,br);return T
 def emblema_lago(l=36):
     def d(c):
