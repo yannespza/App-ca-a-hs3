@@ -24,7 +24,9 @@ import wave
 
 import earl_live
 import earl_acoes
+import earl_animais
 import gemini_uso
+import populacao
 import voz_cao
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
@@ -52,7 +54,11 @@ Regras:
    reserva com o jogo aberto).
 2. Responda só o que foi perguntado, em no máximo 3 frases curtas (até uns 350 caracteres). Sem listas e sem emojis.
 3. Distâncias em metros e direções pela bússola (norte, nordeste...), do jeito que vêm nos dados. Quando a posição
-   vier marcada como estimativa, diga que é por onde o bicho deve andar, não que você o viu.
+   vier marcada como estimativa ou aproximada, diga que é por onde o bicho deve andar, não que você o viu.
+   Idade: o jogo tem seis faixas, da mais nova para a mais velha: Filhote, Jovem, Adulto jovem, Adulto, Adulto maduro e
+   Veterano. A de cada animal está em "idade"; quanto dura e quanto pesa cada faixa na espécie está em "faixas_de_idade".
+   Nunca deduza a idade pelo peso, nem chame de jovem quem é "Adulto jovem". Exceção: contrato ou missão que pede "jovem"
+   aceita Filhote ou Jovem, e a que pede "maduro" aceita Adulto maduro ou Veterano.
 4. Arma: indique pelo nome exato, só entre as que aparecem para a espécie, preferindo as que o jogador tem e as
    marcadas como indicadas, com a munição certa.
 5. Tiro: julgue pelo que os dados dizem (órgãos, sangramento, se morre, distância, segundos até cair). Diga se foi bom
@@ -432,27 +438,8 @@ class EarlIA:
         return r
 
     def _earl_perto(self):
-        import painel
-        from especies import nome_especie
         eu = self._earl_eu()
-        if not eu:
-            return None
-        todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-        lista = []
-        for a in painel._sem_abatidos(self, todos):
-            if not isinstance(a.get("x"), (int, float)):
-                continue
-            d = ((a["x"] - eu["x"]) ** 2 + (a["y"] - eu["y"]) ** 2) ** 0.5 / 100
-            lista.append((d, a))
-        lista.sort(key=lambda t: t[0])
-        out = []
-        for d, a in lista[:25]:
-            out.append({"especie": nome_especie(a.get("especie")) or a.get("especie"), "sexo": "macho" if a.get("sexo") == 0 else "fêmea",
-                        "peso_kg": round(a["peso_kg"]) if isinstance(a.get("peso_kg"), (int, float)) else None,
-                        "distancia_m": int(d), "direcao": painel._rumo_nome(painel._rumo_bussola(eu, a)),
-                        "fazendo": COMPORTAMENTO_PT.get(a.get("comp"), a.get("comp")), "alerta": bool(a.get("alerta")),
-                        "fonte": "visto agora pelo jogo"})
-        return out
+        return earl_animais.perto(self, eu) if eu else None
 
     def _earl_especies(self):
         import painel
@@ -472,6 +459,12 @@ class EarlIA:
             cen = {e.get("especie"): e for e in (self.censo(nv) or {}).get("especies") or []}
         except Exception:
             cen = {}
+        try:
+            self.calibrar_regua()
+            maiores = populacao._maiores(self.pop_aqui(nv)) if self.pop_aqui(nv) else {}
+        except Exception as e:
+            print("Earl (faixas de idade):", repr(e))
+            maiores = {}
         out = []
         for tag in tags:
             e = {"especie": nome_especie(tag) or tag}
@@ -479,6 +472,9 @@ class EarlIA:
             for k_de, k_para in (("total", "total_na_reserva"), ("machos", "machos"), ("femeas", "femeas")):
                 if isinstance(ce.get(k_de), (int, float)):
                     e[k_para] = ce[k_de]
+            fx = earl_animais.faixas_texto(self, tag, maiores.get(tag))       # 28/12: "certifique que ele saiba as faixas de idade"
+            if fx:
+                e["faixas_de_idade"] = fx
             hz = horarios.get(tag) or {}
             if hz:
                 e["horarios_do_jogo"] = {k: _faixas(hz.get(k)) for k in ("comer", "dormir") if hz.get(k)}

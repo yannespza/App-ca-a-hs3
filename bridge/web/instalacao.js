@@ -365,7 +365,7 @@ function earlBloco() {
       ${c.pergunta ? `<b>Você:</b> ${esc(c.pergunta)}<br>` : ""}<b>Earl:</b> ${esc(c.resposta)}</li>`).join("");
   const mudar = (chave, dep) => `post('/api/config', { chave: '${chave}', valor: this.checked })${dep ? ".then(atualizar)" : ""}`;
   return [ajBloco("Pergunte ao Earl", `
-      ${ajOp(e.ligado, mudar("earl_ia", 1), "Pergunte ao Earl", `No jogo, segure <b>${e.tecla ? esc(e.rotulo) : "a tecla escolhida"}</b>, espere o bipe, pergunte e solte. O Earl responde falando${e.voz_pc ? "" : " (ligue a voz no PC abaixo)"}. Vale qualquer coisa que o app lê: onde está um animal, qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou). Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis. Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.`)}
+      ${ajOp(e.ligado, mudar("earl_ia", 1), "Pergunte ao Earl", `No jogo, segure <b>${e.tecla ? esc(e.rotulo) : "a tecla escolhida"}</b>, espere o bipe, pergunte e solte. O Earl responde falando${e.voz_pc ? "" : " (ligue a voz no PC abaixo)"}. Vale qualquer coisa que o app lê: onde está um animal (diga a espécie, o sexo, a idade, o peso ou a genética: “onde acho um veado macho jovem com 48 quilos ou mais?”), qual arma usar, se o tiro foi bom, a missão e a história (só até onde você chegou). Ele só fala quando você pergunta. Usa a IA Gemini com a sua chave grátis. Vai junto só o que o app sabe do jogo; na conta grátis o Google pode usar o que recebe para melhorar os produtos dele.`)}
       <div class="voz-tecla"><label>Tecla para perguntar: <select onchange="post('/api/config', { chave: 'earl_tecla', valor: this.value }).then(atualizar)">
       <option value="" ${e.tecla ? "" : "selected"}>Nenhuma (só por escrito)</option>
       <optgroup label="Livres no jogo">${sug.map(ops).join("")}</optgroup><optgroup label="Outras">${resto.map(ops).join("")}</optgroup></select></label>
@@ -376,7 +376,7 @@ function earlBloco() {
         · “Põe munição de uapiti no rifle” · “Tira a luneta do espaço 2” · “Põe um silenciador”<br>
         · “Põe o chamador de pato no espaço 5” · “Tira o telêmetro”<br>
         · “Monta a mochila da missão” · “Veste a roupa da missão” · “Monta a mochila para lobo”<br>
-        · “Aceita o contrato do lobo” · “Marca no mapa o carneiro mais perto”<br>
+        · “Aceita o contrato do lobo” · “Marca no mapa o carneiro mais perto” · “Marca esse” (o animal que ele acabou de citar)<br>
         · “Desfaz” volta a mochila para como estava<br>
         Ele muda só o que você pedir. Para comprar algo que falta, pergunta antes e espera o seu sim.`)}
       <div class="rel-form"><input id="earl-pergunta" maxlength="500" placeholder="Ou escreva a pergunta aqui" onkeydown="if(event.key==='Enter')earlPerguntar(this)">

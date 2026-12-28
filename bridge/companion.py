@@ -52,6 +52,7 @@ import simulacao
 import espreita
 import instalador
 import desinstalador
+import earl_animais
 import missoes
 import manejo
 import mapa
@@ -3475,9 +3476,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         """A régua de idade por espécie (dias × classe do jogo), com os abates do app e os guardados no save
         (08/12: o save tem todos os da carreira, com classe e dias)."""
         abates = self.dados.get("abates") or []
-        chave = (id(self.dados), len(abates), len(populacao.ABATES_SAVE))
+        chave = (id(self.dados), len(abates), len(populacao.ABATES_SAVE), self.dados.get("idade_vista_n"))
         if getattr(self, "_regua_chave", None) != chave:
-            populacao.calibrar(list(abates) + list(populacao.ABATES_SAVE))
+            populacao.calibrar(list(abates) + list(populacao.ABATES_SAVE) + earl_animais.para_regua(self.dados))     # 28/12: e os vistos perto
             self._regua_chave = chave
 
     def classe_idade(self, a):
@@ -6539,6 +6540,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("aprender_passagens", self.aprender_passagens)
             self._passo("vigiar_paradas", self.vigiar_paradas)        # 04/12: modo rota (pino do jogo vira parada)
             self._passo("cuidar_autoandar", self.cuidar_autoandar)    # 04/12: andar automático (paradas, bicho perto)
+            self._passo("idades", earl_animais.aprender_idades, self)       # 28/12: dias e pesos de cada faixa de idade, dos animais perto
             self._passo("simulacao", simulacao.atualizar, self)      # 06/12: bichos da reserva toda (memória do jogo); a patrulha saiu
             self._passo("descobrir_zonas_jogo", self.descobrir_zonas_jogo)   # 04/12: zonas de bando aprendido no mapa do jogo
             self._passo("separar_por_reserva", self.separar_por_reserva)

@@ -126,6 +126,7 @@ class App(earl_acoes.EarlAcoes):
         return self.earl_executar(nome, a, self.vez)
 
 
+_sem_abatidos_real = painel._sem_abatidos
 painel._sem_abatidos = lambda c, vivos: vivos
 painel._vivos_tocaia = lambda c: []
 it = lambda n: ID[n]["item"]  # noqa: E731
@@ -237,6 +238,104 @@ e = k.earl_mochila_espacos()
 confere(len(e) == 8 and e[1] == {"espaco": 2, "item": "Rifle Beta", "municao": ".30-30 Win", "acessorios": ["Luneta 3-9x40"]} and e[7]["item"] == "vazio",
         f"o Earl vê a mochila por espaço, com munição e acessórios ({e[1:3]}, {len(e)})")
 confere(all(hasattr(earl_acoes.EarlAcoes, "_acao_" + f["name"]) for f in earl_acoes.FUNCOES), "toda função oferecida ao Gemini existe no app")
+
+# --- 28/12: achar um animal pelo que o caçador descreve (sexo, faixa de idade, peso, genética) e marcar exatamente ele
+VEADO, MULA, COELHO = "Animals.Types.Deer.WhiteTail.Colorado", "Animals.Types.Deer.Mule.RockyMountain", "Animals.Types.Rabbit.Cottontail.Colorado"
+
+
+def bicho(id_, esp, sexo, k, dias, kg, x, gen=0.5):
+    return {"id": id_, "especie": esp, "sexo": sexo, "faixa_idade": k, "idade_dias": dias, "peso_kg": kg, "genetica": gen, "x": x * 100, "y": 0, "comp": "Eating"}
+
+
+class AppBichos(App):
+    """Perto: 5 veados e muito coelho. Longe (simulação): 2 jovens. No censo sem posição: 1 veterano."""
+    def __init__(self):
+        super().__init__()
+        self.animais = [bicho(10, VEADO, 0, 2, 797, 91, 200, 0.9), bicho(11, VEADO, 1, 1, 500, 33, 250), bicho(12, VEADO, 0, 3, 1300, 118, 300, 0.7),
+                        bicho(13, VEADO, 0, 2, 900, 80, 350), bicho(14, VEADO, 1, 5, 2000, 75, 400)]
+        self.animais += [bicho(100 + i, COELHO, 0, 3, 600, 1.1, 20 + i) for i in range(40)]
+        cen = lambda id_, sexo, dias, pot: {"id": id_, "especie": VEADO, "sexo": sexo, "idade_dias": dias, "potencial": pot}      # noqa: E731
+        self.pop = {"animais": {a["id"]: a for a in [cen(10, 0, 797, 0.95), cen(20, 0, 500, 0.6), cen(21, 0, 510, 0.8), cen(30, 0, 2100, 0.7), cen(14, 1, 2000, 0.4)]}}
+        self.dados["idade_vista"] = {VEADO: {"1": {"dias": [401, 667], "0": [46, 54], "1": [31, 36]}, "2": {"dias": [767, 1062]}, "3": {"dias": [1128, 1460]},
+                                             "4": {"dias": [1505, 1781]}, "5": {"dias": [1829, 2219]}}}
+        self.salvar_pendente = False
+
+    def json(self, nome, padrao=None):
+        if nome == "jogo_dados.json":
+            return {"itens": ITENS, "animais": ANIMAIS + [{"tag": t, "mapas": ["Colorado_BlockOut"]} for t in (VEADO, MULA, COELHO)]}
+        return super().json(nome, padrao)
+
+    def pop_aqui(self, nivel=None):
+        return self.pop
+
+    def calibrar_regua(self):
+        earl_acoes.earl_animais.populacao.calibrar(earl_acoes.earl_animais.para_regua(self.dados))
+
+
+ea = earl_acoes.earl_animais
+SIM = {20: {"x": 150000, "y": 0}, 21: {"x": 90000, "y": 0}}
+_vivos = painel._vivos_tocaia
+painel._vivos_tocaia = lambda c: list(c.animais) + ([{"id": i, "especie": VEADO, "sexo": 0, "fonte": "simulacao", **p} for i, p in SIM.items()]
+                                                    if isinstance(c, AppBichos) else [])
+k = AppBichos()
+k.calibrar_regua()
+fx = ea.faixas_texto(k, VEADO, 2000)
+confere(list(fx)[-5:] == ["Jovem", "Adulto jovem", "Adulto", "Adulto maduro", "Veterano"] and fx["Jovem"].endswith("a 2 anos; macho 46 a 54 kg; fêmea 31 a 36 kg")
+        and fx["Adulto jovem"].startswith("2 a 3 anos") and fx["Veterano"].startswith("5 anos ou mais"), f"faixas de idade da espécie, com anos e peso ({fx})")
+confere("ainda não viu" in str(ea.faixas_texto(k, COELHO, None) or "ainda não viu"), "espécie pouco vista: não inventa faixa")
+dentro = [(d, [x[0] for x in ea.populacao.faixas(VEADO, 2000) if x[1] <= d][-1]) for d in (500, 767, 1062, 1128, 1460, 1505, 1829)]
+confere(all(ea.populacao.classe_idx(d, VEADO, 2000) == q for d, q in dentro), f"a tabela de faixas e a classe do app concordam ({dentro})")
+v = AppBichos()
+v.dados["idade_vista"] = {}
+ea.aprender_idades(v)
+iv = v.dados["idade_vista"][VEADO]
+confere(iv["2"] == {"dias": [797, 900], "0": [80, 91]} and iv["1"]["1"] == [33, 33] and v.salvar_pendente, f"aprende dias e peso de cada faixa com os animais perto ({iv})")
+v.animais = [bicho(50, VEADO, 0, 1, 850, 50, 10)]
+v.__dict__["_idade_vista_em"] = 0
+ea.aprender_idades(v)
+confere(v.dados["idade_vista"][VEADO]["1"]["dias"] == [500, 500], "um dia que contradiz outra faixa não entra")
+eu = k.estado["pos"]
+p_ = ea.perto(k, eu)
+confere(sum(1 for x in p_ if x["especie"] == nome_especie(COELHO)) == 3 and sum(1 for x in p_ if x["especie"] == nome_especie(VEADO)) == 5,
+        "dados do Earl: coelho não toma o lugar do veado")
+confere(next(x for x in p_ if x["id"] == "10") == {"id": "10", "especie": nome_especie(VEADO), "sexo": "macho", "idade": "Adulto jovem", "anos": 2.2, "peso_kg": 91,
+        "genetica_pct": 90, "potencial_genetico_pct": 95, "distancia_m": 200, "direcao": "leste", "fazendo": "comendo", "fonte": "visto agora pelo jogo"},
+        "dados do Earl: cada animal vai com id, idade, peso e genética")
+k, r = dito("onde posso encontrar veado macho jovem?", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho")
+confere(r["ok"] and r["total"] == 2 and "900 metros" in r["falar"] and "aproximada" in r["falar"] and "46 a 54 quilos" in r["falar"],
+        f"jovem é a faixa do jogo: não serve o adulto jovem de 91 kg que está perto ({r['falar']})")
+k, r = dito("marca esse", "marcar_no_mapa", app=k)
+confere(r["ok"] and k.pinos[-1][0] == 90000 and "jovem" in r["falar"], f"\"marca esse\": o pino vai no animal citado ({r['falar']})")
+k, r = dito("marca o veado mais perto", "marcar_no_mapa", app=k, especie="veado-de-cauda-branca")
+confere(k.pinos[-1][0] == 20000, "\"o mais perto\" não é o citado")
+k = AppBichos()
+k, r = dito("marca um veado macho jovem", "marcar_no_mapa", app=k, especie="veado-de-cauda-branca", sexo="macho")
+confere(k.pinos[-1][0] == 90000, "28/12 17h21: pediu macho jovem, o pino não vai mais no macho mais perto")
+k, r = dito("tem veado macho jovem com 70 quilos?", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho", peso_min=70)
+confere(not r["ok"] and "46 a 54 quilos" in r["falar"] and "animais" not in r, f"ninguém com esse peso: diz isso, não oferece outro ({r['falar']})")
+n_ = len(k.pinos)
+k, r = dito("marca um veado macho jovem com 70 quilos", "marcar_no_mapa", app=k, especie="veado-de-cauda-branca", sexo="macho", peso_min=70)
+confere(not r["ok"] and len(k.pinos) == n_, "e também não põe o pino em outro")
+k, r = dito("um veado de 118 quilos", "procurar_animal", app=k, especie="veado-de-cauda-branca", peso=118)
+confere(r["ok"] and r["animais"][0]["id"] == "12", f"peso solto: o mais parecido ({r['falar']})")
+k, r = dito("e fêmea, tem?", "procurar_animal", app=k, sexo="femea")
+confere(r["ok"] and r["total"] == 2 and "250 metros" in r["falar"], f"sem dizer a espécie: vale a da conversa ({r['falar']})")
+k, r = dito("onde tem veado?", "procurar_animal", app=k, especie="veado")
+confere(r["ok"] and r["total"] == 5, f"\"veado\" numa pergunta vale para todos ({r['falar']})")
+k, r = dito("qual o macho de melhor genética?", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho", ordem="melhor genética")
+confere(r["animais"][0]["id"] == "10", "o de melhor genética")
+k, r = dito("adulto ou mais velho", "procurar_animal", app=k, especie="veado-de-cauda-branca", idade="adulto", ou_mais_velho=True)
+confere({x["id"] for x in r["animais"]} == {"12", "14"}, "faixa pedida e as mais velhas")
+k, r = dito("tem veado macho veterano?", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho")
+confere(not r["ok"] and "não sei onde está" in r["falar"], f"vivo no censo e sem posição: diz isso ({r['falar']})")
+k.dados["abates"] = [{"id": 12, "especie": VEADO}]
+_falso, painel._sem_abatidos = painel._sem_abatidos, _sem_abatidos_real
+k, r = dito("veado macho adulto", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho")
+confere(not r["ok"], f"abatido não conta ({r['falar']})")
+idf = earl_acoes.idade_da_fala
+confere([idf(x) for x in ("machos jovens", "um adulto jovem", "adulto maduro", "veteranos", "jovem ou veterano", "o maior")]
+        == ["jovem", "adulto jovem", "adulto maduro", "veterano", None, None], "a faixa de idade é entendida da fala")
+painel._vivos_tocaia, painel._sem_abatidos = _vivos, _falso
 
 
 # --- conexão ao vivo: a ordem vira ação, o resultado volta e o turno só fecha depois da fala

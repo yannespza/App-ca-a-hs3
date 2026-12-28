@@ -16,6 +16,7 @@ import time
 import unicodedata
 import uuid
 
+import earl_animais
 import extras
 
 CONFIRMA_S = 120               # o "sim" vale por este tempo
@@ -41,6 +42,18 @@ def _f(nome, desc, props=None, obrig=()):
 
 ESPACO_ARMA = _p("INTEGER", "Espaço da arma: 1 ou 2. Só se o jogador disser qual.")
 ESPECIE = _p("STRING", "Animal que o jogador quer caçar, com o nome que está nos dados do app.")
+# 28/12: o que descreve UM animal, igual na busca e no pino
+DESCRICAO = {
+    "especie": _p("STRING", "Espécie, com o nome que está nos dados do app. \"veado\" sozinho vale para todos os veados."),
+    "sexo": _p("STRING", "Se ele pedir só macho ou só fêmea.", ["macho", "femea"]),
+    "idade": _p("STRING", "Faixa de idade do jogo que ele pediu. \"jovem\" é a faixa jovem, não adulto jovem.", earl_animais.IDADES),
+    "ou_mais_velho": _p("BOOLEAN", "true se vale a faixa pedida e as mais velhas (\"adulto ou mais\")."),
+    "peso": _p("NUMBER", "Peso em kg quando ele disser um peso só (\"um de 68 quilos\"), sem mínimo nem máximo."),
+    "peso_min": _p("NUMBER", "Peso mínimo em kg (\"no mínimo 48\", \"mais de 48\")."),
+    "peso_max": _p("NUMBER", "Peso máximo em kg (\"até 48\", \"menos de 48\")."),
+    "genetica_min": _p("NUMBER", "Genética mínima, de 0 a 100."),
+    "ordem": _p("STRING", "Qual escolher quando houver vários. Sem pedido, mais perto.", ["mais perto", "mais pesado", "mais velho", "melhor genética"]),
+}
 FUNCOES = [
     _f("trocar_arma", "Troca a arma de UM espaço da mochila. Use para 'troca a arma do 1 para espingarda com munição para faisão', "
        "'põe um rifle para uapiti no espaço 2', 'quero a Model 870'.",
@@ -64,8 +77,11 @@ FUNCOES = [
        {"especie": ESPECIE}, ("especie",)),
     _f("desfazer_mochila", "Volta a mochila para como estava antes da última troca."),
     _f("aceitar_contrato", "Aceita um contrato que está em oferta.", {"id": _p("STRING", "O id do contrato nos dados do app.")}, ("id",)),
-    _f("marcar_no_mapa", "Põe o pino do mapa no animal mais perto da espécie pedida.",
-       {"especie": ESPECIE, "sexo": _p("STRING", "Se ele pedir só macho ou só fêmea.", ["macho", "femea"])}, ("especie",)),
+    _f("procurar_animal", "Procura na reserva um animal pelo que o jogador descreveu e diz onde ele está. Use em TODA pergunta de onde está, se tem, "
+       "quantos tem ou qual é o maior, o mais velho ou o de melhor genética: 'onde acho um veado macho jovem?', 'tem uapiti com mais de 300 quilos?'.",
+       DESCRICAO),
+    _f("marcar_no_mapa", "Põe o pino do mapa num animal: no que você acabou de citar (mande o id dele) ou no que o jogador descrever.",
+       dict({"id": _p("STRING", "O id do animal que você acabou de citar ('marca esse', 'marca ele').")}, **DESCRICAO)),
     _f("tirar_pino", "Tira o pino do mapa."),
     _f("confirmar", "O jogador respondeu SIM a uma compra ou taxa que você acabou de perguntar."),
     _f("cancelar", "O jogador respondeu NÃO a uma compra ou taxa que você acabou de perguntar."),
@@ -82,7 +98,12 @@ REGRA = """
    Espaços 1 e 2 são armas; de 3 a 8 são os outros itens. Se ele não disser o espaço, não invente: deixe sem.
    Depois da função, diga só o que vier em "falar", com as suas palavras, em uma ou duas frases, sem mudar nomes nem números. Nunca
    diga que fez algo se a função não respondeu com "ok": true. Se vier "precisa_confirmar", faça a pergunta e espere a resposta
-   dele; só na fala seguinte, se ele disser que sim, chame "confirmar"."""
+   dele; só na fala seguinte, se ele disser que sim, chame "confirmar".
+13. Animal específico: "procurar_animal" é a única função para PERGUNTA, e você sempre chama ela antes de dizer onde está, se tem,
+   quantos tem ou qual é o maior. Mande tudo o que ele descreveu (espécie, sexo, idade, peso, genética). Se ele completar a
+   descrição na fala seguinte ("tem que ser macho e jovem"), chame de novo juntando com o que ele já tinha dito. Responda com o que
+   vier em "falar". Se não tiver nenhum assim, diga isso; não ofereça outro que não serve no lugar.
+   Quando ele disser "marca esse", use "marcar_no_mapa" com o id do animal que você acabou de citar."""
 
 
 def _todas_props():
@@ -165,6 +186,14 @@ def tipo_da_fala(texto):
     return ach[0] if len(ach) == 1 else None
 
 
+def idade_da_fala(fala):
+    """"um veado macho jovem" → "jovem"; None se não falou de idade ou falou de mais de uma."""
+    f = re.sub(r"\b(filhote|jove|adulto|maduro|veterano)(?:ns|m|s)?\b", lambda m: "jovem" if m.group(1) == "jove" else m.group(1), limpar(fala))
+    ach = [i for i in earl_animais.IDADES if re.search(rf"\b{i}\b", f)]
+    ach = [i for i in ach if not any(i != j and i in j for j in ach)]         # "adulto jovem" não é "jovem" nem "adulto"
+    return ach[0] if len(ach) == 1 else None
+
+
 class Recado(Exception):
     """A ação não pode ser feita: o texto é o que o Earl diz."""
 
@@ -210,11 +239,19 @@ class EarlAcoes:
                 n = espaco_da_fala(fala)
                 if n and (nome == "tirar_item" or (n >= 3) == (nome == "por_item")):
                     args["espaco"] = n
-            if not args.get("especie") and (nome in ("trocar_arma", "montar_mochila_para_animal", "marcar_no_mapa")
+            if nome in ("procurar_animal", "marcar_no_mapa") and not args.get("idade") and not args.get("id"):
+                i = idade_da_fala(fala)
+                if i:
+                    args["idade"] = i
+            if not args.get("especie") and not args.get("id") and (nome in ("trocar_arma", "montar_mochila_para_animal", "marcar_no_mapa", "procurar_animal")
                                             or (nome == "trocar_municao" and not args.get("municao"))):
                 e = self._ea_especie_da_fala(fala)
                 if e:
                     args["especie"] = e
+        if nome == "marcar_no_mapa" and not args.get("id"):
+            id_ = self._ea_citado_serve(args, fala)
+            if id_:
+                args["id"] = id_
         if args != antes:
             print(f"Earl ação: completada pela fala: {antes} → {args}")
         return args
@@ -843,35 +880,113 @@ class EarlAcoes:
             return self._ea_perguntar(f"O contrato {m['titulo']} cobra uma taxa de {taxa} créditos para começar. Aceito mesmo assim?", fazer)
         return fazer()
 
+    def _ea_especies(self, texto):
+        """Nome falado → ([tags], [nomes]) das espécies da reserva. "veado" vale para todos os veados daqui: numa pergunta não
+        é preciso escolher um."""
+        try:
+            tag, nome = self._ea_especie(texto)
+            return [tag], [nome]
+        except Recado:
+            from especies import nome_especie
+            reserva = (self.nivel() or "").lower().split("_")[0]
+            aqui = {a["tag"]: nome_especie(a["tag"]) or a["tag"] for a in self._ea_dados().get("animais") or [] if a.get("tag")
+                    and not a["tag"].endswith(".Hub") and reserva and any(reserva in str(m).lower() for m in a.get("mapas") or [])}
+            ach = set(melhores(texto, list(dict.fromkeys(aqui.values())), lambda n: n)) if texto else set()
+            if not ach:
+                raise
+            return [t for t, n in aqui.items() if n in ach], sorted(ach)
+
+    def _ea_filtro(self, args):
+        """O que o jogador descreveu → o filtro de earl_animais.procurar."""
+        num = lambda k: float(args[k]) if isinstance(args.get(k), (int, float)) and args[k] > 0 else None      # noqa: E731
+        cit = getattr(self, "_ea_citado", None)
+        if args.get("especie"):
+            tags, nomes = self._ea_especies(args["especie"])
+        elif cit and time.time() - cit["ts"] < earl_animais.CITADO_S:             # "e macho, tem?": a espécie é a da conversa
+            tags, nomes = cit["tags"], cit["nomes"]
+        else:
+            raise Recado("Qual animal?")
+        f = {"tags": tags, "nomes": nomes, "sexo": {"macho": 0, "femea": 1}.get(limpar(args.get("sexo")))}
+        idade = next((i for i, n in enumerate(earl_animais.IDADES) if limpar(args.get("idade")) == n), None)
+        if idade is not None:
+            f["idades"] = set(range(idade, len(earl_animais.IDADES))) if args.get("ou_mais_velho") is True else {idade}
+        f["peso_min"], f["peso_max"] = num("peso_min"), num("peso_max")
+        if num("peso") and f["peso_min"] is None and f["peso_max"] is None:       # "um de 68 quilos": 10% para cada lado
+            f.update(peso=num("peso"), peso_min=num("peso") * 0.9, peso_max=num("peso") * 1.1)
+        g = num("genetica_min")
+        f["genetica_min"] = g * 100 if g is not None and g <= 1 else g
+        f["ordem"] = args.get("ordem") if args.get("ordem") != "mais perto" else None
+        return {k: v for k, v in f.items() if v is not None}
+
+    def _ea_citar(self, a, tags, nomes):
+        self._ea_citado = {"id": a["id"] if a else None, "tag": a["especie"] if a else None, "sexo": a.get("sexo") if a else None,
+                           "k": a.get("k") if a else None, "tags": tags, "nomes": nomes, "ts": time.time()}
+
+    def _ea_citado_serve(self, args, fala):
+        """O id do animal citado há pouco, quando a ordem de marcar é sobre ele; None se ele pediu outro."""
+        cit = getattr(self, "_ea_citado", None)
+        if not cit or not cit.get("id") or time.time() - cit["ts"] > earl_animais.CITADO_S or re.search(r"mais (perto|proxim)", limpar(fala)):
+            return None
+        if any(args.get(k) is not None for k in ("peso", "peso_min", "peso_max", "genetica_min", "ordem", "ou_mais_velho")):
+            return None
+        if args.get("sexo") and {"macho": 0, "femea": 1}.get(limpar(args["sexo"])) != cit["sexo"]:
+            return None
+        if args.get("idade") and (cit["k"] is None or earl_animais.IDADES[cit["k"]] != limpar(args["idade"])):
+            return None
+        if args.get("especie"):
+            try:
+                if cit["tag"] not in self._ea_especies(args["especie"])[0]:
+                    return None
+            except Recado:
+                return None
+        return cit["id"]
+
+    def _acao_procurar_animal(self, args):
+        self._ea_na_reserva()
+        if not self._earl_eu():
+            raise Recado("Ainda não li a sua posição no jogo.")
+        f = self._ea_filtro(args)
+        r = earl_animais.procurar(self, f)
+        self._ea_citar(r.pop("achado", None), f["tags"], f["nomes"])
+        return r
+
     def _acao_marcar_no_mapa(self, args):
         import painel
+        from especies import nome_especie
         self._ea_na_reserva()
         eu = self._earl_eu()
         if not eu:
             raise Recado("Ainda não li a sua posição no jogo.")
-        tag, nome = self._ea_especie(args.get("especie"))
-        sexo = {"macho": 0, "femea": 1}.get(limpar(args.get("sexo")))
         dist = lambda p: ((p["x"] - eu["x"]) ** 2 + (p["y"] - eu["y"]) ** 2) ** 0.5 / 100          # noqa: E731
-
-        def serve(b):
-            return b.get("especie") == tag and isinstance(b.get("x"), (int, float)) and (sexo is None or b.get("sexo") == sexo)
-        todos = (self.cache.json(self.caminho("animais.json"), None) or {}).get("animais") or []
-        vistos = [b for b in painel._sem_abatidos(self, todos) if serve(b)]
-        como = "visto agora"
-        if not vistos:
-            try:
-                vistos = [b for b in painel._vivos_tocaia(self) if serve(b)]
-            except Exception:
-                vistos = []
-            como = "por onde deve andar"
-        if not vistos:
-            zonas = [z for z in (self.zonas_ro() or []) if z.get("especie") == tag and isinstance(z.get("x"), (int, float))]
-            if not zonas or sexo is not None:
-                raise Recado(f"Não achei {nome}{' ' + str(args['sexo']) if sexo is not None else ''} por aqui agora.")
-            vistos, como = zonas, "a zona mais perto, sem bicho visto"
-        b = min(vistos, key=dist)
+        if args.get("id"):                                   # 28/12: "marca esse" = o animal que o Earl acabou de citar
+            b = earl_animais.por_id(self, args["id"])
+            if b and isinstance(b.get("x"), (int, float)):
+                return self._ea_por_pino(b, eu, [b["especie"]], [nome_especie(b["especie"]) or b["especie"]])
+            if not args.get("especie"):
+                raise Recado("Perdi esse animal de vista. Descreve ele de novo que eu procuro.")
+        f = self._ea_filtro(args)
+        r = earl_animais.procurar(self, f)
+        if r.get("achado"):
+            return self._ea_por_pino(r["achado"], eu, f["tags"], f["nomes"])
+        if set(f) - {"tags", "nomes", "ordem"}:              # pediu um animal certo: não marca outro no lugar
+            raise Recado(r["falar"])
+        zonas = [z for z in (self.zonas_ro() or []) if z.get("especie") in f["tags"] and isinstance(z.get("x"), (int, float))]
+        if not zonas:
+            raise Recado(r["falar"])
+        b = min(zonas, key=dist)
+        nome = nome_especie(b["especie"]) or b["especie"]
         self.pino(b["x"], b["y"], nome)
-        return {"ok": True, "falar": f"Pino no mapa: {nome} a {int(dist(b))} metros, {painel._rumo_nome(painel._rumo_bussola(eu, b))} ({como})."}
+        return {"ok": True, "falar": f"Pino no mapa: {nome} a {int(dist(b))} metros, {painel._rumo_nome(painel._rumo_bussola(eu, b))} "
+                "(a zona mais perto, sem bicho visto)."}
+
+    def _ea_por_pino(self, a, eu, tags, nomes):
+        """Pino no animal achado; quem é ele vai junto, para o Earl não marcar um e falar de outro."""
+        d = earl_animais.ficha(self, a, eu)
+        self.pino(a["x"], a["y"], d["especie"])
+        self._ea_citar(a, tags, nomes)
+        det = earl_animais._detalhes(d, {"nomes": [d["especie"]]})
+        return {"ok": True, "falar": f"Pino no mapa: {d['especie']}{' ' + det if det else ''}, a {d['distancia_m']} metros, {d['direcao']} "
+                f"({'visto agora' if a['fonte'] == 'visto' else 'por onde deve andar'}).", "animal": d}
 
     def _acao_tirar_pino(self, args):
         if not self.dados.get("pino_app") and not (self.estado or {}).get("pino_jogo"):

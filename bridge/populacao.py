@@ -600,6 +600,33 @@ def classe(idade_dias, especie=None, maior=None, faixa_jogo=None):
     return None if i is None else CLASSES[i]
 
 
+_FAIXAS = {}                                   # (espécie, referência, tamanho da régua) -> faixas já contadas
+
+
+def faixas(especie, maior=None):
+    """28/12: onde começa e termina cada faixa de idade da espécie, em dias, do mesmo jeito que classe_idx decide:
+    [(índice, de, até)], a última com até = None. Vazia sem abate, animal visto nem censo da espécie."""
+    r = _REGUA.get(especie) or {}
+    if not r and not maior:
+        return []
+    chave = (especie, maior, sum(len(v) + sum(v) for v in r.values()))
+    if chave in _FAIXAS:
+        return _FAIXAS[chave]
+    teto = int(max([(maior or 0) * 1.3] + [max(v) + 365 for v in r.values()]))
+    out, atual = [], None
+    for d in range(teto + 1):
+        k = classe_idx(d, especie, maior)
+        if k is not None and (atual is None or k > atual):
+            if out:
+                out[-1][2] = d
+            out.append([k, d, None])
+            atual = k
+    if len(_FAIXAS) > 400:
+        _FAIXAS.clear()
+    _FAIXAS[chave] = [tuple(x) for x in out]
+    return _FAIXAS[chave]
+
+
 def _maiores(pop):
     """Idade de referência por espécie: o 95º percentil (um ancião isolado não puxa todo mundo para "jovem")."""
     if pop.get("_maior"):

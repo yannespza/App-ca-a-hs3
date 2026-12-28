@@ -161,7 +161,9 @@ TECLAS NO JOGO (o app e o jogo abertos)
   fale "vem", "junto", "fica", "vai lá", "examina" ou "muito bem", ou assobie. O comando
   especial muda com a raça: Labrador "busca", Coonhound e Foxhound "pega", Bávaro "cheira
   isso", Braco "procura", Beagle "persegue".
-- Pergunte ao Earl (segurar a tecla, opcional): também em Ajustes > Voz e Earl.
+- Pergunte ao Earl (segurar a tecla, opcional): também em Ajustes > Voz e Earl. Ele acha um
+  animal pela espécie, sexo, faixa de idade, peso e genética ("onde tem um veado macho
+  jovem com 48 quilos ou mais?"). "Marca esse" põe o pino no animal que ele citou.
 As teclas da luneta, da munição, da mochila, do cão e do Earl podem ser trocadas em Ajustes. Use uma
 tecla diferente para cada uma.
 
