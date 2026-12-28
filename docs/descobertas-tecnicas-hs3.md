@@ -1556,6 +1556,7 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   (`veio`, `pedido`, `sem_carro`, `nao_saiu`, `sem_chao`, `erro`, `sem_jogador`); sem carro, um card no jogo explica.
 - O último carro usado em cada reserva está em `VehicleSaveData.VehicleSaveData` (mapa: nível → `VehicleId`,
   ex. `HS3VehicleDataAsset:FordF150_DefinitionData`).
-- **Não funciona, fecha o jogo:** `Server_SpawnActorFromDataAsset(ficha, transform)` chamado pelo mod (27/12 23h24, ficha já
-  carregada, `pcall` em volta não segura). Suspeita, não provada: a classe do carro (`VehicleClass`, ponteiro macio) não estava
-  carregada; a garagem do jogo carrega antes.
+- **Não funciona, fecha o jogo:** `Server_SpawnActorFromDataAsset(ficha, transform)` (27/12 23h24; `pcall` em volta não segura).
+  Causa, pelo registro da queda: `LowLevelFatalError HS3PlayerStateComp_SpawnActor.h linha 70, "Pure virtual not implemented"`:
+  a função existe só como molde na classe-mãe e o componente dos carros não a implementa. Nunca vai funcionar por aí.
+- Não testado: `Server_SpawnActor(classe, transform)`, a outra função da classe-mãe. Pode ter o mesmo fim: só testar com o ok do dono.
