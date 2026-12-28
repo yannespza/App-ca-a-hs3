@@ -834,6 +834,10 @@ Registro 0x43 (55 bytes), além do que já se lia:
   (Colorado 16.357 de 26.267, Texas 4.678 de 5.922), lido por populacao._cosmeticos ("pelo").
 - Balas gastas: o jogo só guarda tiro que pega. O app conta pela munição da mochila (equipamento.json: Amount +
   Chamber + Spare por arma; cai = tiro; recarregar não muda; comprar aumenta).
+  28/12 16h55 (Wildcat .22 do dono): com a reserva em ZERO o jogo tira a etiqueta `...Ammo.Spare` da lista; sobram Size, Amount e
+  Chamber. O municao.lua procurava a etiqueta e respondia "reserva já cheia"; o aviso de munição baixa e a conta de tiros também
+  pulavam a arma. Agora arma com etiqueta de munição e sem Spare = reserva 0. AddStatTagStack com a etiqueta ausente: falta
+  conferir no jogo (o mod relê a lista depois de somar e só diz OK se as balas entraram).
 - Líder do bando: não está no save nem nos cabeçalhos (HS3AnimalsRuntime não tem leader); só na tabela de bichos
   locais da memória. 13/12 11h30 (viagem rápida ao acampamento perto de um bando de veado-mula no Texas, pedidos
   lider2–lider6, só leitura): registros de 100 bytes: +0 id (-1 = vaga), +4 estado (bits do EAnimalState), +8 id do

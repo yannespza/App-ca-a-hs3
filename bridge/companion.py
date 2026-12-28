@@ -3411,6 +3411,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
     def equipamento(self):
         e = self.cache.json(self.caminho("equipamento.json"), {})
         e = e if isinstance(e, dict) else {}          # arquivo pela metade (o mod gravando) vira lista/None
+        for r in e.get("municao") or []:              # 28/12: com a reserva em zero o jogo tira o "Spare" da arma; o aviso de
+            if isinstance(r, dict) and r.get("max") and r.get("Spare") is None:   # munição baixa e a conta de tiros a pulavam
+                r["Spare"] = 0
         # 26/12 (no jogo): no menu o mod grava tudo vazio, e nos 90 s depois de carregar o mapa ele não lê de novo; a
         # tecla da munição dizia "pegue a arma na mão". Vale a última leitura boa deste mesmo save
         save = self.cfg.get("carreira_atual")

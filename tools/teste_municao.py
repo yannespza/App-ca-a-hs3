@@ -387,6 +387,55 @@ confere(na_mao("ID_Beretta_BRX1", 4, ["ID_Beretta_BRX1_B", "ID_Beretta_BRX1_C"])
 confere(na_mao("ID_Bushnell_R5", 1, [HELIX, "ID_Beretta_BRX1_C"], "B_BinocularInstance_X_C") is None
         and na_mao("ID_Outra", 4, [HELIX, "ID_Beretta_BRX1_C"]) is None, "mão: binóculo ou arma de fora não vira arma da mochila")
 
+# ---- 28/12: reserva zerada (o jogo tira a etiqueta Spare): o app conta como 0 e o mod enche
+ZERADA = {"mochila": [{"item": "x"}], "municao": [{"arma": "ID_Wildcat_C", "Amount": 2, "Chamber": 1, "Size": 10, "max": 20},
+                                                   {"arma": "ID_ScentKiller_X15_C", "Amount": 5}]}
+_eq = equip([("A", ZERADA)])[0]
+confere(_eq["municao"][0]["Spare"] == 0 and "Spare" not in _eq["municao"][1], "reserva zerada vale 0; item sem reserva (tira-cheiro) fica de fora")
+_c = types.SimpleNamespace(em_reserva=lambda: True, equipamento=lambda: _eq)
+confere([(m["total"], m["max"]) for m in companion.Companion.municao_baixa(_c)] == [(3, 20)], "aviso de munição baixa aparece com a reserva zerada")
+try:
+    from lupa.lua54 import LuaRuntime as _LR
+except ImportError:
+    _LR = None
+if _LR:
+    _l = _LR()
+    _m = _l.execute(open(os.path.join(AQUI, "..", "mod", "HS3Discovery", "Scripts", "municao.lua"), encoding="utf-8").read())
+    _l.execute(r"""
+    function encher(M, recusa)
+        local P = "Inventory.Weapon.Properties.Ammo."
+        local function tag(n) return { TagName = { ToString = function() return n end } } end
+        local function sim() return true end
+        local function item(nome, max, conta)
+            local pilhas = {}
+            for k, v in pairs(conta) do if v > 0 then pilhas[#pilhas + 1] = { Tag = tag(P .. k), StackCount = v } end end
+            local frag = { InitialItemStats = { ForEach = function(_, f)
+                if max then f({ get = function() return tag(P .. "Spare") end }, { get = function() return max end }) end end } }
+            return { IsValid = sim, StatTags = { Stacks = pilhas },
+                ItemDef = { IsValid = sim, GetCDO = function() return { Fragments = { frag } } end,
+                            GetFName = function() return { ToString = function() return nome end } end },
+                AddStatTagStack = function(self, t, n)
+                    if recusa then return end
+                    for _, p in ipairs(pilhas) do if p.Tag.TagName:ToString() == t.TagName.n then p.StackCount = p.StackCount + n; return end end
+                    pilhas[#pilhas + 1] = { Tag = tag(t.TagName.n), StackCount = n }
+                end }
+        end
+        FName = function(n) return { n = n } end
+        local A = item("Wildcat", 20, { Spare = 0, Amount = 2, Size = 10, Chamber = 1 })
+        local B = item("BRX1", 16, { Spare = 13, Amount = 4, Size = 5 })
+        local C = item("ScentKiller", nil, { Amount = 5 })
+        local D = item("Desmontado", 20, { Size = 10 }); D.ItemDef = { IsValid = function() return false end }
+        FindAllOf = function() return { A, B, C, D } end
+        local r
+        M.recarregar({ log = function() end, emit = function(_, d) r = d end }, 0, "x")
+        local function spare(i) for _, p in ipairs(i.StatTags.Stacks) do if p.Tag.TagName:ToString() == P .. "Spare" then return p.StackCount end end return 0 end
+        return r.ok, r.balas, spare(A), spare(B), #C.StatTags.Stacks
+    end""")
+    confere(tuple(_l.globals().encher(_m, False)) == (True, 23, 20, 16, 1), "mod: enche a arma de reserva zerada e a outra; não mexe no tira-cheiro nem no item desmontado")
+    confere(tuple(_l.globals().encher(_m, True))[:2] == (False, 0), "mod: se o jogo não guardar as balas, diz que não aceitou")
+else:
+    print("(sem o pacote lupa: a parte do mod não rodou)")
+
 print("FALHAS:", falhas)
 if __name__ == "__main__":
     sys.exit(1 if falhas else 0)
