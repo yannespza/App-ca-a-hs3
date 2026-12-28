@@ -73,9 +73,12 @@ MAPA
   (borda tracejada). Desligue o botão para ver só as que você descobriu.
 - Barraca: até 15 por reserva, $300 cada. Viram ponto de viagem rápida.
 - Câmera de trilha: até 10 por reserva. Compre em Mochila › Loja › Câmeras (Simples
-  $250, Com sinal $700). No jogo, olhe para uma árvore a até 3 m e aperte F5: a câmera
-  fica no tronco, virada para você. Sem árvore, vai numa estaca. Ela fotografa quem
-  passa a até 25 m, mesmo com você longe. As fotos ficam em Animais › Câmeras.
+  $250, Com sinal $700). No jogo, fique a 10 a 15 m do centro de uma zona de comer ou
+  beber, de costas para ela, e aperte F5: a câmera fica virada para você, com a zona
+  atrás. Com uma árvore a até 3 m à sua frente, vai no tronco; sem árvore, numa estaca.
+  A câmera não assusta os animais, mas você assusta: vá quando o bando não estiver lá.
+  Ela fotografa quem passa a até 25 m (20 m de noite), mesmo com você longe. As fotos
+  ficam em Animais › Câmeras, com o passo a passo de onde pôr.
 - Espreita: mostra os bandos que estão numa zona agora, primeiro os das espécies das suas
   missões. Escolha um, teleporte para o ponto de viagem mais perto e siga agachado até o
   ponto de espera.

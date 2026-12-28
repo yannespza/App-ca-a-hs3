@@ -985,6 +985,9 @@ body.noite .pin-status.ok { color: var(--musgo); }
 .cam-escolha { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha-2); border-radius: 7px; overflow: hidden; }
 .cam-escolha button { padding: 9px 13px; border: 0; background: transparent; color: var(--tinta); font: 600 15px var(--corpo); cursor: pointer; }
 .cam-escolha button.ativo { background: var(--musgo-esc); color: #fff; }
+.cam-guia { margin-bottom: 18px; padding: 4px 16px; background: var(--papel-2); border: 1px solid var(--linha-2); border-radius: 8px; }
+.cam-guia summary { padding: 10px 0; cursor: pointer; font: 700 18px var(--cond); letter-spacing: .3px; }
+.cam-guia ol { display: grid; gap: 8px; max-width: 75ch; margin: 2px 0 12px; padding-left: 24px; font-size: 16px; line-height: 1.4; }
 .cam-mapa { margin: 20px 0 10px; }
 .cam-lista { display: grid; gap: 18px; }
 .cam-item { padding: 14px 16px 16px; background: var(--papel-2); border: 1px solid var(--linha-2); border-radius: 8px; scroll-margin-top: 70px; }
