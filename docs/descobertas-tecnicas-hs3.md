@@ -258,6 +258,16 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - Copiar ou aumentar TArray de structs do jogo pelo Lua (arr[n+1] = arr[1] é cópia rasa): corrompeu memória (mapa grande, 30/11). Nunca fazer.
 - Reler NavigationContentComponent.NavigationActorDataMap/ChildsMap logo após uma descoberta (ACCESS_VIOLATION 0xffffffffffffffff em lua_rawget, 30/11, ao ver uma uapiti). Agora as posições são lidas uma vez por reserva e guardadas.
 - LoopAsync mexendo no Lua em paralelo com os ganchos do jogo (ACCESS_VIOLATION 0x0 em Lua::get_string, 01/12, marcando vários coelhos de uma vez). O LoopAsync roda numa linha separada que usa o mesmo Lua. Regra: todo laço usa LoopInGameThreadWithDelay (helper loopJogo / _G.HS3_LOOP no main.lua); as teclas (RegisterKeyBind) só ligam uma flag, e o laço do jogo grava o evento.
+- 28/12 10h55m31 (v0.1.586, queda no MENU, L_Hub, 61 s depois de os ganchos do mod entrarem): `EXCEPTION_ACCESS_VIOLATION
+  0x0000028fde4d1ab0` com o topo da pilha em `UE4SS!RC::Unreal::Hook::Internal::TDetourInstance<...,std::function<void(UObject*,
+  FFrame&, void*)>>::Invoke()` (`DetourInstance.hpp:389`) e só quadros do jogo embaixo: **nenhum quadro de Lua**. É o despacho
+  de ganchos de função de script do próprio UE4SS. Primeira vez com essa assinatura. Na hora: laços do mod leves e normais
+  (`tempos.json`), nenhum comando do app, `output.txt` sem linha nova desde "Hook do chamado ativo" (10h54m30), `state.json`
+  com `mapa: L_Hub`, `ok: false`. Causa do gatilho **não sabida**. O dono tinha aberto o jogo e deixado no menu. Não foi o
+  Chrome do Playwright (primeira suspeita minha, errada: a queda é dentro do UE4SS). Pistas para a próxima vez: `card.lua`
+  registra o gancho do "segure E" calado, na primeira vez que existe um `W_HS3InteractionPrompt_C` (sem linha no registro);
+  os ganchos do binóculo e do chamado entram ainda no menu. Se repetir: registrar os ganchos só dentro da reserva e pôr linha
+  no registro em todo `RegisterHook`.
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),
