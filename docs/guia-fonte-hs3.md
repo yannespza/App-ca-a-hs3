@@ -1,6 +1,6 @@
-# Fonte do guia em PDF (28/12/2026, v0.1.587)
+# Fonte do guia em PDF (28/12/2026, v0.1.593)
 
-Quatro arquivos Python; `python3 monta.py` gera o PDF (41 páginas). As imagens não ficam aqui:
+Quatro arquivos Python; `python3 monta.py` gera o PDF (42 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
 - `v:NNN` = imagens do guia antigo (`pdfimages -all` do PDF de 12/12 → `velho/imgs/i-NNN`), incluindo os 32 ícones da legenda (007 a 038);
 - `t:` = fotos de troféu do dono (`carreiras/SAVESLOT_0/trofeus/`);
@@ -266,15 +266,49 @@ pag('Dentro do jogo','Os avisos do jogo, mais completos',
      '<div style="height:3mm"></div>'+nota('Foto do troféu · F9','Aperte {{F9}} com o troféu na frente. A interface some, a foto sai limpa e vai para a Sala de troféus. Funciona no campo e no casarão.','escura')),
  foto('j:f8_passe_pela_sede.jpg','Os cards do app aparecem no canto da tela, sem pausar o jogo.','100% 40%'))
 pag('Câmeras de trilha','Fotos de quem passa, mesmo com você longe',
- tres('Saber que animais passam num lugar, e a que horas.','Compre em Animais › Câmeras. No jogo, olhe para uma árvore a até 3 m e aperte {{F5}}.','Em zonas de comer e beber, em trilhas e perto das suas torres.'),
+ tres('Saber que animais passam num lugar, e a que horas.','Compre em Animais › Câmeras. No jogo, perto de uma zona e de costas para ela, aperte {{F5}}.','Em zonas de comer e beber de animal médio ou grande, como veado e alce.'),
  col(img('cameras',(112,190,852,840),'Animais › Câmeras: as suas câmeras, as fotos e o relatório de cada uma.',mw=740),
-     h('Pôr e tirar')+li('{{F5}} olhando para uma árvore: a câmera fica no tronco, virada para você.','**Sem árvore** por perto, ela vai numa estaca.','Na câmera, {{E}} mostra as fotos e **segurar** {{E}} tira a câmera.','O botão [[Câmera]] da barra do mapa faz o mesmo que o {{F5}}.','São até 10 por reserva.')+
+     h('Pôr e tirar')+li('{{F5}} põe a câmera, virada para você. A próxima página mostra o lugar certo.','**Com árvore** a até 3 m à sua frente, ela vai no tronco. **Sem árvore**, vai numa estaca.','Na câmera, {{E}} mostra as fotos e **segurar** {{E}} tira a câmera, sem custo.','O botão [[Câmera]] da barra do mapa faz o mesmo que o {{F5}}.','São até 10 por reserva.')+
      h('Os dois tipos')+li('**Simples** · guarda as fotos até você ir buscar.','**Com sinal** · manda a foto na hora, para o app.'),w='104mm 1fr'),
  h2('O que ela registra'),
- col(li('Fotografa quem passa a até 25 m dela (20 m de noite), mesmo com você longe.','Quem passou sem foto aparece no **relatório** da câmera.','[[Mudar o nome]] ajuda a lembrar onde cada uma está.'),
+ col(li('Fotografa quem passa a até **25 m** dela (**20 m** de noite). Você pode estar em qualquer ponto da mesma reserva.','Se a foto não sai, ela tenta de novo enquanto o bando estiver ali.','Quem passou sem foto aparece no **relatório** da câmera.','[[Mudar o nome]] ajuda a lembrar onde cada uma está.'),
      li('**Avisar no jogo o que importa** · um aviso quando passa um animal que vale a pena.','**Fotos por dia** · quantas cada câmera tira, no dia do jogo.','Os dois ficam em Ajustes › No jogo › Câmeras de trilha.')),
- nota('Onde pôr','A câmera fica virada para você: na hora de pôr, fique no lugar em que quer que os animais apareçam na foto. A beira de uma zona de beber costuma render.','verde'),
  foto('t:20261128_080832','','50% 50%'))
+def desenho_camera():
+    import math
+    m=20; cx,cy=62,222; hx=cx+1.8*m; zx=hx+12.5*m
+    def arco(r,g=26): a=math.radians(g); return cx+r*m*math.cos(a),cy-r*m*math.sin(a),cy+r*m*math.sin(a)
+    x,y1,y2=arco(25); u,v1,v2=arco(20)
+    t=lambda X,Y,s,extra='':f'<text x="{X}" y="{Y}" {extra}>{s}</text>'
+    bichos=''.join(f'<ellipse cx="{zx+a}" cy="{cy+b}" rx="11" ry="5.5" transform="rotate({g} {zx+a} {cy+b})" fill="#6b4226"/><circle cx="{zx+a+11*math.cos(math.radians(g))}" cy="{cy+b+11*math.sin(math.radians(g))}" r="4" fill="#6b4226"/>' for a,b,g in ((-22,-26,30),(22,-8,160),(-6,26,80)))
+    return f"""<svg viewBox="0 0 640 446" style="display:block;width:100%;background:#e4dabc;border:.45mm solid #3a2115;border-radius:1.4mm" font-family="Os" font-weight="700" font-size="17" fill="#3a2115">
+<path d="M{cx} {cy} L{x} {y1} A{25*m} {25*m} 0 0 1 {x} {y2} Z" fill="#f0c14b" fill-opacity=".38" stroke="#a5431b" stroke-width="2"/>
+<path d="M{u} {v1} A{20*m} {20*m} 0 0 1 {u} {v2}" fill="none" stroke="#a5431b" stroke-width="2" stroke-dasharray="7 6"/>
+<circle cx="{zx}" cy="{cy}" r="62" fill="#9fb56f" fill-opacity=".75" stroke="#4f7d2a" stroke-width="2.5"/>{bichos}
+{t(zx,cy-74,'Zona','text-anchor="middle" fill="#37601a" font-size="19"')}
+<rect x="{cx-9}" y="{cy-9}" width="18" height="18" rx="2" fill="#6b4226" stroke="#3a2115" stroke-width="2"/><rect x="{cx+7}" y="{cy-6}" width="8" height="12" fill="#3a2115"/>
+<circle cx="{hx}" cy="{cy}" r="10" fill="#a5431b" stroke="#fff" stroke-width="2"/><path d="M{hx-13} {cy-7} l-9 7 l9 7z" fill="#a5431b"/>
+<path d="M{cx} {cy-16} V130" stroke="#3a2115" stroke-width="1.6"/>{t(14,100,'Câmera na estaca')}{t(14,121,'ou no tronco')}
+<path d="M{hx} {cy+14} V{cy+44}" stroke="#3a2115" stroke-width="1.6"/>{t(14,cy+62,'Você, de costas')}{t(14,cy+83,'para a zona')}
+<path d="M{hx} {cy+156} H{zx}M{hx} {cy+148} v16M{zx} {cy+148} v16" stroke="#3a2115" stroke-width="2"/>{t((hx+zx)/2,cy+182,'10 a 15 m','text-anchor="middle"')}
+{t(cx+22.5*m,cy+4,'25 m','text-anchor="middle" fill="#a5431b"')}{t(cx+22.5*m,cy+24,'de dia','text-anchor="middle" fill="#a5431b" font-size="15"')}
+{t(cx+17*m,cy+86,'20 m','text-anchor="middle" fill="#a5431b"')}{t(cx+17*m,cy+106,'de noite','text-anchor="middle" fill="#a5431b" font-size="15"')}
+</svg>"""
+pag('Onde pôr a câmera','Seis passos para ela ver o bando',
+ col('<figure>'+desenho_camera()+'<figcaption>Vista de cima. A parte amarela é o que a câmera enxerga.</figcaption></figure>',
+     h('A regra')+p('A câmera fica **virada para você**. Por isso você fica entre ela e a zona, de costas para a zona.')+
+     '<div style="height:2.5mm"></div>'+nota('Ela não assusta','Os animais não fogem da câmera nem da estaca. De você, fogem.','verde')+
+     '<div style="height:2.5mm"></div>'+nota('No app também','Os mesmos passos estão em Animais › Câmeras, no quadro **Onde e como pôr a câmera**.','ocre'),w='112mm 1fr'),
+ h2('Passo a passo'),
+ col(ol('**Escolha a zona.** De comer ou beber, de animal médio ou grande, como veado e alce.','**Vá quando o bando não estiver lá.** A agenda da espécie mostra os horários.','**Fique a 10 a 15 m do centro da zona**, de costas para ela.'),
+     ol('**Aperte {{F5}}.** Com árvore a até 3 m à sua frente, ela vai no tronco. Sem árvore, vai na estaca.','**Confira a foto de teste** em Animais › Câmeras. A zona tem que aparecer atrás de você.','**Saiu torta?** Fique onde quer fotografar, olhe para a câmera e toque em [[Virar para mim]].').replace('<ol>','<ol style="counter-reset:o 3">')),
+ h2('Nenhuma foto?'),
+ tab(('O que pode ser','O que fazer'),
+  ('A zona está a mais de 25 m da câmera','Segure {{E}} na câmera: ela volta para o estoque sem custo. Ponha mais perto.'),
+  ('Ela só aponta para zona de ave ou bicho pequeno','O jogo só cria esses bichos perto de você: coelho a uns 300 m, pato a uns 750 m. O app avisa quando é o caso. Prefira uma zona de veado ou alce.'),
+  ('Você passou o tempo do jogo','Passar o tempo não dá foto. O relatório diz quem passou nessas horas.'),
+  ('O jogo ou o app estava fechado','A câmera só funciona com os dois abertos e você na mesma reserva.'),w=('38%','62%')),
+ foto('t:20261129_000443','','50% 62%'))
 pag('Painel e munição no jogo','O app por cima do jogo, sem sair da caçada',
  tres('Arrumar a mochila, comprar e ver as missões sem sair do jogo.','Dentro da reserva, aperte {{Y}}. Para a munição, segure {{T}} por 1 segundo com a arma na mão.','Antes de sair do acampamento, ou no meio da caçada.'),
  img('j:y_mochila.jpg',(218,40,1238,694),'A Mochila do app, aberta com a tecla Y por cima do jogo.',st='width:136mm;margin:0 auto'),
@@ -550,7 +584,7 @@ pag('Problemas e soluções','O que fazer quando algo não sai como esperado',
  foto('t:20261128_113706','Boa caçada!','50% 45%'))
 pag('Para imprimir','Teclas e frases, numa folha só',
  h2('Teclas no jogo'),
- tab(('Tecla','O que faz'),('{{Y}}','Abre e fecha o painel do app: Mochila e Missões'),('{{T}} segurar','Lista de munição da arma na mão'),('{{F5}}','Põe uma câmera de trilha na árvore à frente'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz o seu carro para o lado, perto de um ponto de viagem'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear. Na câmera: tirar'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
+ tab(('Tecla','O que faz'),('{{Y}}','Abre e fecha o painel do app: Mochila e Missões'),('{{T}} segurar','Lista de munição da arma na mão'),('{{F5}}','Põe uma câmera de trilha, virada para você'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz o seu carro para o lado, perto de um ponto de viagem'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear. Na câmera: tirar'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
  col(h2('Para o cão')+'<div style="height:2mm"></div>'+tab(('Todos','Cada raça'),('vem · junto · fica','Labrador: **busca**'),('vai lá','Coonhound, Foxhound: **pega**'),('examina','Bávaro: **cheira isso**'),('muito bem','Braco: **procura**'),('assobio','Beagle: **persegue**')),
      h2('Para o Earl')+'<div style="height:2mm"></div>'+frases('Onde come o …?','Qual arma eu uso para …?','Monta a mochila para …','Põe munição de … no rifle','Aceita o contrato do …','Marca no mapa o … mais perto','Desfaz')),
  h2('Antes de sair'),
@@ -565,7 +599,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.587</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.593</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)
