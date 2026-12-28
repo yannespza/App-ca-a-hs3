@@ -107,7 +107,7 @@ function camCartao(c, aqui) {
   const botoes = c.tirada != null ? "" : `<div class="cam-botoes">${c.pode_mexer ? `<button class="btn-papel" onclick="camAcao({ acao: 'girar', id: '${c.id}' })" title="No jogo, fique onde quer fotografar e olhe para a câmera">Virar para mim</button>
       <button class="btn-papel" onclick="tirarCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Tirar</button>` : ""}<button class="btn-papel" onclick="nomearCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Mudar o nome</button></div>`;
   return `<section class="cam-item${c.id === camFoco ? " foco" : ""}" id="cam-${c.id}"><header><h3>${CAM_SVG}${esc(c.nome)}${novas ? ` <span class="cam-novas">${novas} nova${novas > 1 ? "s" : ""}</span>` : ""}</h3>
-      <p class="item-sub">${esc(c.tipo_nome)} · ${onde}</p></header>${buscar}${fotos}${relatorio}${botoes}</section>`;
+      <p class="item-sub">${esc(c.tipo_nome)} · ${onde}</p></header>${c.so_pequenos ? `<p class="cam-buscar">Virada só para zona de ${esc(c.so_pequenos.slice(0, 3).join(", "))}. O jogo só cria esses bichos perto de você: fique a até uns 300 m, ou vire a câmera para outra zona.</p>` : ""}${buscar}${fotos}${relatorio}${botoes}</section>`;
 }
 function pintarCameras() {
   const d = camDados, el = $("painel-cameras");

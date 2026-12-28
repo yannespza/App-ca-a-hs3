@@ -52,7 +52,7 @@ def atualizar(c, agora=None, trilhas=None):
     st["ler_em"] = agora
     nv = c.nivel()
     if st["nivel"] != nv:
-        st.update(bichos={}, nivel=nv, ok=False)
+        st.update(bichos={}, nivel=nv, ok=False, trilhas=None, trilhas_hist=[])
     if trilhas is None:
         try:
             import memoria
@@ -62,6 +62,12 @@ def atualizar(c, agora=None, trilhas=None):
     if not trilhas:
         st["ok"] = False
         return
+    # 28/12 (câmeras de trilha): o rastro inteiro de agora e os de até ~2 min atrás, para saber o que é novo depois de passar o tempo
+    st["trilhas"] = (agora, trilhas)
+    hist = st.setdefault("trilhas_hist", [])
+    if not hist or agora - hist[-1][0] >= 30:
+        hist.append((agora, trilhas))
+        del hist[:-5]
     bs = st["bichos"]
     for id_, pts in trilhas.items():
         if not pts:
@@ -102,6 +108,17 @@ def bichos(c, validade=30):
     if not st["ok"] or time.time() - st["ts"] > validade or st["nivel"] != c.nivel():
         return {}
     return st["bichos"]
+
+
+def rastros(c, desde=0):
+    """{id: [(x, y), ...]} com o rastro inteiro de cada bicho (mais novo primeiro) lido depois de `desde`, ou None."""
+    t = _estado(c).get("trilhas")
+    return t[1] if t and t[0] >= desde and _estado(c)["nivel"] == c.nivel() else None
+
+
+def rastros_antes(c, ate):
+    """O rastro inteiro mais recente entre os lidos até o instante `ate` (guarda uns 2 min), ou None."""
+    return next((tr for ts, tr in reversed(_estado(c).get("trilhas_hist") or []) if ts <= ate), None)
 
 
 def andando(b, agora=None):

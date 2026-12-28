@@ -238,6 +238,7 @@ end
 local function fim(ctx, r)
     r.ref, r.segundos = F.ref, math.floor((os.clock() - F.ini) * 10) / 10
     if F.perto then r.perto_m = math.floor(F.perto / 100 + 0.5) end
+    if F.achou then r.achados = 0; for _ in pairs(F.achou) do r.achados = r.achados + 1 end end       -- dos esperados, quantos o jogo criou
     limpar()
     ctx.emit("camera_foto", r)
 end
@@ -306,9 +307,12 @@ local function noQuadro(pawn)
             local q = a:K2_GetActorLocation()
             local dx, dy, dz = q.X - F.x, q.Y - F.y, q.Z - F.z
             local d = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if d > 6000 or d < 80 then return end
             local id = string.format("%d", a.EcoSimCreatureId)
-            if F.ids and F.ids[id] and (not F.perto or d < F.perto) then F.perto = d end
+            if F.ids and F.ids[id] then
+                F.achou = F.achou or {}; F.achou[id] = true
+                if not F.perto or d < F.perto then F.perto = d end
+            end
+            if d > 6000 or d < 80 then return end
             local meio = (dx * F.fx + dy * F.fy + dz * F.fz) / d
             if d > (F.noite and ALCANCE_NOITE or ALCANCE) or meio < lim or math.abs(math.deg(math.asin(dz / d)) - F.pitch) > 20 then return end
             local esp; pcall(function() esp = a.SpeciesTag.TagName:ToString() end)

@@ -224,6 +224,118 @@ try:
                                 "fotos": [{"caminho": arq}] * 4}, cameras.WEB_DIR)
     im.save(os.path.join(tempfile.gettempdir(), "card_camera.png"))
     confere(im.width > 600 and im.height > 500, "card com as fotos desenhado")
+    # ---- 28/12: nenhuma foto em 5 dias do jogo
+    PATO = "Animals.Types.Bird.Duck.Black"
+
+    def nova(yaw=0.0):
+        SIM.clear()
+        b = App()
+        b.cam_dados()["estoque"]["sinal"] = 1
+        por(b, yaw=yaw)
+        b.__dict__["_cam_fila"] = []
+        return b, b.cam_lista()[0]
+
+    def falhou(b, m="quadro", perto=53):
+        b.cam_foto_evento({"ref": b._cam_trab["ref"], "ok": False, "motivo": m, "perto_m": perto, "achados": 0})
+
+    # tenta de novo enquanto o bando está ali
+    b, c1 = nova()
+    SIM[1] = bicho(12000, 0, rumo=math.pi)
+    ciclo(b)
+    confere(len(pedidos(b)) == 1 and pedidos(b)[0].split()[7] == "90", "bicho ainda chegando: o mod espera 90 s")
+    falhou(b)
+    SIM[1] = bicho(1500, 0, mudou=False)
+    ciclo(b, 5)
+    confere(len(pedidos(b)) == 1, "a foto que não saiu não é repetida na hora")
+    ciclo(b, 20)
+    confere(len(pedidos(b)) == 2 and pedidos(b)[1].split()[7] == "60", "bando parado na frente: tenta de novo")
+    for _ in range(12):
+        if b._cam_trab:
+            falhou(b)
+        ciclo(b, 200)
+    confere(len(pedidos(b)) == cameras.TENTATIVAS, "no máximo 5 tentativas por passagem")
+    b, c1 = nova()
+    SIM[1] = bicho(1500, 0, mudou=False)
+    ciclo(b)
+    for _ in range(8):
+        falhou(b, "calmo", None)
+        ciclo(b, 20)
+    confere(len(pedidos(b)) == 9, "o jogo carregando não gasta tentativa")
+    # perto do caçador: posição exata, com aves e pequenos
+    import json as js
+
+    class Cache:
+        def json(self, arq, padrao):
+            try:
+                with open(arq, encoding="utf-8") as f_:
+                    return js.load(f_)
+            except OSError:
+                return padrao
+
+    def vivos(b, *l):
+        with open(b.caminho("animais.json"), "w", encoding="utf-8") as f_:
+            js.dump({"ts": RELOGIO[0], "animais": [dict({"id": i, "x": x, "y": y, "especie": e}, **k) for i, x, y, e, k in l]}, f_)
+    b, c1 = nova()
+    b.cache = Cache()
+    vivos(b, (700, -1500, 0, PATO, {}), (701, 1500, 3000, PATO, {}), (702, 1200, 0, PATO, {"comp": "Flying"}))
+    ciclo(b)
+    confere(not pedidos(b), "pato atrás, de lado ou voando não dispara")
+    vivos(b, (700, 1500, 100, PATO, {}), (701, 1600, -100, PATO, {}))
+    ciclo(b)
+    confere(len(pedidos(b)) == 1 and set(pedidos(b)[0].split()[-1].split(",")) == {"700", "701"}, "dois patos na frente, perto do caçador: um pedido com os dois")
+    ref = b._cam_trab["ref"]
+    png(b, ref, True)
+    b.cam_foto_evento({"ref": ref, "ok": True, "arquivo": ref + ".png", "bichos": [{"id": "700", "especie": PATO, "dist": 14}], "hora": 9})
+    confere(c1["fotos"][-1]["especie"] == PATO and c1["passagens"][-1]["foto"], "a foto do pato entra com a espécie, mesmo fora do censo")
+    vivos(b, (1, 4500, 0, VEADO, {}))
+    ciclo(b)
+    confere(len(pedidos(b)) == 1, "veado parado a 45 m, posição exata: não gasta tentativa")
+    vivos(b, (1, 4000, 0, VEADO, {}))
+    ciclo(b, 2)
+    confere(len(pedidos(b)) == 2, "andando para a câmera, já perto: pede a foto")
+    RELOGIO[0] += 60
+    confere(b._cam_vivos(RELOGIO[0]) == {}, "lista velha do mod não vale")
+    os.remove(b.caminho("animais.json"))
+    # relatório sai certo quando o dia vira com o bando ainda ali
+    b, c1 = nova()
+    SIM.update({i: bicho(1500, 0) for i in (1, 2, 3, 4)})
+    ciclo(b)
+    b.dados["dia_jogo"] = 6
+    ciclo(b)
+    confere("até 4 juntos" in c1["relatorios"][-1]["texto"], "dia virou com o bando na frente: " + c1["relatorios"][-1]["texto"])
+    SIM.clear()
+    SIM[3] = bicho(90000, 90000)
+    ciclo(b, 300)
+    confere(len(c1["passagens"]) == 1, "e a passagem não entra duas vezes")
+    c1["relatorios"][-1]["texto"] = cameras.NINGUEM
+    confere("4 juntos" in b.cameras_tela()["mapas"][0]["cameras"][0]["relatorios"][0]["texto"], "relatório antigo errado aparece corrigido")
+    # passar o tempo
+    b, c1 = nova()
+    SIM[3] = bicho(90000, 90000)
+    b.estado["hora"] = 18.0
+    ciclo(b)
+    velho = [(50000.0, 0.0), (57000.0, 0.0)]
+    simulacao._estado(b).update(nivel="Colorado_BlockOut", trilhas_hist=[(RELOGIO[0] - 60, {1: velho, 2: [(1000.0, 0.0), (1000.0, 7000.0)]})])
+    b.estado["hora"], b.dados["dia_jogo"] = 6.2, 6
+    ciclo(b)
+    confere(b._cam_pulo and b._cam_pulo["de"] == 18.0, "o relógio pulou: olha os rastros depois")
+    novo = {1: [(-9000.0, 0.0), (-2000.0, 100.0), (5000.0, 100.0)] + velho, 2: [(1000.0, 0.0), (1000.0, 7000.0)], 9: [(1000.0, 0.0)] * 2}
+    simulacao._estado(b)["trilhas"] = (RELOGIO[0] + 20, novo)
+    ciclo(b, 40)
+    confere([(p["especie"], p["n"], p["hora"]) for p in c1["passagens"]] == [(VEADO, 1, None)], "só conta quem tem ponto novo passando ali (o 2 já estava antes, o 9 não tem rastro de antes)")
+    t = cameras.texto_relatorio(c1, 6)
+    confere(t.startswith("Enquanto o tempo passava (18h00 às 6h12): "), "relatório: " + t)
+    ciclo(b, 5)
+    confere(len(c1["passagens"]) == 1 and b._cam_pulo is None, "e olha uma vez só")
+    b.estado["hora"] = 6.25
+    ciclo(b, 40)
+    confere(b._cam_pulo is None, "o relógio andando normal não é pulo")
+    # aviso de zona só de ave
+    b, c1 = nova()
+    b.zonas_ro = lambda: [{"x": 4000, "y": 0, "especie": PATO}, {"x": -4000, "y": 0, "especie": VEADO}]
+    confere(b._cam_so_pequenos(c1) and b.cameras_tela()["mapas"][0]["cameras"][0]["so_pequenos"], "câmera virada só para zona de pato: a tela avisa")
+    b.zonas_ro = lambda: [{"x": 4000, "y": 0, "especie": PATO}, {"x": 4000, "y": 500, "especie": VEADO}]
+    confere(b._cam_so_pequenos(c1) is None, "com zona de veado na mira, não avisa")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 print("FALHAS:", len(falhas))

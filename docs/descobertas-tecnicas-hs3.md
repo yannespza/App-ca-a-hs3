@@ -1374,6 +1374,11 @@ Dá para fotografar bichos **de verdade** da reserva a quilômetros do jogador, 
 - **Terreno que não carrega** (1 em ~12): depois de 9 s o ponto é refeito uma vez.
 - **Foto colorida ao meio-dia testada:** carneiros a 9–14 m e veados a 6–10 m, nítidas.
 - Não testado: Texas, multijogador, disparo automático pelo app no PC, quadros por segundo sem o limite de 30.
+- **28/12 17h06: 4 câmeras, 5 dias do jogo, nenhuma foto.** Só 4 disparos de verdade desde 23/12, todos "quadro". Causas: uma tentativa por passagem (60 s) com posição 40–100 m
+  atrasada e limite de 25 m; passar o tempo não mostra bicho andando; ave e pequeno não estão na simulação; relatório do dia escrito antes de a passagem fechar.
+  Desde a v0.1.592: até 5 tentativas por passagem (20 s, 1, 2 e 4 min entre elas), espera de 90 s para quem ainda chega; perto do caçador vale o `animais.json` (posição exata, com
+  aves e pequenos); depois de passar o tempo, os pontos novos do rastro (comparados com o rastro de antes) dizem quem cruzou a frente, só no relatório. O evento `camera_foto` leva
+  `achados` (dos bichos esperados, quantos o jogo criou ao acordar o lugar): é o que falta para entender a falha da Câmera 4 (nenhum dos 4 veados a menos de 60 m).
 - **Trazer o jogo para a frente:** abrir "Hs3-win64-shipping" pela lista de programas com o jogo já aberto pode abrir OUTRA cópia dele (23/12, 15h46: duas), e as cópias brigam pelos arquivos do
   mod (barracas piscando). Se outra janela tomar a frente, parar e avisar. A tela inicial do jogo usa o mapa `L_Hub` sem nenhum save carregado.
 

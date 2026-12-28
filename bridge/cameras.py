@@ -12,6 +12,11 @@ O que foi combinado com ele em 23/12:
 Como a foto sai: a simulação do jogo (simulacao.py) diz onde cada bicho anda, com 40 a 100 m de atraso. Quando um deles
 vai passar na frente de uma câmera, o app manda o mod acordar aquele lugar (cameras.lua); o jogo cria ali os bichos de
 verdade e o mod só fotografa se um deles entrar no quadro. Quem passou e não foi fotografado entra só no relatório.
+28/12 (relato: nenhuma foto em 5 dias do jogo; claude/cameras-sem-foto-28-12-hs3.md):
+- enquanto o bando continua ali, a foto que não saiu é tentada de novo (antes era uma tentativa por passagem);
+- perto do caçador vale a posição exata que o mod grava (animais.json), que tem também as aves e os pequenos: eles não
+  existem na simulação, o jogo só os cria a algumas centenas de metros dele;
+- "passar o tempo" não mostra os bichos andando, então não dá foto; quem o rastro mostra que passou vai para o relatório.
 Os dados ficam em dados["cameras_trilha"] ("cameras" era das antigas, reembolsadas em novembro).
 """
 import hashlib
@@ -38,6 +43,12 @@ VISTA_M = 10                   # o ponto que a câmera vigia: 10 m à frente del
 PASSOU_M, CHEGANDO_M, PERTO_M = 25, 130, 25
 PASSAGEM_FIM_S = 240           # ninguém do bando por 4 min: a próxima vez é outra passagem
 FOTO_DESISTE_S = 150
+TENTATIVAS, REPETE_S = 5, (20, 60, 120, 240)       # fotos que não saíram na mesma passagem: quantas vezes e quanto espera
+VIVO_CHEGA_M, VIVO_PASSOU_M = 45, 12               # posição exata: bem perto e rumo ao meio da foto
+VIVO_ANGULO = 24                                   # a lente tem 52 graus
+VIVO_S = 12                                        # animais.json mais velho que isto não vale
+PULO_H = 0.5                                       # o relógio do jogo andou mais que isto de uma vez = passou o tempo
+ZONA_VE_M, ZONA_ANGULO = 90, 40                    # zonas na mira da câmera, para o aviso de "só ave e bicho pequeno"
 MEXER_M = 10                   # distância para tirar, girar ou recolher pelo botão do app
 PREDADORES = ("urso", "lobo", "felino", "coiote")
 
@@ -96,6 +107,27 @@ def situacao(cam, b):
     n = math.hypot(*r)
     fx, fy = b["x"] + r[0] / n * CHEGANDO_M * 100, b["y"] + r[1] / n * CHEGANDO_M * 100
     return "vem" if dist_caminho(vx, vy, [(b["x"], b["y"]), (fx, fy)]) <= PASSOU_M else None
+
+
+def na_mira(cam, x, y, alcance_m, angulo):
+    """O ponto está à frente da câmera, dentro do ângulo e da distância?"""
+    if _d(cam["x"], cam["y"], x, y) > alcance_m:
+        return False
+    g = math.degrees(math.atan2(y - cam["y"], x - cam["x"])) - cam["yaw"]
+    return abs((g + 180) % 360 - 180) <= angulo
+
+
+def situacao_viva(cam, b):
+    """Como situacao(), para um bicho com a posição exata (perto do caçador): "aqui" = dentro da foto."""
+    if na_mira(cam, b["x"], b["y"], PASSOU_M, VIVO_ANGULO):
+        return "aqui"
+    vx, vy = vista(cam)
+    if _d(b["x"], b["y"], vx, vy) > VIVO_CHEGA_M or not b.get("rumo"):
+        return None
+    rx, ry = b["rumo"]
+    n = math.hypot(rx, ry)
+    fx, fy = b["x"] + rx / n * VIVO_CHEGA_M * 100, b["y"] + ry / n * VIVO_CHEGA_M * 100
+    return "vem" if dist_caminho(vx, vy, [(b["x"], b["y"]), (fx, fy)]) <= VIVO_PASSOU_M else None
 
 
 # ---------------------------------------------------------------- a foto: do que o jogo exporta ao JPG da câmera
@@ -187,13 +219,19 @@ def _sequencia(cam, id_, dia):
     return n, horas
 
 
+NINGUEM = "Ninguém passou por aqui."
+
+
 def texto_relatorio(cam, dia):
     ps = [p for p in cam.get("passagens") or [] if p.get("dia") == dia]
     if not ps:
-        return "Ninguém passou por aqui."
-    grupos = {}
+        return NINGUEM
+    grupos, pulos = {}, {}
     for p in ps:
-        grupos.setdefault(p.get("especie") or "?", []).append(p)
+        if p.get("pulo"):
+            pulos.setdefault(tuple(p["pulo"]), []).append(p)
+        else:
+            grupos.setdefault(p.get("especie") or "?", []).append(p)
     frases = []
     for esp, l in sorted(grupos.items(), key=lambda x: -len(x[1])):
         horas = [hora_txt(p.get("hora")) for p in sorted(l, key=lambda p: p.get("ts") or 0)]
@@ -211,6 +249,13 @@ def texto_relatorio(cam, dia):
                 if dias >= 2:
                     perto = f", sempre perto das {hora_txt(sum(hs) / len(hs))}" if len(hs) >= 2 and max(hs) - min(hs) <= 1.5 else ""
                     frases.append(f"O mesmo macho maduro voltou: {dias}º dia seguido{perto}.")
+    for (de, ate), l in pulos.items():
+        nomes = {}
+        for p in l:
+            k = nome_especie(p.get("especie")) or "Animal"
+            nomes[k] = max(nomes.get(k, 0), p.get("n") or 1)
+        frases.append(f"Enquanto o tempo passava ({hora_txt(de)} às {hora_txt(ate)}): "
+                      + ", ".join(k + (f" ({n})" if n > 1 else "") for k, n in sorted(nomes.items(), key=lambda x: -x[1])) + ".")
     return " ".join(frases[:8])
 
 
@@ -384,7 +429,9 @@ class Cameras:
         self.salvar_pendente = True
         self.escrever_cameras_jogo()
         onde = "no tronco" if cam["apoio"] == "arvore" else "numa estaca"
-        self._cam_diz(f"{cam['nome']} {onde}, virada para você. A foto de teste aparece no app em instantes.", sub=cam["nome"])
+        so = self._cam_so_pequenos(cam)
+        self._cam_diz(f"{cam['nome']} {onde}, virada para você. A foto de teste aparece no app em instantes."
+                      + (f" Aqui só há zona de {' e '.join(so[:2])}: eles só saem na foto com você por perto." if so else ""), sub=cam["nome"])
         self.cam_pedir_foto(cam, teste=True, atraso=4)
 
     def _cam_nome_livre(self):
@@ -516,16 +563,29 @@ class Cameras:
             self.avisar(" ".join(linhas), titulo=cam["nome"], sub="Câmera de trilha", tipo="cameras")
 
     # ------------------------------------------------------------ pedir e receber a foto
-    def cam_pedir_foto(self, cam, alvos=(), teste=False, atraso=0, motivo=None, passagem=None):
+    def cam_pedir_foto(self, cam, alvos=(), teste=False, atraso=0, motivo=None, passagem=None, espera=60):
         self.__dict__.setdefault("_cam_fila", []).append({"cam": cam["id"], "alvos": list(alvos), "teste": teste, "motivo": motivo,
-                                                         "passagem": passagem, "em": time.time() + atraso, "criado": time.time()})
+                                                         "passagem": passagem, "espera": espera, "em": time.time() + atraso, "criado": time.time()})
+
+    @staticmethod
+    def _cam_de_novo(pas, contou=True):
+        """A foto desta passagem não saiu: libera outra tentativa. contou=False: nem chegou a tentar."""
+        if pas is None or pas.get("foto"):
+            return
+        if contou:
+            pas["tent"] = pas.get("tent", 0) + 1
+        pas["pediu"] = False
+        pas["nao_antes"] = time.time() + (REPETE_S[min(pas.get("tent", 1), len(REPETE_S)) - 1] if contou else 15)
 
     def _cam_cuidar_fila(self, agora):
         t = getattr(self, "_cam_trab", None)
         if t and agora - t["enviado"] > FOTO_DESISTE_S:
+            self._cam_de_novo(t.get("passagem"))
             self._cam_trab = t = None                  # o jogo fechou no meio
         fila = self.__dict__.setdefault("_cam_fila", [])
-        fila[:] = [f for f in fila if agora - f["criado"] < (120 if f["teste"] else 60)]      # bicho que passou há mais de 1 min já foi
+        for f in [f for f in fila if agora - f["criado"] >= (120 if f["teste"] else 60)]:      # bicho que passou há mais de 1 min já foi
+            fila.remove(f)
+            self._cam_de_novo(f["passagem"], contou=False)
         if t or not fila:
             return
         prontos = [f for f in fila if agora >= f["em"]]
@@ -539,8 +599,10 @@ class Cameras:
         os.makedirs(self.caminho("cameras"), exist_ok=True)
         ref = f"{cam['id']}_{int(agora)}"
         quem = "teste" if f["teste"] else (",".join(str(i) for i in f["alvos"][:40]) or "todos")
-        if self.enviar_comando([f"camera_foto {ref} {cam['x']:.1f} {cam['y']:.1f} {cam['z']:.1f} {cam['yaw']:.1f} {cam.get('pitch') or 0:.1f} 60 {quem}"]):
+        if self.enviar_comando([f"camera_foto {ref} {cam['x']:.1f} {cam['y']:.1f} {cam['z']:.1f} {cam['yaw']:.1f} {cam.get('pitch') or 0:.1f} {f['espera']} {quem}"]):
             self._cam_trab = dict(f, ref=ref, enviado=agora)
+        else:
+            self._cam_de_novo(f["passagem"], contou=False)
 
     def cam_foto_evento(self, ev):
         t = getattr(self, "_cam_trab", None)
@@ -551,11 +613,15 @@ class Cameras:
         pas = t.get("passagem")
         if pas is not None and (ev.get("ok") or (ev.get("perto_m") is not None and ev["perto_m"] <= PERTO_M)):
             pas["passou"] = True
+        if not ev.get("ok"):
+            # "calmo" (o jogo carregando) e "ocupada" não chegaram a olhar o lugar
+            self._cam_de_novo(pas, contou=ev.get("motivo") not in ("calmo", "ocupada", "jogo"))
         if not cam:
             return
         cam["ultima_tentativa"] = {"ts": time.time(), "ok": bool(ev.get("ok")), "motivo": ev.get("motivo"), "s": ev.get("segundos")}
         if not ev.get("ok"):
-            print(f"câmera {cam['nome']}: sem foto ({ev.get('motivo')}, bicho a {ev.get('perto_m')} m, {ev.get('segundos')} s)")
+            print(f"{time.strftime('%H:%M:%S')} câmera {cam['nome']}: sem foto ({ev.get('motivo')}, bicho a {ev.get('perto_m')} m, "
+                  f"{ev.get('achados')} de {len(t['alvos'])} esperados no lugar, {ev.get('segundos')} s, tentativa {(pas or {}).get('tent', 0)})")
             if t["teste"]:
                 self._cam_aviso = {"ts": time.time(), "texto": "A foto de teste não saiu. A câmera está no lugar e funciona mesmo assim.", "erro": True}
             return
@@ -587,6 +653,7 @@ class Cameras:
             foto.update(self._cam_quem([str(b.get("id")) for b in bichos], bichos), motivo=t.get("motivo"))
             if pas is not None:
                 pas["foto"] = arq
+                self._cam_anotar(cam, pas)
         cam["fotos"].append(foto)
         self._cam_limpar(cam)
         self.salvar_pendente = True
@@ -669,11 +736,17 @@ class Cameras:
         p = getattr(self, "_cam_pondo", None)
         if p and agora - p["ts"] > 20:
             self._cam_pondo = None
+        pulo = self._cam_ver_pulo(agora)
         self._cam_virar_dia()
         self.escrever_cameras_jogo()
         if not self.em_reserva() or not self.cam_ligada():
             return
+        if pulo:
+            # quem estava na frente antes do pulo já foi: a próxima vez é outra passagem
+            self.__dict__.setdefault("_cam_abertas", {}).clear()
+            self.__dict__.setdefault("_cam_fila", [])[:] = [f for f in self._cam_fila if f["teste"]]
         self._cam_passagens(agora)
+        self._cam_ver_rastros(agora)
         if agora > getattr(self, "pausa_pos_ate", 0):       # logo depois de um teleporte o jogo está carregando
             self._cam_cuidar_fila(agora)
 
@@ -706,38 +779,130 @@ class Cameras:
             cam["fotos"].remove(f)
             self._cam_apaga_arquivo(f["arq"])
 
+    def _cam_ver_pulo(self, agora):
+        """O relógio do jogo andou de uma vez (passar o tempo)? Guarda de que hora a que hora, para olhar os rastros."""
+        h, nv = (self.estado or {}).get("hora"), self.nivel()
+        antes, self._cam_hora = getattr(self, "_cam_hora", None), (h, nv, agora)
+        if not isinstance(h, (int, float)) or not self.em_reserva() or not antes or antes[1] != nv or not isinstance(antes[0], (int, float)):
+            return False
+        andou = (h - antes[0]) % 24
+        if andou > 23.5 or andou < PULO_H or andou < (agora - antes[2]) / 900 * 1.5 + PULO_H:       # 1 h do jogo = 15 min
+            return False
+        p = getattr(self, "_cam_pulo", None)
+        if p and agora - p["ts"] < 60:                        # a tela do tempo passando mostra horas do meio do caminho
+            p.update(ts=agora, ate=h)
+        else:
+            self._cam_pulo = {"ts": agora, "de": antes[0], "ate": h, "nivel": nv, "antes": simulacao.rastros_antes(self, agora - 30)}
+        return True
+
+    def _cam_ver_rastros(self, agora):
+        """Depois de passar o tempo: os pontos novos do rastro dizem quem cruzou a frente de cada câmera (sem hora e sem foto)."""
+        p = getattr(self, "_cam_pulo", None)
+        if not p or agora - p["ts"] < 30:                     # a simulação leva uns segundos para refazer os rastros
+            return
+        todos = simulacao.rastros(self, desde=p["ts"] + 10)
+        if todos is None and agora - p["ts"] < 600:
+            return
+        self._cam_pulo = None
+        if not todos or not p["antes"] or p["nivel"] != self.nivel():
+            return                                             # sem o rastro de antes não dá para saber o que é novo
+        animais = (self.pop_aqui() or {}).get("animais") or {}
+        mortos = {str(a.get("id")) for a in self.dados.get("abates") or []}
+        for cam in self.cam_lista():
+            vx, vy = vista(cam)
+            quem = {}
+            for id_, pts in todos.items():
+                info = _info(animais, id_)
+                if not info or str(id_) in mortos or id_ not in p["antes"]:
+                    continue
+                velhos = set(p["antes"][id_])
+                novos = []                                     # do mais novo para o mais velho, até encontrar o rastro de antes
+                for q in pts:
+                    novos.append(q)
+                    if q in velhos:
+                        break
+                if len(novos) > 1 and dist_caminho(vx, vy, novos) <= PASSOU_M:
+                    quem.setdefault((info.get("especie"), str(info.get("bando") if info.get("bando") is not None else id_)), []).append(str(id_))
+            for (esp, _), ids in quem.items():
+                cam["passagens"].append({"ts": p["ts"], "dia": self.dados.get("dia_jogo") or 0, "hora": None, "especie": esp, "n": len(ids),
+                                         "machos": self._cam_machos(ids), "foto": None, "pulo": [p["de"], p["ate"]]})
+                self.salvar_pendente = True
+
+    def _cam_vivos(self, agora):
+        """{id: {"x","y","especie","rumo"}}: os bichos perto do caçador, com a posição exata que o mod grava a cada poucos segundos."""
+        cache = getattr(self, "cache", None)
+        d = cache.json(self.caminho("animais.json"), None) if cache else None
+        if not isinstance(d, dict) or agora - (d.get("ts") or 0) > VIVO_S:
+            return {}
+        ant, novo = self.__dict__.setdefault("_cam_viv", {}), {}
+        for a in d.get("animais") or []:
+            try:
+                id_, x, y = int(a["id"]), float(a["x"]), float(a["y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if (not x and not y) or "Fly" in str(a.get("comp") or ""):
+                continue
+            v = ant.get(id_) or {"ax": x, "ay": y, "rumo": None, "em": agora}
+            if _d(x, y, v["ax"], v["ay"]) >= 2:
+                v.update(rumo=(x - v["ax"], y - v["ay"]), ax=x, ay=y, em=agora)
+            elif agora - v["em"] > 10:
+                v["rumo"] = None                               # parou
+            v.update(x=x, y=y, especie=a.get("especie"))
+            novo[id_] = v
+        self._cam_viv = novo
+        return novo
+
+    def _cam_anotar(self, cam, a):
+        """Quem passou vai para o relatório na hora (28/12: esperava a passagem fechar, e se o dia virasse antes o relatório
+        saía "Ninguém passou por aqui")."""
+        ids = sorted(a["ids"])
+        r = a.get("reg")
+        if r is None:
+            r = a["reg"] = {"ts": a["inicio"], "dia": a["dia"], "hora": a["hora"], "especie": a["especie"]}
+            cam["passagens"].append(r)
+        if r.get("n") != len(ids) or r.get("foto") != a["foto"]:
+            r.update(n=len(ids), machos=self._cam_machos(ids), foto=a["foto"])
+            self.salvar_pendente = True
+
     def _cam_passagens(self, agora):
-        """Quem está passando na frente de cada câmera, pela simulação."""
+        """Quem está passando na frente de cada câmera, pela simulação e, perto do caçador, pela posição exata."""
         cams = self.cam_lista()
         sim = simulacao.bichos(self) if cams else {}
+        vivos = self._cam_vivos(agora) if cams else {}
         abertas = self.__dict__.setdefault("_cam_abertas", {})
-        if sim:
+        if sim or vivos:
             animais = (self.pop_aqui() or {}).get("animais") or {}
             mortos = {str(a.get("id")) for a in self.dados.get("abates") or []}
+            todos = [(i, b, False) for i, b in sim.items() if i not in vivos and str(i) not in mortos]
+            todos += [(i, b, True) for i, b in vivos.items() if str(i) not in mortos]
             for cam in cams:
                 vx, vy = vista(cam)
                 perto = {}
-                for id_, b in sim.items():
-                    if abs(b["x"] - vx) > 20000 or abs(b["y"] - vy) > 20000 or str(id_) in mortos:
+                for id_, b, vivo in todos:
+                    if abs(b["x"] - vx) > 20000 or abs(b["y"] - vy) > 20000:
                         continue
-                    info = _info(animais, id_)
-                    if not info:
+                    info = _info(animais, id_) or (b if vivo else {})
+                    if not info.get("especie"):
                         continue
-                    s = situacao(cam, b)
-                    k = (cam["id"], info.get("especie"), str(info.get("bando") if info.get("bando") is not None else id_))
+                    s = situacao_viva(cam, b) if vivo else situacao(cam, b)
+                    # ave e bicho pequeno não têm bando no censo: os da mesma espécie contam como uma passagem só
+                    bando = info.get("bando") if info.get("bando") is not None else "perto" if vivo and not _info(animais, id_) else id_
+                    k = (cam["id"], info["especie"], str(bando))
                     a = abertas.get(k)
                     if not s and not a:
                         continue
-                    q = perto.setdefault(k, {"ids": [], "chegou": False, "cruzou": False, "longe": True})
-                    if s:
-                        q["ids"].append(str(id_))
-                        q["longe"] = False
-                        q["chegou"] = True
+                    q = perto.setdefault(k, {"ids": [], "cruzou": False, "aqui": False})
+                    if not s:
+                        continue
+                    q["ids"].append(str(id_))
+                    q["aqui"] = q["aqui"] or s == "aqui"
                     desde = (a or {}).get("inicio") or agora
-                    if s and b.get("mudou") and b["mudou"] >= desde - 5 and dist_caminho(vx, vy, (b.get("rastro") or [])[:2] or [(b["x"], b["y"])]) <= PASSOU_M:
+                    if vivo:
+                        q["cruzou"] = q["cruzou"] or s == "aqui"
+                    elif b.get("mudou") and b["mudou"] >= desde - 5 and dist_caminho(vx, vy, (b.get("rastro") or [])[:2] or [(b["x"], b["y"])]) <= PASSOU_M:
                         q["cruzou"] = True
                 for k, q in perto.items():
-                    if q["longe"]:
+                    if not q["ids"]:
                         continue
                     a = abertas.get(k)
                     if a is None:
@@ -746,27 +911,40 @@ class Cameras:
                     a["ult"] = agora
                     a["ids"].update(q["ids"])
                     a["passou"] = a["passou"] or q["cruzou"]
-                    if not a["pediu"]:
+                    if not a["pediu"] and not a["foto"] and a.get("tent", 0) < TENTATIVAS and agora >= a.get("nao_antes", 0):
                         a["pediu"] = True
-                        motivo = self._cam_motivo(cam, q["ids"], k[1])
-                        if self._cam_cabe(cam, motivo):
-                            self.cam_pedir_foto(cam, q["ids"], motivo=motivo, passagem=a)
-        # passagem encerrada: vai para o relatório, com ou sem foto
+                        a["motivo"] = a.get("motivo") or self._cam_motivo(cam, q["ids"], k[1])
+                        if self._cam_cabe(cam, a["motivo"]):
+                            # ainda chegando: até 130 m a ~1,1 m/s são 2 min; o mod aceita esperar no máximo 90 s
+                            self.cam_pedir_foto(cam, q["ids"], motivo=a["motivo"], passagem=a, espera=60 if q["aqui"] else 90)
         for k, a in list(abertas.items()):
+            cam, _ = self._cam(k[0])
+            if cam and (a["passou"] or a["foto"]):
+                self._cam_anotar(cam, a)
+            # passagem encerrada
             if agora - a.get("ult", a["inicio"]) < PASSAGEM_FIM_S and any(c["id"] == k[0] for c in cams):
                 continue
             t = getattr(self, "_cam_trab", None)
             if t and t.get("passagem") is a:
                 continue
             del abertas[k]
-            cam, _ = self._cam(k[0])
-            if cam and (a["passou"] or a["foto"]):
-                ids = sorted(a["ids"])
-                cam["passagens"].append({"ts": a["inicio"], "dia": a["dia"], "hora": a["hora"], "especie": a["especie"], "n": len(ids),
-                                         "machos": self._cam_machos(ids), "foto": a["foto"]})
-                if a["especie"] and a["especie"] not in cam.setdefault("especies", []):
-                    cam["especies"].append(a["especie"])
+            if cam and a.get("reg") and a["especie"] and a["especie"] not in cam.setdefault("especies", []):
+                cam["especies"].append(a["especie"])
                 self.salvar_pendente = True
+
+    def _cam_so_pequenos(self, cam):
+        """Nomes das espécies, quando tudo o que a câmera tem na mira são zonas de ave ou bicho pequeno (o jogo só os cria
+        perto do caçador). None = há zona de bicho médio ou grande, ou nenhuma zona."""
+        import missoes
+        try:
+            zonas = self.zonas_ro() or []
+        except Exception:
+            return None
+        esp = {z.get("especie") for z in zonas if isinstance(z.get("x"), (int, float)) and na_mira(cam, z["x"], z["y"], ZONA_VE_M, ZONA_ANGULO)}
+        esp.discard(None)
+        if not esp or any(grupo_de(e)[0] not in missoes.PEQUENOS for e in esp):
+            return None
+        return sorted({nome_especie(e) or "animal" for e in esp})
 
     def cam_cobre(self, x, y, raio_m=250):
         """Há câmera com sinal a até raio_m deste ponto? (o aviso falado "de acordo com nossas câmeras")"""
@@ -798,15 +976,17 @@ class Cameras:
                 rel = [r for r in c.get("relatorios") or [] if c["tipo"] == "sinal" or r.get("colhido")]
                 dist = self._cam_dist(c) if nv == aqui and not c.get("tirada") else None
                 hoje = [p for p in c["passagens"] if p.get("dia") == dia]
+                so = self._cam_so_pequenos(c) if nv == aqui and not c.get("tirada") else None
                 cams.append({k: c.get(k) for k in ("id", "nome", "tipo", "apoio", "altura", "tirada", "colhida_em", "dia")} | {
                     "tipo_nome": TIPOS[c["tipo"]]["curto"], "dist": round(dist) if dist is not None else None,
                     "pode_mexer": dist is not None and dist <= MEXER_M,
+                    "so_pequenos": so,
                     "hoje": texto_relatorio(c, dia) if c["tipo"] == "sinal" and hoje else None,
                     "fotos_hoje": sum(1 for f in vis if f.get("dia") == dia and not f.get("teste")),
                     "fotos": [{"arq": f["arq"], "dia": f.get("dia"), "hora": hora_txt(f.get("hora")), "nome": "Foto de teste" if f.get("teste") else (nome_especie(f.get("especie")) or "Animal"),
                                "n": f.get("n"), "nova": bool(f.get("nova")), "fav": bool(f.get("fav")), "teste": bool(f.get("teste")),
                                "motivo": self.MOTIVOS.get(f.get("motivo") or ""), "macho": bool(f.get("machos"))} for f in reversed(vis)],
-                    "relatorios": [{"dia": r["dia"], "texto": r["texto"]} for r in reversed(rel)][:15]})
+                    "relatorios": [{"dia": r["dia"], "texto": texto_relatorio(c, r["dia"]) if r["texto"] == NINGUEM else r["texto"]} for r in reversed(rel)][:15]})
             if cams:
                 mapas.append({"nivel": nv, "nome": extras.nome_mapa(nv), "aqui": nv == aqui, "postas": sum(1 for c in l if not c.get("tirada")),
                               "cameras": sorted(cams, key=lambda c: (c["tirada"] is not None, c["nome"]))})
