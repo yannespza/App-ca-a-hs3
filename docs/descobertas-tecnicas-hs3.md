@@ -1575,3 +1575,10 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   `ClearCoat` 0,8 / `Clear Coat Roughness` 0,15 / `Roughness` 0,45 serve para todas, camufladas também.
   Com `Roughness` 0,5 a 0,65 a Preto fosco perdia o desenho na sombra (só aparecia onde batia sol); ficou em 0,3 / 0,25 / 0,45.
 - Garagem: escolher o carro no menu já o deixa no mundo; "Recuperar veículo" (E) confirma. Sem confirmar, ele some segundos depois.
+
+## Testes pelo controle remoto do PC (28/12/2026)
+- **Nunca** trazer o jogo para a frente com o comando de abrir aplicativo apontado para `HS3-Win64-Shipping.exe`: ele abre **outro** jogo
+  (3 extras em 28/12, 9h08 a 9h09, e queda da placa de vídeo às 9h17, "GPU Crash dump Triggered"). Abrir só pela Steam, uma vez.
+- Vários jogos abertos escrevem no mesmo `state.json`: o app lê ora um, ora outro.
+- Depois de uma queda dessas a Steam pode continuar mostrando "Rodando" sem o jogo responder; só o PARAR da Steam libera o JOGAR.
+- O app, ao se atualizar, reabre a janela dele na frente do jogo: instalar a versão **antes** de abrir o jogo para testar.
