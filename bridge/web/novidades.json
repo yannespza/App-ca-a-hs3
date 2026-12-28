@@ -1,5 +1,21 @@
 [
  {
+  "id": "2026-12-28d",
+  "titulo": "F8: o carro nasce na sede de caça",
+  "jogo": true,
+  "celular": false,
+  "substitui": [
+   "auto-0.1.584"
+  ],
+  "itens": [
+   "A cada vez que você entra na reserva, o jogo só cria o seu carro quando você chega perto da sede de caça. Longe dela não existe carro para o F8 trazer.",
+   "Passe pela sede uma vez (ou pegue um na garagem). Depois o F8 traz o carro de qualquer ponto de viagem.",
+   "Sem carro, o card no jogo agora explica isso e mostra a que distância está a sede.",
+   "Perto da sede, o F8 espera uns 10 segundos pelo carro que o jogo está criando.",
+   "Precisa fechar e abrir o jogo uma vez (o mod mudou). Não precisa reinstalar o app do celular."
+  ]
+ },
+ {
   "id": "2026-12-28c",
   "titulo": "Preto fosco com os fios vermelhos",
   "jogo": false,

@@ -744,6 +744,8 @@ try:
             "popup automático: script que fica na memória do jogo (painel, lista de munição) pede reabrir o jogo")
     jt = _na.juntar([{"id": "n"}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
     confere([x["id"] for x in jt] == ["n", "auto-2", "auto-1", "b", "a"], "popup automático: guarda as entradas automáticas das versões anteriores")
+    jt = _na.juntar([{"id": "n", "substitui": ["auto-2"]}, {"id": "b"}, {"id": "a"}], [{"id": "auto-2"}, {"id": "auto-1"}, {"id": "b"}, {"id": "a"}])
+    confere([x["id"] for x in jt] == ["n", "auto-1", "b", "a"], "popup automático: uma entrada nova aposenta a automática anterior que ficou errada")
 
     # 08/12 20h32: canal de teste sem consultas da API do GitHub -> página pública de versões (releases.atom)
     feed_ = ('<feed><entry><id>tag:github.com,2008:Repository/1/v0.1.99</id><link rel="alternate" type="text/html" '

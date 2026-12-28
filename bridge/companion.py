@@ -5007,6 +5007,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return {"ok": True}
 
     CARRO_RAIO_M = 60
+    CARRO_SEDE_M = 400       # até aqui da sede o mod espera uns segundos pelo carro que o jogo cria lá (28/12)
 
     def ponto_viagem_perto(self, pos):
         """O ponto de viagem rápida mais perto: agente, acampamento ou torre descobertos, ou
@@ -5023,15 +5024,33 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 melhor = (nome, d)
         return melhor            # (nome, metros) do mais perto, mesmo longe; quem chama confere o raio
 
+    def sede_perto(self, pos):
+        """(nome, metros) da sede de caça mais perto, ou None. É perto dela que o jogo cria o carro a cada entrada na reserva."""
+        melhor = None
+        for p in self.pois():
+            if p.get("categoria") == "sede" and "x" in p:
+                d = math.hypot(p["x"] - pos["x"], p["y"] - pos["y"]) / 100
+                if melhor is None or d < melhor[1]:
+                    melhor = (p.get("nome") or "Sede de caça", d)
+        return melhor
+
     def _carro_resposta(self, m):
         if m in ("veio", "pedido"):              # "pedido": não deu para conferir onde ele ficou
             self.aviso_tecla = {"ts": time.time(), "texto": "O carro está perto de você." if m == "veio" else "Carro pedido ao jogo."}
-        elif m == "procurando":                  # 28/12: logo depois de entrar na reserva o jogo ainda não repôs o carro
-            self.carro_nao_veio("o jogo ainda está carregando o seu carro. Ele vem sozinho em até 30 segundos.",
-                                "O jogo ainda está carregando o carro", [("Espere", "até 30 segundos"), ("Não precisa", "apertar de novo")], "Buscando o carro")
+        elif m == "procurando":                  # 28/12: perto da sede o jogo cria o carro em alguns segundos
+            self.carro_nao_veio("procurando o seu carro perto da sede. Espere uns 10 segundos.",
+                                "Procurando o seu carro", [("Espere", "uns 10 segundos"), ("Não precisa", "apertar de novo")], "Buscando o carro")
         elif m == "sem_carro":
-            self.carro_nao_veio("o jogo não tem carro seu nesta reserva. Pegue um na garagem; depois o F8 traz.",
-                                "Pegue o carro na garagem primeiro", [("Por quê", "o jogo não tem carro seu nesta reserva"), ("Depois", "o F8 traz ele até você")])
+            # 28/12 (medido no jogo): a cada entrada na reserva o jogo cria o último carro na vaga da sede de caça, e só
+            # quando o jogador chega perto dela. Longe da sede a lista fica vazia o tempo que for.
+            sede = getattr(self, "_carro_sede", None)
+            if sede and sede[1] <= self.CARRO_SEDE_M:
+                self.carro_nao_veio("o jogo não tem carro seu nesta reserva. Pegue um na garagem; depois o F8 traz.",
+                                    "Pegue o carro na garagem primeiro", [("Por quê", "o jogo não tem carro seu nesta reserva"), ("Depois", "o F8 traz ele até você")])
+            else:
+                longe = [(sede[0], "a " + (f"{sede[1] / 1000:.1f} km".replace(".", ",") if sede[1] >= 1000 else f"{sede[1]:.0f} m"))] if sede else []
+                self.carro_nao_veio("o jogo só cria o seu carro quando você chega perto da sede de caça. Passe por lá uma vez (ou pegue um na garagem); depois o F8 traz.",
+                                    "Passe pela sede de caça primeiro", [("Por quê", "o jogo só cria o carro perto da sede")] + longe + [("Depois", "o F8 traz ele até você")])
         else:
             self.carro_nao_veio("o jogo não trouxe desta vez. Tente de outro lugar, mais plano.", "O jogo não trouxe desta vez", [("Tente", "de outro lugar, mais plano")])
 
@@ -5057,7 +5076,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     "erro": f"O carro só vem até {self.CARRO_RAIO_M} m de um agente, acampamento, torre ou barraca. Mais perto: {onde}."}
         yaw = math.radians(((self.estado or {}).get("yaw") or 0) + 90)
         x, y = pos["x"] + math.cos(yaw) * 1000, pos["y"] + math.sin(yaw) * 1000
-        if not self.enviar_comando([f"carro {x:.0f} {y:.0f}"]):
+        self._carro_sede = self.sede_perto(pos)
+        espera = " espera" if self._carro_sede and self._carro_sede[1] <= self.CARRO_SEDE_M else ""
+        if not self.enviar_comando([f"carro {x:.0f} {y:.0f}{espera}"]):
             return {"ok": False, "erro": "O jogo não está respondendo."}
         return {"ok": True}
 

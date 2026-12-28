@@ -63,14 +63,17 @@ def montar(versao, mensagem, mudados):
 def juntar(lista, anterior):
     """08/12: as entradas automáticas não ficam no repositório. Para o popup e o aviso de versão nova mostrarem TUDO
     o que entrou desde a versão do usuário, as automáticas da versão anterior (as que vinham antes da primeira entrada
-    que o repositório conhece) entram de novo, logo depois das entradas novas desta versão."""
+    que o repositório conhece) entram de novo, logo depois das entradas novas desta versão. Menos as que uma entrada do
+    repositório aposenta com "substitui"."""
     ids = {n.get("id") for n in lista}
     ids_ant = {n.get("id") for n in anterior}
+    # 28/12: uma entrada do repositório pode aposentar automáticas anteriores que ficaram erradas ("substitui": [ids])
+    fora = {i for n in lista for i in (n.get("substitui") or ())}
     guardadas = []
     for n in anterior:
         if n.get("id") in ids:
             break
-        if str(n.get("id", "")).startswith("auto-"):
+        if str(n.get("id", "")).startswith("auto-") and n.get("id") not in fora:
             guardadas.append(n)
     novas = [n for n in lista if n.get("id") not in ids_ant]
     velhas = [n for n in lista if n.get("id") in ids_ant]

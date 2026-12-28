@@ -3,13 +3,15 @@
 -- 27/12 (usuário: "F8 pra trazer o carro parou de funcionar"; no jogo): sem carro chamado a lista fica vazia,
 -- Server_TeleportSpawnedVehicle não faz nada, não dá erro, e o app dizia "OK". Agora a lista é lida antes e a posição
 -- do carro é conferida depois; o app conta no jogo o que houve (evento "carro").
--- 28/12 (usuário: "o app disse que não havia carro escolhido. Porém ao chegar no casarão, a Ford já estava lá"): ao
--- entrar na reserva o jogo repõe sozinho o último carro, mas só quando termina de carregar (F8 às 9:36:53 deu lista vazia;
--- o save acabou de carregar às 9:37:18 e às 9:38:19 o mesmo F8 trouxe). Lista vazia agora espera até 30 s antes de desistir.
+-- 28/12 (usuário: "o app disse que não havia carro escolhido. Porém ao chegar no casarão, a Ford já estava lá"; medido no
+-- jogo duas vezes): a cada entrada na reserva o jogo cria o último carro na vaga da sede de caça, e só quando o jogador
+-- chega perto dela (a 6 km, lista vazia por 5 min; a 45 m da vaga, carro na lista em segundos). Não é questão de tempo e ele
+-- não volta para onde foi deixado. Depois de criado, o F8 traz de qualquer lugar. Perto da sede (o app avisa com "espera")
+-- a lista vazia aguarda até 10 s; longe, responde na hora.
 -- NÃO chamar Server_SpawnActorFromDataAsset daqui para criar o carro: fechou o jogo (27/12 23h24, sonda_f8_2).
 local M = {}
 local CONFERE_MS, PERTO = 1200, 4000        -- o carro tem que estar a menos de 40 m do ponto pedido
-local ESPERA_MS, ESPERA_VEZES = 2000, 15    -- lista vazia: olha de novo a cada 2 s, até 30 s
+local ESPERA_MS, ESPERA_VEZES = 2000, 5     -- perto da sede, lista vazia: olha de novo a cada 2 s, até 10 s
 
 local function ok(o) return o ~= nil and o:IsValid() end
 
@@ -49,7 +51,7 @@ local function mover(ctx, c, x, y, z)
     end)
 end
 
-function M.trazer(ctx, x, y, z)
+function M.trazer(ctx, x, y, z, esperar)
     local function fim(motivo)
         ctx.log("carro: " .. motivo)
         ctx.emit("carro", { motivo = motivo })
@@ -57,7 +59,8 @@ function M.trazer(ctx, x, y, z)
     local c = FindFirstOf("HS3PlayerStateComponent_Vehicle")
     if not ok(c) then return fim("sem_jogador") end
     if chamado(c) ~= nil then return mover(ctx, c, x, y, z) end
-    if _G.HS3_CARRO_ESPERA then return end          -- já está esperando o jogo carregar o carro
+    if not esperar then return fim("sem_carro") end
+    if _G.HS3_CARRO_ESPERA then return end          -- já está esperando o jogo criar o carro
     _G.HS3_CARRO_ESPERA = true
     fim("procurando")
     local n, h = 0, nil

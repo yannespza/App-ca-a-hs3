@@ -2401,11 +2401,12 @@ local function lerComandos()
                     local x, y, z = line:match("^teleport%s+(%S+)%s+(%S+)%s*(%S*)")
                     teleportar(tonumber(x), tonumber(y), tonumber(z))
                 elseif cmd == "carro" then
-                    -- carro x y [z]: traz para perto do ponto o carro já chamado na garagem (carro.lua)
+                    -- carro x y [z] [espera]: traz para perto do ponto o carro que o jogo já criou (carro.lua);
+                    -- "espera" = o jogador está perto da sede, onde o jogo cria o carro: aguarda uns segundos por ele
                     local x, y, z = line:match("^carro%s+(%S+)%s+(%S+)%s*(%S*)")
                     x, y, z = tonumber(x), tonumber(y), tonumber(z)
                     local m = x and y and modulo("carro.lua")
-                    if m then m.trazer(ctxScripts(), x, y, z or alturaChao(x, y)) end
+                    if m then m.trazer(ctxScripts(), x, y, z or alturaChao(x, y), line:find(" espera", 1, true) ~= nil) end
                 elseif cmd == "descobrir" then
                     -- descobrir <hash> <hash> ...: zonas de bandos aprendidos pelo app viram descobertas no mapa do jogo
                     local hs = {}
