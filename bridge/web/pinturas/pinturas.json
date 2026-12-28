@@ -4,9 +4,9 @@
   "nome": "Safári",
   "descricao": "Camuflado de mata, teto preto",
   "brilho": [
+   0.8,
    0.15,
-   0.5,
-   0.6
+   0.45
   ]
  },
  {
@@ -14,9 +14,9 @@
   "nome": "Deserto",
   "descricao": "Camuflado em ondas de areia e terra",
   "brilho": [
+   0.8,
    0.15,
-   0.5,
-   0.6
+   0.45
   ]
  },
  {
@@ -24,9 +24,9 @@
   "nome": "Mata de outono",
   "descricao": "Folhas de carvalho e bordo, teto escuro",
   "brilho": [
+   0.8,
    0.15,
-   0.5,
-   0.6
+   0.45
   ]
  },
  {
@@ -34,9 +34,9 @@
   "nome": "Neve",
   "descricao": "Camuflado branco e cinza",
   "brilho": [
+   0.8,
    0.15,
-   0.5,
-   0.6
+   0.45
   ]
  },
  {
@@ -84,9 +84,9 @@
   "nome": "Tigre",
   "descricao": "Laranja com listras de tigre",
   "brilho": [
-   0.5,
-   0.25,
-   0.5
+   0.8,
+   0.15,
+   0.45
   ]
  },
  {
@@ -95,8 +95,8 @@
   "descricao": "Preto sem brilho, fios e rodas vermelhas",
   "brilho": [
    0,
-   0.8,
-   0.65
+   0.5,
+   0.5
   ]
  }
 ]

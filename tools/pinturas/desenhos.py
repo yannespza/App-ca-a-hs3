@@ -209,11 +209,11 @@ def emblema_lago(l=36):
             for x0 in((0,) if i%2==0 else (-.42,.42)): c.move_to((x0-w/2)*r,y*r);c.curve_to((x0-w/4)*r,(y-.05)*r,(x0+w/4)*r,(y-.05)*r,(x0+w/2)*r,y*r);c.stroke()
     return fig(l,l,d,px=20)
 def preto():
-    T=Tela('#121314');n=ruido_sim(1/80,3,.45,31);f=np.abs(((n*8)%1)-.5)
+    T=Tela('#0b0c0d');n=ruido_sim(1/80,3,.45,31);f=np.abs(((n*8)%1)-.5)
     k=.55;d=(-(X+30)-(Z-85)*-k)/math.hypot(1,k)
-    T.cor('#1f2123',np.clip((f-.43)/.02,0,1)*suave((d+10)/60)*(X<60))
-    ve='#b3201b';T.cor(ve,borda(np.minimum(Z-58.6,59.8-Z))*(X<112)*(X>-101)*(np.abs(NY)>.5))
-    dm=capo_dome();fr=(X>120)&TOPO&(AY<62)&(Z>108);T.cor('#1d1f21',borda(dm)*fr);T.cor(ve,borda(np.minimum(-dm-.8,2.0+dm))*fr)
+    T.cor('#25282b',np.clip((f-.43)/.02,0,1)*suave((d+10)/60)*(X<60))
+    ve='#c81e18';T.cor(ve,borda(np.minimum(Z-60.2,62.6-Z))*(X<112)*(X>-101)*(np.abs(NY)>.3))
+    dm=capo_dome();fr=(X>120)&TOPO&(AY<62)&(Z>108);T.cor('#1a1c1e',borda(dm)*fr);T.cor(ve,borda(np.minimum(-dm-.8,2.0+dm))*fr)
     g=fig(26,26,lambda c:galhada(c,0,11,21,ve,.085),px=24);no_capo(T,g,26,26,219);return T
 def lago():
     az,cr,ou,tu='#17505f','#ece0c3','#d99a34','#5fa3a6'

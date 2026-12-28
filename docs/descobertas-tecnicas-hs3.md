@@ -1571,3 +1571,6 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   **Imagem própria em cada lado:** capô, laterais da caçamba, tampa e frente. Texto só nestes.
 - O azul do material original marca o que é pintura; o canal azul do ARM (metal) também.
 - As pinturas antigas usavam um mapa medido em 5 fotos, com até 2 cm de erro nas dobras: daí os serrilhados e traços desencontrados.
+- Acabamento com a luz do jogo (28/12, Colorado, 15h40): `Clear Coat Roughness` 0,5 com verniz baixo vira uma névoa cinza e lava as cores.
+  `ClearCoat` 0,8 / `Clear Coat Roughness` 0,15 / `Roughness` 0,45 serve para todas, camufladas também; só o Preto fosco fica sem verniz.
+- Garagem: escolher o carro no menu já o deixa no mundo; "Recuperar veículo" (E) confirma. Sem confirmar, ele some segundos depois.
