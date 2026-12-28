@@ -126,9 +126,11 @@ local ANEL_QUADROS = 12
 -- OnCurrentHoldTimeUpdated(float), que é o que enche o círculo dele. O gancho só lê o número (nada é escrito no jogo).
 local function ganchoSegura()
     if _G.HS3_SEGURA_GANCHO then return end
+    if not (_G.HS3_NA_RESERVA and _G.HS3_NA_RESERVA()) then return end     -- 28/12: gancho só dentro da reserva
     local w = FindFirstOf("W_HS3InteractionPrompt_C")
     if not ok(w) then return end
     _G.HS3_SEGURA_GANCHO = true
+    print("[HS3Companion] gancho do segure E: ligando\n")
     local okH, err = pcall(RegisterHook, "/HS3Core/UI/Interaction/W_HS3InteractionPrompt.W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated",
         function(_, t)
             local v = 0

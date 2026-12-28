@@ -97,6 +97,24 @@ end
 
 local function valid(o) return o ~= nil and o:IsValid() end
 
+-- 28/12 (dono: "tudo relacionado ao mod só seria lido após entrar na reserva e uns segundos depois e não no menu, porque
+-- esse tipo de erro já havia dado antes"; às 10h55 o jogo caiu no menu principal no 1º segundo depois dos 60 s de calma,
+-- com os ganchos já ligados ali). Regra: no MENU PRINCIPAL (mapa do rancho sem o save aberto) o mod só confere em que
+-- mapa está. Ganchos, e o que depende dos bichos, só dentro de uma RESERVA, ESPERA_MUNDO_S depois de entrar. O casarão
+-- (mesmo mapa do menu, mas com o save aberto) só tem as leituras leves e a sala de troféus, também depois da espera.
+local MUNDO = { mapa = nil, desde = 0, ok = false, okDesde = 0 }
+local ESPERA_MUNDO_S = 20
+local function ehReserva(m) return type(m) == "string" and not m:find("Hub") and not m:find("Menu") end
+local function naReserva(seg) return ehReserva(MUNDO.mapa) and os.time() - MUNDO.desde >= (seg or ESPERA_MUNDO_S) end
+local function noMundo(seg) return MUNDO.ok and os.time() - MUNDO.okDesde >= (seg or ESPERA_MUNDO_S) end
+local function anotarMundo(st)
+    local m = type(st) == "table" and st.mapa or nil
+    if m ~= MUNDO.mapa then MUNDO.mapa = m; MUNDO.desde = os.time() end
+    local ok = type(st) == "table" and st.ok == true
+    if ok ~= MUNDO.ok then MUNDO.ok = ok; MUNDO.okDesde = os.time() end
+end
+_G.HS3_NA_RESERVA = naReserva
+
 -- 23/12 (usuário: "rode o jogo e o mod à procura de erros, falhas e otimização"): quanto cada parte do mod gasta da
 -- linha do jogo. Tudo aqui roda entre dois quadros: 50 ms numa parte = uma travadinha na tela. Soma por nome
 -- (vezes, total e a pior vez), grava em tempos.json a cada minuto e avisa no registro a parte que passou de 50 ms
@@ -215,6 +233,10 @@ local function readState()
         estrCache.mapaEstado = s.mapa
     end
 
+    -- menu principal (rancho sem o save aberto): daqui para baixo nada é lido (regra de 28/12)
+    local store = FindFirstOf("HS3StoreSaveGame")
+    if not ehReserva(s.mapa) and not valid(store) then return s end
+
     -- nome do caçador no jogo (o mesmo da tela de abate, "Atirador"): lido uma vez e guardado como texto (02/12)
     if not nomeJogador then
         pcall(function()
@@ -282,7 +304,6 @@ local function readState()
     s.clima = climaCache.v
 
     -- moedas
-    local store = FindFirstOf("HS3StoreSaveGame")
     if valid(store) then
         s.moedas = {}
         pcall(function()
@@ -440,7 +461,7 @@ end
 local slotSave, slotLidoEm, slotLogado = nil, 0, false
 local function lerSlot()
     -- não lê durante o carregamento (os saves do jogo estão sendo montados) nem mais de 1 vez a cada 10 s
-    if os.time() - slotLidoEm < 10 or os.time() <= calmoAte then return slotSave end
+    if os.time() - slotLidoEm < 10 or os.time() <= calmoAte or not noMundo() then return slotSave end
     slotLidoEm = os.time()
     local achados = {}
     pcall(function()
@@ -465,6 +486,7 @@ end
 local function writeState()
     local ok, st = pcall(readState)
     if not ok then st = { ok = false, erro = tostring(st), ts = os.time() } end
+    anotarMundo(st)
     st.slot = lerSlot()
     local tmp = STATE_FILE .. ".tmp"
     local f = io.open(tmp, "w")
@@ -632,6 +654,7 @@ end
 
 local function tryHookSpotted()
     if spottedHooked then return true end
+    if not naReserva() then return false end
     local w = FindFirstOf("B_AnimalSpottedNotification_C")
     if not valid(w) then return false end
     local path = w:GetClass():GetFullName():match("%s(.+)$")
@@ -902,7 +925,11 @@ pcall(function()
     RegisterKeyBind(Key.F5, function() teclaF5 = true end)   -- pôr uma câmera de trilha do app
 end)
 
-pcall(function()
+local abateHooked = false
+local function tryHookAbate()
+    if abateHooked or not naReserva() then return end
+    abateHooked = true
+    pcall(function()
     RegisterHook("/Script/HS3AnimalsRuntime.AnimalBaggingHandlerComponent:Client_ShowBagPopupWithInfo", function(_, info)
         _G.HS3_TELA_ABATE = true          -- card.lua segura os cards enquanto a tela de abate estiver aberta
         local ok, t = pcall(readKill, info:get())
@@ -912,7 +939,8 @@ pcall(function()
         _G.HS3_CONTRATOS_LER = os.time() + 6      -- contratos do jogo: confere uns segundos depois do abate
     end)
     log("Hook de abate ativo")
-end)
+    end)
+end
 
 -- Observação: o hook em Client_OnBagRequestFinished derrubava o jogo ao vender o animal.
 -- O abate é registrado pelo popup (acima); a ponte ignora popups repetidos do mesmo animal.
@@ -2232,11 +2260,11 @@ local function periodic()
     end
     tm = TEMPO.marca("· arma na mão", tm)
     -- 02/12: comandos do cão que o jogo tem agora (para o app mostrar os novos do Advanced Dogs)
-    if nivelBruto and ticks % 30 == 12 and os.time() > calmoAte then
+    if curto and naReserva() and ticks % 30 == 12 and os.time() > calmoAte then
         pcall(listarComandosCao)
     end
     -- sala de troféus: avisa quando aparece animal empalhado novo (o app tira print no PC)
-    if nivelBruto and ticks % 45 == 20 and vezDaLista() and valid(FindFirstOf("HS3PlayerController")) then
+    if nivelBruto and noMundo() and ticks % 45 == 20 and vezDaLista() and valid(FindFirstOf("HS3PlayerController")) then
         pcall(function()
             marcaLeitura("troféus")
             local T = modulo("trofeus.lua")
@@ -2565,7 +2593,7 @@ local function lerComandos()
     return false
 end
 
-loopJogo(3000, tryHookSpotted, "gancho do binóculo")
+loopJogo(3000, function() tryHookAbate(); return tryHookSpotted() end, "ganchos do abate e do binóculo")
 -- 07/12 (usuário: "dá para identificar o sexo do animal pelo chamado?"): sonda chamado-sexo 1 mostrou que o aviso de
 -- chamado do jogo recebe o payload HS3AnimalVocalizationMessage com VocalizationActor (o bicho que chamou). O gancho
 -- só guarda o NOME do ator e a hora; card.lua procura o ator depois, fora do gancho, e lê o sexo (sonda sexo 2:
@@ -2573,6 +2601,7 @@ loopJogo(3000, tryHookSpotted, "gancho do binóculo")
 local chamadoHooked, chamadoFalhas = false, 0
 local function tryHookChamado()
     if chamadoHooked then return true end
+    if not naReserva() then return false end
     local caminho = "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload"
     local fn = nil
     pcall(function() fn = StaticFindObject(caminho) end)
@@ -2633,6 +2662,7 @@ local POS_FILE = DIR .. "pos.txt"
 local posUlt = nil
 loopJogo(200, function()
     pcall(function()
+        if not MUNDO.ok then return end              -- menu principal: nada é lido (regra de 28/12)
         local pc = FindFirstOf("HS3PlayerController")
         if not valid(pc) or not valid(pc.Pawn) then return end
         local loc = pc.Pawn:K2_GetActorLocation()

@@ -266,8 +266,15 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   com `mapa: L_Hub`, `ok: false`. Causa do gatilho **não sabida**. O dono tinha aberto o jogo e deixado no menu. Não foi o
   Chrome do Playwright (primeira suspeita minha, errada: a queda é dentro do UE4SS). Pistas para a próxima vez: `card.lua`
   registra o gancho do "segure E" calado, na primeira vez que existe um `W_HS3InteractionPrompt_C` (sem linha no registro);
-  os ganchos do binóculo e do chamado entram ainda no menu. Se repetir: registrar os ganchos só dentro da reserva e pôr linha
-  no registro em todo `RegisterHook`.
+  os ganchos do binóculo e do chamado entram ainda no menu.
+  **Hora da queda:** a calma de 60 s depois de o mapa do menu aparecer (10h54m30) acabou às 10h55m30; a queda foi no segundo
+  seguinte, o primeiro em que as leituras "depois da calma" rodam no menu (`lerSlot`, e `listarComandosCao` no tique 72).
+  O dono lembrou a regra já combinada: **nada do mod no menu; só dentro da reserva e uns segundos depois de entrar.**
+  **v0.1.587:** `MUNDO`/`naReserva()`/`noMundo()` no `main.lua`. No menu principal (mapa do rancho sem `HS3StoreSaveGame`) o
+  estado leva só o mapa e nada mais é lido (nem `pos.txt`); os ganchos do abate, binóculo, chamado e "segure E" só são ligados
+  dentro de uma reserva, 20 s depois de entrar; `lerSlot` e a sala de troféus só com o save aberto há 20 s; os comandos do cão
+  só na reserva. Teste em `teste_servidor.py` impede gancho solto ao carregar o mod. Ganchos já ligados continuam ligados se
+  o jogador voltar ao menu na mesma sessão (o UE4SS não desliga gancho com segurança).
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),

@@ -1986,5 +1986,18 @@ if _rp.returncode != 0:
     print(_rp.stdout[-3000:], _rp.stderr[-2000:])
 confere(_rp.returncode == 0, "proteção contra anti-trapaça: achar, desligar e não deixar ligar (tools/teste_protecao.py)")
 
+# 28/12 (regra do dono): no menu principal o mod não liga gancho nem lê nada; ganchos só dentro da reserva
+_ml = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mod", "HS3Discovery", "Scripts", "main.lua"), encoding="utf-8").read()
+_cl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mod", "HS3Discovery", "Scripts", "card.lua"), encoding="utf-8").read()
+import re as _re
+_soltos = [m.start() for m in _re.finditer(r"^pcall\(function\(\)\n    RegisterHook\(", _ml, _re.M)]
+confere(not _soltos, "mod: nenhum gancho é ligado ao carregar o mod (só dentro da reserva)")
+for _fn in ("tryHookAbate", "tryHookSpotted", "tryHookChamado"):
+    _c = _ml[_ml.index("local function " + _fn):]
+    confere("naReserva()" in _c[:_c.index("RegisterHook")], f"mod: {_fn} só liga o gancho dentro da reserva")
+_cs = _cl[_cl.index("local function ganchoSegura"):]
+confere("_G.HS3_NA_RESERVA()" in _cs[:_cs.index("RegisterHook")], "mod: gancho do segure E só dentro da reserva")
+confere('if not ehReserva(s.mapa) and not valid(store) then return s end' in _ml, "mod: no menu principal o estado só leva o mapa")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
