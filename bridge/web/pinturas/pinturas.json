@@ -2,97 +2,97 @@
  {
   "id": "safari",
   "nome": "Safári",
-  "descricao": "Verde, preto e areia",
+  "descricao": "Camuflado de mata, teto preto",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.15,
+   0.5,
+   0.6
   ]
  },
  {
   "id": "deserto",
   "nome": "Deserto",
-  "descricao": "Tons de areia e terra",
+  "descricao": "Camuflado em ondas de areia e terra",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.15,
+   0.5,
+   0.6
   ]
  },
  {
   "id": "outono",
   "nome": "Mata de outono",
-  "descricao": "Verde-oliva, ferrugem e dourado",
+  "descricao": "Folhas de carvalho e bordo, teto escuro",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.15,
+   0.5,
+   0.6
   ]
  },
  {
   "id": "neve",
   "nome": "Neve",
-  "descricao": "Branco e cinza",
+  "descricao": "Camuflado branco e cinza",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.15,
+   0.5,
+   0.6
   ]
  },
  {
   "id": "expedicao",
   "nome": "Expedição",
-  "descricao": "Areia e grafite, faixas laranja, número 07",
+  "descricao": "Areia e grafite com curvas de nível, número 07",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.8,
+   0.15,
+   0.45
   ]
  },
  {
   "id": "guarda",
   "nome": "Guarda-florestal",
-  "descricao": "Branco e verde, faixa dourada",
+  "descricao": "Branco e verde, faixa dourada e brasão",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.8,
+   0.15,
+   0.45
   ]
  },
  {
   "id": "resgate",
   "nome": "Resgate",
-  "descricao": "Vermelho com faixas brancas",
+  "descricao": "Vermelho e branco, faixa refletiva",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.8,
+   0.15,
+   0.45
   ]
  },
  {
   "id": "lago",
   "nome": "Lago azul",
-  "descricao": "Azul-petróleo e creme, número 21",
+  "descricao": "Azul-petróleo, faixas dos anos 70, número 21",
   "brilho": [
-   0.35,
-   0.35,
-   0.5
+   0.8,
+   0.15,
+   0.45
   ]
  },
  {
   "id": "tigre",
   "nome": "Tigre",
-  "descricao": "Laranja com listras pretas",
+  "descricao": "Laranja com listras de tigre",
   "brilho": [
-   0.35,
-   0.35,
+   0.5,
+   0.25,
    0.5
   ]
  },
  {
   "id": "preto",
   "nome": "Preto fosco",
-  "descricao": "Preto sem brilho, rodas vermelhas",
+  "descricao": "Preto sem brilho, fios e rodas vermelhas",
   "brilho": [
    0,
    0.8,

@@ -1168,7 +1168,7 @@ explicação no "?". Não criar aba nova no menu: entra como parte de uma das ci
 - `ExportRenderTarget` em RGBA8 grava valor linear (sai escuro): converter para sRGB antes de reaproveitar.
 - `SceneCapture2D` criado pelo mod funciona: `CaptureSource = 7` (cor pura), projeção reta (`ProjectionType = 1`), só o carro
   (`PrimitiveRenderMode = 2` + `ShowOnlyActorComponents`), `CaptureScene()` e exportar; apagar o ator no fim. Com imagens em código Gray dá o
-  mapa exato pintura → carro (`tools/dev-mod/carro_uv.lua`, `tools/pinturas/mapa.py`). `CaptureSource = 0` com alvo RGBA16f exporta EXR com a luz.
+  mapa exato pintura → carro (`tools/dev-mod/carro_uv.lua`, versão antiga de `tools/pinturas`). `CaptureSource = 0` com alvo RGBA16f exporta EXR com a luz.
 - Roupas: peças `SK_Top`, `SK_Bottom`, `SK_FP_Sleeves`... no próprio caçador, slot 0, parâmetro `BC` (material comum: criar o dinâmico).
   Camiseta Verney-Carron: o peito é a metade direita da imagem. Falta ver o que acontece ao trocar de roupa ou recarregar.
 - Falta provar: carro chamado de novo pela garagem ou depois de viajar (o módulo repinta quando o carro ou o material muda).
@@ -1560,3 +1560,14 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   Causa, pelo registro da queda: `LowLevelFatalError HS3PlayerStateComp_SpawnActor.h linha 70, "Pure virtual not implemented"`:
   a função existe só como molde na classe-mãe e o componente dos carros não a implementa. Nunca vai funcionar por aí.
 - Não testado: `Server_SpawnActor(classe, transform)`, a outra função da classe-mãe. Pode ter o mesmo fim: só testar com o ok do dono.
+
+## Pinturas da F-150 desenhadas em 3D (28/12/2026, `tools/pinturas`)
+
+- Os pacotes do jogo (`Content\Paks`, IoStore versão 8) não têm senha; compressão Oodle, blocos de 64 KB (`pyooz` abre). Sem trazer
+  os 13 GB: o índice (`.utoc`) diz o trecho de cada arquivo e o mod copia só esses pedaços (`tools/dev-mod/f150_ler.lua`, leitura).
+- `SM_FordF150Raptor_Body`: 137.025 pontos e 133.274 triângulos. Peça 0 = lataria, 4 = vidros, 6 = para-choques e chassi, 7 e 13 = cabine.
+  Rodas em `SM_FordF150Raptor_Tire_*` (0 = pneu, 1 = aro). O segundo lado do carro usa a mesma imagem com U + 1.
+- **Espelhados** (uma imagem para os dois lados): portas, para-lama da frente, colunas, retrovisor e teto (metade a metade).
+  **Imagem própria em cada lado:** capô, laterais da caçamba, tampa e frente. Texto só nestes.
+- O azul do material original marca o que é pintura; o canal azul do ARM (metal) também.
+- As pinturas antigas usavam um mapa medido em 5 fotos, com até 2 cm de erro nas dobras: daí os serrilhados e traços desencontrados.
