@@ -1448,6 +1448,7 @@ async function atualizar() {
   $("p-patente-barra").style.width = (pt.progresso * 100) + "%";
   $("p-patente-sub").textContent = pt.proxima ? `faltam ${fmt(pt.faltam)} pts para ${pt.proxima}` : `${fmt(pt.pontos)} pts`;
   $("f-voltar").checked = !!d.config?.voltar_ao_ultimo_local;
+  $("f-sede").checked = d.config?.carro_pela_sede !== false;
   $("f-abatidos").checked = d.config?.mostrar_abatidos !== false;
   $("f-hud").checked = d.config?.contratos_no_jogo !== false;
   $("aviso-teleporte").textContent = d.aviso_teleporte || "";
@@ -1590,6 +1591,7 @@ function irPara(aba) {
   atualizarAba();
 }
 $("f-voltar").onchange = (e) => post("/api/config", { chave: "voltar_ao_ultimo_local", valor: e.target.checked });
+$("f-sede").onchange = (e) => post("/api/config", { chave: "carro_pela_sede", valor: e.target.checked });
 $("f-abatidos").onchange = (e) => post("/api/config", { chave: "mostrar_abatidos", valor: e.target.checked });
 $("f-hud").onchange = (e) => post("/api/config", { chave: "contratos_no_jogo", valor: e.target.checked });
 

@@ -2407,6 +2407,10 @@ local function lerComandos()
                     x, y, z = tonumber(x), tonumber(y), tonumber(z)
                     local m = x and y and modulo("carro.lua")
                     if m then m.trazer(ctxScripts(), x, y, z or alturaChao(x, y), line:find(" espera", 1, true) ~= nil) end
+                elseif cmd == "carro_tem" then
+                    -- só leitura: avisa o app se o jogo já criou o carro (evento "carro": tem / nao_tem)
+                    local m = modulo("carro.lua")
+                    if m then m.tem(ctxScripts()) end
                 elseif cmd == "descobrir" then
                     -- descobrir <hash> <hash> ...: zonas de bandos aprendidos pelo app viram descobertas no mapa do jogo
                     local hs = {}

@@ -149,6 +149,7 @@ CONFIG_PADRAO = {
     "missoes_ativas": 4,
     "ofertas": 4,             # 03/12 (usuário): no máximo 4 na mesa do Earl (ofertas + contratos aceitos)
     "voltar_ao_ultimo_local": True,
+    "carro_pela_sede": True,   # 28/12: ao entrar na reserva passa pela sede (o jogo cria o carro lá) e volta
     "contratos_no_jogo": True,
     "limite_diario_creditos": 20000,
     "github_token": "",
@@ -3124,6 +3125,99 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         return relatos.enviar(inst, tok, VERSAO, "auto", txt, {"compat": r, **relatos.sistema()}, ass)
 
 
+    # ---- passar pela sede ao entrar na reserva (28/12, pedido do dono: "nascer no casarão como o próprio jogo fazia antes
+    # e depois levar o jogador pro último ponto"). Desde a última atualização o jogo põe o caçador no ponto de viagem mais
+    # perto de onde ele saiu, e o carro só é criado quando ele chega perto da sede (medido no jogo). Com a chave ligada o
+    # app leva até a sede, espera o carro aparecer (pergunta ao mod a cada 2 s) e leva de volta.
+    SEDE_PERTO_M, SEDE_ESPERA_S, SEDE_TENTATIVAS = 80, 30, 3
+
+    def agendar_sede(self, nivel, agora, volta):
+        """Ao entrar na reserva. volta = o último local (ou None: volta para onde o jogo pôs o caçador). True se agendou."""
+        self._sede = None
+        if not self.cfg.get("carro_pela_sede", True):
+            return False
+        pos = (self.estado or {}).get("pos") or {}
+        sede = None
+        for p in self.pois():
+            if p.get("categoria") == "sede" and "x" in p and isinstance(p.get("z"), (int, float)) and p["z"] != 0:
+                d = math.hypot(p["x"] - pos.get("x", 0), p["y"] - pos.get("y", 0)) / 100
+                if sede is None or d < sede[1]:
+                    sede = (p, d)
+        if not sede or "x" not in pos or sede[1] <= self.SEDE_PERTO_M:
+            return False               # reserva sem sede conhecida, ou o jogo já pôs o caçador ao lado dela
+        self._sede = {"fase": "ir", "hora": agora + 20, "nivel": nivel, "sede": {k: sede[0][k] for k in ("x", "y", "z")}, "volta": volta,
+                      "ultimo": bool(volta)}
+        self._carro_tem = None
+        self.pausa_pos_ate = agora + 150           # o último local não é regravado com a posição da sede
+        self.aviso_teleporte = "Passando pela sede para o jogo criar o seu carro…"
+        return True
+
+    def cuidar_sede(self, nivel, agora):
+        sd = getattr(self, "_sede", None)
+        if not sd:
+            return
+        if not nivel:                              # tela de carregamento no meio da viagem: espera
+            return
+        if sd["nivel"] != nivel:                   # foi para outra reserva no meio: desiste
+            self._sede = None
+            self.aviso_teleporte = None
+            return
+        pos = (self.estado or {}).get("pos") or {}
+        if "x" not in pos:
+            return
+
+        def mandar():
+            x, y, z = sd["alvo"]
+            self.enviar_comando([f"teleport {x:.0f} {y:.0f} {z:.0f}"])
+            self.vigiar_queda(x, y, z)
+            sd["enviado"], sd["n"] = agora, sd.get("n", 0) + 1
+            self.pausa_pos_ate = agora + 150
+
+        if sd["fase"] == "ir":
+            if agora < sd["hora"]:
+                return
+            if not sd["volta"]:                    # sem último local: volta para onde o jogo pôs o caçador
+                sd["volta"] = {"x": pos["x"], "y": pos["y"], "z": pos["z"]}
+            # chega a 20 m da sede, do lado de onde vem (como a viagem do mapa)
+            s0 = sd["sede"]
+            dx, dy = pos["x"] - s0["x"], pos["y"] - s0["y"]
+            n = math.hypot(dx, dy) or 1.0
+            sd["alvo"] = (s0["x"] + dx / n * 2000, s0["y"] + dy / n * 2000, s0["z"])
+            sd["fase"] = "esperar"
+            mandar()
+            return
+        chegou = math.hypot(pos["x"] - sd["alvo"][0], pos["y"] - sd["alvo"][1]) / 100 <= 150
+        fim = None
+        if not chegou:
+            if agora - sd["enviado"] > 25:         # o pedido pode cair enquanto o jogo ainda carrega: repete
+                if sd["n"] >= self.SEDE_TENTATIVAS:
+                    fim = "nao_foi"
+                else:
+                    mandar()
+        else:
+            sd.setdefault("chegou", agora)
+            tem = getattr(self, "_carro_tem", None)
+            if tem and tem[0] and tem[1] >= sd["chegou"]:
+                fim = "tem"
+            elif agora - sd["chegou"] > self.SEDE_ESPERA_S:
+                fim = "sem"
+            elif agora - sd.get("pergunta", 0) >= 2:
+                sd["pergunta"] = agora
+                self.enviar_comando(["carro_tem"])
+        if fim:
+            self._sede = None
+            print(time.strftime("%H:%M:%S"), "passagem pela sede:", fim)
+            if fim == "nao_foi":                   # nem saiu do lugar: só resta a volta ao último local, se havia
+                self.aviso_teleporte = None
+                if sd["ultimo"]:
+                    self.teleporte = (sd["volta"], agora)
+                    self.aviso_teleporte = "Voltando ao último local em instantes…"
+                return
+            self.aviso_tecla = {"ts": agora, "texto": "Carro criado na sede. O F8 traz ele até você." if fim == "tem"
+                                else "O jogo não criou o carro na sede desta vez. Pegue um na garagem."}
+            self.teleporte = (sd["volta"], agora)
+            self.aviso_teleporte = "Voltando ao último local…"
+
     def cuidar_posicao(self):
         nivel = self.nivel() if self.em_reserva() else None
         agora = time.time()
@@ -3132,10 +3226,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if destino and not destino.get("solo"):
                 destino = None   # posição gravada antes da v0.1.39 (podia ser no meio de uma queda)
             self.anterior = destino if destino and (distancia_m(self.estado["pos"], destino) or 0) > 150 else None
-            if self.cfg.get("voltar_ao_ultimo_local") and destino and (distancia_m(self.estado["pos"], destino) or 0) > 150:
+            volta = destino if self.cfg.get("voltar_ao_ultimo_local") and destino else None
+            if self.agendar_sede(nivel, agora, volta):
+                pass                                       # 28/12: passa pela sede (o jogo cria o carro lá) e só depois volta
+            elif volta and (distancia_m(self.estado["pos"], destino) or 0) > 150:
                 self.teleporte = (destino, agora + 20)     # espera o mapa carregar um pouco
                 self.aviso_teleporte = "Voltando ao último local em instantes…"
         self.estava_em = nivel
+        self.cuidar_sede(nivel, agora)
         if self.teleporte:
             destino, hora = self.teleporte
             if agora >= hora:
@@ -3240,7 +3338,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         return relatos.enviar(inst, tok, VERSAO, tipo, texto, dados)
 
     def configurar(self, chave, valor):
-        if chave in ("voltar_ao_ultimo_local", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
+        if chave in ("voltar_ao_ultimo_local", "carro_pela_sede", "contratos_no_jogo", "mostrar_abatidos", "card_no_jogo", "fiscal_manejo", "manejo_no_jogo", "relatos_auto",
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
@@ -5035,6 +5133,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         return melhor
 
     def _carro_resposta(self, m):
+        if m in ("tem", "nao_tem"):              # resposta à pergunta da passagem pela sede (não é um pedido de F8)
+            self._carro_tem = (m == "tem", time.time())
+            return
         if m in ("veio", "pedido"):              # "pedido": não deu para conferir onde ele ficou
             self.aviso_tecla = {"ts": time.time(), "texto": "O carro está perto de você." if m == "veio" else "Carro pedido ao jogo."}
         elif m == "procurando":                  # 28/12: perto da sede o jogo cria o carro em alguns segundos
@@ -6964,7 +7065,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "npc": missoes.NPC,
                 "patente": extras.patente(self.reputacao_guardada(st), earl["valor"], {t for t, _ in AGENTES}),
                 "aviso_teleporte": self.aviso_teleporte,
-                "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
+                "config": {"voltar_ao_ultimo_local": self.cfg.get("voltar_ao_ultimo_local"), "carro_pela_sede": self.cfg.get("carro_pela_sede", True), "mostrar_abatidos": self.cfg.get("mostrar_abatidos", True),
                            "card_no_jogo": self.cfg.get("card_no_jogo", True),
                            "cards_situacao": self.cfg.get("cards_situacao", True),
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",

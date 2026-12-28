@@ -133,8 +133,10 @@ TECLAS NO JOGO (o app e o jogo abertos)
 - F5: põe uma câmera de trilha. Perto dela, E mostra as fotos e segurar E tira.
 - F8: traz o seu carro (até 60 m de um agente, acampamento, torre ou barraca).
   É o último carro que você pegou na garagem. A cada vez que você entra na reserva, o jogo só cria
-  o carro quando você chega perto da sede de caça: passe por lá uma vez (ou pegue um na garagem)
-  e depois o F8 traz de qualquer ponto de viagem.
+  o carro quando você chega perto da sede de caça. Com "Passar pela sede ao entrar" ligado (no mapa
+  do app), o app leva você até a sede, espera o carro aparecer e leva de volta: uns 40 segundos.
+  Desligado, passe por lá você mesmo (ou pegue um na garagem). Depois o F8 traz de qualquer ponto
+  de viagem.
 - F9: foto do troféu, sem a interface do jogo, direto para a Sala de troféus.
 - H: tira a luneta da arma que está na mão (mira aberta); H de novo põe a mesma de volta.
 - T (segurar 1 segundo, com a arma na mão): lista das munições que você tem para ela, com o mouse

@@ -74,4 +74,14 @@ function M.trazer(ctx, x, y, z, esperar)
     end)
 end
 
+-- só leitura: o jogo já criou o carro? O app pergunta enquanto espera na sede ("passar pela sede ao entrar", 28/12).
+function M.tem(ctx)
+    local tem = false
+    pcall(function()
+        local c = FindFirstOf("HS3PlayerStateComponent_Vehicle")
+        tem = (ok(c) and chamado(c)) and true or false
+    end)
+    ctx.emit("carro", { motivo = tem and "tem" or "nao_tem" })
+end
+
 return M
