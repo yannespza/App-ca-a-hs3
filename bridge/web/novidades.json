@@ -1,5 +1,15 @@
 [
  {
+  "id": "2026-12-28c",
+  "titulo": "Preto fosco com os fios vermelhos",
+  "jogo": false,
+  "celular": false,
+  "itens": [
+   "O jogo apagava os fios vermelhos da pintura Preto fosco na sombra. Agora eles aparecem.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-28b",
   "titulo": "Pinturas com acabamento ajustado no jogo",
   "jogo": false,

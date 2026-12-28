@@ -92,11 +92,11 @@
  {
   "id": "preto",
   "nome": "Preto fosco",
-  "descricao": "Preto sem brilho, fios e rodas vermelhas",
+  "descricao": "Preto acetinado, fios e rodas vermelhas",
   "brilho": [
-   0,
-   0.5,
-   0.5
+   0.3,
+   0.25,
+   0.45
   ]
  }
 ]
