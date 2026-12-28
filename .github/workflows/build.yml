@@ -148,15 +148,21 @@ jobs:
           ANTES: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # 08/12: a lista da versão anterior publicada (as entradas automáticas não ficam no repositório)
+          ULT=$(gh release list --repo "${{ github.repository }}" --limit 30 --json tagName --jq '[.[].tagName|select(startswith("v0.1."))][0] // empty' || true)
+          if [ -n "$ULT" ]; then gh release download "$ULT" --repo "${{ github.repository }}" --pattern novidades.json --output novidades_anterior.json || true; fi
+          # 28/12: conta desde a última versão publicada; um envio que falhou na checagem não leva o texto junto
+          PUB=$(gh api "repos/${{ github.repository }}/commits/$ULT" --jq .sha 2>/dev/null || true)
+          if [ -n "$ULT" ] && [ -n "$PUB" ] && git merge-base --is-ancestor "$PUB" HEAD 2>/dev/null; then ANTES="$PUB"; fi
           git log -1 --format=%B > msg_commit.txt
           if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
             git diff --name-only "$ANTES" HEAD > mudados.txt
+            for c in $(git rev-list "$ANTES"..HEAD); do
+              if git log -1 --format=%B "$c" | grep -q '^- '; then git log -1 --format=%B "$c" > msg_commit.txt; break; fi
+            done
           else
             git diff --name-only HEAD~1 HEAD > mudados.txt || true
           fi
-          # 08/12: a lista da versão anterior publicada (as entradas automáticas não ficam no repositório)
-          ULT=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq '.[0].tagName' || true)
-          if [ -n "$ULT" ]; then gh release download "$ULT" --repo "${{ github.repository }}" --pattern novidades.json --output novidades_anterior.json || true; fi
           python tools/novidades_auto.py "0.1.${{ github.run_number }}" msg_commit.txt mudados.txt novidades_anterior.json
           cp bridge/web/novidades.json novidades.json
 

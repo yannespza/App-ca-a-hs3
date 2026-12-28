@@ -1,5 +1,19 @@
 [
  {
+  "id": "2026-12-28a",
+  "titulo": "Pinturas da caminhonete refeitas do zero",
+  "jogo": false,
+  "celular": false,
+  "itens": [
+   "As 10 pinturas da F-150 foram redesenhadas em cima do modelo do carro: os traços continuam certos em todas as dobras.",
+   "Os textos do capô cabem inteiros. Guarda-florestal, Resgate, Expedição e Lago azul agora têm nome ou número na traseira.",
+   "Guarda-florestal, Resgate e Lago azul ganharam brasão nas portas.",
+   "Mata de outono virou folhagem de verdade. Safári, Deserto e Neve têm camuflado novo.",
+   "Miniaturas novas na aba Caminhonete.",
+   "Não precisa reinstalar o app do celular nem fechar o jogo."
+  ]
+ },
+ {
   "id": "2026-12-08l",
   "titulo": "Aviso de versão nova ao abrir o app",
   "jogo": false,
