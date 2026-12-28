@@ -275,6 +275,21 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   dentro de uma reserva, 20 s depois de entrar; `lerSlot` e a sala de troféus só com o save aberto há 20 s; os comandos do cão
   só na reserva. Teste em `teste_servidor.py` impede gancho solto ao carregar o mod. Ganchos já ligados continuam ligados se
   o jogador voltar ao menu na mesma sessão (o UE4SS não desliga gancho com segurança).
+- 28/12 12h47m18 (v0.1.587, na RESERVA): a MESMA queda (`...Invoke()`, `DetourInstance.hpp:389`, endereço 0x1dee9d27e30). O dono saiu ao
+  menu e voltou na mesma sessão; na passagem pela sede, 2 s depois do pouso e no segundo em que o carro nasceu. A v0.1.587 não
+  resolveu: a causa não era (só) ler coisas no menu. Conferido na `UE4SS.dll` do kit com o `UE4SS.pdb` e o código do UE4SS (30afe5ff):
+  - O texto do erro não traz "reading"/"writing address": é tentativa de EXECUTAR um endereço que o Windows não deixa executar.
+  - A linha 389 vem logo depois de `call [this+0x20]` (RVA 0xB50EE2): a chamada da função original pelo **trampolim** do PolyHook.
+    O trampolim é `new uint8_t[]` com VirtualProtect RWX (PolyHook, issue 206, aberta): divide a página com dados comuns.
+  - O nome do modelo na pilha engana: `ProcessInternal` (2^56) e `ProcessLocalScriptFunction` (2^55) têm o mesmo código e o
+    compilador juntou os dois. O instalado é o **ProcessLocalScriptFunction** (o único com uso no `UE4SS.log`).
+    Por isso `HookProcessInternal = 0` NÃO adianta. `HookProcessLocalScriptFunction = 0` tiraria o gancho, mas mata os ganchos
+    do binóculo, do chamado e do "segure E" (RegisterHook em função de Blueprint só funciona por ele).
+  - Não é gancho velho do mod apontando para tela descarregada: o UE4SS procura gancho de Blueprint pelo nome, a cada chamada.
+  - **Não sabido:** o que tira a permissão (ou libera a memória) do trampolim, e se sair ao menu e voltar é mesmo o gatilho.
+  - `bridge/vigia_ganchos.py`: de meio em meio segundo lê os ganchos instalados (ponteiros em UE4SS.dll+0x1360D30..0x1360E00; nome em
+    +0, original em +0x20) e a permissão da página (VirtualQueryEx); só escreve no `hs3companion.log` quando muda
+    ("memória dos ganchos: PERDEU A PERMISSÃO"). Bytes iguais = trocaram a proteção; bytes diferentes ou memória devolvida = foi liberada.
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),

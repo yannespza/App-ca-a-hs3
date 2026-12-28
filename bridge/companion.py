@@ -8054,6 +8054,8 @@ def main():
     try:      # 06/12: pesquisa da posição ao vivo dos bandos (só leitura da memória do jogo; só com pedido em dev\)
         import memoria
         memoria.iniciar(APP.cfg.get("pasta_mod"))
+        import vigia_ganchos              # 28/12: quando a memória dos ganchos do UE4SS muda (só leitura)
+        vigia_ganchos.iniciar()
     except Exception as e:
         print("pesquisa de memória:", e)
     # "0.0.0.0" = também a rede de casa (celular, com PIN). Na primeira vez o Windows pergunta se libera: clique em Permitir.
