@@ -290,6 +290,14 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   - `bridge/vigia_ganchos.py`: de meio em meio segundo lê os ganchos instalados (ponteiros em UE4SS.dll+0x1360D30..0x1360E00; nome em
     +0, original em +0x20) e a permissão da página (VirtualQueryEx); só escreve no `hs3companion.log` quando muda
     ("memória dos ganchos: PERDEU A PERMISSÃO"). Bytes iguais = trocaram a proteção; bytes diferentes ou memória devolvida = foi liberada.
+  - 28/12 13h50 a 14h05, v0.1.588, teste pelo controle remoto: reserva -> menu -> reserva 3 vezes, com a passagem pela sede e o carro
+    nascendo (13h57m17, 13h59m45, 14h02m07): **não caiu**. A queda não é certa a cada volta do menu.
+    Lido com o jogo aberto (`dev\memoria_pedido.json`, ler): o trampolim do ProcessLocalScriptFunction fica num bloco de 112 bytes
+    (LFH) da memória comum do processo, entre restos de textos antigos; página RWX. Do bloco: 9 bytes do começo da função,
+    `ff 25 49 00 00 00` (jmp [rip+0x49]) e, nos bytes 88 a 95, o endereço de volta para o jogo. Se esses 8 bytes forem pisados, o
+    jogo salta para um endereço qualquer: dá a mesma queda ("executar" um endereço de dados) sem a permissão ter mudado. Hipótese
+    nova, tão boa quanto a da permissão. O vigia (v0.1.589) passa a guardar o bloco inteiro (104 bytes), a cada 0,2 s, e diz
+    "BYTES MUDARAM", "PERDEU A PERMISSÃO" ou "MUDOU DE LUGAR". Na próxima queda: comparar o endereço do erro com o "volta para".
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),

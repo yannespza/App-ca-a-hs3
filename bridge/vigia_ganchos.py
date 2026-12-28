@@ -13,6 +13,7 @@ import time
 DLL = "ue4ss.dll"
 TAMANHO_DLL = 20713984                     # o UE4SS que vai com o app: noutro, os endereços abaixo não valem
 INICIO, FIM = 0x1360D30, 0x1360E00         # UE4SS.dll: um ponteiro por gancho, de 16 em 16 bytes
+BLOCO = 104                                # o trampolim inteiro: fica num bloco de 112 bytes da memória comum do jogo
 EXECUTAVEL = {0x10, 0x20, 0x40, 0x80}
 NOMES_PROT = {0x01: "sem acesso", 0x02: "R", 0x04: "RW", 0x08: "RW cópia", 0x10: "X", 0x20: "RX", 0x40: "RWX", 0x80: "RWX cópia"}
 MEM_COMMIT = 0x1000
@@ -37,12 +38,22 @@ def ganchos(ler, base):
     return achados
 
 
+def volta(end, dados):
+    """Para onde o trampolim devolve o jogo: o endereço guardado depois do primeiro "jmp [rip+n]" (ff 25). None se não achar.
+    Medido em 28/12: fica nos últimos bytes do bloco, e é o que o jogo executa a cada chamada."""
+    i = dados.find(b"\xff\x25", 0, 40)
+    if i < 0 or i + 6 > len(dados):
+        return None
+    o = i + 6 + struct.unpack_from("<i", dados, i + 2)[0]
+    return struct.unpack_from("<Q", dados, o)[0] if 0 <= o <= len(dados) - 8 else None
+
+
 def retrato(ler, consultar, base):
-    """{nome: (trampolim, estado, proteção, 16 primeiros bytes)}"""
+    """{nome: (trampolim, estado, proteção, bytes do bloco em hex)}"""
     r = {}
     for nome, end in ganchos(ler, base).items():
         estado, prot = consultar(end)
-        r[nome] = (end, estado, prot, (ler(end, 16) or b"").hex())
+        r[nome] = (end, estado, prot, (ler(end, BLOCO) or b"").hex())
     return r
 
 
@@ -50,9 +61,21 @@ def bom(item):
     return item[1] == MEM_COMMIT and (item[2] & 0xFF) in EXECUTAVEL
 
 
-def descrever(nome, item):
+def descrever(nome, item, inteiro=False):
     prot = NOMES_PROT.get(item[2] & 0xFF, hex(item[2])) if item[1] == MEM_COMMIT else "memória devolvida ao Windows"
-    return f"{nome} em {item[0]:#x}: {prot}, bytes {item[3] or 'ilegíveis'}"
+    dados = bytes.fromhex(item[3])
+    v = volta(item[0], dados)
+    texto = f"{nome} em {item[0]:#x}: {prot}, volta para " + (f"{v:#x}" if v else "?")
+    return texto + (f", bytes {item[3] or 'ilegíveis'}" if inteiro else "")
+
+
+def diferenca(a, b):
+    """Em que posições do bloco os bytes mudaram, em poucas palavras."""
+    x, y = bytes.fromhex(a[3]), bytes.fromhex(b[3])
+    if len(x) != len(y):
+        return "tamanho lido mudou"
+    onde = [i for i in range(len(x)) if x[i] != y[i]]
+    return f"bytes {onde[0]} a {onde[-1]} mudaram ({len(onde)})" if onde else "bytes iguais"
 
 
 def mudancas(antes, agora):
@@ -66,8 +89,12 @@ def mudancas(antes, agora):
             linhas.append(f"tirado: {descrever(nome, a)}")
         elif a is None:
             linhas.append(("novo: " if bom(b) else "NOVO SEM PERMISSÃO: ") + descrever(nome, b))
+        elif a[0] != b[0]:
+            linhas.append("MUDOU DE LUGAR: " + descrever(nome, a) + " -> " + descrever(nome, b, True))
+        elif not bom(b):
+            linhas.append(f"PERDEU A PERMISSÃO ({diferenca(a, b)}): " + descrever(nome, a) + " -> " + descrever(nome, b, True))
         else:
-            linhas.append(("mudou: " if bom(b) else "PERDEU A PERMISSÃO: ") + descrever(nome, a) + " -> " + descrever(nome, b))
+            linhas.append(f"BYTES MUDARAM ({diferenca(a, b)}): " + descrever(nome, a, True) + " -> " + descrever(nome, b, True))
     return linhas
 
 
@@ -104,7 +131,7 @@ def _consulta(leitor):
     return consultar
 
 
-def vigiar(registrar=print, passo=0.5):
+def vigiar(registrar=print, passo=0.2):
     import memoria as m
     while True:
         leitor = None
@@ -124,6 +151,7 @@ def vigiar(registrar=print, passo=0.5):
                     registrar(f"{time.strftime('%H:%M:%S')} memória dos ganchos: {linha}")
                 antes = agora
                 time.sleep(passo)
+            registrar(f"{time.strftime('%H:%M:%S')} memória dos ganchos: o jogo fechou ({len(antes)} ganchos vigiados)")
         except Exception:                                    # o jogo fechou no meio da leitura: tenta de novo depois
             time.sleep(10)
         finally:
