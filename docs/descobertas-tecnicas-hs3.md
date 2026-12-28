@@ -298,6 +298,13 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     jogo salta para um endereço qualquer: dá a mesma queda ("executar" um endereço de dados) sem a permissão ter mudado. Hipótese
     nova, tão boa quanto a da permissão. O vigia (v0.1.589) passa a guardar o bloco inteiro (104 bytes), a cada 0,2 s, e diz
     "BYTES MUDARAM", "PERDEU A PERMISSÃO" ou "MUDOU DE LUGAR". Na próxima queda: comparar o endereço do erro com o "volta para".
+  - 28/12 14h12 (medido, `dev\menu_ver.lua`, só leitura): **a v0.1.587 só parava o mod no menu da 1ª vez.** O menu principal e a
+    tela de título são o próprio rancho (L_Hub) com o caçador dentro. Voltando de uma reserva ou do casarão, o save continua
+    aberto (`HS3StoreSaveGame` válido), o estado saía com `ok = true` e o mod lia tudo ali (mochila às 14h11m01, no menu).
+    O que distingue (v0.1.590, `menuNaTela`): no menu e no título `pc:GetViewTarget()` é um `CineCameraActor` e o cursor aparece;
+    no menu a janela `W_HS3MainMenu_C` está ativa, no título a `W_HS3Startup_C`. Andando no casarão a vista é o próprio
+    caçador (`B_HS3Character_C`) e só o HUD está ativo. Do casarão para o menu o controle e o caçador são os MESMOS objetos.
+    Não é prova de que isso causava a queda: nos 3 testes de hoje o mod leu no menu e não caiu.
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),

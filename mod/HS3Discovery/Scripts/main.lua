@@ -213,6 +213,25 @@ local estrCache = { tick = 0, dentro = nil, mapa = nil, mapaDesde = 0 }   -- est
 -- mapa novo (o readState roda antes do periodic, que é quem liga o período calmo) e pediu GetClass/GetFName de uma
 -- estrutura que o jogo ainda montava. Agora a procura espera o mapa ficar 20 s igual, e cada objeto é conferido antes.
 local ESTR_ESPERA_S = 20
+-- 28/12 14h12 (medido com o jogo aberto, dev\menu_ver.lua): o menu principal e a tela de título são o próprio rancho, com
+-- o caçador lá dentro. Na 1ª vez o save ainda não está aberto, mas VOLTANDO de uma reserva ele continua aberto, e a
+-- v0.1.587 tratava esse menu como o casarão: lia tudo ali (estado com ok = true, mochila, sala de troféus).
+-- O que distingue: no menu a câmera é outra (o controle olha por um CineCameraActor, não pelo caçador) e a janela
+-- W_HS3MainMenu_C está ativa; andando no casarão a vista é o próprio caçador e essa janela não está ativa.
+-- Na dúvida (leitura falhou) é menu: nada é lido.
+local function menuNaTela(pc)
+    local menu = true
+    pcall(function()
+        local pawn, vista = pc.Pawn, pc:GetViewTarget()
+        if not valid(pawn) or not valid(vista) then return end
+        if vista:GetFullName() ~= pawn:GetFullName() then return end
+        local w = FindFirstOf("W_HS3MainMenu_C")
+        if valid(w) and w:IsActivated() then return end
+        menu = false
+    end)
+    return menu
+end
+
 local function readState()
     local s = { ok = false, ts = os.time() }
     local pc = FindFirstOf("HS3PlayerController")
@@ -233,9 +252,9 @@ local function readState()
         estrCache.mapaEstado = s.mapa
     end
 
-    -- menu principal (rancho sem o save aberto): daqui para baixo nada é lido (regra de 28/12)
+    -- menu principal: daqui para baixo nada é lido (regra de 28/12)
     local store = FindFirstOf("HS3StoreSaveGame")
-    if not ehReserva(s.mapa) and not valid(store) then return s end
+    if not ehReserva(s.mapa) and (not valid(store) or menuNaTela(pc)) then return s end
 
     -- nome do caçador no jogo (o mesmo da tela de abate, "Atirador"): lido uma vez e guardado como texto (02/12)
     if not nomeJogador then

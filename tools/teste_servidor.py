@@ -1997,7 +1997,11 @@ for _fn in ("tryHookAbate", "tryHookSpotted", "tryHookChamado"):
     confere("naReserva()" in _c[:_c.index("RegisterHook")], f"mod: {_fn} só liga o gancho dentro da reserva")
 _cs = _cl[_cl.index("local function ganchoSegura"):]
 confere("_G.HS3_NA_RESERVA()" in _cs[:_cs.index("RegisterHook")], "mod: gancho do segure E só dentro da reserva")
-confere('if not ehReserva(s.mapa) and not valid(store) then return s end' in _ml, "mod: no menu principal o estado só leva o mapa")
+confere('if not ehReserva(s.mapa) and (not valid(store) or menuNaTela(pc)) then return s end' in _ml, "mod: no menu principal o estado só leva o mapa")
+# 28/12 14h12 (medido): voltando de uma reserva o menu continua com o save aberto; o que o distingue do casarão é a câmera e a janela do menu
+_mn = _ml[_ml.index("local function menuNaTela(pc)"):_ml.index("local function readState()")]
+confere("pc:GetViewTarget()" in _mn and 'FindFirstOf("W_HS3MainMenu_C")' in _mn and "w:IsActivated()" in _mn and _mn.index("local menu = true") < _mn.index("pcall("),
+        "mod: menu depois de voltar da reserva é reconhecido pela câmera e pela janela do menu; na dúvida é menu")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
