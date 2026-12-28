@@ -708,7 +708,12 @@ class CardsJogo:
         if s.get("_anel"):
             for i in range(situacao_png.ANEL_QUADROS + 1):
                 arq = os.path.join(pasta, f"anel_{i:02d}.png")
-                if not os.path.exists(arq) or os.path.getmtime(arq) < 1796200000:
+                try:                                   # 28/12: a pasta pode ser refeita no meio (app se atualizando)
+                    velho = os.path.getmtime(arq) < 1796200000
+                except OSError:
+                    velho = True
+                if velho:
+                    os.makedirs(pasta, exist_ok=True)
                     situacao_png.desenhar_anel_quadro(i).save(arq)
             linha += f"\tE={s['_anel'][0]},{s['_anel'][1]}"
         with open(tmp, "w", encoding="utf-8") as f:
