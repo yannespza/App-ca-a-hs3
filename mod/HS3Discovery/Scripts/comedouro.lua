@@ -28,7 +28,7 @@ local PECAS = {
     { nome = "tambor", malha = "Barrel_h/SM_Barrel_h", medida = { z = 88 }, x = 0, y = 0, sobre = "estrado", giro = 126 },
     { nome = "saco1", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 112, y = -52, chao = true, giro = 26 },
     { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 124, y = 16, chao = true, giro = 96 },
-    { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 76 }, x = 114, y = -38, sobre = "saco1", giro = 70 },
+    { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 76 }, x = 114, y = -44, sobre = "saco1", afunda = 13, giro = 70 }     -- o saco é abaulado: encostado, flutua,
     { nome = "balde", malha = "Buckets_a/SM_Bucket_a", medida = { z = 26 }, x = -93, y = -60, chao = true },
     -- 29/12 (dono: "achei que fosse ficar com uns grãos embaixo dele"): o jogo não tem peça de grão. O monte é a esfera
     -- do motor, achatada e meio enterrada; os soltos são as pedrinhas do chão. Os dois com a textura comedouro_milho.jpg
@@ -123,7 +123,7 @@ local function por(pc, b, p, c, topo, DIR)
     local t = { mx[1] - mn[1], mx[2] - mn[2], mx[3] - mn[3] }
     if t[1] < 0.1 or t[2] < 0.1 or t[3] < 0.1 then error("malha " .. p.malha .. " sem tamanho") end
     local pitch, roll, giro, ex, ey, ez = p.pitch or 0, 0, b.giro + (p.giro or 0), nil, nil, nil
-    local z = p.base and c.mesa or (p.sobre and topo[p.sobre]) or c[p.nome]
+    local z = p.base and c.mesa or (p.sobre and topo[p.sobre] - (p.afunda or 0)) or c[p.nome]
     local toco = nil                                -- ponto da malha que cai no lugar da peça
     if p.pe then                                    -- pé: tora (deitada no eixo X da malha) do chão, 28 cm enterrada, até embaixo do estrado
         local dx, dy, dz = p.pe[1] - p.x, p.pe[2] - p.y, c.mesa - (z - 28)

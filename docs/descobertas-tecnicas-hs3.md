@@ -1711,3 +1711,17 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Vários jogos abertos escrevem no mesmo `state.json`: o app lê ora um, ora outro.
 - Depois de uma queda dessas a Steam pode continuar mostrando "Rodando" sem o jogo responder; só o PARAR da Steam libera o JOGAR.
 - O app, ao se atualizar, reabre a janela dele na frente do jogo: instalar a versão **antes** de abrir o jogo para testar.
+
+## Comedouro e atração (29/12/2026, medido no jogo, Colorado) ✅
+
+- `/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary:AttractAnimalToLocation(pos, raio_m, duração_s, chance, tags, sexo, idade mín, máx, pontos mín, máx)`
+  **funciona** e não faz som. Chamadores: sexo 2, idades 0 e 0, pontos 0 e 0 (0 = sem limite), 30 s, chance 1,0. Corrige a nota de 05/12
+  ("sem função exposta").
+- 6 uapitis dormindo a 250 m levantaram na 1ª chamada; 45 s depois a ~200 m; o primeiro parado a 16 m em ~7 min; 3 em volta em ~11 min.
+  Vão em trechos, comendo no caminho. O jogo dá a cada um um destino a ~15 m do ponto: nunca chegam a 10 m.
+- **`FGameplayTagContainer` NUNCA em tabela Lua** (`{ GameplayTags = { ... } }`): fecha o jogo (17h47, `lua_rawget` em
+  `convert_lua_table_to_struct`). No UE4SS, `push_arrayproperty` mede `lua_rawlen(L, 1)` (a tabela de fora, não a lista) e tira o item errado da
+  pilha. Vale para qualquer lista dentro de estrutura. Usar o objeto do jogo: `AnimalTags` do CDO do chamador, que é copiado por `CopyCompleteValue`.
+- Atraídos, eles gritam o tempo todo (`EAnimalVocalization` 1, corte): 17 em 95 s. `AnimalBehaviourComp.bCanExecuteVocalization = false` cala;
+  o jogo religa a cada mudança de estado, então vai de 0,1 em 0,1 s: 7 em 227 s. Alarme é 4 e 5 (deixar passar).
+- Teleporte para ladeira forte: o pouso acerta o chão, mas o caçador pode escorregar e desmaiar.
