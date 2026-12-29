@@ -26,6 +26,10 @@ local ALCANCE_CHAMA = 80000      -- só chama com você a até 800 m: além diss
 local PECAS = {
     { nome = "estrado", malha = "Pallet_a/SM_Pallet_a", medida = { x = 120, y = 102 }, x = 0, y = 0, base = MESA },
     { nome = "tambor", malha = "Barrel_h/SM_Barrel_h", medida = { z = 88 }, x = 0, y = 0, sobre = "estrado", giro = 126 },
+    -- 29/12 19h (dono: "tem algum cano fino e um funil?"; escolheu o acabamento 1 na foto, "cuidar pra não ficar grande demais"):
+    -- o jogo não tem funil; é o cone do motor de ponta para baixo e um cilindro fino, com o metal escuro da cozinha do jogo
+    { nome = "funil", pasta = "/Engine/", malha = "BasicShapes/Cone", medida = { x = 28, y = 28, z = 20 }, x = 0, y = 0, base = MESA, desce = 10, pitch = 180, centro = true, metal = true },
+    { nome = "cano", pasta = "/Engine/", malha = "BasicShapes/Cylinder", medida = { x = 5, y = 5 }, x = 0, y = 0, chao = true, vao = 26, ate = 16, metal = true },
     { nome = "saco1", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 112, y = -52, chao = true, giro = 26 },
     { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 124, y = 16, chao = true, giro = 96 },
     { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 76 }, x = 114, y = -44, sobre = "saco1", afunda = 13, giro = 70 },    -- o saco é abaulado: encostado, flutua
@@ -115,6 +119,8 @@ local function pintar(comp, pc, DIR)
     mid:SetScalarParameterValue(FName("Detail Base Color Amount"), 0.0)
 end
 
+local METAL = "/HS3Core/Props/Kitchenset_a/MI_Kitchenset_Metal_a.MI_Kitchenset_Metal_a"
+
 local function por(pc, b, p, c, topo, DIR)
     local malha = LG.malha((p.pasta or PROPS) .. p.malha .. "." .. p.malha:match("[^/]+$"))
     if not malha then error("malha " .. p.malha .. " não carregou") end
@@ -123,7 +129,7 @@ local function por(pc, b, p, c, topo, DIR)
     local t = { mx[1] - mn[1], mx[2] - mn[2], mx[3] - mn[3] }
     if t[1] < 0.1 or t[2] < 0.1 or t[3] < 0.1 then error("malha " .. p.malha .. " sem tamanho") end
     local pitch, roll, giro, ex, ey, ez = p.pitch or 0, 0, b.giro + (p.giro or 0), nil, nil, nil
-    local z = p.base and c.mesa or (p.sobre and topo[p.sobre] - (p.afunda or 0)) or c[p.nome]
+    local z = p.base and c.mesa - (p.desce or 0) or (p.sobre and topo[p.sobre] - (p.afunda or 0)) or c[p.nome]
     local toco = nil                                -- ponto da malha que cai no lugar da peça
     if p.pe then                                    -- pé: tora (deitada no eixo X da malha) do chão, 28 cm enterrada, até embaixo do estrado
         local dx, dy, dz = p.pe[1] - p.x, p.pe[2] - p.y, c.mesa - (z - 28)
@@ -133,6 +139,10 @@ local function por(pc, b, p, c, topo, DIR)
         toco = { mn[1] * ex, (mn[2] + mx[2]) / 2 * ey, (mn[3] + mx[3]) / 2 * ez }
     else
         local m = p.medida
+        if p.ate then                               -- cano: de um palmo acima do milho até dentro do funil
+            z = z + p.vao
+            m = { x = m.x, y = m.y, z = math.max(10, c.mesa - p.ate - z) }
+        end
         local e = m.z and m.z / t[3] or m.maior and m.maior / math.max(t[1], t[2]) or ((m.x / t[1] + m.y / t[2]) / 2)
         ex, ey, ez = m.x and m.x / t[1] or e, m.y and m.y / t[2] or e, m.z and m.z / t[3] or e
     end
@@ -147,6 +157,10 @@ local function por(pc, b, p, c, topo, DIR)
     pcall(function() a.StaticMeshComponent:SetCollisionEnabled(0) end)      -- os bichos não esbarram nem travam
     a:SetActorScale3D({ X = ex, Y = ey, Z = ez })
     a:K2_SetActorLocationAndRotation(pos, { Pitch = pitch, Yaw = giro, Roll = roll }, false, {}, true)
+    if p.metal then
+        local mt = LG.malha(METAL)
+        if mt then pcall(function() a.StaticMeshComponent:SetMaterial(0, mt) end) end
+    end
     if p.milho then pintar(a.StaticMeshComponent, pc, DIR) end
     topo[p.nome] = z + t[3] * ez
     return LG.caminho(a)

@@ -44,7 +44,8 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     LOGS, ATORES, CHAMADAS, N = {}, {}, {}, 0
     -- caixas com o pino em lugares diferentes, de propósito
     local CAIXAS = { SM_Log_c = { {-20,-17,-2}, {304,17,30} }, SM_Pallet_a = { {0,0,0}, {118,100,15} },
-        SM_Barrel_h = { {-30,-30,0}, {30,30,90} }, Sphere = { {-50,-50,-50}, {50,50,50} } }
+        SM_Barrel_h = { {-30,-30,0}, {30,30,90} }, Sphere = { {-50,-50,-50}, {50,50,50} },
+        Cone = { {-50,-50,-50}, {50,50,50} }, Cylinder = { {-50,-50,-50}, {50,50,50} } }
     local function v(t) return { X = t[1], Y = t[2], Z = t[3] } end
     FName = function(s) return setmetatable({}, { __name = s }) end
     NOME = function(n) return getmetatable(n).__name end
@@ -63,7 +64,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         criar = function(_, classe, pos, antes)
             N = N + 1
             local a = { nome = "ator" .. N }
-            a.StaticMeshComponent = { SetMobility = function() end, SetStaticMesh = function(_, m) a.malha = m end, SetCollisionEnabled = function(_, c) a.colisao = c end,
+            a.StaticMeshComponent = { SetMobility = function() end, SetStaticMesh = function(_, m) a.malha = m end, SetCollisionEnabled = function(_, c) a.colisao = c end, SetMaterial = function(_, _, m) a.material = m.caminho end,
                 CreateDynamicMaterialInstance = function() return { SetTextureParameterValue = function(_, _, t) a.pintura = t.arquivo end, SetScalarParameterValue = function() end } end }
             a.SetActorScale3D = function(_, e) a.escala = e end
             a.K2_SetActorLocationAndRotation = function(_, p, r) a.pos, a.rot = p, r end
@@ -115,12 +116,16 @@ for a in g.ATORES.values():
     pecas.setdefault(a.malha.caminho.split(".")[-1], []).append(cantos)
 zs = {k: (min(c[2] for c in v[0]), max(c[2] for c in v[0])) for k, v in pecas.items()}
 meio = {k: (sum(c[0] for c in v[0]) / 8, sum(c[1] for c in v[0]) / 8) for k, v in pecas.items()}
-confere(n_pecas(g) == 13 and len(pecas["SM_Log_c"]) == 4, "13 peças: 4 mourões, estrado, tambor, 3 sacos, balde, monte de grãos e 2 punhados soltos")
+confere(n_pecas(g) == 15 and len(pecas["SM_Log_c"]) == 4, "15 peças: 4 mourões, estrado, tambor, funil, cano, 3 sacos, balde, monte de grãos e 2 punhados soltos")
 confere(all(a.colisao == 0 for a in g.ATORES.values()), "peças sem colisão: o bicho não trava nelas")
 confere(abs(zs["SM_Pallet_a"][0] - 130) < 0.1, "estrado a 1,30 m do chão")
 confere(abs(zs["SM_Barrel_h"][0] - zs["SM_Pallet_a"][1]) < 0.1 and abs(zs["SM_Barrel_h"][1] - zs["SM_Barrel_h"][0] - 88) < 0.1, "tambor de 88 cm apoiado em cima do estrado")
 confere(all(abs(v) < 0.1 for k in ("SM_Pallet_a", "SM_Barrel_h", "Sphere") for v in meio[k]), "estrado, tambor e grãos no centro, com o pino do modelo em qualquer lugar")
 confere(abs(zs["Sphere"][1] - 15) < 0.1 and abs(zs["Sphere"][0] + 15) < 0.1, "monte de grãos com 15 cm para fora do chão")
+largura = {k: max(c[0] for c in pecas[k][0]) - min(c[0] for c in pecas[k][0]) for k in ("Cone", "Cylinder")}
+confere(abs(zs["Cone"][1] - 130) < 0.1 and abs(zs["Cone"][0] - 110) < 0.1 and 27 < largura["Cone"] < 41 and all(abs(v) < 0.1 for v in meio["Cone"]), "funil de 28 cm encostado embaixo do estrado, no centro")
+confere(abs(zs["Cylinder"][0] - 26) < 0.1 and 110 < zs["Cylinder"][1] < 120 and largura["Cylinder"] < 8 and all(abs(v) < 0.1 for v in meio["Cylinder"]), "cano fino: entra no funil e para um palmo acima do milho")
+confere(sorted(a.malha.caminho.split(".")[-1] for a in g.ATORES.values() if a.material and "Kitchenset_Metal_a" in a.material) == ["Cone", "Cylinder"], "funil e cano levam o metal escuro")
 pintadas = sorted(a.malha.caminho.split(".")[-1] for a in g.ATORES.values() if a.pintura and a.pintura.endswith("comedouro_milho.jpg"))
 confere(pintadas == ["SM_Pebbles_a", "SM_Pebbles_b", "Sphere"] and g.ABERTAS == 1, "só os grãos levam a textura de milho, aberta uma vez")
 confere(os.path.getsize(os.path.join(AQUI, "..", "mod", "HS3Discovery", "icones", "comedouro_milho.jpg")) < 3e6, "a textura vai junto com o mod")
@@ -166,18 +171,18 @@ confere(espera(30) == 7, "ninguém mais por perto: volta a chamar")
 grava("comedouros_jogo.txt", f"#versao v {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t0\n")
 antes = len(g.CHAMADAS)
 passo(20)
-confere(n_pecas(g) == 10 and espera(300) == antes and not any(a.pintura for a in g.ATORES.values()), "milho acabou: os grãos somem, o tambor fica e nada é chamado")
+confere(n_pecas(g) == 12 and espera(300) == antes and not any(a.pintura for a in g.ATORES.values()), "milho acabou: os grãos somem, o tambor fica e nada é chamado")
 grava("comedouros_jogo.txt", f"#versao w {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 passo(3)
-confere(n_pecas(g) == 13, "abastecido: os grãos voltam")
+confere(n_pecas(g) == 15, "abastecido: os grãos voltam")
 grava("comedouros_jogo.txt", f"#versao b {NV}\n")
 passo(1, so_apagar=True)
 confere(n_pecas(g) == 0, "desmontado no app: todas as peças somem, mesmo no período calmo")
 
 grava("comedouros_jogo.txt", f"#versao c {NV}\n" + "".join(f"c{i}\t{i * 9000}.0\t0.0\t90.0\t30.0\t100\n" for i in range(10)))
 lua, g, m, passo = jogo()
-passo(13 * 10)
-confere(n_pecas(g) == 130 and len(g.CHAMADAS) == 0, "10 comedouros: 130 peças, uma por segundo")
+passo(15 * 10)
+confere(n_pecas(g) == 150 and len(g.CHAMADAS) == 0, "10 comedouros: 150 peças, uma por segundo")
 passo(12)
 confere(len(g.CHAMADAS) == 10, "cada um dos 10 chama uma vez a cada 30 s, um por segundo")
 grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
@@ -185,7 +190,7 @@ lua, g, m, passo = jogo()
 for esp, x in (("Elk", 9000.0), ("Wolf.Gray", 9000.0), ("Deer.WhiteTail", 60000.0), ("Elk", 12000.0)):
     g.bicho("Animals.Types." + esp, x, False)
 grita = lambda: [g.BICHOS[k].AnimalBehaviourComp.bCanExecuteVocalization for k in (1, 2, 3, 4)]  # noqa: E731
-passo(13)
+passo(15)
 m.calar()
 confere(grita() == [True] * 4, "silêncio: enquanto o tambor é montado, não mexe em ninguém")
 passo(1)
@@ -199,7 +204,7 @@ m.calar()
 confere(grita()[0] is True, "silêncio: sem comedouro ativo, larga os bichos como o jogo quiser")
 lua, g, m, passo = jogo()
 lua.execute("SEM_ISCA = true")
-passo(15)
+passo(17)
 confere(len(g.CHAMADAS) == 0 and any("não encontrados" in t for t in g.LOGS.values()), "sem os números do chamador do jogo, não chama")
 lua, g, m, passo = jogo(dist=50000.0)
 passo(5)
@@ -216,7 +221,7 @@ confere(n_pecas(g) == 0 and sum("não carregou" in t for t in g.LOGS.values()) =
 grava("comedouro_chamando.txt", "chamando")
 lua, g, m, passo = jogo()
 passo(20)
-confere(n_pecas(g) == 13 and len(g.CHAMADAS) == 0, "se o jogo fechou durante uma chamada, nunca mais chama")
+confere(n_pecas(g) == 15 and len(g.CHAMADAS) == 0, "se o jogo fechou durante uma chamada, nunca mais chama")
 lua, g, m, passo = jogo()
 passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
@@ -265,8 +270,8 @@ lua, g, m, passo = jogo()
 os.replace(os.path.join(a.cfg["pasta_mod"], "comedouros_jogo.txt"), tmp + "comedouros_jogo.txt")
 os.remove(tmp + "comedouro_chamando.txt")
 lua, g, m, passo = jogo()
-passo(14)
-confere(n_pecas(g) == 13 and len(g.CHAMADAS) == 1, "app e mod: a lista que o app escreve é a que o mod entende")
+passo(16)
+confere(n_pecas(g) == 15 and len(g.CHAMADAS) == 1, "app e mod: a lista que o app escreve é a que o mod entende")
 a._com_escrito = None
 for h in [x % 24 for x in range(7, 6 + 71 + 1)]:
     a.estado["hora"] = float(h)
