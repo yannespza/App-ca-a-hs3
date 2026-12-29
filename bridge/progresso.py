@@ -446,7 +446,7 @@ class Progresso:
             if isinstance(minimo, (int, float)) and pts >= minimo:
                 return nivel
         if not any(isinstance(m, (int, float)) for _n, m in tab[ch]):      # sem a tabela completa: só ouro/platina
-            med = self.medalhas_especie(esp)
+            med = self.medalhas_especie(esp, 1 if femea else 0)
             if med:
                 return 4 if pts >= med[1] else 3 if pts >= med[0] else None
         return None

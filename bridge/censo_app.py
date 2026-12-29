@@ -339,7 +339,7 @@ class CensoManejo:
         elif pop and c.get("lendario"):
             maior = populacao._maiores(pop)
             for a in pop["animais"].values():
-                if a["especie"] == esp and censo.e_lendario(a, self.medalhas_especie(esp), populacao.faixa(a["idade_dias"], maior.get(esp))):
+                if a["especie"] == esp and censo.e_lendario(a, self.medalhas_especie(esp, a.get("sexo")), populacao.faixa(a["idade_dias"], maior.get(esp))):
                     ids |= {b["id"] for b in (populacao.bando_de(pop, a["id"], esp) or [])}
         vistos = [x for x in self.dados.get("avistamentos") or []
                   if x.get("reserva") == nv and x.get("pos") and x.get("id") in ids]
@@ -654,15 +654,17 @@ class CensoManejo:
                           for a in reversed(abs_[-40:]) if a.get("nota_manejo")][:8]
             return p
 
-    def medalhas_especie(self, esp):
-        """(pontos do ouro, pontos acima do ouro, pontos máximos) da espécie, do jogo_dados.json; None se não houver."""
+    def medalhas_especie(self, esp, sexo=0):
+        """(pontos do ouro, pontos acima do ouro, pontos máximos) da espécie, do jogo_dados.json; None se não houver.
+        29/12: a fêmea tem régua própria no jogo (órix: ouro do macho 133, da fêmea 157)."""
         cache = self.__dict__.setdefault("_med_esp", {})
-        if esp not in cache:
-            e = self.dados_especie_jogo(esp) or {}
-            med = {k.split(".")[-1]: v for k, v in (e.get("medalhas") or {}).items()}
+        k_ = (esp, 1 if sexo == 1 else 0)
+        if k_ not in cache:
+            faixas, maximo = censo.medalhas_do_sexo(self.dados_especie_jogo(esp) or {}, sexo)
+            med = {k.split(".")[-1]: v for k, v in faixas.items()}
             acima = med.get("Diamond") or med.get("Platinum")
-            cache[esp] = (med.get("Gold"), acima, e.get("medalha_max")) if med.get("Gold") and acima and e.get("medalha_max") else None
-        return cache[esp]
+            cache[k_] = (med.get("Gold"), acima, maximo) if med.get("Gold") and acima and maximo else None
+        return cache[k_]
 
     def vigiar_queda(self, x, y, z, sempre=False):
         """Depois de um teleporte: vigia a queda por 40 s (abaixo do chão, ou caindo do céu: ver cuidar_posicao).

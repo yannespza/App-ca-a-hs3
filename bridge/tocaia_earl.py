@@ -464,7 +464,7 @@ class TocaiaEarl:
             if not self._acima_de_ouro(pop, a, maiores):
                 continue
             # 02/12 (usuário): sai mesmo em defeso: troféu veterano é exceção à regra
-            med = self.medalhas_especie(a["especie"])
+            med = self.medalhas_especie(a["especie"], a.get("sexo"))
             cands.append(((censo.trofeu_estimado(a, med) or 0) / med[1], a))
         if not cands:
             return
@@ -481,7 +481,7 @@ class TocaiaEarl:
         preco = (self.dados_especie_jogo(a["especie"]) or {}).get("preco_taxidermia")
         m = missoes.veterano_urgente(a, nome_especie(a["especie"]) or a["especie"], grupo_de(a["especie"])[0], onde or "", pl,
                                      d.get("dia_jogo", 0), preco if isinstance(preco, (int, float)) and preco > 0 else None,
-                                     pontos_est=censo.trofeu_estimado(a, self.medalhas_especie(a["especie"])))
+                                     pontos_est=censo.trofeu_estimado(a, self.medalhas_especie(a["especie"], a.get("sexo"))))
         m["reserva"] = r
         d["missoes"].append(m)
         d.setdefault("veteranos_missao", []).append(a["id"])
@@ -491,7 +491,7 @@ class TocaiaEarl:
     def _acima_de_ouro(self, pop, a, maiores=None):
         """09/12: troféu do bicho estimado acima de ouro (adulto; medalhas da espécie conhecidas)."""
         maiores = populacao._maiores(pop) if maiores is None else maiores
-        med = self.medalhas_especie(a["especie"])
+        med = self.medalhas_especie(a["especie"], a.get("sexo"))
         return bool(med) and censo.e_lendario(a, med, populacao.faixa(a["idade_dias"], maiores.get(a["especie"])))
 
     def _alvos_reservados(self):

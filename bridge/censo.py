@@ -8,6 +8,7 @@ Guarda em dados["censo"][reserva]:
 Daí saem: histórico e alertas, cotas pela população real, plano de abate por bando, nota de cada bando,
 efeito do manejo (potencial ao longo do tempo), troféus/lendários/promessas e o relatório do ano.
 """
+import genetica
 import populacao
 
 FOTOS_MAX = 120
@@ -330,11 +331,12 @@ def nivel_medalha(faixas, pts):
 
 
 def trofeu_estimado(a, med):
-    """07/12: pontos de troféu estimados = potencial × pontos máximos da espécie (nos abates, genética × máximo bate com
-    o troféu do jogo; o potencial é a genética que o bicho alcança adulto). med = (ouro, acima_de_ouro, maximo)."""
+    """Pontos de troféu que ele daria HOJE. med = (ouro, acima_de_ouro, maximo). 29/12: pela genética de hoje (genetica.de)
+    e pela reta dos abates; antes era potencial × máximo, que contava como pronto quem ainda não chegou ao auge."""
     if not med or not isinstance(med[2], (int, float)) or a.get("potencial") is None:
         return None
-    return a["potencial"] * med[2]
+    g = genetica.de(a)
+    return genetica.pontos(a.get("especie"), a.get("sexo"), g if g is not None else a["potencial"], med[2])
 
 
 def e_lendario(a, med, faixa=None):
@@ -345,7 +347,7 @@ def e_lendario(a, med, faixa=None):
 
 
 def trofeus(pop, nome, medalhas=None):
-    """medalhas(tag) -> (pontos do ouro, pontos acima do ouro, máximo) ou None. Lendário = troféu acima de ouro
+    """medalhas(tag, sexo) -> (pontos do ouro, pontos acima do ouro, máximo) ou None. Lendário = troféu acima de ouro
     (07/12); a pelagem rara do jogo (LegendaryStatus) é outra coisa: fica em "raros"."""
     if not pop:
         return None
@@ -358,11 +360,11 @@ def trofeus(pop, nome, medalhas=None):
                       "classe": populacao.classe(a["idade_dias"], a["especie"], maior.get(a["especie"]))}
     top = sorted(adultos, key=chave, reverse=True)[:10]
     lend = [a for a in pop["animais"].values() if medalhas
-            and e_lendario(a, medalhas(a["especie"]), populacao.faixa(a["idade_dias"], maior.get(a["especie"])))]
+            and e_lendario(a, medalhas(a["especie"], a.get("sexo")), populacao.faixa(a["idade_dias"], maior.get(a["especie"])))]
     raros = [a for a in pop["animais"].values() if a.get("lendario")]
     prom = sorted((a for a in pop["animais"].values() if a["sexo"] == 0 and a["potencial"] >= 0.7
                    and populacao.faixa(a["idade_dias"], maior.get(a["especie"])) == "jovem"), key=chave, reverse=True)[:10]
-    return {"top": [item(a) for a in top], "lendarios": [dict(item(a), pontos_est=round(trofeu_estimado(a, medalhas(a["especie"]))))
+    return {"top": [item(a) for a in top], "lendarios": [dict(item(a), pontos_est=round(trofeu_estimado(a, medalhas(a["especie"], a.get("sexo")))))
                                                          for a in sorted(lend, key=chave, reverse=True)],
             "raros": [item(a) for a in raros], "promessas": [item(a) for a in prom]}
 
@@ -424,7 +426,7 @@ def velhice(pop, nome, medalhas=None, ate_dias_jogo=2.0, minimo_pot=0.6):
         if not v or v["dias_jogo"] > ate_dias_jogo or v["dias_jogo"] < -0.5 or a.get("sexo") != 0:
             continue
         fx = populacao.faixa(a["idade_dias"], maior.get(a["especie"]))
-        med = medalhas(a["especie"]) if medalhas else None
+        med = medalhas(a["especie"], a.get("sexo")) if medalhas else None
         lend = e_lendario(a, med, fx)
         if not (a["potencial"] >= minimo_pot or lend or a.get("lendario")):
             continue

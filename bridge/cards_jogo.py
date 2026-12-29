@@ -12,6 +12,8 @@ import time
 
 import censo
 import compat
+import earl_animais
+import genetica
 import manejo
 import missoes
 import painel
@@ -179,7 +181,7 @@ class CardsJogo:
         gen = a.get("genetica")
         motivo = None
         if isinstance(gen, (int, float)) and isinstance(mx, (int, float)) and isinstance(ouro, (int, float)) and ouro > 0:
-            est = gen * mx
+            est = genetica.pontos(esp, a.get("sexo"), gen, mx)       # 29/12: reta dos abates
             if est >= ouro:
                 diam = next((v for k, v in med.items() if k.split(".")[-1] in ("Platinum", "Diamond")), None)
                 motivo = f"pode dar {'platina' if isinstance(diam, (int, float)) and est >= diam else 'ouro'} (cerca de {est:.0f} pts; ouro a partir de {ouro:.0f})"
@@ -444,6 +446,24 @@ class CardsJogo:
             except Exception as e:
                 print("pedido de situação:", e)
 
+    def dono_da_pegada(self, id_, esp=None):
+        """{"sexo", "idade", "peso"} de quem deixou a pegada, prontos para o card; {} se o app não conhece o animal."""
+        try:
+            a = earl_animais.por_id(self, id_) if id_ else None
+            if not a or (esp and a.get("especie") and a["especie"] != esp and nome_especie(a["especie"]) != nome_especie(esp)):
+                return {}                       # o número se repete entre reservas: a espécie tem que bater
+            out = {"sexo": earl_animais.SEXO.get(a.get("sexo"))}
+            if a.get("k") is not None:
+                out["idade"] = earl_animais.IDADES[a["k"]] + (f" · {earl_animais.anos_txt(a['idade_dias'])}" if a.get("idade_dias") else "")
+            exato = a["peso_kg"] if a.get("fonte") == "visto" and isinstance(a.get("peso_kg"), (int, float)) else None
+            p = self.faixa_peso(id_, exato) if exato else earl_animais.peso_faixa(self, a)      # exato: a mesma faixa do binóculo
+            if p:
+                out["peso"] = f"{earl_animais.faixa_kg(p)} kg"
+            return out
+        except Exception as e:
+            print("dono da pegada:", repr(e))
+            return {}
+
     ZONA_TIPO = {"bebida": "Drinking", "alimenta": "Eating", "descanso": "Sleeping", "repouso": "Sleeping",
                  "dormi": "Sleeping", "circula": "Roaming", "passagem": "Roaming"}
     ZONA_NOME = {"Drinking": ("bebida", "Espere por perto, contra o vento: eles voltam para beber."),
@@ -513,9 +533,17 @@ class CardsJogo:
             s["icone"] = "sangue" if "sangue" in t else "trilha"
             if "sangue" in t:
                 s["cor"] = (150, 30, 30)
-            animal = " · ".join(v for v in (ex.get("AnimalSex"), ex.get("AnimalAge")) if v)
+            m = (self.dados.get("marcados") or {}).get(ex.get("CreatureId") or "")
+            # 29/12 (usuário: "quero que mostre o peso, a idade e o sexo na hora de analisar a pegada, a genética fica apenas
+            # pra conhecimento do app"): o jogo diz o número de quem deixou a pegada; o resto o app já sabe
+            dono = {} if "sangue" in t else self.dono_da_pegada(ex.get("CreatureId"), esp)
+            sexo_r, idade_r = dono.get("sexo") or ex.get("AnimalSex"), dono.get("idade") or ex.get("AnimalAge")
+            ja = " · já marcado" if m and dono else ""             # na linha do peso: junto da idade não cabe numa linha só
+            animal = " · ".join(v for v in (sexo_r, idade_r) if v) + ("" if dono.get("peso") else ja)
             if animal:
                 s["linhas"].append(("Animal", animal))
+            if dono.get("peso"):
+                s["linhas"].append(("Peso", dono["peso"] + ja))
             # rumo do rastro: a seta gira no jogo conforme você vira (02/12), então o texto fica só com a direção
             rumo = self.RUMOS.get((ex.get("Heading") or "").strip().lower().replace("-", ""))
             if ex.get("TrackAge"):
@@ -526,17 +554,15 @@ class CardsJogo:
                 s["linhas"].append(("Órgão atingido", ex["Organ_Value"]))
             if ex.get("TrackAmount_Value") or ex.get("TrackSize_Value"):
                 s["linhas"].append(("Sangue", " · ".join(v for v in (ex.get("TrackAmount_Value"), ex.get("TrackSize_Value")) if v)))
-            m = (self.dados.get("marcados") or {}).get(ex.get("CreatureId") or "")
-            if m:
-                gen = m.get("genetica")
-                s["linhas"].insert(0, ("Animal que você marcou", f"genética {round(gen * 100)}%" if isinstance(gen, (int, float)) else "sim"))
+            if m and not dono:
+                s["linhas"].insert(0, ("Animal que você marcou", "sim"))
             elif fresco[0] == "fresco":
                 s["linhas"].append(("Dica", "rastro fresco: siga devagar, ele está perto"))
             if "sangue" in t:      # 02/12: trilha de sangue diz onde o tiro pegou e se é fatal (vem na frente)
                 tiro = self.tiro_do_rastro(ex)
                 if tiro:
                     s["linhas"] = tiro + [l for l in s["linhas"] if l[0] == "Rumo"]
-            s["linhas"] = s["linhas"][:3] + [("Rastrear", "segure E", {"anel_e": True})]   # o aviso do jogo (com a tecla) fica escondido
+            s["linhas"] = s["linhas"][:4 if dono.get("peso") else 3] + [("Rastrear", "segure E", {"anel_e": True})]   # o aviso do jogo (com a tecla) fica escondido
         else:
             som = next((x for x in self.SOM if any(p in t for p in x[1])), None)
             s["tipo"] = som[0] if som else "som"

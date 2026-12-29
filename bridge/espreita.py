@@ -14,6 +14,7 @@ import math
 import re
 import time
 
+import genetica
 import painel
 
 CHEGADA_M = 300           # a ~300 m o bicho não se espanta com a chegada
@@ -136,19 +137,33 @@ def pesos_vistos(c):
     cache = c.__dict__.get("_pesos_vistos")
     if cache and cache[0] == (len(ab), len(do_save)):
         return cache[1]
-    out = {}
+    out, com_gen = {}, {}
     ids_save = {a.get("id") for a in do_save}
     for a in list(do_save) + [a for a in ab if a.get("id") not in ids_save]:
         p, k = a.get("peso_kg"), a.get("faixa_idade")
         if isinstance(p, (int, float)) and p > 0 and isinstance(k, int) and a.get("sexo") in (0, 1) and a.get("especie"):
             out.setdefault((a["especie"], a["sexo"], k), []).append(float(p))
-    c.__dict__["_pesos_vistos"] = ((len(ab), len(do_save)), out)
+            com_gen.setdefault((a["especie"], a["sexo"], k), []).append((a.get("genetica"), float(p)))
+    c.__dict__["_pesos_vistos"], c.__dict__["_pesos_gen"] = ((len(ab), len(do_save)), out), com_gen
     return out
 
 
-def peso_alcanca(c, especie, sexo, k, minimo):
+def amostras_peso(c, especie, sexo, k):
+    """29/12: [(genética, kg)] da espécie, sexo e faixa de idade: os abates da carreira e os animais que o jogo mostrou perto
+    (dados["peso_visto"], ver earl_animais.aprender_idades)."""
+    pesos_vistos(c)                              # refaz a lista quando entra abate novo
+    v = list((c.__dict__.get("_pesos_gen") or {}).get((especie, sexo, k)) or [])
+    return v + [tuple(x) for x in ((c.dados or {}).get("peso_visto") or {}).get(f"{especie}|{sexo}|{k}") or []]
+
+
+def peso_alcanca(c, especie, sexo, k, minimo, gen=None):
     """Um bicho dessa espécie, sexo e classe pode pesar `minimo` kg? True/False pelos seus abates; None sem abate
-    nenhum desse tipo (não dá para saber: vale como "pode"). Folga de 10% (20% com um abate só)."""
+    nenhum desse tipo (não dá para saber: vale como "pode"). Folga de 10% (20% com um abate só).
+    29/12: com a genética dele, a conta é a do animal (genetica.peso), não a do mais pesado que você já abateu."""
+    if c is not None and isinstance(gen, (int, float)):
+        f = genetica.peso(amostras_peso(c, especie, sexo, k), gen)
+        if f:
+            return f[1] >= minimo
     v = pesos_vistos(c).get((especie, sexo, k)) if c is not None else None
     if not v:
         return None
@@ -267,11 +282,14 @@ def _bate(a, r, populacao, pop, id_, c=None):
         if isinstance(a.get("peso_kg"), (int, float)) and a["peso_kg"] > 0:
             if a["peso_kg"] < r["peso_min"]:
                 return False
-        elif k is not None and peso_alcanca(c, a.get("especie"), a.get("sexo"), k, r["peso_min"]) is False:
+        elif k is not None and peso_alcanca(c, a.get("especie"), a.get("sexo"), k, r["peso_min"], genetica.de(a)) is False:
             return False
     pot = a.get("potencial")
-    if r.get("pot_min") is not None and not (isinstance(pot, (int, float)) and pot >= r["pot_min"]):
-        return False
+    if r.get("pot_min") is not None:             # 29/12: a missão confere a genética do abate, não o potencial
+        g = genetica.de(a)
+        g = pot if g is None else g + 0.002      # arredondamento da leitura
+        if not (isinstance(g, (int, float)) and g >= r["pot_min"]):
+            return False
     if r.get("pot_max") is not None and not (isinstance(pot, (int, float)) and pot <= r["pot_max"]):
         return False
     return True

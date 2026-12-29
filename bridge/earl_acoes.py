@@ -52,7 +52,8 @@ DESCRICAO = {
     "peso_min": _p("NUMBER", "Peso mínimo em kg (\"no mínimo 48\", \"mais de 48\")."),
     "peso_max": _p("NUMBER", "Peso máximo em kg (\"até 48\", \"menos de 48\")."),
     "genetica_min": _p("NUMBER", "Genética mínima, de 0 a 100."),
-    "ordem": _p("STRING", "Qual escolher quando houver vários. Sem pedido, mais perto.", ["mais perto", "mais pesado", "mais velho", "melhor genética"]),
+    "ordem": _p("STRING", "Qual escolher quando houver vários. Sem pedido, mais perto.", ["mais perto", "mais pesado", "mais velho", "melhor genética", "melhor troféu"]),
+    "medalha": _p("STRING", "Medalha mínima do troféu, se ele pedir (\"um que dê ouro\").", ["bronze", "prata", "ouro", "platina"]),
 }
 FUNCOES = [
     _f("trocar_arma", "Troca a arma de UM espaço da mochila. Use para 'troca a arma do 1 para espingarda com munição para faisão', "
@@ -915,6 +916,7 @@ class EarlAcoes:
             f.update(peso=num("peso"), peso_min=num("peso") * 0.9, peso_max=num("peso") * 1.1)
         g = num("genetica_min")
         f["genetica_min"] = g * 100 if g is not None and g <= 1 else g
+        f["medalha_min"] = {"bronze": 1, "prata": 2, "ouro": 3, "platina": 4}.get(limpar(args.get("medalha")))
         f["ordem"] = args.get("ordem") if args.get("ordem") != "mais perto" else None
         return {k: v for k, v in f.items() if v is not None}
 
@@ -927,7 +929,7 @@ class EarlAcoes:
         cit = getattr(self, "_ea_citado", None)
         if not cit or not cit.get("id") or time.time() - cit["ts"] > earl_animais.CITADO_S or re.search(r"mais (perto|proxim)", limpar(fala)):
             return None
-        if any(args.get(k) is not None for k in ("peso", "peso_min", "peso_max", "genetica_min", "ordem", "ou_mais_velho")):
+        if any(args.get(k) is not None for k in ("peso", "peso_min", "peso_max", "genetica_min", "ordem", "ou_mais_velho", "medalha")):
             return None
         if args.get("sexo") and {"macho": 0, "femea": 1}.get(limpar(args["sexo"])) != cit["sexo"]:
             return None

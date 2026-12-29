@@ -298,13 +298,13 @@ def t_veterano_e_fiscal(c, mod, painel, **_):
     perto = {"id": 501, "especie": ESP, "x": P["x"] - 5000, "y": P["y"] + 2000}
     cenario(c, mod, animais=[perto])
     anim = {i: {"id": i, "especie": ESP, "sexo": i % 2, "idade_dias": 700 + i, "potencial": 0.5, "bando": 1} for i in range(1, 30)}
-    anim[501] = {"id": 501, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.9, "bando": 1}   # melhor e veterano
+    anim[501] = {"id": 501, "especie": ESP, "sexo": 0, "idade_dias": 2000, "potencial": 0.9, "bando": 1}   # melhor e veterano
     anim[502] = {"id": 502, "especie": ESP, "sexo": 0, "idade_dias": 1500, "potencial": 0.6, "bando": 1}
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
     c.dados["defeso"] = {NIVEL: [{"especie": ESP, "ate": c.dados.get("dia_jogo", 0) + 10}]}
     c.dados["missoes"] = []
     c._vet_olhou = 0
-    c.medalhas_especie = lambda esp: (150, 170, 200)        # 09/12: 90% × 200 = 180 pontos, acima de ouro (170)
+    c.medalhas_especie = lambda esp, sexo=0: (150, 170, 200)        # 09/12: 90% × 200 = 180 pontos, acima de ouro (170)
     try:
         c.missao_veterano_urgente()
     finally:
@@ -703,7 +703,7 @@ def t_hora_sair_servidor(c, mod, painel, **_):
 @regra("Missão urgente do veterano só com potencial de 85%+ E troféu estimado ACIMA de ouro (09/12, usuário); a oferta "
        "antiga abaixo disso é retirada sem multa")
 def t_veterano_85(c, mod, painel, **_):
-    c.medalhas_especie = lambda esp: (150, 170, 200)          # ouro 150, acima de ouro 170, máximo 200
+    c.medalhas_especie = lambda esp, sexo=0: (150, 170, 200)          # ouro 150, acima de ouro 170, máximo 200
     try:
         _t_veterano_85(c, mod, painel)
     finally:
@@ -713,7 +713,7 @@ def t_veterano_85(c, mod, painel, **_):
 def _t_veterano_85(c, mod, painel):
     cenario(c, mod, animais=[])
     anim = {i: {"id": i, "especie": ESP, "sexo": i % 2, "idade_dias": 300 + i, "potencial": 0.3, "bando": 1} for i in range(1, 30)}
-    anim[601] = {"id": 601, "especie": ESP, "sexo": 0, "idade_dias": 3000, "potencial": 0.80, "bando": 1}   # veterano, top 1, 80%
+    anim[601] = {"id": 601, "especie": ESP, "sexo": 0, "idade_dias": 2000, "potencial": 0.80, "bando": 1}   # veterano, top 1, 80%
     c.populacao = {NIVEL: {"animais": anim, "bandos": {}}}
     velha = {"id": "uv", "status": "oferta", "urgente": True, "reserva": c.reserva(), "cond": {"alvo_id": 999},
              "alvo": {"id": 999, "potencial": 42}, "criada": time.time(), "tipo": "combo", "contados": []}
@@ -732,7 +732,7 @@ def _t_veterano_85(c, mod, painel):
     assert oferta, "não saiu a de 86% (172 pontos, acima de ouro)"
     assert "acima de ouro" in oferta["descricao"] + oferta.get("fala", "") or "acima de ouro" in oferta["aviso"], oferta["aviso"]
     # 09/12: com o acima de ouro da espécie em 190, os 86% (172 pontos) são só ouro: a oferta some sem multa e não sai outra
-    c.medalhas_especie = lambda esp: (150, 190, 200)
+    c.medalhas_especie = lambda esp, sexo=0: (150, 190, 200)
     c.dados["veteranos_missao"] = []
     c._vet_olhou = 0
     c.missao_veterano_urgente()

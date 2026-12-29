@@ -105,7 +105,7 @@ class Falso(progresso.Progresso):
     def avisar(self, texto, **kw):
         self.avisos.append((texto, kw))
 
-    def medalhas_especie(self, esp):
+    def medalhas_especie(self, esp, sexo=0):
         return (211, 251, 276)
 
     def caes_em_campo(self):

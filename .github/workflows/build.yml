@@ -62,6 +62,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_progresso.py
 
+      - name: Testes da genética, do troféu e do peso calculados, e do card da pegada
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_genetica.py
+
   android:
     runs-on: ubuntu-latest
     continue-on-error: true

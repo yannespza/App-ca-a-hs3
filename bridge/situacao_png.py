@@ -191,7 +191,7 @@ def desenhar(s, pasta_web):
     s["_seta"] = (cx, cy, rumo) em pixels da imagem: o ponteiro é uma imagem à parte que o mod gira (02/12)."""
     icone, cor = TIPOS.get(s.get("tipo"), TIPOS["som" if s.get("categoria") == "som" else "zona"])
     icone, cor = s.get("icone") or icone, tuple(s.get("cor") or cor)
-    linhas = [tuple(l) for l in (s.get("linhas") or []) if l[1] not in (None, "")][:4]
+    linhas = [tuple(l) for l in (s.get("linhas") or []) if l[1] not in (None, "")][:5]
     PASSO, PASSO_EXTRA = 40, 30
     TOPO = 90                # título + nome do animal em linha própria, em destaque
     W = LARG

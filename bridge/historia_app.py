@@ -21,6 +21,7 @@ import uuid
 
 import censo
 import compat
+import genetica
 import historia
 import historia_roteiro as R
 import populacao
@@ -447,8 +448,9 @@ class HistoriaApp:
             e = self.dados_especie_jogo(b.get("especie")) or {}
             med, mx = censo.medalhas_do_sexo(e, 0)
             if isinstance(mx, (int, float)) and isinstance(b.get("potencial"), (int, float)):
-                info["pontos_est"] = round(b["potencial"] * mx)
-                info["medalha_est"] = MEDALHA_PT.get(censo.nivel_medalha(med, b["potencial"] * mx))
+                pts = genetica.pontos(b.get("especie"), 0, b["potencial"], mx)       # 29/12: reta dos abates
+                info["pontos_est"] = round(pts)
+                info["medalha_est"] = MEDALHA_PT.get(censo.nivel_medalha(med, pts))
         except Exception as e:
             print("história: troféu estimado:", repr(e))
         return info

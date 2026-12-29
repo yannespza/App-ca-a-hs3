@@ -17,6 +17,7 @@ import math
 import re
 
 import censo
+import genetica
 from especies import nome_especie, nome_pelagem, grupo_de, NOME_ZONA_TIPO, SEXO
 
 POTENCIAL_PROMESSA = 0.75
@@ -47,7 +48,7 @@ def medalha_estimada(c, a):
     (med, mx), gen = censo.medalhas_do_sexo(e, a.get("sexo")), a.get("genetica")
     if not isinstance(gen, (int, float)) or not isinstance(mx, (int, float)) or not med:
         return None, None, None
-    est = gen * mx
+    est = genetica.pontos(a.get("especie"), a.get("sexo"), gen, mx)       # 29/12: reta dos abates
     ouro = next((v for k, v in med.items() if k.split(".")[-1] == "Gold"), None)
     nome = None
     for chave, pt in MEDALHAS:

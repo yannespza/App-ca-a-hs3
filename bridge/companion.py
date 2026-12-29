@@ -53,6 +53,7 @@ import espreita
 import instalador
 import desinstalador
 import earl_animais
+import genetica
 import missoes
 import manejo
 import mapa
@@ -1658,10 +1659,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             if m.get("status") != "ativa" or not c.get("lendario") or c.get("medalha_min") or m.get("reserva") not in (res, None):
                 continue
             esp = c.get("especie")
-            med = self.medalhas_especie(esp)
             maior = populacao._maiores(pop)
             vivos = [x for x in pop["animais"].values() if x["especie"] == esp
-                     and censo.e_lendario(x, med, populacao.faixa(x["idade_dias"], maior.get(esp)))]
+                     and censo.e_lendario(x, self.medalhas_especie(esp, x.get("sexo")), populacao.faixa(x["idade_dias"], maior.get(esp)))]
             nome = (nome_especie(esp) or "animal").lower()
             if vivos:
                 c["medalha_min"] = 4
@@ -3479,6 +3479,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         chave = (id(self.dados), len(abates), len(populacao.ABATES_SAVE), self.dados.get("idade_vista_n"))
         if getattr(self, "_regua_chave", None) != chave:
             populacao.calibrar(list(abates) + list(populacao.ABATES_SAVE) + earl_animais.para_regua(self.dados))     # 28/12: e os vistos perto
+            do_save = {a.get("id") for a in populacao.ABATES_SAVE}                       # 29/12: a conta da genética (genetica.py)
+            genetica.calibrar(list(populacao.ABATES_SAVE) + [a for a in abates if a.get("id") not in do_save]
+                              + [{k: x.get(k) for k in ("especie", "idade_dias", "genetica", "potencial")} for x in (self.dados.get("avistamentos") or [])[-1500:]])
             self._regua_chave = chave
 
     def classe_idade(self, a):

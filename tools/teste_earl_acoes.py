@@ -299,7 +299,8 @@ p_ = ea.perto(k, eu)
 confere(sum(1 for x in p_ if x["especie"] == nome_especie(COELHO)) == 3 and sum(1 for x in p_ if x["especie"] == nome_especie(VEADO)) == 5,
         "dados do Earl: coelho não toma o lugar do veado")
 confere(next(x for x in p_ if x["id"] == "10") == {"id": "10", "especie": nome_especie(VEADO), "sexo": "macho", "idade": "Adulto jovem", "anos": 2.2, "peso_kg": 91,
-        "genetica_pct": 90, "potencial_genetico_pct": 95, "distancia_m": 200, "direcao": "leste", "fazendo": "comendo", "fonte": "visto agora pelo jogo"},
+        "genetica_pct": 90, "potencial_genetico_pct": 95, "distancia_m": 200, "direcao": "leste", "fazendo": "comendo", "fonte": "visto agora pelo jogo",
+        "auge_da_genetica": "em 9 dias do jogo"},
         "dados do Earl: cada animal vai com id, idade, peso e genética")
 k, r = dito("onde posso encontrar veado macho jovem?", "procurar_animal", app=k, especie="veado-de-cauda-branca", sexo="macho")
 confere(r["ok"] and r["total"] == 2 and "900 metros" in r["falar"] and "aproximada" in r["falar"] and "46 a 54 quilos" in r["falar"],

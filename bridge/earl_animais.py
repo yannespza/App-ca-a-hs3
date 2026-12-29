@@ -12,7 +12,9 @@ De onde vem cada coisa:
 """
 import time
 
+import censo
 import espreita
+import genetica
 import painel
 import populacao
 from cacapequena import pequeno
@@ -22,6 +24,7 @@ IDADES = [x.lower() for x in populacao.CLASSES]        # filhote, jovem, adulto 
 FAZENDO = {"Eating": "comendo", "Walking": "andando", "Running": "correndo", "Resting": "descansando", "Sleeping": "dormindo",
            "Drinking": "bebendo", "Idle": "parado", "Idling": "parado", "Fleeing": "fugindo", "Alert": "em alerta"}
 SEXO = {0: "macho", 1: "fêmea"}
+MEDALHA = {0: "sem medalha", 1: "bronze", 2: "prata", 3: "ouro", 4: "platina"}
 CITADO_S = 180                 # "marca esse": vale para o animal citado nos últimos 3 minutos
 APRENDE_S = 60
 
@@ -49,6 +52,7 @@ def aprender_idades(c, agora=None):
         # um dia que cairia dentro de outra faixa não entra: a régua não pode se contradizer
         if any((int(q) < k and v["dias"][1] >= d) or (int(q) > k and v["dias"][0] <= d) for q, v in por.items()):
             continue
+        mudou = _guardar_peso(c, a, k) or mudou
         v = por.get(str(k))
         if not v:
             v = por[str(k)] = {"dias": [d, d]}
@@ -66,6 +70,18 @@ def aprender_idades(c, agora=None):
         c.salvar_pendente = True
 
 
+def _guardar_peso(c, a, k):
+    """29/12: (genética, kg) dos animais perto, para a conta do peso. Até 16 por espécie, sexo e faixa, sem repetir iguais."""
+    g, p, s = a.get("genetica"), a.get("peso_kg"), a.get("sexo")
+    if not _num(g) or not _num(p) or p <= 0 or s not in (0, 1):
+        return False
+    v = c.dados.setdefault("peso_visto", {}).setdefault(f"{a['especie']}|{s}|{k}", [])
+    if len(v) >= 16 or any(abs(x - g) < 0.03 and abs(q / p - 1) < 0.04 for x, q in v):
+        return False
+    v.append([round(g, 4), round(p, 3)])
+    return True
+
+
 def para_regua(dados):
     """Os animais vistos no formato dos abates, para populacao.calibrar."""
     return [{"especie": e, "faixa_idade": int(k), "idade_dias": d}
@@ -79,6 +95,16 @@ def _pesos(c, especie, sexo, k):
     return [min(v), max(v)] if v else None
 
 
+def peso_faixa(c, a):
+    """(menor, maior) em kg de um animal que não está perto, pela genética dele. None sem nenhum parecido já visto."""
+    if a.get("k") is None:
+        return None
+    f = genetica.peso(espreita.amostras_peso(c, a["especie"], a["sexo"], a["k"]), genetica.de(a))
+    if not f:                                          # só a faixa já vista (idade_vista), sem saber a genética de cada um
+        f = _pesos(c, a["especie"], a["sexo"], a["k"])
+    return tuple(f) if f else None
+
+
 def _kg(x):
     return f"{x:.1f}".rstrip("0").rstrip(".").replace(".", ",") if x < 5 else str(int(round(x)))
 
@@ -90,6 +116,14 @@ def _faixa_kg(f):
 
 def _anos(dias):
     return f"{dias / 365:.1f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def anos_txt(dias):
+    t = _anos(dias)
+    return t + (" ano" if t in ("0", "1") or t.startswith("0,") else " anos")
+
+
+faixa_kg = _faixa_kg
 
 
 def faixas_texto(c, especie, maior=None):
@@ -130,6 +164,9 @@ def todos(c):
         for campo in ("especie", "sexo", "idade_dias", "peso_kg", "genetica", "faixa_idade", "lendario"):
             r[campo] = a[campo] if a.get(campo) is not None else cen.get(campo)
         r["potencial"] = cen.get("potencial") if cen.get("potencial") is not None else m.get("potencial")
+        r["vida_max"] = cen.get("vida_max")
+        r["gen_lida"] = r["genetica"] is not None
+        r["genetica"] = genetica.de(r)                   # 29/12: de longe, a genética sai da conta do jogo
         r["k"] = populacao.classe_idx(r["idade_dias"], r["especie"], maiores.get(r["especie"]), r["faixa_idade"])
         out.append(r)
 
@@ -153,16 +190,24 @@ def _peso_de(c, a):
     """(menor, maior) em kg: o exato de perto, ou a faixa de quem já foi visto igual a ele. None se não dá para saber."""
     if a["fonte"] == "visto" and _num(a.get("peso_kg")) and a["peso_kg"] > 0:
         return a["peso_kg"], a["peso_kg"]
-    f = _pesos(c, a["especie"], a["sexo"], a["k"]) if a.get("k") is not None else None
-    return tuple(f) if f else None
+    return peso_faixa(c, a)
+
+
+def trofeu(c, a):
+    """(pontos estimados hoje, nível da medalha 0–4) do animal; (None, None) sem genética ou sem a tabela da espécie."""
+    e = c.dados_especie_jogo(a["especie"]) or {} if hasattr(c, "dados_especie_jogo") else {}
+    faixas, maximo = censo.medalhas_do_sexo(e, a.get("sexo"))
+    p = genetica.pontos(a["especie"], a.get("sexo"), genetica.de(a), maximo)
+    return (round(p), censo.nivel_medalha(faixas, p)) if p is not None and faixas else (None, None)
 
 
 def _peso_cabe(c, a, lo, hi):
-    """O peso dele cabe no pedido? O de perto é exato. O de longe tem folga: 10%, ou 20% se o app só viu um igual."""
+    """O peso dele cabe no pedido? O de perto é exato; o de longe é a faixa da conta, que já tem a folga
+    (sem amostra com genética, vale a faixa vista, com 10%)."""
     p = _peso_de(c, a)
     if p is None:
         return a["fonte"] != "visto"                   # longe e sem base: pode ser, o texto diz que o peso não é conhecido
-    g = 0 if a["fonte"] == "visto" else 0.10 if p[0] != p[1] else 0.20
+    g = 0 if a["fonte"] == "visto" or espreita.amostras_peso(c, a["especie"], a["sexo"], a["k"]) else 0.10
     return not ((lo is not None and p[1] * (1 + g) < lo) or (hi is not None and p[0] * (1 - g) > hi))
 
 
@@ -174,9 +219,11 @@ def _serve(c, a, f, sem_peso=False):
     if f.get("idades") and a.get("k") not in f["idades"]:
         return False
     if f.get("genetica_min") is not None:
-        g = max((x for x in (a.get("genetica"), a.get("potencial")) if _num(x)), default=None)
-        if g is None or g * 100 < f["genetica_min"]:
+        g = a["genetica"] if _num(a.get("genetica")) else a.get("potencial")
+        if not _num(g) or g * 100 + 0.2 < f["genetica_min"]:
             return False
+    if f.get("medalha_min") and (trofeu(c, a)[1] or 0) < f["medalha_min"]:
+        return False
     lo, hi = f.get("peso_min"), f.get("peso_max")
     if not sem_peso and (lo is not None or hi is not None):
         return _peso_cabe(c, a, lo, hi)
@@ -193,7 +240,9 @@ def _ordenar(c, lista, eu, f):
     elif o == "mais velho":
         chave = lambda a: (-(a.get("idade_dias") or 0), a["dist"])                             # noqa: E731
     elif o == "melhor genética":
-        chave = lambda a: (-max((x for x in (a.get("genetica"), a.get("potencial")) if _num(x)), default=0), a["dist"])   # noqa: E731
+        chave = lambda a: (-(a["genetica"] if _num(a.get("genetica")) else a.get("potencial") or 0), a["dist"])   # noqa: E731
+    elif o == "melhor troféu":
+        chave = lambda a: (-(trofeu(c, a)[1] or 0), -(trofeu(c, a)[0] or 0), a["dist"])        # noqa: E731
     elif f.get("peso") is not None:                    # "um de 48 quilos": o peso mais parecido primeiro
         chave = lambda a: (abs(sum(_peso_de(c, a) or (0, 0)) / 2 - f["peso"]), a["dist"])      # noqa: E731
     else:
@@ -211,6 +260,12 @@ def ficha(c, a, eu):
          "peso_kg": None if not p else round(p[0], 1 if p[0] < 5 else 0) if p[0] == p[1] and a["fonte"] == "visto" else f"{_faixa_kg(p)} (estimado)",
          "genetica_pct": pct(a.get("genetica")), "potencial_genetico_pct": pct(a.get("potencial")),
          "lendario": True if a.get("lendario") else None}
+    pts, nivel = trofeu(c, a)
+    if nivel:
+        d["trofeu_se_abater_hoje"] = f"{MEDALHA[nivel]}, uns {pts} pontos (estimativa)"
+    esp = genetica.espera(a)
+    if esp:                                            # "vale esperar?": quando a genética chega ao auge
+        d["auge_da_genetica"] = "morre de velho antes" if esp["morre_antes"] else f"em {_kg(esp['dias_jogo']) if esp['dias_jogo'] < 5 else round(esp['dias_jogo'])} dias do jogo"
     if _num(a.get("x")) and eu:
         d["distancia_m"] = int(((a["x"] - eu["x"]) ** 2 + (a["y"] - eu["y"]) ** 2) ** 0.5 / 100)
         d["direcao"] = painel._rumo_nome(painel._rumo_bussola(eu, a))
@@ -265,6 +320,8 @@ def descricao(f):
         t.append(f"com até {_kg(f['peso_max'])} quilos")
     if f.get("genetica_min") is not None:
         t.append(f"com genética de {int(f['genetica_min'])}% ou mais")
+    if f.get("medalha_min"):
+        t.append(f"que dá {MEDALHA[f['medalha_min']]}" + (" ou mais" if f["medalha_min"] < 4 else ""))
     return " ".join(t)
 
 
@@ -284,7 +341,9 @@ def _detalhes(d, f):
         t.append("peso que ainda não sei")
     if d.get("genetica_pct") is not None:
         t.append(f"genética {d['genetica_pct']}%")
-    elif d.get("potencial_genetico_pct") is not None and (f.get("genetica_min") is not None or f.get("ordem") == "melhor genética"):
+    if d.get("trofeu_se_abater_hoje") and (f.get("medalha_min") or f.get("ordem") == "melhor troféu"):
+        t.append("deve dar " + d["trofeu_se_abater_hoje"].replace(" (estimativa)", ""))
+    if d.get("genetica_pct") is None and d.get("potencial_genetico_pct") is not None and (f.get("genetica_min") is not None or f.get("ordem") == "melhor genética"):
         t.append(f"potencial genético {d['potencial_genetico_pct']}%")
     if d.get("fazendo"):
         t.append(d["fazendo"])
@@ -297,7 +356,7 @@ def procurar(c, f):
     eu = c._earl_eu()
     lista = todos(c)
     ok = [a for a in lista if _serve(c, a, f)]
-    qual = {"mais pesado": "O mais pesado", "mais velho": "O mais velho", "melhor genética": "O de melhor genética"}.get(
+    qual = {"mais pesado": "O mais pesado", "mais velho": "O mais velho", "melhor genética": "O de melhor genética", "melhor troféu": "O melhor troféu"}.get(
         f.get("ordem")) or ("O de peso mais parecido" if f.get("peso") is not None else "O mais perto")
     desc = descricao(f)
     for fonte in ("visto", "longe"):
