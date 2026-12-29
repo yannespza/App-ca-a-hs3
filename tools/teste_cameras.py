@@ -433,7 +433,7 @@ with tempfile.TemporaryDirectory() as PASTA2:
     def det():
         return dict(next(c for m in b.cameras_tela()["mapas"] for c in m["cameras"] if c["id"] == c1["id"])["fotos"][0]["detalhes"])
     d_ = det()
-    confere(d_.get("Sexo") == "1 macho e 1 fêmea" and d_.get("Idade aproximada") == "1 adulto e 1 jovem" and "(2)" in d_["Espécie"], f"detalhes: espécie, sexo e idade em faixa ({d_})")
+    confere(d_.get("Sexo") == "1 macho e 1 fêmea" and d_.get("Idade aproximada") == "1 adulta e 1 jovem" and "(2)" in d_["Espécie"], f"detalhes: espécie, sexo e idade em faixa ({d_})")
     confere("900" not in str(d_) and " anos" not in str(d_), "detalhes: a idade certa não aparece")
     confere(d_.get("Zona", "").startswith("Descanso de urso-negro, a 9 m"), f"detalhes: sem zona da espécie, vale a mais perto ({d_.get('Zona')})")
     confere(d_.get("Tempo no lugar") == "Cerca de 40 min (chegou às 17h30), e ainda está lá", f"detalhes: tempo do jogo, contando fora da foto ({d_.get('Tempo no lugar')})")
@@ -445,6 +445,8 @@ with tempfile.TemporaryDirectory() as PASTA2:
     confere(cameras.tempo_no_lugar({"ficou_s": 900, "chegou_h": None, "no_lugar": False}) == "pelo menos 1 h", "já estava lá quando o app abriu: não inventa a hora de chegada")
     confere(cameras.detalhes_foto({"quem": [{"especie": VEADO, "sexo": 0, "idade": "maduro"}], "zona": {"tipo": "Drinking", "especie": VEADO, "dist": 15}})[1:]
             == [["Sexo", "Macho"], ["Idade aproximada", "Maduro"], ["Zona", "Bebida, a 15 m da câmera"]], "detalhes de um veado sozinho na zona dele")
+    confere(dict(cameras.detalhes_foto({"quem": [{"especie": VEADO, "sexo": 0, "idade": "jovem"}] * 2 + [{"especie": VEADO, "sexo": 1, "idade": "maduro"}]}))["Idade aproximada"]
+            == "2 jovens e 1 madura", "detalhes: plural e feminino certos")
     # o script do mod de verdade, com bichos de mentira
     lua = next((c for c in ("lua5.4", "lua") if shutil.which(c)), None)
     if lua and os.name != "nt":

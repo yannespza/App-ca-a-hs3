@@ -306,9 +306,10 @@ def detalhes_foto(f):
     ids = {}
     for q in quem:
         if q.get("idade"):
-            ids[q["idade"]] = ids.get(q["idade"], 0) + 1
+            i = {"adulto": "adulta", "maduro": "madura"}.get(q["idade"], q["idade"]) if q.get("sexo") == 1 else q["idade"]
+            ids[i] = ids.get(i, 0) + 1
     if ids:
-        t = _lista([(f"{n} " if len(quem) > 1 else "") + (k + ("s" if n > 1 and len(quem) > 1 else "")) for k, n in ids.items()])
+        t = _lista([(f"{n} " if len(quem) > 1 else "") + ({"jovem": "jovens"}.get(k, k + "s") if n > 1 else k) for k, n in ids.items()])
         r.append(["Idade aproximada", t[0].upper() + t[1:]])
     z = f.get("zona")
     if z:
