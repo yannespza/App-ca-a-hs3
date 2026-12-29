@@ -1732,6 +1732,8 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   em bando, com 2 gritos de alarme, a 340 m do caçador (causa não vista). Bicho que acabou de fugir quase não responde à chamada.
 - **Comedouro (v0.1.614):** funil = `/Engine/BasicShapes/Cone` com Pitch 180, cano = `Cylinder`, os dois com
   `Kitchenset_a/MI_Kitchenset_Metal_a` por `StaticMeshComponent:SetMaterial(0, mat)`. O jogo não tem funil.
+- **Tecla F3 (29/12 20h):** monta 10 m à frente, um toque, como o F5 das câmeras. App e botão do mapa pedem `comedouro_lugar <ref> <x> <y> <z> <giro>`;
+  o mod mede o chão (evento `comedouro_lugar`) e só então o app cobra. Antes cobrava primeiro, e numa ladeira o dinheiro se perdia. F4 não: Alt+F4.
 
 ## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
 - **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para

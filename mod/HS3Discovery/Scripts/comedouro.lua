@@ -103,6 +103,18 @@ local function medir(pawn, b)
     return c
 end
 
+-- 29/12 19h49 (dono: "faça como as câmeras"): F3 monta com um toque só; por isso o app pergunta se o chão serve antes de cobrar
+function M.conferir(ctx, ref, x, y, z, giro)
+    if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
+    local pc, pawn = LG.jogador()
+    local c = nil
+    if pc then c = medir(pawn, { x = x, y = y, z = z, giro = giro }) end
+    local erro = nil
+    if c == false then erro = "O chão à sua frente é inclinado demais. Procure um lugar mais plano."
+    elseif not c then erro = "Não deu para medir o chão à sua frente. Ande um pouco e tente de novo." end
+    ctx.emit("comedouro_lugar", { ref = ref, ok = erro == nil, erro = erro })
+end
+
 -- pinta de milho com o material da lona da barraca, que aceita imagem nossa (parâmetro "BC", provado na barraca 3D)
 local LONA = "/HS3Core/Structures/CanvasWallTent/MI_CanvasWallTent_01.MI_CanvasWallTent_01"
 local milhoNome = nil

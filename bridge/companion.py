@@ -2080,6 +2080,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 r = self._cam_por({})
                 if not r.get("ok"):
                     self._cam_diz(r.get("erro"), erro=True)
+            elif ev.get("tecla") == "comedouro":  # F3 (29/12): monta um comedouro 10 m à frente
+                self.comedouro_tecla()
             elif ev.get("tecla") == "marca":     # F7: marca este lugar no mapa do app
                 nv = self.nivel()
                 lista = d.setdefault("marcas", {}).setdefault(nv, [])
@@ -2087,6 +2089,9 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                               "dia": d.get("dia_jogo"), "hora": (self.estado or {}).get("hora")})
                 del lista[:-40]
                 self.aviso_tecla = {"ts": time.time(), "texto": "F7: lugar marcado no mapa do app."}
+            return []
+        elif tipo == "comedouro_lugar":         # 29/12: o chão serve para o comedouro? (comedouros.py)
+            self.comedouro_lugar(ev)
             return []
         elif tipo == "camera_lugar":            # 23/12: câmeras de trilha (cameras.py)
             self.cam_lugar(ev)

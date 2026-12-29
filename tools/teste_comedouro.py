@@ -226,6 +226,13 @@ lua, g, m, passo = jogo()
 passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
 
+for tortura, chao, nome, quer in ((0.0, 0.0, "plano", (True, None)), (80.0, 0.0, "ladeira", (False, "inclinado")), (0.0, None, "sem chão", (False, "medir"))):
+    lua, g, m, passo = jogo(chao=chao, tortura=tortura)
+    saiu = []
+    m.conferir(lua.table_from({"DIR": tmp, "LG": g.LG, "emit": lambda t, e: saiu.append((t, e.ok, e.ref, e.erro))}), "r1", 0.0, 0.0, 90.0, 30.0)
+    confere(len(saiu) == 1 and saiu[0][:3] == ("comedouro_lugar", quer[0], "r1") and (quer[1] is None or quer[1] in saiu[0][3]) and n_pecas(g) == 0,
+            f"conferir o chão antes de cobrar: {nome}")
+
 # ------------------------------------------------------------ parte do app
 sys.path.insert(0, os.path.join(AQUI, "..", "bridge"))
 import comedouros  # noqa: E402
@@ -249,6 +256,9 @@ class App(comedouros.Comedouros):
         c = os.path.join(self.cfg["pasta_mod"], nome)
         return open(c, encoding="utf-8").read() if os.path.exists(c) else None
 
+    def chao(self, ok=True):
+        self.comedouro_lugar({"ref": self.cmd[-1].split()[1], "ok": ok, "erro": None if ok else "O chão à sua frente é inclinado demais."})
+
     def pagar(self, ok=True):
         self.comedouro_compra({"ref": self.cmd[-1].split()[2], "ok": ok})
 
@@ -258,7 +268,20 @@ a.cfg["comedouro_ligado"] = False
 a.cuidar_comedouros()
 confere(not a.acao_comedouro({"acao": "montar"})["ok"] and a.le("comedouro.txt") is None and not a.cmd, "app: desligado de fábrica, não cobra nem escreve nada para o mod")
 a.cfg["comedouro_ligado"] = True
-confere(a.acao_comedouro({"acao": "montar"})["ok"] and a.cmd[-1].startswith("cobrar 500 "), "app: montar cobra $500")
+confere(a.acao_comedouro({"acao": "montar"})["ok"] and a.cmd[-1].startswith("comedouro_lugar ali") and a.cmd[-1].endswith(" 2000.0 0.0 50.0 0.0"),
+        "app: montar primeiro pergunta ao mod se o chão 10 m à frente serve")
+a.chao(False)
+confere(not any(c.startswith("cobrar") for c in a.cmd) and not a.comedouros() and "Nada foi cobrado" in a.avisos[-1], "app: chão inclinado: avisa e não cobra")
+n = len(a.cmd)
+a.comedouro_tecla()
+a.comedouro_tecla()
+confere(len(a.cmd) == n + 1, "app: F3 pede o lugar; o segundo toque seguido não conta")
+a.chao()
+confere(a.cmd[-1].startswith("cobrar 500 "), "app: chão bom, cobra $500")
+a.comedouro_tecla()
+confere(a.cmd[-1].startswith("cobrar 500 ") and len(a.avisos) == 1, "app: F3 de novo enquanto paga não cobra outra vez")
+a.chao()
+confere(sum(c.startswith("cobrar") for c in a.cmd) == 1, "app: resposta repetida do mod não cobra de novo")
 a.cuidar_comedouros()
 confere(a.le("comedouro.txt") == "1" and a.le("comedouros_jogo.txt").count("\n") == 1, "app: só vai para o jogo depois de pago")
 a.pagar()
@@ -266,6 +289,10 @@ a.cuidar_comedouros()
 cid = a.comedouros()[0]["id"]
 confere(a.le("comedouros_jogo.txt").split("\n")[1] == f"{cid}\t2000.0\t0.0\t50.0\t0.0\t100", "app: pago, aparece 10 m à frente e com milho")
 confere(not a.acao_comedouro({"acao": "montar"})["ok"], "app: não monta outro em cima (menos de 50 m)")
+a.comedouros()[0]["ts"] -= 10
+a.comedouro_tecla()
+confere("50 m" in a.avisos[-1], "app: F3 perto de outro comedouro avisa no jogo")
+a.avisos.clear()
 lua, g, m, passo = jogo()
 os.replace(os.path.join(a.cfg["pasta_mod"], "comedouros_jogo.txt"), tmp + "comedouros_jogo.txt")
 os.remove(tmp + "comedouro_chamando.txt")
@@ -305,6 +332,7 @@ for i in range(1, 12):
     a.estado["pos"]["x"] = 1000.0 + i * 20000
     r = a.acao_comedouro({"acao": "montar"})
     if r["ok"]:
+        a.chao()
         a.pagar()
 nomes = [c["nome"] for c in a.comedouros()]
 confere(len(nomes) == 10 and len(set(nomes)) == 10 and not r["ok"], "app: no máximo 10 por reserva, com nomes diferentes")

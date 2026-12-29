@@ -1,4 +1,4 @@
-"""Comedouros (29/12, dono): o tambor de grãos que chama uapiti e veados, montado pelo botão do mapa.
+"""Comedouros (29/12, dono): o tambor de grãos que chama uapiti e veados, montado pelo botão do mapa ou pela tecla F3.
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
 a menos de 10 m, alcance de 300 m. 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
@@ -59,12 +59,10 @@ class Comedouros:
             if self._creditos() < self.PRECO_COMEDOURO:
                 return {"ok": False, "erro": "Créditos insuficientes."}
             ref = "ali" + uuid.uuid4().hex[:6]
-            if not self.enviar_comando([f"cobrar {self.PRECO_COMEDOURO} {ref}"]):
+            if not self.enviar_comando([f"comedouro_lugar {ref} {cx:.1f} {cy:.1f} {z:.1f} {yaw:.1f}"]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
-            nums = {int(m.group(1)) for o in lista for m in [re.fullmatch(r"Comedouro (\d+)", str(o.get("nome") or ""))] if m}
-            n = next(i for i in range(1, self.MAX_COMEDOUROS + 2) if i not in nums)
-            lista.append({"id": ref, "x": cx, "y": cy, "z": z, "giro": round(yaw, 1), "nome": f"Comedouro {n}", "ts": time.time(),
-                          "pendente": ref, "resta_h": self.MILHO_H})
+            self._com_pondo = {"ref": ref, "x": cx, "y": cy, "z": z, "giro": round(yaw, 1), "reserva": self.reserva(), "ts": time.time()}
+            return {"ok": True}
         elif acao == "abastecer":
             if not c or c.get("pendente"):
                 return {"ok": False, "erro": "Comedouro não encontrado."}
@@ -85,6 +83,37 @@ class Comedouros:
         self.salvar_pendente = True
         return {"ok": True}
 
+    def _com_diz(self, texto, erro=False, sub=None):
+        self.avisar(texto, titulo="Comedouro", icone="trilha", sub=sub or ("Não deu" if erro else ""))
+
+    def comedouro_tecla(self):
+        """F3 no jogo: igual ao botão do mapa, com um toque só. O segundo toque seguido não conta."""
+        p = getattr(self, "_com_pondo", None)
+        if (p and time.time() - p["ts"] < 5) or any(c.get("pendente") and time.time() - (c.get("ts") or 0) < 5 for c in self.comedouros()):
+            return
+        r = self.acao_comedouro({"acao": "montar"})
+        if not r["ok"]:
+            self._com_diz(r["erro"], erro=True)
+
+    def comedouro_lugar(self, ev):
+        """O mod mediu o chão: serve, cobra e entra na lista; não serve, avisa e nada é cobrado."""
+        p = getattr(self, "_com_pondo", None)
+        if not p or p["ref"] != ev.get("ref"):
+            return
+        self._com_pondo = None
+        if p["reserva"] != self.reserva():
+            return
+        if not ev.get("ok"):
+            return self._com_diz((ev.get("erro") or "Não deu para montar aqui.") + " Nada foi cobrado.", erro=True)
+        lista = self.dados.setdefault("comedouros", {}).setdefault(p["reserva"], [])
+        if not self.enviar_comando([f"cobrar {self.PRECO_COMEDOURO} {p['ref']}"]):
+            return self._com_diz("O jogo não está respondendo.", erro=True)
+        nums = {int(m.group(1)) for o in lista for m in [re.fullmatch(r"Comedouro (\d+)", str(o.get("nome") or ""))] if m}
+        n = next(i for i in range(1, self.MAX_COMEDOUROS + 2) if i not in nums)
+        lista.append({"id": p["ref"], "x": p["x"], "y": p["y"], "z": p["z"], "giro": p["giro"], "nome": f"Comedouro {n}", "ts": time.time(),
+                      "pendente": p["ref"], "resta_h": self.MILHO_H})
+        self.salvar_pendente = True
+
     def comedouro_compra(self, ev):
         """O jogo respondeu à cobrança (evento "compra"): o comedouro aparece ou o milho é reposto."""
         ref = str(ev.get("ref") or "")
@@ -94,6 +123,8 @@ class Comedouros:
                     c.pop("pendente")
                     if not ev.get("ok"):
                         c["falhou"] = True
+                    else:
+                        self._com_diz(f"{c['nome']} pago (${self.PRECO_COMEDOURO}). Ele aparece à sua frente em alguns segundos.", sub=c["nome"])
                 elif c.get("milho_ref") == ref:
                     c.pop("milho_ref")
                     if ev.get("ok"):
