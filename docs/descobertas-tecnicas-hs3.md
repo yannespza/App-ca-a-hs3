@@ -1727,3 +1727,21 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   120 s, alternado minuto a minuto com o silêncio antigo. Alarme é 4 e 5 (deixar passar): aparece com caçador e cães a 10 m do ponto.
 - 25 min depois da 1ª chamada, 5 uapitis a 5, 8, 13, 13 e 15 m do ponto (o destino de ~15 m não é um limite).
 - Teleporte para ladeira forte: o pouso acerta o chão, mas o caçador pode escorregar e desmaiar.
+- **Veados também vêm** (19h04, 5 veados-mula a ~85 m): em pé na 1ª chamada, 6 a 16 m do ponto em ~65 s. 36 gritos em 6 min sem o silêncio.
+- O silêncio forte não atrapalha a atração: outros 6 veados-mula, de 85 m a ~30 m em 1 min, nenhum grito de chamado (19h16). Depois fugiram
+  em bando, com 2 gritos de alarme, a 340 m do caçador (causa não vista). Bicho que acabou de fugir quase não responde à chamada.
+- **Comedouro (v0.1.614):** funil = `/Engine/BasicShapes/Cone` com Pitch 180, cano = `Cylinder`, os dois com
+  `Kitchenset_a/MI_Kitchenset_Metal_a` por `StaticMeshComponent:SetMaterial(0, mat)`. O jogo não tem funil.
+
+## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
+- **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para
+  ele em trechos e ficaram a 3, 7, 10 e 11 m em ~6 min; ~1 min depois começaram a sair. Só vozes calmas (tipo 3), nenhum sinal de ansiedade.
+- Não é na hora: no teste anterior nada mudou nos primeiros 2 min. Alcance máximo e o vento: não medidos.
+- Não desvia quem foi chamado: com o chamariz a 100 m do ponto da chamada, os 5 veados foram ao ponto.
+- **Não esconde o caçador:** com ele a 3 m do chamariz, os veados chamados ficaram ansiosos a ~30 m, chegaram a 11 m e fugiram para ~300 m.
+  Sem comparação justa sem o chamariz (os bichos já estavam assustados).
+- Mais tarde, sem chamada ativa, 3 veados-mula foram para o chamariz; um deu o grito 7 (agressão) a ~14 m, correu, e segundos depois o caçador
+  estava na sede (desmaio). Provável investida, não vista na tela. Créditos iguais antes e depois do teste seguinte.
+- `CallerImpactRangeMeter` = 0 no chamariz posto. `QueueEventDecoyStart/Cancel` (o mesmo efeito sem o boneco) nunca foi chamado pelo mod.
+- Pôr pelo controle remoto: tecla do espaço por 0,4 s, mira no chão (silhueta verde, "Colocar"), botão do mouse apertado 0,4 s sem mover. Volta
+  sozinho para o caçador quando ele sai de lá.
