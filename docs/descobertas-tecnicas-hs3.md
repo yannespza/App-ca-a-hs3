@@ -345,6 +345,13 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     o mod leu sem gancho, o app desenhou a ficha em 0,08 s e ela entrou no lugar do card do jogo. A leitura custa 0,02 ms por
     volta de 50 ms. `FindFirstOf("VocalizationPingListener")` acha `BP_VocalizationPingListener_C` (lista vazia sem chamado).
     Falta ver: marcação de verdade pelo binóculo e chamado de verdade.
+  - **29/12 14h24, queda NOVA causada pela v0.1.605** (`EXCEPTION_ACCESS_VIOLATION reading address 0x70`, pilha
+    `push_nameproperty` <- `convert_lua_table_to_struct` <- `call_ufunction_from_lua` <- gancho do abate): a espécie do animal
+    avistado era guardada como tabela Lua fingindo ser FName (`{ TagName = { ToString = ... } }`). No abate ela vai para o jogo
+    (`IsCaliberCompatibleWithAnimal(calibre, especie)`) e o UE4SS lê a tabela como se fosse um nome: fecha, e o pcall não segura.
+    Só acontecia com animal marcado no binóculo na mesma sessão e depois recolhido. **Regra: em estrutura entregue a função do
+    jogo, campo de nome é sempre `FName("...")`, nunca tabela.** Corrigido na v0.1.606 (`FName(m.especie)` e conferência do tipo
+    antes da chamada). A marcação de verdade pelo binóculo funcionou sem gancho nessa sessão (14h15 e 14h23).
   - Cuidado em sonda: `LoopInGameThreadWithDelay` NÃO para quando a função devolve `true` (a sonda 1 ficou rodando até o jogo
     fechar). Em laço de sonda, use uma variável "feito" e saia no começo da função.
   - DLLs de fora dentro do jogo às 12h12: só as da Steam (`gameoverlayrenderer64`, `steamclient64`, `vstdlib_s64`, `tier0_s64`).

@@ -674,7 +674,9 @@ end
 -- 29/12 (queda das 11h21, a 3ª no gancho de funções de Blueprint do UE4SS): o binóculo é lido SEM gancho, pelo card que o
 -- jogo põe na área de avisos (Scripts\avisos.lua). Aqui fica só o que recebe o animal lido.
 local function marcarAvistado(m)
-    especiePorId[m.id] = { TagName = { ToString = function() return m.especie end } }
+    -- 29/12 14h24: tem que ser um FName de verdade. Esta espécie é entregue ao jogo no abate (IsCaliberCompatibleWithAnimal);
+    -- na v0.1.605 ia uma tabela Lua no lugar do nome e o jogo fechava ao recolher um animal marcado (o pcall não segura).
+    especiePorId[m.id] = { TagName = FName(m.especie) }
     marcadosPendentes[#marcadosPendentes + 1] = m
     -- ficha do app no jogo (Scripts\card.lua): mostra este animal no lugar do card "Animal avistado"
     if _G.HS3_CARDJ then _G.HS3_CARDJ.pend = { id = m.id, t = os.clock(), novo = true, dados = m } end
@@ -825,7 +827,7 @@ local function readKill(info)
             local cal = lib:GetCaliberTagFromPrimaryAssetId(shot.ProjectileId)
             t.calibre = tagName(cal)
             local esp = especiePorId[t.id]
-            if esp and t.calibre then
+            if esp and type(esp.TagName) == "userdata" and t.calibre then        -- só nome do jogo de verdade vai para o jogo
                 local comp = StaticFindObject("/Script/HS3AnimalsRuntime.Default__CaliberCompatibilityFunctionLibrary")
                 t.calibre_compativel = comp:IsCaliberCompatibleWithAnimal({ TagName = FName(t.calibre) }, esp)
                 t.especie = tagName(esp)

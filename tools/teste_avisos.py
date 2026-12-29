@@ -34,6 +34,16 @@ confere(not any("ApplyPayload" in f.split("return M")[0].replace("-- ", "") and 
         and "OnCurrentHoldTimeUpdated\"," not in fontes["card.lua"], "mod: binóculo, chamado e segure E sem gancho")
 confere("av.passo(ctxAvisos)" in fontes["main.lua"] and "_G.HS3_CHAMADO_AGORA" in fontes["card.lua"], "mod: main.lua e card.lua usam avisos.lua")
 
+# 29/12 14h24 (v0.1.605 fechou o jogo ao recolher um animal marcado no binóculo): a espécie guardada do animal avistado é
+# entregue ao jogo no abate (IsCaliberCompatibleWithAnimal). Tem que ser um FName de verdade: tabela Lua no lugar de um
+# nome do jogo derruba o UE4SS (push_nameproperty lê o endereço 0x70) e o pcall não segura.
+confere(not any(re.search(r"ToString\s*=\s*function", f) for f in fontes.values()), "mod: nenhuma tabela Lua fingindo ser nome do jogo (FName)")
+confere(re.search(r"especiePorId\[m\.id\]\s*=\s*\{\s*TagName\s*=\s*FName\(m\.especie\)\s*\}", fontes["main.lua"]) is not None,
+        "mod: a espécie do animal avistado é guardada como FName de verdade")
+_abate = fontes["main.lua"][fontes["main.lua"].index("local esp = especiePorId[t.id]"):]
+confere('type(esp.TagName) == "userdata"' in _abate[:_abate.index("IsCaliberCompatibleWithAnimal")],
+        "mod: no abate, a espécie só vai para o jogo se for um nome do jogo de verdade")
+
 # --- instalador: desliga no UE4SS os ganchos sem uso, sem tocar no resto
 d = tempfile.mkdtemp()
 os.makedirs(os.path.join(d, "ue4ss"))
