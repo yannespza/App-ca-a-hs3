@@ -2198,7 +2198,7 @@ local function periodic()
         end
     end
     tm = TEMPO.marca("· câmeras de trilha", tm)
-    -- comedouro (Scripts\\comedouro.lua, 29/12): só existe com comedouro.txt; o app ainda não escreve (falta testar no jogo)
+    -- comedouro (Scripts\\comedouro.lua, 29/12): só existe com comedouro.txt (chave em Ajustes, comedouros.py); falta testar no jogo
     if curto and (not soApagar or os.time() - nivelDesde >= 10) and valid(FindFirstOf("HS3PlayerController")) then
         local f = io.open(DIR .. "comedouro.txt", "rb")
         if f then

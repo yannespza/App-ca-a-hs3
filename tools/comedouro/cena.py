@@ -98,7 +98,7 @@ saco('saco1', (1.12,-.52,h(1.12,-.52)+.065), (0,.02,.45)); saco('saco2', (1.20,-
 bl = torno('balde', [(0,.004),(.105,.004),(.112,0),(.14,.25),(.148,.256),(.148,.264),(.136,.262),(.110,.02),(0,.02)], BALDE, 56); bl.location = (-.93,-.60,h(-.93,-.6)+.01); bl.rotation_euler = (.03,.04,0)
 # grãos: montinho e soltos em volta
 def monte(r): return .15*math.exp(-(r/.36)**2)
-from bpy import data as _d
+
 bm=__import__('bmesh').new(); __import__('bmesh').ops.create_icosphere(bm, subdivisions=1, radius=1); GV=[tuple(q.co) for q in bm.verts]; GF=[[q.index for q in f_.verts] for f_ in bm.faces]; bm.free()
 v, f = [], []
 def grao_em(x, y, z):
@@ -150,7 +150,7 @@ while cont<21000:
 # pinheiros ao fundo
 AG=material('agulha',(.030,.055,.026),(.085,.130,.055),3,.9,0,0); TR=material('tronco',(.06,.04,.03),(.16,.11,.08),5,.95,0,.6,(4,4,.5))
 def pinheiro(sd):
-    rnd=random.Random(sd); v,f=[],[]; A=1.0
+    rnd=random.Random(sd); v,f=[],[]
     for z_ in np.linspace(.14,.99,58):
         comp=.21*(1-z_)**.85+.012
         for _ in range(int(9+8*(1-z_))):

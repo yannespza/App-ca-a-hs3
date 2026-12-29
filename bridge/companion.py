@@ -82,6 +82,7 @@ from mochila_jogo import MochilaJogo
 from progresso import Progresso, reserva_de
 from pinturas import Pinturas
 from cameras import Cameras
+from comedouros import Comedouros
 from protecao import Protecao
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
@@ -189,6 +190,7 @@ CONFIG_PADRAO = {
     "contrato_voz": True,         # 22/12: quem pediu agradece em voz alta (Gemini; sem chave, só o texto)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
+    "comedouro_ligado": False,    # 29/12: tambor de grãos que chama uapiti e veados (comedouros.py; Scripts\\comedouro.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
     # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
     "versoes_teste": False,
@@ -762,7 +764,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Protecao):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -2107,6 +2109,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             d["compras"] = (d["compras"] + [ev])[-50:]
             if str(ev.get("ref") or "").startswith("cam"):
                 self.cam_compra(ev)
+            self.comedouro_compra(ev)
             for lista in list((d.get("barracas") or {}).values()):
                 for b in lista:
                     if b.get("pendente") and b["pendente"] == ev.get("ref"):
@@ -3396,7 +3399,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
+                     "comedouro_ligado", "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -6771,6 +6774,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área
             self._passo("avulsas", self.avulsas_cuidar)
             self._passo("cuidar_cameras", self.cuidar_cameras)          # 23/12: câmeras de trilha
+            self._passo("cuidar_comedouros", self.cuidar_comedouros)    # 29/12: tambor de grãos
             try:
                 self._passo("escrever_barracas_jogo", self.escrever_barracas_jogo)
             except Exception as e:
@@ -7124,7 +7128,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "rastreados": [] if self.imersao() else rastreados, "imersao": self.imersao(), "ultimo_marcado": getattr(self, "ultimo_marcado", None),
                 "saude_bandos": [{k: b[k] for k in ("x", "y", "media", "n", "cor", "especie", "especie_nome", "tendencia")}
                                  for b in self.manejo_bandos()["saude"]],
-                "cameras": self.cameras_resumo(),
+                "cameras": self.cameras_resumo(), "comedouros": self.comedouros_resumo(),
                 "barracas": self.barracas(), "preco_barraca": self.PRECO_BARRACA, "max_barracas": self.MAX_BARRACAS,
                 "cao_comandos_novos": self.cao_comandos_novos(), "cao_especial": self.cao_especial(),
                 "cao_especiais": self.cao_especiais(), "caes": self.caes_em_campo(),
@@ -7159,7 +7163,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
-                           "barraca_fisica": self.cfg.get("barraca_fisica", True),
+                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "comedouro_ligado": self.comedouro_ligado(),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,
@@ -7909,6 +7913,9 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/camera":
             with APP.lock:
                 return self.responder(200, APP.acao_camera(corpo))
+        if p == "/api/comedouro":
+            with APP.lock:
+                return self.responder(200, APP.acao_comedouro(corpo))
         if p == "/api/barraca":
             with APP.lock:
                 return self.responder(200, APP.acao_barraca(corpo))
