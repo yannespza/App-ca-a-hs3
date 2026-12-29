@@ -94,6 +94,33 @@ try:
     confere(len(r.z) == 50 and lidos == ["relevo_Colorado_BlockOut.json"], f"relevo da última reserva, lido uma vez só ({lidos})")
     k.nivel = lambda: "Texas_a"
     confere(len(k.relevo_obj().z) == 50, "a outra reserva é lida quando precisa, como antes")
+    # cópia do save em segundo plano: o app não espera, não abre duas ao mesmo tempo e a anotação fica guardada
+    conta = os.path.join(pasta, "HS3", "Saved", "SaveGames", "123")
+    os.makedirs(conta)
+    sav = os.path.join(conta, "saveslot_0.sav")
+    with open(sav, "wb") as f:
+        f.write(b"x" * 1000)
+    os.utime(sav, (time.time() - 60,) * 2)
+    lad, os.environ["LOCALAPPDATA"] = os.environ.get("LOCALAPPDATA"), pasta
+    copia, copias = companion.painel.shutil.copy2, []
+
+    def copia_lenta(a, b):
+        copias.append(b)
+        time.sleep(0.4)
+        return copia(a, b)
+    k.lock, k.dados, k.salvar_pendente = companion.Cadeado(), {}, False
+    companion.painel.shutil.copy2 = copia_lenta
+    try:
+        t = time.perf_counter()
+        for _ in range(5):
+            k.copiar_save_fundo()
+        gasto = time.perf_counter() - t
+        k._copia_save_t.join()
+    finally:
+        companion.painel.shutil.copy2 = copia
+        os.environ.pop("LOCALAPPDATA") if lad is None else os.environ.update(LOCALAPPDATA=lad)
+    confere(gasto < 0.1 and len(copias) == 1 and os.path.isfile(copias[0]), f"cópia do save: o app não espera por ela ({gasto * 1000:.0f} ms)")
+    confere(k.dados["copias_save"] == {"123/saveslot_0.sav": os.path.getmtime(sav)} and k.salvar_pendente, "cópia do save: anotada, não copia o mesmo save de novo")
 finally:
     companion.BASE_DIR = base_antes
 sys.setswitchinterval(antes)

@@ -3399,7 +3399,7 @@ def copiar_save(c, pasta_destino):
     base = os.path.join(os.environ.get("LOCALAPPDATA") or "", "HS3", "Saved", "SaveGames")
     if not os.path.isdir(base):
         return
-    feitas = c.dados.setdefault("copias_save", {})
+    feitas = c.dados.get("copias_save") or {}
     for conta in os.listdir(base):
         pasta = os.path.join(base, conta)
         if not os.path.isdir(pasta):
@@ -3429,8 +3429,9 @@ def copiar_save(c, pasta_destino):
                     for f in todas:
                         if f not in copias_a_manter(todas, prefixo):
                             os.remove(os.path.join(dest, f))
-                feitas[chave] = mt
-                c.salvar_pendente = True
+                with c.lock:                    # 29/12: roda em segundo plano (Companion.copiar_save_fundo)
+                    c.dados.setdefault("copias_save", {})[chave] = mt
+                    c.salvar_pendente = True
                 print("cópia do save:", slot, carimbo)
             except Exception as e:
                 print("cópia do save falhou:", e)

@@ -6608,10 +6608,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("relevo_fundo", self.relevo_fundo)
             if time.time() - getattr(self, "_lote_dez", 0) > 3:
                 self._lote_dez = time.time()
-                try:      # 88 (02/12): cópia automática do save do jogo a cada gravação
-                    painel.copiar_save(self, os.path.join(BASE_DIR, "copias_do_save"))
-                except Exception as e:
-                    print("cópia do save:", e)
+                self._passo("copia_do_save", self.copiar_save_fundo)      # 88 (02/12): cópia automática do save a cada gravação
                 try:      # a tocaia em uso acompanha você (rota e hora de sair a partir de onde está)
                     if not hasattr(self, "emboscada_ativa"):
                         self.emboscada_ativa = self.dados.get("emboscada")
@@ -6774,11 +6771,29 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             if getattr(self, "salvar_depois", False) and time.time() - getattr(self, "_gravado_em", 0) >= self.GRAVAR_DEPOIS_S:
                 self.salvar_pendente = True
             if mudou or self.salvar_pendente or concl != getattr(self, "_concl_gravado", ()):
+                t0 = time.perf_counter()             # sem _passo: um erro aqui tem que subir, para gravar de novo na próxima volta
                 salvar_json(DADOS_PATH, self.dados)
+                self._tempos_ciclo["gravar_dados"] = time.perf_counter() - t0
+                self._medir("gravar_dados", self._tempos_ciclo["gravar_dados"])
                 self.salvar_pendente = self.salvar_depois = False
                 self._gravado_em = time.time()
                 self._concl_gravado = concl
         self._passo("manter_ofertas", self.manter_ofertas)
+
+    def copiar_save_fundo(self):
+        """29/12 (medido no jogo): a cópia do save vai para a pasta do OneDrive e parava o app inteiro por 0,8 s a cada
+        gravação do jogo. Agora sai em segundo plano, uma de cada vez."""
+        t = getattr(self, "_copia_save_t", None)
+        if (t and t.is_alive()) or time.time() - getattr(self, "_save_visto", 0) < 30:
+            return
+
+        def copiar():
+            try:
+                painel.copiar_save(self, os.path.join(BASE_DIR, "copias_do_save"))
+            except Exception as e:
+                print("cópia do save:", e)
+        self._copia_save_t = threading.Thread(target=copiar, daemon=True, name="copia-do-save")
+        self._copia_save_t.start()
 
     GRAVAR_DEPOIS_S = 120
 
