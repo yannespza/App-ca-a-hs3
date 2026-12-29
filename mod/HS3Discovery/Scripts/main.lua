@@ -2198,6 +2198,19 @@ local function periodic()
         end
     end
     tm = TEMPO.marca("· câmeras de trilha", tm)
+    -- comedouro (Scripts\\comedouro.lua, 29/12): só existe com comedouro.txt; o app ainda não escreve (falta testar no jogo)
+    if curto and (not soApagar or os.time() - nivelDesde >= 10) and valid(FindFirstOf("HS3PlayerController")) then
+        local f = io.open(DIR .. "comedouro.txt", "rb")
+        if f then
+            f:close()
+            local mc = modulo("comedouro.lua")
+            if mc then
+                local okC, errC = pcall(mc.sincronizar, { DIR = DIR, log = log, nivel = curto, so_apagar = soApagar })
+                if not okC and ticks % 30 == 0 then log("comedouro: " .. tostring(errC)) end
+            end
+        end
+        tm = TEMPO.marca("· comedouro", tm)
+    end
     pcall(passoMochila)
     tm = TEMPO.marca("· mochila", tm)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
