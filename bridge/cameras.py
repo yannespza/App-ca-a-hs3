@@ -717,6 +717,8 @@ class Cameras:
             passou = any(b.get("esperado") and b.get("porque") in ("altura", "tapado", "na_foto") for b in vistos)
         if pas is not None and (ev.get("ok") or passou):
             pas["passou"] = True
+            pas.setdefault("frente", set()).update(str(b.get("id")) for b in (vistos or []) + (ev.get("bichos") if isinstance(ev.get("bichos"), list) else [])
+                                                   if isinstance(b, dict) and b.get("porque", "na_foto") in ("altura", "tapado", "na_foto"))
         if pas is not None and vistos is not None and not ev.get("ok"):
             esp = [b for b in vistos if b.get("esperado")]
             if esp and all(b.get("porque") == "fora" for b in esp):
@@ -1059,7 +1061,8 @@ class Cameras:
     def _cam_anotar(self, cam, a):
         """Quem passou vai para o relatório na hora (28/12: esperava a passagem fechar, e se o dia virasse antes o relatório
         saía "Ninguém passou por aqui")."""
-        ids = sorted(a["ids"])
+        # 29/12: conta só quem esteve na frente; o resto do bando, vindo ou ao lado, fazia "até 16 juntos" de um pato só
+        ids = sorted(a.get("frente") or a["ids"])
         r = a.get("reg")
         if r is None:
             r = a["reg"] = {"ts": a["inicio"], "dia": a["dia"], "hora": a["hora"], "especie": a["especie"]}
@@ -1098,16 +1101,20 @@ class Cameras:
                         s = None
                     if not s and not a:
                         continue
-                    q = perto.setdefault(k, {"ids": [], "cruzou": False, "aqui": False})
+                    q = perto.setdefault(k, {"ids": [], "frente": [], "cruzou": False, "aqui": False})
                     if not s:
                         continue
                     q["ids"].append(str(id_))
                     q["aqui"] = q["aqui"] or s == "aqui"
                     desde = (a or {}).get("inicio") or agora
-                    if vivo:
-                        q["cruzou"] = q["cruzou"] or s == "aqui"
+                    if vivo and s == "aqui":
+                        q["cruzou"] = True
+                        q["frente"].append(str(id_))
+                    elif vivo:
+                        pass
                     elif b.get("mudou") and b["mudou"] >= desde - 5 and dist_caminho(vx, vy, (b.get("rastro") or [])[:2] or [(b["x"], b["y"])]) <= PASSOU_M:
                         q["cruzou"] = True
+                        q["frente"].append(str(id_))
                 for k, q in perto.items():
                     if not q["ids"]:
                         continue
@@ -1117,6 +1124,7 @@ class Cameras:
                                           "hora": (self.estado or {}).get("hora"), "dia": self.dados.get("dia_jogo") or 0}
                     a["ult"] = agora
                     a["ids"].update(q["ids"])
+                    a.setdefault("frente", set()).update(q["frente"])
                     a["passou"] = a["passou"] or q["cruzou"]
                     if not a["pediu"] and not a["foto"] and a.get("tent", 0) < TENTATIVAS and agora >= a.get("nao_antes", 0):
                         a["pediu"] = True
