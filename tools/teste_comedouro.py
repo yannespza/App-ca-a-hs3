@@ -53,8 +53,8 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     ABERTAS = 0
     LG = { ok = function(o) return o ~= nil end, ator = function(n) return n and { arquivo = n } or nil end,
         malha = function(c)
-            if c:find("UrineSpray") and SEM_ISCA then return nil end
-            if c:find("Default__") then ITEM = c; return { AnimalGender = 2, MinAgeDays = 0, MaxAgeDays = 99999, MinScore = 0.0, MaxScore = 9999.0 } end
+            if c:find("Caller_") and SEM_ISCA then return nil end
+            if c:find("Default__") then ITEM = c; return { AnimalGender = 2, MinAgeDays = 0, MaxAgeDays = 99999, MinScore = 0.0, MaxScore = 9999.0, DurationSeconds = 30.0, ProbabilityOfSuccess = 1.0 } end
             if QUEBRA and c:find("Barrel") then return nil end
             local b = CAIXAS[c:match("([^%.]+)$")] or { {-20,-10,0}, {20,10,25} }
             return { caminho = c, GetBoundingBox = function() return { Min = v(b[1]), Max = v(b[2]) } end, b = b }
@@ -92,7 +92,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     return lua, g, m, passo
 
 
-grava("comedouros_jogo.txt", f"#versao a {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t1\n")
+grava("comedouros_jogo.txt", f"#versao a {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 grava("comedouro.txt", "0")
 lua, g, m, passo = jogo()
 passo(20)
@@ -128,11 +128,14 @@ confere(all(abs((sum(q[0] for q in t) / 4) ** 2 + (sum(q[1] for q in t) / 4) ** 
         and all(abs(max(q[2] for q in t) - 130) < 2 for t in topos), "os 4 mourões chegam embaixo do estrado, inclinados para dentro")
 
 passo(1)
-tags = [g.NOME(t.TagName) for t in g.CHAMADAS[1][5].GameplayTags.values()]
-confere(len(g.CHAMADAS) == 1 and tags == ["Animals.Types.Elk", "Animals.Types.Deer"], "chama uapiti e veados, a qualquer hora do jogo")
+def tipo(k):
+    return [g.NOME(t.TagName) for t in g.CHAMADAS[k][5].GameplayTags.values()]
+
+
+confere(len(g.CHAMADAS) == 1 and tipo(1) == ["Animals.Types.Elk"], "a primeira chamada é só de uapiti")
 c = g.CHAMADAS[1]
-confere((c[2], c[3], c[4]) == (300.0, 30.0, 1.0), "alcance de 300 m, 30 s de efeito e chance cheia, como o chamador")
-confere((c[6], c[7], c[8], c[9], c[10]) == (2, 0, 99999, 0.0, 9999.0) and "UrineSprayInstance_Elk" in g.ITEM, "sexo, idade e pontos vêm da isca de cheiro do jogo")
+confere((c[2], c[3], c[4]) == (300.0, 30.0, 1.0), "alcance de 300 m; tempo e chance do chamador do jogo")
+confere((c[6], c[7], c[8], c[9], c[10]) == (2, 0, 99999, 0.0, 9999.0) and "Caller_Elk" in g.ITEM, "sexo, idade e pontos vêm do chamador de uapiti")
 confere(g.TRAVADO is True and not os.path.exists(tmp + "comedouro_chamando.txt"), "a trava existe durante a chamada e some depois")
 
 
@@ -142,7 +145,9 @@ def espera(seg):
     return len(g.CHAMADAS)
 
 
-confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3, "chama de novo a cada 30 s")
+confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3, "milho cheio: chama a cada 30 s")
+confere([tipo(k) for k in (2, 3)] == [["Animals.Types.Deer"], ["Animals.Types.Elk"]], "alterna: uapiti, veados, uapiti")
+confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com o milho acabando, espaça até 1 min")
 lua.globals().bicho("Animals.Types.Elk", 1500.0, False)
 confere(espera(30) == 4, "uapiti a 15 m: continua chamando")
 lua.globals().bicho("Animals.Types.Deer.WhiteTail", 900.0, True)
@@ -158,24 +163,24 @@ grava("comedouros_jogo.txt", f"#versao v {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t0\n")
 antes = len(g.CHAMADAS)
 passo(20)
 confere(n_pecas(g) == 10 and espera(300) == antes and not any(a.pintura for a in g.ATORES.values()), "milho acabou: os grãos somem, o tambor fica e nada é chamado")
-grava("comedouros_jogo.txt", f"#versao w {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t1\n")
+grava("comedouros_jogo.txt", f"#versao w {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 passo(3)
 confere(n_pecas(g) == 13, "abastecido: os grãos voltam")
 grava("comedouros_jogo.txt", f"#versao b {NV}\n")
 passo(1, so_apagar=True)
 confere(n_pecas(g) == 0, "desmontado no app: todas as peças somem, mesmo no período calmo")
 
-grava("comedouros_jogo.txt", f"#versao c {NV}\n" + "".join(f"c{i}\t{i * 9000}.0\t0.0\t90.0\t30.0\t1\n" for i in range(10)))
+grava("comedouros_jogo.txt", f"#versao c {NV}\n" + "".join(f"c{i}\t{i * 9000}.0\t0.0\t90.0\t30.0\t100\n" for i in range(10)))
 lua, g, m, passo = jogo()
 passo(13 * 10)
 confere(n_pecas(g) == 130 and len(g.CHAMADAS) == 0, "10 comedouros: 130 peças, uma por segundo")
 passo(12)
 confere(len(g.CHAMADAS) == 10, "cada um dos 10 chama uma vez a cada 30 s, um por segundo")
-grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t1\n")
+grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 lua, g, m, passo = jogo()
 lua.execute("SEM_ISCA = true")
 passo(15)
-confere(len(g.CHAMADAS) == 1 and "Caller_Deer" in g.ITEM, "sem a isca de cheiro, usa os limites do chamador de veado")
+confere(len(g.CHAMADAS) == 0 and any("não encontrados" in t for t in g.LOGS.values()), "sem os números do chamador do jogo, não chama")
 lua, g, m, passo = jogo(dist=50000.0)
 passo(5)
 confere(n_pecas(g) == 0 and len(g.CHAMADAS) == 1, "a 500 m: não monta de longe (chão errado), mas chama")
@@ -234,7 +239,7 @@ confere(a.le("comedouro.txt") == "1" and a.le("comedouros_jogo.txt").count("\n")
 a.pagar()
 a.cuidar_comedouros()
 cid = a.comedouros()[0]["id"]
-confere(a.le("comedouros_jogo.txt").split("\n")[1] == f"{cid}\t2000.0\t0.0\t50.0\t0.0\t1", "app: pago, aparece 10 m à frente e com milho")
+confere(a.le("comedouros_jogo.txt").split("\n")[1] == f"{cid}\t2000.0\t0.0\t50.0\t0.0\t100", "app: pago, aparece 10 m à frente e com milho")
 confere(not a.acao_comedouro({"acao": "montar"})["ok"], "app: não monta outro em cima (menos de 50 m)")
 lua, g, m, passo = jogo()
 os.replace(os.path.join(a.cfg["pasta_mod"], "comedouros_jogo.txt"), tmp + "comedouros_jogo.txt")
@@ -270,7 +275,7 @@ confere(a.comedouros()[0]["resta_h"] == 0 and a.aviso_app, "app: pagamento recus
 a.acao_comedouro({"acao": "abastecer", "id": cid})
 a.pagar()
 a.cuidar_comedouros()
-confere(a.comedouros()[0]["resta_h"] == 72 and a.le("comedouros_jogo.txt").rstrip().endswith("\t1"), "app: abastecido por mais 3 dias")
+confere(a.comedouros()[0]["resta_h"] == 72 and a.le("comedouros_jogo.txt").rstrip().endswith("\t100"), "app: abastecido por mais 3 dias")
 for i in range(1, 12):
     a.estado["pos"]["x"] = 1000.0 + i * 20000
     r = a.acao_comedouro({"acao": "montar"})

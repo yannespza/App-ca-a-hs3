@@ -1,9 +1,10 @@
 -- Comedouro (29/12, dono: "vamos começar com 1 apenas, o tambor de grãos... para atrair uapiti e veados").
 -- AINDA NÃO TESTADO NO JOGO. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
---  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, milho (1 = tem, 0 = acabou);
+--  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, milho (0 a 100);
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
---  * regras do dono (17h06): a qualquer hora, "como se fosse o chamador"; chama a cada 30 s; só para enquanto houver
---    animal a menos de 10 m; alcance 300 m. Sem milho não chama e os grãos somem.
+--  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
+--    a qualquer hora, alcance 300 m; a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
+--    animal a menos de 10 m. Sem milho não chama e os grãos somem.
 --  * a chamada é AttractAnimalToLocation, a função do jogo com os mesmos parâmetros do chamador e da isca de cheiro
 --    (EcoSimUtilsFunctionLibrary). O objeto é enfeite: quem atrai é a chamada.
 local M = {}
@@ -12,13 +13,14 @@ local PROPS = "/HS3Core/Props/"
 local MESA = 130                 -- altura do estrado (cm)
 local PERTO = 25000              -- monta só com você a até 250 m: de longe o chão medido sai errado (lição da barraca 3D)
 local INCLINA_MAX = 60           -- diferença de altura entre os pés (cm)
-local TAGS = { "Animals.Types.Elk", "Animals.Types.Deer" }
-local RAIO_M, DURACAO_S, CHANCE, INTERVALO_S = 300.0, 30.0, 1.0, 30        -- o chamador do jogo usa 500 m, 30 s e 1,0
+local CH = "/HS3Weapons/Gear/Callers/"
+local TIPOS = {                  -- alternados a cada chamada, cada um com os números do seu chamador
+    { nome = "uapiti", tag = "Animals.Types.Elk", chamador = CH .. "Caller_Elk/Data/B_CallerInstance_Elk.Default__B_CallerInstance_Elk_C" },
+    { nome = "veados", tag = "Animals.Types.Deer", chamador = CH .. "Caller_Deer/Data/B_CallerInstance_Deer.Default__B_CallerInstance_Deer_C" },
+}
+local RAIO_M, CHEIO_S, FIM_S = 300.0, 30, 60       -- o chamador do jogo usa 500 m
 local COMENDO = 1000             -- animal a menos de 10 m: não chama
 local ALCANCE_CHAMA = 80000      -- só chama com você a até 800 m: além disso o jogo não cria o bicho, e não dá para saber quem chegou
--- de onde vêm "os dois sexos, qualquer idade e pontuação": a isca de cheiro do uapiti e, se ela não der, o chamador de veado
-local ISCAS = { "/HS3Weapons/Gear/UrineSpray/Elk/Data/B_UrineSprayInstance_Elk.Default__B_UrineSprayInstance_Elk_C",
-    "/HS3Weapons/Gear/Callers/Caller_Deer/Data/B_CallerInstance_Deer.Default__B_CallerInstance_Deer_C" }
 
 -- medida = tamanho final em cm (lado que falta acompanha os outros); x, y = lugar no comedouro; chao = apoia no terreno
 local PECAS = {
@@ -66,8 +68,8 @@ local function lista(DIR, nivel)
     if not f then return l end
     if (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)") ~= nivel then f:close(); return l end
     for linha in f:lines() do
-        local id, x, y, z, g, c = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([01])")
-        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), cheio = c == "1" } end
+        local id, x, y, z, g, c = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)")
+        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0 } end
     end
     f:close()
     return l
@@ -156,7 +158,7 @@ end
 
 -- ------------------------------------------------------------ atração
 local function daLista(tag)
-    for _, t in ipairs(TAGS) do if tag == t or tag:sub(1, #t + 1) == t .. "." then return true end end
+    for _, t in ipairs(TIPOS) do if tag == t.tag or tag:sub(1, #t.tag + 1) == t.tag .. "." then return true end end
     return false
 end
 
@@ -173,27 +175,26 @@ local function alguemComendo(b)
     return false
 end
 
-local limites = nil         -- { sexo, idade mín, idade máx, pontos mín, pontos máx } copiados do item do jogo
-local function lerLimites(ctx)
-    for _, caminho in ipairs(ISCAS) do
-        local o, r = LG.malha(caminho), {}
-        if o then
-            for i, k in ipairs({ "AnimalGender", "MinAgeDays", "MaxAgeDays", "MinScore", "MaxScore" }) do
-                pcall(function() r[i] = o[k] end)
-                if type(r[i]) ~= "number" then r = nil; break end
-            end
-            if r then
-                -- o registro guarda os números da isca do jogo: é o que falta conhecer (alcance, tempo e chance dela)
-                local t = {}
-                for _, k in ipairs({ "DetectionRadiusMeter", "DurationSeconds", "ProbabilityOfSuccess" }) do pcall(function() t[#t + 1] = k .. "=" .. tostring(o[k]) end) end
-                ctx.log("comedouro: limites de " .. caminho:match("([^%.]+)$") .. " = " .. table.concat(r, " ") .. " | " .. table.concat(t, " "))
-                return r
-            end
-        end
+-- números do chamador do jogo: sexo, idades, pontos, tempo de efeito e chance (na ordem da função)
+local numeros = {}
+local function lerChamador(t, ctx)
+    if numeros[t.nome] then return numeros[t.nome] end
+    local o, r = LG.malha(t.chamador), {}
+    if not o then return nil end
+    for i, k in ipairs({ "AnimalGender", "MinAgeDays", "MaxAgeDays", "MinScore", "MaxScore", "DurationSeconds", "ProbabilityOfSuccess" }) do
+        pcall(function() r[i] = o[k] end)
+        if type(r[i]) ~= "number" then return nil end
     end
+    ctx.log("comedouro: chamador de " .. t.nome .. " = " .. table.concat(r, " "))
+    numeros[t.nome] = r
+    return r
 end
 
+-- 30 s com o milho cheio, 45 s na metade, 1 min no fim
+function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
+
 local ultima = {}           -- id -> hora do último pedido
+local vez = {}              -- id -> qual tipo foi chamado por último
 local comendo = {}          -- id -> true enquanto houver bicho a menos de 10 m
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
 local function atrair(l, eu, ctx)
@@ -204,27 +205,25 @@ local function atrair(l, eu, ctx)
     end
     if travado then return end
     for id, b in pairs(l) do
-        if b.cheio and os.time() - (ultima[id] or 0) >= INTERVALO_S and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then
+        if b.cheio and os.time() - (ultima[id] or 0) >= M.intervalo(b.milho) and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then
             ultima[id] = os.time()
             local tem = alguemComendo(b)
             if tem ~= (comendo[id] or false) then ctx.log("comedouro " .. id .. (tem and ": bicho comendo, parou de chamar" or ": ninguém perto, voltou a chamar")) end
             comendo[id] = tem
             if tem then return end
-            limites = limites or lerLimites(ctx)
+            vez[id] = (vez[id] or 0) % #TIPOS + 1
+            local tipo = TIPOS[vez[id]]
+            local c = lerChamador(tipo, ctx)
             local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
-            if not ok(lib) or not limites then ctx.log("comedouro: função ou isca do jogo não encontradas"); return end
-            local cont = {}
-            for _, t in ipairs(TAGS) do                         -- nome de verdade do jogo, nunca tabela (regra de 29/12)
-                local n = FName(t)
-                if type(n) ~= "userdata" then return end
-                cont[#cont + 1] = { TagName = n }
-            end
+            if not ok(lib) or not c then ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return end
+            local nome = FName(tipo.tag)                        -- nome de verdade do jogo, nunca tabela (regra de 29/12)
+            if type(nome) ~= "userdata" then return end
             local t = io.open(TRAVA, "wb")
             if not t then return end
             t:write("chamando"); t:close()
             local okA, e = pcall(function()
-                lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, RAIO_M, DURACAO_S, CHANCE, { GameplayTags = cont, ParentTags = {} },
-                    limites[1], limites[2], limites[3], limites[4], limites[5])
+                lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, RAIO_M, c[6], c[7],
+                    { GameplayTags = { { TagName = nome } }, ParentTags = {} }, c[1], c[2], c[3], c[4], c[5])
             end)
             os.remove(TRAVA)
             if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e)) end
@@ -236,7 +235,7 @@ end
 -- uma peça por passada (1 por segundo); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, comendo, nivelVisto, milhoNome = {}, {}, {}, {}, ctx.nivel, nil end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, nivelVisto, milhoNome = {}, {}, {}, {}, {}, ctx.nivel, nil end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)

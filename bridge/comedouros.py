@@ -1,6 +1,6 @@
 """Comedouros (29/12, dono): o tambor de grãos que chama uapiti e veados, montado pelo botão do mapa.
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
-a menos de 10 m, alcance de 300 m. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
+a menos de 10 m, alcance de 300 m. 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
 import math
 import os
@@ -132,7 +132,7 @@ class Comedouros:
         if not pasta or not nivel:
             return
         liga = "1" if self.comedouro_ligado() and "comedouro" not in compat.ruins(self.dados.get("compat")) else "0"
-        corpo = "".join(f"{c['id']}\t{c['x']:.1f}\t{c['y']:.1f}\t{c['z']:.1f}\t{c.get('giro') or 0:.1f}\t{1 if (c.get('resta_h') or 0) > 0 else 0}\n"
+        corpo = "".join(f"{c['id']}\t{c['x']:.1f}\t{c['y']:.1f}\t{c['z']:.1f}\t{c.get('giro') or 0:.1f}\t{math.ceil(100 * max(0.0, c.get('resta_h') or 0) / self.MILHO_H)}\n"
                         for c in (self.comedouros() if self.em_reserva() else []) if not c.get("pendente"))
         texto = f"#versao {hashlib.md5((nivel + corpo).encode()).hexdigest()[:10]} {nivel}\n{corpo}"
         if (liga, texto) == getattr(self, "_com_escrito", None):
