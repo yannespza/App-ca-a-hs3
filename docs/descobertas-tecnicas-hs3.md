@@ -338,6 +338,17 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   - Risco que fica: `EngineTick` (1 vez por quadro) e `StaticConstructObject` usam trampolim do mesmo jeito, e não dá para
     desligar (o laço do mod e o próprio UE4SS dependem deles). São chamados centenas de vezes menos que o de Blueprint.
   - Relato parecido no UE4SS (#1463, outro jogo): `HookProcessLocalScriptFunction = 0` é o contorno usado lá também.
+  - **Teste no jogo (29/12 12h12 a 12h17, v0.1.605):** o jogo abriu com 6 ganchos (sem ProcessLocalScriptFunction, BeginPlay e
+    EndPlay). Sonda `dev\sonda_avistado2.lua`: `ApplyPayload` do card "Animal avistado" grava o número do animal em
+    `W_TrackAnimal["Animal Id"]` (no molde o valor parado é -1); `HandlePayload` chamado pelo Lua não cria card;
+    `zona:SpawnNotificationClass(classe, segundos)` cria. O card criado apareceu em `SpawnedNotificationWidgets` com o número,
+    o mod leu sem gancho, o app desenhou a ficha em 0,08 s e ela entrou no lugar do card do jogo. A leitura custa 0,02 ms por
+    volta de 50 ms. `FindFirstOf("VocalizationPingListener")` acha `BP_VocalizationPingListener_C` (lista vazia sem chamado).
+    Falta ver: marcação de verdade pelo binóculo e chamado de verdade.
+  - Cuidado em sonda: `LoopInGameThreadWithDelay` NÃO para quando a função devolve `true` (a sonda 1 ficou rodando até o jogo
+    fechar). Em laço de sonda, use uma variável "feito" e saia no começo da função.
+  - DLLs de fora dentro do jogo às 12h12: só as da Steam (`gameoverlayrenderer64`, `steamclient64`, `vstdlib_s64`, `tier0_s64`).
+    As do driver de vídeo ficam em `C:\Windows\System32\DriverStore` e a lista do vigia ainda as esconde.
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),
