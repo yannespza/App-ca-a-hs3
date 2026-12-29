@@ -1006,6 +1006,9 @@ body.noite .pin-status.ok { color: var(--musgo); }
 .cam-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mo-janela > .cam-botoes, .mo-janela > .cam-nome { padding: 0 16px 16px; }
 .cam-grande { display: block; width: 100%; max-height: 68vh; object-fit: contain; background: #0c0c0c; border-radius: 5px; }
+.cam-grande:has(+ .cam-det) { max-height: 48vh; }
+.cam-det { padding: 14px 16px 2px; } .cam-det h4 { margin: 0 0 8px; font: 700 18px var(--cond); letter-spacing: .4px; text-transform: uppercase; }
+.cam-det dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 16px; margin: 0; font-size: 17px; line-height: 1.35; } .cam-det dt { font-weight: 700; } .cam-det dd { margin: 0; }
 .cam-nome { display: grid; gap: 10px; } .cam-nome input { padding: 11px; font: 600 17px var(--corpo); border: 1px solid var(--linha-2); border-radius: 6px; background: var(--papel); color: var(--tinta); }
 .cam-loja > .cam-ic { width: 54px; height: 54px; margin-bottom: 6px; }
 @media (max-width: 560px) { .cam-fotos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; } .cam-foto span { display: block; } .cam-foto b, .cam-foto small { display: block; } .cam-item, .cam-por { padding: 12px; } .cam-escolha button { min-height: 44px; } }

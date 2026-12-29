@@ -235,9 +235,33 @@ local function limpar()
     if F then LG.apagar(F.cam); LG.apagar(F.ctl); LG.apagar(F.isca) end
     F, _G.HS3_CAMFOTO = nil, nil
 end
+-- 29/12 (usuário: "não faça apenas dos patos e aves, peça registro de todos"): todo bicho a até 60 m da câmera durante a
+-- tentativa, de qualquer espécie, com o mais perto que chegou de sair na foto e o que faltou.
+local PORQUE = { "fora", "altura", "longe", "tapado", "na_foto" }    -- fora do ângulo < alto/baixo < longe < algo na frente < no quadro
+local REG_MAX, REG_M = 16, 6000
+local function anotar(id, esp, grau, d, lado)
+    F.reg = F.reg or {}
+    local v = F.reg[id]
+    if not v or grau > v.g or (grau == v.g and d < v.d) then F.reg[id] = { e = esp or (v and v.e), g = grau, d = d, l = lado } end
+end
+local function registro()
+    local l = {}
+    for id, v in pairs(F.reg or {}) do
+        l[#l + 1] = { id = id, especie = v.e, esperado = F.ids ~= nil and F.ids[id] == true, porque = PORQUE[v.g],
+                      dist = math.floor(v.d / 10 + 0.5) / 10, lado = math.floor(v.l + 0.5) }
+    end
+    local n = #l
+    table.sort(l, function(a, b)
+        if a.esperado ~= b.esperado then return a.esperado end
+        return a.dist < b.dist
+    end)
+    for i = n, REG_MAX + 1, -1 do l[i] = nil end
+    return l, n
+end
 local function fim(ctx, r)
     r.ref, r.segundos = F.ref, math.floor((os.clock() - F.ini) * 10) / 10
     if F.perto then r.perto_m = math.floor(F.perto / 100 + 0.5) end
+    r.vistos, r.em_volta = registro()
     if F.achou then r.achados = 0; for _ in pairs(F.achou) do r.achados = r.achados + 1 end end       -- dos esperados, quantos o jogo criou
     limpar()
     ctx.emit("camera_foto", r)
@@ -312,11 +336,16 @@ local function noQuadro(pawn)
                 F.achou = F.achou or {}; F.achou[id] = true
                 if not F.perto or d < F.perto then F.perto = d end
             end
-            if d > 6000 or d < 80 then return end
+            if d > REG_M or d < 80 then return end
             local meio = (dx * F.fx + dy * F.fy + dz * F.fz) / d
-            if d > (F.noite and ALCANCE_NOITE or ALCANCE) or meio < lim or math.abs(math.deg(math.asin(dz / d)) - F.pitch) > 20 then return end
             local esp; pcall(function() esp = a.SpeciesTag.TagName:ToString() end)
-            r[#r + 1] = { id = id, especie = esp, dist = math.floor(d / 10) / 10, meio = meio, q = q }
+            local lado = norm(math.deg(math.atan(dy, dx)) - F.yaw)
+            local alto = math.abs(math.deg(math.asin(dz / d)) - F.pitch) > 20
+            if meio < lim or alto then
+                anotar(id, esp, (alto and math.abs(lado) < FOV / 2 - 5) and 2 or 1, d, lado); return
+            end
+            if d > (F.noite and ALCANCE_NOITE or ALCANCE) then anotar(id, esp, 3, d, lado); return end
+            r[#r + 1] = { id = id, especie = esp, dist = math.floor(d / 10) / 10, meio = meio, q = q, d = d, lado = lado }
         end)
     end
     table.sort(r, function(a, b) return a.meio > b.meio end)
@@ -324,8 +353,10 @@ local function noQuadro(pawn)
     for i = 1, math.min(#r, 12) do
         local b = r[i]
         local L = LG.livre(pawn, { X = F.x, Y = F.y, Z = F.z }, { X = b.q.X, Y = b.q.Y, Z = b.q.Z + 20 })
-        b.q = nil
-        if (1 - L) * b.dist < 1.5 then b.meio = math.floor(b.meio * 1000) / 1000; v[#v + 1] = b end      -- o traço para na pele do bicho
+        local ve = (1 - L) * b.dist < 1.5                                                                -- o traço para na pele do bicho
+        anotar(b.id, b.especie, ve and 5 or 4, b.d, b.lado)
+        b.q, b.d, b.lado = nil, nil, nil
+        if ve then b.meio = math.floor(b.meio * 1000) / 1000; v[#v + 1] = b end
     end
     return v
 end

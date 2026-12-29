@@ -77,6 +77,7 @@ function abrirFotoCamera(id, arq) {
   const i = cam.fotos.indexOf(f), ant = cam.fotos[i - 1], prox = cam.fotos[i + 1];
   moModal(`<header class="mo-jan-topo"><div><h3>${esc(f.nome)}${f.n > 1 ? ` · ${f.n} animais` : ""}</h3><small>${esc(cam.nome)} · dia ${f.dia}, ${esc(f.hora)}${f.motivo ? ` · ${esc(f.motivo)}` : ""}</small></div><button class="mo-fechar" onclick="moFecharModal()" aria-label="Fechar">✕</button></header>
     <img class="cam-grande" src="/api/camera_foto/${esc(f.arq)}" alt="${esc(f.nome)}, foto da ${esc(cam.nome)}">
+    ${(f.detalhes || []).length ? `<section class="cam-det"><h4>Detalhes</h4><dl>${f.detalhes.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>` : ""}
     <div class="cam-botoes">
       <button class="btn-papel" ${ant ? `onclick="abrirFotoCamera('${id}','${esc(ant.arq)}')"` : "disabled"}>Mais nova</button>
       <button class="btn-papel" ${prox ? `onclick="abrirFotoCamera('${id}','${esc(prox.arq)}')"` : "disabled"}>Mais antiga</button>
@@ -118,16 +119,18 @@ function camCartao(c, aqui) {
       ${c.fotos.length > 24 ? `<p class="item-sub">E mais ${c.fotos.length - 24} fotos antigas.</p>` : ""}` : `<p class="vazio">Nenhuma foto ainda.</p>`;
   const rel = (c.hoje ? [{ dia: "Hoje", texto: c.hoje }] : []).concat(c.relatorios.map(r => ({ dia: `Dia ${r.dia}`, texto: r.texto })));
   const relatorio = rel.length ? `<details class="cam-rel" ${c.id === camFoco ? "open" : ""}><summary>Relatório</summary><dl>${rel.map(r => `<dt>${esc(r.dia)}</dt><dd>${esc(r.texto)}</dd>`).join("")}</dl></details>` : "";
+  // 29/12 (usuário: "peça registro de todos"): cada tentativa, com os animais em volta e o que faltou para a foto
+  const tent = (c.registros || []).length ? `<details class="cam-rel"><summary>Tentativas de foto</summary><dl>${c.registros.map(r => `<dt>Dia ${r.dia}, ${esc(r.hora)}</dt><dd>${r.ok ? "<b>Foto tirada.</b> " : ""}${esc(r.texto)}</dd>`).join("")}</dl></details>` : "";
   const botoes = c.tirada != null ? "" : `<div class="cam-botoes">${c.pode_mexer ? `<button class="btn-papel" onclick="camAcao({ acao: 'girar', id: '${c.id}' })" title="No jogo, fique onde quer fotografar e olhe para a câmera">Virar para mim</button>
       <button class="btn-papel" onclick="tirarCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Tirar</button>` : ""}<button class="btn-papel" onclick="nomearCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Mudar o nome</button></div>`;
   return `<section class="cam-item${c.id === camFoco ? " foco" : ""}" id="cam-${c.id}"><header><h3>${CAM_SVG}${esc(c.nome)}${novas ? ` <span class="cam-novas">${novas} nova${novas > 1 ? "s" : ""}</span>` : ""}</h3>
-      <p class="item-sub">${esc(c.tipo_nome)} · ${onde}</p></header>${c.so_pequenos ? `<p class="cam-buscar">Virada só para zona de ${esc(c.so_pequenos.slice(0, 3).join(", "))}. O jogo só cria esses bichos perto de você: fique a até uns 300 m, ou vire a câmera para outra zona.</p>` : ""}${buscar}${fotos}${relatorio}${botoes}</section>`;
+      <p class="item-sub">${esc(c.tipo_nome)} · ${onde}</p></header>${c.so_pequenos ? `<p class="cam-buscar">Virada só para zona de ${esc(c.so_pequenos.slice(0, 3).join(", "))}. O jogo só cria esses bichos perto de você: fique a até uns 300 m, ou vire a câmera para outra zona.</p>` : ""}${buscar}${fotos}${relatorio}${tent}${botoes}</section>`;
 }
 function pintarCameras() {
   const d = camDados, el = $("painel-cameras");
   if (!d || !el) return;
   const tem = d.tipos.reduce((s, t) => s + t.estoque, 0), aqui = d.mapas.find(m => m.aqui), postas = aqui ? aqui.postas : 0;
-  const aberto = [...el.querySelectorAll("details[open]")].map(x => x.closest(".cam-item") && x.closest(".cam-item").id);
+  const aberto = [...el.querySelectorAll("details[open]")].map(x => { const i = x.closest(".cam-item"); return i && [i.id, [...i.querySelectorAll("details")].indexOf(x)]; });
   const sel = (k, atual, ops) => `<div class="cam-escolha" role="group">${ops.map(([v, n]) => `<button aria-pressed="${v === atual}" class="${v === atual ? "ativo" : ""}" onclick="camAcao({ acao: 'preferida', ${k}: '${v}' })">${n}</button>`).join("")}</div>`;
   el.innerHTML = `<header class="pag-topo"><h2>Câmeras de trilha ${ajuda("cameras")}</h2><p>${d.em_reserva ? `${postas} de ${d.max} nesta reserva.` : "Entre numa reserva para pôr ou tirar câmeras."} ${tem ? `${tem} guardada${tem > 1 ? "s" : ""}.` : ""}</p></header>
     ${d.ligada ? "" : `<p class="vazio">As câmeras estão desligadas em Ajustes › No jogo.</p>`}
@@ -141,7 +144,7 @@ function pintarCameras() {
     ${d.mapas.map(m => `<h3 class="cam-mapa">${esc(m.nome || m.nivel)}${m.aqui ? "" : " · outra reserva"}</h3><div class="cam-lista">${m.cameras.map(c => camCartao(c, m.aqui)).join("")}</div>`).join("")
       || `<p class="vazio">Você ainda não pôs nenhuma câmera. Compre uma, siga os passos acima e volte depois para ver quem passou.</p>`}
     <p class="item-sub">As fotos ficam ${d.guarda} dias do jogo; as favoritas não se apagam. O relatório fica guardado.</p>`;
-  aberto.forEach(id => { const x = id && document.getElementById(id); const dt = x && x.querySelector("details"); if (dt) dt.open = true; });
+  aberto.forEach(p => { const x = p && document.getElementById(p[0]); const dt = x && x.querySelectorAll("details")[p[1]]; if (dt) dt.open = true; });
   if (camFoco) { const x = $("cam-" + camFoco); if (x) x.scrollIntoView({ block: "start" }); camFoco = null; }
   if (d.mapas.some(m => m.cameras.some(c => c.fotos.some(f => f.nova)))) post("/api/camera", { acao: "vistas" }).catch(() => {});
 }

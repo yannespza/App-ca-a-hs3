@@ -338,5 +338,130 @@ try:
     confere(b._cam_so_pequenos(c1) is None, "com zona de veado na mira, não avisa")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
+# ---- 29/12: registro de todos os bichos em volta, de qualquer espécie, com o que faltou para a foto
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+T_ = "Animals.Types."
+
+
+def b_(id_, esp, porque, dist, lado, esperado=True):
+    return {"id": str(id_), "especie": T_ + esp, "porque": porque, "dist": dist, "lado": lado, "esperado": esperado}
+
+
+REG = {"motivo": "quadro", "bichos": [b_(1, "Bird.Duck.Black", "fora", 24, -150), b_(2, "Bird.Duck.Black", "fora", 28, 160), b_(3, "Bear.Black", "fora", 26, 90),
+                                      b_(4, "Elk", "longe", 41, 5, False), b_(5, "Rabbit.CottonTail.Colorado", "tapado", 9, 3, False)]}
+txt = cameras.texto_tentativa(REG)
+confere("(2): atrás da câmera, a 24 m" in txt and "de lado da câmera, a 26 m" in txt and "na frente, mas longe: a 41 m" in txt and "a 9 m, com algo tapando" in txt,
+        f"registro em palavras, da ave ao uapiti ({txt})")
+confere("2 que o app esperava não apareceram" in cameras.texto_tentativa({"motivo": "quadro", "bichos": [], "nao_nasceram": 2})
+        and cameras.texto_tentativa({"motivo": "quadro", "bichos": []}) == "Nenhum animal a menos de 60 m.", "registro: quem não nasceu e lugar vazio")
+with tempfile.TemporaryDirectory() as PASTA2:
+    def responde(app, vistos, **k):
+        app.cam_foto_evento(dict({"ref": app._cam_trab["ref"], "ok": False, "motivo": "quadro", "perto_m": 20, "vistos": vistos, "em_volta": len(vistos), "segundos": 90}, **k))
+    b, c1 = nova()
+    b.cache = Cache()
+    vivos(b, (700, -3000, 0, PATO, {}))
+    ciclo(b)
+    vivos(b, (700, -2700, 0, PATO, {}))
+    ciclo(b, 2)
+    if not pedidos(b):
+        vivos(b, (700, 1500, 0, PATO, {}))
+        ciclo(b, 2)
+    n0 = len(pedidos(b))
+    responde(b, [b_(700, "Bird.Duck.Black", "fora", 20, 170), b_(9, "Bear.Black", "longe", 40, 2, False)])
+    ciclo(b, 2)
+    confere(n0 == 1 and not c1["passagens"] and len(c1["registros"]) == 1 and len(c1["registros"][0]["bichos"]) == 2,
+            "pato atrás da câmera: fica no registro (com o urso que ninguém esperava), mas não vira passagem")
+    ciclo(b, 100)
+    a_ = next(iter(b._cam_abertas.values()))
+    for x_ in (-3000, -2700, -2400):                # andando rumo à câmera, por trás dela
+        vivos(b, (700, x_, 0, PATO, {}))
+        ciclo(b, 2)
+    confere(len(pedidos(b)) == n0 and a_["so_aqui"] and cameras.situacao_viva(c1, b._cam_viv[700]) == "vem", "ficaram atrás: não gasta tentativa de novo só porque andaram")
+    vivos(b, (700, 1500, 0, PATO, {}))
+    ciclo(b, 2)
+    confere(len(pedidos(b)) == n0 + 1, "chegou na frente: pede a foto")
+    responde(b, [b_(700, "Bird.Duck.Black", "tapado", 15, 2)])
+    ciclo(b, 2)
+    confere(len(c1["passagens"]) == 1, "esteve na frente, tapado: é passagem, mesmo sem foto")
+    tela = next(c for m in b.cameras_tela()["mapas"] for c in m["cameras"] if c["id"] == c1["id"])
+    confere(len(tela["registros"]) == 2 and "tapando" in tela["registros"][0]["texto"], "a tela mostra as tentativas, da mais nova para a mais velha")
+    b, c1 = nova()
+    SIM[1] = bicho(1500, 0, mudou=False)
+    ciclo(b)
+    responde(b, [])
+    confere(c1["registros"][0]["nao_nasceram"] == 1 and "não apareceu" in cameras.texto_tentativa(c1["registros"][0]), "lista vazia do mod: o esperado não nasceu")
+    # detalhes da foto: espécie, sexo, idade aproximada, zona e tempo no lugar
+    b, c1 = nova()
+    b.cache = Cache()
+    b.zonas_ro = lambda: [{"x": c1["x"] + 1500, "y": c1["y"], "tipo": "Drinking", "especie": VEADO}, {"x": c1["x"] - 900, "y": c1["y"], "tipo": "Sleeping", "especie": T_ + "Bear.Black"}]
+    x0, y0 = c1["x"], c1["y"]
+    b.estado["hora"] = 17.5
+    PATOS = {"sexo": 1, "idade_dias": 900, "faixa_idade": 3}
+    vivos(b, (701, x0 + 30000, y0, PATO, PATOS))
+    ciclo(b)
+    for _ in range(35):
+        vivos(b, (701, x0 + 30000, y0, PATO, PATOS))
+        ciclo(b, 2)
+    vivos(b, (701, x0 + 1500, y0, PATO, PATOS), (702, x0 + 1700, y0 + 100, PATO, {"sexo": 0, "faixa_idade": 1, "idade_dias": 200}))
+    ciclo(b, 2)
+    ref = b._cam_trab["ref"]
+    png(b, ref, True)
+    b.cam_foto_evento({"ref": ref, "ok": True, "arquivo": ref + ".png", "hora": 9, "vistos": [], "em_volta": 0,
+                       "bichos": [{"id": "701", "especie": PATO, "dist": 15}, {"id": "702", "especie": PATO, "dist": 17}]})
+    for _ in range(300):
+        vivos(b, (701, x0 + 1500, y0 + 2500, PATO, PATOS))             # saiu da foto, mas continua na zona
+        ciclo(b, 2)
+
+    def det():
+        return dict(next(c for m in b.cameras_tela()["mapas"] for c in m["cameras"] if c["id"] == c1["id"])["fotos"][0]["detalhes"])
+    d_ = det()
+    confere(d_.get("Sexo") == "1 macho e 1 fêmea" and d_.get("Idade aproximada") == "1 adulto e 1 jovem" and "(2)" in d_["Espécie"], f"detalhes: espécie, sexo e idade em faixa ({d_})")
+    confere("900" not in str(d_) and " anos" not in str(d_), "detalhes: a idade certa não aparece")
+    confere(d_.get("Zona", "").startswith("Descanso de urso-negro, a 9 m"), f"detalhes: sem zona da espécie, vale a mais perto ({d_.get('Zona')})")
+    confere(d_.get("Tempo no lugar") == "Cerca de 40 min (chegou às 17h30), e ainda está lá", f"detalhes: tempo do jogo, contando fora da foto ({d_.get('Tempo no lugar')})")
+    vivos(b)
+    ciclo(b, 250)
+    confere(det()["Tempo no lugar"] == "Cerca de 40 min (chegou às 17h30)" and [e["id"] for e in c1["estadias"]] == ["702", "701"] or [e["id"] for e in c1["estadias"]] == ["701"],
+            f"foi embora: fecha o tempo e guarda a visita no registro interno ({c1.get('estadias')})")
+    confere(cameras.detalhes_foto({"teste": True, "quem": [{"especie": PATO}]}) == [] and cameras.detalhes_foto({"especie": PATO}) == [], "foto de teste e foto antiga: sem detalhes")
+    confere(cameras.tempo_no_lugar({"ficou_s": 900, "chegou_h": None, "no_lugar": False}) == "pelo menos 1 h", "já estava lá quando o app abriu: não inventa a hora de chegada")
+    confere(cameras.detalhes_foto({"quem": [{"especie": VEADO, "sexo": 0, "idade": "maduro"}], "zona": {"tipo": "Drinking", "especie": VEADO, "dist": 15}})[1:]
+            == [["Sexo", "Macho"], ["Idade aproximada", "Maduro"], ["Zona", "Bebida, a 15 m da câmera"]], "detalhes de um veado sozinho na zona dele")
+    # o script do mod de verdade, com bichos de mentira
+    lua = next((c for c in ("lua5.4", "lua") if shutil.which(c)), None)
+    if lua and os.name != "nt":
+        fonte = open(os.path.join(AQUI, "..", "mod", "HS3Discovery", "Scripts", "cameras.lua"), encoding="utf-8").read()
+        corte = fonte.rindex("return M")
+        arq_l = os.path.join(PASTA2, "t.lua")
+        with open(arq_l, "w", encoding="utf-8") as f_:
+            f_.write(fonte[:corte] + '''
+if _VERSION == "Lua 5.1" then local a1, a2 = math.atan, math.atan2; math.atan = function(y, x) return x and a2(y, x) or a1(y) end end
+local parede = {}
+LG = { ok = function() return true end, livre = function(_, _, q) return parede[q.X] and 0.3 or 1 end }
+local function a(id, esp, x, y, z) return { EcoSimCreatureId = id, SpeciesTag = { TagName = { ToString = function() return esp end } },
+    K2_GetActorLocation = function() return { X = x, Y = y, Z = z or 0 } end } end
+local cena
+function FindAllOf() return cena end
+F = { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, fx = 1, fy = 0, fz = 0, ids = { ["1"] = true, ["2"] = true, ["7"] = true } }
+parede[901] = true
+cena = { a(1, "pato", -2400, 100), a(2, "urso", 0, 2570), a(3, "uapiti", 4000, 0), a(4, "coelho", 901, 0), a(5, "veado", 1500, 100), a(6, "lobo", 7000, 0),
+         a(8, "aguia", 500, 0, 900) }
+local v = noQuadro({})
+cena[1] = a(1, "pato", 3000, 0)          -- veio para a frente, ainda longe: vale o melhor momento
+noQuadro({}); cena[1] = a(1, "pato", -500, 0); noQuadro({})
+local l, n = registro()
+print(#v, v[1].id, n)
+for _, b in ipairs(l) do print(b.id, b.especie, b.esperado, b.porque, b.dist, b.lado) end
+''')
+        r_ = subprocess.run([lua, arq_l], capture_output=True, text=True)
+        linhas = [x.split("\t") for x in r_.stdout.strip().split("\n")]
+        por_id = {x[0]: x[1:] for x in linhas[1:]}
+        confere(not r_.stderr and linhas[0] == ["1", "5", "6"], f"mod: só o veado está na foto, seis no registro ({r_.stderr[:200] or linhas[0]})")
+        confere(por_id.get("1", [0] * 5)[2] == "longe" and por_id["1"][3] in ("30.0", "30") and por_id["2"][2] == "fora" and por_id["2"][4] == "90" and por_id["3"][2] == "longe"
+                and por_id["4"][2] == "tapado" and por_id["5"][2] == "na_foto" and por_id["8"][2] == "altura" and "6" not in por_id,
+                f"mod: motivo certo para cada um ({por_id})")
+        confere([x[0] for x in linhas[1:3]] == ["2", "1"], "mod: os esperados vêm primeiro, do mais perto")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
