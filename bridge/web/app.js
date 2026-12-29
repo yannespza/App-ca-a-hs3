@@ -820,7 +820,7 @@ async function comedouro(acao, id) {
 async function modoComedouro() {
   const c = (ultimoEstado || {}).comedouros || {}, n = (c.lista || []).length;
   if (n >= c.max) return perguntar(`Você já tem ${c.max} comedouros nesta reserva. Desmonte um primeiro.`, "Ok");
-  if (!await perguntar(`Montar um comedouro 10 m à sua frente, por $${fmt(c.preco)}?\n(${n} de ${c.max} nesta reserva)\n\nEle chama uapitis e veados a até 300 m, um tipo por vez, e para quando algum chega a menos de 10 m. O milho dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas (de 30 s a 1 min).\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.`, "Montar")) return;
+  if (!await perguntar(`Montar um comedouro 10 m à sua frente, por $${fmt(c.preco)}?\n(${n} de ${c.max} nesta reserva)\n\nEle chama uapitis e veados a até 300 m, um tipo por vez, e para quando algum chega perto (uns 15 m). O milho dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas (de 30 s a 1 min).\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.`, "Montar")) return;
   comedouro("montar");
 }
 function desenharComedouros(d) {

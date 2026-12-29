@@ -1,10 +1,10 @@
 -- Comedouro (29/12, dono: "vamos começar com 1 apenas, o tambor de grãos... para atrair uapiti e veados").
--- AINDA NÃO TESTADO NO JOGO. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
+-- Testado no jogo em 29/12 (17h53, Colorado): 6 uapitis deitados a 250 m vieram na 1ª chamada. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
 --  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, milho (0 a 100);
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
 --  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
 --    a qualquer hora, alcance 300 m; a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
---    animal a menos de 10 m. Sem milho não chama e os grãos somem.
+--    animal que já chegou (menos de 20 m: o jogo leva cada um até uns 15 m do ponto, nunca aos 10 m pedidos). Sem milho não chama e os grãos somem.
 --  * a chamada é AttractAnimalToLocation, a função do jogo com os mesmos parâmetros do chamador e da isca de cheiro
 --    (EcoSimUtilsFunctionLibrary). O objeto é enfeite: quem atrai é a chamada.
 local M = {}
@@ -19,16 +19,16 @@ local TIPOS = {                  -- alternados a cada chamada, cada um com os n�
     { nome = "veados", tag = "Animals.Types.Deer", chamador = CH .. "Caller_Deer/Data/B_CallerInstance_Deer.Default__B_CallerInstance_Deer_C" },
 }
 local RAIO_M, CHEIO_S, FIM_S = 300.0, 30, 60       -- o chamador do jogo usa 500 m
-local COMENDO = 1000             -- animal a menos de 10 m: não chama
+local COMENDO = 2000             -- animal a menos de 20 m: chegou, não chama (medido em 29/12: param a 15-16 m)
 local ALCANCE_CHAMA = 80000      -- só chama com você a até 800 m: além disso o jogo não cria o bicho, e não dá para saber quem chegou
 
 -- medida = tamanho final em cm (lado que falta acompanha os outros); x, y = lugar no comedouro; chao = apoia no terreno
 local PECAS = {
     { nome = "estrado", malha = "Pallet_a/SM_Pallet_a", medida = { x = 120, y = 102 }, x = 0, y = 0, base = MESA },
-    { nome = "tambor", malha = "Barrel/SM_Barrel_a", medida = { z = 88 }, x = 0, y = 0, sobre = "estrado", giro = 126 },
-    { nome = "saco1", malha = "BarnPropsSmall_b/SM_Wheat_Bag_1", medida = { maior = 74 }, x = 112, y = -52, chao = true, giro = 26 },
-    { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 74 }, x = 122, y = 14, chao = true, giro = 6 },
-    { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_1", medida = { maior = 68 }, x = 115, y = -33, sobre = "saco1", giro = 52 },
+    { nome = "tambor", malha = "Barrel_h/SM_Barrel_h", medida = { z = 88 }, x = 0, y = 0, sobre = "estrado", giro = 126 },
+    { nome = "saco1", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 112, y = -52, chao = true, giro = 26 },
+    { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 82 }, x = 124, y = 16, chao = true, giro = 96 },
+    { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 76 }, x = 114, y = -38, sobre = "saco1", giro = 70 },
     { nome = "balde", malha = "Buckets_a/SM_Bucket_a", medida = { z = 26 }, x = -93, y = -60, chao = true },
     -- 29/12 (dono: "achei que fosse ficar com uns grãos embaixo dele"): o jogo não tem peça de grão. O monte é a esfera
     -- do motor, achatada e meio enterrada; os soltos são as pedrinhas do chão. Os dois com a textura comedouro_milho.jpg
@@ -37,7 +37,7 @@ local PECAS = {
     { nome = "soltos2", pasta = "/HS3Core/GrassTypes/", malha = "Pebbles/SM_Pebbles_b", medida = { maior = 200 }, x = 6, y = -8, chao = true, giro = 100, milho = true },
 }
 for i, k in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
-    table.insert(PECAS, i, { nome = "mourao" .. i, malha = "Barn/SM_Barn_FencePost_a", x = 62 * k[1], y = 54 * k[2], chao = true, pe = { 46 * k[1], 38 * k[2] } })
+    table.insert(PECAS, i, { nome = "mourao" .. i, malha = "FireWood/SM_Log_c", x = 62 * k[1], y = 54 * k[2], chao = true, pe = { 46 * k[1], 38 * k[2] } })
 end
 M.PECAS = PECAS
 
@@ -124,18 +124,20 @@ local function por(pc, b, p, c, topo, DIR)
     if t[1] < 0.1 or t[2] < 0.1 or t[3] < 0.1 then error("malha " .. p.malha .. " sem tamanho") end
     local pitch, roll, giro, ex, ey, ez = p.pitch or 0, 0, b.giro + (p.giro or 0), nil, nil, nil
     local z = p.base and c.mesa or (p.sobre and topo[p.sobre]) or c[p.nome]
-    if p.pe then                                    -- mourão: do chão (28 cm enterrado) até embaixo do estrado, inclinado
+    local toco = nil                                -- ponto da malha que cai no lugar da peça
+    if p.pe then                                    -- pé: tora (deitada no eixo X da malha) do chão, 28 cm enterrada, até embaixo do estrado
         local dx, dy, dz = p.pe[1] - p.x, p.pe[2] - p.y, c.mesa - (z - 28)
         local n = math.sqrt(dx * dx + dy * dy + dz * dz)
-        pitch, roll, z = -math.deg(math.atan(dx / dz)), math.deg(math.asin(dy / n)), z - 28
-        ex, ey, ez = 11.5 / t[1], 11.5 / t[2], n / t[3]
+        pitch, giro, z = math.deg(math.asin(dz / n)), giro + math.deg(math.atan(dy, dx)), z - 28
+        ex, ey, ez = n / t[1], 13 / t[2], 13 / t[3]
+        toco = { mn[1] * ex, (mn[2] + mx[2]) / 2 * ey, (mn[3] + mx[3]) / 2 * ez }
     else
         local m = p.medida
         local e = m.z and m.z / t[3] or m.maior and m.maior / math.max(t[1], t[2]) or ((m.x / t[1] + m.y / t[2]) / 2)
         ex, ey, ez = m.x and m.x / t[1] or e, m.y and m.y / t[2] or e, m.z and m.z / t[3] or e
     end
     -- o meio da base da malha cai no lugar da peça, esteja onde estiver o pino do modelo
-    local ox, oy, oz = gira({ (mn[1] + mx[1]) / 2 * ex, (mn[2] + mx[2]) / 2 * ey, (p.centro and (mn[3] + mx[3]) / 2 or mn[3]) * ez }, pitch, giro, roll)
+    local ox, oy, oz = gira(toco or { (mn[1] + mx[1]) / 2 * ex, (mn[2] + mx[2]) / 2 * ey, (p.centro and (mn[3] + mx[3]) / 2 or mn[3]) * ez }, pitch, giro, roll)
     local x, y = lugar(b, p.x, p.y)
     local pos = { X = x - ox, Y = y - oy, Z = z - oz }
     local a = LG.criar(pc, "/Script/Engine.StaticMeshActor", pos, function(q)
@@ -162,7 +164,7 @@ local function daLista(tag)
     return false
 end
 
--- há uapiti ou veado vivo a menos de 10 m? (o abatido no chão não conta, senão o comedouro pararia até você recolher)
+-- há uapiti ou veado vivo que já chegou? (o abatido no chão não conta, senão o comedouro pararia até você recolher)
 local function alguemComendo(b)
     for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
         local perto = false
@@ -190,12 +192,22 @@ local function lerChamador(t, ctx)
     return r
 end
 
+-- 29/12 17h47: o jogo fechou na primeira chamada. O UE4SS erra lista dentro de estrutura montada em tabela Lua
+-- ({ GameplayTags = { ... } }): mede a tabela errada, perde a lista e estraga a pilha dele. Por isso as espécies vão no
+-- objeto pronto do próprio chamador (AnimalTags), que ele copia inteiro. NUNCA montar FGameplayTagContainer no Lua.
+local function especies(t)
+    local o, r = LG.malha(t.chamador), nil
+    if o then pcall(function() r = o.AnimalTags end) end
+    return type(r) == "userdata" and r or nil
+end
+
 -- 30 s com o milho cheio, 45 s na metade, 1 min no fim
 function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
 
 local ultima = {}           -- id -> hora do último pedido
+local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
 local vez = {}              -- id -> qual tipo foi chamado por último
-local comendo = {}          -- id -> true enquanto houver bicho a menos de 10 m
+local comendo = {}          -- id -> true enquanto houver bicho que já chegou
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
 local function atrair(l, eu, ctx)
     local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
@@ -215,19 +227,56 @@ local function atrair(l, eu, ctx)
             local tipo = TIPOS[vez[id]]
             local c = lerChamador(tipo, ctx)
             local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
-            if not ok(lib) or not c then ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return end
-            local nome = FName(tipo.tag)                        -- nome de verdade do jogo, nunca tabela (regra de 29/12)
-            if type(nome) ~= "userdata" then return end
+            local tags = especies(tipo)
+            if not ok(lib) or not c or not tags then ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return end
             local t = io.open(TRAVA, "wb")
             if not t then return end
             t:write("chamando"); t:close()
             local okA, e = pcall(function()
                 lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, RAIO_M, c[6], c[7],
-                    { GameplayTags = { { TagName = nome } }, ParentTags = {} }, c[1], c[2], c[3], c[4], c[5])
+                    tags, c[1], c[2], c[3], c[4], c[5])
             end)
             os.remove(TRAVA)
-            if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e)) end
+            chamadas[id] = (chamadas[id] or 0) + 1
+            M.chamou()
+            if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
+            elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. tipo.nome) end
             return                                              -- um comedouro por passada
+        end
+    end
+end
+
+-- ------------------------------------------------------------ silêncio
+-- 29/12 17h56 (dono: "como poderíamos atraí-los sem que eles gritem tanto?"): atraído, o bicho responde com o grito de
+-- corte o tempo todo (17 gritos em 95 s, 6 uapitis). O jogo tem uma chave por bicho, bCanExecuteVocalization, que ele
+-- mesmo religa a cada mudança de estado: desligada a cada 0,25 s, sobraram 5. Aqui, a cada 0,1 s. Grito de alarme passa.
+local mudos, mudosEm, chamouEm = {}, 0, 0
+function M.chamou() chamouEm = os.time() end
+local lugares = {}
+local function listarMudos()
+    mudos = {}
+    for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
+        pcall(function()
+            if not ok(a) or not daLista(a.SpeciesTag.TagName:ToString()) then return end
+            local p = a:K2_GetActorLocation()
+            for _, b in pairs(lugares) do
+                if LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
+            end
+        end)
+    end
+end
+function M.calar()
+    if not LG or os.time() - chamouEm > 90 or _G.HS3_CAMFOTO then mudos = {}; return end
+    if os.time() - mudosEm >= 5 then mudosEm = os.time(); listarMudos() end
+    for i = #mudos, 1, -1 do
+        local a = LG.ator(mudos[i])
+        if not a then table.remove(mudos, i)                    -- saiu do mundo: procurar de novo custaria caro
+        else
+            pcall(function()
+                local b = a.AnimalBehaviourComp
+                local alarme = b.Vocalization == 4 or b.Vocalization == 5
+                if b.bCanExecuteVocalization ~= alarme then b.bCanExecuteVocalization = alarme end
+            end)
         end
     end
 end
@@ -243,6 +292,7 @@ function M.sincronizar(ctx)
             for _, p in ipairs(PECAS) do if p.milho and m.atores[p.nome] then LG.apagar(m.atores[p.nome]); m.atores[p.nome] = nil end end
         end
     end
+    lugares = l
     if ctx.so_apagar or _G.HS3_CAMFOTO or not next(l) then return end
     local pc, pawn = LG.jogador()
     if not pc then return end

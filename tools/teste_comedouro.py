@@ -43,18 +43,19 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     lua.execute(r"""
     LOGS, ATORES, CHAMADAS, N = {}, {}, {}, 0
     -- caixas com o pino em lugares diferentes, de propósito
-    local CAIXAS = { SM_Barn_FencePost_a = { {-7,-7,-20}, {7,7,140} }, SM_Pallet_a = { {0,0,0}, {118,100,15} },
-        SM_Barrel_a = { {-30,-30,0}, {30,30,90} }, Sphere = { {-50,-50,-50}, {50,50,50} } }
+    local CAIXAS = { SM_Log_c = { {-20,-17,-2}, {304,17,30} }, SM_Pallet_a = { {0,0,0}, {118,100,15} },
+        SM_Barrel_h = { {-30,-30,0}, {30,30,90} }, Sphere = { {-50,-50,-50}, {50,50,50} } }
     local function v(t) return { X = t[1], Y = t[2], Z = t[3] } end
     FName = function(s) return setmetatable({}, { __name = s }) end
     NOME = function(n) return getmetatable(n).__name end
     local tipo = type
     type = function(o) local m = getmetatable(o); if tipo(o) == "table" and m and m.__name then return "userdata" end; return tipo(o) end
     ABERTAS = 0
-    LG = { ok = function(o) return o ~= nil end, ator = function(n) return n and { arquivo = n } or nil end,
+    LG = { ok = function(o) return o ~= nil end, ator = function(n) for _, b in ipairs(BICHOS or {}) do if b.nome == n then return b end end; return n and { arquivo = n } or nil end,
         malha = function(c)
             if c:find("Caller_") and SEM_ISCA then return nil end
-            if c:find("Default__") then ITEM = c; return { AnimalGender = 2, MinAgeDays = 0, MaxAgeDays = 99999, MinScore = 0.0, MaxScore = 9999.0, DurationSeconds = 30.0, ProbabilityOfSuccess = 1.0 } end
+            if c:find("Default__") then ITEM = c; return { AnimalGender = 2, MinAgeDays = 0, MaxAgeDays = 99999, MinScore = 0.0, MaxScore = 9999.0, DurationSeconds = 30.0, ProbabilityOfSuccess = 1.0,
+                AnimalTags = setmetatable({ especie = c:match("Instance_(%a+)%.") }, { __name = "tags" }) } end
             if QUEBRA and c:find("Barrel") then return nil end
             local b = CAIXAS[c:match("([^%.]+)$")] or { {-20,-10,0}, {20,10,25} }
             return { caminho = c, GetBoundingBox = function() return { Min = v(b[1]), Max = v(b[2]) } end, b = b }
@@ -79,7 +80,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         CHAMADAS[#CHAMADAS + 1] = { ... } end } end
     BICHOS = {}
     function bicho(tag, x, morto)
-        BICHOS[#BICHOS + 1] = { K2_GetActorLocation = function() return { X = x, Y = 0, Z = 0 } end, SpeciesTag = { TagName = { ToString = function() return tag end } }, AnimalBehaviourComp = { bIsDead = morto } }
+        BICHOS[#BICHOS + 1] = { nome = 'b' .. #BICHOS, K2_GetActorLocation = function() return { X = x, Y = 0, Z = 0 } end, SpeciesTag = { TagName = { ToString = function() return tag end } }, AnimalBehaviourComp = { bIsDead = morto, bCanExecuteVocalization = true, Vocalization = 1 } }
     end
     FindAllOf = function() return BICHOS end
     AGORA = 1000; os.time = function() return AGORA end
@@ -114,25 +115,27 @@ for a in g.ATORES.values():
     pecas.setdefault(a.malha.caminho.split(".")[-1], []).append(cantos)
 zs = {k: (min(c[2] for c in v[0]), max(c[2] for c in v[0])) for k, v in pecas.items()}
 meio = {k: (sum(c[0] for c in v[0]) / 8, sum(c[1] for c in v[0]) / 8) for k, v in pecas.items()}
-confere(n_pecas(g) == 13 and len(pecas["SM_Barn_FencePost_a"]) == 4, "13 peças: 4 mourões, estrado, tambor, 3 sacos, balde, monte de grãos e 2 punhados soltos")
+confere(n_pecas(g) == 13 and len(pecas["SM_Log_c"]) == 4, "13 peças: 4 mourões, estrado, tambor, 3 sacos, balde, monte de grãos e 2 punhados soltos")
 confere(all(a.colisao == 0 for a in g.ATORES.values()), "peças sem colisão: o bicho não trava nelas")
 confere(abs(zs["SM_Pallet_a"][0] - 130) < 0.1, "estrado a 1,30 m do chão")
-confere(abs(zs["SM_Barrel_a"][0] - zs["SM_Pallet_a"][1]) < 0.1 and abs(zs["SM_Barrel_a"][1] - zs["SM_Barrel_a"][0] - 88) < 0.1, "tambor de 88 cm apoiado em cima do estrado")
-confere(all(abs(v) < 0.1 for k in ("SM_Pallet_a", "SM_Barrel_a", "Sphere") for v in meio[k]), "estrado, tambor e grãos no centro, com o pino do modelo em qualquer lugar")
+confere(abs(zs["SM_Barrel_h"][0] - zs["SM_Pallet_a"][1]) < 0.1 and abs(zs["SM_Barrel_h"][1] - zs["SM_Barrel_h"][0] - 88) < 0.1, "tambor de 88 cm apoiado em cima do estrado")
+confere(all(abs(v) < 0.1 for k in ("SM_Pallet_a", "SM_Barrel_h", "Sphere") for v in meio[k]), "estrado, tambor e grãos no centro, com o pino do modelo em qualquer lugar")
 confere(abs(zs["Sphere"][1] - 15) < 0.1 and abs(zs["Sphere"][0] + 15) < 0.1, "monte de grãos com 15 cm para fora do chão")
 pintadas = sorted(a.malha.caminho.split(".")[-1] for a in g.ATORES.values() if a.pintura and a.pintura.endswith("comedouro_milho.jpg"))
 confere(pintadas == ["SM_Pebbles_a", "SM_Pebbles_b", "Sphere"] and g.ABERTAS == 1, "só os grãos levam a textura de milho, aberta uma vez")
 confere(os.path.getsize(os.path.join(AQUI, "..", "mod", "HS3Discovery", "icones", "comedouro_milho.jpg")) < 3e6, "a textura vai junto com o mod")
-topos = [sorted(c, key=lambda q: -q[2])[:4] for c in pecas["SM_Barn_FencePost_a"]]
+pes = pecas["SM_Log_c"]
+topos = [sorted(c, key=lambda q: -q[2])[:4] for c in pes]
 confere(all(abs((sum(q[0] for q in t) / 4) ** 2 + (sum(q[1] for q in t) / 4) ** 2 - 46 ** 2 - 38 ** 2) < 5 for t in topos)
-        and all(abs(max(q[2] for q in t) - 130) < 2 for t in topos), "os 4 mourões chegam embaixo do estrado, inclinados para dentro")
+        and all(abs(sum(q[2] for q in t) / 4 - 130) < 0.1 for t in topos) and all(abs(min(q[2] for q in c) + 28) < 7 for c in pes),
+        "os 4 pés (toras) vão de baixo da terra até embaixo do estrado, inclinados para dentro")
 
 passo(1)
 def tipo(k):
-    return [g.NOME(t.TagName) for t in g.CHAMADAS[k][5].GameplayTags.values()]
+    return g.CHAMADAS[k][5].especie
 
 
-confere(len(g.CHAMADAS) == 1 and tipo(1) == ["Animals.Types.Elk"], "a primeira chamada é só de uapiti")
+confere(len(g.CHAMADAS) == 1 and tipo(1) == "Elk", "a primeira chamada é só de uapiti, com a lista pronta do chamador")
 c = g.CHAMADAS[1]
 confere((c[2], c[3], c[4]) == (300.0, 30.0, 1.0), "alcance de 300 m; tempo e chance do chamador do jogo")
 confere((c[6], c[7], c[8], c[9], c[10]) == (2, 0, 99999, 0.0, 9999.0) and "Caller_Elk" in g.ITEM, "sexo, idade e pontos vêm do chamador de uapiti")
@@ -146,18 +149,19 @@ def espera(seg):
 
 
 confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3, "milho cheio: chama a cada 30 s")
-confere([tipo(k) for k in (2, 3)] == [["Animals.Types.Deer"], ["Animals.Types.Elk"]], "alterna: uapiti, veados, uapiti")
+confere([tipo(k) for k in (2, 3)] == ["Deer", "Elk"], "alterna: uapiti, veados, uapiti")
+confere("GameplayTags =" not in "\n".join(x.split("--")[0] for x in LUA.splitlines()), "nunca monta a lista de espécies no Lua (fechou o jogo em 29/12)")
 confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com o milho acabando, espaça até 1 min")
-lua.globals().bicho("Animals.Types.Elk", 1500.0, False)
-confere(espera(30) == 4, "uapiti a 15 m: continua chamando")
+lua.globals().bicho("Animals.Types.Elk", 2500.0, False)
+confere(espera(30) == 4, "uapiti a 25 m: continua chamando")
 lua.globals().bicho("Animals.Types.Deer.WhiteTail", 900.0, True)
 confere(espera(30) == 5, "veado abatido a 9 m não conta como animal comendo")
 lua.globals().bicho("Animals.Types.Wolf.Gray", 300.0, False)
 confere(espera(30) == 6, "lobo a 3 m não faz parar")
-lua.globals().bicho("Animals.Types.Deer.MountainMule", 900.0, False)
-confere(espera(30) == 6 and espera(30) == 6, "veado vivo a 9 m: para de chamar enquanto ele estiver ali")
+lua.globals().bicho("Animals.Types.Deer.MountainMule", 1600.0, False)
+confere(espera(30) == 6 and espera(30) == 6, "veado vivo a 16 m (chegou): para de chamar enquanto ele estiver ali")
 lua.execute("BICHOS = {}")
-confere(espera(30) == 7, "ninguém mais a menos de 10 m: volta a chamar")
+confere(espera(30) == 7, "ninguém mais por perto: volta a chamar")
 
 grava("comedouros_jogo.txt", f"#versao v {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t0\n")
 antes = len(g.CHAMADAS)
@@ -177,6 +181,21 @@ confere(n_pecas(g) == 130 and len(g.CHAMADAS) == 0, "10 comedouros: 130 peças, 
 passo(12)
 confere(len(g.CHAMADAS) == 10, "cada um dos 10 chama uma vez a cada 30 s, um por segundo")
 grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
+lua, g, m, passo = jogo()
+for esp, x in (("Elk", 9000.0), ("Wolf.Gray", 9000.0), ("Deer.WhiteTail", 60000.0), ("Elk", 12000.0)):
+    g.bicho("Animals.Types." + esp, x, False)
+grita = lambda: [g.BICHOS[k].AnimalBehaviourComp.bCanExecuteVocalization for k in (1, 2, 3, 4)]  # noqa: E731
+passo(13)
+m.calar()
+confere(grita() == [True] * 4, "silêncio: antes da primeira chamada não mexe em ninguém")
+passo(1)
+g.BICHOS[4].AnimalBehaviourComp.Vocalization = 5
+m.calar()
+confere(grita() == [False, True, True, True], "silêncio: cala o uapiti atraído; lobo, veado longe e grito de alarme continuam")
+g.BICHOS[1].AnimalBehaviourComp.bCanExecuteVocalization = True
+g.AGORA += 95
+m.calar()
+confere(grita()[0] is True, "silêncio: sem chamada há 90 s, larga os bichos como o jogo quiser")
 lua, g, m, passo = jogo()
 lua.execute("SEM_ISCA = true")
 passo(15)

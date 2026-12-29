@@ -2671,6 +2671,10 @@ loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a f
     pcall(mc.passoTecla, ctxScripts())
     if mc.fotografando() then mc.passoFoto(ctxScripts()) end
 end, "câmeras (tecla E e foto)")
+loopJogo(100, function()             -- 29/12: comedouro: os bichos atraídos não ficam gritando
+    local mc = modulos["comedouro.lua"]
+    if mc then mc.calar() end
+end, "comedouro (silêncio)")
 -- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
 -- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas
 -- leituras do writeState (controle do jogador guardado pelo FindFirstOf; nada de lista nem GetClass).
