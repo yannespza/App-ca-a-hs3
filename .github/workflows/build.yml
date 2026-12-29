@@ -132,6 +132,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_autoandar.py
 
+      - name: Rapidez do app no Windows (o ciclo não espera a leitura do save)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_ritmo.py
+
       - name: Testes do servidor, pagamentos e vigia de erros
         env:
           PYTHONIOENCODING: utf-8

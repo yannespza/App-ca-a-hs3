@@ -14,6 +14,7 @@ import base64
 import io
 import json
 import os
+import queue
 import re
 import subprocess
 import threading
@@ -231,7 +232,8 @@ def chamar_gemini(chave, contexto_txt, pergunta=None, audio_wav=None, modelos=MO
 
 
 CAO_MODELOS = MODELOS[:2]      # os "lite": é o mais rápido que a cota grátis tem
-CAO_TOTAL_S = 5.0              # ordem ao cão que chega tarde não serve: passou disso, desiste
+CAO_TOTAL_S = 4.0              # ordem ao cão que chega tarde não serve: passou disso, desiste (29/12: era 5)
+CAO_RESERVA_S = 1.6            # o primeiro modelo costuma responder em 1,2 a 1,5 s: passou disso, o outro entra junto
 
 
 def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=CAO_TOTAL_S):
@@ -246,12 +248,37 @@ def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=C
              "frases ele falou (palavras repetidas, como 'pega pega', contam como a mesma ordem). Se for só barulho, silêncio "
              "ou outra coisa, responda 'nenhuma'. Frases: " + ", ".join(lista))
     partes = [{"text": instr}, {"inline_data": {"mime_type": "audio/wav", "data": base64.b64encode(audio_wav).decode("ascii")}}]
-    inicio, ultimo = time.time(), "sem resposta"
-    tentativas = [(m, p) for m in CAO_MODELOS for p in (True, False)]
-    while tentativas:
-        modelo, pensar = tentativas.pop(0)
-        resta = total - (time.time() - inicio)
-        if resta < 1:
+    saidas = queue.Queue()
+
+    def pedir(modelo):
+        saidas.put((modelo,) + _cao_um_modelo(chave, partes, esquema, lista, modelo, abrir, inicio + total))
+
+    # 29/12: 2 de 8 pedidos ficaram sem resposta por 5 s, e o outro modelo nem era tentado. Agora ele entra na corrida
+    # quando o primeiro falha ou passa de CAO_RESERVA_S; vale a primeira resposta boa
+    inicio, ultimo, fila, correndo = time.time(), "sem resposta", list(CAO_MODELOS), 0
+    while True:
+        passou = time.time() - inicio
+        if fila and total - passou >= 1 and (correndo == 0 or passou >= CAO_RESERVA_S):
+            correndo += 1
+            threading.Thread(target=pedir, args=(fila.pop(0),), daemon=True, name="gemini-cao").start()
+        elif correndo == 0 or passou >= total:
+            return None, ultimo
+        ate = (inicio + CAO_RESERVA_S) if fila and passou < CAO_RESERVA_S else (inicio + total)
+        try:
+            _m, frase, erro, desistir = saidas.get(timeout=max(0.01, ate - time.time()))
+        except queue.Empty:
+            continue
+        correndo -= 1
+        if erro is None or desistir:
+            return frase, erro
+        ultimo = erro
+
+
+def _cao_um_modelo(chave, partes, esquema, lista, modelo, abrir, ate):
+    """Um pedido a um modelo → (frase | None, erro | None, desistir). desistir: o outro modelo daria no mesmo."""
+    for pensar in (True, False):
+        resta = ate - time.time()
+        if resta < 0.5:
             break
         cfg = {"responseMimeType": "application/json", "responseSchema": esquema, "temperature": 0, "maxOutputTokens": 64}
         if pensar:
@@ -263,7 +290,6 @@ def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=C
             with abrir(req, timeout=resta) as r:
                 resp = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
-            ultimo = f"erro {e.code}"
             try:
                 txt = e.read().decode("utf-8", "replace")
             except Exception:
@@ -271,23 +297,23 @@ def entender_cao(chave, audio_wav, frases, abrir=urllib.request.urlopen, total=C
             marcar_erro("cao", modelo, e.code, txt)
             if e.code == 400 and pensar and "thinking" in txt.lower():
                 continue                                # modelo sem esse ajuste: o mesmo, sem ele
-            if e.code in (400, 401, 403):
-                return None, ultimo
-            tentativas = [t for t in tentativas if t[0] != modelo]
-            continue                                    # cheio ou sem cota: tenta o outro lite
+            return None, f"erro {e.code}", e.code in (400, 401, 403)     # cheio ou sem cota: vale tentar o outro lite
         except (urllib.error.URLError, OSError, ValueError) as e:
-            if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError) or "timed out" in str(e):
+            mudo = isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError) or "timed out" in str(e)
+            if mudo:
                 gemini_uso.registrar("cao", modelo, "mudo")
-            return None, f"sem resposta ({e!r})"[:120]
+            return None, f"sem resposta ({e!r})"[:120], not mudo         # sem internet: o outro também não vai
+        except Exception as e:
+            return None, f"sem resposta ({e!r})"[:120], False
         gemini_uso.registrar("cao", modelo, "ok")
         texto = "".join(p.get("text") or "" for c in (resp.get("candidates") or [])[:1]
                         for p in ((c.get("content") or {}).get("parts") or []) if not p.get("thought"))
         try:
             frase = str(json.loads(texto).get("frase") or "")
         except (ValueError, AttributeError):
-            return None, "resposta estranha"
-        return (frase if frase in lista else None), None
-    return None, ultimo
+            return None, "resposta estranha", False
+        return (frase if frase in lista else None), None, False
+    return None, "sem resposta", False
 
 
 SCRIPT_FALA = r"""

@@ -819,6 +819,7 @@ class VozCao:
     """Liga/desliga o ouvinte conforme Ajustes (cfg voz_cao, desligado de fábrica). Chamado no ciclo do app."""
     _voz_trava = threading.Lock()   # 09/12 20h51: o teste e a tecla abriram o microfone juntos e o app fechou
     VOZ_ESPERA_S = 2.5          # depois de soltar a tecla, quanto espera a palavra reconhecida
+    VOZ_GEMINI_APOS_S = 0.9     # 29/12: o Windows calado por esse tempo, o Gemini já começa a ouvir (sem esperar os 2,5 s)
 
     def voz_cao_status(self):
         if not self.cfg.get("voz_cao"):
@@ -995,6 +996,52 @@ class VozCao:
                 rec.fechar()
             self._voz_rec = None
 
+    def _voz_ler_windows(self, resp):
+        """(ação, texto) do que o Windows respondeu; ação None quando não dá para confiar."""
+        texto = (resp or {}).get("texto") or ""
+        # 09/12 23h13 (usuário: "algumas variações não tá pegando, como pega, pega pega"): palavra curta e repetida vem
+        # com certeza baixa (Low). Como só escuta com a tecla segurada, Low da lista também vale; Rejected não.
+        boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in CERTEZA_OK and texto
+        acao = acao_da_frase(texto, self.voz_frases()) if boa else None
+        if acao and not certeza_basta((resp or {}).get("confianca"), acao):
+            acao = None   # 10/12: "vai lá" ouvido com certeza baixa não manda o cão para longe
+        return acao, texto
+
+    def _voz_decidir(self, rec, id_, assobiou, gravado):
+        """Tecla solta: o que o caçador mandou → (resp do Windows, ação, texto, info do Gemini).
+        29/12 (registro de 28/12: a ordem levava 4 a 8 s quando o Windows ficava calado, porque o Gemini só começava depois
+        dos 2,5 s dele): o Gemini entra assim que o Windows recusa, ou aos 0,9 s de silêncio, e vale o primeiro que
+        entender. Com o Windows respondendo a tempo, nada sai do PC, como antes."""
+        t0, resp, texto = time.time(), None, ""
+        saida, pedido = [], None
+        espera = (0.3 if assobiou else self.VOZ_ESPERA_S) if rec else 0
+        while True:
+            passou = time.time() - t0
+            if rec and resp is None:
+                resp = rec.resposta(id_)
+                if resp is not None:
+                    acao, texto = self._voz_ler_windows(resp)
+                    if acao:
+                        return resp, acao, texto, None
+            win_fim = resp is not None or passou >= espera
+            if assobiou:
+                if win_fim:
+                    break
+            elif gravado and pedido is None and (win_fim or passou >= self.VOZ_GEMINI_APOS_S):
+                pedido = threading.Thread(target=lambda: saida.append(self._voz_gemini(gravado, "", None)), daemon=True, name="voz-gemini")
+                pedido.start()
+            if saida and saida[0][0]:
+                break
+            if win_fim and (pedido is None or not pedido.is_alive()):
+                break
+            time.sleep(0.03)
+        if rec and resp is None:
+            rec.parar_escuta(id_)
+        if assobiou:
+            return resp, "Callback", "(assobio)", None
+        a, t, info = saida[0] if saida else (None, "", None)
+        return resp, a, t or texto, info
+
     def _voz_uma_vez(self, rec, id_, segurar=None, sem_bipe=False, sem_mic=False):
         """Tecla apertada: bipe, escuta (palavra e assobio), solta, decide e manda o comando.
         segurar: só no teste (/api/voz_teste), segundos de "tecla" sem apertar nada; não manda comando ao cão."""
@@ -1029,26 +1076,7 @@ class VozCao:
                     gravado.append(bloco)
                 mic.fechar()
         marcas["soltou_ms"] = int((time.time() - inicio) * 1000)
-        resp = None
-        if pediu:
-            fim = time.time() + (0.3 if assobio.achou else self.VOZ_ESPERA_S)
-            while time.time() < fim and resp is None:
-                resp = rec.resposta(id_)
-                time.sleep(0.03)
-            if resp is None:
-                rec.parar_escuta(id_)
-        texto = (resp or {}).get("texto") or ""
-        # 09/12 23h13 (usuário: "algumas variações não tá pegando, como pega, pega pega"): palavra curta e repetida vem
-        # com certeza baixa (Low). Como só escuta com a tecla segurada, Low da lista também vale; Rejected não.
-        boa = (resp or {}).get("tipo") == "ouviu" and (resp or {}).get("confianca") in CERTEZA_OK and texto
-        acao = acao_da_frase(texto, self.voz_frases()) if boa else None
-        if acao and not certeza_basta((resp or {}).get("confianca"), acao):
-            acao = None   # 10/12: "vai lá" ouvido com certeza baixa não manda o cão para longe
-        if not acao and assobio.achou:
-            acao, texto = "Callback", "(assobio)"
-        gemini = None
-        if not acao and not segurar and gravado:
-            acao, texto, gemini = self._voz_gemini(gravado, texto, acao)
+        resp, acao, texto, gemini = self._voz_decidir(rec if pediu else None, id_, assobio.achou, None if segurar else gravado)
         marcas["fim_ms"] = int((time.time() - inicio) * 1000)
         if segurar:
             return {"resp": resp, "marcas": marcas, "assobio": assobio.achou}
@@ -1070,4 +1098,5 @@ class VozCao:
             self._voz_aviso(f"Voz: \"{texto}\" → {nome}" + (f". {r['aviso']}" if r.get("aviso") else ""))
         else:
             self._voz_aviso(f"Voz: {nome} não foi ({r.get('erro')})")
-        print("voz do cão:", texto, "→", acao, "ok" if r.get("ok") else r.get("erro"), "certeza:", (resp or {}).get("confianca"))
+        print("voz do cão:", texto, "→", acao, "ok" if r.get("ok") else r.get("erro"), "certeza:", (resp or {}).get("confianca"),
+              f"em {(marcas['fim_ms'] - marcas['soltou_ms']) / 1000:.1f} s")

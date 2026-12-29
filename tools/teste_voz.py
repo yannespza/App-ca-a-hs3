@@ -226,6 +226,112 @@ g2 = Falso(True); g2.cfg["luneta_tecla"] = "H"
 confere(g2.voz_cao_status()["teclas"][[k["k"] for k in g2.voz_cao_status()["teclas"]].index("H")]["ocupada"] == "luneta (app)"
         and "H" not in g2.voz_cao_status()["teclas_livres"], "tecla da luneta não aparece como livre para a voz")
 
+# 29/12: Windows e Gemini ao mesmo tempo (registro de 28/12: ordem de 4 a 8 s quando o Windows ficava calado)
+import json  # noqa: E402
+import time  # noqa: E402
+import earl_ia  # noqa: E402
+
+
+class Win:
+    """Reconhecedor do Windows de mentira: responde `r` depois de `s` segundos (None: fica calado)."""
+    def __init__(self, s=None, texto="", conf="Medium"):
+        self.t0, self.s, self.parou = time.time(), s, False
+        self.r = {"tipo": "ouviu", "texto": texto, "confianca": conf}
+
+    def resposta(self, _id):
+        if self.s is not None and time.time() - self.t0 >= self.s:
+            self.s = None
+            return self.r
+
+    def parar_escuta(self, _id):
+        self.parou = True
+
+
+class Voz(Falso):
+    def __init__(self, frase=None, s=0.4):
+        super().__init__(True)
+        self.frase, self.s, self.chamou = frase, s, 0
+
+    def _voz_gemini(self, gravado, texto, acao):
+        self.chamou += 1
+        time.sleep(self.s)
+        return ("Heel" if self.frase else None), (f"{self.frase} (Gemini)" if self.frase else texto), {"frase": self.frase}
+
+
+def decide(v, w, assobiou=False, gravado=(1,)):
+    t = time.time()
+    if w:
+        w.t0 = t
+    r = v._voz_decidir(w, "x", assobiou, list(gravado))
+    return r, time.time() - t
+
+
+v = Voz("junto"); r, s = decide(v, Win(0.3, "vem"))
+confere(r[1] == "Callback" and v.chamou == 0 and s < 0.6, f"o Windows entendeu: na hora, sem Gemini ({s:.1f} s)")
+v = Voz("junto"); w = Win(None); r, s = decide(v, w)
+confere(r[1] == "Heel" and "Gemini" in r[2] and s < 1.6 and w.parou, f"Windows calado: o Gemini responde sem esperar os 2,5 s ({s:.1f} s)")
+v = Voz("junto"); r, s = decide(v, Win(0.2, "sei lá", "Rejected"))
+confere(r[1] == "Heel" and s < 0.9, f"Windows recusou: o Gemini entra na hora ({s:.1f} s)")
+v = Voz("junto", s=3); r, s = decide(v, Win(1.4, "fica"))
+confere(r[1] == "Stay" and s < 1.7, f"Gemini demorando e o Windows respondeu: vale o Windows ({s:.1f} s)")
+v = Voz(None); r, s = decide(v, Win(2.0, "vem"))
+confere(r[1] == "Callback", "o Gemini não entendeu, mas o Windows ainda podia: espera por ele")
+v = Voz(None); r, s = decide(v, Win(0.2, "vai lá", "Low"))
+confere(r[1] is None and v.chamou == 1, "\"vai lá\" sem certeza continua não mandando o cão longe")
+v = Voz("junto"); r, s = decide(v, Win(None), assobiou=True)
+confere(r[1] == "Callback" and v.chamou == 0 and s < 0.5, "assobio: chama o cão na hora, sem Gemini")
+v = Voz(None); r, s = decide(v, Win(None))
+confere(r[1] is None and s < 2.8, f"ninguém entendeu: desiste ({s:.1f} s)")
+v = Voz("junto"); r, s = decide(v, None)
+confere(r[1] == "Heel" and s < 0.7, "reconhecedor do Windows fora do ar: vai direto ao Gemini")
+
+
+class Resp:
+    def __init__(self, frase):
+        self.b = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps({"frase": frase})}]}}]}).encode()
+
+    def read(self):
+        return self.b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
+
+pedidos = []
+
+
+def abrir(atrasos):
+    def f(req, timeout=None):
+        i = len(pedidos)
+        pedidos.append(req.full_url)
+        x = atrasos[min(i, len(atrasos) - 1)]
+        if x is None or x > timeout:
+            time.sleep(min(timeout, 6))
+            raise TimeoutError("The read operation timed out")
+        time.sleep(x)
+        return Resp("junto")
+    return f
+
+
+t = time.time(); r = earl_ia.entender_cao("K", b"wav", ["junto", "vem"], abrir=abrir([0.2])); s = time.time() - t
+confere(r == ("junto", None) and len(pedidos) == 1 and s < 0.5, "Gemini respondendo: um pedido só")
+pedidos.clear(); t = time.time(); r = earl_ia.entender_cao("K", b"wav", ["junto", "vem"], abrir=abrir([None, 0.3])); s = time.time() - t
+confere(r == ("junto", None) and len(set(pedidos)) == 2 and s < 2.4, f"primeiro modelo mudo (2 de 8 em 28/12): o outro responde ({s:.1f} s)")
+pedidos.clear(); t = time.time(); r = earl_ia.entender_cao("K", b"wav", ["junto", "vem"], abrir=abrir([None, None]), total=2.6); s = time.time() - t
+confere(r[0] is None and r[1] and s < 3.0, f"os dois mudos: desiste no tempo certo ({s:.1f} s)")
+
+
+def sem_net(req, timeout=None):
+    pedidos.append(1)
+    raise earl_ia.urllib.error.URLError("sem rede")
+
+
+pedidos.clear(); t = time.time(); r = earl_ia.entender_cao("K", b"wav", ["junto"], abrir=sem_net)
+confere(r[0] is None and len(pedidos) == 1 and time.time() - t < 0.5, "sem internet: desiste na hora, sem insistir")
+
 print()
 print("FALHAS:", falhas)
 sys.exit(1 if falhas else 0)

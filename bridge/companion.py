@@ -45,6 +45,7 @@ import extras
 import imagens
 import iniciantes
 import painel
+import ritmo
 import pequenos
 import cacapequena
 import marcos
@@ -1163,8 +1164,30 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             return None
         cache = self.__dict__.setdefault("_relevo", {})
         if nv not in cache:
-            cache[nv] = rotas.Relevo(carregar_json(os.path.join(BASE_DIR, f"relevo_{nv}.json"), {}) or {}, self.RELEVO_PASSO)
+            with self._relevo_lendo:                 # já sendo lido por precarregar_relevo: espera o fim, não lê duas vezes
+                if nv not in cache:
+                    cache[nv] = rotas.Relevo(carregar_json(os.path.join(BASE_DIR, f"relevo_{nv}.json"), {}) or {}, self.RELEVO_PASSO)
         return cache[nv]
+
+    _relevo_lendo = threading.Lock()
+
+    def precarregar_relevo(self):
+        """29/12: o relevo da última reserva usada (733 mil pontos no Colorado) era lido dentro do ciclo, ao entrar na
+        reserva: o app inteiro parava de 0,8 a 1,7 s. Agora é lido em segundo plano logo que o app abre."""
+        try:
+            arqs = glob.glob(os.path.join(BASE_DIR, "relevo_*.json"))
+            if not arqs or self.cfg.get("relevo_jogo", True) is False:
+                return
+            arq = max(arqs, key=os.path.getmtime)
+            nv = os.path.basename(arq)[len("relevo_"):-len(".json")]
+            cache = self.__dict__.setdefault("_relevo", {})
+            t0 = time.perf_counter()
+            with self._relevo_lendo:
+                if nv not in cache:
+                    cache[nv] = rotas.Relevo(carregar_json(arq, {}) or {}, self.RELEVO_PASSO)
+                    print(f"relevo de {nv} pronto em {time.perf_counter() - t0:.1f} s ({len(cache[nv].z)} pontos)")
+        except Exception as e:
+            print("relevo (antes da hora):", repr(e))
 
     # 08/12 07h15 (usuário: "calcule os teleportes pelo terreno e não pela barraca, porque ela pode bugar de novo; veja
     # antes o ponto para onde vou, para medir o terreno antes de chegar"). De longe o jogo não deixa medir (o terreno
@@ -6464,7 +6487,9 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 print(f"erro no passo {nome}:", traceback.format_exc())
             return None
         finally:
-            self._medir(nome, time.perf_counter() - t0)
+            seg = time.perf_counter() - t0
+            self._medir(nome, seg)
+            self.__dict__.setdefault("_tempos_ciclo", {})[nome] = seg
 
     def _medir(self, nome, seg):
         """06/12 23h33 (usuário: "algumas coisas estão demorando pra atualizar"): quanto cada parte do ciclo leva.
@@ -6480,7 +6505,11 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             av = self.__dict__.setdefault("_tempos_log", {})
             if time.time() - av.get(nome, 0) > 60:
                 av[nome] = time.time()
-                print(f"lento: {nome} levou {seg:.2f} s")
+                det = ""
+                if nome == "ciclo (total)":          # 29/12: quase todo ciclo lento não tinha um passo culpado
+                    p = sorted(self.__dict__.get("_tempos_ciclo", {}).items(), key=lambda x: -x[1])[:3]
+                    det = " (" + ", ".join(f"{a} {b:.2f}" for a, b in p) + ("; lendo o save" if getattr(self, "_pop_lendo", False) else "") + ")"
+                print(f"lento: {nome} levou {seg:.2f} s{det}")
 
     def lentidao(self):
         m = getattr(self, "_tempos", {}) or {}
@@ -6517,13 +6546,18 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
 
     def ciclo(self):
         t0 = time.perf_counter()
+        self._tempos_ciclo = {}
         try:
             self._ciclo()
         finally:
             self._medir("ciclo (total)", time.perf_counter() - t0)
 
     def _ciclo(self):
+        esp = time.perf_counter()
         with self.lock:
+            esp = time.perf_counter() - esp
+            self._medir("esperar o app soltar", esp)
+            self._tempos_ciclo["esperar o app soltar"] = esp
             self._passo("escrever_hud", self.escrever_hud)
             if (not ARMA_TIPOS or not TITULOS_JOGO) and time.time() - getattr(self, "_armas_em", 0) > 60:
                 self._armas_em = time.time()
@@ -7988,6 +8022,7 @@ painel.ligar(nome_especie=nome_especie, grupo_de=grupo_de, distancia_m=distancia
 
 def main():
     global APP, ATUALIZADOR
+    ritmo.ajustar()
     cfg = carregar_config()
     url = f"http://localhost:{cfg['porta']}"
     if "--aguardar-porta" in sys.argv:
@@ -8057,6 +8092,7 @@ def main():
     print(f"Pasta do mod: {APP.cfg['pasta_mod']}")
     if not os.path.isdir(APP.cfg["pasta_mod"] or ""):
         print("Mod ainda não instalado: abra o app e siga a tela Instalação.")
+    threading.Thread(target=APP.precarregar_relevo, daemon=True, name="relevo").start()
     threading.Thread(target=APP.loop, daemon=True).start()
     threading.Thread(target=APP.vigia, daemon=True).start()
     try:      # 06/12: pesquisa da posição ao vivo dos bandos (só leitura da memória do jogo; só com pedido em dev\)
