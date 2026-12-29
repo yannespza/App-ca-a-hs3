@@ -355,7 +355,9 @@ local function noQuadro(pawn)
         local L = LG.livre(pawn, { X = F.x, Y = F.y, Z = F.z }, { X = b.q.X, Y = b.q.Y, Z = b.q.Z + 20 })
         local ve = (1 - L) * b.dist < 1.5                                                                -- o traço para na pele do bicho
         anotar(b.id, b.especie, ve and 5 or 4, b.d, b.lado)
-        b.q, b.d, b.lado = nil, nil, nil
+        b.alto = math.floor((math.deg(math.asin((b.q.Z - F.z) / b.d)) - F.pitch) * 10 + 0.5) / 10       -- onde ele está na foto, em graus
+        b.lado = math.floor(b.lado * 10 + 0.5) / 10
+        b.q, b.d = nil, nil
         if ve then b.meio = math.floor(b.meio * 1000) / 1000; v[#v + 1] = b end
     end
     return v
@@ -369,12 +371,17 @@ local function ligarFlash(a, c, pawn)
     elseif F.mostrar then d = LG.distancia(pawn:K2_GetActorLocation(), F.x, F.y) / 100 end
     d = math.max(1.5, math.min(20, d))
     local t = LG.tf({ X = 0, Y = 0, Z = 0 })
-    local sobe = d > 5 and 13 or 0                       -- bicho longe: o facho mira acima do mato da frente, que estourava
-    t.Rotation = { X = 0, Y = -math.sin(rad(sobe / 2)), Z = 0, W = math.cos(rad(sobe / 2)) }
+    -- bicho longe: o facho mira um pouco acima dele, para não estourar o mato da frente. 29/12 (urso-negro a 9 m, na borda da
+    -- foto): mirava sempre no meio e 13 graus para cima, e quem estava de lado recebia um terço da luz. Agora mira no bicho.
+    local b = F.bichos and F.bichos[1]
+    local sobe = b and b.alto and (b.alto + (d > 5 and 7 or 2)) or (d > 5 and 13 or 0)
+    local vira = b and b.lado or 0
+    local sp, cp, sy, cy = math.sin(rad(sobe / 2)), math.cos(rad(sobe / 2)), math.sin(rad(vira / 2)), math.cos(rad(vira / 2))
+    t.Rotation = { X = sp * sy, Y = -sp * cy, Z = cp * sy, W = cp * cy }
     local l = a:AddComponentByClass(StaticFindObject("/Script/Engine.SpotLightComponent"), false, t, false)
     l:SetMobility(2); l:SetIntensityUnits(1); l:SetAttenuationRadius(7000.0)
     l:SetOuterConeAngle(d > 5 and 38.0 or 55.0); l:SetInnerConeAngle(d > 5 and 6.0 or 18.0)
-    F.forca = (d > 5 and 30000.0 or 45000.0) * d * d
+    F.forca = (d > 5 and 26000.0 or 45000.0) * d * d
     l:SetIntensity(F.forca)
 end
 
@@ -425,9 +432,9 @@ local function passo(ctx)
                 F.visto = F.visto or os.clock()
                 F.menor = math.min(F.menor or d, d)
                 local ha = os.clock() - F.visto
-                if d <= BOM then                         -- perto: até 4 s por um enquadramento melhor
+                if d <= BOM then                         -- perto: até 6 s por um enquadramento melhor
                     F.bom = F.bom or os.clock()
-                    if v[1].meio > 0.95 or os.clock() - F.bom > 4 then F.bichos, F.fase = v, 4 end
+                    if v[1].meio > 0.97 or os.clock() - F.bom > 6 then F.bichos, F.fase = v, 4 end
                 elseif ha > ESPERA_PERTO or d > F.menor + 3 or (meio < 0.9 and F.meio and meio < F.meio) then
                     F.bichos, F.fase = v, 4              -- parou longe, começou a ir embora ou está saindo pelo lado
                 end

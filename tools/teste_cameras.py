@@ -447,6 +447,15 @@ with tempfile.TemporaryDirectory() as PASTA2:
             == [["Sexo", "Macho"], ["Idade aproximada", "Maduro"], ["Zona", "Bebida, a 15 m da câmera"]], "detalhes de um veado sozinho na zona dele")
     confere(dict(cameras.detalhes_foto({"quem": [{"especie": VEADO, "sexo": 0, "idade": "jovem"}] * 2 + [{"especie": VEADO, "sexo": 1, "idade": "maduro"}]}))["Idade aproximada"]
             == "2 jovens e 1 madura", "detalhes: plural e feminino certos")
+    # onde o bicho está na foto e as sombras em volta dele
+    x_, y_, r_f = cameras.lugar_na_foto({"lado": 26, "alto": 0, "dist": 9}, 960, 540)
+    confere(round(x_) == 960 and round(y_) == 270 and cameras.lugar_na_foto({"dist": 9}, 960, 540) is None, "lugar na foto: 26° é a borda; mod antigo, sem ângulo, não mexe")
+    from PIL import Image as Im
+    cena_ = Im.new("RGB", (960, 540), (120, 140, 60))
+    cena_.paste((12, 10, 9), (380, 180, 580, 400))
+    cl = cameras.clarear_bicho(cena_, cameras.lugar_na_foto({"lado": 0, "alto": 0, "dist": 4}, 960, 540))
+    confere(cl.getpixel((480, 290))[0] > 25 and cl.getpixel((20, 20)) == (120, 140, 60) and cameras.clarear_bicho(Im.new("RGB", (960, 540), (120,) * 3), (480, 270, 200)).getpixel((480, 270)) == (120,) * 3,
+            "bicho escuro contra a luz: clareia só ele; bem iluminado: não mexe")
     # o script do mod de verdade, com bichos de mentira
     lua = next((c for c in ("lua5.4", "lua") if shutil.which(c)), None)
     if lua and os.name != "nt":
@@ -472,10 +481,23 @@ noQuadro({}); cena[1] = a(1, "pato", -500, 0); noQuadro({})
 local l, n = registro()
 print(#v, v[1].id, n)
 for _, b in ipairs(l) do print(b.id, b.especie, b.esperado, b.porque, b.dist, b.lado) end
+-- o flash aponta para o bicho: gira o eixo da frente (1,0,0) pela rotação pedida
+LG.tf = function() return {} end
+function StaticFindObject() end
+local giro
+local luz = setmetatable({}, { __index = function() return function() end end })
+F.bichos = { { dist = 9, lado = 18, alto = -4 } }
+ligarFlash({ AddComponentByClass = function(_, _, _, t) giro = t.Rotation; return luz end })
+local x, y, z, w = giro.X, giro.Y, giro.Z, giro.W
+local fx, fy, fz = 1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)
+print("flash", math.floor(math.deg(math.atan(fy, fx)) + 0.5), math.floor(math.deg(math.asin(fz)) + 0.5), math.floor((x*x+y*y+z*z+w*w) * 1000 + 0.5))
+print("foto", v[1].lado, v[1].alto)
 ''')
         r_ = subprocess.run([lua, arq_l], capture_output=True, text=True)
         linhas = [x.split("\t") for x in r_.stdout.strip().split("\n")]
         por_id = {x[0]: x[1:] for x in linhas[1:]}
+        confere(por_id.pop("flash", None) == ["18", "3", "1000"], "mod: o flash mira no bicho da borda, um pouco acima dele")
+        confere([round(float(q), 1) for q in por_id.pop("foto", [0, 0])] == [3.8, 0.0], "mod: manda onde o bicho está na foto")
         confere(not r_.stderr and linhas[0] == ["1", "5", "6"], f"mod: só o veado está na foto, seis no registro ({r_.stderr[:200] or linhas[0]})")
         confere(por_id.get("1", [0] * 5)[2] == "longe" and por_id["1"][3] in ("30.0", "30") and por_id["2"][2] == "fora" and por_id["2"][4] == "90" and por_id["3"][2] == "longe"
                 and por_id["4"][2] == "tapado" and por_id["5"][2] == "na_foto" and por_id["8"][2] == "altura" and "6" not in por_id,

@@ -173,7 +173,43 @@ def situacao_viva(cam, b):
 
 
 # ---------------------------------------------------------------- a foto: do que o jogo exporta ao JPG da câmera
-def tratar_foto(cor, destino, faixa_esq, faixa_dir):
+LENTE = 52                                         # graus, igual ao FOV do mod
+
+
+def lugar_na_foto(b, w, h):
+    """(x, y, raio) em pontos da imagem onde está o bicho `b` do mod (lado e alto em graus, dist em m); None sem os ângulos."""
+    lado, alto, d = b.get("lado"), b.get("alto"), b.get("dist")
+    if not all(isinstance(v, (int, float)) for v in (lado, alto, d)) or abs(lado) > 40 or abs(alto) > 40 or d <= 0:
+        return None
+    f = w / 2 / math.tan(math.radians(LENTE / 2))
+    r = max(40, min(h * 0.45, f * 0.9 / d))
+    return w / 2 + f * math.tan(math.radians(lado)), h / 2 - f * math.tan(math.radians(alto)), r
+
+
+def clarear_bicho(im, alvo, quer=58):
+    """Abre as sombras só em volta do bicho quando ele saiu escuro, contra a luz. Só de dia: à noite viraria uma auréola."""
+    from PIL import Image, ImageDraw, ImageFilter
+    x, y, r = alvo
+    cx = tuple(round(v) for v in (max(0, x - r * 0.6), max(0, y - r * 0.6), min(im.width, x + r * 0.6), min(im.height, y + r * 0.6)))
+    if cx[2] - cx[0] < 8 or cx[3] - cx[1] < 8:
+        return im
+    hist = im.crop(cx).convert("L").histogram()           # o terço mais escuro é o bicho; o resto é o capim em volta dele
+    conta, m = 0, 4
+    for v, n in enumerate(hist):
+        conta += n
+        if conta >= sum(hist) * 0.35:
+            m = max(4, v)
+            break
+    if m >= quer:
+        return im
+    g = max(0.6, math.log(quer / 255) / math.log(m / 255))
+    claro = im.point([round(255 * (v / 255) ** g) for v in range(256)] * len(im.getbands()))
+    masc = Image.new("L", im.size, 0)
+    ImageDraw.Draw(masc).ellipse((x - r, y - r, x + r, y + r), fill=255)
+    return Image.composite(claro, im, masc.filter(ImageFilter.GaussianBlur(r * 0.45)))
+
+
+def tratar_foto(cor, destino, faixa_esq, faixa_dir, bicho=None):
     """De dia sai colorida. Escura demais (noite), usa a foto com o flash (<ref>_flash.png) e vira preto e branco, como a
     câmera de verdade com infravermelho; o fundo ganha um fio de detalhe da cor pura (<ref>_ir.png)."""
     from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageStat
@@ -195,6 +231,9 @@ def tratar_foto(cor, destino, faixa_esq, faixa_dir):
     else:
         im = im.point([round(255 * (v / 255) ** 0.86) for v in range(256)] * 3)       # abre um pouco as sombras
         ruido = Image.effect_noise((w, h), 7)
+    alvo = lugar_na_foto(bicho, w, h) if isinstance(bicho, dict) else None
+    if alvo and not noite:                       # 29/12: a corça contra a luz saiu quase preta
+        im = clarear_bicho(im, alvo)
     im = Image.blend(im, ImageChops.overlay(im, Image.merge("RGB", [ruido] * 3)), 0.35)
     vin = Image.radial_gradient("L").resize((w, h)).point([255 - round(max(0, v - 130) * 0.4) for v in range(256)])
     im = ImageChops.multiply(im, Image.merge("RGB", [vin] * 3))
@@ -280,7 +319,7 @@ def tempo_no_lugar(f):
         t = "já estava lá"
     elif m < 5:
         t = "menos de 5 min"
-    elif m < 60:
+    elif round(m / 5) * 5 < 60:
         t = f"{cerca} {round(m / 5) * 5} min"
     else:
         q = round(m / 10) * 10
@@ -756,7 +795,8 @@ class Cameras:
         arq = f"{cam['id']}_{int(time.time() * 10)}.jpg"
         os.makedirs(self.cam_pasta(), exist_ok=True)
         try:
-            ir_usada = tratar_foto(cor, os.path.join(self.cam_pasta(), arq), str(cam["nome"]).upper(), f"DIA {dia}   {hora_txt(hora)}")
+            ir_usada = tratar_foto(cor, os.path.join(self.cam_pasta(), arq), str(cam["nome"]).upper(), f"DIA {dia}   {hora_txt(hora)}",
+                                   next((b for b in ev.get("bichos") or [] if isinstance(b, dict)), None) if isinstance(ev.get("bichos"), list) else None)
         except Exception as e:
             print("foto da câmera:", repr(e))
             return
