@@ -806,6 +806,42 @@ function desenharBarracas(d) {
   }
 }
 
+// ---- comedouros (29/12): tambor de grãos que chama uapitis e veados
+const grupoComedouros = L.layerGroup().addTo(mapa);
+let comedouroTexto = "";
+async function comedouro(acao, id) {
+  const c = (ultimoEstado || {}).comedouros || {};
+  if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.", "Desmontar")) return;
+  if (acao === "abastecer" && !await perguntar(`Encher de milho por $${fmt(c.preco_milho)}?`, "Encher")) return;
+  mapa.closePopup();
+  const r = await post("/api/comedouro", { acao, id }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  if (!r.ok) perguntar(r.erro || "Não deu certo.", "Ok");
+}
+async function modoComedouro() {
+  const c = (ultimoEstado || {}).comedouros || {}, n = (c.lista || []).length;
+  if (n >= c.max) return perguntar(`Você já tem ${c.max} comedouros nesta reserva. Desmonte um primeiro.`, "Ok");
+  if (!await perguntar(`Montar um comedouro 10 m à sua frente, por $${fmt(c.preco)}?\n(${n} de ${c.max} nesta reserva)\n\nEle chama uapitis e veados a até 300 m, um tipo por vez, e para quando algum chega a menos de 10 m. O milho dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas (de 30 s a 1 min).\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.`, "Montar")) return;
+  comedouro("montar");
+}
+function desenharComedouros(d) {
+  const c = d.comedouros || {}, lista = d.em_reserva ? c.lista || [] : [], b = $("btn-comedouro");
+  if (b) b.style.display = c.ligado ? "" : "none";
+  if ($("comedouro-n")) $("comedouro-n").textContent = `${lista.length}/${c.max || 10}`;
+  const t = JSON.stringify([lista, c.ligado]);
+  if (t === comedouroTexto) return;
+  comedouroTexto = t;
+  grupoComedouros.clearLayers();
+  for (const m of lista) {
+    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `milho: ${m.milho}%` : "sem milho";
+    L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca mk-comedouro ${m.pendente || !m.milho || !c.ligado ? "pendente" : ""}">${imgMapa("DA_DecoyElk_MapIconData", "🌽", "img-jogo")}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 390 })
+      .bindTooltip(`${esc(m.nome)} (${sit})`)
+      .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(m.nome)}</b><br><small>${sit}${m.milho > 0 && !m.pendente ? `, acaba em ${fmt(Math.ceil(m.resta_h))} h do jogo` : ""}</small><br>
+        <button class="btn-papel verde" style="margin-top:6px" onclick="comedouro('abastecer','${esc(m.id)}')" title="Chegue a menos de 30 m dele">Encher de milho ($${fmt(c.preco_milho)})</button><br>
+        <button class="btn-papel" style="margin-top:6px" onclick="comedouro('desmontar','${esc(m.id)}')">Desmontar</button></div>`)
+      .addTo(grupoComedouros);
+  }
+}
+
 async function tirarPino() {
   $("btn-tirar-pino").style.display = "none";
   if (marcPino) { mapa.removeLayer(marcPino); marcPino = null; }
@@ -946,6 +982,7 @@ function atualizarMarcadores(d) {
   desenharParadas(d);
   window._rastreados = d.rastreados || [];
   desenharBarracas(d);
+  desenharComedouros(d);
   desenharCao(d);
   desenharMarcas(d);
   if (typeof desenharCameras === "function") desenharCameras(d);
