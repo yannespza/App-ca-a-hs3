@@ -106,7 +106,7 @@ painel._vivos_tocaia = lambda c: []
 populacao.calibrar([{"especie": VEADO, "faixa_idade": k, "idade_dias": d} for k, d in ((1, 401), (1, 667), (2, 767), (2, 1062), (3, 1128), (3, 1460), (5, 1829), (5, 2219))])
 k = App()
 d1 = k.dono_da_pegada("7", VEADO)
-confere(d1["sexo"] == "fêmea" and d1["idade"] == "adulto jovem · 2,3 anos" and d1["peso"].endswith(" kg") and "a" in d1["peso"], f"pegada: sexo, idade e peso de quem deixou ({d1})")
+confere(d1["sexo"] == "fêmea" and d1["idade"] == "adulto jovem" and d1["peso"].endswith(" kg") and "a" in d1["peso"], f"pegada: sexo, idade e peso de quem deixou ({d1})")
 confere(k.dono_da_pegada("7", BISAO) == {} and k.dono_da_pegada("999", VEADO) == {} and k.dono_da_pegada(None) == {}, "número de outra espécie ou desconhecido: nada")
 k.lista = [{"id": 7, "especie": VEADO, "sexo": 1, "faixa_idade": 2, "idade_dias": 850, "peso_kg": 60.0, "genetica": 0.4, "x": 1, "y": 1}]
 confere(k.dono_da_pegada("7", VEADO)["peso"] == "57 a 65 kg", "perto: a faixa sai do peso que o jogo deu")
@@ -114,6 +114,7 @@ k.especie_por_nome = lambda n: VEADO
 s = k.dados_situacao("rastro", "Pegada", "Veado-de-cauda-branca", "", "AnimalSex=Fêmea;TrackAge=Recente;Heading=Norte;CreatureId=7")
 rot = [x[0] for x in s["linhas"]]
 confere(rot == ["Animal", "Peso", "Rastro", "Rumo", "Rastrear"] and "já marcado" in s["linhas"][1][1], f"card da pegada: animal, peso, rastro e rumo ({s['linhas']})")
+confere(" anos" not in str(s["linhas"]), "card da pegada: idade só em faixa, sem os anos")
 confere("enética" not in str(s["linhas"]) and "%" not in str(s["linhas"]), "card da pegada não mostra a genética")
 s2 = k.dados_situacao("rastro", "Pegada", "Veado-de-cauda-branca", "", "AnimalSex=Macho;AnimalAge=Adulto;TrackAge=Recente;Heading=Norte;CreatureId=999")
 confere([x[0] for x in s2["linhas"]] == ["Animal", "Rastro", "Rumo", "Rastrear"] and s2["linhas"][0][1] == "Macho · Adulto", "animal que o app não conhece: só o que o jogo mostra, como antes")

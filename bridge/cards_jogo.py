@@ -454,7 +454,7 @@ class CardsJogo:
                 return {}                       # o número se repete entre reservas: a espécie tem que bater
             out = {"sexo": earl_animais.SEXO.get(a.get("sexo"))}
             if a.get("k") is not None:
-                out["idade"] = earl_animais.IDADES[a["k"]] + (f" · {earl_animais.anos_txt(a['idade_dias'])}" if a.get("idade_dias") else "")
+                out["idade"] = earl_animais.IDADES[a["k"]]      # 29/12 (usuário: "só a faixa"): sem os anos
             exato = a["peso_kg"] if a.get("fonte") == "visto" and isinstance(a.get("peso_kg"), (int, float)) else None
             p = self.faixa_peso(id_, exato) if exato else earl_animais.peso_faixa(self, a)      # exato: a mesma faixa do binóculo
             if p:
