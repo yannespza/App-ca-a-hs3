@@ -187,15 +187,16 @@ for esp, x in (("Elk", 9000.0), ("Wolf.Gray", 9000.0), ("Deer.WhiteTail", 60000.
 grita = lambda: [g.BICHOS[k].AnimalBehaviourComp.bCanExecuteVocalization for k in (1, 2, 3, 4)]  # noqa: E731
 passo(13)
 m.calar()
-confere(grita() == [True] * 4, "silêncio: antes da primeira chamada não mexe em ninguém")
+confere(grita() == [True] * 4, "silêncio: enquanto o tambor é montado, não mexe em ninguém")
 passo(1)
 g.BICHOS[4].AnimalBehaviourComp.Vocalization = 5
 m.calar()
 confere(grita() == [False, True, True, True], "silêncio: cala o uapiti atraído; lobo, veado longe e grito de alarme continuam")
+confere([g.BICHOS[k].AnimalBehaviourComp.Vocalization for k in (1, 2, 4)] == [255, 1, 5], "silêncio: a voz pedida é apagada só em quem está calado")
 g.BICHOS[1].AnimalBehaviourComp.bCanExecuteVocalization = True
 g.AGORA += 95
 m.calar()
-confere(grita()[0] is True, "silêncio: sem chamada há 90 s, larga os bichos como o jogo quiser")
+confere(grita()[0] is True, "silêncio: sem comedouro ativo, larga os bichos como o jogo quiser")
 lua, g, m, passo = jogo()
 lua.execute("SEM_ISCA = true")
 passo(15)

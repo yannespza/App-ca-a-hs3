@@ -1723,5 +1723,7 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   `convert_lua_table_to_struct`). No UE4SS, `push_arrayproperty` mede `lua_rawlen(L, 1)` (a tabela de fora, não a lista) e tira o item errado da
   pilha. Vale para qualquer lista dentro de estrutura. Usar o objeto do jogo: `AnimalTags` do CDO do chamador, que é copiado por `CopyCompleteValue`.
 - Atraídos, eles gritam o tempo todo (`EAnimalVocalization` 1, corte): 17 em 95 s. `AnimalBehaviourComp.bCanExecuteVocalization = false` cala;
-  o jogo religa a cada mudança de estado, então vai de 0,1 em 0,1 s: 7 em 227 s. Alarme é 4 e 5 (deixar passar).
+  o jogo religa a cada mudança de estado: de 0,1 em 0,1 s ainda foram 7 em 227 s. A cada quadro (15 ms) e com `Vocalization = 255`: 0 em
+  120 s, alternado minuto a minuto com o silêncio antigo. Alarme é 4 e 5 (deixar passar): aparece com caçador e cães a 10 m do ponto.
+- 25 min depois da 1ª chamada, 5 uapitis a 5, 8, 13, 13 e 15 m do ponto (o destino de ~15 m não é um limite).
 - Teleporte para ladeira forte: o pouso acerta o chão, mas o caçador pode escorregar e desmaiar.

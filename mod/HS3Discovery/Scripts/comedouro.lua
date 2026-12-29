@@ -204,6 +204,7 @@ end
 -- 30 s com o milho cheio, 45 s na metade, 1 min no fim
 function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
 
+local ativoEm = 0           -- última vez em que havia comedouro com milho e você por perto (liga o silêncio)
 local ultima = {}           -- id -> hora do último pedido
 local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
 local vez = {}              -- id -> qual tipo foi chamado por último
@@ -216,6 +217,9 @@ local function atrair(l, eu, ctx)
         if travado then ctx.log("comedouro: o jogo fechou durante a última chamada; atração desligada") end
     end
     if travado then return end
+    for _, b in pairs(l) do                                     -- com milho e você por perto: vale o silêncio
+        if b.cheio and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then ativoEm = os.time(); break end
+    end
     for id, b in pairs(l) do
         if b.cheio and os.time() - (ultima[id] or 0) >= M.intervalo(b.milho) and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then
             ultima[id] = os.time()
@@ -238,7 +242,6 @@ local function atrair(l, eu, ctx)
             end)
             os.remove(TRAVA)
             chamadas[id] = (chamadas[id] or 0) + 1
-            M.chamou()
             if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
             elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. tipo.nome) end
             return                                              -- um comedouro por passada
@@ -249,9 +252,9 @@ end
 -- ------------------------------------------------------------ silêncio
 -- 29/12 17h56 (dono: "como poderíamos atraí-los sem que eles gritem tanto?"): atraído, o bicho responde com o grito de
 -- corte o tempo todo (17 gritos em 95 s, 6 uapitis). O jogo tem uma chave por bicho, bCanExecuteVocalization, que ele
--- mesmo religa a cada mudança de estado: desligada a cada 0,25 s, sobraram 5. Aqui, a cada 0,1 s. Grito de alarme passa.
-local mudos, mudosEm, chamouEm = {}, 0, 0
-function M.chamou() chamouEm = os.time() end
+-- mesmo religa a cada mudança de estado: desligada a cada 0,1 s, ainda escapavam ~2 por minuto. A cada quadro, e apagando
+-- também a voz pedida (Vocalization = 255), foram 0 em 2 minutos com 5 uapitis em volta. Grito de alarme (4 e 5) passa.
+local mudos, mudosEm = {}, 0
 local lugares = {}
 local function listarMudos()
     mudos = {}
@@ -260,13 +263,13 @@ local function listarMudos()
             if not ok(a) or not daLista(a.SpeciesTag.TagName:ToString()) then return end
             local p = a:K2_GetActorLocation()
             for _, b in pairs(lugares) do
-                if LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
+                if b.cheio and LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
             end
         end)
     end
 end
 function M.calar()
-    if not LG or os.time() - chamouEm > 90 or _G.HS3_CAMFOTO then mudos = {}; return end
+    if not LG or os.time() - ativoEm > 5 or _G.HS3_CAMFOTO then mudos = {}; return end
     if os.time() - mudosEm >= 5 then mudosEm = os.time(); listarMudos() end
     for i = #mudos, 1, -1 do
         local a = LG.ator(mudos[i])
@@ -274,8 +277,13 @@ function M.calar()
         else
             pcall(function()
                 local b = a.AnimalBehaviourComp
-                local alarme = b.Vocalization == 4 or b.Vocalization == 5
-                if b.bCanExecuteVocalization ~= alarme then b.bCanExecuteVocalization = alarme end
+                local v = b.Vocalization
+                if v == 4 or v == 5 then
+                    if not b.bCanExecuteVocalization then b.bCanExecuteVocalization = true end
+                    return
+                end
+                if b.bCanExecuteVocalization then b.bCanExecuteVocalization = false end
+                if v ~= 255 then b.Vocalization = 255 end
             end)
         end
     end
