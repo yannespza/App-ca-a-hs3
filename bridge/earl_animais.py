@@ -118,6 +118,9 @@ def _anos(dias):
     return f"{dias / 365:.1f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
+faixa_kg = _faixa_kg
+
+
 def faixas_texto(c, especie, maior=None):
     """{"Jovem": "1 a 2 anos; macho 40 a 52 kg; fêmea 32 a 36 kg", ...} da espécie, para o Earl. None sem base nenhuma."""
     out, medidas = {}, populacao.faixas(especie, maior)
