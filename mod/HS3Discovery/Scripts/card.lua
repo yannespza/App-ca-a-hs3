@@ -128,6 +128,20 @@ function encherAnel(DIR, a)
     if not SETA.anelLog then SETA.anelLog = true; print("[HS3Companion] anel do E: ativo\n") end
     if not ok(SETA.im) then SETA.im = FindFirstOf("HS3PlayerControllerComponent_InteractionManager") end
     if not SETA.total then
+        -- 29/12 (medido no jogo, sonda_rastro): o rastrear da pegada pede 1,0 s (botão W_TrackAnimal do aviso, campo
+        -- "Hold Time Threshold"), e não os 0,5 s do E comum. O anel enchia na metade do tempo e parecia pronto antes da hora.
+        -- Uma varredura só, na primeira vez que o anel aparece; os moldes guardam 0 e ficam de fora.
+        pcall(function()
+            for _, b in ipairs(FindAllOf("W_TrackAnimal_C") or {}) do
+                pcall(function()
+                    local v = ok(b) and b["Hold Time Threshold"] or 0
+                    if type(v) == "number" and v > 0 and v <= 5 and v > (SETA.total or 0) then SETA.total = v end
+                end)
+            end
+        end)
+        if SETA.total then print(string.format("[HS3Companion] anel do E: o jogo pede %.2f s para rastrear\n", SETA.total)) end
+    end
+    if not SETA.total then
         pcall(function() SETA.total = FindFirstOf("GA_HS3Interact_C").HoldTimeForHoldInteract end)
         if not SETA.total or SETA.total <= 0 then pcall(function() SETA.total = FindFirstOf("HS3GameplayAbility_Interact").HoldTimeForHoldInteract end) end
         if not SETA.total or SETA.total <= 0 then SETA.total = 0.5 end

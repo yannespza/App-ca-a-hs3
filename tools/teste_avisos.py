@@ -44,6 +44,15 @@ _abate = fontes["main.lua"][fontes["main.lua"].index("local esp = especiePorId[t
 confere('type(esp.TagName) == "userdata"' in _abate[:_abate.index("IsCaliberCompatibleWithAnimal")],
         "mod: no abate, a espécie só vai para o jogo se for um nome do jogo de verdade")
 
+# 29/12: o anel do "segure E" da pegada usa o tempo que o jogo pede para rastrear (1,0 s), não o do E comum (0,5 s)
+_anel = fontes["card.lua"][fontes["card.lua"].index("function encherAnel"):]
+confere(_anel.index('"Hold Time Threshold"') < _anel.index("HoldTimeForHoldInteract"), "mod: o anel do E lê primeiro o tempo do rastrear")
+# 29/12 15h: a lista "Contratos de história" da Reputação fechava sozinha (a tela era refeita a cada atualização)
+_app = open(os.path.join(RAIZ, "bridge", "web", "app.js"), encoding="utf-8").read()
+_rep = _app[_app.index("function renderReputacao"):_app.index("// ---- menu ☰ do topo")]
+confere("el.innerHTML !== html" not in _rep and "html === repHtml" in _rep and "d.open = true" in _rep,
+        "app: a Reputação só é refeita quando muda, e mantém aberta a lista que estava aberta")
+
 # --- instalador: desliga no UE4SS os ganchos sem uso, sem tocar no resto
 d = tempfile.mkdtemp()
 os.makedirs(os.path.join(d, "ue4ss"))

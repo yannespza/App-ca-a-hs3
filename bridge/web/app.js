@@ -1627,7 +1627,7 @@ async function moRecarregar() {
   if (b) b.textContent = r.ok ? "✔ Pedido enviado ao jogo" : (r.erro || "Não deu");
   setTimeout(() => renderArmario(true), 2500);
 }
-let agentesDados = [], earlDados = null;
+let agentesDados = [], earlDados = null, repHtml = "";
 // ---- Reputação dentro do escritório do Earl (aba) e layout vertical do PC
 function abrirAgentes() {
   document.querySelector('.segmentos button[data-seg="reputacao"]')?.click();
@@ -1640,14 +1640,22 @@ function renderReputacao() {
     <div class="b"><i style="width:${Math.round(a.progresso * 100)}%"></i></div>
     <small>${extra ? extra + " · " : ""}${a.proximo ? `faltam ${fmt(a.proximo - a.valor)} para o nível ${a.nivel + 1}` : "nível máximo"}</small>
     ${a.sequencia != null ? `<div class="rep-seq" title="Sequência do jogo: cada contrato concluído soma; falhar ou abortar zera. Dá bônus de reputação, até 25."><span>Sequência</span><div class="b"><i style="width:${Math.round(100 * Math.min(25, a.sequencia) / 25)}%"></i></div><b>${a.sequencia}/25</b></div>` : ""}
-    ${a.historia ? `<details class="rep-hist"><summary>Contratos de história: <b>${a.historia.feitos} de ${a.historia.total}</b></summary>
+    ${a.historia ? `<details class="rep-hist" data-ag="${esc(a.nome)}"><summary>Contratos de história: <b>${a.historia.feitos} de ${a.historia.total}</b></summary>
       ${a.historia.lista.map(h => `<div class="${h.feito ? "feito" : ""}">${h.feito ? "✔" : "○"} ${esc(h.titulo)}</div>`).join("")}
       <small>Os novos destravam com o nível de reputação deste agente.</small></details>` : ""}</div>`;
   const e = earlDados;
   const html = (agentesDados.length ? `<div class="rep-sec">Agentes desta reserva</div>${agentesDados.map(a => ag(a)).join("")}` : `<p class="vazio">Entre numa reserva para ver os agentes.</p>`)
     + (e ? `<div class="rep-sec" style="margin-top:12px">Earl · todas as reservas</div>${ag(Object.assign({}, e, { nome: "Earl Whitaker" }), `${e.contratos} contrato${e.contratos === 1 ? "" : "s"} pago${e.contratos === 1 ? "" : "s"}`)}` : "")
     + `<p class="sub" style="margin-top:10px">Cada nível dos agentes pede 200 pontos (até 1000). Contrato diário do jogo dá 10 (fácil), 25 (médio) ou 50 (difícil). O Earl ganha pontos com os contratos dele e perde quando você aborta. A patente soma os agentes de todas as reservas e o Earl.</p>`;
-  if (el.innerHTML !== html) el.innerHTML = html;
+  // 29/12 15h (usuário: "quando clico em contratos de história, ele abre e fecha rápido, não dá tempo de ler"): a tela era
+  // comparada com o que o navegador guarda, que nunca é igual ao texto montado aqui (lista aberta ganha "open"), e por
+  // isso era refeita a cada atualização, fechando a lista. Agora compara com o último texto montado e, quando refaz,
+  // deixa abertas as listas que estavam abertas.
+  if (html === repHtml && el.firstChild) return;
+  const abertos = new Set([...el.querySelectorAll("details[open]")].map(d => d.dataset.ag));
+  el.innerHTML = html;
+  repHtml = html;
+  el.querySelectorAll("details").forEach(d => { if (abertos.has(d.dataset.ag)) d.open = true; });
 }
 // ---- menu ☰ do topo (03/12)
 function alternarMenuTopo(ev) {
