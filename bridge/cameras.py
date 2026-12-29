@@ -723,6 +723,9 @@ class Cameras:
             esp = [b for b in vistos if b.get("esperado")]
             if esp and all(b.get("porque") == "fora" for b in esp):
                 pas["so_aqui"] = True       # ficaram ao lado ou atrás: tentar de novo só com alguém já na frente
+                if cam:                     # e pelo resto do dia, para a espécie (16 patos no lago atrás da Câmera 6: 90 s perdidos a cada vez)
+                    cam["so_frente"] = {"yaw": cam["yaw"], "dia": self.dados.get("dia_jogo") or 0,
+                                        "especies": sorted({b.get("especie") for b in esp if b.get("especie")} | set(self._cam_so_frente(cam)))}
         if not ev.get("ok"):
             # "calmo" (o jogo carregando) e "ocupada" não chegaram a olhar o lugar
             self._cam_de_novo(pas, contou=ev.get("motivo") not in ("calmo", "ocupada", "jogo"))
@@ -1058,6 +1061,11 @@ class Cameras:
         self._cam_viv = novo
         return novo
 
+    def _cam_so_frente(self, cam):
+        """Espécies que hoje só andam ao lado ou atrás desta câmera (vale até ela ser virada)."""
+        s = cam.get("so_frente") or {}
+        return s.get("especies") or [] if s.get("dia") == (self.dados.get("dia_jogo") or 0) and s.get("yaw") == cam["yaw"] else []
+
     def _cam_anotar(self, cam, a):
         """Quem passou vai para o relatório na hora (28/12: esperava a passagem fechar, e se o dia virasse antes o relatório
         saía "Ninguém passou por aqui")."""
@@ -1085,6 +1093,7 @@ class Cameras:
             self._cam_estadias(agora, cams, todos, animais)
             for cam in cams:
                 vx, vy = vista(cam)
+                so_frente = self._cam_so_frente(cam)
                 perto = {}
                 for id_, b, vivo in todos:
                     if abs(b["x"] - vx) > 20000 or abs(b["y"] - vy) > 20000:
@@ -1097,7 +1106,7 @@ class Cameras:
                     bando = info.get("bando") if info.get("bando") is not None else "perto" if vivo and not _info(animais, id_) else id_
                     k = (cam["id"], info["especie"], str(bando))
                     a = abertas.get(k)
-                    if s == "vem" and vivo and (a or {}).get("so_aqui"):
+                    if s == "vem" and vivo and ((a or {}).get("so_aqui") or info["especie"] in so_frente):
                         s = None
                     if not s and not a:
                         continue

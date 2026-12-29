@@ -374,10 +374,16 @@ with tempfile.TemporaryDirectory() as PASTA2:
             "pato atrás da câmera: fica no registro (com o urso que ninguém esperava), mas não vira passagem")
     ciclo(b, 100)
     a_ = next(iter(b._cam_abertas.values()))
+    confere(b._cam_so_frente(c1) == [PATO] and b._cam_so_frente(dict(c1, yaw=90.0)) == [], "a câmera aprende que esta espécie só anda atrás dela, até ser virada")
     for x_ in (-3000, -2700, -2400):                # andando rumo à câmera, por trás dela
         vivos(b, (700, x_, 0, PATO, {}))
         ciclo(b, 2)
     confere(len(pedidos(b)) == n0 and a_["so_aqui"] and cameras.situacao_viva(c1, b._cam_viv[700]) == "vem", "ficaram atrás: não gasta tentativa de novo só porque andaram")
+    b._cam_abertas.clear()
+    for x_ in (-3000, -2700, -2400):
+        vivos(b, (700, x_, 0, PATO, {}))
+        ciclo(b, 2)
+    confere(len(pedidos(b)) == n0, "outra passagem no mesmo dia, ainda por trás: a câmera não perde tempo")
     vivos(b, (700, 1500, 0, PATO, {}))
     ciclo(b, 2)
     confere(len(pedidos(b)) == n0 + 1, "chegou na frente: pede a foto")
