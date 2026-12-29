@@ -2277,6 +2277,12 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             cap["corredor"] = any(g in missoes.PREDADORES for g in grupos) and any(z.get("descoberta") for z in zs)
             cap["orgaos"] = any(isinstance(a.get("orgaos"), list) for a in (self.dados.get("abates") or [])[-30:])
             cap["caes_tipos"] = sorted({voz_cao.tipo_do_cao(c_.get("raca")) for c_ in self.caes_em_campo()} - {None})   # 09/12
+            # 29/12 15h10 (usuário: "faça assim"): a missão com cão paga a reputação ao Adestrador de cães. Só quando o jogo
+            # já tem esse agente nesta reserva (ele entra na lista depois da visita): sem ele, o ponto não teria onde cair.
+            nv_ = self.nivel() or ""
+            cap["adestrador"] = bool(nv_) and any(
+                r_.get("vendedor") == "NPC.Vendor.DogHandler" and str(r_.get("mapa") or "").endswith(nv_)
+                for r_ in (self.estado or {}).get("reputacao") or [])
         except Exception:
             pass
         return grupos, cap

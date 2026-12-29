@@ -201,7 +201,7 @@ def gerar(dados, pois, nome_grupo, grupos_reserva, cap, quantos=1):
         elif sorteio < 0.28 and cap.get("orgaos") and [g for g in grupos if g not in AVES]:   # abate limpo (mamíferos)
             m = abate_limpo(random.choice([g for g in grupos if g not in AVES]), nome_grupo, nv)
         elif cap.get("caes_tipos") and sorteio < 0.31:   # 09/12 (usuário: "missões com cão, mas não tão frequentes")
-            m = missao_cao(grupos, nome_grupo, cap["caes_tipos"], nv) or m
+            m = missao_cao(grupos, nome_grupo, cap["caes_tipos"], nv, adestrador=bool(cap.get("adestrador"))) or m
         elif grupos and sorteio < 0.28 + 0.10 + 0.04 * nv:   # especiais: mais comuns com o nível
             abatidos = {str(a.get("id")) for a in dados.get("abates", [])}
             av = cap.get("avistamentos") or []
@@ -649,6 +649,7 @@ AGENTE_NOME = {"NPC.Vendor.SportsShooter": "Atirador esportivo", "NPC.Vendor.Ran
 
 def agente_de(m, regra_antiga=False):
     """Agente do jogo que recebe a reputação do contrato do Earl (mostrado no cartão antes de aceitar).
+    29/12: a missão "Com o cão" já nasce com o Adestrador de cães em `vendedor` (missao_cao), quando a reserva tem um.
     07/12 21h34 (usuário concordou): controle de população vai para o Guarda-florestal, não para o Açougueiro:
     predador (ninguém compra carne de lobo) e espécie que o censo diz que está sobrando ("sobrando" na oferta).
     Contratos de antes disso guardam o agente da regra antiga (fixar_agentes), para não mudar o que já foi mostrado."""
@@ -721,9 +722,11 @@ def caes_do_abate(ev):
     return [x for x in (ev.get("caes") or [ev.get("cao")]) if isinstance(x, dict) and (x.get("nome") or x.get("raca"))]
 
 
-def missao_cao(grupos, nome_grupo, tipos, nivel=0):
+def missao_cao(grupos, nome_grupo, tipos, nivel=0, adestrador=False):
     """09/12 (usuário: "missões do Earl com cão, mas não tão frequentes"): abater com o cão do tipo certo junto.
-    Só sai quando um cão daquele tipo está com você e há na reserva um bicho que combina com ele."""
+    Só sai quando um cão daquele tipo está com você e há na reserva um bicho que combina com ele.
+    29/12 (usuário: "Earl não manda pontos para a adestradora de cães?"): com `adestrador` (a reserva tem esse agente),
+    a reputação vai para o Adestrador de cães. Sem ele, e nos contratos de antes, vale o agente de sempre (agente_de)."""
     op = [(t, g) for t in tipos if t in CAO_MISSAO for g in grupos if g in CAO_MISSAO[t]["grupos"]]
     if not op:
         return None
@@ -734,7 +737,9 @@ def missao_cao(grupos, nome_grupo, tipos, nivel=0):
     m = _base(f"Com o cão: {nome}"[:60], info["fala"],
               f"Abata {meta} {plural(nome, meta)} com {info['cao']} junto ({info['faz']}).",
               meta, (VALOR_GRUPO.get(g, 350) * 1.6 + 250) * meta + 120 * nivel)
-    m.update({"tipo": "combo", "grupo": g, "cond": {"cao_tipo": t}, "com_cao": True})   # reputação: agente de sempre (agente_de)
+    m.update({"tipo": "combo", "grupo": g, "cond": {"cao_tipo": t}, "com_cao": True})
+    if adestrador:
+        m["vendedor"] = "NPC.Vendor.DogHandler"
     return m
 
 

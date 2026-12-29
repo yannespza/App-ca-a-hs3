@@ -53,6 +53,24 @@ _rep = _app[_app.index("function renderReputacao"):_app.index("// ---- menu ☰ 
 confere("el.innerHTML !== html" not in _rep and "html === repHtml" in _rep and "d.open = true" in _rep,
         "app: a Reputação só é refeita quando muda, e mantém aberta a lista que estava aberta")
 
+# 29/12 15h10 (usuário: "Earl não manda pontos para a adestradora de cães?" ... "faça assim"): a missão "Com o cão" paga a
+# reputação ao Adestrador de cães, quando a reserva tem esse agente. Contrato que já existia fica com o agente que mostrava.
+import random  # noqa: E402
+import missoes  # noqa: E402
+random.seed(7)
+_ng = lambda g: {"urso": "Urso", "coelho": "Coelho"}.get(g, g)   # noqa: E731
+_m = missoes.missao_cao(["urso"], _ng, ["Bayer"], 0, adestrador=True)
+confere(_m and _m.get("vendedor") == "NPC.Vendor.DogHandler" and missoes.agente_de(_m) == "NPC.Vendor.DogHandler"
+        and missoes.AGENTE_NOME[missoes.agente_de(_m)] == "Adestrador de cães", "contrato com cão: a reputação vai para o Adestrador de cães")
+_m = missoes.missao_cao(["urso"], _ng, ["Bayer"], 0)
+confere(_m and "vendedor" not in _m and missoes.agente_de(_m) == "NPC.Vendor.Ranger",
+        "contrato com cão: reserva sem adestrador (ou ainda não visitado) paga ao agente de sempre")
+confere(missoes.agente_de({"titulo": "Com o cão: urso", "grupo": "urso", "cond": {"cao_tipo": "Bayer"}, "com_cao": True}) == "NPC.Vendor.Ranger",
+        "contrato com cão de antes da mudança: continua com o agente que mostrava")
+_comp = open(os.path.join(RAIZ, "bridge", "companion.py"), encoding="utf-8").read()
+confere('cap["adestrador"]' in _comp and 'adestrador=bool(cap.get("adestrador"))' in open(os.path.join(RAIZ, "bridge", "missoes.py"), encoding="utf-8").read(),
+        "contrato com cão: o app diz ao sorteio se a reserva tem o adestrador")
+
 # --- instalador: desliga no UE4SS os ganchos sem uso, sem tocar no resto
 d = tempfile.mkdtemp()
 os.makedirs(os.path.join(d, "ue4ss"))
