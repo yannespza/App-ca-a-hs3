@@ -20,6 +20,7 @@ local PECAS = {
     { nome = "tambor", malha = "Barrel/SM_Barrel_a", medida = { z = 88 }, x = 0, y = 0, sobre = "estrado", giro = 126 },
     { nome = "saco1", malha = "BarnPropsSmall_b/SM_Wheat_Bag_1", medida = { maior = 74 }, x = 112, y = -52, chao = true, giro = 26 },
     { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 74 }, x = 122, y = 14, chao = true, giro = 6 },
+    { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_1", medida = { maior = 68 }, x = 115, y = -33, sobre = "saco1", giro = 52 },
     { nome = "balde", malha = "Buckets_a/SM_Bucket_a", medida = { z = 26 }, x = -93, y = -60, chao = true },
     { nome = "palha", pasta = "/HS3Animals/Clues/Nest/", malha = "SM_Nest_a_Straw", medida = { maior = 130 }, x = 0, y = 0, chao = true },
 }

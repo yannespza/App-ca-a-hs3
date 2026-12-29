@@ -108,7 +108,7 @@ for a in g.ATORES.values():
     pecas.setdefault(a.malha.caminho.split(".")[-1], []).append(cantos)
 zs = {k: (min(c[2] for c in v[0]), max(c[2] for c in v[0])) for k, v in pecas.items()}
 meio = {k: (sum(c[0] for c in v[0]) / 8, sum(c[1] for c in v[0]) / 8) for k, v in pecas.items()}
-confere(n_pecas(g) == 10 and len(pecas["SM_Barn_FencePost_a"]) == 4, "10 peças: 4 mourões, estrado, tambor, 2 sacos, balde e palha")
+confere(n_pecas(g) == 11 and len(pecas["SM_Barn_FencePost_a"]) == 4, "11 peças: 4 mourões, estrado, tambor, 3 sacos, balde e palha")
 confere(all(a.colisao == 0 for a in g.ATORES.values()), "peças sem colisão: o bicho não trava nelas")
 confere(abs(zs["SM_Pallet_a"][0] - 130) < 0.1, "estrado a 1,30 m do chão")
 confere(abs(zs["SM_Barrel_a"][0] - zs["SM_Pallet_a"][1]) < 0.1 and abs(zs["SM_Barrel_a"][1] - zs["SM_Barrel_a"][0] - 88) < 0.1, "tambor de 88 cm apoiado em cima do estrado")
@@ -132,7 +132,7 @@ confere(n_pecas(g) == 0, "desmontado no app: todas as peças somem, mesmo no per
 grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\n")
 lua, g, m, passo = jogo(hora=12.0)
 passo(15)
-confere(n_pecas(g) == 10 and len(g.CHAMADAS) == 0, "fora da hora de comer: montado, mas não chama")
+confere(n_pecas(g) == 11 and len(g.CHAMADAS) == 0, "fora da hora de comer: montado, mas não chama")
 confere(list(m.comendo(open(tmp + f"horarios_{NV}.json").read(), 23.0).values()) == ["Animals.Types.Deer.WhiteTail"], "horário que passa da meia-noite")
 lua, g, m, passo = jogo(dist=90000.0)
 passo(5)
@@ -146,7 +146,7 @@ confere(n_pecas(g) == 0 and sum("não carregou" in t for t in g.LOGS.values()) =
 grava("comedouro_chamando.txt", "chamando")
 lua, g, m, passo = jogo()
 passo(20)
-confere(n_pecas(g) == 10 and len(g.CHAMADAS) == 0, "se o jogo fechou durante uma chamada, nunca mais chama")
+confere(n_pecas(g) == 11 and len(g.CHAMADAS) == 0, "se o jogo fechou durante uma chamada, nunca mais chama")
 lua, g, m, passo = jogo()
 passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
