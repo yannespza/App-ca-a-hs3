@@ -78,7 +78,7 @@ def tirar_do_jogo(win64, kit):
     do_kit = []
     for raiz, _, arquivos in os.walk(os.path.join(kit, "ue4ss")):
         do_kit += [os.path.join(ue, os.path.relpath(os.path.join(raiz, a), os.path.join(kit, "ue4ss"))) for a in arquivos]
-    _apagar(do_kit + _achar(ue, GERADOS_UE4SS) + [os.path.join(ue, "Mods", "mods.txt.antes_app")], erros)
+    _apagar(do_kit + _achar(ue, GERADOS_UE4SS) + [os.path.join(ue, "Mods", "mods.txt.antes_app"), os.path.join(ue, "UE4SS-settings.ini.antes_app")], erros)
     for raiz, _, _ in os.walk(ue, topdown=False):           # só as pastas que ficaram vazias
         try:
             os.rmdir(raiz)

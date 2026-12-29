@@ -305,6 +305,39 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
     no menu a janela `W_HS3MainMenu_C` está ativa, no título a `W_HS3Startup_C`. Andando no casarão a vista é o próprio
     caçador (`B_HS3Character_C`) e só o HUD está ativo. Do casarão para o menu o controle e o caçador são os MESMOS objetos.
     Não é prova de que isso causava a queda: nos 3 testes de hoje o mod leu no menu e não caiu.
+- 29/12 11h21m42 (v0.1.604, na RESERVA, 5 min depois de entrar, 1,2 s depois de um comando de voz ao cão): a MESMA queda pela 3ª vez
+  (`...Invoke()`, `DetourInstance.hpp:389`, `0x0000015cb3e476b0`). Com o vigia ligado, o que ficou **provado**:
+  - O endereço do erro é exatamente o do trampolim do `ProcessLocalScriptFunction` anotado às 11h16m26 (`0x15cb3e476b0`, RWX,
+    volta para `0x7ff72d28fac9`). O jogo tentou executar o começo do trampolim e o Windows negou (erro sem "reading/writing" =
+    tipo 8, execução).
+  - O vigia olhava a cada 0,2 s e não anotou NADA entre 11h16 e o "o jogo fechou" das 11h21m45, que vem ~3 s depois da queda
+    (o jogo ainda fica vivo gravando o relatório). Logo a página era RWX e os 104 bytes eram os mesmos antes e depois:
+    **não foi memória liberada nem bytes pisados; a permissão de execução some e volta em menos de 0,2 s.**
+  - Quem pode fazer isso, conferido na `UE4SS.dll` do kit (todas as chamadas, pela tabela de importação, com o `UE4SS.pdb`): a DLL
+    só troca permissão em `PLH::MemAccessor::mem_protect` (PolyHook), usada ao instalar ou tirar gancho (abertura do jogo). O
+    único `WriteProcessMemory` é o `safe_mem_write` do PolyHook, também só na instalação. Do PolyHook só existem na DLL o
+    `Detour` e o `IatHook`. **O UE4SS não troca permissão durante o jogo.** O app só abre o jogo para leitura
+    (`PROCESS_QUERY_INFORMATION | PROCESS_VM_READ`). O Lua do mod não tem como.
+  - O trampolim vem de `new uint8_t[]` -> `malloc` da `ucrtbase` -> a memória comum do processo (blocos de 112 bytes), a mesma
+    de toda DLL do jogo que usa `malloc`. A Microsoft avisa na página do `VirtualProtect` para não trocar a proteção de blocos
+    de `HeapAlloc`, porque vários blocos dividem a mesma página: quem tira a permissão de um bloco vizinho por um instante
+    (o costume de "deixar gravável, escrever, devolver") tira a do trampolim junto. Na sessão da queda, `InitGameState` e
+    `CallFunctionByNameWithArguments` estavam na mesma página (`...47870`, `...47950`).
+  - **Não sabido: quem faz a troca.** Não está no UE4SS, no app nem no mod. O vigia (v0.1.605) lista as DLLs de fora dentro do
+    jogo e faz uma olhada rápida de 3 ms a cada volta ("PISCOU") para pegar a troca e a hora dela.
+  - As 3 quedas foram no `ProcessLocalScriptFunction` porque ele é o gancho mais chamado (toda função de Blueprint do jogo):
+    numa janela de microssegundos, só ele passa lá com frequência. O gatilho de cada vez (menu, carro nascendo, cão) é acaso.
+  - **Correção (v0.1.605):** o mod não usa mais gancho de função de Blueprint. Binóculo: o card "Animal avistado" na área de
+    avisos traz o botão de rastrear, `W_TrackAnimal`, com o número do animal na variável `Animal Id`; o resto é lido do próprio
+    animal (`Scripts/avisos.lua`). Chamado: `VocalizationPingListener.Actors` (cada `AVocalizationActor` tem `Animal`).
+    "Segure E": já vinha de `GetInputKeyTimeDown`. O instalador põe `HookProcessInternal`, `HookProcessLocalScriptFunction`,
+    `HookBeginPlay` e `HookEndPlay` em 0 no `UE4SS-settings.ini` (`instalador.desligar_ganchos_sem_uso`). Ganchos de função
+    nativa (`/Script/...`: abate, tecla E das câmeras) trocam o ponteiro da função e não usam trampolim.
+  - O que se perde: o card do jogo não guarda o potencial genético. O app completa com o do save (médios e grandes) ou calcula
+    pela genética e idade (caça pequena e aves, marcado `potencial_estimado`, fora da calibragem).
+  - Risco que fica: `EngineTick` (1 vez por quadro) e `StaticConstructObject` usam trampolim do mesmo jeito, e não dá para
+    desligar (o laço do mod e o próprio UE4SS dependem deles). São chamados centenas de vezes menos que o de Blueprint.
+  - Relato parecido no UE4SS (#1463, outro jogo): `HookProcessLocalScriptFunction = 0` é o contorno usado lá também.
 - 07/12 12h39 (queda no MENU): ACCESS_VIOLATION lendo 0x18 dentro de uma função de UObject (setup_member_functions),
   vinda de um laço do mod. 0x18 é onde fica o nome (FName) do UObject: GetFName()/GetFullName() num objeto VAZIO
   (ponteiro nulo) lê ali e derruba o jogo; pcall não segura. Era o clima (env.CurrentWeatherCondition:GetFName()),

@@ -1,4 +1,6 @@
 """28/12 (quedas de 10h55 e 12h47, "TDetourInstance...::Invoke"): vigia a memória dos ganchos do UE4SS. Só leitura.
+29/12 (3ª queda, 11h21): o endereço do erro era o próprio trampolim do ProcessLocalScriptFunction, e o vigia não viu mudança
+nem antes nem depois: a permissão some e volta em menos de 0,2 s. Por isso a olhada rápida (`piscadas`) e a lista de DLLs.
 
 O que se sabe (docs/descobertas-tecnicas-hs3.md): o UE4SS guarda o começo de cada função do jogo que ele intercepta (o
 "trampolim") num pedaço de memória comum, marcado como executável. Nas duas quedas o jogo tentou executar esse pedaço e o
@@ -119,6 +121,62 @@ def _base_dll(leitor):
     return None
 
 
+def _modulos(leitor):
+    """Caminho de cada DLL carregada no jogo (só leitura da lista do Windows)."""
+    import ctypes
+    import memoria as m
+    lista = []
+    snap = m.K32.CreateToolhelp32Snapshot(m.TH32CS_SNAPMODULE | m.TH32CS_SNAPMODULE32, leitor.pid)
+    me = m.ME32()
+    me.dwSize = ctypes.sizeof(m.ME32)
+    try:
+        ok = m.K32.Module32FirstW(snap, ctypes.byref(me))
+        while ok:
+            lista.append(me.szExePath)
+            ok = m.K32.Module32NextW(snap, ctypes.byref(me))
+    except OSError:
+        pass
+    finally:
+        m.K32.CloseHandle(snap)
+    return lista
+
+
+def de_fora(caminhos, windows=None):
+    """29/12: as DLLs do jogo que não são do Windows nem do próprio jogo (o primeiro da lista é o executável dele).
+    Na queda das 11h21 a memória dos ganchos estava certa antes e depois: algo de dentro do processo tira a permissão por
+    um instante. Esta lista diz quem mais mora lá (placa de vídeo, Steam, gravadores, antivírus)."""
+    import ntpath                                        # caminhos do Windows, também quando o teste roda fora dele
+    import os
+    if not caminhos:
+        return []
+    win = ntpath.normcase(windows or os.environ.get("SystemRoot") or "C:\\Windows")
+    jogo = ntpath.normcase(ntpath.dirname(caminhos[0]))
+    for _ in range(3):                                   # ...\HS3\HS3\Binaries\Win64 -> a pasta do jogo inteira
+        jogo = ntpath.dirname(jogo) or jogo
+    fora = []
+    for c in caminhos[1:]:
+        n = ntpath.normcase(c)
+        if n.startswith(win + "\\") or n.startswith(jogo + "\\"):
+            continue
+        if c not in fora:
+            fora.append(c)
+    return fora
+
+
+def piscadas(consultar, paginas, duracao=0.003, relogio=time.perf_counter):
+    """Olha sem parar, por `duracao` segundos, a permissão das páginas dos ganchos, para pegar a troca que dura menos que
+    o intervalo do vigia. Devolve {endereço: (proteção vista, vezes)} das que apareceram sem permissão de execução."""
+    vistas = {}
+    fim = relogio() + duracao
+    while relogio() < fim:
+        for end in paginas:
+            estado, prot = consultar(end)
+            if estado != MEM_COMMIT or (prot & 0xFF) not in EXECUTAVEL:
+                ant = vistas.get(end)
+                vistas[end] = (prot if estado == MEM_COMMIT else 0, (ant[1] if ant else 0) + 1)
+    return vistas
+
+
 def _consulta(leitor):
     import ctypes
     import memoria as m
@@ -145,11 +203,24 @@ def vigiar(registrar=print, passo=0.2):
                 time.sleep(20)
                 continue
             consultar, antes = _consulta(leitor), {}
+            try:
+                fora = de_fora(_modulos(leitor))
+                registrar(f"{time.strftime('%H:%M:%S')} memória dos ganchos: programas de fora dentro do jogo ({len(fora)}): "
+                          + ("; ".join(fora[:40]) or "nenhum"))
+            except Exception as e:
+                registrar(f"memória dos ganchos: não consegui listar os programas de dentro do jogo ({e!r})")
             while not m.BLOQUEADO and leitor.ler(base, 2) == b"MZ":
                 agora = retrato(leitor.ler, consultar, base)
                 for linha in mudancas(antes, agora):
                     registrar(f"{time.strftime('%H:%M:%S')} memória dos ganchos: {linha}")
                 antes = agora
+                # 29/12: a troca que fechou o jogo dura menos que os 0,2 s entre uma olhada e outra
+                nomes = {v[0] & ~0xFFF: k for k, v in agora.items() if bom(v)}
+                for end, (prot, vezes) in piscadas(consultar, list(nomes)).items():
+                    ms = int(time.time() * 1000) % 1000
+                    registrar(f"{time.strftime('%H:%M:%S')}.{ms:03d} memória dos ganchos: PISCOU: a página de {nomes[end]} "
+                              f"({end:#x}) ficou {NOMES_PROT.get(prot & 0xFF, hex(prot)) if prot else 'sem memória'} "
+                              f"por um instante (vista {vezes} vez(es) em 3 ms)")
                 time.sleep(passo)
             registrar(f"{time.strftime('%H:%M:%S')} memória dos ganchos: o jogo fechou ({len(antes)} ganchos vigiados)")
         except Exception:                                    # o jogo fechou no meio da leitura: tenta de novo depois

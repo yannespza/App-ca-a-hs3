@@ -634,7 +634,7 @@ local function giveReputation(amount, ref, vendedor)
 end
 
 ------------------------------------------------------------------ eventos: binóculo
-local spottedHooked = false
+local cardTentado = false
 local especiePorId = {}   -- id do animal -> tag da espécie (vinda do binóculo)
 local marcadosPendentes = {}
 local semPeso = {}          -- marcados sem peso (período calmo ou animal ainda não carregado): tenta de novo depois
@@ -665,52 +665,55 @@ local function soltarMarcados()
     local lista = marcadosPendentes
     marcadosPendentes = {}
     for _, m in ipairs(lista) do
-        if os.time() > calmoAte then m.peso_kg = pesoDe(m.id) end
+        if not m.peso_kg and os.time() > calmoAte then m.peso_kg = pesoDe(m.id) end
         if not m.peso_kg and #semPeso < 30 then semPeso[#semPeso + 1] = { id = m.id, desde = os.time() } end
         emit("marcado", m)
     end
 end
 
-local function tryHookSpotted()
-    if spottedHooked then return true end
+-- 29/12 (queda das 11h21, a 3ª no gancho de funções de Blueprint do UE4SS): o binóculo é lido SEM gancho, pelo card que o
+-- jogo põe na área de avisos (Scripts\avisos.lua). Aqui fica só o que recebe o animal lido.
+local function marcarAvistado(m)
+    especiePorId[m.id] = { TagName = { ToString = function() return m.especie end } }
+    marcadosPendentes[#marcadosPendentes + 1] = m
+    -- ficha do app no jogo (Scripts\card.lua): mostra este animal no lugar do card "Animal avistado"
+    if _G.HS3_CARDJ then _G.HS3_CARDJ.pend = { id = m.id, t = os.clock(), novo = true, dados = m } end
+end
+local AVISOS, avisosErro = nil, false
+local function avisosMod()
+    if AVISOS then return AVISOS end
+    local ch, e = loadfile(DIR .. "Scripts\\avisos.lua")
+    if not ch then
+        if not avisosErro then avisosErro = true; log("avisos.lua: " .. tostring(e)) end
+        return nil
+    end
+    AVISOS = ch()
+    return AVISOS
+end
+-- o chamado também sem gancho: card.lua pergunta aqui quem chamou, na hora em que o aviso de chamado aparece
+_G.HS3_CHAMADO_AGORA = function()
+    local av = avisosMod()
+    if not av or not naReserva() then return nil end
+    local okC, r = pcall(av.chamado)
+    if okC and r then _G.HS3_CHAMADO = r end
+    return okC and r or nil
+end
+-- ficha do app no lugar do card "Animal avistado" (Scripts\card.lua; desliga pelo app em card_jogo.txt):
+-- só instala dentro da reserva e se estiver ligada no app (card_jogo.txt com "1", "s" ou "a")
+local function tryCard()
+    if cardTentado then return true end
     if not naReserva() then return false end
-    local w = FindFirstOf("B_AnimalSpottedNotification_C")
-    if not valid(w) then return false end
-    local path = w:GetClass():GetFullName():match("%s(.+)$")
-    if not path then return false end
-    local ok, err = pcall(function()
-        RegisterHook(path .. ":ApplyPayload", function(_, payload)
-            pcall(function()
-                local p = payload:get()
-                local l = p.AnimalLocation
-                especiePorId[p.CreatureId] = { TagName = p.AnimalTag.TagName }
-                -- dentro do gancho só copiamos os números; o peso é procurado depois, fora do gancho
-                -- (procurar componentes aqui fechou o jogo em 28/11 logo após passar o tempo)
-                local m = {
-                    id = p.CreatureId, especie = tagName(p.AnimalTag), sexo = p.AnimalSex,
-                    lendario = p.LegendaryStatus, genetica = p.GeneticScore,
-                    potencial = p.GeneticPotentialScore, idade_dias = p.AnimalAgeDays,
-                    pos = { x = l.X, y = l.Y, z = l.Z } }
-                marcadosPendentes[#marcadosPendentes + 1] = m
-                -- ficha do app no jogo (Scripts\card.lua): um gancho só para o card; vários ganchos na mesma função fecharam o jogo (29/11)
-                if _G.HS3_CARDJ then _G.HS3_CARDJ.pend = { id = m.id, t = os.clock(), novo = true, dados = m } end
-            end)
-        end)
-    end)
-    spottedHooked = ok
-    log(ok and "Hook do binoculo ativo" or ("Falha no hook do binoculo: " .. tostring(err)))
-    -- ficha do app no lugar do card "Animal avistado" (Scripts\card.lua; desliga pelo app em card_jogo.txt)
-    -- só instala se estiver ligada no app (card_jogo.txt = "1"); desligada, o card do jogo nem é tocado
+    cardTentado = true
     local fc = io.open(DIR .. "card_jogo.txt", "rb")
     local cardLigado = false
     if fc then local v = fc:read("*a") or ""; cardLigado = v:find("1") ~= nil or v:find("s") ~= nil or v:find("a") ~= nil; fc:close() end
-    if ok and cardLigado then
+    if cardLigado then
         pcall(function()
             local ch = loadfile(DIR .. "Scripts\\card.lua")
             if ch then ch().instalar({ DIR = DIR, log = log }) end
         end)
     end
-    return ok
+    return true
 end
 
 local ticks = 0
@@ -1252,6 +1255,7 @@ local PEQUENO = { "Bird", "Rabbit", "Hare", "PrairieDog", "Squirrel" }
 -- 1 fêmea) e genética. Vem do AnimalCosmeticsComponent do ator (os mesmos campos que pesoDe e o card já leem).
 -- Uma busca a cada 20 s; no meio-tempo vale o que já foi lido de cada bicho.
 local cosmeticos, cosmeticosEm = {}, 0
+local animaisPerto = {}
 local function lerCosmeticos()
     if os.time() - cosmeticosEm < 20 then return end
     cosmeticosEm = os.time()
@@ -1311,6 +1315,9 @@ local function writeAnimals()
             lista[#lista + 1] = item
         end)
     end
+    local porId = {}
+    for _, it in ipairs(lista) do if it.id then porId[it.id] = it end end
+    animaisPerto = porId                 -- 29/12: o binóculo sem gancho acha aqui a espécie e o lugar do animal avistado
     writeFile(DIR .. "animais.json", jsonEncode({ ts = os.time(), animais = lista }))
 end
 
@@ -2612,45 +2619,20 @@ local function lerComandos()
     return false
 end
 
-loopJogo(3000, function() tryHookAbate(); return tryHookSpotted() end, "ganchos do abate e do binóculo")
--- 07/12 (usuário: "dá para identificar o sexo do animal pelo chamado?"): sonda chamado-sexo 1 mostrou que o aviso de
--- chamado do jogo recebe o payload HS3AnimalVocalizationMessage com VocalizationActor (o bicho que chamou). O gancho
--- só guarda o NOME do ator e a hora; card.lua procura o ator depois, fora do gancho, e lê o sexo (sonda sexo 2:
--- CosmeticsComponent.ReplicatedCosmeticInfo.Sex, 0 macho / 1 fêmea) e o EcoSimCreatureId.
-local chamadoHooked, chamadoFalhas = false, 0
-local function tryHookChamado()
-    if chamadoHooked then return true end
-    if not naReserva() then return false end
-    local caminho = "/HS3Animals/UI/HUD/W_AnimalVocalizationNotification.W_AnimalVocalizationNotification_C:ApplyPayload"
-    local fn = nil
-    pcall(function() fn = StaticFindObject(caminho) end)
-    if not valid(fn) then return false end
-    local ok, err = pcall(function()
-        RegisterHook(caminho, function(_, payload)
-            pcall(function()
-                local a = payload:get().VocalizationActor
-                -- 07/12 10h45 (chamado de verdade no jogo): o jogo manda o VocalizationActor (o som), e o bicho fica
-                -- no campo Animal dele. No teste de manhã o aviso falso recebia o bicho direto: os dois casos valem.
-                pcall(function() local an = a.Animal; if an and an:IsValid() then a = an end end)
-                local nome = nil
-                pcall(function() nome = a:GetFullName() end)
-                _G.HS3_CHAMADO = { ator = nome, t = os.clock() }
-            end)
-        end)
-    end)
-    chamadoHooked = ok
-    -- 22/12 (revisão): logo que o mundo abre o aviso do chamado já existe, mas o jogo ainda não ligou a função dele
-    -- ("UFunction::Func: 0x0"), e o gancho só pega na 2ª ou 3ª tentativa (visto em 3 sessões). Cada tentativa
-    -- virava um erro no registro e um relato automático; agora só avisa se continuar falhando por 30 s.
-    if ok then
-        log("Hook do chamado ativo" .. (chamadoFalhas > 0 and (" (tentativa " .. (chamadoFalhas + 1) .. ")") or ""))
-    else
-        chamadoFalhas = chamadoFalhas + 1
-        if chamadoFalhas == 6 then log("Falha no hook do chamado: " .. tostring(err)) end
-    end
-    return ok
-end
-loopJogo(5000, function() if not chamadoHooked then tryHookChamado() end end, "gancho do chamado")
+loopJogo(3000, function() tryHookAbate(); tryCard() end, "gancho do abate e ficha no jogo")
+-- 29/12: binóculo e chamado sem gancho (Scripts\avisos.lua). O gancho de funções de Blueprint do UE4SS, por onde eles
+-- passavam, fechou o jogo 3 vezes (28/12 10h55 e 12h47, 29/12 11h21). A área de avisos é olhada a cada 50 ms, como o
+-- card de situação já fazia: uma chamada leve quando não há aviso, e a ficha entra antes de o card do jogo acabar de surgir.
+local ctxAvisos = {
+    log = log, naReserva = naReserva, marcar = marcarAvistado,
+    calmo = function() return os.time() <= calmoAte end,
+    perto = function(id) return animaisPerto[id] end,
+    cosmetico = function(id) return cosmeticos[id] end,
+}
+loopJogo(50, function()
+    local av = avisosMod()
+    if av then av.passo(ctxAvisos) end
+end, "binóculo (card do jogo)")
 loopJogo(1000, function()
     local t = os.clock()
     pcall(writeState); t = TEMPO.marca("estado (state.json)", t)

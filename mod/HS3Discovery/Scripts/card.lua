@@ -2,7 +2,8 @@
 -- Liga/desliga: card_jogo.txt ("1" liga). Só é instalado ao abrir o jogo com ele ligado.
 --
 -- Caminho da ficha (rápido, ~0,3 s):
---  1. o gancho do binóculo (main.lua) anota o animal em _G.HS3_CARDJ.pend (com os números do binóculo);
+--  1. o mod vê o card "Animal avistado" nascer (main.lua e avisos.lua, sem gancho desde 29/12) e anota o animal em
+--     _G.HS3_CARDJ.pend (com os números lidos do próprio animal);
 --  2. aqui, no laço do jogo, escrevemos cards\pedido.txt e escondemos na hora a área de avisos do jogo
 --     (o card do jogo não chega a piscar);
 --  3. o app desenha a ficha (Pillow, sem navegador) e escreve cards\pronto.txt = "<id>\t<arquivo.png>";
@@ -12,7 +13,7 @@
 -- Segurança (testes de 29/11):
 --  * a ficha fica no HUD (W_HS3DefaultHUDLayout_C), não dentro do card do jogo: o jogo cria um card novo
 --    a cada marcação e some com ele sozinho.
---  * um gancho só (o do binóculo); todo objeto checado com IsValid antes de cada chamada;
+--  * nenhum gancho (29/12); todo objeto checado com IsValid antes de cada chamada;
 --    nada de varrer todas as imagens do jogo; nada de tabela Lua como estrutura do jogo.
 local M = {}
 _G.HS3_CARDJ = _G.HS3_CARDJ or { pend = nil, instalado = false }
@@ -121,32 +122,10 @@ local SETA = {}
 -- tempo segurado (HS3PlayerControllerComponent_InteractionManager:GetCurrentHoldInteractionTime) e troca os quadros
 -- cards\anel_00..12.png por cima do anel, como o círculo que enche no jogo. Uma imagem nova só quando o quadro muda.
 local ANEL_QUADROS = 12
--- 02/12 (2ª versão): o tempo segurado vem do próprio aviso do jogo. GetCurrentHoldInteractionTime() ficou em 0 enquanto
--- o usuário segurava E; o aviso de interação do jogo (W_HS3InteractionPrompt) recebe o tempo em
--- OnCurrentHoldTimeUpdated(float), que é o que enche o círculo dele. O gancho só lê o número (nada é escrito no jogo).
-local function ganchoSegura()
-    if _G.HS3_SEGURA_GANCHO then return end
-    if not (_G.HS3_NA_RESERVA and _G.HS3_NA_RESERVA()) then return end     -- 28/12: gancho só dentro da reserva
-    local w = FindFirstOf("W_HS3InteractionPrompt_C")
-    if not ok(w) then return end
-    _G.HS3_SEGURA_GANCHO = true
-    print("[HS3Companion] gancho do segure E: ligando\n")
-    local okH, err = pcall(RegisterHook, "/HS3Core/UI/Interaction/W_HS3InteractionPrompt.W_HS3InteractionPrompt_C:OnCurrentHoldTimeUpdated",
-        function(_, t)
-            local v = 0
-            pcall(function() v = t:get() end)
-            _G.HS3_SEGURA = { t = tonumber(v) or 0, em = (C.voltas or 0) * 0.05 }
-            if (_G.HS3_SEGURA_LOG or 0) < 6 and v and v > 0 then
-                _G.HS3_SEGURA_LOG = (_G.HS3_SEGURA_LOG or 0) + 1
-                print("[HS3Companion] segure E: " .. string.format("%.2f", v) .. " s\n")
-            end
-        end)
-    print("[HS3Companion] gancho do segure E: " .. tostring(okH) .. (okH and "" or (" " .. tostring(err))) .. "\n")
-end
-
+-- 29/12: o gancho do aviso de interação (OnCurrentHoldTimeUpdated, 2ª versão, de 02/12) saiu. Ele passava pelo gancho de
+-- funções de Blueprint do UE4SS, que fechou o jogo 3 vezes, e desde a 3ª versão o tempo vem da própria tecla E.
 function encherAnel(DIR, a)
     if not SETA.anelLog then SETA.anelLog = true; print("[HS3Companion] anel do E: ativo\n") end
-    pcall(ganchoSegura)
     if not ok(SETA.im) then SETA.im = FindFirstOf("HS3PlayerControllerComponent_InteractionManager") end
     if not SETA.total then
         pcall(function() SETA.total = FindFirstOf("GA_HS3Interact_C").HoldTimeForHoldInteract end)
@@ -154,12 +133,7 @@ function encherAnel(DIR, a)
         if not SETA.total or SETA.total <= 0 then SETA.total = 0.5 end
     end
     local t = 0
-    local sg = _G.HS3_SEGURA
-    if sg and (C.voltas or 0) * 0.05 - sg.em <= 0.3 then
-        t = sg.t                                   -- valor do aviso do jogo (atualizado enquanto segura)
-    elseif ok(SETA.im) then
-        pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end)
-    end
+    if ok(SETA.im) then pcall(function() t = SETA.im:GetCurrentHoldInteractionTime() or 0 end) end
     -- 3ª versão (02/12): o gancho do aviso não disparou e o tempo do gerenciador ficou em 0 nos testes do usuário.
     -- Agora o mod mede direto quanto tempo a tecla E está apertada (PlayerController:GetInputKeyTimeDown, só leitura).
     local tk = 0
@@ -179,8 +153,8 @@ function encherAnel(DIR, a)
     elseif SETA.segurando then
         if (_G.HS3_SEGURA_LOG2 or 0) < 6 then
             _G.HS3_SEGURA_LOG2 = (_G.HS3_SEGURA_LOG2 or 0) + 1
-            print(string.format("[HS3Companion] E solto depois de %.2f s (total do jogo %.2f s; aviso %s)\n",
-                SETA.segurando, SETA.total or 0, sg and string.format("%.2f", sg.t) or "nada"))
+            print(string.format("[HS3Companion] E solto depois de %.2f s (total do jogo %.2f s)\n",
+                SETA.segurando, SETA.total or 0))
         end
         SETA.segurando = nil
     end
@@ -339,8 +313,10 @@ local function categoria(nome)
     end
 end
 
--- 07/12: o bicho do último chamado (main.lua guarda o nome do ator no gancho do aviso de chamado): sexo e id
+-- 07/12: o bicho do último chamado: sexo e id. 29/12: sem gancho; quem chamou é lido na hora, da lista de sons do
+-- jogo (main.lua, _G.HS3_CHAMADO_AGORA, Scripts\avisos.lua).
 local function sexoDoChamado()
+    if _G.HS3_CHAMADO_AGORA then pcall(_G.HS3_CHAMADO_AGORA) end
     local ch = _G.HS3_CHAMADO
     if not ch or not ch.ator or os.clock() - ch.t > 4 then return "" end
     local partes = {}

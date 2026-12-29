@@ -724,6 +724,21 @@ try:
     k.processar({"tipo": "pouso", "motivo": "pousou", "x": 1, "y": 2, "chao": 6990.5, "diferenca_cm": 1070, "espera_s": 1.4})
     confere(desl == "0" and lig == "1" and k.dados["pousos"][-1]["diferenca_cm"] == 1070,
             "pouso seguro: a chave grava pouso.txt e o resultado do pouso fica guardado")
+    # 29/12: binóculo sem gancho: o evento chega sem o potencial e o app completa (ave: estimado e fora da calibragem)
+    import genetica as _gen
+    _pomba = "Animals.Types.Bird.Dove.Mourning"
+    _au = _gen.auge(_pomba)
+    _n_av = len(k.dados["avistamentos"])
+    k.processar({"tipo": "marcado", "id": 918204, "especie": _pomba, "sexo": 1, "lendario": 0, "genetica": 0.5245,
+                 "idade_dias": 477, "pos": {"x": 1, "y": 2, "z": 3}, "peso_kg": 0.12})
+    _mk = k.dados["marcados"]["918204"]
+    confere((not _au and "potencial" not in _mk) or (_mk.get("potencial_estimado") and 0.5245 <= _mk["potencial"] <= 1.0
+            and k.dados["avistamentos"][-1].get("potencial_estimado") is True and len(k.dados["avistamentos"]) == _n_av + 1),
+            "binóculo sem gancho: ave sem potencial no evento ganha o estimado, marcado como estimado")
+    k.processar({"tipo": "marcado", "id": 918205, "especie": _pomba, "sexo": 0, "lendario": 0, "genetica": 0.3, "potencial": 0.41,
+                 "idade_dias": 477, "pos": {"x": 1, "y": 2, "z": 3}})
+    confere(k.dados["marcados"]["918205"]["potencial"] == 0.41 and not k.dados["marcados"]["918205"].get("potencial_estimado"),
+            "binóculo: potencial que veio do jogo não é trocado")
     # 08/12: aviso de versão nova (o que ela traz, se pede reabrir o jogo e reinstalar no celular)
     loc = [{"id": "b", "titulo": "B", "itens": ["x"]}, {"id": "a", "titulo": "A", "itens": ["y"]}]
     nv = [{"id": "d", "titulo": "D", "jogo": False, "celular": False, "itens": ["z"]},
@@ -1992,11 +2007,16 @@ _cl = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mod",
 import re as _re
 _soltos = [m.start() for m in _re.finditer(r"^pcall\(function\(\)\n    RegisterHook\(", _ml, _re.M)]
 confere(not _soltos, "mod: nenhum gancho é ligado ao carregar o mod (só dentro da reserva)")
-for _fn in ("tryHookAbate", "tryHookSpotted", "tryHookChamado"):
-    _c = _ml[_ml.index("local function " + _fn):]
-    confere("naReserva()" in _c[:_c.index("RegisterHook")], f"mod: {_fn} só liga o gancho dentro da reserva")
-_cs = _cl[_cl.index("local function ganchoSegura"):]
-confere("_G.HS3_NA_RESERVA()" in _cs[:_cs.index("RegisterHook")], "mod: gancho do segure E só dentro da reserva")
+_c = _ml[_ml.index("local function tryHookAbate"):]
+confere("naReserva()" in _c[:_c.index("RegisterHook")], "mod: tryHookAbate só liga o gancho dentro da reserva")
+_c = _ml[_ml.index("local function tryCard"):]
+confere("naReserva()" in _c[:_c.index("card.lua")], "mod: a ficha no jogo só é ligada dentro da reserva")
+# 29/12 (3ª queda no gancho de funções de Blueprint do UE4SS): binóculo, chamado e segure E sem gancho; UE4SS sem os ganchos sem uso
+_ra = subprocess.run([sys.executable, os.path.join(AQUI, "teste_avisos.py")], capture_output=True, text=True, encoding="utf-8",
+                     env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+if _ra.returncode != 0:
+    print(_ra.stdout[-3000:], _ra.stderr[-2000:])
+confere(_ra.returncode == 0, "binóculo e chamado sem gancho, ganchos sem uso do UE4SS desligados (tools/teste_avisos.py)")
 confere('if not ehReserva(s.mapa) and (not valid(store) or menuNaTela(pc)) then return s end' in _ml, "mod: no menu principal o estado só leva o mapa")
 # 28/12 14h12 (medido): voltando de uma reserva o menu continua com o save aberto; o que o distingue do casarão é a câmera e a janela do menu
 _mn = _ml[_ml.index("local function menuNaTela(pc)"):_ml.index("local function readState()")]

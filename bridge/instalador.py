@@ -161,7 +161,47 @@ def instalar(win64):
     _copiar_arvore(origem, destino, sobrescrever=True)
     open(os.path.join(destino, "enabled.txt"), "a").close()
     desligar_mods_exemplo(win64)
+    desligar_ganchos_sem_uso(win64)
     return situacao(win64)
+
+
+# 29/12: ganchos do UE4SS que o mod não usa. Cada gancho ligado guarda o começo de uma função do jogo num pedaço da memória
+# comum do processo (docs/descobertas-tecnicas-hs3.md); em 28/12 (10h55 e 12h47) e 29/12 (11h21) o jogo fechou ao executar
+# o do ProcessLocalScriptFunction, por onde passavam os ganchos de Blueprint do binóculo, do chamado e do "segure E". O mod
+# lê os três sem gancho (Scripts/avisos.lua) e estes quatro ficam desligados. BeginPlay e EndPlay rodam a cada ator que
+# nasce ou some e só servem a funções do UE4SS que o mod não chama. Os ganchos de função nativa (abate, tecla E das câmeras)
+# não dependem de nenhum deles.
+GANCHOS_SEM_USO = ("HookProcessInternal", "HookProcessLocalScriptFunction", "HookBeginPlay", "HookEndPlay")
+
+
+def desligar_ganchos_sem_uso(win64):
+    """Põe os GANCHOS_SEM_USO em 0 no UE4SS-settings.ini do jogo, sem tocar no resto. Guarda uma cópia do original
+    (UE4SS-settings.ini.antes_app) na primeira vez. Vale na próxima vez que o jogo abrir. Devolve os que desligou."""
+    caminho = os.path.join(win64, "ue4ss", "UE4SS-settings.ini")
+    if not os.path.isfile(caminho):
+        return []
+    with open(caminho, "rb") as f:
+        bruto = f.read()
+    texto = bruto.decode("utf-8", "replace")
+    desligados = []
+
+    def trocar(m):
+        if m.group(2) in GANCHOS_SEM_USO and m.group(4) != "0":
+            desligados.append(m.group(2))
+            return m.group(1) + m.group(2) + m.group(3) + "0"
+        return m.group(0)
+    novo = re.sub(r"(?m)^([ \t]*)(Hook\w+)([ \t]*=[ \t]*)(\d+)", trocar, texto)
+    if not desligados:
+        return []
+    copia = caminho + ".antes_app"
+    if not os.path.exists(copia):
+        with open(copia, "wb") as f:
+            f.write(bruto)
+    tmp = caminho + ".tmp"
+    with open(tmp, "wb") as f:
+        f.write(novo.encode("utf-8"))
+    os.replace(tmp, caminho)
+    return desligados
 
 
 def desligar_mods_exemplo(win64):

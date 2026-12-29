@@ -1830,6 +1830,28 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
         if chave and chave not in self.dados["grupos_vistos"]:
             self.dados["grupos_vistos"].append(chave)
 
+    def potencial_marcado(self, ev):
+        """29/12: o binóculo é lido sem gancho (o gancho fechava o jogo) e o card do jogo não guarda o potencial genético.
+        Médios e grandes: o potencial do save, pelo número do animal. Caça pequena e aves (fora do save): calculado da
+        genética e da idade de hoje, pela mesma conta de genetica.py, e marcado como estimado. Sem dado, fica sem."""
+        if isinstance(ev.get("potencial"), (int, float)) and not isinstance(ev.get("potencial"), bool):
+            return
+        ev.pop("potencial", None)
+        try:
+            a = earl_animais.por_id(self, ev.get("id"))
+        except Exception:
+            a = None
+        pot = (a or {}).get("potencial")
+        if isinstance(pot, (int, float)) and not isinstance(pot, bool) and pot > 0:
+            ev["potencial"] = pot
+            return
+        g, dias, au = ev.get("genetica"), ev.get("idade_dias"), genetica.auge(ev.get("especie"))
+        if au and isinstance(g, (int, float)) and isinstance(dias, (int, float)) and g > 0 and dias > 0:
+            f = math.sin(math.pi / 2 * min(dias / au, 2))
+            if f >= 0.25:                      # muito novo ou muito velho: a conta ao contrário erra demais
+                ev["potencial"] = round(min(1.0, max(g, g / f)), 4)
+                ev["potencial_estimado"] = True
+
     def processar(self, ev):
         d = self.dados
         tipo = ev.get("tipo")
@@ -1840,6 +1862,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.salvar_pendente = True
             return []
         if tipo == "marcado":
+            self.potencial_marcado(ev)
             real = ev.pop("peso_kg", None)
             chave, nome = grupo_de(ev.get("especie"))
             ev.update({"grupo": chave, "grupo_nome": nome, "especie_nome": nome_especie(ev.get("especie")),
@@ -1860,7 +1883,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             ult = next((x for x in reversed(av[-200:]) if x.get("id") == ev.get("id")), None)
             if not ult or time.time() - ult.get("ts", 0) > 600:
                 av.append({k: ev.get(k) for k in ("id", "especie", "sexo", "potencial", "genetica", "idade_dias", "lendario", "pos")}
-                          | {"ts": time.time(), "dia": d.get("dia_jogo", 0), "hora": (self.estado or {}).get("hora"), "reserva": self.nivel()})
+                          | {"ts": time.time(), "dia": d.get("dia_jogo", 0), "hora": (self.estado or {}).get("hora"), "reserva": self.nivel()}
+                          | ({"potencial_estimado": True} if ev.get("potencial_estimado") else {}))
                 del av[:-4000]
             self.registrar_grupo(chave)
             # conta para "marque N ... diferentes" mesmo se o animal já tinha sido marcado antes (o contrato não repete o mesmo id)
@@ -3504,7 +3528,8 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
             populacao.calibrar(list(abates) + list(populacao.ABATES_SAVE) + earl_animais.para_regua(self.dados))     # 28/12: e os vistos perto
             do_save = {a.get("id") for a in populacao.ABATES_SAVE}                       # 29/12: a conta da genética (genetica.py)
             genetica.calibrar(list(populacao.ABATES_SAVE) + [a for a in abates if a.get("id") not in do_save]
-                              + [{k: x.get(k) for k in ("especie", "idade_dias", "genetica", "potencial")} for x in (self.dados.get("avistamentos") or [])[-1500:]])
+                              + [{k: x.get(k) for k in ("especie", "idade_dias", "genetica", "potencial")} for x in (self.dados.get("avistamentos") or [])[-1500:]
+                                 if not x.get("potencial_estimado")])         # o potencial que a própria conta estimou não ensina a conta
             self._regua_chave = chave
 
     def classe_idade(self, a):
@@ -8089,6 +8114,11 @@ def main():
             if not APP.conectado():
                 instalador.instalar(w)
                 print("mod do jogo atualizado para a versão do programa")
+        elif w and getattr(sys, "frozen", False) and not APP.cfg.get("mod_desligado"):
+            # 29/12: o mod já é o do programa (lê binóculo e chamado sem gancho): confere os ganchos sem uso do UE4SS
+            APP.ler_estado()
+            if not APP.conectado() and instalador.desligar_ganchos_sem_uso(w):
+                print("ganchos sem uso do UE4SS desligados (valem na próxima vez que o jogo abrir)")
     except Exception as e:
         print("não consegui conferir o mod:", repr(e))
     # 09/12: mods de exemplo do UE4SS (instalação antiga) faziam o jogo atualizado fechar ao entrar na reserva
