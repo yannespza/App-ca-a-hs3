@@ -96,26 +96,28 @@ def saco(nome, pos, rot, L_=.74, W=.42, T_=.20):
 saco('saco1', (1.12,-.52,h(1.12,-.52)+.065), (0,.02,.45)); saco('saco2', (1.20,-.08,h(1.2,-.08)+.07), (.02,0,.10)); saco('saco3', (1.15,-.33,h(1.15,-.3)+.235), (.05,-.05,.9), .70,.40,.19)
 # balde embaixo
 bl = torno('balde', [(0,.004),(.105,.004),(.112,0),(.14,.25),(.148,.256),(.148,.264),(.136,.262),(.110,.02),(0,.02)], BALDE, 56); bl.location = (-.93,-.60,h(-.93,-.6)+.01); bl.rotation_euler = (.03,.04,0)
-# palha/grão espalhado embaixo
+# grãos: montinho e soltos em volta
+def monte(r): return .15*math.exp(-(r/.36)**2)
+from bpy import data as _d
+bm=__import__('bmesh').new(); __import__('bmesh').ops.create_icosphere(bm, subdivisions=1, radius=1); GV=[tuple(q.co) for q in bm.verts]; GF=[[q.index for q in f_.verts] for f_ in bm.faces]; bm.free()
 v, f = [], []
-def talo(x, y, z, c, l, a, i):
-    d = Vector((math.cos(a)*math.cos(i), math.sin(a)*math.cos(i), math.sin(i)))*c; n = Vector((-math.sin(a), math.cos(a), 0))*l; k = len(v); o = Vector((x,y,z))
-    v.extend([o-n, o+n, o+d+n, o+d-n]); f.append((k,k+1,k+2,k+3))
-def monte(r): return .13*math.exp(-(r/.42)**2)
-for _ in range(34000):
-    r = abs(random.gauss(0,.47)); a = random.uniform(0,2*math.pi); x, y = r*math.cos(a), r*math.sin(a)*.95
-    talo(x, y, h(x,y)+monte(r)*random.uniform(.6,1)+.006, random.uniform(.03,.13), random.uniform(.0014,.003), random.uniform(0,6.3), random.uniform(-.15,.32))
-novo('palha', v, f, PALHA)
-v2, f2 = [], []; n=60
-for i in range(n+1):
-    for j in range(n+1): x=(i/n-.5)*2.2; y=(j/n-.5)*2.2; v2.append((x,y,h(x,y)+monte(math.hypot(x,y))*.85-.004))
-for i in range(n):
-    for j in range(n): f2.append((i*(n+1)+j,(i+1)*(n+1)+j,(i+1)*(n+1)+j+1,i*(n+1)+j+1))
+def grao_em(x, y, z):
+    k=len(v); s_=random.uniform(.85,1.15); m=Matrix.Rotation(random.uniform(0,6.283),3,'Z') @ Matrix.Rotation(random.gauss(0,.5),3,'X') @ Matrix.Rotation(random.gauss(0,.4),3,'Y')
+    for p_ in GV:
+        q=m @ Vector((p_[0]*.0066*s_*(1-.18*p_[0]), p_[1]*.0050*s_, p_[2]*.0032*s_)); v.append((x+q.x,y+q.y,z+q.z))
+    f.extend([[i+k for i in t_] for t_ in GF])
+for _ in range(30000):                       # o monte, coberto
+    r=.66*math.sqrt(random.random()); a=random.uniform(0,6.283); x,y=r*math.cos(a),r*math.sin(a)*.95
+    if r>.44 and random.random()<(r-.44)/.22: continue
+    grao_em(x,y,h(x,y)+monte(r)+random.uniform(.001,.007))
+for _ in range(4200):                        # soltos
+    r=.5+abs(random.gauss(0,.30)); a=random.uniform(0,6.283); x,y=r*math.cos(a),r*math.sin(a); grao_em(x,y,h(x,y)+monte(r)+.004)
+GRAO=material('grao',(.50,.235,.025),(.86,.53,.10),90,.42,0,.05,corte=(.30,.70)); novo('graos',v,f,GRAO,True)
 # chão
-N = 220; v, f = [], []
+N = 300; v, f = [], []
 for i in range(N+1):
     for j in range(N+1):
-        a = (i/N*2-1); c = (j/N*2-1); x = 60*a*abs(a)**1.4; y = 60*c*abs(c)**1.4; z = h(x,y)+(monte(math.hypot(x,y))*.8 if math.hypot(x,y)<1.5 else 0); v.append((x,y,z))
+        a = (i/N*2-1); c = (j/N*2-1); x = 60*a*abs(a)**1.4; y = 60*c*abs(c)**1.4; z = h(x,y)+(monte(math.hypot(x,y))*1.0 if math.hypot(x,y)<1.5 else 0); v.append((x,y,z))
 for i in range(N):
     for j in range(N): f.append((i*(N+1)+j,(i+1)*(N+1)+j,(i+1)*(N+1)+j+1,i*(N+1)+j+1))
 novo('chao', v, f, TERRA, True)
@@ -183,5 +185,5 @@ def foto(nome, pos, alvo, lente, w, he, am, fs=3.2):
     S.render.image_settings.file_format='PNG'; S.render.filepath=os.path.join(os.getcwd(),nome); bpy.ops.render.render(write_still=True)
 if __name__=='__main__':
     q=sys.argv[1]; w,he,am=[int(x) for x in sys.argv[2].split('x')]
-    V={'frente':((-2.9,-4.5,1.45),(.16,.0,1.16),40),'perto':((2.3,-2.9,1.35),(.2,0,1.05),36)}
+    V={'frente':((-2.9,-4.5,1.45),(.16,.0,1.16),40),'graos':((-1.55,-2.75,1.18),(.10,-.02,.42),35)}
     foto(q+'.png',*V[q],w,he,am)

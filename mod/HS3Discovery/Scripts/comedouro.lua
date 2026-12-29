@@ -22,7 +22,11 @@ local PECAS = {
     { nome = "saco2", malha = "BarnPropsSmall_b/SM_Wheat_Bag_2", medida = { maior = 74 }, x = 122, y = 14, chao = true, giro = 6 },
     { nome = "saco3", malha = "BarnPropsSmall_b/SM_Wheat_Bag_1", medida = { maior = 68 }, x = 115, y = -33, sobre = "saco1", giro = 52 },
     { nome = "balde", malha = "Buckets_a/SM_Bucket_a", medida = { z = 26 }, x = -93, y = -60, chao = true },
-    { nome = "palha", pasta = "/HS3Animals/Clues/Nest/", malha = "SM_Nest_a_Straw", medida = { maior = 130 }, x = 0, y = 0, chao = true },
+    -- 29/12 (dono: "achei que fosse ficar com uns grãos embaixo dele"): o jogo não tem peça de grão. O monte é a esfera
+    -- do motor, achatada e meio enterrada; os soltos são as pedrinhas do chão. Os dois com a textura comedouro_milho.jpg
+    { nome = "monte", pasta = "/Engine/", malha = "BasicShapes/Sphere", medida = { x = 30, y = 132, z = 132 }, x = 0, y = 0, chao = true, pitch = 90, centro = true, milho = true },
+    { nome = "soltos1", pasta = "/HS3Core/GrassTypes/", malha = "Pebbles/SM_Pebbles_a", medida = { maior = 170 }, x = 0, y = 0, chao = true, milho = true },
+    { nome = "soltos2", pasta = "/HS3Core/GrassTypes/", malha = "Pebbles/SM_Pebbles_b", medida = { maior = 200 }, x = 6, y = -8, chao = true, giro = 100, milho = true },
 }
 for i, k in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
     table.insert(PECAS, i, { nome = "mourao" .. i, malha = "Barn/SM_Barn_FencePost_a", x = 62 * k[1], y = 54 * k[2], chao = true, pe = { 46 * k[1], 38 * k[2] } })
@@ -87,14 +91,30 @@ local function medir(pawn, b)
     return c
 end
 
-local function por(pc, b, p, c, topo)
+-- pinta de milho com o material da lona da barraca, que aceita imagem nossa (parâmetro "BC", provado na barraca 3D)
+local LONA = "/HS3Core/Structures/CanvasWallTent/MI_CanvasWallTent_01.MI_CanvasWallTent_01"
+local milhoNome = nil
+local function pintar(comp, pc, DIR)
+    local img = LG.ator(milhoNome)
+    if not img then
+        img = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(pc, DIR .. "icones\\comedouro_milho.jpg")
+        milhoNome = ok(img) and LG.caminho(img) or nil
+    end
+    local lona = LG.malha(LONA)
+    if not ok(img) or not lona then error("textura do milho não abriu") end
+    local mid = comp:CreateDynamicMaterialInstance(0, lona, FName("None"))
+    mid:SetTextureParameterValue(FName("BC"), img)
+    mid:SetScalarParameterValue(FName("Detail Base Color Amount"), 0.0)
+end
+
+local function por(pc, b, p, c, topo, DIR)
     local malha = LG.malha((p.pasta or PROPS) .. p.malha .. "." .. p.malha:match("[^/]+$"))
     if not malha then error("malha " .. p.malha .. " não carregou") end
     local cx = malha:GetBoundingBox()
     local mn, mx = { cx.Min.X, cx.Min.Y, cx.Min.Z }, { cx.Max.X, cx.Max.Y, cx.Max.Z }
     local t = { mx[1] - mn[1], mx[2] - mn[2], mx[3] - mn[3] }
     if t[1] < 0.1 or t[2] < 0.1 or t[3] < 0.1 then error("malha " .. p.malha .. " sem tamanho") end
-    local pitch, roll, giro, ex, ey, ez = 0, 0, b.giro + (p.giro or 0), nil, nil, nil
+    local pitch, roll, giro, ex, ey, ez = p.pitch or 0, 0, b.giro + (p.giro or 0), nil, nil, nil
     local z = p.base and c.mesa or (p.sobre and topo[p.sobre]) or c[p.nome]
     if p.pe then                                    -- mourão: do chão (28 cm enterrado) até embaixo do estrado, inclinado
         local dx, dy, dz = p.pe[1] - p.x, p.pe[2] - p.y, c.mesa - (z - 28)
@@ -104,10 +124,10 @@ local function por(pc, b, p, c, topo)
     else
         local m = p.medida
         local e = m.z and m.z / t[3] or m.maior and m.maior / math.max(t[1], t[2]) or ((m.x / t[1] + m.y / t[2]) / 2)
-        ex, ey, ez = m.x and m.x / t[1] or e, m.y and m.y / t[2] or e, e
+        ex, ey, ez = m.x and m.x / t[1] or e, m.y and m.y / t[2] or e, m.z and m.z / t[3] or e
     end
     -- o meio da base da malha cai no lugar da peça, esteja onde estiver o pino do modelo
-    local ox, oy, oz = gira({ (mn[1] + mx[1]) / 2 * ex, (mn[2] + mx[2]) / 2 * ey, mn[3] * ez }, pitch, giro, roll)
+    local ox, oy, oz = gira({ (mn[1] + mx[1]) / 2 * ex, (mn[2] + mx[2]) / 2 * ey, (p.centro and (mn[3] + mx[3]) / 2 or mn[3]) * ez }, pitch, giro, roll)
     local x, y = lugar(b, p.x, p.y)
     local pos = { X = x - ox, Y = y - oy, Z = z - oz }
     local a = LG.criar(pc, "/Script/Engine.StaticMeshActor", pos, function(q)
@@ -117,6 +137,7 @@ local function por(pc, b, p, c, topo)
     pcall(function() a.StaticMeshComponent:SetCollisionEnabled(0) end)      -- os bichos não esbarram nem travam
     a:SetActorScale3D({ X = ex, Y = ey, Z = ez })
     a:K2_SetActorLocationAndRotation(pos, { Pitch = pitch, Yaw = giro, Roll = roll }, false, {}, true)
+    if p.milho then pintar(a.StaticMeshComponent, pc, DIR) end
     topo[p.nome] = z + t[3] * ez
     return LG.caminho(a)
 end
@@ -195,7 +216,7 @@ end
 -- uma peça por passada (1 por segundo); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, nivelVisto = {}, {}, {}, ctx.nivel end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, nivelVisto, milhoNome = {}, {}, {}, ctx.nivel, nil end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     for id in pairs(montados) do if not l[id] then desmontar(id, ctx) end end
     if ctx.so_apagar or _G.HS3_CAMFOTO or not next(l) then return end
@@ -214,7 +235,7 @@ function M.sincronizar(ctx)
             end
             local p = PECAS[m.i]
             m.i = m.i + 1
-            local okP, r = pcall(por, pc, b, p, m.chao, m.topo)
+            local okP, r = pcall(por, pc, b, p, m.chao, m.topo, ctx.DIR)
             if okP then m.atores[p.nome] = r
             else ctx.log("comedouro " .. id .. ", " .. p.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = p.nome end
             return
