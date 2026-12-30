@@ -1823,11 +1823,12 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - O chão é `RVT_Terrain` (textura virtual montada na hora, 16384 x 16384 ladrilhos de 256). `r.VT.PoolSizeScale` = 0,5, `r.VT.PoolAutoGrow` = false,
   `r.VT.Residency.UpperBound` = 0,95. Não há `Engine.ini` do usuário: os valores são do próprio jogo.
 - O mod não executa comando de console, não muda variável gráfica e nenhuma peça dele escreve em `RVT_Terrain` (587 escrevem, todas do jogo: pegadas, tocas, pistas).
-- **Causa provável: defeito do motor UE-309761** (5.5 a 5.7, fechado pela Epic sem correção): ladrilhos do chão ficam em baixa depois de um salto grande da
+- (Descartado às 14h35) Causa que parecia provável: defeito do motor UE-309761 (5.5 a 5.7, fechado pela Epic sem correção): ladrilhos do chão ficam em baixa depois de um salto grande da
   câmera. Ele tinha chegado por teleporte do app 1 min antes; a viagem rápida do jogo é o mesmo salto.
 - Testado ao vivo, 14h21-14h27 (`sonda_console.lua`, `sonda_refaz.lua`), nitidez medida nas fotos; tudo devolvido ao original:
   `r.VT.PoolSizeScale` 1 e 2: continua. `RuntimeVirtualTextureComponent:Invalidate` (60 m em volta, 0 ms): melhora (2,6 -> 4,8) e volta a borrar em 10 s; a segunda vez não
   mudou nada. `r.VT.AVT.AgeToFree` 60, `MaxPageResidency` 95, `MaxAlloc/FreePerFrame` 4: continua. O medidor `r.VT.Residency.Show` não desenha neste jogo.
 - **14h35, dono: "o chão borra acompanhando o jogador".** Não combina com UE-309761 (blocos parados): falta o nível fino, em volta da câmera. `r.Streaming.PoolSize` 1000 -> 4000
   com e sem refazer o chão: continua (14h37-14h38; devolvido). Imagens criadas pelo mod: 7, uns 40 MB sem compressão.
-- Não testado: o mesmo lugar com o mod desligado (decide), e outra opção de escala no menu do jogo (ele usa FSR em 4K).
+- **14h46, dono: a causa é a opção gráfica do jogo. FSR e TAA deixam o chão borrado perto.** Trocou no menu do jogo; não é do mod. Ele não disse qual opção fica nítida.
+  O arquivo do jogo, salvo às 14h45, ficou em `AmdFSR` com `FSRQualityMode` 2 (59% da resolução; antes 1, 67%).
