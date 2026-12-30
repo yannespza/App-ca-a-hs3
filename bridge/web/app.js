@@ -806,12 +806,14 @@ function desenharBarracas(d) {
   }
 }
 
-// ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso), carcaça (lobos) e barril (javali e queixada, 30/12)
+// ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso), carcaça (lobos), barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote)
 const COMEDOUROS = {
   milho: { nome: "Milho", quem: "Uapitis e veados", isca: "milho", encher: "Encher de milho", icone: ["DA_DecoyElk_MapIconData", "🌽"] },
   urso: { nome: "Urso", quem: "Urso-negro", isca: "comida", encher: "Repor a comida", icone: ["", "🐻"] },
   lobo: { nome: "Lobos", quem: "Lobo-cinzento", isca: "carcaça", encher: "Trocar a carcaça", icone: ["DA_DecoyLoneHowler_MapIconData", "🐺"] },
   porco: { nome: "Javali e queixada", quem: "Porco-feral e queixada", isca: "comida", encher: "Repor a comida", icone: ["", "🐗"] },
+  antilope: { nome: "Antílopes e carneiros", quem: "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad", isca: "ração", encher: "Repor a ração", icone: ["", "🐏"] },
+  felino: { nome: "Felinos e coiote", quem: "Lince, puma e coiote", isca: "carne", encher: "Repor a carne", icone: ["", "🐆"] },
 };
 const grupoComedouros = L.layerGroup().addTo(mapa);
 let comedouroTexto = "";

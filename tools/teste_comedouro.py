@@ -241,7 +241,8 @@ passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
 
 # urso e lobos (29/12 21h20)
-for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo", "Wolf", 0), ("porco", "Animals.Types.Pig.Feral", 1)):
+for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo", "Wolf", 0), ("porco", "Animals.Types.Pig.Feral", 1),
+                                  ("antilope", "Animals.Types.Antelope", 1), ("felino", "Animals.Types.Feline", 1)):
     grava("comedouro.txt", "1")
     if os.path.exists(tmp + "comedouro_chamando.txt"):
         os.remove(tmp + "comedouro_chamando.txt")
@@ -262,11 +263,19 @@ for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo"
     confere(len(g.CHAMADAS) == 2 and len(g.CARREGOU) == 2, f"{modelo}: item descartado pelo jogo é carregado de novo")
     if modelo == "porco":
         confere(g.CHAMADAS[2][5].especie == "Animals.Types.Peccary.Collared", "porco: alterna porco-feral e queixada")
+    if modelo == "antilope":
+        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Pronghorn", "antílopes: depois de nilgai e órix, a antilocapra")
+        sal = [a for a in g.ATORES.values() if a.pintura and a.pintura.endswith("comedouro_sal.jpg")]
+        confere(len(sal) == 2 and all(a.malha.caminho.endswith(".Cube") for a in sal) and g.ABERTAS == 2, "antílopes: dois blocos com a textura de sal, e a ração com a de milho")
+        confere(os.path.getsize(os.path.join(AQUI, "..", "mod", "HS3Discovery", "icones", "comedouro_sal.jpg")) < 3e6, "a textura do sal vai junto com o mod")
+    if modelo == "felino":
+        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Canine.Coyote", "felinos: alterna com o coiote")
     lua.globals().bicho("Animals.Types.Elk", 900.0, False)
     g.AGORA += 30
     passo(1)
     confere(len(g.CHAMADAS) == 3, f"{modelo}: uapiti por perto não faz parar")
-    lua.globals().bicho({"urso": "Animals.Types.Bear.Black", "lobo": "Animals.Types.Wolf.Gray", "porco": "Animals.Types.Peccary.Collared"}[modelo], 1200.0, False)
+    lua.globals().bicho({"urso": "Animals.Types.Bear.Black", "lobo": "Animals.Types.Wolf.Gray", "porco": "Animals.Types.Peccary.Collared",
+                          "antilope": "Animals.Types.Sheep.Aoudad", "felino": "Animals.Types.Feline.Cougar"}[modelo], 1200.0, False)
     g.AGORA += 30
     passo(1)
     confere(len(g.CHAMADAS) == 3, f"{modelo}: o bicho certo chegou, para de chamar")

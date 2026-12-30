@@ -1,7 +1,8 @@
 -- Comedouro (29/12, dono: "vamos começar com 1 apenas, o tambor de grãos... para atrair uapiti e veados").
 -- Testado no jogo em 29/12 (17h53, Colorado): 6 uapitis deitados a 250 m vieram na 1ª chamada. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
 --  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, isca (0 a 100), modelo;
---  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada), 30/12;
+--  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada),
+--    antilope (feno, ração, sal e água: nilgai, órix, antilocapra e carneiros) e felino (caça pendurada: lince, puma e coiote), 30/12;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
 --  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
 --    a qualquer hora, alcance 400 m (21h20; antes 300); a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
@@ -27,6 +28,16 @@ local TIPOS = {
     porco = {
         { nome = "porcos", tag = "Animals.Types.Pig", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Pig.Feral" },
         { nome = "queixadas", tag = "Animals.Types.Peccary", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Peccary.Collared" },
+    },
+    -- a etiqueta mãe pega as filhas: Antelope = nilgai e órix; Sheep = carneiros e aoudad; Feline = linces e puma
+    antilope = {
+        { nome = "nilgais e órix", tag = "Animals.Types.Antelope", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Antelope" },
+        { nome = "antilocapras", tag = "Animals.Types.Pronghorn", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Pronghorn" },
+        { nome = "carneiros", tag = "Animals.Types.Sheep", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Sheep" },
+    },
+    felino = {
+        { nome = "linces e puma", tag = "Animals.Types.Feline", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Feline" },
+        { nome = "coiotes", tag = "Animals.Types.Canine.Coyote", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Canine.Coyote" },
     },
 }
 local RAIO_M, CHEIO_S, FIM_S = 400.0, 30, 60       -- o chamador do jogo usa 500 m
@@ -63,6 +74,7 @@ local LOG, CARC, ROCHA = "FireWood/SM_Log_a", "/HS3Animals/Clues/Carcass/SM_Carc
 -- em = {x, y}: o z conta do chão desse ponto (fruta dentro do caixote, milho dentro do pneu)
 local CIL, ESF, METALP = "/Engine/BasicShapes/Cylinder", "/Engine/BasicShapes/Sphere", "Kitchenset_a/MI_Kitchenset_Metal_a"
 local OPUNTIA = "/HS3Core/Foliage/OpuntiaEngelmannii/SM_OpuntiaEngelmannii_Mature_"
+local CUBO, N, D, G = "/Engine/BasicShapes/Cube", "/HS3Animals/Animals/", "/HS3Core/Foliage/", "/HS3Core/GrassTypes/"
 local CARNE = {
     -- tambor de aço deitado, preso a um tronco, com toras enfiadas no buraco da tampa (só o urso puxa) e toras fechando um lado
     urso = { vira = 217, pecas = {
@@ -119,6 +131,31 @@ local CARNE = {
     { "JunkyardProps_a/SM_RustyWheel_a", x = 105, y = -120, esc = 1.15 }, { ESF, x = 105, y = -120, z = 17, meio = true, em = { 105, -120 }, med = { 46, 46, 18 }, milho = true, isca = true },
     { "Wheelbarrow/SM_WheelBarrow_a", x = -70, y = -290, giro = 60 }, { "TreeTrunks/SM_TreeTrunk_a", x = 70, y = -205, giro = 30 },
     { LOG, de = { -165, -170, 13 }, ate = { -150, 120, 13 }, g = 28 },
+    } },
+    -- 30/12 8h37 (dono: "nilgai, órix, antilocapra, acho que pode ser o mesmo", e carneiros e aoudad): fardos de feno, cocho de caixotes
+    -- com ração, bloco de sal no toco e no chão, tina de água, sacos e balde
+    antilope = { vira = 180, pecas = {
+    { "Haybales_b/SM_HayBale_Round_a", x = -120, y = 150, esc = 0.85, giro = 65 }, { "Haybales_b/SM_HayBale_Cubic_a", x = -105, y = -60, esc = 0.62, giro = 12 },
+    { G .. "DeadStrands/SM_DeadStrands_a", x = -40, y = 95, esc = 0.7 }, { G .. "DeadStrands/SM_DeadStrands_a", x = -50, y = -20, esc = 0.6, giro = 120 },
+    { "Crate_b/SM_Crate_b", x = 45, y = -64, giro = 90, pitch = 0 }, { "Crate_b/SM_Crate_b", x = 45, y = 2, giro = 90 }, { "Crate_b/SM_Crate_b", x = 45, y = 68, giro = 90 },
+    { ESF, x = 45, y = -64, z = 22, meio = true, em = { 45, -64 }, med = { 40, 58, 18 }, milho = true, isca = true }, { ESF, x = 45, y = 2, z = 22, meio = true, em = { 45, 2 }, med = { 40, 58, 20 }, milho = true, isca = true }, { ESF, x = 45, y = 68, z = 22, meio = true, em = { 45, 68 }, med = { 40, 58, 18 }, milho = true, isca = true },
+    { "TreeTrunks/SM_TreeTrunk_a", x = 60, y = 165, giro = 20 }, { CUBO, x = 60, y = 165, z = 51, meio = true, em = { 60, 165 }, giro = 25, med = { 25, 25, 25 }, sal = true, isca = true },
+    { CUBO, x = 98, y = 118, z = 9, meio = true, em = { 98, 118 }, giro = 50, med = { 22, 22, 18 }, sal = true, isca = true },
+    { "Barrel/SM_Barrel_e", x = 35, y = -190, z = -8, meio = true, em = { 35, -190 } }, { CIL, x = 35, y = -190, z = 39.6, meio = true, em = { 35, -190 }, med = { 56, 56, 0.5 }, mat = "Car/MI_Car_Glass" },
+    { "BarnPropsSmall_b/SM_Wheat_Bag_2", x = -75, y = -170, esc = 0.85, giro = 70 }, { "BarnPropsSmall_b/SM_Wheat_Bag_1", x = -100, y = -215, alt = 80, giro = 20 }, { "ForestCabinProps/SM_Bucket_a", x = 88, y = -128, alt = 36, giro = 40 },
+    } },
+    -- 30/12 (dono: "lince, puma e coiote, o mesmo para os três"; 9h43: "não gostei do veado... preferia a carcaça de uapiti em tamanho
+    -- menor"): varal com lebre, faisão e coelho pendurados, e o uapiti morto do comedouro de lobos, menor
+    felino = { vira = 180, pecas = {
+    { LOG, de = { -20, -120, -30 }, ate = { -14, -112, 175 }, g = 12 }, { LOG, de = { -20, 120, -30 }, ate = { -26, 112, 175 }, g = 12, roll = 80 }, { LOG, de = { -14, -150, 166 }, ate = { -24, 150, 170 }, g = 9, roll = 40 },
+    { CIL, cabo = true, de = { -8, -58, 170 }, ate = { -8, -58, 124 }, g = 1.2, isca = true }, { N .. "CottonTailRabbit/Adult/SM_CottontailRabbit_Adult_a", x = -8, y = -58, z = 100, meio = true, roll = 90, giro = 90, isca = true },
+    { CIL, cabo = true, de = { -8, -8, 170 }, ate = { -8, -8, 112 }, g = 1.2, isca = true }, { N .. "Pheasant/AdultMale/SM_HS1_Pheasant_AdultMale_a", x = -8, y = -8, z = 82, meio = true, roll = 90, giro = 90, esc = 0.75, isca = true },
+    { CIL, cabo = true, de = { -8, 48, 170 }, ate = { -8, 48, 128 }, g = 1.2, isca = true }, { N .. "Jackrabbit/Adult/SM_Jackrabbit_Adult_a", x = -8, y = 48, z = 98, meio = true, roll = 90, giro = 60, isca = true },
+    { CARC .. "Big_Ground", x = 62, y = 5, z = 2, esc = 1.2, isca = true }, { N .. "Elk/AdultMale/SM_Elk_AdultMale_Corpse_a", x = 62, y = 5, z = 3, esc = 0.6, isca = true },
+    { D .. "DeadWood/SM_DeadWood_b", x = 20, y = 95, esc = 0.8, giro = 60 },
+    { CARC .. "Small_Bones", x = 140, y = -128, z = 1, giro = 40 }, { CARC .. "Small_Ground", x = 135, y = -118, z = 1, giro = 10, esc = 1.4 },
+    { ROCHA .. "a", x = 30, y = -118, maior = 46, giro = 50 }, { ROCHA .. "c", x = 10, y = 130, maior = 40 }, { ROCHA .. "b", x = 118, y = 105, maior = 34, giro = 120 },
+    { D .. "Stumps/SM_Stump_a", x = -70, y = 185, esc = 0.9, giro = 40 },
     } },
 }
 for _, modelo in pairs(CARNE) do for i, p in ipairs(modelo.pecas) do p.nome = "p" .. i end end
@@ -206,17 +243,17 @@ function M.conferir(ctx, ref, x, y, z, giro, tipo)
     ctx.emit("comedouro_lugar", { ref = ref, ok = erro == nil, erro = erro })
 end
 
--- pinta de milho com o material da lona da barraca, que aceita imagem nossa (parâmetro "BC", provado na barraca 3D)
+-- pinta de milho ou de sal com o material da lona da barraca, que aceita imagem nossa (parâmetro "BC", provado na barraca 3D)
 local LONA = "/HS3Core/Structures/CanvasWallTent/MI_CanvasWallTent_01.MI_CanvasWallTent_01"
-local milhoNome = nil
-local function pintar(comp, pc, DIR)
-    local img = LG.ator(milhoNome)
+local imagens = {}          -- arquivo -> nome da textura aberta
+local function pintar(comp, pc, DIR, arq)
+    local img = LG.ator(imagens[arq])
     if not img then
-        img = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(pc, DIR .. "icones\\comedouro_milho.jpg")
-        milhoNome = ok(img) and LG.caminho(img) or nil
+        img = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(pc, DIR .. "icones\\" .. arq)
+        imagens[arq] = ok(img) and LG.caminho(img) or nil
     end
     local lona = LG.malha(LONA)
-    if not ok(img) or not lona then error("textura do milho não abriu") end
+    if not ok(img) or not lona then error("textura " .. arq .. " não abriu") end
     local mid = comp:CreateDynamicMaterialInstance(0, lona, FName("None"))
     mid:SetTextureParameterValue(FName("BC"), img)
     mid:SetScalarParameterValue(FName("Detail Base Color Amount"), 0.0)
@@ -264,12 +301,12 @@ local function por(pc, b, p, c, topo, DIR)
         local mt = LG.malha(METAL)
         if mt then pcall(function() a.StaticMeshComponent:SetMaterial(0, mt) end) end
     end
-    if p.milho then pintar(a.StaticMeshComponent, pc, DIR) end
+    if p.milho then pintar(a.StaticMeshComponent, pc, DIR, "comedouro_milho.jpg") end
     topo[p.nome] = z + t[3] * ez
     return LG.caminho(a)
 end
 
--- peça dos modelos de urso, de lobo e de porco
+-- peça dos outros modelos
 local function porCarne(pc, pawn, b, p, c, DIR)
     local caminho = p[1]:sub(1, 1) == "/" and p[1] or PROPS .. p[1]
     local malha = LG.malha(caminho .. "." .. p[1]:match("[^/]+$"))
@@ -310,7 +347,7 @@ local function porCarne(pc, pawn, b, p, c, DIR)
         local mt = LG.malha(PROPS .. p.mat .. "." .. p.mat:match("[^/]+$"))
         if mt then pcall(function() a.StaticMeshComponent:SetMaterial(0, mt) end) end
     end
-    if p.milho then pintar(a.StaticMeshComponent, pc, DIR) end
+    if p.milho or p.sal then pintar(a.StaticMeshComponent, pc, DIR, p.sal and "comedouro_sal.jpg" or "comedouro_milho.jpg") end
     return LG.caminho(a)
 end
 
@@ -481,10 +518,10 @@ function M.calar()
     end
 end
 
--- uma peça por passada, 1 por segundo (3 nos de urso e de lobo); ctx = { DIR, log, nivel, so_apagar }
+-- uma peça por passada, 1 por segundo (3 nos outros modelos); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, nivelVisto, milhoNome = {}, {}, {}, {}, {}, ctx.nivel, nil end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, nivelVisto, imagens = {}, {}, {}, {}, {}, ctx.nivel, {} end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)
