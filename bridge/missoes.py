@@ -38,7 +38,7 @@ VALOR_GRUPO = {"pato": 220, "ganso": 260, "peru": 380, "faisao": 220, "codorna":
                "lobo": 850, "raposa": 380, "coelho": 160, "urso": 1100, "carneiro": 700, "bisao": 1000, "outro": 350}
 AVES = {"pato", "ganso", "peru", "faisao", "codorna", "pomba"}
 PEQUENOS = AVES | {"roedor", "coelho"}
-# 30/12 17h40 (dono: "missões sem scope a mais de 100 m somente em animais médios e grandes. Felinos, coiotes e animais pequenos, não tem como")
+# 30/12 17h40 e 18h36 (dono): missão sem luneta só para animais médios e grandes
 MEDIOS_GRANDES = {"alce", "urso", "cervo", "carneiro", "porco", "antilope", "antilocapra", "bisao", "lobo"}
 
 # ------------------------------------------------------------------ textos
@@ -598,7 +598,11 @@ def especial(grupos, nome_grupo, cap, avistamentos=None, abatidos=()):
             if a.get("pos"):
                 m["local"] = {"x": a["pos"]["x"], "y": a["pos"]["y"], "z": a["pos"].get("z", 0), "nome": "Último lugar visto", "raio_m": 150}
             return m
+    if tipo == "mira" and not any(x in MEDIOS_GRANDES for x in caca):
+        tipo = "longe"
     if tipo == "mira":
+        g = random.choice([x for x in caca if x in MEDIOS_GRANDES])
+        nome = _g(nome_grupo(g))
         m = _base("Caça tradicional", "Tem cliente que não acredita mais em caçador sem luneta. Vamos provar que você é dos antigos.",
                   f"Abata 1 {nome} com rifle ou espingarda sem luneta (mira aberta).", 1, 900 + 150 * nv)
         m.update({"tipo": "combo", "grupo": g, "cond": {"sem_luneta": True}, "vendedor": "NPC.Vendor.SportsShooter", "especial": "mira"})
@@ -615,7 +619,7 @@ def especial(grupos, nome_grupo, cap, avistamentos=None, abatidos=()):
                   f"Abata 1 {nome} {txt} (hora do jogo).", 1, 1100 + 150 * nv)
         m.update({"tipo": "combo", "grupo": g, "cond": {"janela": list(janela)}, "vendedor": "NPC.Vendor.SportsShooter", "especial": "madrugada"})
     elif tipo == "longe":
-        dist = 250 if nv < 3 else 300
+        dist = (250 if nv < 3 else 300) if g in MEDIOS_GRANDES else 80 if g in PEQUENOS else 220 if nv < 3 else 250
         m = _base("Tiro de precisão extrema", "Esse é pra quem sabe ler vento e queda de bala.",
                   f"Abata 1 {nome} a {dist} m ou mais.", 1, 1500 + 200 * nv)
         m.update({"tipo": "combo", "grupo": g, "cond": {"dist_min": dist}, "vendedor": "NPC.Vendor.SportsShooter", "especial": "longe"})
@@ -1166,14 +1170,21 @@ def dificuldade_do_nivel(nv):
 
 
 def limitar_sem_luneta(m):
-    """Mira aberta em bicho pequeno, felino ou coiote: no máximo 80 m. Vale para a missão nova e para a que já foi oferecida ou aceita."""
-    c = m.get("cond") or {}
-    d = c.get("dist_min") or 0
-    if not c.get("sem_luneta") or d <= 100 or m.get("grupo") in MEDIOS_GRANDES:
+    """30/12 18h36 (dono: "com luneta a mais de 200 m; deixe as sem luneta para animais maiores"): a missão de mira aberta já oferecida ou
+    aceita para felino, coiote ou raposa vira tiro de 200 m com luneta, sem perder o que já foi feito. Caça miúda fica: é de espingarda."""
+    c, g = m.get("cond") or {}, m.get("grupo")
+    if not c.get("sem_luneta") or g in MEDIOS_GRANDES or g in PEQUENOS:
         return False
-    novo = 50 if d <= 150 else 60 if d <= 250 else 80
-    c["dist_min"] = m["dist_min"] = novo
-    m["descricao"] = str(m.get("descricao") or "").replace(f"a {d} m ou mais", f"a {novo} m ou mais")
+    del c["sem_luneta"]
+    d = str(m.get("descricao") or "")
+    for t in (", " + DESC_AGENTE["sem_luneta"], " com rifle ou espingarda sem luneta (mira aberta)"):
+        d = d.replace(t, "")
+    if c.get("dist_min"):
+        d = d.replace(f", a {c['dist_min']} m ou mais", "")
+    c["dist_min"] = m["dist_min"] = max(200, c.get("dist_min") or 0)
+    m["descricao"] = d.rstrip(". ") + f", a {c['dist_min']} m ou mais (pode usar luneta)."
+    if m.get("especial") == "mira":
+        m.update(titulo="Tiro longo", fala="Bicho desse tamanho pede luneta e mão firme. Quero ver você acertar de longe.")
     return True
 
 
@@ -1220,7 +1231,7 @@ def estilo_agente(grupos, nome_grupo, cap, estilo=None):
             cond["torre"] = True
             partes.append(DESC_AGENTE["torre"])
         elif o in ("um_tiro", "atrair", "sem_luneta", "movendo", "deitado", "de_cima"):
-            if o == "sem_luneta" and (pequeno or "rifle" not in (cap["grupos"].get(grupo) or {}).get("armas", [])):
+            if o == "sem_luneta" and (grupo not in MEDIOS_GRANDES or "rifle" not in (cap["grupos"].get(grupo) or {}).get("armas", [])):
                 continue
             if o == "atrair" and not (cap["grupos"].get(grupo) or {}).get("atrair"):
                 continue
@@ -1249,7 +1260,8 @@ def estilo_agente(grupos, nome_grupo, cap, estilo=None):
             if pequeno or grupo in AVES:
                 cond["dist_min"] = {"facil": 40, "medio": 60, "dificil": 80}[dif]
             else:
-                cond["dist_min"] = {"facil": 150, "medio": 250, "dificil": 350}[dif]
+                # 30/12 18h36: felino, coiote e raposa são alvos pequenos: de 200 a 250 m
+                cond["dist_min"] = ({"facil": 150, "medio": 250, "dificil": 350} if grupo in MEDIOS_GRANDES else {"facil": 200, "medio": 220, "dificil": 250})[dif]
             partes.append(f"a {cond['dist_min']} m ou mais")
         elif o == "orgao":
             if grupo in AVES or pequeno:
@@ -1273,7 +1285,6 @@ def estilo_agente(grupos, nome_grupo, cap, estilo=None):
               "dificuldade": rot, "nivel_agente": nv, "taxa": taxa, "reputacao": rep + 3 * nv})
     if "dist_min" in cond:
         m["dist_min"] = cond["dist_min"]
-    limitar_sem_luneta(m)
     return m
 
 

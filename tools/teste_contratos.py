@@ -350,23 +350,33 @@ class Com(comedouros.Comedouros):
 confere(Com().comedouros_perto({"x": 3000, "y": 4000}) == [{"modelo": "porco", "m": 50}, {"modelo": "milho", "m": 175}] and Com().comedouros_perto(None) == [],
         "comedouro: distância até cada um montado e pago")
 
-# 30/12 17h40 (dono: missões sem luneta a mais de 100 m só em animais médios e grandes)
-ruins, longe_grande = [], 0
+# 30/12 18h36 (dono: felino com luneta a mais de 200 m; sem luneta só para animais maiores)
 random.seed(7)
-for _ in range(6000):
-    for g_, armas_ in (("felino", ["rifle"]), ("coiote", ["rifle"]), ("raposa", ["rifle"]), ("cervo", ["rifle"]), ("antilope", ["rifle"])):
-        m_ = missoes.estilo_agente([g_], lambda g: g.capitalize(), {"grupos": {g_: {"armas": armas_}}, "nivel": 3}, "atirador")
-        c_ = (m_ or {}).get("cond") or {}
-        if c_.get("sem_luneta") and c_.get("dist_min"):
-            if g_ in ("cervo", "antilope"):
-                longe_grande += c_["dist_min"] > 100
-            elif c_["dist_min"] > 100 or f"a {c_['dist_min']} m ou mais" not in m_["descricao"] or m_["dist_min"] != c_["dist_min"]:
+ruins, abertas, felino = [], 0, set()
+nome_ = str.capitalize
+for n_ in range(4000):
+    for g_ in ("felino", "coiote", "raposa", "coelho", "cervo", "antilope"):
+        cap_ = {"grupos": {g_: {"armas": ["rifle"]}}, "nivel": n_ % 6}
+        for m_ in (missoes.estilo_agente([g_], nome_, cap_, "atirador"), missoes.especial([g_], nome_, cap_)):
+            c_ = (m_ or {}).get("cond") or {}
+            if c_.get("sem_luneta"):
+                abertas += 1
+                if g_ not in ("cervo", "antilope"):
+                    ruins.append(m_["descricao"])
+            if g_ == "felino" and c_.get("dist_min"):
+                felino.add(c_["dist_min"])
+            if g_ == "coelho" and (c_.get("dist_min") or 0) > 80:
                 ruins.append(m_["descricao"])
-confere(not ruins and longe_grande > 0, f"sem luneta: felino, coiote e raposa nunca a mais de 100 m; médios e grandes seguem com tiro longo {ruins[:1]}")
-velha = {"grupo": "felino", "status": "ativa", "progresso": 1, "dist_min": 250, "cond": {"sem_luneta": True, "dist_min": 250},
-         "descricao": "Abata e recolha 2 felinos, com rifle de mira aberta (sem luneta), a 250 m ou mais."}
-confere(missoes.limitar_sem_luneta(velha) and velha["cond"]["dist_min"] == 60 and velha["descricao"].endswith("a 60 m ou mais.") and not missoes.limitar_sem_luneta(velha),
-        "a missão já aceita é corrigida uma vez, sem perder o que já foi feito")
+confere(not ruins and abertas > 0, f"sem luneta: só animais médios e grandes; coelho nunca a mais de 80 m {ruins[:1]}")
+confere(felino == {200, 220, 250}, f"felino a distância: de 200 a 250 m {sorted(felino)}")
+velha = {"grupo": "felino", "status": "ativa", "progresso": 1, "dist_min": 60, "cond": {"sem_luneta": True, "dist_min": 60},
+         "descricao": "Abata e recolha 2 felinos, com rifle de mira aberta (sem luneta), a 60 m ou mais."}
+confere(missoes.limitar_sem_luneta(velha) and velha["cond"] == {"dist_min": 200} and velha["dist_min"] == 200 and velha["progresso"] == 1
+        and velha["descricao"] == "Abata e recolha 2 felinos, a 200 m ou mais (pode usar luneta)." and not missoes.limitar_sem_luneta(velha),
+        "a missão já aceita muda uma vez, sem perder o que já foi feito: " + velha["descricao"])
+trad = {"grupo": "coiote", "especial": "mira", "cond": {"sem_luneta": True}, "descricao": "Abata 1 coiote com rifle ou espingarda sem luneta (mira aberta)."}
+confere(missoes.limitar_sem_luneta(trad) and trad["descricao"] == "Abata 1 coiote, a 200 m ou mais (pode usar luneta).", "a 'Caça tradicional' de coiote também: " + trad["descricao"])
+confere(not missoes.limitar_sem_luneta({"grupo": "cervo", "cond": {"sem_luneta": True, "dist_min": 250}}), "cervo sem luneta fica como está")
 
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)
