@@ -8,6 +8,7 @@ import censo
 import missoes
 import painel
 import populacao
+import dia_reserva
 from especies import NOME_ZONA_TIPO, distancia_m, grupo_de, nome_especie
 
 
@@ -360,17 +361,17 @@ class TocaiaEarl:
         uv = (self.dados.get("ultimo_visto") or {}).get(self.nivel()) or {}
         if id_ in uv:
             x, y, d0 = uv[id_]
-            return {"x": x, "y": y}, ("onde ele foi visto hoje" if d0 == dia else f"onde ele foi visto no dia {d0}"), False
+            return {"x": x, "y": y}, ("onde ele foi visto hoje" if d0 == dia else f"onde ele foi visto no dia {dia_reserva.dia(d0)}"), False
         avs = [x for x in self.dados.get("avistamentos") or [] if str(x.get("id")) == id_ and isinstance(x.get("pos"), dict)
                and x.get("reserva") == self.nivel()]
         if avs:
             u = avs[-1]
-            return u["pos"], f"onde você marcou ele no dia {u.get('dia')}", False
+            return u["pos"], f"onde você marcou ele no dia {dia_reserva.dia(u.get('dia'))}", False
         membros = [str(b["id"]) for b in (populacao.bando_de(pop, info["id"], info["especie"]) or []) if b["id"] != info["id"]]
         vistos = [(uv[k][2], uv[k]) for k in membros if k in uv]
         if vistos:
             d0, (x, y, _) = max(vistos, key=lambda t: t[0])
-            return {"x": x, "y": y}, f"onde o bando dele foi visto no dia {d0}", False
+            return {"x": x, "y": y}, f"onde o bando dele foi visto no dia {dia_reserva.dia(d0)}", False
         return None, None, False
 
     def missao_veterano_urgente(self):

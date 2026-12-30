@@ -26,7 +26,7 @@ function desenharJornal() {
   }
   const e = ed[Math.min(jornalSel, ed.length - 1)];
   const lista = ed.map((x, i) => `<button class="jn-item ${i === jornalSel ? "ativo" : ""}" onclick="jornalAbrir(${i})">
-      <span class="jn-item-topo"><b>Dia ${x.dia}</b> · ${esc(x.reserva_nome)}${x.ts ? ` · ${mcData(x.ts)}` : ""}</span><span class="jn-item-tit">${esc(x.manchete)}</span></button>`).join("");
+      <span class="jn-item-topo"><b>Dia ${diaR(x.dia, x.reserva)}</b> · ${esc(x.reserva_nome)}${x.ts ? ` · ${mcData(x.ts)}` : ""}</span><span class="jn-item-tit">${esc(x.manchete)}</span></button>`).join("");
   const foto = e.foto ? `<div class="jn-foto">${silCel(e.foto.tag, e.foto.grupo, "jn-sil")}</div>` : "";
   const secoes = e.secoes.map(s => `<section class="jn-secao"><h4>${esc(s.titulo)}</h4><ul>${s.itens.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
       ${s.rodape ? `<p class="jn-rodape">${esc(s.rodape)}</p>` : ""}</section>`).join("");
@@ -35,7 +35,7 @@ function desenharJornal() {
         <nav class="jn-lista" aria-label="Edições">${lista}<p class="item-sub">${d.total} edições${d.total > ed.length ? ` (as ${ed.length} mais novas)` : ""}.</p></nav>
         <article class="jornal">
           <header class="jn-cab"><div class="jn-nome">Gazeta do ${esc(e.reserva_nome)}</div>
-            <div class="jn-linha"><span>Edição nº ${e.numero}</span><span>Dia ${e.dia} do jogo</span><span>${e.ts ? mcData(e.ts) : ""}</span></div></header>
+            <div class="jn-linha"><span>Edição nº ${e.numero}</span><span>Dia ${diaR(e.dia, e.reserva)} do jogo</span><span>${e.ts ? mcData(e.ts) : ""}</span></div></header>
           <div class="jn-topo">${foto}<div><h2 class="jn-manchete">${esc(e.manchete)}</h2>${e.sub ? `<p class="jn-sub">${esc(e.sub)}</p>` : ""}</div></div>
           <div class="jn-colunas">${secoes}</div>
           <p class="jn-pe">Montado pelo Painel do Caçador com os seus abates, o censo do save e o boletim da manhã.</p>

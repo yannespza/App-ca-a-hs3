@@ -238,7 +238,7 @@ function desenharManejo() {
   for (const a of (manejoPontos?.abates || [])) {
     if (!ok(a.especie)) continue;
     L.circleMarker(toLL(a), { radius: 4, color: "#2a1a0a", weight: 1.5, fillColor: "#e08a2a", fillOpacity: 1 })
-      .bindTooltip(`Abate: ${esc(a.nome || "")}${a.sexo ? " · " + esc(a.sexo) : ""}${a.dia != null ? " · dia " + a.dia : ""}`)
+      .bindTooltip(`Abate: ${esc(a.nome || "")}${a.sexo ? " · " + esc(a.sexo) : ""}${a.dia != null ? " · dia " + diaR(a.dia, a.reserva) : ""}`)
       .addTo(grupoManejo);
   }
 }
@@ -276,7 +276,7 @@ function popupZona(z, nome) {
     <div class="ficha-lin"><span>Zonas do bando que você achou</span><b>${bando.length ? esc(bando.join(", ")) : "–"}</b></div>
     <div class="ficha-lin"><span>Animais vistos aqui</span><b>${z.vistos || 0}${z.vistos ? ` (${z.machos || 0} ♂ · ${z.femeas || 0} ♀)` : ""}</b></div>
     <div class="ficha-lin"><span>Horários em que você viu</span><b>${esc(faixas)}</b></div>
-    ${z.ultimo_dia != null && z.vistos ? `<div class="ficha-lin"><span>Última visita</span><b>dia ${z.ultimo_dia} do jogo</b></div>` : ""}
+    ${z.ultimo_dia != null && z.vistos ? `<div class="ficha-lin"><span>Última visita</span><b>dia ${diaR(z.ultimo_dia, z.reserva)} do jogo</b></div>` : ""}
     <button class="btn-papel" style="margin-top:8px;width:100%" onclick="abrirZona(${esc(JSON.stringify({ especie: z.especie }))})">Ver espécie no Diário</button>
   </div>`;
 }
@@ -667,7 +667,7 @@ function desenharCansadas(d) {
   grupoCansadas.clearLayers();
   for (const z of lista) {
     L.circleMarker(toLL(z), { radius: 22, color: "#e0b000", weight: 3, dashArray: "6 5", fillColor: "#ffd23f", fillOpacity: 0.22, interactive: true })
-      .bindTooltip(`<b>Zona cansada</b><br>${esc(z.especie_nome || "")} · ${z.abates} abates perto<br>Deixe descansar até o dia ${z.livre_no_dia}`, { className: "cartao-animal" })
+      .bindTooltip(`<b>Zona cansada</b><br>${esc(z.especie_nome || "")} · ${z.abates} abates perto<br>Deixe descansar até o dia ${diaR(z.livre_no_dia, z.reserva)}`, { className: "cartao-animal" })
       .addTo(grupoCansadas);
   }
 }
@@ -755,7 +755,7 @@ function vigiarAvisos(d) {
   if (teclaVista !== undefined && at && at.ts !== teclaVista) { if (!at.silencio) tocarAviso("tecla"); moAviso(at.texto, "ok"); }
   teclaVista = at ? at.ts : null;
   const bn = d.boletim_novo;
-  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${bn.dia} está em Animais › Manejo.`, "ok");
+  if (boletimVisto !== undefined && bn && bn.ts !== boletimVisto) moAviso(`Bom dia${nomeJogador ? ", " + nomeJogador : ""}! O boletim do dia ${diaR(bn.dia, bn.reserva)} está em Animais › Manejo.`, "ok");
   boletimVisto = bn ? bn.ts : null;
   const a = d.aviso_app;
   if (avisoVisto !== undefined && a && a.ts !== avisoVisto) perguntar(a.texto, "Ok");
@@ -993,6 +993,7 @@ function atualizarMarcadores(d) {
     if (seguindo && jaCentralizou && Date.now() > pausaSeguirAte) mapa.panTo(toLL(st.pos), { animate: true, duration: 0.5 });
     if (!jaCentralizou && nivelAtual) { mapa.setView(toLL(st.pos), -1); jaCentralizou = true; }
   }
+  if (d.dias_reserva) { diasRes = d.dias_reserva; diasAqui = d.dias_aqui; }
   const pino = st.pino_jogo || d.pino_app;
   $("btn-tirar-pino").style.display = pino ? "" : "none";
   for (const b of ["btn-tempo", "btn-viagem", "btn-carro"]) $(b).style.display = d.em_reserva && d.reserva ? "" : "none";
@@ -1476,6 +1477,20 @@ async function sair() {
 }
 
 // ------------------------------------------------------------------ painel
+// 30/12 18h09 (dono: "a ficha acusou dia 60, mas no Texas é dia 17"): o contador do app é um só para todos os mapas; aqui ele vira o dia
+// do calendário da reserva do registro (sem reserva: a de agora). A conta é a mesma de bridge/dia_reserva.py
+let diasRes = {}, diasAqui = null;
+function diaR(n, reserva) {
+  if (typeof n !== "number") return n;
+  const nv = diasRes[reserva] ? reserva : (reserva && Object.keys(diasRes).find(k => nomeMapa(k) === nomeMapa(reserva))) || diasAqui;
+  const t = diasRes[nv];
+  if (!t) return n;
+  if (t[n] != null) return t[n];
+  const ks = Object.keys(t).map(Number).sort((a, b) => a - b), antes = ks.filter(k => k < n).pop(), depois = ks.find(k => k > n);
+  if (antes == null) return depois == null ? n : Math.max(1, t[depois] - (depois - n));
+  const v = t[antes] + n - antes;
+  return depois == null ? v : Math.min(v, t[depois]);
+}
 function nomeMapa(m) {
   const t = (m || "").toLowerCase();
   return t.includes("texas") ? "Texas" : t.includes("colorado") ? "Colorado" : (t.includes("hub") ? "Cabana" : (m || "–"));
@@ -2526,7 +2541,7 @@ async function carregarRelatoriosTocaia() {
     <section class="dp-sec"><h4>Últimas espreitas</h4>
       ${d.lista.map(r => `<div class="rt-item ${r.abatido ? "ok" : ""}">
         <div class="rt-topo"><b>${esc(r.especie_nome || "?")}</b> <span class="chip ${r.abatido ? "" : "cinza"}">${r.abatido ? "abatido" : "sem abate"}</span>
-          ${r.alvo ? `<span class="chip latao">missão</span>` : ""}<small>${esc(r.reserva || "")} · dia ${r.dia ?? "?"}${r.inicio ? ` · começou ${esc(r.inicio)}` : ""} · ${esc(FIM_TOCAIA_TXT[r.fim] || r.fim || "")}</small></div>
+          ${r.alvo ? `<span class="chip latao">missão</span>` : ""}<small>${esc(r.reserva || "")} · dia ${diaR(r.dia, r.reserva) ?? "?"}${r.inicio ? ` · começou ${esc(r.inicio)}` : ""} · ${esc(FIM_TOCAIA_TXT[r.fim] || r.fim || "")}</small></div>
         <p>${esc(r.texto || "")}</p></div>`).join("")}</section>`;
 }
 
@@ -2842,7 +2857,7 @@ async function renderSalaTrofeus() {
       ${t.arquivo ? `<a href="/api/trofeu/${esc(t.arquivo)}" target="_blank"><img src="/api/trofeu/${esc(t.arquivo)}" loading="lazy" alt="Troféu" onerror="this.parentElement.outerHTML='<div class=&quot;sala-sem&quot;>foto apagada do PC</div>'"></a>` : `<div class="sala-sem">sem foto</div>`}
       <button class="sala-apagar" title="Apagar esta foto" onclick="apagarFoto(${t.ts})">✕</button>
       ${t.arquivo ? `<button class="sala-partilhar" title="Imagem com os dados do troféu, para mandar" onclick="compartilharTrofeu('${esc(t.arquivo)}')">Compartilhar</button>` : ""}
-      <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${t.dia}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
+      <figcaption>${quando(t.ts)}${t.dia != null ? ` · dia ${diaR(t.dia, t.reserva)}` : ""}${t.reserva ? " · " + esc(nomeMapa(t.reserva)) : ""} · ${origem(t)}</figcaption></figure>`).join("")}</div>`
     : `<p class="vazio">Nenhuma foto ainda.</p>`)
     + `<p class="item-sub">Aperte <b>F9</b> no jogo para tirar a foto: o app do PC tira o print da tela e coloca aqui. Vale no estande de troféus ou no campo, com o animal abatido. Dica: abra o modo foto do jogo (menu de pausa), arrume o enquadramento e aperte F9.</p>`;
 }
@@ -2959,7 +2974,7 @@ function desenharMarcas(d) {
   marcasTexto = t;
   grupoMarcas.clearLayers();
   l.forEach((m, i) => L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-marca">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 800 })
-    .bindPopup(`<b>Marca ${i + 1} (F7)</b><br>${quando(m.ts)}${m.dia != null ? ` · dia ${m.dia}` : ""}${m.hora != null ? ` · ${horaTexto(m.hora)}` : ""}
+    .bindPopup(`<b>Marca ${i + 1} (F7)</b><br>${quando(m.ts)}${m.dia != null ? ` · dia ${diaR(m.dia, m.reserva)}` : ""}${m.hora != null ? ` · ${horaTexto(m.hora)}` : ""}
       <div style="margin-top:8px;display:flex;gap:6px"><button class="btn-papel" onclick="apagarMarca('${m.id}')">Apagar</button></div>`).addTo(grupoMarcas));
 }
 async function apagarMarca(id) { mapa.closePopup(); await post("/api/marca", { id }); marcasTexto = ""; }
@@ -2971,7 +2986,7 @@ function verNoMapa(pos) {
 function manejoAoVivoHtml(v) {
   if (!v || !v.ligado) return "";
   const mortes = (v.mortes || []).map(m => `<div class="mj-mon-i"><b>${esc(m.especie_nome || "Animal")}</b> ${m.sexo === 0 ? "macho" : m.sexo === 1 ? "fêmea" : ""}
-      <span>sumiu ${m.dia != null ? `no dia ${m.dia}` : ""}${m.hora != null ? ` às ${horaTexto(m.hora)}` : ""}${m.predador_nome ? ` · ${esc(m.predador_nome.toLowerCase())} por perto` : ""}${m.dist != null ? ` · ${metros(m.dist)} de você` : ""}</span>
+      <span>sumiu ${m.dia != null ? `no dia ${diaR(m.dia, m.reserva)}` : ""}${m.hora != null ? ` às ${horaTexto(m.hora)}` : ""}${m.predador_nome ? ` · ${esc(m.predador_nome.toLowerCase())} por perto` : ""}${m.dist != null ? ` · ${metros(m.dist)} de você` : ""}</span>
       <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: m.x, y: m.y, txt: "Onde " + (m.especie_nome || "o animal") + " sumiu da simulação" })})'>Ver</button></div>`).join("");
   const preds = (v.predadores || []).map(o => `<div class="mj-mon-i"><b>${esc(o.predador_nome || "Predador")}</b> perto de um bando de ${esc((o.presa_nome || "").toLowerCase())}
       <span>a ${metros(o.dist)} do bando (${o.n} ${o.n === 1 ? "animal" : "animais"})${o.de_voce != null ? ` · ${metros(o.de_voce)} de você` : ""}</span></div>`).join("");
@@ -3004,12 +3019,12 @@ function miniSerie(pontos, titulo, fmtY, fmtTip) {
   const X = v => ml + (v - x0) / (x1 - x0) * (W - ml - mr), Y = v => mt + (1 - (v - y0) / (y1 - y0)) * (H - mt - mb);
   const linha = pontos.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
   const grade = [y0 + (y1 - y0) * 0.1, (y0 + y1) / 2, y1 - (y1 - y0) * 0.1].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" class="cz-g-grade"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end" class="cz-g-txt">${fmtY(v)}</text>`).join("");
-  const pts = pontos.map(p => `<g class="cz-g-ponto"><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="12" class="cz-g-alvo"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" class="cz-g-marca"/><title>Dia ${p[0]}: ${fmtTip(p[1])}</title></g>`).join("");
+  const pts = pontos.map(p => `<g class="cz-g-ponto"><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="12" class="cz-g-alvo"/><circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" class="cz-g-marca"/><title>Dia ${diaR(p[0])}: ${fmtTip(p[1])}</title></g>`).join("");
   const ult = pontos[pontos.length - 1];
   return `<div class="cz-graf"><h5>${titulo} <small>agora ${fmtTip(ult[1])}</small></h5>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titulo)}">${grade}
       <line x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}" class="cz-g-eixo"/>
-      <text x="${ml}" y="${H - 8}" class="cz-g-txt">dia ${x0}</text><text x="${W - mr}" y="${H - 8}" text-anchor="end" class="cz-g-txt">dia ${Math.max(...xs)}</text>
+      <text x="${ml}" y="${H - 8}" class="cz-g-txt">dia ${diaR(x0)}</text><text x="${W - mr}" y="${H - 8}" text-anchor="end" class="cz-g-txt">dia ${diaR(Math.max(...xs))}</text>
       <path d="${linha}" class="cz-g-linha"/>${pts}</svg></div>`;
 }
 function serieManejoHtml(serie) {
@@ -3027,10 +3042,10 @@ function lideresAbatidosHtml(l) {
   if (!l || !l.length) return "";
   return `<h3>Líderes de bando que você abateu</h3><div class="tabela-rola"><table class="tabela"><thead><tr><th>Espécie</th><th>Quando</th><th class="nr">Seguiam</th>
       <th class="nr" title="Distância mediana de cada bicho ao centro do bando, pela simulação do jogo">Bando espalhado</th><th>Novo líder</th></tr></thead><tbody>
-    ${l.map(x => `<tr><td><b>${esc(x.especie_nome || "Animal")}</b></td><td>${x.dia != null ? "dia " + x.dia : quando(x.ts)}</td>
+    ${l.map(x => `<tr><td><b>${esc(x.especie_nome || "Animal")}</b></td><td>${x.dia != null ? "dia " + diaR(x.dia, x.reserva) : quando(x.ts)}</td>
       <td class="nr">${x.seguidores}${x.vivos != null && x.vivos < x.seguidores ? `<br><small>${x.vivos} ainda vivos</small>` : ""}</td>
       <td class="nr">${x.esp_antes != null ? `${x.esp_antes} m${x.esp_agora != null ? ` → ${x.esp_agora} m` : ""}<br><small>${x.acompanhando ? "acompanhando" : "acompanhado"} · ${num1(x.horas)} h</small>` : "–"}</td>
-      <td>${x.novo_lider ? esc(x.novo_lider) + (x.novo_lider_dia != null ? ` <small>(dia ${x.novo_lider_dia})</small>` : "") : `<small>${x.acompanhando ? "ainda não visto (precisa estar perto do bando)" : "não visto"}</small>`}</td></tr>`).join("")}
+      <td>${x.novo_lider ? esc(x.novo_lider) + (x.novo_lider_dia != null ? ` <small>(dia ${diaR(x.novo_lider_dia, x.reserva)})</small>` : "") : `<small>${x.acompanhando ? "ainda não visto (precisa estar perto do bando)" : "não visto"}</small>`}</td></tr>`).join("")}
     </tbody></table></div>
     <p class="item-sub">O app acompanha o bando por 6 horas de jogo aberto: a cada 5 min mede o quanto os que seguiam o líder estão espalhados (pela simulação do jogo, mesmo longe de você). O novo líder só aparece quando você está perto do bando de novo.</p>`;
 }
@@ -3069,7 +3084,7 @@ async function renderCruzado() {
   if (assin === cruzAssin && p.innerHTML) return;
   cruzAssin = assin;
   const pc = v => v == null ? "–" : Math.round(v * 100) + "%";
-  const dia = v => v == null ? "–" : "dia " + v;
+  const dia = v => v == null ? "–" : "dia " + diaR(v);
   const mapas = (d.reservas || []).map(r => `<button class="${r.id === d.reserva ? "ativo" : ""}" onclick="cruzReserva='${esc(r.id)}';cruzEspecie=null;cruzAssin='';renderCruzado()">${esc(r.nome)}</button>`).join("");
   const t = d.totais || {};
   const linhas = (d.especies || []).map(e => `<tr class="${e.tag === cruzEspecie ? "cz-sel" : ""}${e.no_censo ? "" : " cz-fora"}" onclick="cruzEspecie=${e.tag === cruzEspecie ? "null" : `'${esc(e.tag)}'`};cruzAssin='';renderCruzado()">
@@ -3147,14 +3162,14 @@ async function renderManejo() {
         <p class="item-sub">Pelos horários em que você viu animais nas zonas. Horas do relógio do jogo.</p></div>` : ""}
     </div>` : "";
   const cansadas = (d.cansadas || []).length ? `<div class="mj-mon">${d.cansadas.map(z => `<div class="mj-mon-i"><b>${esc(z.especie_nome || "Zona")}</b> · ${tz(z.tipo)}
-      <span>${z.abates} abates perto · descansa até o dia ${z.livre_no_dia}</span>
+      <span>${z.abates} abates perto · descansa até o dia ${diaR(z.livre_no_dia, z.reserva)}</span>
       <button class="btn-papel" onclick='verNoMapa(${JSON.stringify({ x: z.x, y: z.y, txt: "Zona cansada: deixe descansar" })})'>Ver no mapa</button></div>`).join("")}</div>
     <p class="item-sub">Zona com 2 abates ou mais a até 300 m em 2 dias do jogo. Caçar longe delas rende o contrato "Rodízio de área".</p>` : "";
   // a tela é refeita quando chega dado novo: guarda o que estava aberto (bandos, explicações) e a rolagem
   const abertos = new Set([...p.querySelectorAll("details[open] > summary")].map(s => s.textContent.trim().slice(0, 80)));
   const rolagem = p.scrollTop;
   p.innerHTML = `<header class="pag-topo"><h2>Manejo · ${esc(NOME_RESERVA(d.reserva))}</h2>
-      <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${d.dia} do jogo pelo contador do app. Nada aqui mexe no jogo.</p></header>
+      <p>Censo, equilíbrio e pressão de caça calculados com o que você avistou no binóculo e abateu. Dia ${diaR(d.dia, d.reserva)} desta reserva. Nada aqui mexe no jogo.</p></header>
     ${manejoVistasHtml()}
     ${agora}
     ${manejoAoVivoHtml(d.ao_vivo)}
@@ -3201,7 +3216,7 @@ async function cardSemana() {
   g.font = "64px Rye, serif"; g.fillText("Painel do Caçador HS3", W / 2, 170);
   g.font = "700 34px Oswald, sans-serif"; g.fillStyle = ferrugem;
   const dIni = Math.max(0, d.dia - 6);
-  g.fillText(`BOLETIM DA SEMANA · ${NOME_RESERVA(d.reserva).toUpperCase()} · ${dIni === d.dia ? "DIA " + d.dia : `DIAS ${dIni}–${d.dia}`}`, W / 2, 230);
+  g.fillText(`BOLETIM DA SEMANA · ${NOME_RESERVA(d.reserva).toUpperCase()} · ${dIni === d.dia ? "DIA " + diaR(d.dia, d.reserva) : `DIAS ${diaR(dIni, d.reserva)}–${diaR(d.dia, d.reserva)}`}`, W / 2, 230);
   g.strokeStyle = tinta; g.lineWidth = 3; g.beginPath(); g.moveTo(140, 262); g.lineTo(W - 140, 262); g.stroke();
   const caixa = (x, y, w, h, num, rot) => {
     g.fillStyle = "#e2d6b4"; g.fillRect(x, y, w, h); g.strokeStyle = tinta; g.lineWidth = 3; g.strokeRect(x, y, w, h);
@@ -3241,7 +3256,7 @@ async function cardSemana() {
       const ha = x.avistados / mx * gh, hb = x.abates / mx * gh;
       g.fillStyle = "#c9b48a"; g.fillRect(cx + 8, gy + gh - ha, col / 2 - 10, ha);
       g.fillStyle = ferrugem; g.fillRect(cx + col / 2, gy + gh - hb, col / 2 - 10, hb);
-      g.fillStyle = tinta; g.font = "500 22px Oswald, sans-serif"; g.textAlign = "center"; g.fillText(String(x.dia), cx + col / 2, gy + gh + 28);
+      g.fillStyle = tinta; g.font = "500 22px Oswald, sans-serif"; g.textAlign = "center"; g.fillText(String(diaR(x.dia, d.reserva)), cx + col / 2, gy + gh + 28);
     });
     g.strokeStyle = tinta; g.lineWidth = 2; g.beginPath(); g.moveTo(gx, gy + gh); g.lineTo(gx + gw, gy + gh); g.stroke();
     g.textAlign = "left"; g.font = "500 22px Oswald, sans-serif";
@@ -3574,7 +3589,7 @@ function fichaAbateHtml(a) {
         <div class="fa-sobre">Ficha do abate${a.reserva ? ` · ${esc(nomeMapa(a.reserva))}` : ""}</div>
         <h2 class="fa-nome">${esc(a.especie_nome || a.grupo_nome || "Animal")}</h2>
         <div class="fa-resumo">${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : ""].filter(Boolean).map(esc).join(" · ")}</div>
-        <div class="fa-quando">${[a.dia_jogo != null ? `dia ${a.dia_jogo} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        <div class="fa-quando">${[a.dia_jogo != null ? `dia ${diaR(a.dia_jogo, a.reserva)} do jogo` : "", horaJogo(a.hora_jogo), quando(a.ts), a.id ? `animal ${a.id}` : "", a.acao_nome ? a.acao_nome.toLowerCase() : ""].filter(Boolean).map(esc).join(" · ")}</div>
         ${chips ? `<div class="fa-chips">${chips}</div>` : ""}
       </div>
     </div>
@@ -3630,7 +3645,7 @@ function renderHistorico() {
     ${a.figuras && a.figuras.emblema ? `<img class="hist-emb" src="${esc(a.figuras.emblema)}" alt="" loading="lazy" onerror="this.remove()">` : silhueta(a.grupo || "outro", a.especie)}<span class="hist-nome"><b>${esc(a.especie_nome || a.grupo_nome || "Animal")}</b>
       <small>${[a.sexo_nome && a.sexo_nome !== "?" ? a.sexo_nome : "", a.idade_classe || "", a.peso_kg ? num1(a.peso_kg) + " kg" : "", a.pontos_trofeu ? num1(a.pontos_trofeu) + " pts" : "", metros(a.distancia_m)].filter(x => x && x !== "–").map(esc).join(" · ")}</small></span>
       ${a.medalha_nivel ? `<span class="med-selo ${MED_CLASSE[a.medalha_nivel] || ""}">${esc(MED_NOME[a.medalha_nivel] || "")}</span>` : ""}
-      <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${a.dia_jogo}</small>` : ""}</span></button>`;
+      <span class="hist-quando">${quando(a.ts)}${a.dia_jogo != null ? `<small>dia ${diaR(a.dia_jogo, a.reserva)}</small>` : ""}</span></button>`;
   el.innerHTML = `${pontuacaoResumoHtml()}<div class="hist-filtros">
       <select onchange="histFiltro.esp=this.value;histVer=60;renderHistorico()"><option value="">Todas as espécies</option>${especies.map(e => `<option ${e === f.esp ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
       <select onchange="histFiltro.res=this.value;histVer=60;renderHistorico()"><option value="">Todas as reservas</option>${reservas.map(r => `<option value="${esc(r)}" ${r === f.res ? "selected" : ""}>${esc(nomeMapa(r))}</option>`).join("")}</select>
@@ -3678,7 +3693,7 @@ function deltaPct(d) {
 function defesoHtml(x) {
   if (!x) return "";
   const dfs = x.defesos || [];
-  const dfHtml = dfs.length ? `<div class="mj-alerta-censo"><b>Defeso</b><ul>${dfs.map(d => `<li><b>${esc(d.especie_nome)}</b> fechada até o dia ${d.ate}. <small>${esc(d.motivo)}</small></li>`).join("")}</ul>
+  const dfHtml = dfs.length ? `<div class="mj-alerta-censo"><b>Defeso</b><ul>${dfs.map(d => `<li><b>${esc(d.especie_nome)}</b> fechada até o dia ${diaR(d.ate, d.reserva)}. <small>${esc(d.motivo)}</small></li>`).join("")}</ul>
       <small>Abater em defeso dá multa do fiscal ($250). A licença custa o dobro e o açougue paga menos.</small></div>` : "";
   return dfHtml;
 }
@@ -3734,7 +3749,7 @@ function censoHtml(c, x) {
   // 12/12: renovações da população (o ano do jogo vira: entram animais novos e os velhos morrem)
   const rv = c.renovacoes || [];
   const listaEsp = l => l.slice(0, 6).map(e => `${e.n} ${esc((e.especie_nome || "").toLowerCase())}`).join(", ") + (l.length > 6 ? ` e mais ${l.slice(6).reduce((s, e) => s + e.n, 0)}` : "");
-  const rvHtml = rv.length ? `<div class="mj-alerta-censo mj-renov"><b>Renovações da população</b><ul>${rv.map(g => `<li><b>${g.ts ? new Date(g.ts * 1000).toLocaleDateString("pt-BR") : ""}${g.dia != null ? ` · dia ${g.dia} do jogo` : ""}</b>:
+  const rvHtml = rv.length ? `<div class="mj-alerta-censo mj-renov"><b>Renovações da população</b><ul>${rv.map(g => `<li><b>${g.ts ? new Date(g.ts * 1000).toLocaleDateString("pt-BR") : ""}${g.dia != null ? ` · dia ${diaR(g.dia, g.reserva)} do jogo` : ""}</b>:
       chegaram <b>${fmt(g.novos)}</b> (${listaEsp(g.novos_especies)})${g.naturais ? ` · morreram de velhice <b>${fmt(g.naturais)}</b> (${listaEsp(g.naturais_especies)})` : ""}${g.abates ? ` · ${fmt(g.abates)} abatidos por você` : ""}</li>`).join("")}</ul>
       <small>O jogo não faz nascer filhote um a um: quando o ano do jogo vira, tira os animais mais velhos e põe animais novos, já com 1, 2 ou 3 anos. O app compara cada leitura do save com a anterior e avisa quando isso acontece.</small></div>` : "";
   return `<h3>Censo da reserva · ${fmt(c.total)} animais em ${fmt(c.bandos)} bandos</h3>${defesoHtml(x)}${alHtml}${velHtml}${rvHtml}
@@ -3768,7 +3783,7 @@ function manejoBandosHtml(d, plano = "", cansadas = "") {
   return `<h3>Saúde dos bandos</h3>${saude}
     ${plano}
     ${cansadas}
-    <h3>Ano de manejo ${ano.numero || 1} · dia ${ano.dia ?? "–"} (até o dia ${ano.fim ?? "–"})</h3>
+    <h3>Ano de manejo ${ano.numero || 1} · dia ${diaR(ano.dia, ano.reserva) ?? "–"} (até o dia ${diaR(ano.fim, ano.reserva) ?? "–"})</h3>
     <p class="item-sub">Nota de manejo do ano: <b>${(ano.nota || 0) >= 0 ? "+" : ""}${ano.nota || 0}</b> · carcaças naturais recolhidas: <b>${ano.carcacas || 0}</b> ($80 cada).
       No fim do ano (30 dias do jogo) sai o relatório com bônus em créditos: $300 + $40 por ponto de nota + $100 por carcaça − $250 por cota estourada, mais $200 por ponto de potencial médio que a reserva ganhou no ano (até $4.000).
       Com o censo, a cota é 15% dos machos adultos + 5% das fêmeas adultas de cada espécie, pela população do início do ano.</p>
@@ -3809,7 +3824,7 @@ function desenharHistoricoAvisos() {
   const quando = (a) => {
     const real = new Date(a.ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const h = a.hora != null ? `${Math.floor(a.hora)}h${String(Math.round((a.hora % 1) * 60) % 60).padStart(2, "0")}` : "";
-    const jogo = a.dia != null ? `dia ${a.dia}${h ? " · " + h : ""}` : "";
+    const jogo = a.dia != null ? `dia ${diaR(a.dia, a.reserva)}${h ? " · " + h : ""}` : "";
     return [real, jogo, a.reserva_nome].filter(Boolean).join(" · ");
   };
   const bandos = havFiltro === "bandos" || havFiltro === "todos" ? (d.bandos || []).map(r => `<div class="hav-bandos">

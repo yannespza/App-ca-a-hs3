@@ -15,6 +15,7 @@ import time
 import balistica
 import extras
 import rotas
+import dia_reserva
 
 nome_especie = grupo_de = distancia_m = nome_grupo = None
 NOME_ZONA_TIPO = {}
@@ -358,7 +359,7 @@ def pop_grafico(c, nivel=None):
                 a.append("Poucas fêmeas: a espécie pode não repor")
         d = defesos.get(t)
         if d and d.get("ate", -1) >= dia:
-            a.append(f"Em defeso até o dia {d['ate']}")
+            a.append(f"Em defeso até o dia {dia_reserva.dia(d['ate'])}")
         out.append({"especie": t, "nome": nome_especie(t) or t, "pontos": s, "alertas": a})
     out.sort(key=lambda e: (not e["alertas"], e["nome"]))
     return {"reserva": nv, "especies": out, "fotos": len(fotos)}

@@ -29,6 +29,7 @@ import earl_animais
 import gemini_uso
 import populacao
 import voz_cao
+import dia_reserva
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
 # 21/12: o "latest" aponta para uma prévia que vive cheia (503 "high demand"); vão primeiro os estáveis. A cota grátis é
@@ -576,7 +577,7 @@ class EarlIA:
                        "onde_pegou": [missoes.nome_orgao(o) for o in a.get("orgaos") or [] if "Flesh" not in o],
                        "segundos_ate_cair": a.get("segundos_ate_morte"), "pontos_trofeu": a.get("pontos_trofeu"),
                        "medalha": a.get("medalha"), "arma": a.get("arma_nome") or a.get("arma"), "municao": a.get("municao_nome") or a.get("municao"),
-                       "calibre_certo": a.get("calibre_compativel"), "dia_do_jogo": a.get("dia_jogo"), "hora_do_jogo": _hora(a.get("hora_jogo"))})
+                       "calibre_certo": a.get("calibre_compativel"), "dia_do_jogo": dia_reserva.dia(a.get("dia_jogo"), a.get("reserva")), "hora_do_jogo": _hora(a.get("hora_jogo"))})
         if ab:
             r["ultimos_abates"] = ab
         abertos = [a for a in self._earl_nao_recolhidos() if a.get("vivo") or a.get("morto") or a.get("vivo") is False][:3]

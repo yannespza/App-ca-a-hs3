@@ -50,7 +50,7 @@ async function pqIr(x, y) {
 }
 
 function pqCabLinha(o) {
-  const ult = o.ultima_ts ? `última passagem ${pqHora(o.ultima_ts)}${o.ultima_dia ? ` (dia ${o.ultima_dia})` : ""}` : "você ainda não passou aqui";
+  const ult = o.ultima_ts ? `última passagem ${pqHora(o.ultima_ts)}${o.ultima_dia ? ` (dia ${diaR(o.ultima_dia, o.reserva)})` : ""}` : "você ainda não passou aqui";
   const conh = o.conhecidos ? `${o.conhecidos} bicho${o.conhecidos > 1 ? "s" : ""} reconhecido${o.conhecidos > 1 ? "s" : ""} (${o.machos_vistos} ♂ · ${o.femeas_vistas} ♀)${o.voltaram ? `, ${o.voltaram} já voltaram` : ""}` : "nenhum bicho reconhecido ainda";
   return `<div class="pq-lin"><span>${ult}</span><span>${conh}</span><span>${o.abates ? `${o.abates} abatido${o.abates > 1 ? "s" : ""} aqui` : "nenhum abate aqui"}</span></div>`;
 }
@@ -107,7 +107,7 @@ function pqCaderno() {
     </article>`).join("")}</div>
     <h3>Últimos abates</h3>
     <div class="pq-recentes">${c.recentes.map(a => `<button class="pq-rec" onclick="pqAbate(${a.id}, ${a.ts})">${pqEmblema(a.especie, "pq-emb-p")}<b>${esc(a.especie_nome || "")}</b>
-      <small>${esc(a.sexo_nome || "")}${a.dia != null ? ` · dia ${a.dia}` : ""}${a.dist_m != null ? ` · ${a.dist_m} m` : ""}${a.peso_kg != null ? ` · ${String(a.peso_kg).replace(".", ",")} kg` : ""}${a.arma ? ` · ${esc(a.arma)}` : ""}</small></button>`).join("")}</div>`;
+      <small>${esc(a.sexo_nome || "")}${a.dia != null ? ` · dia ${diaR(a.dia, a.reserva)}` : ""}${a.dist_m != null ? ` · ${a.dist_m} m` : ""}${a.peso_kg != null ? ` · ${String(a.peso_kg).replace(".", ",")} kg` : ""}${a.arma ? ` · ${esc(a.arma)}` : ""}</small></button>`).join("")}</div>`;
 }
 // abre a ficha do abate (Caçadas › Histórico)
 function pqAbate(id, ts) {

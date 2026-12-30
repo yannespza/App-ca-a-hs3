@@ -11,6 +11,7 @@ import extras
 import manejo
 import missoes
 import populacao
+import dia_reserva
 from especies import distancia_m, grupo_de, nome_especie
 
 CENSO_SUJO = [False]
@@ -423,7 +424,7 @@ class CensoManejo:
                 a["pelo_tom"] = tom
             df = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), esp, self.dados.get("dia_jogo", 0))
             if df:
-                a["manejo"] = {"papel": "defeso", "motivo": f"espécie fechada até o dia {df['ate']}: {df['motivo']}", "fonte": "censo"}
+                a["manejo"] = {"papel": "defeso", "motivo": f"espécie fechada até o dia {dia_reserva.dia(df['ate'])}: {df['motivo']}", "fonte": "censo"}
             elif str(id_).isdigit() and int(id_) in censo.procurados(pop) and (a.get("manejo") or {}).get("papel") == "abater":
                 a["manejo"] = dict(a["manejo"], papel="procurado")
         except Exception as e:

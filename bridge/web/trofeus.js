@@ -15,7 +15,7 @@ function trofeuMedalha(a) {
   return `~${fmt(a.pontos_est)} pts${a.medalha_est ? ` · ${a.medalha_est === "diamante" ? "platina" : a.medalha_est}` : ""}${a.pontos_ouro && a.medalha_est !== "ouro" && a.medalha_est !== "platina" && a.medalha_est !== "diamante" ? ` (ouro a partir de ${fmt(a.pontos_ouro)})` : ""}`;
 }
 function trofeuVisto(a) {
-  return `dia ${a.dia ?? "?"}${a.hora != null ? ` às ${horaTexto(a.hora)}` : ""}`;
+  return `dia ${diaR(a.dia, a.reserva) ?? "?"}${a.hora != null ? ` às ${horaTexto(a.hora)}` : ""}`;
 }
 function trofeuViagemHtml(a, aqui) {
   if (!aqui) return `<p class="item-sub">Entre nesta reserva no jogo para viajar até lá.</p>`;
@@ -42,7 +42,7 @@ function trofeuFichaHtml(a, aqui) {
     ${lin("Troféu estimado", esc(trofeuMedalha(a)))}
     ${a.posicao ? lin("Na reserva", `${a.posicao}º de ${a.de} machos`) : ""}
     ${lin("Visto por último", esc(trofeuVisto(a)))}
-    ${a.vezes > 1 ? lin("Marcado", `${a.vezes}× desde o dia ${a.primeiro_dia}`) : ""}
+    ${a.vezes > 1 ? lin("Marcado", `${a.vezes}× desde o dia ${diaR(a.primeiro_dia, a.reserva)}`) : ""}
     ${a.zona ? lin("Zona", `${esc(a.zona.tipo_nome || "zona")}${a.zona.descoberta ? "" : " (não descoberta)"} · ${metros(a.zona.dist_m)}`) : lin("Zona", "nenhuma da espécie por perto")}
     ${a.distancia_m != null ? lin("De você", metros(a.distancia_m)) : ""}
     ${trofeuSimHtml(a)}

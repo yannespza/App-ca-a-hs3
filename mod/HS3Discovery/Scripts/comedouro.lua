@@ -508,6 +508,7 @@ function M.calar()
             fila = { id = f.id, ctx = f.ctx, n = f.n - 1, em = os.clock() }
         end
     end
+    if GR then GR.limpar() end
     if not next(bandos) then return end
     local anda = os.clock() - passoEm >= 0.2
     if anda then passoEm = os.clock() end
@@ -521,6 +522,8 @@ function M.calar()
             if a and pawn and GR then
                 local l = pawn:K2_GetActorLocation()
                 ok, r = pcall(function() return GR.dar(a, h.esp, LG.distancia(a:K2_GetActorLocation(), l.X, l.Y), h.gritou) end)
+                local okS, s = pcall(function() return GR.sinal(a, h.gritou) end)
+                if h.log and h.gritou == 1 and (not okS or s ~= true) then h.log("comedouro " .. id .. ": sinal do grito não apareceu (" .. tostring(s) .. ")") end
             end
             if h.log and (h.gritou == 1 or not ok or r ~= true) then h.log("comedouro " .. id .. ": grito " .. h.gritou .. (ok and r == true and " tocado" or " não saiu (" .. tostring(r) .. ")")) end
         end
@@ -530,7 +533,7 @@ end
 -- uma peça por passada, 1 por segundo (3 nos outros modelos); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))() end
+    if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))(); GR.usar(LG) end
     if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
     if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}

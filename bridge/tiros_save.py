@@ -18,6 +18,7 @@ Medido nos 429 abates do save do usuário (12/12):
 """
 import math
 
+import ano_jogo
 import save_props
 
 ESTADOS = [(2048, "acuado pelo cão"), (8, "fugindo"), (64, "investindo"), (32, "atacando"), (16, "espreitando"),
@@ -155,6 +156,11 @@ def _tiro(s):
     }
 
 
+def _dia(ticks):
+    """Dia N do calendário da reserva na hora da morte (FDateTime: 100 ns desde o ano 1)."""
+    return ano_jogo.numero_dia((ticks - 621355968000000000) / 10000) if isinstance(ticks, int) and ticks > 0 else None
+
+
 def ler(raw):
     """{id do animal: detalhe} de todos os abates do save (raw = save já descomprimido). {} se não deu."""
     d = save_props.ler_propriedade(raw, "PastBagsPerLevel")
@@ -169,7 +175,7 @@ def ler(raw):
                 tiros = [t for t in (_tiro(s) for s in b.get("InfoList") or []) if t]
                 mp = {m.get("Name"): m.get("Value") for m in c.get("MaterialParameters") or [] if isinstance(m, dict)}
                 out[aid] = {
-                    "identificador": b.get("Identifier"),
+                    "identificador": b.get("Identifier"), "dia_reserva": _dia(b.get("TimeOfDeath")),
                     "tiros": tiros,
                     "galhada": {"esq": _galhada(c.get("HeadgearMeshL")), "dir": _galhada(c.get("HeadgearMeshR"))}
                     if (_galhada(c.get("HeadgearMeshL")) or _galhada(c.get("HeadgearMeshR"))) else None,

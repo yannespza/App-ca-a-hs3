@@ -34,7 +34,7 @@ function renderRecordesTabela() {
 // 13/12 12h08 (ideia 3): recordes de tiro, dos tiros que o jogo guarda no save
 function recordesTiroHtml(r) {
   if (!r) return "";
-  const quandoR = x => x.antes_do_app ? "antes do app" : x.dia != null ? "dia " + x.dia : x.ts ? quando(x.ts) : "";
+  const quandoR = x => x.antes_do_app ? "antes do app" : x.dia != null ? "dia " + diaR(x.dia, x.reserva) : x.ts ? quando(x.ts) : "";
   const card = (tit, x, valor, extra) => !x ? "" : `<div class="ficha-l com-extra">${silCel(x.tag, x.grupo)}
       <div class="fl-txt"><b>${tit}</b><small>${[x.especie, x.reserva ? nomeMapa(x.reserva) : ""].filter(Boolean).map(esc).join(" · ")}</small></div>
       <div class="fl-num"><strong>${valor}</strong></div>

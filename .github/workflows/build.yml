@@ -142,6 +142,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_leveza.py
 
+      - name: O dia de cada reserva nas telas e o grito dos comedouros
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_grito.py
+
       - name: Rapidez do app no Windows (o ciclo não espera a leitura do save)
         env:
           PYTHONIOENCODING: utf-8

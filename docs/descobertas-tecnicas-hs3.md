@@ -1858,3 +1858,12 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   5 acasalamento, 6 social, 7 território. `CreateAudioEventForAnimalAction({TagName})` toca (visto a 80 m), mas a mais de ~140 m o jogo não cria o som
   (alcance dele: 1 a 120 m). De longe: `FMODBlueprintStatics:PlayEventAttached` sem tocar, `AttenuationDetails` com alcance maior, `SetParameter`, `Play`.
   O dono ouviu (17h43) os gritos entre 316 e 399 m. Escrever `Vocalization` só mexe a boca; as pernas seguem andando.
+
+## Sinal do grito na tela e dia de cada reserva (30/12/2026, 18h06-18h30, Texas)
+- **Sinal (o dono viu, 18h10):** `VocalizationActor` criado em cima do bicho; `IndicatorDescriptor` com dono e dado = `VocalizationPingListener`, peça = raiz do ator,
+  `IndicatorWidgetClass` = `VocalizationWidgetClass` da escuta; `Init(escuta, descritor, tipo, bicho, false)`; `LyraIndicatorManagerComponent:AddIndicator`.
+  Copiado de um grito natural (`sonda_sinal1.lua`). Os de verdade somem em 10 s; o nosso não entra em `Actors` e ficou na tela até ser tirado
+  (`RemoveIndicator` + `K2_DestroyActor`): `grito.lua` faz isso em `limpar`.
+- **Dia:** o contador do app é um só para as reservas. `PastBagsPerLevel…TimeOfDeath` dá o dia da reserva de cada abate; cruzado com o contador do abate,
+  cada dia do contador deu um único dia da reserva em 39 de 40 casos do Colorado e do Texas. `bridge/dia_reserva.py` e `diaR` em `app.js`.
+  Prazos e contas (missões, defeso, manejo) seguem no contador; só o que aparece na tela é traduzido.

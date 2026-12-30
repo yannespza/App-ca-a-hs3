@@ -54,8 +54,8 @@ function famTexto(p, g) {
   if (!p) return "";
   const fem = g === "f" || p.sexo === 1, o = fem ? "a" : "o";
   if (p.estado === "vivo") return `viv${o}${p.pot != null ? `, ${pct(p.pot)}` : ""}${p.classe ? ` · ${p.classe.toLowerCase()}` : ""}`;
-  if (p.estado === "abatido") return `abatid${o} por você${p.dia != null ? ` no dia ${p.dia}` : p.antes_do_app ? " (antes do app)" : ""}${p.medalha ? ` · ${p.medalha}` : ""}`;
-  if (p.estado === "velhice") return `morreu de velh${o}${p.dia != null ? ` no dia ${p.dia}` : ""}${p.pot != null ? ` · ${pct(p.pot)}` : ""}`;
+  if (p.estado === "abatido") return `abatid${o} por você${p.dia != null ? ` no dia ${diaR(p.dia, p.reserva)}` : p.antes_do_app ? " (antes do app)" : ""}${p.medalha ? ` · ${p.medalha}` : ""}`;
+  if (p.estado === "velhice") return `morreu de velh${o}${p.dia != null ? ` no dia ${diaR(p.dia, p.reserva)}` : ""}${p.pot != null ? ` · ${pct(p.pot)}` : ""}`;
   return "não está mais na reserva";
 }
 const FAM_GRUPOS = [["irmaos", "Irmãos"], ["irmaos_pai", "Meio-irmãos (pai)"], ["filhos", "Filhos"], ["netos", "Netos"]];
@@ -85,7 +85,7 @@ function censoFichaHtml(c) {
     if (t) lin.push(`<div class="ficha-lin"><span>${nome}</span><b>${esc(t)}</b></div>`);
   }
   else if (c.filhos) lin.push(`<div class="ficha-lin"><span>Filhos no bando</span><b>${c.filhos}</b></div>`);
-  if (c.visto) lin.push(`<div class="ficha-lin"><span>Já marcado</span><b>${c.visto.vezes}× (desde o dia ${c.visto.primeiro_dia})</b></div>`);
+  if (c.visto) lin.push(`<div class="ficha-lin"><span>Já marcado</span><b>${c.visto.vezes}× (desde o dia ${diaR(c.visto.primeiro_dia)})</b></div>`);
   // 08/12: o save guarda a idade em que cada bicho morre de velho
   if (c.vida && c.vida.dias_jogo <= 6) lin.push(`<div class="ficha-lin"><span>Morre de velho em</span><b${c.vida.dias_jogo <= 1 ? ' class="en-fraca"' : ""}>${c.vida.dias_jogo <= 0 ? "a qualquer momento" : c.vida.dias_jogo < 1 ? `~${Math.max(1, Math.round(c.vida.dias_jogo * 24))} h do jogo` : `~${String(c.vida.dias_jogo).replace(".", ",")} dias do jogo`}</b></div>`);
   return lin.join("");
@@ -104,7 +104,7 @@ function liderFichaHtml(l) {
 function vidaFichaHtml(v) {
   if (!v || !v.vezes) return "";
   const h = v.primeiro_hora != null ? ` às ${String(Math.floor(v.primeiro_hora)).padStart(2, "0")}:${String(Math.round((v.primeiro_hora % 1) * 60) % 60).padStart(2, "0")}` : "";
-  const lin = [`<div class="ficha-lin"><span>Primeiro encontro</span><b>${v.primeiro_dia != null ? `dia ${v.primeiro_dia}${h}` : "–"}</b></div>`];
+  const lin = [`<div class="ficha-lin"><span>Primeiro encontro</span><b>${v.primeiro_dia != null ? `dia ${diaR(v.primeiro_dia, v.reserva)}${h}` : "–"}</b></div>`];
   if (v.vezes > 1) lin.push(`<div class="ficha-lin"><span>Encontros</span><b>${v.vezes}×${v.periodo ? ` · quase sempre de ${esc(v.periodo)}` : ""}</b></div>`);
   if (v.area_m != null) lin.push(`<div class="ficha-lin"><span>Anda por</span><b>${v.area_m < 60 ? "quase sempre no mesmo lugar" : `uma área de ~${metros(v.area_m)}`}</b></div>`);
   return lin.join("");
@@ -154,8 +154,8 @@ function alvoMissaoHtml(m) {
 // 14/12 (caça pequena, item 3): o mesmo coelho/pato/cão-da-pradaria que volta com número novo (impressão digital)
 function jaVistoHtml(v) {
   if (!v) return "";
-  if ((v.visitas || 1) < 2) return `<div class="ficha-lin"><span>Este bicho</span><b>primeira vez que você vê${v.primeiro_dia != null ? ` (dia ${v.primeiro_dia})` : ""}</b></div>`;
-  return `<div class="ficha-lin"><span>Este bicho</span><b>já visto ${v.visitas} vezes${v.primeiro_dia != null ? ` · desde o dia ${v.primeiro_dia}` : ""}</b></div>
+  if ((v.visitas || 1) < 2) return `<div class="ficha-lin"><span>Este bicho</span><b>primeira vez que você vê${v.primeiro_dia != null ? ` (dia ${diaR(v.primeiro_dia, v.reserva)})` : ""}</b></div>`;
+  return `<div class="ficha-lin"><span>Este bicho</span><b>já visto ${v.visitas} vezes${v.primeiro_dia != null ? ` · desde o dia ${diaR(v.primeiro_dia, v.reserva)}` : ""}</b></div>
     <div class="ficha-peso-ant">O jogo muda o número dele a cada vez; o app reconhece pela espécie, sexo, genética e idade.</div>`;
 }
 // 14/12 (caça pequena, item 4): o que o próprio jogo diz de cada espécie pequena (EcoSim: sai da toca/moita com o cão;
@@ -185,8 +185,8 @@ function fichaAnimal(a) {
     <div class="ficha-lin"><span>Pelagem</span><b${a.lendario ? ' class="en-fraca"' : ""}>${esc(pelagemTexto(a.lendario))}${a.pelo_tom && a.pelo_tom !== "comum" ? ` · tom ${esc(a.pelo_tom)}` : ""}</b></div>
     ${a.peso_faixa ? `<div class="ficha-lin"><span>Peso estimado</span><b>${faixaKg(a.peso_faixa)}</b></div>` : ""}
     ${(a.peso_hist || []).length ? (() => { const h = a.peso_hist[a.peso_hist.length - 1]; const dif = a.peso_faixa[0] - h.faixa[0];
-      return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${h.dia})` : ""}</div>`; })() : ""}
-    ${a.crescimento && a.crescimento.antes != null ? `<div class="ficha-lin"><span>Genética antes</span><b>${pct(a.crescimento.antes)}${a.crescimento.dia != null ? ` (dia ${a.crescimento.dia})` : ""} → ${pct(a.crescimento.agora)}</b></div>` : ""}
+      return `<div class="ficha-peso-ant">${dif >= 0 ? "Cresceu" : "Perdeu peso"}: antes ${faixaKg(h.faixa)}${h.dia != null ? ` (dia ${diaR(h.dia, h.reserva)})` : ""}</div>`; })() : ""}
+    ${a.crescimento && a.crescimento.antes != null ? `<div class="ficha-lin"><span>Genética antes</span><b>${pct(a.crescimento.antes)}${a.crescimento.dia != null ? ` (dia ${diaR(a.crescimento.dia)})` : ""} → ${pct(a.crescimento.agora)}</b></div>` : ""}
     ${a.crescimento && a.crescimento.auge ? `<div class="ficha-peso-ant">No auge: a genética já chegou ao potencial</div>` : ""}
     ${censoFichaHtml(a.censo)}
     ${liderFichaHtml(a.lider)}

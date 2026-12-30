@@ -97,7 +97,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     AGORA = 1000; os.time = function() return AGORA end; SUB = 0; os.clock = function() return AGORA + SUB end; DEITADO = true
     -- conduzir.lua tem o teste dele (teste_conduzir.py); aqui, um de mentira que escolhe o primeiro bicho que serve
     QUADROS, FIM, ESCOLHAS = 0, nil, 0
-    GRITOS = {}; GR = { dar = function(a, esp, d, vez) GRITOS[#GRITOS + 1] = { a.nome, esp, d, vez }; return true end }
+    GRITOS = {}; GR = { dar = function(a, esp, d, vez) GRITOS[#GRITOS + 1] = { a.nome, esp, d, vez }; return true end, usar = function() end, limpar = function() LIMPOU = (LIMPOU or 0) + 1 end, sinal = function(a, vez) SINAIS = (SINAIS or 0) + 1; return true end }
     ULTIMO = nil
     CD = { usar = function() end, passo = function() return FIM end, quadro = function() QUADROS = QUADROS + 1 end,
         escolher = function(b, serve, evitar)
@@ -193,6 +193,7 @@ m2.calar()
 m2.calar()
 confere(g2.ULTIMO.avisa is True and len(g2.GRITOS) == 1 and g2.GRITOS[1][2] == "Animals.Types.Elk" and any("grito 1" in x for x in g2.LOGS.values()),
         "o grito do bando que aceitou toca uma vez só")
+confere(g2.SINAIS == 1 and g2.LIMPOU > 0, "e o símbolo do jogo aparece na direção dele")
 confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com a isca acabando, espaça até 1 min")
 m.calar()
 confere(g.QUADROS == 1, "o bando escolhido é conduzido a cada quadro")

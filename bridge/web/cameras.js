@@ -75,7 +75,7 @@ function abrirFotoCamera(id, arq) {
   const cam = camAchar(id), f = cam && cam.fotos.find(x => x.arq === arq);
   if (!f) return;
   const i = cam.fotos.indexOf(f), ant = cam.fotos[i - 1], prox = cam.fotos[i + 1];
-  moModal(`<header class="mo-jan-topo"><div><h3>${esc(f.nome)}${f.n > 1 ? ` · ${f.n} animais` : ""}</h3><small>${esc(cam.nome)} · dia ${f.dia}, ${esc(f.hora)}${f.motivo ? ` · ${esc(f.motivo)}` : ""}</small></div><button class="mo-fechar" onclick="moFecharModal()" aria-label="Fechar">✕</button></header>
+  moModal(`<header class="mo-jan-topo"><div><h3>${esc(f.nome)}${f.n > 1 ? ` · ${f.n} animais` : ""}</h3><small>${esc(cam.nome)} · dia ${diaR(f.dia, f.reserva)}, ${esc(f.hora)}${f.motivo ? ` · ${esc(f.motivo)}` : ""}</small></div><button class="mo-fechar" onclick="moFecharModal()" aria-label="Fechar">✕</button></header>
     <img class="cam-grande" src="/api/camera_foto/${esc(f.arq)}" alt="${esc(f.nome)}, foto da ${esc(cam.nome)}">
     ${(f.detalhes || []).length ? `<section class="cam-det"><h4>Detalhes</h4><dl>${f.detalhes.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>` : ""}
     <div class="cam-botoes">
@@ -111,16 +111,16 @@ async function renderCameras(forcar) {
 }
 function camCartao(c, aqui) {
   const novas = c.fotos.filter(f => f.nova).length;
-  const onde = c.tirada != null ? `guardada no dia ${c.tirada}` : `${c.apoio === "arvore" ? "no tronco" : "na estaca"}${c.dist != null ? ` · a ${fmt(c.dist)} m de você` : ""}`;
+  const onde = c.tirada != null ? `guardada no dia ${diaR(c.tirada, c.reserva)}` : `${c.apoio === "arvore" ? "no tronco" : "na estaca"}${c.dist != null ? ` · a ${fmt(c.dist)} m de você` : ""}`;
   const buscar = c.tipo === "simples" && c.tirada == null
-    ? `<p class="cam-buscar">${c.colhida_em ? `Fotos recolhidas no dia ${c.colhida_em.dia}. ` : ""}${c.pode_mexer ? `<button class="btn-papel verde" onclick="camAcao({ acao: 'recolher', id: '${c.id}' }).then(r => r && moAviso(r.novas ? r.novas + ' foto' + (r.novas > 1 ? 's recolhidas' : ' recolhida') + '.' : 'Nenhuma foto nova.', 'ok'))">Recolher as fotos</button>` : "Vá até ela no jogo (tecla E) para buscar as novas."}</p>` : "";
+    ? `<p class="cam-buscar">${c.colhida_em ? `Fotos recolhidas no dia ${diaR(c.colhida_em.dia)}. ` : ""}${c.pode_mexer ? `<button class="btn-papel verde" onclick="camAcao({ acao: 'recolher', id: '${c.id}' }).then(r => r && moAviso(r.novas ? r.novas + ' foto' + (r.novas > 1 ? 's recolhidas' : ' recolhida') + '.' : 'Nenhuma foto nova.', 'ok'))">Recolher as fotos</button>` : "Vá até ela no jogo (tecla E) para buscar as novas."}</p>` : "";
   const fotos = c.fotos.length ? `<div class="cam-fotos">${c.fotos.slice(0, 24).map(f => `<button class="cam-foto${f.nova ? " nova" : ""}" onclick="abrirFotoCamera('${c.id}','${esc(f.arq)}')">
-      <img src="/api/camera_foto/${esc(f.arq)}" alt="" loading="lazy" decoding="async" width="960" height="580"><span><b>${f.fav ? "★ " : ""}${esc(f.nome)}${f.n > 1 ? ` (${f.n})` : ""}</b><small>dia ${f.dia}, ${esc(f.hora)}</small></span></button>`).join("")}</div>
+      <img src="/api/camera_foto/${esc(f.arq)}" alt="" loading="lazy" decoding="async" width="960" height="580"><span><b>${f.fav ? "★ " : ""}${esc(f.nome)}${f.n > 1 ? ` (${f.n})` : ""}</b><small>dia ${diaR(f.dia, f.reserva)}, ${esc(f.hora)}</small></span></button>`).join("")}</div>
       ${c.fotos.length > 24 ? `<p class="item-sub">E mais ${c.fotos.length - 24} fotos antigas.</p>` : ""}` : `<p class="vazio">Nenhuma foto ainda.</p>`;
-  const rel = (c.hoje ? [{ dia: "Hoje", texto: c.hoje }] : []).concat(c.relatorios.map(r => ({ dia: `Dia ${r.dia}`, texto: r.texto })));
+  const rel = (c.hoje ? [{ dia: "Hoje", texto: c.hoje }] : []).concat(c.relatorios.map(r => ({ dia: `Dia ${diaR(r.dia, r.reserva)}`, texto: r.texto })));
   const relatorio = rel.length ? `<details class="cam-rel" ${c.id === camFoco ? "open" : ""}><summary>Relatório</summary><dl>${rel.map(r => `<dt>${esc(r.dia)}</dt><dd>${esc(r.texto)}</dd>`).join("")}</dl></details>` : "";
   // 29/12 (usuário: "peça registro de todos"): cada tentativa, com os animais em volta e o que faltou para a foto
-  const tent = (c.registros || []).length ? `<details class="cam-rel"><summary>Tentativas de foto</summary><dl>${c.registros.map(r => `<dt>Dia ${r.dia}, ${esc(r.hora)}</dt><dd>${r.ok ? "<b>Foto tirada.</b> " : ""}${esc(r.texto)}</dd>`).join("")}</dl></details>` : "";
+  const tent = (c.registros || []).length ? `<details class="cam-rel"><summary>Tentativas de foto</summary><dl>${c.registros.map(r => `<dt>Dia ${diaR(r.dia, r.reserva)}, ${esc(r.hora)}</dt><dd>${r.ok ? "<b>Foto tirada.</b> " : ""}${esc(r.texto)}</dd>`).join("")}</dl></details>` : "";
   const botoes = c.tirada != null ? "" : `<div class="cam-botoes">${c.pode_mexer ? `<button class="btn-papel" onclick="camAcao({ acao: 'girar', id: '${c.id}' })" title="No jogo, fique onde quer fotografar e olhe para a câmera">Virar para mim</button>
       <button class="btn-papel" onclick="tirarCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Tirar</button>` : ""}<button class="btn-papel" onclick="nomearCamera('${c.id}','${esc(c.nome).replace(/'/g, "")}')">Mudar o nome</button></div>`;
   return `<section class="cam-item${c.id === camFoco ? " foco" : ""}" id="cam-${c.id}"><header><h3>${CAM_SVG}${esc(c.nome)}${novas ? ` <span class="cam-novas">${novas} nova${novas > 1 ? "s" : ""}</span>` : ""}</h3>

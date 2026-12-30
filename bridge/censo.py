@@ -10,6 +10,7 @@ efeito do manejo (potencial ao longo do tempo), troféus/lendários/promessas e 
 """
 import genetica
 import populacao
+import dia_reserva
 
 FOTOS_MAX = 120
 EVENTOS_MAX = 1500
@@ -170,12 +171,12 @@ def alertas(r, nome, grupo_de, predadores):
         if var <= -0.20:
             saida.append({"tipo": "queda", "especie": t, "especie_nome": nome(t), "de": a[0], "para": e[0],
                           "variacao": round(var, 3), "desde_dia": antes["dia"],
-                          "texto": f"{nome(t)} caiu {round(-var * 100)}% ({a[0]} → {e[0]}) desde o dia {antes['dia']}"})
+                          "texto": f"{nome(t)} caiu {round(-var * 100)}% ({a[0]} → {e[0]}) desde o dia {dia_reserva.dia(antes['dia'])}"})
     pa = sum(a[0] for t, a in antes["especies"].items() if grupo_de(t) in predadores)
     pn = sum(e[0] for t, e in agora["especies"].items() if grupo_de(t) in predadores)
     if pa >= 8 and (pn - pa) / pa >= 0.20:
         saida.append({"tipo": "predadores", "de": pa, "para": pn, "variacao": round((pn - pa) / pa, 3), "desde_dia": antes["dia"],
-                      "texto": f"Predadores subiram {round((pn - pa) / pa * 100)}% ({pa} → {pn}) desde o dia {antes['dia']}"})
+                      "texto": f"Predadores subiram {round((pn - pa) / pa * 100)}% ({pa} → {pn}) desde o dia {dia_reserva.dia(antes['dia'])}"})
     return saida
 
 

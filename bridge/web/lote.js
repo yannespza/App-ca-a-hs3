@@ -81,7 +81,7 @@ function temporadaHtml(t) {
   return `<div class="earl-temporada"><div class="et-selo">TEMPORADA</div>
     <div><b>${esc(t.nome)}</b><small>+${Math.round(t.bonus * 100)}% nos contratos desta espécie · ${t.ano != null
       ? `vale o ano ${t.ano} dos bichos desta reserva e troca na virada, ${faltaVirada(t.falta_h, t.falta_min_reais)}`
-      : `${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${t.fim})`}${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
+      : `${t.dias_restantes === 1 ? "último dia" : `faltam ${t.dias_restantes} dias do jogo`} (até o dia ${diaR(t.fim, t.reserva)})`}${t.motivo ? ` · o censo diz: ${esc(t.motivo)}` : ""}</small></div></div>`;
 }
 // 18/12: quanto falta para a virada do ano dos bichos, em horas do jogo e minutos reais
 function faltaVirada(h, minReais) {
@@ -170,7 +170,7 @@ function desenharPopGrafico() {
   const X = i => M.l + (n === 1 ? 0.5 : i / (n - 1)) * (W - M.l - M.r), Y = v => H - M.b - v / max * (H - M.t - M.b);
   const linha = (k, cls) => `<polyline class="${cls}" points="${p.map((x, i) => `${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(" ")}"/>`;
   const marcas = [0, Math.round(max / 2), max].map(v => `<line class="pg-grade" x1="${M.l}" x2="${W - M.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="pg-eixo" x="${M.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("");
-  const dias = p.map((x, i) => `<text class="pg-eixo" x="${X(i)}" y="${H - 8}" text-anchor="middle">dia ${x.dia}</text>`).join("");
+  const dias = p.map((x, i) => `<text class="pg-eixo" x="${X(i)}" y="${H - 8}" text-anchor="middle">dia ${diaR(x.dia, x.reserva)}</text>`).join("");
   el.innerHTML = `<div class="pg-topo"><select onchange="popEsp=this.value;desenharPopGrafico()">${l.map(x => `<option value="${esc(x.especie)}" ${x.especie === popEsp ? "selected" : ""}>${esc(x.nome)}${x.alertas.length ? " ⚠" : ""}</option>`).join("")}</select>
       <span class="pg-leg"><i class="t"></i>total <i class="m"></i>machos <i class="f"></i>fêmeas</span></div>
     <svg class="pg" viewBox="0 0 ${W} ${H}" role="img" aria-label="População de ${esc(e.nome)} por dia">${marcas}${linha("total", "pg-t")}${linha("machos", "pg-m")}${linha("femeas", "pg-f")}${dias}</svg>

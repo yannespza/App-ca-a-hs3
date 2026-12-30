@@ -338,7 +338,7 @@ function hiCards(d) {
       <div class="hi-card-sil">${silhueta(c.grupo || "outro", c.animal)}</div><small class="hi-card-esp">${esc(c.animal_nome || "")}</small>
       <div class="hi-card-txt">${c.texto.map(t => `<p>${esc(t)}</p>`).join("")}</div>
       ${c.final ? `<p class="hi-card-final">Final: <b>${esc(c.final)}</b>${hiCardGrande(c) ? `<small class="hi-sub">O grande do lago: ${esc(hiCardGrande(c))}</small>` : ""}</p>` : ""}
-      <div class="hi-card-pe"><span>${hiCardMed(c) || "–"}</span><span>${c.dia != null ? "Dia " + c.dia : ""}${c.de_antes ? " · jornada anterior" : ""}</span>
+      <div class="hi-card-pe"><span>${hiCardMed(c) || "–"}</span><span>${c.dia != null ? "Dia " + diaR(c.dia, c.reserva) : ""}${c.de_antes ? " · jornada anterior" : ""}</span>
         <button class="btn-papel hi-mini" onclick="hiCardImagem(${c.n})">Salvar imagem</button></div></article>`).join("")}</div>
   <p class="hi-nota">${tem} de ${cs.length}. Um card aparece aqui depois de lido o fim de cada capítulo, com o resumo do que aconteceu na sua jornada. O resumo acompanha as suas escolhas.</p>`;
 }
@@ -411,7 +411,7 @@ async function hiCardImagem(n) {
     else { g.textAlign = "center"; g.fillText(`${c.medalhas[k]} ${k}`, x, 1172); }
   });
   g.textAlign = "center"; g.font = "500 26px Oswald, sans-serif"; g.fillStyle = ferrugem;
-  g.fillText([typeof nomeJogador !== "undefined" && nomeJogador ? "CAÇADOR: " + nomeJogador.toUpperCase() : "", c.dia != null ? "DIA " + c.dia + " DO JOGO" : ""].filter(Boolean).join(" · "), W / 2, 1228);
+  g.fillText([typeof nomeJogador !== "undefined" && nomeJogador ? "CAÇADOR: " + nomeJogador.toUpperCase() : "", c.dia != null ? "DIA " + diaR(c.dia, c.reserva) + " DO JOGO" : ""].filter(Boolean).join(" · "), W / 2, 1228);
   g.fillStyle = tinta; g.font = "38px Yellowtail, cursive"; g.fillText("Painel do Caçador HS3", W / 2, 1272);
   const png = cv.toDataURL("image/png"), nome = `a-linhagem-capitulo-${c.n}`;
   const r = await post("/api/salvar_card", { png, nome }).catch(() => ({ ok: false }));
@@ -438,7 +438,7 @@ function hiCaderno(d) {
     ${atual ? `<section class="cac-bloco hi-folha"><span class="hi-fn">${esc(atual.titulo)}</span>${atual.texto.map(t => `<p>${esc(t)}</p>`).join("")}</section>`
     : `<section class="cac-bloco"><h3>O caderno</h3><p class="vazio">Nenhuma página ainda. A primeira aparece ao terminar o capítulo 1.</p></section>`}
     <section class="cac-bloco"><h3>Suas escolhas <small class="item-sub">· ${c.escolhas.length} de ${c.escolhas_total}</small></h3>
-      ${c.escolhas.length ? c.escolhas.map(e => `<p><b>${esc(e.titulo || "")}</b><small class="hi-sub">${esc(e.texto || "")} · dia ${e.dia}</small></p>`).join("") : `<p class="vazio">Nenhuma ainda.</p>`}
+      ${c.escolhas.length ? c.escolhas.map(e => `<p><b>${esc(e.titulo || "")}</b><small class="hi-sub">${esc(e.texto || "")} · dia ${diaR(e.dia, e.reserva)}</small></p>`).join("") : `<p class="vazio">Nenhuma ainda.</p>`}
       <p class="hi-nota">Cada escolha feita fica registrada aqui, com o dia do jogo. O app avisa que ela muda a história, mas não diz como.</p></section></div>
     ${atual && atual.fecho ? `<section class="cac-bloco hi-livre hi-fecho">${esc(atual.fecho)}</section>` : ""}
     ${hiDiario(d)}`;
@@ -469,12 +469,12 @@ function hiTabelas(d) {
   const t = d.tabelas, vazio = (n, txt) => `<tr><td colspan="${n}" class="vazio">${txt}</td></tr>`;
   const livro = t.livro.map(l => `<tr><td class="pos">${l.id}</td><td><b>${esc(l.titulo)}</b><small class="hi-sub">${hiAg(l.agente, l.agente_nome, l.agente_icone)}</small></td>
       <td>${hiEsp(l.especie, l.grupo, l.especie_nome, l.detalhe)}</td><td>${esc(l.arma || "–")}</td><td class="nr">${hiM(l.distancia_m)}</td><td class="nr">${l.tiros || "–"}</td>
-      <td>${hiMed(l.medalha)}${l.ajuda ? `<small class="hi-sub">com ajuda</small>` : ""}</td><td class="nr">${l.dia ?? "–"}</td></tr>`).join("");
+      <td>${hiMed(l.medalha)}${l.ajuda ? `<small class="hi-sub">com ajuda</small>` : ""}</td><td class="nr">${diaR(l.dia, l.reserva || l.nivel) ?? "–"}</td></tr>`).join("");
   const esps = t.especies.map(e => `<tr><td>${hiEsp(e.especie, e.grupo, e.nome)}</td><td class="nr">${e.missoes}</td><td class="nr">${e.abates || "–"}</td><td class="nr">${e.abates ? hiM(e.longe) : "–"}</td>
       <td class="nr">${hiKg(e.pesado)}</td><td>${e.medalha ? hiMed(e.medalha) : "–"}</td></tr>`).join("");
   const armas = t.arsenal.map(a => `<tr><td><b>${esc(a.arma)}</b></td><td class="nr">${a.missoes}</td><td class="nr">${a.abates}</td><td class="nr">${hiM(a.longe)}</td><td class="nr">${a.acerto == null ? "–" : a.acerto + "%"}</td></tr>`).join("");
   const quase = t.quase.map(q => `<tr><td>${hiEsp(q.especie, null, q.nome, "missão " + q.missao)}</td><td>${esc(q.faltou)}</td></tr>`).join("");
-  const cam = t.caminho.map(c => `<tr><td>${hiEsp(c.especie, null, c.nome, "durante " + c.missao)}</td><td class="nr">${hiM(c.distancia_m)}</td><td class="nr">${c.dia_jogo != null ? "Dia " + c.dia_jogo : "–"}</td></tr>`).join("");
+  const cam = t.caminho.map(c => `<tr><td>${hiEsp(c.especie, null, c.nome, "durante " + c.missao)}</td><td class="nr">${hiM(c.distancia_m)}</td><td class="nr">${c.dia_jogo != null ? "Dia " + diaR(c.dia_jogo, c.reserva) : "–"}</td></tr>`).join("");
   return `<div class="cac-grade"><section class="cac-bloco largo"><h3>Livro de missões</h3><div class="tabela-rola"><table class="relatorio"><thead><tr><th>Nº</th><th>Missão</th><th>Animal</th><th>Arma</th><th class="nr">Distância</th><th class="nr">Tiros</th><th>Medalha</th><th class="nr">Dia</th></tr></thead>
       <tbody>${livro || vazio(8, "Nenhuma missão cumprida ainda.")}</tbody></table></div></section>
     <section class="cac-bloco largo"><h3>Espécies da história <small class="item-sub">· ${t.especies.length} de ${t.especies_total}</small></h3><div class="tabela-rola"><table class="tabela"><thead><tr><th>Espécie</th><th class="nr">Missões</th><th class="nr">Abates</th><th class="nr">Mais longe</th><th class="nr">Mais pesado</th><th>Melhor medalha</th></tr></thead>

@@ -5,6 +5,7 @@ As medidas abaixo são as do CSS (px) e são multiplicadas por ESCALA.
 """
 import os
 import re
+import dia_reserva
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -259,7 +260,7 @@ def desenhar(a, pasta_web):
             if hist:
                 h = hist[-1]
                 dif = a["peso_faixa"][0] - h["faixa"][0]
-                txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {h['dia']})" if h.get("dia") is not None else "")
+                txt = f"{'Cresceu' if dif >= 0 else 'Perdeu peso'}: antes {_kg(h['faixa'])}" + (f" (dia {dia_reserva.dia(h['dia'])})" if h.get("dia") is not None else "")
                 w = d.textlength(txt, font=corpo(11.5))
                 elementos.append((lambda yy=y, t=txt, w=w: d.text((x1 - w, yy), t, font=corpo(11.5), fill=LIQUEN), 0, 0)); y += _s(18)
         taxi = a.get("taxidermia")
@@ -281,7 +282,7 @@ def desenhar(a, pasta_web):
         cr = a.get("crescimento") or {}
         if cr.get("antes") is not None:
             # 02/12: a fonte do card não tem a seta "→" (saía um quadrado); fica "de X (dia N) para Y"
-            txt_c = f"de {_pct(cr['antes'])}" + (f" (dia {cr['dia']})" if cr.get("dia") is not None else "") + f" para {_pct(cr['agora'])}"
+            txt_c = f"de {_pct(cr['antes'])}" + (f" (dia {dia_reserva.dia(cr['dia'])})" if cr.get("dia") is not None else "") + f" para {_pct(cr['agora'])}"
             elementos.append((lambda yy=y, t=txt_c: linha("Genética antes", t, yy), 0, 0)); y += _s(27)
         if cr.get("auge"):
             txt_a = "No auge: a genética já chegou ao potencial"
@@ -302,7 +303,7 @@ def desenhar(a, pasta_web):
                          "abatido": "abatido por você", "velhice": "morreu de velho"}.get(pai_.get("estado"), "fora da reserva")
                 elementos.append((lambda yy=y, t=txt_f: linha("Pai", t, yy), 0, 0)); y += _s(27)
             if cz.get("visto"):
-                txt_v = f"{cz['visto']['vezes']}x (desde o dia {cz['visto']['primeiro_dia']})"
+                txt_v = f"{cz['visto']['vezes']}x (desde o dia {dia_reserva.dia(cz['visto']['primeiro_dia'])})"
                 elementos.append((lambda yy=y, t=txt_v: linha("Já marcado", t, yy), 0, 0)); y += _s(27)
         ld = a.get("lider") or {}
         if ld.get("papel"):                             # 13/12: líder do bando (lista dos animais, item 2)
@@ -311,7 +312,7 @@ def desenhar(a, pasta_web):
             elementos.append((lambda yy=y, t=txt_l: linha("No bando", t, yy), 0, 0)); y += _s(27)
         vd = a.get("vida") or {}
         if vd.get("primeiro_dia") is not None:          # 13/12: ficha de vida (lista dos animais, item 1)
-            txt_e = f"dia {vd['primeiro_dia']}" + (f" · {vd['vezes']} encontros" if vd.get("vezes", 1) > 1 else "")
+            txt_e = f"dia {dia_reserva.dia(vd['primeiro_dia'])}" + (f" · {vd['vezes']} encontros" if vd.get("vezes", 1) > 1 else "")
             elementos.append((lambda yy=y, t=txt_e: linha("1º encontro", t, yy), 0, 0)); y += _s(27)
             if vd.get("area_m") is not None:
                 txt_ar = "sempre no mesmo lugar" if vd["area_m"] < 60 else f"área de ~{vd['area_m']} m"

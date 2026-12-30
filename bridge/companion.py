@@ -54,6 +54,7 @@ import simulacao
 import espreita
 import instalador
 import desinstalador
+import dia_reserva
 import earl_animais
 import genetica
 import missoes
@@ -1989,7 +1990,7 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                     inf = censo.infracao(pop, ab, et_c)
                     dfz = censo.defeso_ativo((self.dados.get("defeso") or {}).get(self.nivel()), ab.get("especie"), self.dados.get("dia_jogo", 0))
                     if dfz and not inf:
-                        inf = {"valor": 250, "motivo": f"abate em defeso (espécie fechada até o dia {dfz['ate']})"}
+                        inf = {"valor": 250, "motivo": f"abate em defeso (espécie fechada até o dia {dia_reserva.dia(dfz['ate'])})"}
                     cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
                     if inf and cred >= inf["valor"] and self.enviar_comando([f"cobrar {inf['valor']} fiscal{id_}"]):
                         ab["multa_fiscal"] = inf
@@ -2780,6 +2781,24 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                                         "ts": a["ts"]}, self.reserva())
         self.salvar_pendente = True
 
+    def anotar_dia_reserva(self, ja=False):
+        """30/12 18h09: o dia que aparece nas telas é o da reserva (dia_reserva.py); o contador do app segue só para as contas."""
+        g = self.dados.setdefault("dias_reserva", {})
+        if dia_reserva.AQUI[0] != self.nivel() or getattr(self, "_dias_de", None) is not g:
+            dia_reserva.AQUI[0], self._dias_de, ja = self.nivel(), g, True
+            dia_reserva.carregar(g)
+        assin = (len(populacao.TIROS_SAVE), len(self.dados.get("abates") or []))
+        if getattr(self, "_dias_assin", None) != assin:
+            self._dias_assin = assin
+            if dia_reserva.dos_abates(g, self.dados.get("abates"), populacao.TIROS_SAVE):
+                self.salvar_pendente = True
+        if not ja and time.time() - getattr(self, "_dia_res_em", 0) < 20:
+            return
+        self._dia_res_em = time.time()
+        i = self.ano_reserva(self.nivel())
+        if i and dia_reserva.anotar(g, self.nivel(), self.dados.get("dia_jogo", 0), i["dia"]):
+            self.salvar_pendente = True
+
     def contar_dias(self):
         """Dia do jogo contado pelo app: a hora volta de ~24 para ~0 (noite passando ou "dormir")."""
         h = (self.estado or {}).get("hora")
@@ -2787,8 +2806,11 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
             return
         antes = getattr(self, "_hora_antes", None)
         self._hora_antes = h
-        if antes is not None and h < antes - 6:
+        virou = antes is not None and h < antes - 6
+        if virou:
             self.dados["dia_jogo"] = self.dados.get("dia_jogo", 0) + 1
+        self.anotar_dia_reserva(virou)
+        if virou:
             self.registrar_boletim()
             avaliar_missoes(self.dados, {"tipo": "dia", "id": self.dados["dia_jogo"], "ts": time.time()}, self.reserva())
             self.atualizar_fatores()
@@ -6473,7 +6495,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         out = []
         for t, d in ((self.dados.get("defeso") or {}).get(nv) or {}).items():
             if d["ate"] >= dia:
-                out.append("O\t" + limpo(f"Manejo: <Target>{(nome_especie(t) or '').lower()}</> em defeso até o dia {d['ate']}") + "\t\t0")
+                out.append("O\t" + limpo(f"Manejo: <Target>{(nome_especie(t) or '').lower()}</> em defeso até o dia {dia_reserva.dia(d['ate'])}") + "\t\t0")
         # espécie em foco: a última marcada nos últimos 20 minutos
         foco = None
         marc = [m for m in (self.dados.get("marcados") or {}).values() if m.get("especie") and time.time() - (m.get("ts") or 0) < 1200]
@@ -7166,6 +7188,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "temporada": self._temporada_snap(),
                 "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
                 "guia_espreita": self.guiar_estado("espreita") if self.guiar_ligado() and self.em_reserva() else None,
+                "dias_reserva": {k: dict(v) for k, v in dia_reserva.TABELA.items()}, "dias_aqui": self.nivel(),     # 30/12: contador do app -> dia de cada reserva (diaR em app.js)
                 "dia_jogo": self.dados.get("dia_jogo"),       # 02/12: o dia do jogo aparece no botão do relógio do Mapa
                 "anos": self.anos_info(),                     # 18/12: ano dos bichos de cada reserva (Ano N · Dia N)
                 "ano_aqui": self.ano_reserva(self.nivel()) if self.em_reserva() else None,

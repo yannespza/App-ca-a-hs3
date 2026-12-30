@@ -28,6 +28,7 @@ import uuid
 
 import populacao
 import simulacao
+import dia_reserva
 from caminhos import WEB_DIR
 from especies import NOME_ZONA_TIPO, grupo_de, nome_especie
 
@@ -689,7 +690,7 @@ class Cameras:
         if hoje:
             linhas.append("Hoje: " + texto_relatorio(cam, self.dados.get("dia_jogo") or 0))
         elif rel:
-            linhas.append(f"Dia {rel[0]['dia']}: {rel[0]['texto']}")
+            linhas.append(f"Dia {dia_reserva.dia(rel[0]['dia'])}: {rel[0]['texto']}")
         if not fs and not linhas:
             linhas = ["Ainda não passou ninguém por aqui."]
         ok = False
@@ -795,7 +796,7 @@ class Cameras:
         arq = f"{cam['id']}_{int(time.time() * 10)}.jpg"
         os.makedirs(self.cam_pasta(), exist_ok=True)
         try:
-            ir_usada = tratar_foto(cor, os.path.join(self.cam_pasta(), arq), str(cam["nome"]).upper(), f"DIA {dia}   {hora_txt(hora)}",
+            ir_usada = tratar_foto(cor, os.path.join(self.cam_pasta(), arq), str(cam["nome"]).upper(), f"DIA {dia_reserva.dia(dia)}   {hora_txt(hora)}",
                                    next((b for b in ev.get("bichos") or [] if isinstance(b, dict)), None) if isinstance(ev.get("bichos"), list) else None)
         except Exception as e:
             print("foto da câmera:", repr(e))
