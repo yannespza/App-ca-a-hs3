@@ -1828,4 +1828,6 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Testado ao vivo, 14h21-14h27 (`sonda_console.lua`, `sonda_refaz.lua`), nitidez medida nas fotos; tudo devolvido ao original:
   `r.VT.PoolSizeScale` 1 e 2: continua. `RuntimeVirtualTextureComponent:Invalidate` (60 m em volta, 0 ms): melhora (2,6 -> 4,8) e volta a borrar em 10 s; a segunda vez não
   mudou nada. `r.VT.AVT.AgeToFree` 60, `MaxPageResidency` 95, `MaxAlloc/FreePerFrame` 4: continua. O medidor `r.VT.Residency.Show` não desenha neste jogo.
-- Não testado: o mesmo lugar com o mod desligado, e depois de andar para longe e voltar.
+- **14h35, dono: "o chão borra acompanhando o jogador".** Não combina com UE-309761 (blocos parados): falta o nível fino, em volta da câmera. `r.Streaming.PoolSize` 1000 -> 4000
+  com e sem refazer o chão: continua (14h37-14h38; devolvido). Imagens criadas pelo mod: 7, uns 40 MB sem compressão.
+- Não testado: o mesmo lugar com o mod desligado (decide), e outra opção de escala no menu do jogo (ele usa FSR em 4K).
