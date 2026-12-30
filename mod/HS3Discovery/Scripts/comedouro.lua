@@ -1,9 +1,10 @@
 -- Comedouro (29/12, dono: "vamos começar com 1 apenas, o tambor de grãos... para atrair uapiti e veados").
 -- Testado no jogo em 29/12 (17h53, Colorado): 6 uapitis deitados a 250 m vieram na 1ª chamada. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
---  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, milho (0 a 100);
+--  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, isca (0 a 100), modelo;
+--  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
 --  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
---    a qualquer hora, alcance 300 m; a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
+--    a qualquer hora, alcance 400 m (21h20; antes 300); a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
 --    animal que já chegou (menos de 20 m: o jogo leva cada um até uns 15 m do ponto, nunca aos 10 m pedidos). Sem milho não chama e os grãos somem.
 --  * a chamada é AttractAnimalToLocation, a função do jogo com os mesmos parâmetros do chamador e da isca de cheiro
 --    (EcoSimUtilsFunctionLibrary). O objeto é enfeite: quem atrai é a chamada.
@@ -13,12 +14,18 @@ local PROPS = "/HS3Core/Props/"
 local MESA = 130                 -- altura do estrado (cm)
 local PERTO = 25000              -- monta só com você a até 250 m: de longe o chão medido sai errado (lição da barraca 3D)
 local INCLINA_MAX = 60           -- diferença de altura entre os pés (cm)
-local CH = "/HS3Weapons/Gear/Callers/"
-local TIPOS = {                  -- alternados a cada chamada, cada um com os números do seu chamador
-    { nome = "uapiti", tag = "Animals.Types.Elk", chamador = CH .. "Caller_Elk/Data/B_CallerInstance_Elk.Default__B_CallerInstance_Elk_C" },
-    { nome = "veados", tag = "Animals.Types.Deer", chamador = CH .. "Caller_Deer/Data/B_CallerInstance_Deer.Default__B_CallerInstance_Deer_C" },
+local ITENS = "/HS3Weapons/Gear/"
+-- cada modelo chama um tipo por vez, com a lista de espécies de um item do próprio jogo. especie = a lista é trocada por esta
+-- numa cópia avulsa do item (o jogo só tem lista com urso junto dos outros predadores)
+local TIPOS = {
+    milho = {
+        { nome = "uapiti", tag = "Animals.Types.Elk", item = "Callers/Caller_Elk/Data/B_CallerInstance_Elk" },
+        { nome = "veados", tag = "Animals.Types.Deer", item = "Callers/Caller_Deer/Data/B_CallerInstance_Deer" },
+    },
+    urso = { { nome = "urso", tag = "Animals.Types.Bear", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Bear.Black" } },
+    lobo = { { nome = "lobos", tag = "Animals.Types.Wolf", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf" } },
 }
-local RAIO_M, CHEIO_S, FIM_S = 300.0, 30, 60       -- o chamador do jogo usa 500 m
+local RAIO_M, CHEIO_S, FIM_S = 400.0, 30, 60       -- o chamador do jogo usa 500 m
 local COMENDO = 2000             -- animal a menos de 20 m: chegou, não chama (medido em 29/12: param a 15-16 m)
 local ALCANCE_CHAMA = 80000      -- só chama com você a até 800 m: além disso o jogo não cria o bicho, e não dá para saber quem chegou
 
@@ -44,6 +51,48 @@ for i, k in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
     table.insert(PECAS, i, { nome = "mourao" .. i, malha = "FireWood/SM_Log_c", x = 62 * k[1], y = 54 * k[2], chao = true, pe = { 46 * k[1], 38 * k[2] } })
 end
 M.PECAS = PECAS
+
+-- 29/12 20h57 (dono: "um modelo de comedouro para urso e outro para lobos... se basear na vida real"; 21h20, vendo as fotos: "podem
+-- ser esses"). Medidas em cm a partir do centro. de/ate/g = tora ou cabo entre dois pontos; meio = z é o centro da peça;
+-- reto = z contado do chão do centro (sem isso, do chão embaixo da peça); esc, alt, maior, med = tamanho; isca = some quando acaba.
+local LOG, CARC, ROCHA = "FireWood/SM_Log_a", "/HS3Animals/Clues/Carcass/SM_Carcass_", "/HS3Core/Rocks/River/SM_RiverRock_"
+local CARNE = {
+    -- tambor de aço deitado, preso a um tronco, com toras enfiadas no buraco da tampa (só o urso puxa) e toras fechando um lado
+    urso = { vira = 217, pecas = {
+    { "MilitaryProps_a/SM_Barrel_2", x = 0, y = 0, z = 50, meio = true, pitch = -90 },
+    { LOG, de = { -28, -58, 9 }, ate = { -28, 58, 9 }, g = 20 }, { LOG, de = { 27, -56, 9 }, ate = { 27, 60, 9 }, g = 20, roll = 90 },
+    { "/Engine/BasicShapes/Cylinder", x = 46.6, y = 0, z = 54, meio = true, pitch = -90, med = { 27, 27, 1.2 }, mat = "SteelShelf_a/MI_SteelShelf_Metal_a" },
+    { LOG, de = { 5, 3, 58 }, ate = { 132, -22, 36 }, g = 10 }, { LOG, de = { 5, -4, 50 }, ate = { 118, 8, 20 }, g = 9, roll = 80 }, { LOG, de = { 5, 0, 60 }, ate = { 104, 24, 64 }, g = 7, roll = 160 },
+    { "FireWood/SM_Log_b", de = { -80, 0, -25 }, ate = { -80, 0, 165 }, g = 28 },
+    { "Ropes_a/SM_Rope_Hanged_c", x = -80, y = -20, z = 78, reto = true, giro = 0, alt = 66 },
+    { "/Engine/BasicShapes/Cylinder", x = -20, y = 0, z = 50, meio = true, pitch = -90, med = { 65, 65, 3.5 }, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" }, { "/Engine/BasicShapes/Cylinder", x = 20, y = 0, z = 50, meio = true, pitch = -90, med = { 65, 65, 3.5 }, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" },
+    { "/Engine/BasicShapes/Cylinder", cabo = true, de = { -20, -24, 73 }, ate = { -76, -12, 104 }, g = 1.8, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" }, { "/Engine/BasicShapes/Cylinder", cabo = true, de = { -20, 24, 73 }, ate = { -76, 12, 104 }, g = 1.8, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" },
+    { "/Engine/BasicShapes/Cylinder", x = -80, y = 0, z = 104, meio = true, med = { 31, 31, 3.5 }, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" },
+    { LOG, de = { -120, 62, 10 }, ate = { 84, 80, 10 }, g = 24 }, { LOG, de = { -110, 66, 31 }, ate = { 62, 78, 31 }, g = 21, roll = 120 }, { LOG, de = { -100, 68, 49 }, ate = { 30, 76, 49 }, g = 18, roll = 40 },
+    { "/Engine/BasicShapes/Sphere", x = 100, y = 2, z = 0, meio = true, med = { 112, 96, 62 }, milho = true, isca = true },
+    { "Food/SM_Bread_b", x = 96, y = -26, z = 29, meio = true, pitch = 10, roll = -20, esc = 1.25, isca = true }, { "Food/SM_Bread_a", x = 122, y = -12, z = 28, meio = true, giro = 40, pitch = -20, esc = 1.25, isca = true },
+    { "Food/SM_Bread_b", x = 84, y = 16, z = 33, meio = true, giro = 80, esc = 1.25, isca = true }, { "Food/SM_Bread_a", x = 110, y = 20, z = 32, meio = true, giro = 120, esc = 1.25, isca = true },
+    { "Fruit/SM_Fruit_a", x = 104, y = -4, z = 36, meio = true, isca = true }, { "Fruit/SM_Fruit_a", x = 132, y = 10, z = 26, meio = true, isca = true }, { "BarnPropsSmall_b/SM_Apple", x = 112, y = -34, z = 25, meio = true, isca = true },
+    { "Fruit/SM_Fruit_a", x = 80, y = -34, z = 25, meio = true, isca = true }, { "Fruit/SM_Fruit_b", x = 90, y = -10, z = 36, meio = true, giro = 30, isca = true }, { "Fruit/SM_Fruit_d", x = 128, y = -30, z = 20, meio = true, isca = true },
+    { "Food/SM_SmokedSausage_b", x = 100, y = 10, z = 38, meio = true, pitch = 90, giro = 50, isca = true }, { "Food/SM_SmokedSausage_c", x = 118, y = 2, z = 35, meio = true, pitch = 90, giro = 130, isca = true },
+    { "PaintBucket/SM_PaintBucket_a", x = 0, y = -84, alt = 40, giro = 40 },
+    { "ForestCabinProps/SM_Bucket_a", x = 72, y = -86, z = 20, meio = true, pitch = 78, giro = -25, alt = 40 },
+    } },
+    -- uapiti morto (malha do jogo) preso a uma estaca, com toras e pedras em cima, para não ser arrastado
+    lobo = { vira = 180, pecas = {
+    { CARC .. "Big_Ground", x = 0, y = 0, z = 3, esc = 1.9, isca = true },
+    { "/HS3Animals/Animals/Elk/AdultMale/SM_Elk_AdultMale_Corpse_a", x = 0, y = 0, z = 4, isca = true },
+    { LOG, de = { -165, -45, 5 }, ate = { 62, -30, 96 }, g = 20, isca = true }, { LOG, de = { -160, 40, 5 }, ate = { 84, 2, 80 }, g = 17, roll = 90, isca = true }, { LOG, de = { 135, -120, 8 }, ate = { -70, 20, 104 }, g = 18, roll = 40, isca = true },
+    { ROCHA .. "b", x = 105, y = -40, maior = 52 }, { ROCHA .. "a", x = 112, y = 40, maior = 58, giro = 50 }, { ROCHA .. "c", x = 60, y = -118, maior = 50 }, { ROCHA .. "b", x = 88, y = 92, maior = 40, giro = 120 },
+    { "FireWood/SM_Log_b", de = { 10, 175, -30 }, ate = { 10, 175, 105 }, g = 18 }, { "Ropes_a/SM_Rope_Hanged_c", x = 22, y = 172, z = 30, reto = true, giro = 90, alt = 66 },
+    { "/Engine/BasicShapes/Cylinder", cabo = true, de = { 10, 168, 52 }, ate = { 2, 74, 34 }, g = 2, mat = "Kitchenset_a/MI_Kitchenset_Metal_a", isca = true }, { "/Engine/BasicShapes/Cylinder", x = 10, y = 175, z = 52, meio = true, med = { 21, 21, 3 }, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" },
+    { CARC .. "Big_Bones", x = 165, y = -70, z = 14 }, { CARC .. "Small_Bones", x = 160, y = 60, z = 14, giro = 60 },
+    { "ForestCabinProps/SM_Bucket_a", x = 128, y = 132, alt = 44 },
+    } },
+}
+for _, modelo in pairs(CARNE) do for i, p in ipairs(modelo.pecas) do p.nome = "p" .. i end end
+M.CARNE = CARNE
+local function pecasDe(b) return b.tipo == "milho" and PECAS or CARNE[b.tipo].pecas end
 
 local LG = nil
 local function ok(o) return LG.ok(o) end
@@ -72,8 +121,8 @@ local function lista(DIR, nivel)
     if not f then return l end
     if (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)") ~= nivel then f:close(); return l end
     for linha in f:lines() do
-        local id, x, y, z, g, c = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)")
-        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0 } end
+        local id, x, y, z, g, c, t = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)\t?(%a*)")
+        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0, tipo = TIPOS[t] and t or "milho" } end
     end
     f:close()
     return l
@@ -91,6 +140,17 @@ end
 -- mede o chão embaixo de cada peça; nil = terreno não carregou; false = lugar torto demais
 local function medir(pawn, b)
     local c, menor, maior = {}, nil, nil
+    if b.tipo ~= "milho" then
+        c.centro = LG.terreno(pawn, b.x, b.y, b.z + 1500)
+        if not c.centro then return nil end
+        for _, k in ipairs({ { 110, 80 }, { -110, 80 }, { -110, -80 }, { 110, -80 } }) do
+            local x, y = lugar(b, k[1], k[2])
+            local z = LG.terreno(pawn, x, y, b.z + 1500)
+            if not z then return nil end
+            menor, maior = math.min(menor or z, z), math.max(maior or z, z)
+        end
+        return maior - menor <= INCLINA_MAX + 15 and c
+    end
     for _, p in ipairs(PECAS) do
         local x, y = lugar(b, p.x, p.y)
         local z = LG.terreno(pawn, x, y, b.z + 1500)
@@ -104,11 +164,11 @@ local function medir(pawn, b)
 end
 
 -- 29/12 19h49 (dono: "faça como as câmeras"): F3 monta com um toque só; por isso o app pergunta se o chão serve antes de cobrar
-function M.conferir(ctx, ref, x, y, z, giro)
+function M.conferir(ctx, ref, x, y, z, giro, tipo)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     local pc, pawn = LG.jogador()
     local c = nil
-    if pc then c = medir(pawn, { x = x, y = y, z = z, giro = giro }) end
+    if pc then c = medir(pawn, { x = x, y = y, z = z, giro = giro, tipo = TIPOS[tipo] and tipo or "milho" }) end
     local erro = nil
     if c == false then erro = "O chão à sua frente é inclinado demais. Procure um lugar mais plano."
     elseif not c then erro = "Não deu para medir o chão à sua frente. Ande um pouco e tente de novo." end
@@ -178,6 +238,49 @@ local function por(pc, b, p, c, topo, DIR)
     return LG.caminho(a)
 end
 
+-- peça dos modelos de urso e de lobo
+local function porCarne(pc, pawn, b, p, c, DIR)
+    local caminho = p[1]:sub(1, 1) == "/" and p[1] or PROPS .. p[1]
+    local malha = LG.malha(caminho .. "." .. p[1]:match("[^/]+$"))
+    if not malha then error("malha " .. p[1] .. " não carregou") end
+    local cx = malha:GetBoundingBox()
+    local mn = { cx.Min.X, cx.Min.Y, cx.Min.Z }
+    local t = { cx.Max.X - mn[1], cx.Max.Y - mn[2], cx.Max.Z - mn[3] }
+    local L = { x = b.x, y = b.y, giro = b.giro + CARNE[b.tipo].vira }
+    local e, pitch, giro, roll, x, y, z, meio
+    if p.de then
+        local dx, dy, dz = p.ate[1] - p.de[1], p.ate[2] - p.de[2], p.ate[3] - p.de[3]
+        local n = math.sqrt(dx * dx + dy * dy + dz * dz)
+        pitch, giro, roll, meio = math.deg(math.asin(dz / n)), L.giro + math.deg(math.atan(dy, dx)), p.roll or 0, 0.5
+        if p.cabo then pitch, e = pitch + 90, { p.g / t[1], p.g / t[2], n / t[3] }      -- cilindro: o comprido é o Z da malha
+        else e = { n / t[1], p.g / t[2], p.g / t[3] } end                                -- tora: o comprido é o X
+        x, y = lugar(L, (p.de[1] + p.ate[1]) / 2, (p.de[2] + p.ate[2]) / 2)
+        z = c.centro + (p.de[3] + p.ate[3]) / 2
+    else
+        pitch, giro, roll = p.pitch or 0, L.giro + (p.giro or 0), p.roll or 0
+        local s = p.esc or p.alt and p.alt / math.max(t[3], 0.1) or p.maior and p.maior / math.max(t[1], t[2], t[3]) or 1
+        e = p.med and { p.med[1] / t[1], p.med[2] / t[2], p.med[3] / t[3] } or { s, s, s }
+        x, y = lugar(L, p.x or 0, p.y or 0)
+        meio = p.meio and 0.5 or 0
+        z = ((p.meio or p.reto) and c.centro or LG.terreno(pawn, x, y, c.centro + 300) or c.centro) + (p.z or 0)
+    end
+    local ox, oy, oz = gira({ (mn[1] + t[1] / 2) * e[1], (mn[2] + t[2] / 2) * e[2], (mn[3] + t[3] * meio) * e[3] }, pitch, giro, roll)
+    local pos = { X = x - ox, Y = y - oy, Z = z - oz }
+    local a = LG.criar(pc, "/Script/Engine.StaticMeshActor", pos, function(q)
+        pcall(function() q.StaticMeshComponent:SetMobility(2) end)
+        q.StaticMeshComponent:SetStaticMesh(malha)
+    end)
+    pcall(function() a.StaticMeshComponent:SetCollisionEnabled(0) end)
+    a:SetActorScale3D({ X = e[1], Y = e[2], Z = e[3] })
+    a:K2_SetActorLocationAndRotation(pos, { Pitch = pitch, Yaw = giro, Roll = roll }, false, {}, true)
+    if p.mat then
+        local mt = LG.malha(PROPS .. p.mat .. "." .. p.mat:match("[^/]+$"))
+        if mt then pcall(function() a.StaticMeshComponent:SetMaterial(0, mt) end) end
+    end
+    if p.milho then pintar(a.StaticMeshComponent, pc, DIR) end
+    return LG.caminho(a)
+end
+
 local function desmontar(id, ctx)
     for _, nome in pairs((montados[id] or {}).atores or {}) do LG.apagar(nome) end
     montados[id] = nil
@@ -185,29 +288,41 @@ local function desmontar(id, ctx)
 end
 
 -- ------------------------------------------------------------ atração
-local function daLista(tag)
-    for _, t in ipairs(TIPOS) do if tag == t.tag or tag:sub(1, #t.tag + 1) == t.tag .. "." then return true end end
+local function daLista(tag, tipo)
+    for _, t in ipairs(TIPOS[tipo]) do if tag == t.tag or tag:sub(1, #t.tag + 1) == t.tag .. "." then return true end end
     return false
 end
 
--- há uapiti ou veado vivo que já chegou? (o abatido no chão não conta, senão o comedouro pararia até você recolher)
+-- há bicho vivo, dos que este comedouro chama, que já chegou? (o abatido no chão não conta, senão o comedouro pararia até você recolher)
 local function alguemComendo(b)
     for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
         local perto = false
         pcall(function()
             if not ok(a) or LG.distancia(a:K2_GetActorLocation(), b.x, b.y) > COMENDO then return end
-            perto = daLista(a.SpeciesTag.TagName:ToString()) and not a.AnimalBehaviourComp.bIsDead
+            perto = daLista(a.SpeciesTag.TagName:ToString(), b.tipo) and not a.AnimalBehaviourComp.bIsDead
         end)
         if perto then return true end
     end
     return false
 end
 
+-- o item do jogo, carregado se preciso: quem não tem o item na mochila ainda não o tem na memória, e só a CLASSE carrega (o
+-- Default__ não). Buscar sempre de novo: o jogo descarta item sem uso em ~1 min, e a referência guardada fecha o jogo (29/12 21h24).
+local function achar(item)
+    local base, nome = ITENS .. item, item:match("[^/]+$")
+    local o = StaticFindObject(base .. ".Default__" .. nome .. "_C")
+    if not ok(o) then
+        pcall(function() LoadAsset(base .. "." .. nome .. "_C") end)
+        o = StaticFindObject(base .. ".Default__" .. nome .. "_C")
+    end
+    return ok(o) and o or nil, base .. "." .. nome .. "_C"
+end
+
 -- números do chamador do jogo: sexo, idades, pontos, tempo de efeito e chance (na ordem da função)
 local numeros = {}
 local function lerChamador(t, ctx)
     if numeros[t.nome] then return numeros[t.nome] end
-    local o, r = LG.malha(t.chamador), {}
+    local o, r = achar(t.item), {}
     if not o then return nil end
     for i, k in ipairs({ "AnimalGender", "MinAgeDays", "MaxAgeDays", "MinScore", "MaxScore", "DurationSeconds", "ProbabilityOfSuccess" }) do
         pcall(function() r[i] = o[k] end)
@@ -221,8 +336,19 @@ end
 -- 29/12 17h47: o jogo fechou na primeira chamada. O UE4SS erra lista dentro de estrutura montada em tabela Lua
 -- ({ GameplayTags = { ... } }): mede a tabela errada, perde a lista e estraga a pilha dele. Por isso as espécies vão no
 -- objeto pronto do próprio chamador (AnimalTags), que ele copia inteiro. NUNCA montar FGameplayTagContainer no Lua.
-local function especies(t)
-    local o, r = LG.malha(t.chamador), nil
+-- Com t.especie, a lista sai de uma cópia avulsa do item, com a espécie trocada; o item do jogo não é mexido.
+local function especies(t, pawn)
+    local o, classe = achar(t.item)
+    local r = nil
+    if o and t.especie then
+        local copia = nil
+        pcall(function() copia = StaticConstructObject(StaticFindObject(classe), pawn) end)
+        if not ok(copia) then return nil end
+        local certo = 0
+        pcall(function() copia.AnimalTags.GameplayTags:ForEach(function(_, g) g:get().TagName = FName(t.especie); certo = certo + 1 end) end)
+        if certo ~= 1 then return nil end
+        o = copia
+    end
     if o then pcall(function() r = o.AnimalTags end) end
     return type(r) == "userdata" and r or nil
 end
@@ -236,7 +362,7 @@ local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão pa
 local vez = {}              -- id -> qual tipo foi chamado por último
 local comendo = {}          -- id -> true enquanto houver bicho que já chegou
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
-local function atrair(l, eu, ctx)
+local function atrair(l, eu, ctx, pawn)
     local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
     if travado == nil then
         travado = primeiraLinha(TRAVA) ~= ""
@@ -253,11 +379,11 @@ local function atrair(l, eu, ctx)
             if tem ~= (comendo[id] or false) then ctx.log("comedouro " .. id .. (tem and ": bicho comendo, parou de chamar" or ": ninguém perto, voltou a chamar")) end
             comendo[id] = tem
             if tem then return end
-            vez[id] = (vez[id] or 0) % #TIPOS + 1
-            local tipo = TIPOS[vez[id]]
+            vez[id] = (vez[id] or 0) % #TIPOS[b.tipo] + 1
+            local tipo = TIPOS[b.tipo][vez[id]]
             local c = lerChamador(tipo, ctx)
             local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
-            local tags = especies(tipo)
+            local tags = especies(tipo, pawn)
             if not ok(lib) or not c or not tags then ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return end
             local t = io.open(TRAVA, "wb")
             if not t then return end
@@ -286,10 +412,10 @@ local function listarMudos()
     mudos = {}
     for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
         pcall(function()
-            if not ok(a) or not daLista(a.SpeciesTag.TagName:ToString()) then return end
-            local p = a:K2_GetActorLocation()
+            if not ok(a) then return end
+            local esp, p = a.SpeciesTag.TagName:ToString(), a:K2_GetActorLocation()
             for _, b in pairs(lugares) do
-                if b.cheio and LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
+                if b.cheio and daLista(esp, b.tipo) and LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
             end
         end)
     end
@@ -315,7 +441,7 @@ function M.calar()
     end
 end
 
--- uma peça por passada (1 por segundo); ctx = { DIR, log, nivel, so_apagar }
+-- uma peça por passada, 1 por segundo (3 nos de urso e de lobo); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, nivelVisto, milhoNome = {}, {}, {}, {}, {}, ctx.nivel, nil end
@@ -323,7 +449,7 @@ function M.sincronizar(ctx)
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)
         elseif not l[id].cheio then                             -- o milho acabou: os grãos somem, o tambor fica
-            for _, p in ipairs(PECAS) do if p.milho and m.atores[p.nome] then LG.apagar(m.atores[p.nome]); m.atores[p.nome] = nil end end
+            for _, p in ipairs(pecasDe(l[id])) do if (p.milho or p.isca) and m.atores[p.nome] then LG.apagar(m.atores[p.nome]); m.atores[p.nome] = nil end end
         end
     end
     lugares = l
@@ -333,9 +459,12 @@ function M.sincronizar(ctx)
     local eu = pawn:K2_GetActorLocation()
     for id, b in pairs(l) do
         local m, falta = montados[id], nil
-        for _, p in ipairs(PECAS) do
-            if not (m and m.atores[p.nome]) and (b.cheio or not p.milho) then falta = p; break end
+        local function proxima()
+            for _, p in ipairs(pecasDe(b)) do
+                if not (m and m.atores[p.nome]) and (b.cheio or not (p.milho or p.isca)) then return p end
+            end
         end
+        falta = proxima()
         if falta and not falhou[id] and LG.distancia(eu, b.x, b.y) <= PERTO then
             if not m then
                 local c = medir(pawn, b)
@@ -343,14 +472,20 @@ function M.sincronizar(ctx)
                 if c then m = { chao = c, atores = {}, topo = {} }; montados[id] = m end
             end
             if m then
-                local okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
-                if okP then m.atores[falta.nome] = r
-                else ctx.log("comedouro " .. id .. ", " .. falta.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = falta.nome end
+                for _ = 1, b.tipo == "milho" and 1 or 3 do          -- urso e lobo têm muitas peças pequenas: 3 por segundo
+                    local okP, r
+                    if b.tipo == "milho" then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
+                    else okP, r = pcall(porCarne, pc, pawn, b, falta, m.chao, ctx.DIR) end
+                    if not okP then ctx.log("comedouro " .. id .. ", " .. falta.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = falta.nome; return end
+                    m.atores[falta.nome] = r
+                    falta = proxima()
+                    if not falta then return end
+                end
                 return
             end
         end
     end
-    atrair(l, eu, ctx)
+    atrair(l, eu, ctx, pawn)
 end
 
 return M

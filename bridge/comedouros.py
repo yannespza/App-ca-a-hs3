@@ -1,6 +1,6 @@
-"""Comedouros (29/12, dono): o tambor de grãos que chama uapiti e veados, montado pelo botão do mapa ou pela tecla F3.
+"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso) e carcaça (lobos), pelo botão do mapa ou pela tecla F3.
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
-a menos de 10 m, alcance de 300 m. 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
+a menos de 10 m, alcance de 300 m (400 m desde as 21h20, nos três modelos). 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
 import math
 import os
@@ -15,16 +15,24 @@ class Comedouros:
     PRECO_COMEDOURO, PRECO_MILHO, MAX_COMEDOUROS = 500, 100, 10
     MILHO_H = 72.0                  # o milho dura 3 dias do jogo, contados só com você nesta reserva
     PERTO_ABASTECER = 3000          # cm
+    # modelo → (nome na lista, a isca nos avisos). O mod conhece os mesmos três (TIPOS em comedouro.lua)
+    MODELOS = {"milho": ("Comedouro", "O milho"), "urso": ("Comedouro de urso", "A comida"), "lobo": ("Comedouro de lobos", "A carcaça")}
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True
+
+    def comedouro_modelo(self):
+        """O modelo que a F3 e o botão montam: o último escolhido no app."""
+        m = self.dados.get("comedouro_modelo")
+        return m if m in self.MODELOS else "milho"
 
     def comedouros(self):
         return [c for c in (self.dados.get("comedouros") or {}).get(self.reserva() or "", []) if not c.get("falhou")]
 
     def comedouros_resumo(self):
         return {"ligado": self.comedouro_ligado(), "preco": self.PRECO_COMEDOURO, "preco_milho": self.PRECO_MILHO, "max": self.MAX_COMEDOUROS,
-                "dura_h": self.MILHO_H, "lista": [{k: c.get(k) for k in ("id", "nome", "x", "y", "pendente")}
+                "dura_h": self.MILHO_H, "modelo": self.comedouro_modelo(),
+                "lista": [{k: c.get(k) for k in ("id", "nome", "x", "y", "pendente")} | {"modelo": c.get("modelo") or "milho"}
                                                  | {"milho": round(100 * max(0.0, c.get("resta_h") or 0) / self.MILHO_H),
                                                     "resta_h": round(max(0.0, c.get("resta_h") or 0), 1), "abastecendo": bool(c.get("milho_ref"))}
                                                  for c in self.comedouros()]}
@@ -33,6 +41,11 @@ class Comedouros:
         return (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
 
     def acao_comedouro(self, corpo):
+        if corpo.get("modelo") in self.MODELOS and corpo.get("acao") in ("modelo", "montar"):
+            self.dados["comedouro_modelo"] = corpo["modelo"]
+            self.salvar_pendente = True
+            if corpo["acao"] == "modelo":
+                return {"ok": True}
         if not self.em_reserva():
             return {"ok": False, "erro": "Entre numa reserva no jogo primeiro."}
         acao = corpo.get("acao")
@@ -59,15 +72,16 @@ class Comedouros:
             if self._creditos() < self.PRECO_COMEDOURO:
                 return {"ok": False, "erro": "Créditos insuficientes."}
             ref = "ali" + uuid.uuid4().hex[:6]
-            if not self.enviar_comando([f"comedouro_lugar {ref} {cx:.1f} {cy:.1f} {z:.1f} {yaw:.1f}"]):
+            if not self.enviar_comando([f"comedouro_lugar {ref} {cx:.1f} {cy:.1f} {z:.1f} {yaw:.1f} {self.comedouro_modelo()}"]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
-            self._com_pondo = {"ref": ref, "x": cx, "y": cy, "z": z, "giro": round(yaw, 1), "reserva": self.reserva(), "ts": time.time()}
+            self._com_pondo = {"ref": ref, "x": cx, "y": cy, "z": z, "giro": round(yaw, 1), "modelo": self.comedouro_modelo(),
+                               "reserva": self.reserva(), "ts": time.time()}
             return {"ok": True}
         elif acao == "abastecer":
             if not c or c.get("pendente"):
                 return {"ok": False, "erro": "Comedouro não encontrado."}
             if c.get("milho_ref") and time.time() - (c.get("milho_ts") or 0) < 60:
-                return {"ok": False, "erro": "O milho já está sendo comprado."}
+                return {"ok": False, "erro": "A isca já está sendo comprada."}
             if math.hypot(c["x"] - x, c["y"] - y) > self.PERTO_ABASTECER:
                 return {"ok": False, "erro": "Chegue a menos de 30 m do comedouro para abastecer."}
             if (c.get("resta_h") or 0) > self.MILHO_H * .9:
@@ -108,9 +122,10 @@ class Comedouros:
         lista = self.dados.setdefault("comedouros", {}).setdefault(p["reserva"], [])
         if not self.enviar_comando([f"cobrar {self.PRECO_COMEDOURO} {p['ref']}"]):
             return self._com_diz("O jogo não está respondendo.", erro=True)
-        nums = {int(m.group(1)) for o in lista for m in [re.fullmatch(r"Comedouro (\d+)", str(o.get("nome") or ""))] if m}
+        nome = self.MODELOS[p["modelo"]][0]
+        nums = {int(m.group(1)) for o in lista for m in [re.fullmatch(re.escape(nome) + r" (\d+)", str(o.get("nome") or ""))] if m}
         n = next(i for i in range(1, self.MAX_COMEDOUROS + 2) if i not in nums)
-        lista.append({"id": p["ref"], "x": p["x"], "y": p["y"], "z": p["z"], "giro": p["giro"], "nome": f"Comedouro {n}", "ts": time.time(),
+        lista.append({"id": p["ref"], "x": p["x"], "y": p["y"], "z": p["z"], "giro": p["giro"], "nome": f"{nome} {n}", "modelo": p["modelo"], "ts": time.time(),
                       "pendente": p["ref"], "resta_h": self.MILHO_H})
         self.salvar_pendente = True
 
@@ -153,7 +168,7 @@ class Comedouros:
                     if int(c["resta_h"]) != int(resta) or not c["resta_h"]:
                         self.salvar_pendente = True
                     if not c["resta_h"]:
-                        self.avisar(f"O milho do {c['nome']} acabou. Ele parou de chamar os animais.", titulo="Comedouro", icone="trilha", card=False)
+                        self.avisar(f"{self.MODELOS.get(c.get('modelo'), self.MODELOS['milho'])[1]} do {c['nome']} acabou. Ele parou de chamar os animais.", titulo="Comedouro", icone="trilha", card=False)
         self.escrever_comedouros_jogo()
 
     def escrever_comedouros_jogo(self):
@@ -163,7 +178,7 @@ class Comedouros:
         if not pasta or not nivel:
             return
         liga = "1" if self.comedouro_ligado() and "comedouro" not in compat.ruins(self.dados.get("compat")) else "0"
-        corpo = "".join(f"{c['id']}\t{c['x']:.1f}\t{c['y']:.1f}\t{c['z']:.1f}\t{c.get('giro') or 0:.1f}\t{math.ceil(100 * max(0.0, c.get('resta_h') or 0) / self.MILHO_H)}\n"
+        corpo = "".join(f"{c['id']}\t{c['x']:.1f}\t{c['y']:.1f}\t{c['z']:.1f}\t{c.get('giro') or 0:.1f}\t{math.ceil(100 * max(0.0, c.get('resta_h') or 0) / self.MILHO_H)}\t{c.get('modelo') or 'milho'}\n"
                         for c in (self.comedouros() if self.em_reserva() else []) if not c.get("pendente"))
         texto = f"#versao {hashlib.md5((nivel + corpo).encode()).hexdigest()[:10]} {nivel}\n{corpo}"
         if (liga, texto) == getattr(self, "_com_escrito", None):

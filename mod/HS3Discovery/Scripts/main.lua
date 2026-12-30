@@ -2557,11 +2557,11 @@ local function lerComandos()
                     local mc = modulo("cameras.lua")
                     if mc and r then mc.escolher(ctxScripts(), r, alt) end
                 elseif cmd == "comedouro_lugar" then
-                    -- comedouro_lugar <ref> <x> <y> <z> <giro>: o chão serve? (o app só cobra depois)
-                    local r, x, y, z, g = line:match("^comedouro_lugar%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
+                    -- comedouro_lugar <ref> <x> <y> <z> <giro> [modelo]: o chão serve? (o app só cobra depois)
+                    local r, x, y, z, g, t = line:match("^comedouro_lugar%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s*(%a*)")
                     local mc = modulo("comedouro.lua")
                     if r and os.time() <= calmoAte then emit("comedouro_lugar", { ref = r, ok = false, erro = "O jogo ainda está carregando. Tente de novo em alguns segundos." })
-                    elseif mc and tonumber(g) then mc.conferir(ctxScripts(), r, tonumber(x), tonumber(y), tonumber(z), tonumber(g)) end
+                    elseif mc and tonumber(g) then mc.conferir(ctxScripts(), r, tonumber(x), tonumber(y), tonumber(z), tonumber(g), t) end
                 elseif cmd == "camera_foto" then
                     -- camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera> <ids|teste>
                     local t = {}

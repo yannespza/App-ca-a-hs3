@@ -806,25 +806,55 @@ function desenharBarracas(d) {
   }
 }
 
-// ---- comedouros (29/12): tambor de grãos que chama uapitis e veados
+// ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso) e carcaça (lobos)
+const COMEDOUROS = {
+  milho: { nome: "Milho", quem: "Uapitis e veados", isca: "milho", encher: "Encher de milho", icone: ["DA_DecoyElk_MapIconData", "🌽"] },
+  urso: { nome: "Urso", quem: "Urso-negro", isca: "comida", encher: "Repor a comida", icone: ["", "🐻"] },
+  lobo: { nome: "Lobos", quem: "Lobo-cinzento", isca: "carcaça", encher: "Trocar a carcaça", icone: ["DA_DecoyLoneHowler_MapIconData", "🐺"] },
+};
 const grupoComedouros = L.layerGroup().addTo(mapa);
 let comedouroTexto = "";
-async function comedouro(acao, id) {
-  const c = (ultimoEstado || {}).comedouros || {};
+async function comedouro(acao, id, modelo) {
+  const c = (ultimoEstado || {}).comedouros || {}, t = COMEDOUROS[((c.lista || []).find((m) => m.id === id) || {}).modelo] || COMEDOUROS.milho;
   if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.", "Desmontar")) return;
-  if (acao === "abastecer" && !await perguntar(`Encher de milho por $${fmt(c.preco_milho)}?`, "Encher")) return;
+  if (acao === "abastecer" && !await perguntar(`${t.encher} por $${fmt(c.preco_milho)}?`, "Sim")) return;
   mapa.closePopup();
-  const r = await post("/api/comedouro", { acao, id }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
+  const r = await post("/api/comedouro", { acao, id, modelo }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
   if (!r.ok) perguntar(r.erro || "Não deu certo.", "Ok");
 }
+let comedouroAtual = "milho";
+// escolhe o modelo (vale também para a F3) e monta
 async function modoComedouro() {
   const c = (ultimoEstado || {}).comedouros || {}, n = (c.lista || []).length;
-  if (n >= c.max) return perguntar(`Você já tem ${c.max} comedouros nesta reserva. Desmonte um primeiro.`, "Ok");
-  if (!await perguntar(`Montar um comedouro 10 m à sua frente, por $${fmt(c.preco)}?\n(${n} de ${c.max} nesta reserva)\n\nEle chama uapitis e veados a até 300 m, um tipo por vez, e para quando algum chega perto (uns 15 m). O milho dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas (de 30 s a 1 min).\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.`, "Montar")) return;
-  comedouro("montar");
+  let atual = comedouroAtual;
+  const fundo = document.createElement("div");
+  fundo.className = "pergunta-fundo";
+  fundo.innerHTML = `<div class="pergunta com-janela" role="dialog" aria-modal="true" aria-label="Comedouro">
+    <div class="com-modelos" role="radiogroup" aria-label="Modelo">${Object.entries(COMEDOUROS).map(([k, t]) =>
+      `<button class="com-modelo" role="radio" data-modelo="${k}"><img src="/img/comedouro_${k}.jpg" alt="" width="420" height="280"><b>${t.nome}</b><small>${t.quem}</small></button>`).join("")}</div>
+    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Chama os animais a até 400 m e para quando algum chega perto. A isca dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas.\n\nNo jogo, a tecla F3 monta o modelo marcado aqui.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
+    <div class="pergunta-botoes"><button class="btn-papel cinza" data-r="0">Fechar</button><button class="btn-papel verde" data-r="1">Montar agora</button></div></div>`;
+  const marcar = () => fundo.querySelectorAll(".com-modelo").forEach((b) => { b.classList.toggle("ativo", b.dataset.modelo === atual); b.setAttribute("aria-checked", b.dataset.modelo === atual); });
+  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
+  const tecla = (e) => { if (e.key === "Escape") fechar(); };
+  fundo.addEventListener("click", (e) => {
+    const m = e.target.closest(".com-modelo"), r = e.target.dataset && e.target.dataset.r;
+    if (m) { atual = comedouroAtual = m.dataset.modelo; marcar(); post("/api/comedouro", { acao: "modelo", modelo: atual }).catch(() => {}); return; }
+    if (e.target === fundo || r === "0") return fechar();
+    if (r === "1") {
+      fechar();
+      if (n >= c.max) return perguntar(`Você já tem ${c.max} comedouros nesta reserva. Desmonte um primeiro.`, "Ok");
+      comedouro("montar", undefined, atual);
+    }
+  });
+  document.addEventListener("keydown", tecla);
+  document.body.appendChild(fundo);
+  marcar();
+  fundo.querySelector(".com-modelo.ativo").focus();
 }
 function desenharComedouros(d) {
   const c = d.comedouros || {}, lista = d.em_reserva ? c.lista || [] : [], b = $("btn-comedouro");
+  comedouroAtual = c.modelo || "milho";
   if (b) b.style.display = c.ligado ? "" : "none";
   if ($("comedouro-n")) $("comedouro-n").textContent = `${lista.length}/${c.max || 10}`;
   const t = JSON.stringify([lista, c.ligado]);
@@ -832,11 +862,12 @@ function desenharComedouros(d) {
   comedouroTexto = t;
   grupoComedouros.clearLayers();
   for (const m of lista) {
-    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `milho: ${m.milho}%` : "sem milho";
-    L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca mk-comedouro ${m.pendente || !m.milho || !c.ligado ? "pendente" : ""}">${imgMapa("DA_DecoyElk_MapIconData", "🌽", "img-jogo")}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 390 })
+    const t = COMEDOUROS[m.modelo] || COMEDOUROS.milho;
+    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `${t.isca}: ${m.milho}%` : `sem ${t.isca}`;
+    L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca mk-comedouro ${m.pendente || !m.milho || !c.ligado ? "pendente" : ""}">${t.icone[0] ? imgMapa(t.icone[0], t.icone[1], "img-jogo") : t.icone[1]}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 390 })
       .bindTooltip(`${esc(m.nome)} (${sit})`)
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(m.nome)}</b><br><small>${sit}${m.milho > 0 && !m.pendente ? `, acaba em ${fmt(Math.ceil(m.resta_h))} h do jogo` : ""}</small><br>
-        <button class="btn-papel verde" style="margin-top:6px" onclick="comedouro('abastecer','${esc(m.id)}')" title="Chegue a menos de 30 m dele">Encher de milho ($${fmt(c.preco_milho)})</button><br>
+        <button class="btn-papel verde" style="margin-top:6px" onclick="comedouro('abastecer','${esc(m.id)}')" title="Chegue a menos de 30 m dele">${t.encher} ($${fmt(c.preco_milho)})</button><br>
         <button class="btn-papel" style="margin-top:6px" onclick="comedouro('desmontar','${esc(m.id)}')">Desmontar</button></div>`)
       .addTo(grupoComedouros);
   }

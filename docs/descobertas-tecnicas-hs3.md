@@ -1735,6 +1735,18 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **Tecla F3 (29/12 20h):** monta 10 m à frente, um toque, como o F5 das câmeras. App e botão do mapa pedem `comedouro_lugar <ref> <x> <y> <z> <giro>`;
   o mod mede o chão (evento `comedouro_lugar`) e só então o app cobra. Antes cobrava primeiro, e numa ladeira o dinheiro se perdia. F4 não: Alt+F4.
 
+### Comedouro de urso e de lobos (29/12 21h-22h, Colorado, de madrugada no jogo) ✅
+- `B_UrineSprayInstance_Wolf` tem `AnimalTags` só com `Animals.Types.Wolf.Gray`. `B_CallerInstance_Predator`: lince-pardo, lobo, urso, coiote, lince e puma.
+  Nenhum item tem só urso: `StaticConstructObject(classe da isca de lobo, pawn)` e trocar o `TagName` do elemento da lista DA CÓPIA por `FName(...)`
+  funciona; o item do jogo fica como era.
+- **Item fora da mochila não está na memória.** `LoadAsset` do caminho `....Default__X_C` não carrega nada; `LoadAsset("...X.X_C")` (a classe) carrega, e aí o
+  `Default__` aparece. O comedouro até a v0.1.615 só chamava porque o dono tinha os dois chamadores na mochila.
+- **Queda às 21h24 (sonda, não o mod):** o item carregado foi guardado numa variável e usado 30 s depois; o jogo já tinha descartado
+  (`FindProperty` → `GetInternalIndex`, ACCESS_VIOLATION 0xffff...). Buscar e carregar de novo a cada uso.
+- 5 lobos dormindo a ~320 m do ponto: de pé na 1ª chamada, vieram juntos em trechos de ~0,7 m/s com paradas; ~195 m em 5 min, 1 uivo.
+- Urso a 218 m do ponto: levantou em ~10 s e veio em trechos, com paradas. O outro, a 644 m (fora dos 400), não se mexeu.
+- Peças: tambor `MilitaryProps_a/SM_Barrel_2` com Pitch -90, `Animals/Elk/AdultMale/SM_Elk_AdultMale_Corpse_a` (uapiti já aberto), `Clues/Carcass/SM_Carcass_*`.
+
 ## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
 - **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para
   ele em trechos e ficaram a 3, 7, 10 e 11 m em ~6 min; ~1 min depois começaram a sair. Só vozes calmas (tipo 3), nenhum sinal de ansiedade.

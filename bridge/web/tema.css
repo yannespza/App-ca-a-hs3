@@ -982,6 +982,14 @@ body.noite .pin-status.ok { color: var(--musgo); }
 .cam-estoque b { font: 700 30px/1 var(--cond); } .cam-estoque span { font-size: 16px; } .cam-estoque button { grid-column: 1 / -1; margin-top: 6px; }
 .cam-f5 { flex: 1 1 340px; display: grid; gap: 8px; justify-items: start; } .cam-f5 p { margin: 0; font-size: 16px; line-height: 1.4; }
 .cam-f5 > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .cam-f5 > div > span { min-width: 92px; color: var(--tinta-2); }
+/* comedouros: escolha do modelo pela foto */
+.com-janela { max-width: 560px; max-height: calc(100dvh - 36px); overflow-y: auto; }
+.com-modelos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.com-modelo { padding: 0 0 8px; border: 2px solid var(--linha-2); border-radius: 9px; overflow: hidden; background: transparent; color: var(--tinta); font: 400 14px var(--corpo); text-align: center; cursor: pointer; }
+.com-modelo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; margin-bottom: 6px; }
+.com-modelo b, .com-modelo small { display: block; padding: 0 4px; }
+.com-modelo.ativo { border-color: var(--musgo-esc); background: var(--musgo-esc); color: #fff; }
+.com-modelo:focus-visible { outline: 3px solid var(--ferrugem); outline-offset: 2px; }
 .cam-escolha { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--linha-2); border-radius: 7px; overflow: hidden; }
 .cam-escolha button { padding: 9px 13px; border: 0; background: transparent; color: var(--tinta); font: 600 15px var(--corpo); cursor: pointer; }
 .cam-escolha button.ativo { background: var(--musgo-esc); color: #fff; }
