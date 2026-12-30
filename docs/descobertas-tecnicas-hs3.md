@@ -70,6 +70,17 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
 - A conferir: o mesmo pedido com o bicho a < 300 m (longe a malha/movimento podem estar reduzidos), e se
   LockMovement/UnlockMovement ou NotifyBehaviour ajudam o pedido a valer. Nada de escrever CurrMoveTarget/ForcedBehaviour.
 
+### Assumir o controle de um bicho (30/12 12h20-12h28, 3 coiotes, Texas) ✅
+- **Funciona:** a cada quadro (16 ms), no jogo: `bicho.CharacterMovement.MaxWalkSpeed = 220.0` e
+  `bicho:AddMovementInput({X, Y, Z = 0} (vetor unitário até o destino), 1.0, true)`. Anda em linha reta a 1,65 m/s, sem alerta, com a animação certa
+  (fotos de lado), mesmo com o cérebro em "farejando" ou "parado". Para quando se para de empurrar. Sondas: `tools/dev-mod/sonda_guiar2.lua`, `sonda_cerebro.lua`.
+- 106 m → 12 m em 56 s. Os outros dois, de 300 e 337 m, vieram sem mexer em mais nada; perderam alguns segundos em obstáculos (linha reta, sem desvio próprio).
+- Depois de solto, o bicho volta à vida dele: o primeiro se afastou para 28 m em ~1 min e a chamada do comedouro voltou a agir.
+- Por que a chamada do jogo é lenta: a simulação (EcoSim) alterna `AnimalState` 4 (andar, ~12 s) e 2 (passear: 2 s parado, 3 s farejando, em ciclo, ~40 s).
+  `ControllerBehaviourComponent.AnimalBehaviourPlanners` = estado → comportamentos (`TimedBehaviour`, `WalkToEcoSimTargetBehaviour`...), um conjunto por bicho.
+- Não bastam sozinhos: `MoveToLocation` sem caminho (muda o rumo, mas só enquanto a simulação manda andar) e `DesiredMoveSpeedNorm` escrito.
+- A raposa de 05/12 não andou por isso: faltava o empurrão no movimento.
+
 ### Chamado pelo mod (ideia 2, 05/12 13h40–14h05, sondas tools/dev-mod/sonda_chamado1–8 e sonda_equipar1–3) ✅
 
 > 05/12 14h19: ideia DESCARTADA pelo usuário (a tocaia já funciona com o horário certo). Nada disso está no app nem no mod;
