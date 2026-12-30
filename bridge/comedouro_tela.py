@@ -73,7 +73,7 @@ def desenhar(modelos, preco, quantos, maximo, impede, pasta_web):
         for i, linha in enumerate(quebrar(d, quem, f_sub, l - 40)):
             d.text((x + 20, y + FOTO[1] + 70 + i * 40), linha, font=f_sub, fill=CINZA)
     x, y, l, a = bot
-    linhas = [impede] if impede else ["Montado 10 m à sua frente. Chama os animais a até 400 m; a isca dura 3 dias do jogo.", "Clique fora ou aperte F3 para fechar."]
+    linhas = [impede] if impede else ["Montado 10 m à sua frente. Atrai animais da região, sem som; a isca dura 3 dias do jogo.", "Clique fora ou aperte F3 para fechar."]
     for i, linha in enumerate(linhas):
         d.text((MARGEM, y + (6 if len(linhas) > 1 else 30) + i * 46), linha, font=f_sub, fill=VERMELHO if impede else CINZA)
     d.rounded_rectangle((x, y, x + l - 1, y + a - 1), radius=14, fill=(70, 74, 62, 255) if impede else (74, 122, 52, 255), outline=BORDA, width=3)

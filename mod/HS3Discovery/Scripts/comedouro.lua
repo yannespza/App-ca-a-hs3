@@ -2,11 +2,12 @@
 -- Testado no jogo em 29/12 (17h53, Colorado): 6 uapitis deitados a 250 m vieram na 1ª chamada. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
 --  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, isca (0 a 100), modelo;
 --  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada),
---    antilope (feno, ração, sal e água: nilgai, órix, antilocapra e carneiros) e felino (caça pendurada: lince, puma e coiote), 30/12;
+--    antilope (feno, ração, sal e água: nilgai, órix, antilocapra e carneiros) e felino (caça pendurada: lince, puma, coiote e raposa), 30/12;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
---  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
---    a qualquer hora, alcance 400 m (21h20; antes 300); a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
---    animal que já chegou (menos de 20 m: o jogo leva cada um até uns 15 m do ponto, nunca aos 10 m pedidos). Sem milho não chama e os grãos somem.
+--  * 30/12 12h34 (dono): cada comedouro escolhe o bando mais próximo, esteja a que distância for, e traz só ele, no trote (conduzir.lua). O bando fica ~8 min
+--    em volta e é solto; susto solta na hora, e o comedouro espera 3 min para escolher outro. Sem isca não escolhe ninguém;
+--  * a chamada do jogo continua, sem som, só para a espécie e a distância do bando escolhido: acorda quem dorme e põe a simulação de
+--    acordo com o caminho. A cada 30 s com a isca cheia, espaçando até 1 min no fim; para quando o bando chega.
 --  * a chamada é AttractAnimalToLocation, a função do jogo com os mesmos parâmetros do chamador e da isca de cheiro
 --    (EcoSimUtilsFunctionLibrary). O objeto é enfeite: quem atrai é a chamada.
 local M = {}
@@ -16,32 +17,18 @@ local MESA = 130                 -- altura do estrado (cm)
 local PERTO = 25000              -- monta só com você a até 250 m: de longe o chão medido sai errado (lição da barraca 3D)
 local INCLINA_MAX = 60           -- diferença de altura entre os pés (cm)
 local ITENS = "/HS3Weapons/Gear/"
--- cada modelo chama um tipo por vez, com a lista de espécies de um item do próprio jogo. especie = a lista é trocada por esta
--- numa cópia avulsa do item (o jogo só tem lista com urso junto dos outros predadores)
+-- etiquetas que cada modelo serve; a mãe pega as filhas (Antelope = nilgai e órix; Sheep = carneiros e aoudad; Feline = linces e puma)
 local TIPOS = {
-    milho = {
-        { nome = "uapiti", tag = "Animals.Types.Elk", item = "Callers/Caller_Elk/Data/B_CallerInstance_Elk" },
-        { nome = "veados", tag = "Animals.Types.Deer", item = "Callers/Caller_Deer/Data/B_CallerInstance_Deer" },
-    },
-    urso = { { nome = "urso", tag = "Animals.Types.Bear", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Bear.Black" } },
-    lobo = { { nome = "lobos", tag = "Animals.Types.Wolf", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf" } },
-    porco = {
-        { nome = "porcos", tag = "Animals.Types.Pig", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Pig.Feral" },
-        { nome = "queixadas", tag = "Animals.Types.Peccary", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Peccary.Collared" },
-    },
-    -- a etiqueta mãe pega as filhas: Antelope = nilgai e órix; Sheep = carneiros e aoudad; Feline = linces e puma
-    antilope = {
-        { nome = "nilgais e órix", tag = "Animals.Types.Antelope", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Antelope" },
-        { nome = "antilocapras", tag = "Animals.Types.Pronghorn", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Pronghorn" },
-        { nome = "carneiros", tag = "Animals.Types.Sheep", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Sheep" },
-    },
-    felino = {
-        { nome = "linces e puma", tag = "Animals.Types.Feline", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Feline" },
-        { nome = "coiotes", tag = "Animals.Types.Canine.Coyote", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Canine.Coyote" },
-    },
+    milho = { "Animals.Types.Elk", "Animals.Types.Deer" },
+    urso = { "Animals.Types.Bear" },
+    lobo = { "Animals.Types.Wolf" },
+    porco = { "Animals.Types.Pig", "Animals.Types.Peccary" },
+    antilope = { "Animals.Types.Antelope", "Animals.Types.Pronghorn", "Animals.Types.Sheep" },
+    felino = { "Animals.Types.Feline", "Animals.Types.Canine.Coyote", "Animals.Types.Fox" },
 }
-local RAIO_M, CHEIO_S, FIM_S = 400.0, 30, 60       -- o chamador do jogo usa 500 m
-local COMENDO = 2000             -- animal a menos de 20 m: chegou, não chama (medido em 29/12: param a 15-16 m)
+local ISCA = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf"      -- item do jogo cuja lista de espécies é copiada e trocada para chamar
+local RAIO_M, CHEIO_S, FIM_S = 1500.0, 30, 60       -- RAIO_M: teto da chamada, que vai só até o bando escolhido
+local COMENDO = 2000             -- a até 20 m do mesmo ponto é o mesmo lugar
 local ALCANCE_CHAMA = 80000      -- só chama com você a até 800 m: além disso o jogo não cria o bicho, e não dá para saber quem chegou
 
 -- medida = tamanho final em cm (lado que falta acompanha os outros); x, y = lugar no comedouro; chao = apoia no terreno
@@ -359,20 +346,7 @@ end
 
 -- ------------------------------------------------------------ atração
 local function daLista(tag, tipo)
-    for _, t in ipairs(TIPOS[tipo]) do if tag == t.tag or tag:sub(1, #t.tag + 1) == t.tag .. "." then return true end end
-    return false
-end
-
--- há bicho vivo, dos que este comedouro chama, que já chegou? (o abatido no chão não conta, senão o comedouro pararia até você recolher)
-local function alguemComendo(b)
-    for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
-        local perto = false
-        pcall(function()
-            if not ok(a) or LG.distancia(a:K2_GetActorLocation(), b.x, b.y) > COMENDO then return end
-            perto = daLista(a.SpeciesTag.TagName:ToString(), b.tipo) and not a.AnimalBehaviourComp.bIsDead
-        end)
-        if perto then return true end
-    end
+    for _, t in ipairs(TIPOS[tipo]) do if tag == t or tag:sub(1, #t + 1) == t .. "." then return true end end
     return false
 end
 
@@ -388,173 +362,123 @@ local function achar(item)
     return ok(o) and o or nil, base .. "." .. nome .. "_C"
 end
 
--- números do chamador do jogo: sexo, idades, pontos, tempo de efeito e chance (na ordem da função)
-local numeros = {}
-local function lerChamador(t, ctx)
-    if numeros[t.nome] then return numeros[t.nome] end
-    local o, r = achar(t.item), {}
-    if not o then return nil end
-    for i, k in ipairs({ "AnimalGender", "MinAgeDays", "MaxAgeDays", "MinScore", "MaxScore", "DurationSeconds", "ProbabilityOfSuccess" }) do
-        pcall(function() r[i] = o[k] end)
-        if type(r[i]) ~= "number" then return nil end
-    end
-    ctx.log("comedouro: chamador de " .. t.nome .. " = " .. table.concat(r, " "))
-    numeros[t.nome] = r
-    return r
-end
-
 -- 29/12 17h47: o jogo fechou na primeira chamada. O UE4SS erra lista dentro de estrutura montada em tabela Lua
 -- ({ GameplayTags = { ... } }): mede a tabela errada, perde a lista e estraga a pilha dele. Por isso as espécies vão no
 -- objeto pronto do próprio chamador (AnimalTags), que ele copia inteiro. NUNCA montar FGameplayTagContainer no Lua.
--- Com t.especie, a lista sai de uma cópia avulsa do item, com a espécie trocada; o item do jogo não é mexido.
-local function especies(t, pawn)
-    local o, classe = achar(t.item)
-    local r = nil
-    if o and t.especie then
-        local copia = nil
-        -- 30/12 11h05 (dono: "o boneco parece que mudou de escala" ao puxar a arma): a cópia ficava pendurada no personagem, e o jogo
-        -- punha a mão da arma na pose de segurar o frasco de urina (braço 16 vezes maior). NUNCA criar item com o personagem de
-        -- dono: vai no nível do mapa, dono de todos os atores. Medido no jogo às 11h11: com o personagem estraga, no nível não.
-        pcall(function() copia = StaticConstructObject(StaticFindObject(classe), pawn:GetOuter()) end)
-        if not ok(copia) then return nil end
-        local certo = 0
-        pcall(function() copia.AnimalTags.GameplayTags:ForEach(function(_, g) g:get().TagName = FName(t.especie); certo = certo + 1 end) end)
-        if certo ~= 1 then return nil end
-        o = copia
-    end
-    if o then pcall(function() r = o.AnimalTags end) end
+-- A lista sai de uma cópia avulsa do item, com a espécie trocada; o item do jogo não é mexido.
+local function especies(esp, pawn)
+    local o, classe = achar(ISCA)
+    if not o then return nil end
+    local copia, certo, r = nil, 0, nil
+    -- 30/12 11h05 (dono: "o boneco parece que mudou de escala" ao puxar a arma): a cópia ficava pendurada no personagem, e o jogo
+    -- punha a mão da arma na pose de segurar o frasco de urina (braço 16 vezes maior). NUNCA criar item com o personagem de
+    -- dono: vai no nível do mapa, dono de todos os atores. Medido no jogo às 11h11: com o personagem estraga, no nível não.
+    pcall(function() copia = StaticConstructObject(StaticFindObject(classe), pawn:GetOuter()) end)
+    if not ok(copia) then return nil end
+    pcall(function() copia.AnimalTags.GameplayTags:ForEach(function(_, g) g:get().TagName = FName(esp); certo = certo + 1 end) end)
+    if certo == 1 then pcall(function() r = copia.AnimalTags end) end
     return type(r) == "userdata" and r or nil
 end
 
 -- 30 s com o milho cheio, 45 s na metade, 1 min no fim
 function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
 
-local ativoEm = 0           -- última vez em que havia comedouro com milho e você por perto (liga o silêncio)
+local CD = nil              -- conduzir.lua
 local ultima = {}           -- id -> hora do último pedido
 local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
-local vez = {}              -- id -> qual tipo foi chamado por último
-local comendo = {}          -- id -> true enquanto houver bicho que já chegou
-local semItem = {}          -- id -> vezes seguidas em que o item da chamada não estava na memória
--- 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): quem atendeu a um comedouro fica preso ao lugar DELE, e cada chamada nova,
--- mesmo de outro lugar, renova aquele destino. Dois coiotes ficaram 20 min no lugar do comedouro desmontado. Medido no jogo: sem
--- nenhuma chamada, largam em 4 a 5 min. Por isso, desmontou (ou acabou a isca), os outros por perto esperam para chamar aquele tipo.
-local SOLTA_S, VIZINHO = 360, 80000
-local pontos = {}           -- última chamada de cada comedouro e tipo: { id, tipo, x, y, em }
-local function preso(tipo, b, l)
-    for i = #pontos, 1, -1 do
-        local p = pontos[i]
-        if os.time() - p.em >= SOLTA_S then table.remove(pontos, i)
-        elseif p.tipo == tipo.nome and not (l[p.id] and l[p.id].cheio) then
-            local d = math.sqrt((p.x - b.x) ^ 2 + (p.y - b.y) ^ 2)
-            if d > COMENDO and d <= VIZINHO then return true end
-        end
-    end
-    return false
-end
-local function anotar(id, tipo, b)
-    for _, p in ipairs(pontos) do if p.id == id and p.tipo == tipo.nome then p.x, p.y, p.em = b.x, b.y, os.time(); return end end
-    pontos[#pontos + 1] = { id = id, tipo = tipo.nome, x = b.x, y = b.y, em = os.time() }
-end
-local esperando = {}        -- id -> true enquanto segura a chamada
+local bandos = {}           -- id -> o bando que este comedouro está trazendo
+local proximo = {}          -- id -> hora a partir da qual pode escolher outro
+local evitar = {}           -- nome do bicho -> hora até a qual ninguém o escolhe
+local lugares = {}
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
-local function atrair(l, eu, ctx, pawn)
+
+-- 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): quem atendeu a uma chamada fica preso ao lugar DELA por 4 a 5 min, e cada
+-- chamada nova, mesmo de outro lugar, renova aquele destino. Por isso a chamada não repete a espécie que atendeu a outro ponto há pouco;
+-- a condução não depende dela.
+local SOLTA_S = 360
+local pontos = {}           -- espécie -> última chamada: { x, y, em }
+local function preso(esp, b)
+    local p = pontos[esp]
+    return p ~= nil and os.time() - p.em < SOLTA_S and (p.x - b.x) ^ 2 + (p.y - b.y) ^ 2 > COMENDO ^ 2
+end
+
+local function soltar(id, por, ctx)
+    local h = bandos[id]
+    if not h then return end
+    bandos[id] = nil
+    local agora = os.time()
+    -- quem já comeu ou não veio fica 20 min em paz; o assustado, 4 min; desmontou o comedouro: livre na hora para outro
+    local paz = por == "susto" and 240 or por == "desmontado" and 0 or 1200
+    for _, p in ipairs(h.animais) do evitar[p.nome] = agora + paz end
+    proximo[id] = agora + (por == "susto" and 180 or por == "ficou" and 120 or 30)
+    ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. ")")
+end
+
+local function chamar(id, b, h, ctx, pawn)
+    local vindo, longe = false, 0
+    for _, p in ipairs(h.animais) do if not p.chegou then vindo = true end; longe = math.max(longe, p.d or 0) end
+    if travado or not vindo or os.time() - (ultima[id] or 0) < M.intervalo(b.milho) or preso(h.esp, b) then return end
+    ultima[id] = os.time()
+    local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
+    local tags = especies(h.esp, pawn)
+    if not ok(lib) or not tags then ultima[id] = os.time() - M.intervalo(b.milho) + 3; return end       -- item descartado na hora: já tenta de novo
     local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
+    local t = io.open(TRAVA, "wb")
+    if not t then return end
+    t:write("chamando"); t:close()
+    local okA, e = pcall(function()
+        lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, math.min(RAIO_M, longe / 100 + 5), 30.0, 1.0, tags, 2, 0, 0, 0.0, 0.0)
+    end)
+    os.remove(TRAVA)
+    pontos[h.esp] = { x = b.x, y = b.y, em = os.time() }
+    chamadas[id] = (chamadas[id] or 0) + 1
+    if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
+    elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. h.esp) end
+end
+
+-- 1 vez por segundo: escolhe o bando, chama e solta
+local function atrair(l, eu, ctx, pawn)
     if travado == nil then
-        travado = primeiraLinha(TRAVA) ~= ""
+        travado = primeiraLinha(ctx.DIR .. "comedouro_chamando.txt") ~= ""
         if travado then ctx.log("comedouro: o jogo fechou durante a última chamada; atração desligada") end
     end
     if travado then return end
-    for _, b in pairs(l) do                                     -- com milho e você por perto: vale o silêncio
-        if b.cheio and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then ativoEm = os.time(); break end
+    for id, h in pairs(bandos) do
+        local b = l[id]
+        if not b or not b.cheio or LG.distancia(eu, b.x, b.y) > ALCANCE_CHAMA then soltar(id, "desmontado", ctx)
+        elseif h.fim then soltar(id, h.fim, ctx) end
     end
+    local agora = os.time()
     for id, b in pairs(l) do
-        if b.cheio and os.time() - (ultima[id] or 0) >= M.intervalo(b.milho) and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then
-            ultima[id] = os.time()
-            local tem = alguemComendo(b)
-            if tem ~= (comendo[id] or false) then ctx.log("comedouro " .. id .. (tem and ": bicho comendo, parou de chamar" or ": ninguém perto, voltou a chamar")) end
-            comendo[id] = tem
-            if tem then return end
-            local tipo, segura = nil, false
-            for _ = 1, #TIPOS[b.tipo] do
-                vez[id] = (vez[id] or 0) % #TIPOS[b.tipo] + 1
-                if preso(TIPOS[b.tipo][vez[id]], b, l) then segura = true else tipo = TIPOS[b.tipo][vez[id]]; break end
-            end
-            if segura ~= (esperando[id] or false) then
-                esperando[id] = segura
-                ctx.log("comedouro " .. id .. (segura and ": espera os bichos largarem o comedouro antigo" or ": bichos soltos, chama todos"))
-            end
-            if not tipo then return end
-            local c = lerChamador(tipo, ctx)
-            local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
-            local tags = especies(tipo, pawn)
-            if not ok(lib) or not c or not tags then
-                -- 30/12 07h41: o jogo descartou o item bem na hora da leitura; tenta de novo em ~3 s em vez de esperar a próxima vez
-                if (semItem[id] or 0) < 3 then semItem[id] = (semItem[id] or 0) + 1; ultima[id] = os.time() - M.intervalo(b.milho) + 3; vez[id] = vez[id] - 1; return end
-                semItem[id] = 0
-                ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return
-            end
-            semItem[id] = 0
-            local t = io.open(TRAVA, "wb")
-            if not t then return end
-            t:write("chamando"); t:close()
-            local okA, e = pcall(function()
-                lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, RAIO_M, c[6], c[7],
-                    tags, c[1], c[2], c[3], c[4], c[5])
-            end)
-            os.remove(TRAVA)
-            anotar(id, tipo, b)
-            chamadas[id] = (chamadas[id] or 0) + 1
-            if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
-            elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. tipo.nome) end
-            return                                              -- um comedouro por passada
+        if not bandos[id] and b.cheio and agora >= (proximo[id] or 0) and LG.distancia(eu, b.x, b.y) <= ALCANCE_CHAMA then
+            proximo[id] = agora + 10
+            for n, ate in pairs(evitar) do if ate <= agora then evitar[n] = nil end end
+            for _, h in pairs(bandos) do for _, p in ipairs(h.animais) do evitar[p.nome] = agora + 5 end end      -- um bando, um comedouro
+            local h = CD.escolher(b, function(esp) return daLista(esp, b.tipo) end, evitar)
+            if h then bandos[id] = h; ctx.log(string.format("comedouro %s: bando de %d (%s) a %.0f m", id, #h.animais, h.esp, h.d / 100)) end
+            break                                               -- uma escolha por passada
         end
     end
+    for id, h in pairs(bandos) do chamar(id, l[id], h, ctx, pawn) end
 end
 
--- ------------------------------------------------------------ silêncio
--- 29/12 17h56 (dono: "como poderíamos atraí-los sem que eles gritem tanto?"): atraído, o bicho responde com o grito de
--- corte o tempo todo (17 gritos em 95 s, 6 uapitis). O jogo tem uma chave por bicho, bCanExecuteVocalization, que ele
--- mesmo religa a cada mudança de estado: desligada a cada 0,1 s, ainda escapavam ~2 por minuto. A cada quadro, e apagando
--- também a voz pedida (Vocalization = 255), foram 0 em 2 minutos com 5 uapitis em volta. Grito de alarme (4 e 5) passa.
-local mudos, mudosEm = {}, 0
-local lugares = {}
-local function listarMudos()
-    mudos = {}
-    for _, a in ipairs(FindAllOf("AnimalCharacter") or {}) do
-        pcall(function()
-            if not ok(a) then return end
-            local esp, p = a.SpeciesTag.TagName:ToString(), a:K2_GetActorLocation()
-            for _, b in pairs(lugares) do
-                if b.cheio and daLista(esp, b.tipo) and LG.distancia(p, b.x, b.y) <= RAIO_M * 110 then mudos[#mudos + 1] = LG.caminho(a); return end
-            end
-        end)
-    end
-end
+-- a cada quadro (main.lua)
+local passoEm = 0
 function M.calar()
-    if not LG or os.time() - ativoEm > 5 or _G.HS3_CAMFOTO then mudos = {}; return end
-    if os.time() - mudosEm >= 5 then mudosEm = os.time(); listarMudos() end
-    for i = #mudos, 1, -1 do
-        local a = LG.ator(mudos[i])
-        if not a then table.remove(mudos, i)                    -- saiu do mundo: procurar de novo custaria caro
-        else
-            pcall(function()
-                local b = a.AnimalBehaviourComp
-                local v = b.Vocalization
-                if v == 4 or v == 5 then
-                    if not b.bCanExecuteVocalization then b.bCanExecuteVocalization = true end
-                    return
-                end
-                if b.bCanExecuteVocalization then b.bCanExecuteVocalization = false end
-                if v ~= 255 then b.Vocalization = 255 end
-            end)
-        end
+    if not next(bandos) then return end
+    local anda = os.clock() - passoEm >= 0.2
+    if anda then passoEm = os.clock() end
+    for id, h in pairs(bandos) do
+        if anda and not h.fim and lugares[id] then h.fim = CD.passo(h, lugares[id]) end
+        if not h.fim then CD.quadro(h) end
     end
 end
 
 -- uma peça por passada, 1 por segundo (3 nos outros modelos); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, pontos, esperando, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
+    if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)
@@ -563,6 +487,7 @@ function M.sincronizar(ctx)
         end
     end
     lugares = l
+    if not next(l) or ctx.so_apagar then bandos = {} end
     if ctx.so_apagar or _G.HS3_CAMFOTO or not next(l) then return end
     local pc, pawn = LG.jogador()
     if not pc then return end

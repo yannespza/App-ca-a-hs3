@@ -1,6 +1,6 @@
-"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso), carcaça (lobos) barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote, 30/12), pelo botão do mapa ou pela tela da F3 no jogo (comedouro_tela.py).
+"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso), carcaça (lobos) barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos, coiote e raposa, 30/12), pelo botão do mapa ou pela tela da F3 no jogo (comedouro_tela.py).
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
-a menos de 10 m, alcance de 300 m (400 m desde as 21h20, nos três modelos). 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
+a menos de 10 m, alcance de 300 m (400 m desde as 21h20; sem limite desde 30/12 12h41: o mod escolhe o bando, conduzir.lua). 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
 import math
 import os
@@ -15,13 +15,12 @@ class Comedouros:
     PRECO_COMEDOURO, PRECO_MILHO, MAX_COMEDOUROS = 500, 100, 10
     MILHO_H = 72.0                  # o milho dura 3 dias do jogo, contados só com você nesta reserva
     PERTO_ABASTECER = 3000          # cm
-    SOLTA_S, VIZINHO = 360, 80000   # 30/12: o bicho chamado só larga o lugar antigo ~5 min depois da última chamada (comedouro.lua espera igual)
     # modelo → (nome na lista, a isca nos avisos, título e bichos na tela de escolha do jogo). O mod conhece os mesmos (TIPOS em comedouro.lua)
     MODELOS = {"milho": ("Comedouro de uapiti e veados", "O milho", "Uapiti e veados", "Uapiti, veado-mula e veado-de-cauda-branca"), "urso": ("Comedouro de urso", "A comida", "Urso", "Urso-negro"),
                "lobo": ("Comedouro de lobos", "A carcaça", "Lobos", "Lobo-cinzento"),
                "porco": ("Comedouro de javali e queixada", "A comida", "Javali e queixada", "Porco-feral e queixada"),
                "antilope": ("Comedouro de antílopes e carneiros", "A ração", "Antílopes e carneiros", "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad"),
-               "felino": ("Comedouro de felinos e coiote", "A carne", "Felinos e coiote", "Lince, puma e coiote")}
+               "felino": ("Comedouro de felinos, coiote e raposa", "A carne", "Felinos, coiote e raposa", "Lince, puma, coiote e raposa")}
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True
@@ -39,16 +38,8 @@ class Comedouros:
                 "dura_h": self.MILHO_H, "modelo": self.comedouro_modelo(),
                 "lista": [{k: c.get(k) for k in ("id", "nome", "x", "y", "pendente")} | {"modelo": c.get("modelo") or "milho"}
                                                  | {"milho": round(100 * max(0.0, c.get("resta_h") or 0) / self.MILHO_H),
-                                                    "resta_h": round(max(0.0, c.get("resta_h") or 0), 1), "abastecendo": bool(c.get("milho_ref")),
-                                                    "espera_min": self.comedouro_espera(c)}
+                                                    "resta_h": round(max(0.0, c.get("resta_h") or 0), 1), "abastecendo": bool(c.get("milho_ref"))}
                                                  for c in self.comedouros()]}
-
-    def comedouro_espera(self, c):
-        """Minutos até este começar a chamar, se um do mesmo modelo foi desmontado por perto agora há pouco (0 = já chama)."""
-        falta = [d["ts"] + self.SOLTA_S - time.time() for d in getattr(self, "_com_desmontados", [])
-                 if d["reserva"] == self.reserva() and d["modelo"] == (c.get("modelo") or "milho")
-                 and self.PERTO_ABASTECER < math.hypot(d["x"] - c["x"], d["y"] - c["y"]) <= self.VIZINHO]
-        return max([0] + [math.ceil(f / 60) for f in falta])
 
     def _creditos(self):
         return (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
@@ -84,9 +75,6 @@ class Comedouros:
         c = next((c for c in lista if c["id"] == corpo.get("id")), None)
         if acao == "desmontar":
             lista[:] = [o for o in lista if o is not c]
-            if c and (c.get("resta_h") or 0) > 0 and not c.get("pendente"):
-                velhos = [d for d in getattr(self, "_com_desmontados", []) if time.time() - d["ts"] < self.SOLTA_S]
-                self._com_desmontados = velhos + [{"modelo": c.get("modelo") or "milho", "x": c["x"], "y": c["y"], "reserva": self.reserva(), "ts": time.time()}]
             self.salvar_pendente = True
             return {"ok": True}
         if not self.comedouro_ligado():
@@ -165,9 +153,7 @@ class Comedouros:
                     if not ev.get("ok"):
                         c["falhou"] = True
                     else:
-                        falta = self.comedouro_espera(c)
-                        self._com_diz(f"{c['nome']} pago (${self.PRECO_COMEDOURO}). Ele aparece à sua frente em alguns segundos."
-                                      + (f" Os animais ainda vão ao comedouro que você desmontou: este começa a chamar em uns {falta} min." if falta else ""), sub=c["nome"])
+                        self._com_diz(f"{c['nome']} pago (${self.PRECO_COMEDOURO}). Ele aparece à sua frente em alguns segundos.", sub=c["nome"])
                 elif c.get("milho_ref") == ref:
                     c.pop("milho_ref")
                     if ev.get("ok"):

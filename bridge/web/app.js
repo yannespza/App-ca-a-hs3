@@ -806,20 +806,20 @@ function desenharBarracas(d) {
   }
 }
 
-// ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso), carcaça (lobos), barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote)
+// ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso), carcaça (lobos), barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos, coiote e raposa)
 const COMEDOUROS = {
   milho: { nome: "Uapiti e veados", quem: "Uapiti, veado-mula e veado-de-cauda-branca", isca: "milho", encher: "Encher de milho", icone: ["DA_DecoyElk_MapIconData", "🌽"] },
   urso: { nome: "Urso", quem: "Urso-negro", isca: "comida", encher: "Repor a comida", icone: ["", "🐻"] },
   lobo: { nome: "Lobos", quem: "Lobo-cinzento", isca: "carcaça", encher: "Trocar a carcaça", icone: ["DA_DecoyLoneHowler_MapIconData", "🐺"] },
   porco: { nome: "Javali e queixada", quem: "Porco-feral e queixada", isca: "comida", encher: "Repor a comida", icone: ["", "🐗"] },
   antilope: { nome: "Antílopes e carneiros", quem: "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad", isca: "ração", encher: "Repor a ração", icone: ["", "🐏"] },
-  felino: { nome: "Felinos e coiote", quem: "Lince, puma e coiote", isca: "carne", encher: "Repor a carne", icone: ["", "🐆"] },
+  felino: { nome: "Felinos, coiote e raposa", quem: "Lince, puma, coiote e raposa", isca: "carne", encher: "Repor a carne", icone: ["", "🐆"] },
 };
 const grupoComedouros = L.layerGroup().addTo(mapa);
 let comedouroTexto = "";
 async function comedouro(acao, id, modelo) {
   const c = (ultimoEstado || {}).comedouros || {}, t = COMEDOUROS[((c.lista || []).find((m) => m.id === id) || {}).modelo] || COMEDOUROS.milho;
-  if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.\n\nOs animais já chamados ainda vão para cá por uns 5 minutos. Outro do mesmo modelo, a até 800 m, espera esse tempo para começar a chamar.", "Desmontar")) return;
+  if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.", "Desmontar")) return;
   if (acao === "abastecer" && !await perguntar(`${t.encher} por $${fmt(c.preco_milho)}?`, "Sim")) return;
   mapa.closePopup();
   const r = await post("/api/comedouro", { acao, id, modelo }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
@@ -835,7 +835,7 @@ async function modoComedouro() {
   fundo.innerHTML = `<div class="pergunta com-janela" role="dialog" aria-modal="true" aria-label="Comedouro">
     <div class="com-modelos" role="radiogroup" aria-label="Modelo">${Object.entries(COMEDOUROS).map(([k, t]) =>
       `<button class="com-modelo" role="radio" data-modelo="${k}"><img src="/img/comedouro_${k}.jpg" alt="" width="420" height="280"><b>${t.nome}</b><small>${t.quem}</small></button>`).join("")}</div>
-    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Chama os animais a até 400 m e para quando algum chega perto. A isca dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas.\n\nNo jogo, a tecla F3 abre esta escolha na tela.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
+    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Atrai animais da região (até uns 800 m de você), sem som. Eles continuam atentos a você: cheiro, barulho e tiro espantam. A isca dura 3 dias do jogo.\n\nNo jogo, a tecla F3 abre esta escolha na tela.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
     <div class="pergunta-botoes"><button class="btn-papel cinza" data-r="0">Fechar</button><button class="btn-papel verde" data-r="1">Montar agora</button></div></div>`;
   const marcar = () => fundo.querySelectorAll(".com-modelo").forEach((b) => { b.classList.toggle("ativo", b.dataset.modelo === atual); b.setAttribute("aria-checked", b.dataset.modelo === atual); });
   const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
@@ -866,7 +866,7 @@ function desenharComedouros(d) {
   grupoComedouros.clearLayers();
   for (const m of lista) {
     const t = COMEDOUROS[m.modelo] || COMEDOUROS.milho;
-    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `${t.isca}: ${m.milho}%${m.espera_min ? `, chama em ${m.espera_min} min` : ""}` : `sem ${t.isca}`;
+    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `${t.isca}: ${m.milho}%` : `sem ${t.isca}`;
     L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca mk-comedouro ${m.pendente || !m.milho || !c.ligado ? "pendente" : ""}">${t.icone[0] ? imgMapa(t.icone[0], t.icone[1], "img-jogo") : t.icone[1]}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 390 })
       .bindTooltip(`${esc(m.nome)} (${sit})`)
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(m.nome)}</b><br><small>${sit}${m.milho > 0 && !m.pendente ? `, acaba em ${fmt(Math.ceil(m.resta_h))} h do jogo` : ""}</small><br>

@@ -94,13 +94,23 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         BICHOS[#BICHOS + 1] = { nome = 'b' .. #BICHOS, K2_GetActorLocation = function() return { X = x, Y = 0, Z = 0 } end, SpeciesTag = { TagName = { ToString = function() return tag end } }, AnimalBehaviourComp = { bIsDead = morto, bCanExecuteVocalization = true, Vocalization = 1 } }
     end
     FindAllOf = function() return BICHOS end
-    AGORA = 1000; os.time = function() return AGORA end
+    AGORA = 1000; os.time = function() return AGORA end; os.clock = function() return AGORA end
+    -- conduzir.lua tem o teste dele (teste_conduzir.py); aqui, um de mentira que escolhe o primeiro bicho que serve
+    QUADROS, FIM, ESCOLHAS = 0, nil, 0
+    CD = { usar = function() end, passo = function() return FIM end, quadro = function() QUADROS = QUADROS + 1 end,
+        escolher = function(b, serve, evitar)
+            ESCOLHAS = ESCOLHAS + 1
+            for _, a in ipairs(BICHOS) do
+                local esp, d = a.SpeciesTag.TagName:ToString(), math.abs(a:K2_GetActorLocation().X - b.x)
+                if serve(esp) and (evitar[a.nome] or 0) <= AGORA then return { esp = esp, d = d, animais = { { nome = a.nome, d = d } } } end
+            end
+        end }
     """)
     m = lua.execute(LUA)
 
     def passo(n=1, so_apagar=False):
         for _ in range(n):
-            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
+            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "CD": g.CD, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
     return lua, g, m, passo
 
 
@@ -145,16 +155,8 @@ confere(all(abs((sum(q[0] for q in t) / 4) ** 2 + (sum(q[1] for q in t) / 4) ** 
         and all(abs(sum(q[2] for q in t) / 4 - 130) < 0.1 for t in topos) and all(abs(min(q[2] for q in c) + 28) < 7 for c in pes),
         "os 4 pés (toras) vão de baixo da terra até embaixo do estrado, inclinados para dentro")
 
-passo(1)
 def tipo(k):
     return g.CHAMADAS[k][5].especie
-
-
-confere(len(g.CHAMADAS) == 1 and tipo(1) == "Elk", "a primeira chamada é só de uapiti, com a lista pronta do chamador")
-c = g.CHAMADAS[1]
-confere((c[2], c[3], c[4]) == (400.0, 30.0, 1.0), "alcance de 400 m; tempo e chance do chamador do jogo")
-confere((c[6], c[7], c[8], c[9], c[10]) == (2, 0, 99999, 0.0, 9999.0) and "Caller_Elk" in g.ITEM, "sexo, idade e pontos vêm do chamador de uapiti")
-confere(g.TRAVADO is True and not os.path.exists(tmp + "comedouro_chamando.txt"), "a trava existe durante a chamada e some depois")
 
 
 def espera(seg):
@@ -163,20 +165,29 @@ def espera(seg):
     return len(g.CHAMADAS)
 
 
-confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3, "milho cheio: chama a cada 30 s")
-confere([tipo(k) for k in (2, 3)] == ["Deer", "Elk"], "alterna: uapiti, veados, uapiti")
+confere(espera(10) == 0 and not g.LOGS[1], "ninguém por perto: não chama")
+g.bicho("Animals.Types.Wolf.Gray", 3000.0, False)
+confere(espera(10) == 0, "lobo não serve para o comedouro de milho")
+g.bicho("Animals.Types.Elk", 25000.0, False)
+g.bicho("Animals.Types.Deer.MountainMule", 9000.0, False)
+confere(espera(10) == 1 and tipo(1) == "Animals.Types.Elk", "escolhe um bando e chama só a espécie dele")
+c = g.CHAMADAS[1]
+confere((c[2], c[3], c[4]) == (255.0, 30.0, 1.0) and tuple(c[k] for k in (6, 7, 8, 9, 10)) == (2, 0, 0, 0.0, 0.0), "a chamada só alcança o bando escolhido (250 m)")
+confere(g.TRAVADO is True and not os.path.exists(tmp + "comedouro_chamando.txt"), "a trava existe durante a chamada e some depois")
+confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3 and tipo(3) == "Animals.Types.Elk", "isca cheia: chama a cada 30 s, sempre o mesmo bando")
 confere("GameplayTags =" not in "\n".join(x.split("--")[0] for x in LUA.splitlines()), "nunca monta a lista de espécies no Lua (fechou o jogo em 29/12)")
-confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com o milho acabando, espaça até 1 min")
-lua.globals().bicho("Animals.Types.Elk", 2500.0, False)
-confere(espera(30) == 4, "uapiti a 25 m: continua chamando")
-lua.globals().bicho("Animals.Types.Deer.WhiteTail", 900.0, True)
-confere(espera(30) == 5, "veado abatido a 9 m não conta como animal comendo")
-lua.globals().bicho("Animals.Types.Wolf.Gray", 300.0, False)
-confere(espera(30) == 6, "lobo a 3 m não faz parar")
-lua.globals().bicho("Animals.Types.Deer.MountainMule", 1600.0, False)
-confere(espera(30) == 6 and espera(30) == 6, "veado vivo a 16 m (chegou): para de chamar enquanto ele estiver ali")
-lua.execute("BICHOS = {}")
-confere(espera(30) == 7, "ninguém mais por perto: volta a chamar")
+confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com a isca acabando, espaça até 1 min")
+m.calar()
+confere(g.QUADROS == 1, "o bando escolhido é conduzido a cada quadro")
+g.FIM = "susto"
+g.AGORA += 1
+m.calar()
+g.FIM = None
+n = len(g.CHAMADAS)
+confere(g.QUADROS == 1 and espera(1) == n and any("susto" in x for x in g.LOGS.values()), "assustou: solta na hora")
+m.calar()
+confere(espera(170) == n and g.QUADROS == 1, "depois do susto, 3 minutos sem escolher ninguém")
+confere(espera(10) == n + 1 and tipo(n + 1) == "Animals.Types.Deer.MountainMule", "passado o susto escolhe outro; o assustado fica em paz mais tempo")
 
 grava("comedouros_jogo.txt", f"#versao v {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t0\n")
 antes = len(g.CHAMADAS)
@@ -193,9 +204,20 @@ grava("comedouros_jogo.txt", f"#versao c {NV}\n" + "".join(f"c{i}\t{i * 9000}.0\
 lua, g, m, passo = jogo()
 passo(15 * 10)
 confere(n_pecas(g) == 150 and len(g.CHAMADAS) == 0, "10 comedouros: 150 peças, uma por segundo")
-passo(12)
-confere(len(g.CHAMADAS) == 10, "cada um dos 10 chama uma vez a cada 30 s, um por segundo")
-# 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): estavam presos ao comedouro desmontado, e as chamadas do novo renovavam aquilo
+grava("comedouros_jogo.txt", f"#versao c {NV}\num\t0.0\t0.0\t90.0\t30.0\t100\ndois\t9000.0\t0.0\t90.0\t30.0\t100\n")
+lua, g, m, passo = jogo()
+passo(32)
+g.bicho("Animals.Types.Elk", 5000.0, False)
+for _ in range(30):
+    g.AGORA += 1
+    passo()
+confere(sum("bando de" in x for x in g.LOGS.values()) == 1, "dois comedouros, um bando: só um dos dois fica com ele")
+# 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): a chamada de um lugar novo renovava o lugar antigo
+grava("comedouros_jogo.txt", f"#versao p {NV}\nvelho\t0.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+lua, g, m, passo = jogo()
+g.bicho("Animals.Types.Fox.Red", 5000.0, False)
+
+
 def vai(seg):
     antes = len(g.CHAMADAS)
     for _ in range(seg):
@@ -204,53 +226,39 @@ def vai(seg):
     return [g.CHAMADAS[i + 1][1].X for i in range(antes, len(g.CHAMADAS))]
 
 
-grava("comedouros_jogo.txt", f"#versao p {NV}\nvelho\t0.0\t0.0\t90.0\t30.0\t100\tfelino\n")
-lua, g, m, passo = jogo()
-confere(len(vai(100)) >= 2, "comedouro antigo chamando")
+confere(len(vai(100)) >= 2 and g.CHAMADAS[1][5].especie == "Animals.Types.Fox.Red", "raposa: entrou no comedouro dos coiotes")
 grava("comedouros_jogo.txt", f"#versao q {NV}\nnovo\t20000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
-confere(vai(300) == [], "desmontou um e montou outro perto: o novo não chama enquanto os bichos não largam o antigo")
-r = vai(200)
-confere(len(r) >= 2 and set(r) == {20000.0}, "passados 6 minutos, o novo chama")
-grava("comedouros_jogo.txt", f"#versao r {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
-confere(len(vai(100)) >= 2, "a mais de 800 m do antigo: chama logo")
-grava("comedouros_jogo.txt", f"#versao s {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t100\tfelino\noutro\t220000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
-confere(set(vai(120)) == {200000.0, 220000.0}, "dois montados ao mesmo tempo: os dois chamam")
-grava("comedouros_jogo.txt", f"#versao t {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t0\tfelino\noutro\t220000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
-confere(vai(200) == [], "acabou a isca de um: o vizinho também espera")
-grava("comedouros_jogo.txt", f"#versao u {NV}\nmilho1\t220000.0\t3000.0\t90.0\t30.0\t100\tmilho\n")
-confere(len(vai(100)) >= 2, "modelo de outros bichos não espera")
+g.LOGS = lua.table()
+r = vai(250)
+confere(r == [] and any("bando de" in x for x in g.LOGS.values()), "desmontou: o novo já pega o mesmo bando, sem a chamada que renovaria o lugar antigo")
+lua.execute("BICHOS = {}")
+g.bicho("Animals.Types.Fox.Red", 21000.0, False)
+lua.execute("BICHOS[1].nome = 'outra'")
+r = vai(60)
+confere(r == [] and any("bando de" in x for x in g.LOGS.values()), "a chamada de um lugar novo espera 6 min; a condução começa logo")
+confere(set(vai(120)) == {20000.0}, "passados os 6 minutos, chama no lugar novo")
 
 grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 lua, g, m, passo = jogo()
-for esp, x in (("Elk", 9000.0), ("Wolf.Gray", 9000.0), ("Deer.WhiteTail", 60000.0), ("Elk", 12000.0)):
-    g.bicho("Animals.Types." + esp, x, False)
-grita = lambda: [g.BICHOS[k].AnimalBehaviourComp.bCanExecuteVocalization for k in (1, 2, 3, 4)]  # noqa: E731
-passo(15)
-m.calar()
-confere(grita() == [True] * 4, "silêncio: enquanto o tambor é montado, não mexe em ninguém")
-passo(1)
-g.BICHOS[4].AnimalBehaviourComp.Vocalization = 5
-m.calar()
-confere(grita() == [False, True, True, True], "silêncio: cala o uapiti atraído; lobo, veado longe e grito de alarme continuam")
-confere([g.BICHOS[k].AnimalBehaviourComp.Vocalization for k in (1, 2, 4)] == [255, 1, 5], "silêncio: a voz pedida é apagada só em quem está calado")
-g.BICHOS[1].AnimalBehaviourComp.bCanExecuteVocalization = True
-g.AGORA += 95
-m.calar()
-confere(grita()[0] is True, "silêncio: sem comedouro ativo, larga os bichos como o jogo quiser")
-lua, g, m, passo = jogo()
+g.bicho("Animals.Types.Elk", 9000.0, False)
 lua.execute("SEM_ISCA = true")
 passo(17)
-confere(len(g.CHAMADAS) == 0 and not any("não encontrados" in t for t in g.LOGS.values()), "item fora da memória na hora da chamada: tenta de novo logo, sem aviso")
 for _ in range(4):
     g.AGORA += 4
     passo()
-confere(len(g.CHAMADAS) == 0 and any("não encontrados" in t for t in g.LOGS.values()), "sem os números do chamador do jogo, não chama")
+confere(len(g.CHAMADAS) == 0 and any("bando de" in t for t in g.LOGS.values()), "item fora da memória: não chama, e o bando vem do mesmo jeito")
+lua.execute("SEM_ISCA = false")
+g.AGORA += 4
+passo()
+confere(len(g.CHAMADAS) == 1, "item de volta: chama logo")
 lua, g, m, passo = jogo(dist=50000.0)
+g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(5)
 confere(n_pecas(g) == 0 and len(g.CHAMADAS) == 1, "a 500 m: não monta de longe (chão errado), mas chama")
 lua, g, m, passo = jogo(dist=90000.0)
+g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(5)
-confere(n_pecas(g) == 0 and len(g.CHAMADAS) == 0, "a mais de 800 m: não chama")
+confere(n_pecas(g) == 0 and g.ESCOLHAS == 0, "a mais de 800 m: não escolhe ninguém")
 lua, g, m, passo = jogo(tortura=80.0)
 passo(5)
 confere(n_pecas(g) == 0 and any("inclinado" in t for t in g.LOGS.values()), "chão inclinado demais: não monta e anota")
@@ -259,15 +267,16 @@ passo(20)
 confere(n_pecas(g) == 0 and sum("não carregou" in t for t in g.LOGS.values()) == 1, "peça que não carrega: desmonta tudo e não insiste")
 grava("comedouro_chamando.txt", "chamando")
 lua, g, m, passo = jogo()
+g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(20)
-confere(n_pecas(g) == 15 and len(g.CHAMADAS) == 0, "se o jogo fechou durante uma chamada, nunca mais chama")
+confere(n_pecas(g) == 15 and len(g.CHAMADAS) == 0 and g.ESCOLHAS == 0, "se o jogo fechou durante uma chamada, nunca mais atrai")
 lua, g, m, passo = jogo()
 passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
 
 # urso e lobos (29/12 21h20)
-for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo", "Wolf", 0), ("porco", "Animals.Types.Pig.Feral", 1),
-                                  ("antilope", "Animals.Types.Antelope", 1), ("felino", "Animals.Types.Feline", 1)):
+for modelo, especies in (("urso", ["Bear.Black"]), ("lobo", ["Wolf.Gray"]), ("porco", ["Pig.Feral", "Peccary.Collared"]),
+                         ("antilope", ["Antelope.Nilgai", "Pronghorn.American", "Sheep.Aoudad"]), ("felino", ["Feline.Cougar", "Canine.Coyote.Plains", "Fox.Red"])):
     grava("comedouro.txt", "1")
     if os.path.exists(tmp + "comedouro_chamando.txt"):
         os.remove(tmp + "comedouro_chamando.txt")
@@ -278,34 +287,27 @@ for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo"
     confere(n_pecas(g) == 3, f"{modelo}: 3 peças por segundo")
     passo(total // 3 + 1)
     confere(n_pecas(g) == total and iscas > 4 and all(a.colisao == 0 for a in g.ATORES.values()), f"{modelo}: {total} peças ({iscas} de isca), sem colisão")
+    g.AGORA += 10
     passo(1)
-    confere(len(g.CHAMADAS) == 1 and g.CHAMADAS[1][5].especie == especie and g.COPIAS == copias and g.CHAMADAS[1][2] == 400.0, f"{modelo}: chama só {especie}, a 400 m")
-    if copias:
-        confere(g.NO_NIVEL is True, f"{modelo}: a cópia da isca não fica pendurada no personagem (deixava o braço gigante ao puxar a arma)")
-    confere(list(g.CARREGOU.values()) == ["/HS3Weapons/Gear/UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf.B_UrineSprayInstance_Wolf_C"], f"{modelo}: carrega o item do jogo pela classe, mesmo fora da mochila")
-    confere(g.MEMORIA["Default__"] is None and g.MEMORIA["B_UrineSprayInstance_Wolf_C"].AnimalTags.especie == "Wolf", f"{modelo}: a lista do item do jogo não é alterada")
-    lua.execute("MEMORIA = {}")                 # o jogo descartou o item sem uso
-    g.AGORA += 30
-    passo(1)
-    confere(len(g.CHAMADAS) == 2 and len(g.CARREGOU) == 2, f"{modelo}: item descartado pelo jogo é carregado de novo")
-    if modelo == "porco":
-        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Peccary.Collared", "porco: alterna porco-feral e queixada")
+    confere(len(g.CHAMADAS) == 0 and g.COPIAS == 0, f"{modelo}: ninguém por perto, nada é chamado")
+    for k, esp in enumerate(especies):
+        lua.execute("BICHOS = {}")
+        g.bicho("Animals.Types." + esp, 9000.0, False)
+        lua.execute(f"BICHOS[1].nome = 'x{k}'; FIM = 'ficou'")
+        g.AGORA += 200
+        m.calar()
+        lua.execute("FIM = nil")
+        passo(1)
+        g.AGORA += 200
+        passo(1)
+        confere(g.CHAMADAS[len(g.CHAMADAS)][5].especie == "Animals.Types." + esp, f"{modelo}: serve para {esp}")
+    confere(g.NO_NIVEL is True, f"{modelo}: a cópia da isca não fica pendurada no personagem (deixava o braço gigante ao puxar a arma)")
+    confere(set(g.CARREGOU.values()) == {"/HS3Weapons/Gear/UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf.B_UrineSprayInstance_Wolf_C"}, f"{modelo}: carrega o item do jogo pela classe, mesmo fora da mochila")
+    confere(g.MEMORIA["B_UrineSprayInstance_Wolf_C"].AnimalTags.especie == "Wolf", f"{modelo}: a lista do item do jogo não é alterada")
     if modelo == "antilope":
-        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Pronghorn", "antílopes: depois de nilgai e órix, a antilocapra")
         sal = [a for a in g.ATORES.values() if a.pintura and a.pintura.endswith("comedouro_sal.jpg")]
         confere(len(sal) == 2 and all(a.malha.caminho.endswith(".Cube") for a in sal) and g.ABERTAS == 2, "antílopes: dois blocos com a textura de sal, e a ração com a de milho")
         confere(os.path.getsize(os.path.join(AQUI, "..", "mod", "HS3Discovery", "icones", "comedouro_sal.jpg")) < 3e6, "a textura do sal vai junto com o mod")
-    if modelo == "felino":
-        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Canine.Coyote", "felinos: alterna com o coiote")
-    lua.globals().bicho("Animals.Types.Elk", 900.0, False)
-    g.AGORA += 30
-    passo(1)
-    confere(len(g.CHAMADAS) == 3, f"{modelo}: uapiti por perto não faz parar")
-    lua.globals().bicho({"urso": "Animals.Types.Bear.Black", "lobo": "Animals.Types.Wolf.Gray", "porco": "Animals.Types.Peccary.Collared",
-                          "antilope": "Animals.Types.Sheep.Aoudad", "felino": "Animals.Types.Feline.Cougar"}[modelo], 1200.0, False)
-    g.AGORA += 30
-    passo(1)
-    confere(len(g.CHAMADAS) == 3, f"{modelo}: o bicho certo chegou, para de chamar")
     grava("comedouros_jogo.txt", f"#versao d {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t0\t{modelo}\n")
     passo(5)
     confere(n_pecas(g) == total - iscas, f"{modelo}: a isca acabou, só ela some")
@@ -445,6 +447,7 @@ a.avisos.clear()
 lua, g, m, passo = jogo()
 os.replace(os.path.join(a.cfg["pasta_mod"], "comedouros_jogo.txt"), tmp + "comedouros_jogo.txt")
 lua, g, m, passo = jogo()
+g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(16)
 confere(n_pecas(g) == 15 and len(g.CHAMADAS) == 1, "app e mod: a lista que o app escreve é a que o mod entende")
 a._com_escrito = None
@@ -486,10 +489,6 @@ nomes = [c["nome"] for c in a.comedouros()]
 confere(len(nomes) == 10 and len(set(nomes)) == 10 and not r["ok"], "app: no máximo 10 por reserva, com nomes diferentes")
 a.acao_comedouro({"acao": "desmontar", "id": cid})
 confere(len(a.comedouros()) == 9, "app: desmontar tira da lista")
-perto = [c for c in a.comedouros_resumo()["lista"] if c["espera_min"]]
-confere(0 < len(perto) < 9 and all(c["espera_min"] == 6 for c in perto), "app: os vizinhos do mesmo modelo mostram quanto falta para chamar")
-a._com_desmontados[0]["ts"] -= 400
-confere(not any(c["espera_min"] for c in a.comedouros_resumo()["lista"]), "app: passado o tempo, nenhum espera")
 a.cfg["comedouro_ligado"] = False
 a.cuidar_comedouros()
 confere(a.le("comedouro.txt") == "0" and len(a.comedouros()) == 9, "app: desligar em Ajustes tira do jogo e guarda os comedouros")

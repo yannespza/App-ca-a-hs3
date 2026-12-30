@@ -80,6 +80,13 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   `ControllerBehaviourComponent.AnimalBehaviourPlanners` = estado → comportamentos (`TimedBehaviour`, `WalkToEcoSimTargetBehaviour`...), um conjunto por bicho.
 - Não bastam sozinhos: `MoveToLocation` sem caminho (muda o rumo, mas só enquanto a simulação manda andar) e `DesiredMoveSpeedNorm` escrito.
 - A raposa de 05/12 não andou por isso: faltava o empurrão no movimento.
+- **No comedouro (`Scripts/conduzir.lua`, 30/12 12h41-12h55, `sonda_conduz.lua` e `sonda_conduz2.lua`):** o caminho vem de
+  `NavigationSystemV1:FindPathToLocationSynchronously(pc, de, até, bicho, nil)`. 7 queixadas de 177 m em 1 min 40 s, 5 veados de 242 m em 2 min (3 dormiam),
+  3 de 4 porcos de 478 m em 6 min e meio (1 enroscou). 0,1 ms por quadro com 13 animais.
+- **Susto conferido:** `QueueEventGunshot(caçador, 400)` a 270 m: os 5 veados a 14 m/s no mesmo instante e o bando solto em 1 s. `QueueEventFoliageSound` a 8 m
+  só deixa curioso (estado 1024). Depois de 3 min o comedouro escolheu outro bando, a 508 m.
+- **Trote:** `AnimDataComponent.SpeedAnimData` = ciclos `CycleSpeed/SpeedLimit`; o seguinte ao `bIsWalk` é o trote. Longe do caçador (uns 400 m ou mais) o jogo usa
+  um andar simplificado de velocidade fixa (1,1 a 2,1 m/s; `BrakingDecelerationWalking` 6), que o `MaxWalkSpeed` não muda.
 
 ### Chamado pelo mod (ideia 2, 05/12 13h40–14h05, sondas tools/dev-mod/sonda_chamado1–8 e sonda_equipar1–3) ✅
 
