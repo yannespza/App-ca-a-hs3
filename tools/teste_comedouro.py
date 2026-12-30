@@ -71,7 +71,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         caminho = function(a) return a.nome or a.arquivo end, apagar = function(n) ATORES[n] = nil end,
         terreno = function(_, x) if CHAO == nil then return nil end; return CHAO + TORTO * x / 100 end,
         distancia = function(a, x, y) if a.X then return math.sqrt((a.X - x) ^ 2 + (a.Y - y) ^ 2) end; return DIST end,
-        jogador = function() return {}, { K2_GetActorLocation = function() return {} end } end }
+        jogador = function() return {}, { K2_GetActorLocation = function() return {} end, GetOuter = function() return { nivel = true } end } end }
     -- item do jogo: só aparece depois de carregada a classe (LoadAsset no Default__ não carrega nada, como no jogo)
     MEMORIA, CARREGOU, COPIAS = {}, {}, 0
     local function listaDe(nome) return setmetatable({ especie = nome, GameplayTags = { ForEach = function(self, f) local g = { TagName = nome }; f(1, { get = function() return setmetatable({}, { __newindex = function(_, _, v) self.dona.especie = NOME(v) end }) end }) end } }, { __name = "tags" }) end
@@ -80,7 +80,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         return { AnimalGender = 2, MinAgeDays = 0, MaxAgeDays = 99999, MinScore = 0.0, MaxScore = 9999.0, DurationSeconds = 30.0, ProbabilityOfSuccess = 1.0, AnimalTags = t }
     end
     LoadAsset = function(c) CARREGOU[#CARREGOU + 1] = c; if SEM_ISCA or c:find("Default__") then return nil end; MEMORIA[c:match("([^%.]+)$")] = itemDe(c); return {} end
-    StaticConstructObject = function(classe) COPIAS = COPIAS + 1; return itemDe(classe.caminho) end
+    StaticConstructObject = function(classe, dono) COPIAS = COPIAS + 1; NO_NIVEL = dono.nivel == true; return itemDe(classe.caminho) end
     StaticFindObject = function(c)
         local cdo = c:match("Default__(B_.+)$")
         if cdo then ITEM = MEMORIA[cdo] and c or ITEM; return MEMORIA[cdo] end
@@ -255,6 +255,8 @@ for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo"
     confere(n_pecas(g) == total and iscas > 4 and all(a.colisao == 0 for a in g.ATORES.values()), f"{modelo}: {total} peças ({iscas} de isca), sem colisão")
     passo(1)
     confere(len(g.CHAMADAS) == 1 and g.CHAMADAS[1][5].especie == especie and g.COPIAS == copias and g.CHAMADAS[1][2] == 400.0, f"{modelo}: chama só {especie}, a 400 m")
+    if copias:
+        confere(g.NO_NIVEL is True, f"{modelo}: a cópia da isca não fica pendurada no personagem (deixava o braço gigante ao puxar a arma)")
     confere(list(g.CARREGOU.values()) == ["/HS3Weapons/Gear/UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf.B_UrineSprayInstance_Wolf_C"], f"{modelo}: carrega o item do jogo pela classe, mesmo fora da mochila")
     confere(g.MEMORIA["Default__"] is None and g.MEMORIA["B_UrineSprayInstance_Wolf_C"].AnimalTags.especie == "Wolf", f"{modelo}: a lista do item do jogo não é alterada")
     lua.execute("MEMORIA = {}")                 # o jogo descartou o item sem uso

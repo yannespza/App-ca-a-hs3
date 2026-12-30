@@ -412,7 +412,10 @@ local function especies(t, pawn)
     local r = nil
     if o and t.especie then
         local copia = nil
-        pcall(function() copia = StaticConstructObject(StaticFindObject(classe), pawn) end)
+        -- 30/12 11h05 (dono: "o boneco parece que mudou de escala" ao puxar a arma): a cópia ficava pendurada no personagem, e o jogo
+        -- punha a mão da arma na pose de segurar o frasco de urina (braço 16 vezes maior). NUNCA criar item com o personagem de
+        -- dono: vai no nível do mapa, dono de todos os atores. Medido no jogo às 11h11: com o personagem estraga, no nível não.
+        pcall(function() copia = StaticConstructObject(StaticFindObject(classe), pawn:GetOuter()) end)
         if not ok(copia) then return nil end
         local certo = 0
         pcall(function() copia.AnimalTags.GameplayTags:ForEach(function(_, g) g:get().TagName = FName(t.especie); certo = certo + 1 end) end)
