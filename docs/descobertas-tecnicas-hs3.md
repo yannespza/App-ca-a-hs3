@@ -1754,6 +1754,9 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   nilgai ~30, órix ~30, coiote ~17, porco-feral 7 a 13 (235 m → 15 m em 27 min), queixada ~6, lince-pardo ~5 m/min.
   Chegada vista: carneiro, aoudad, antilocapra, nilgai e porco. Órix, coiote, lince-pardo e queixada: vindo, chegada não vista. Puma e lince: não testados.
 - `Animals.Types.Sheep.Bighorn` (sem o `.Texas`) e `Animals.Types.Canine.Coyote` (sem `.Plains`) funcionam: a etiqueta mãe pega as filhas.
+- Etiqueta mãe do grupo inteiro também serve (9h53, um ponto só, três chamadas alternadas a cada 90 s): `Animals.Types.Sheep` trouxe carneiros (9 de 9, ~1 min) e
+  aoudads (260 → 102-182 m em 11 min, subindo encosta), `Animals.Types.Antelope` trouxe 8 de 8 nilgais (~110 m, em 5 a 9 min) e `Animals.Types.Feline` o lince-pardo
+  (259 → 153 m em 11 min). O comedouro usa essas (0.1.618). `Animals.Types.Pronghorn` sozinha: não testada (a testada foi a da antilocapra completa).
 - **Duração não muda o ritmo:** 30 s repetidos a cada 30 s = 300 s de uma vez (nilgai e aoudad, bandos diferentes).
 - **Quem já foi chamado fica preso ao primeiro ponto:** chamado para outro lugar, não mudou de rumo em ~6,5 min (órix, nilgai, carneiro).
 - Todos os scripts de sonda dividem os mesmos globais (`NOME`, `DURA`...): dois rodando juntos se atrapalham.
