@@ -1817,3 +1817,10 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - `CallerImpactRangeMeter` = 0 no chamariz posto. `QueueEventDecoyStart/Cancel` (o mesmo efeito sem o boneco) nunca foi chamado pelo mod.
 - Pôr pelo controle remoto: tecla do espaço por 0,4 s, mira no chão (silhueta verde, "Colocar"), botão do mouse apertado 0,4 s sem mover. Volta
   sozinho para o caçador quando ele sai de lá.
+
+## Chão que perde a textura (30/12 14h15-14h20, Texas, só leitura: `sonda_chao.lua`, `sonda_chao2.lua`)
+- Quadrados borrados perto da câmera, com borda reta, que vão e voltam com o caçador parado: quadro de textura virtual cheia (despejo e refeitura de ladrilhos).
+- O chão é `RVT_Terrain` (textura virtual montada na hora, 16384 x 16384 ladrilhos de 256). `r.VT.PoolSizeScale` = 0,5, `r.VT.PoolAutoGrow` = false,
+  `r.VT.Residency.UpperBound` = 0,95. Não há `Engine.ini` do usuário: os valores são do próprio jogo.
+- O mod não executa comando de console, não muda variável gráfica e nenhuma peça dele escreve em `RVT_Terrain` (587 escrevem, todas do jogo: pegadas, tocas, pistas).
+- Não medido: a ocupação da memória (`r.VT.Residency.Show`) e o mesmo lugar com o mod desligado.
