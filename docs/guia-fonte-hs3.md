@@ -1,10 +1,10 @@
-# Fonte do guia em PDF (28/12/2026, v0.1.593)
+# Fonte do guia em PDF (30/12/2026, v0.1.619)
 
-Quatro arquivos Python; `python3 monta.py` gera o PDF (42 páginas). As imagens não ficam aqui:
+Quatro arquivos Python; `python3 monta.py` gera o PDF (45 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
 - `v:NNN` = imagens do guia antigo (`pdfimages -all` do PDF de 12/12 → `velho/imgs/i-NNN`), incluindo os 32 ícones da legenda (007 a 038);
 - `t:` = fotos de troféu do dono (`carreiras/SAVESLOT_0/trofeus/`);
-- `j:` = prints de dentro do jogo (`jogo/`: painel Y, lista T, card do F8);
+- `j:` = prints de dentro do jogo (`jogo/`: painel Y, lista T, card do F8, tela da F3 e comedouros);
 - `f:` = pinturas da F-150 (`f150/env/`).
 A chave do Gemini nunca aparece: o print de Ajustes › Voz e Earl é tirado com o campo vazio.
 
@@ -162,7 +162,7 @@ pag('O mapa','Camadas, botões e pino',
    ('**Espreita**','Abre a lista de bandos'),
    ('**Dia · hora**','Passa o tempo do jogo'),
    ('**Clima**','O de agora e o próximo'),
-   ('**Câmera**','Põe uma câmera de trilha'),
+   ('**Câmera · Comedouro**','Põem um dos dois à sua frente'),
    ('**Voltar ao último local**','Ao entrar, leva você para onde estava'),
    ('**Passar pela sede**','Ao entrar, faz o jogo criar o seu carro'),w=('34mm','auto'))+
    nota('Pino','Clique em qualquer ponto do mapa. O pino aparece também no mapa do jogo, com a distância e o tempo andando e correndo.','verde'),w='1.12fr 1fr'),
@@ -309,6 +309,66 @@ pag('Onde pôr a câmera','Seis passos para ela ver o bando',
   ('Você passou o tempo do jogo','Passar o tempo não dá foto. O relatório diz quem passou nessas horas.'),
   ('O jogo ou o app estava fechado','A câmera só funciona com os dois abertos e você na mesma reserva.'),w=('38%','62%')),
  foto('t:20261129_000443','','50% 62%'))
+pag('Comedouros','Os animais vêm até você',
+ tres('Chamar os animais para um lugar escolhido, sem som nenhum.','Ligue em Ajustes › No jogo › **Comedouros (em teste)**; vem desligado. Na reserva, aperte {{F3}}.','Em terreno plano e aberto, com uma estrutura de caça por perto.'),
+ col(img('j:f3_comedouros.jpg',None,'A tela da F3, dentro do jogo. Vem marcado o último modelo que você usou.',mw=1000),
+     h('Montar')+ol('Olhe para onde quer o comedouro e aperte {{F3}}.','Clique num **modelo**. Ele fica marcado como ESCOLHIDO.','Clique em [[COLOCAR]]. Ele aparece 10 m à sua frente, em alguns segundos.')+
+     '<div style="height:1.6mm"></div>'+p('Para fechar sem gastar: clique fora, {{F3}} de novo ou {{Esc}}. O botão [[Comedouro]] da barra do mapa, no app, faz o mesmo.')+
+     h('Tirar')+p('No mapa do app, toque no ícone dele › [[Desmontar]]. O dinheiro não volta.'),w='106mm 1fr'),
+ tab(('Modelo','O que é','Quem ele chama'),
+  ('**Milho**','Tambor de grãos com funil','Uapiti e veados'),
+  ('**Urso**','Tambor deitado, com pão, fruta e milho','Urso-negro'),
+  ('**Lobos**','Carcaça de uapiti presa com toras','Lobo-cinzento'),
+  ('**Javali e queixada**','Barril furado, com milho e frutas','Porco-feral e queixada'),
+  ('**Antílopes e carneiros**','Feno, ração, blocos de sal e água','Nilgai, órix, antilocapra, carneiro-selvagem e aoudad'),
+  ('**Felinos e coiote**','Caça pendurada e carcaça','Lince, puma e coiote'),w=('46mm','62mm','auto')),
+ nota('Contrato que proíbe chamariz','O animal que veio pelo comedouro pode não valer. Leia as condições antes de atirar.','ocre'),
+ foto('j:comedouro_felino.jpg','','50% 82%'))
+def desenho_comedouro():
+    cx,cy=330,214
+    t=lambda X,Y,s,extra='':f'<text x="{X}" y="{Y}" {extra}>{s}</text>'
+    def bicho(x,y,g): return f'<g transform="translate({x} {y}) rotate({g})" fill="#6b4226"><ellipse rx="12" ry="6"/><circle cx="13" r="4.5"/></g>'
+    seta=lambda x1,y1,x2,y2:f'<path d="M{x1} {y1} L{x2} {y2}" stroke="#4f7d2a" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#s)"/>'
+    return f"""<svg viewBox="0 0 640 430" style="display:block;width:100%;background:#e4dabc;border:.45mm solid #3a2115;border-radius:1.4mm" font-family="Os" font-weight="700" font-size="17" fill="#3a2115">
+<defs><marker id="s" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#4f7d2a"/></marker></defs>
+<circle cx="{cx}" cy="{cy}" r="196" fill="#9fb56f" fill-opacity=".34" stroke="#4f7d2a" stroke-width="2.5"/>
+<circle cx="{cx}" cy="{cy}" r="34" fill="#f0c14b" fill-opacity=".6" stroke="#a5431b" stroke-width="2"/>
+<rect x="{cx-9}" y="{cy-9}" width="18" height="18" rx="3" fill="#3a2115"/>
+{t(cx-44,cy+7,'Comedouro','text-anchor="end" font-size="19"')}
+{bicho(236,92,48)}{bicho(264,72,50)}{bicho(214,68,48)}{seta(262,112,302,170)}{bicho(484,150,160)}{bicho(498,184,170)}{seta(464,164,384,196)}
+<path d="M{cx} {cy+42} V{cy+128}" stroke="#a5431b" stroke-width="2"/><path d="M{cx-8} {cy+42} h16M{cx-8} {cy+128} h16" stroke="#a5431b" stroke-width="2"/>{t(cx+14,cy+92,'70 a 100 m','fill="#a5431b"')}
+<rect x="{cx-15}" y="{cy+136}" width="30" height="30" fill="#a5431b" stroke="#3a2115" stroke-width="2"/><circle cx="{cx}" cy="{cy+151}" r="7" fill="#fff"/>
+{t(cx+26,cy+157,'Você, na estrutura')}
+{t(14,30,'Alcance: 400 m','fill="#37601a" font-size="19"')}{t(14,52,'daqui eles vêm','fill="#37601a" font-size="15"')}
+{t(cx+42,cy+30,'param a uns 15 m','fill="#a5431b" font-size="15"')}
+</svg>"""
+pag('Onde montar o comedouro','O lugar, a distância e o que fazer se ninguém vier',
+ col('<figure>'+desenho_comedouro()+'<figcaption>Vista de cima, fora de escala.</figcaption></figure>',
+     h('A ideia')+p('Monte no meio da planície e espere na estrutura de caça. Os animais vêm sozinhos e param a uns 15 m do comedouro.')+
+     '<div style="height:2.5mm"></div>'+nota('Fique longe dele','O comedouro não esconde você. A 70 m os animais ficaram calmos em volta; de perto, eles percebem e fogem.','ocre')+
+     '<div style="height:2.5mm"></div>'+nota('Chão plano','Em ladeira ele não monta: o app avisa e não cobra. Carneiros e aoudads vivem em encosta; monte na parte plana mais perto deles.','verde'),w='106mm 1fr'),
+ h2('Passo a passo'),
+ col(ol('**Ache o bando** no mapa do app, a até 400 m do lugar escolhido.','**Chegue sem espantar.** Vá a pé, com o vento no rosto.'),
+     ol('**Aperte {{F3}}**, escolha o modelo do bicho e toque em [[COLOCAR]].','**Espere na estrutura**, a 70 a 100 m.').replace('<ol>','<ol style="counter-reset:o 2">')),
+ h2('Não veio ninguém?'),
+ tab(('O que pode ser','O que fazer'),
+  ('Não há esse bicho a até 400 m','Confira no mapa. Se não houver, desmonte e monte mais perto do bando.'),
+  ('A isca acabou','O ícone no mapa do app mostra quanto resta. Reponha por $100.'),
+  ('Outro comedouro já chamou o bando','Eles seguem para o primeiro por vários minutos. Espere.'),
+  ('Você acabou de viajar','Espere 1 minuto e meio para montar: o jogo ainda está carregando o chão.'),
+  ('A {{F3}} não abre nada','Ligue em Ajustes › No jogo. Se acabou de atualizar o app, feche e abra o jogo.'),w=('62mm','auto')),
+ foto('j:comedouro_antilope.jpg','','40% 60%'))
+pag('Como o comedouro funciona','Preço, isca e quanto tempo esperar',
+ h2('As regras'),
+ col(li('**Alcance** · chama a até 400 m, um tipo de animal por vez.','**Ritmo** · a cada 30 segundos com a isca cheia, até 1 minuto quando ela está acabando.','**Pausa** · para de chamar enquanto um deles estiver a menos de 20 m.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
+     li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Você por perto** · só chama com você a até 800 m dele.')),
+ h2('Quanto demora','medido no jogo em 29 e 30/12/2026'),
+ col(tab(('Animal','Tempo até chegar'),('Carneiro-selvagem','216 m em 4 min'),('Antilocapra','115 m em 1 min e meio'),('Veado-mula','85 m em 1 min'),('Aoudad','114 m em 5 min'),('Nilgai','110 m em 5 a 9 min'),w=('40mm','auto')),
+     tab(('Animal','Tempo até chegar'),('Lobo-cinzento','215 m em 6 min e meio'),('Uapiti','250 m em 7 min'),('Porco-feral','235 m em 27 min'),('Urso-negro','360 m em 38 min'),('Queixada e lince-pardo','uns 5 m por minuto'),w=('44mm','auto'))),
+ p('São poucos testes: use como ideia, não como regra. **Porco, queixada e lince-pardo são lentos**: monte a 100 ou 150 m deles. Órix e coiote também vêm. Puma e lince ainda não foram testados.'),
+ nota('Dois comedouros, um bando','Animal que já foi chamado segue para o primeiro comedouro por vários minutos. Deixe distância entre eles, ou escolha modelos de bichos diferentes.','verde'),
+ nota('O que ele não faz','É só enfeite e chamado: não mexe no save, não cria animais e não deixa você invisível. Desligar em Ajustes tira todos do jogo; eles voltam ao ligar.','escura'),
+ foto('j:comedouro_porco.jpg','','50% 60%'))
 pag('Painel e munição no jogo','O app por cima do jogo, sem sair da caçada',
  tres('Arrumar a mochila, comprar e ver as missões sem sair do jogo.','Dentro da reserva, aperte {{Y}}. Para a munição, segure {{T}} por 1 segundo com a arma na mão.','Antes de sair do acampamento, ou no meio da caçada.'),
  img('j:y_mochila.jpg',(218,40,1238,694),'A Mochila do app, aberta com a tecla Y por cima do jogo.',st='width:136mm;margin:0 auto'),
@@ -514,7 +574,7 @@ pag('Antivírus','Por que alguns avisam, e o que fazer',
  tab(('O que o app faz','Por que o antivírus estranha'),
   ('Põe o arquivo **dwmapi.dll** na pasta do jogo','É por ele que o UE4SS, o carregador de mods, entra no jogo. Vírus usam o mesmo caminho.'),
   ('Lê a memória do jogo','É assim que ele sabe onde estão os bandos. Programa espião também lê a memória de outros.'),
-  ('Anota teclas e cliques enquanto o jogo está aberto','Para as teclas do app (F5 a F9, H, T, Y) e para o painel por cima do jogo.'),
+  ('Anota teclas e cliques enquanto o jogo está aberto','Para as teclas do app (F3, F5 a F9, H, T, Y) e para o painel por cima do jogo.'),
   ('Vem num exe só, sem assinatura digital','O programa se desempacota ao abrir, e não tem o certificado pago que diz quem fez.'),
   ('Troca o próprio exe ao atualizar','É como ele se atualiza sozinho.'),
   ('Pouca gente usa','O Windows desconfia de programa que quase ninguém baixou: é o aviso de “editor desconhecido”.'),w=('74mm','auto')),
@@ -584,9 +644,9 @@ pag('Problemas e soluções','O que fazer quando algo não sai como esperado',
  foto('t:20261128_113706','Boa caçada!','50% 45%'))
 pag('Para imprimir','Teclas e frases, numa folha só',
  h2('Teclas no jogo'),
- tab(('Tecla','O que faz'),('{{Y}}','Abre e fecha o painel do app: Mochila e Missões'),('{{T}} segurar','Lista de munição da arma na mão'),('{{F5}}','Põe uma câmera de trilha, virada para você'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz o seu carro para o lado, perto de um ponto de viagem'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear. Na câmera: tirar'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
+ tab(('Tecla','O que faz'),('{{Y}}','Abre e fecha o painel do app: Mochila e Missões'),('{{T}} segurar','Lista de munição da arma na mão'),('{{F3}}','Escolhe e monta um comedouro (ligue em Ajustes)'),('{{F5}}','Põe uma câmera de trilha, virada para você'),('{{F6}}','Anda sozinho até o pino. De novo, para'),('{{F7}}','Marca no mapa do app o lugar onde você está'),('{{F8}}','Traz o seu carro para o lado, perto de um ponto de viagem'),('{{F9}}','Foto do troféu, sem a interface'),('{{H}}','Tira e põe a luneta da arma na mão'),('{{E}} segurar','No card de pegada: rastrear. Na câmera: tirar'),('Tecla do cão, segurar','Comando de voz do cão · a minha: ________'),('Tecla do Earl, segurar','Falar com o Earl · a minha: ________'),w=('52mm','auto')),
  col(h2('Para o cão')+'<div style="height:2mm"></div>'+tab(('Todos','Cada raça'),('vem · junto · fica','Labrador: **busca**'),('vai lá','Coonhound, Foxhound: **pega**'),('examina','Bávaro: **cheira isso**'),('muito bem','Braco: **procura**'),('assobio','Beagle: **persegue**')),
-     h2('Para o Earl')+'<div style="height:2mm"></div>'+frases('Onde come o …?','Qual arma eu uso para …?','Monta a mochila para …','Põe munição de … no rifle','Aceita o contrato do …','Marca no mapa o … mais perto','Desfaz')),
+     h2('Para o Earl')+'<div style="height:2mm"></div>'+frases('Onde come o …?','Qual arma eu uso para …?','Monta a mochila para …','Põe munição de … no rifle','Marca no mapa o … mais perto','Desfaz')),
  h2('Antes de sair'),
  col(li('Contrato aceito e lido','Mochila em verde','Licença com vaga','Munição cheia'),li('Cão certo junto','Vento conferido','Barraca perto da zona','Jogo em Janela sem borda')),
  h2('Antes de atirar'),
@@ -599,7 +659,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.593</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.619</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)
