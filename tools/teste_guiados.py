@@ -72,6 +72,9 @@ confere(a.ordens() is None, "desligado de fábrica: nada é escrito para o jogo"
 a.cfg["guiar_animais"] = True
 o = a.ordens()["espreita"]
 confere(o[1] == "50000.0" and o[6] == "1" and o[7] == VEADO and o[8] == "11,12", "espreita: segura na zona escolhida, com os bichos que servem")
+a.em_reserva = lambda: False
+confere("espreita" in a.ordens(), "um atraso do app (reserva 'sumiu' por segundos) não solta os animais no meio do caminho")
+del a.em_reserva
 a.estado["pos"] = {"x": 0.38 * KM, "y": 0.0, "z": 0.0}
 confere(a.ordens() == {} and a.emboscada_ativa["guia_fim"], "chegou ao ponto: o controle sai")
 a.estado["pos"] = {"x": 0.0, "y": 0.0, "z": 0.0}

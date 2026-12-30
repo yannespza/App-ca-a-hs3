@@ -107,7 +107,7 @@ class RecordesLider:
         import memoria
         pos = {int(a["id"]): (a["x"], a["y"]) for a in vivos
                if isinstance(a, dict) and a.get("id") and a.get("x") is not None and ".Bird." not in str(a.get("especie"))}
-        tab = memoria.lideres_perto(pos)
+        tab = memoria.lideres_perto(pos, (self.estado or {}).get("pos"))
         if not tab:
             return
         mem = self.__dict__.setdefault("_lid_mem", {})

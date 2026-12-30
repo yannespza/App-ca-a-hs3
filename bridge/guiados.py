@@ -181,6 +181,8 @@ class Guiados:
         pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
         if not pasta or not nivel:
             return
+        if not self.em_reserva() and getattr(self, "_guia_escrito", None):
+            return                                     # 30/12 17h10: um atraso do app não solta os animais no meio do caminho
         corpo = ""
         for o in ordens:
             z = o.get("z") or self.altura_conhecida(o["x"], o["y"]) or (pos or {}).get("z") or 0

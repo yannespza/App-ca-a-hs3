@@ -29,8 +29,9 @@ end
 
 -- sem raio (dono, 12h41: "o bando mais próximo não precisa estar no raio, pode estar mais distante"): vale qualquer bicho que o jogo tenha
 -- criado, o que vai até uns 800 m de você
-local ELO, MAX = 10000, 10                      -- cm: distância entre dois do mesmo bando; quantos conduz
+local ELO, MAX = 15000, 10                      -- cm: distância entre dois do mesmo bando; quantos conduz
 local RODA, VOLTA, LONGE = 600, 1900, 200000     -- cm: onde cada um para em volta do comedouro; saiu disso, volta no passo; perdeu-se
+local GRITO, GRITO_S = 10000, 8                   -- cm andados entre um grito e outro (h.avisa); s: nunca dois seguidos
 local ANDA, ADIANTE, ESPERA_S = 25000, 250, 4     -- cm: caminhando a partir daqui; o ponto pedido ao jogo fica além disto (600 cortava a curva e prendia no obstáculo); s: animação que não começa
 local SUSTO = { [8] = true, [16] = true, [32] = true, [64] = true, [128] = true, [2048] = true }    -- fugindo, espreitando, atacando, investindo, voando, acuado
 C.FICA_S, C.VEM_S = 480, 1500                    -- quanto o bando fica por perto; desiste de quem não chega
@@ -94,7 +95,7 @@ function C.escolher(b, serve, evitar)
     local h = { esp = melhor.esp, d = melhor.d, animais = { melhor }, desde = os.time() }
     melhor.pego = true
     local i = 1
-    while h.animais[i] and #h.animais < MAX do                  -- quem está a até 100 m de um do bando é do bando
+    while h.animais[i] and #h.animais < MAX do                  -- quem está a até 150 m de um do bando é do bando
         local p = h.animais[i]
         for _, q in ipairs(todos) do
             if not q.pego and q.esp == h.esp and #h.animais < MAX and (q.x - p.x) ^ 2 + (q.y - p.y) ^ 2 <= ELO * ELO then q.pego = true; h.animais[#h.animais + 1] = q end
@@ -140,7 +141,7 @@ function C.passo(h, b)
                 local st, d = estado(c), LG.distancia(l, b.x, b.y)
                 p.d = d
                 if c.bIsDead then fora, h.morreu = "morreu", true; return end
-                if SUSTO[st] then h.susto = true; p.dir = nil; return end
+                if SUSTO[st] then h.susto = st; p.dir = nil; return end
                 if d > LONGE then fora = "longe"; return end
                 if c.bIsAlerted then p.quieto = agora + 5 end          -- desconfiou: fica por conta dele
                 p.comendo = st == 256                          -- comendo, o jogo o puxa de volta ao pasto: só a chamada tira dali
@@ -168,7 +169,12 @@ function C.passo(h, b)
                     p.rota = caminho(a, l, p.alvo)
                 end
                 if not p.rota then return end
-                while p.rota[p.k + 1] and LG.distancia(l, p.rota[p.k].X, p.rota[p.k].Y) < 150 do p.k = p.k + 1 end
+                while p.rota[p.k + 1] do                               -- passou do canto do caminho, mesmo de lado: não volta para pisar nele
+                    local q, s = p.rota[p.k], p.rota[p.k + 1]
+                    local dq = LG.distancia(l, q.X, q.Y)
+                    if dq >= 150 and (dq >= 500 or LG.distancia(l, s.X, s.Y) > LG.distancia(q, s.X, s.Y)) then break end
+                    p.k = p.k + 1
+                end
                 local w = p.rota[p.k]
                 local ang = math.atan(w.Y - l.Y, w.X - l.X)
                 if agora - (p.vistoEm or 0) > 3 then                   -- andando e sem sair do lugar: caminho novo e um passo de lado
@@ -181,15 +187,17 @@ function C.passo(h, b)
                 end
                 if (p.ladoAte or 0) > agora then ang = ang + p.lado end
                 p.dir = { X = math.cos(ang), Y = math.sin(ang), Z = 0 }
+                if p.ax then p.andou = (p.andou or 0) + math.min(300, math.sqrt((l.X - p.ax) ^ 2 + (l.Y - p.ay) ^ 2)) end
+                p.ax, p.ay = l.X, l.Y
                 p.max = d <= (b.anda or ANDA) and p.passo or p.trote
-                -- o caminho do jogo até um ponto adiante: é ele que faz as pernas andarem. Pede de novo quando o ponto muda, quando o jogo o
-                -- largou, ou (1 vez por segundo) quando a simulação está mandando andar para outro canto
+                -- o caminho do jogo até um ponto adiante: é ele que faz as pernas andarem. Pede de novo quando o ponto muda ou quando o jogo o
+                -- largou; se a simulação manda andar para outro canto, quem refaz é C.quadro, no mesmo quadro
                 if not p.rota then return end                          -- acabou de se achar preso: caminho novo na próxima passada
                 local k = p.k
                 while p.rota[k + 1] and LG.distancia(l, p.rota[k].X, p.rota[k].Y) < ADIANTE do k = k + 1 end
                 local faz = agora - (p.pedido or 0)
-                if p.ponto ~= k or (c.PathFollowingStatus ~= 3 and faz > 0.3) or (st == 4 and faz > 1) then
-                    p.pedido, p.ponto = agora, k
+                if p.ponto ~= k or (c.PathFollowingStatus ~= 3 and faz > 0.3) then
+                    p.pedido, p.ponto, p.quer = agora, k, p.rota[k]
                     a:GetController():MoveToLocation(p.rota[k], 50.0, false, false, false, false, nil, true)
                 end
                 local okA, anda = pcall(function() return a.Mesh:GetAnimInstance().bIsMoving end)
@@ -202,15 +210,27 @@ function C.passo(h, b)
     end
     if h.susto or h.morreu then return "susto" end
     if #h.animais == 0 then return "vazio" end
+    if h.avisa then                                             -- quem mais andou grita: ao aceitar e a cada 100 m (quem toca é o comedouro)
+        local q = nil
+        for _, p in ipairs(h.animais) do if p.dir and (not q or (p.andou or 0) > (q.andou or 0)) then q = p end end
+        if q and (q.andou or 0) >= (h.gritoCm or 0) and agora - (h.gritoEm or -99) >= GRITO_S then
+            h.gritou, h.gritoEm, h.gritoCm = (h.gritou or 0) + 1, agora, (q.andou or 0) - (q.andou or 0) % GRITO + GRITO
+            h.grita = q.nome
+        end
+    end
     if b.segura then return nil end
-    if h.chegou and os.time() - h.chegou >= (b.fica_s or C.FICA_S) then return "ficou" end
-    if not h.chegou and os.time() - h.desde >= C.VEM_S then return "não veio" end
+    -- 30/12 17h11 (dono: "o ideal é só parar de chamar quando todos chegarem"): os minutos de visita contam de quando chegou o último
+    local todos = true
+    for _, p in ipairs(h.animais) do if not p.chegou then todos = false; break end end
+    if todos then h.todos = h.todos or os.time() end
+    if h.todos and os.time() - h.todos >= (b.fica_s or C.FICA_S) then return "ficou" end
+    if not h.todos and os.time() - h.desde >= C.VEM_S then return h.chegou and "ficou" or "não veio" end
     return nil
 end
 
 -- a cada quadro: empurra quem está vindo e segura o grito de resposta à chamada (29/12 17h56; o jogo religa a chave a cada mudança de
 -- estado, por isso a cada quadro). Grito de alarme (4 e 5) passa.
-function C.quadro(h, grita)
+function C.quadro(h, grita, b)
     for _, p in ipairs(h.animais) do
         local a = LG.ator(p.nome)
         if a then
@@ -225,9 +245,21 @@ function C.quadro(h, grita)
                     if v ~= 255 then c.Vocalization = 255 end
                 end
                 if p.dir and not SUSTO[estado(c)] then
+                    -- 30/12 17h25 (dono: "tentam voltar e são forçados… viram para trás e depois para frente"): a simulação troca o destino do
+                    -- bicho pelo dela (o pasto, a uns 400 m) e ele ia para lá até o nosso pedido seguinte, às vezes por 16 s
+                    if p.quer then
+                        local ai = a:GetController()
+                        local q = ai:GetImmediateMoveDestination()
+                        if (q.X - p.quer.X) ^ 2 + (q.Y - p.quer.Y) ^ 2 > 200 ^ 2 then ai:MoveToLocation(p.quer, 50.0, false, false, false, false, nil, true) end
+                    end
                     if c.BehaviourStateValue ~= (p.andar or 2) then c.BehaviourStateValue = p.andar or 2 end
                     a.CharacterMovement.MaxWalkSpeed = p.max
                     if p.empurra then a:AddMovementInput(p.dir, 1.0, true) end
+                elseif p.chegou and b and not SUSTO[estado(c)] then
+                    -- já chegou: passeia por perto, mas o caminho que o tiraria da roda não começa (antes ele saía e era trazido de volta)
+                    local ai = a:GetController()
+                    local q = ai:GetImmediateMoveDestination()
+                    if (q.X ~= 0 or q.Y ~= 0) and LG.distancia(q, b.x, b.y) > (b.volta or VOLTA) then ai:StopMovement() end
                 end
             end)
         end

@@ -150,7 +150,7 @@ class VidaAnimais:
         vivos = (arq.get("animais") or []) if time.time() - (arq.get("ts") or 0) < 30 else []     # 14/12: só lista fresca
         pos = {int(a["id"]): (a["x"], a["y"]) for a in vivos
                if isinstance(a, dict) and a.get("id") and a.get("x") is not None and ".Bird." not in str(a.get("especie"))}
-        tab = memoria.lideres_perto(pos)
+        tab = memoria.lideres_perto(pos, (self.estado or {}).get("pos"))
         r = (tab or {}).get(id_)
         if not r:
             return None

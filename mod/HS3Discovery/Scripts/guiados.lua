@@ -65,7 +65,7 @@ end
 local function acordar(id, o, h, ctx, pawn)
     if not ctx.comedouro or os.time() - (acordou[id] or 0) < ACORDA_S then return end
     local d = 0
-    for _, p in ipairs(h.animais) do if (p.deitado or p.comendo) and not p.chegou then d = math.max(d, p.d or 0) end end
+    for _, p in ipairs(h.animais) do if p.deitado and not p.chegou then d = math.max(d, p.d or 0) end end
     if d == 0 or d > ACORDA_M * 100 then return end
     acordou[id] = os.time()
     local foi, e = ctx.comedouro.chamada(o, h.esp, d / 100 + 5, ctx, pawn)
@@ -90,7 +90,7 @@ function M.sincronizar(ctx)
             bandos[id] = nil
             proximo[id] = agora + (h.fim == "susto" and SUSTO_S or h.fim == "ficou" and VISITA_S or PROCURA_S)
             situacao[id] = h.fim == "susto" and "susto" or h.fim == "ficou" and "visita" or "procura"
-            ctx.log("guiados " .. id .. ": solto (" .. h.fim .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
+            ctx.log("guiados " .. id .. ": solto (" .. h.fim .. (h.susto and " " .. tostring(h.susto) or "") .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
         end
     end
     if not next(ordens) then
@@ -126,7 +126,7 @@ function M.quadro()
     if anda then passoEm = os.clock() end
     for id, h in pairs(bandos) do
         if anda and not h.fim and ordens[id] then h.fim = CD.passo(h, ordens[id]) end
-        if not h.fim then CD.quadro(h, true) end
+        if not h.fim then CD.quadro(h, true, ordens[id]) end
     end
 end
 

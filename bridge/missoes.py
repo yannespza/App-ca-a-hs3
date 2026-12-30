@@ -38,6 +38,8 @@ VALOR_GRUPO = {"pato": 220, "ganso": 260, "peru": 380, "faisao": 220, "codorna":
                "lobo": 850, "raposa": 380, "coelho": 160, "urso": 1100, "carneiro": 700, "bisao": 1000, "outro": 350}
 AVES = {"pato", "ganso", "peru", "faisao", "codorna", "pomba"}
 PEQUENOS = AVES | {"roedor", "coelho"}
+# 30/12 17h40 (dono: "missões sem scope a mais de 100 m somente em animais médios e grandes. Felinos, coiotes e animais pequenos, não tem como")
+MEDIOS_GRANDES = {"alce", "urso", "cervo", "carneiro", "porco", "antilope", "antilocapra", "bisao", "lobo"}
 
 # ------------------------------------------------------------------ textos
 TITULOS_GRUPO = [
@@ -1163,6 +1165,18 @@ def dificuldade_do_nivel(nv):
     return "facil" if nv <= 1 else "medio" if nv <= 3 else "dificil"
 
 
+def limitar_sem_luneta(m):
+    """Mira aberta em bicho pequeno, felino ou coiote: no máximo 80 m. Vale para a missão nova e para a que já foi oferecida ou aceita."""
+    c = m.get("cond") or {}
+    d = c.get("dist_min") or 0
+    if not c.get("sem_luneta") or d <= 100 or m.get("grupo") in MEDIOS_GRANDES:
+        return False
+    novo = 50 if d <= 150 else 60 if d <= 250 else 80
+    c["dist_min"] = m["dist_min"] = novo
+    m["descricao"] = str(m.get("descricao") or "").replace(f"a {d} m ou mais", f"a {novo} m ou mais")
+    return True
+
+
 def estilo_agente(grupos, nome_grupo, cap, estilo=None):
     """Um contrato do Earl no estilo de um agente do jogo, na dificuldade do seu nível com ele."""
     niveis = cap.get("agentes_nivel") or {}
@@ -1259,6 +1273,7 @@ def estilo_agente(grupos, nome_grupo, cap, estilo=None):
               "dificuldade": rot, "nivel_agente": nv, "taxa": taxa, "reputacao": rep + 3 * nv})
     if "dist_min" in cond:
         m["dist_min"] = cond["dist_min"]
+    limitar_sem_luneta(m)
     return m
 
 

@@ -1843,3 +1843,18 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   com e sem refazer o chão: continua (14h37-14h38; devolvido). Imagens criadas pelo mod: 7, uns 40 MB sem compressão.
 - **14h46, dono: a causa é a opção gráfica do jogo. FSR e TAA deixam o chão borrado perto.** Trocou no menu do jogo; não é do mod. Ele não disse qual opção fica nítida.
   O arquivo do jogo, salvo às 14h45, ficou em `AmdFSR` com `FSRQualityMode` 2 (59% da resolução; antes 1, 67%).
+
+## Leveza, bicho virando para trás e grito (30/12/2026, 17h10-17h47, Texas)
+- **O que pesava era o app.** A tabela do líder do bando (`TabelaLocal`) muda de lugar quando os bichos em volta mudam. Andando, a busca na memória do
+  jogo nunca terminava: `/api/lideres` respondeu "procurando" em 100 s de 100 s, e o app travava ~0,4 s a cada 2 a 4 s. Agora: 2 bichos, 25% do tempo no
+  máximo, só parado há 1 min, 10 min entre buscas, 3 tentativas por sessão. `tools/teste_leveza.py`.
+- O mod gasta ~2% da linha do jogo; conduzir 4 bichos não mudou os quadros (59,9 com e sem). Travadas únicas de até 62 ms: chamada da isca (agora só para quem
+  está deitado) e 3 peças do comedouro no mesmo quadro (agora separadas por 0,3 s). Chegando de viagem ou em terreno novo, até 400 ms são do jogo carregando.
+- Atraso do app maior que 6 s = `em_reserva()` falso: a lista de comedouros, barracas e guiados era regravada vazia e tudo era desmontado e refeito.
+- **Virar para trás:** a simulação troca o destino do bicho pelo dela. `GetController():GetImmediateMoveDestination()` diz o destino atual: diferente do nosso
+  em mais de 2 m, `MoveToLocation` no mesmo quadro. Antes, queixada 4,2% do tempo de costas e 5 viradas em 25 s; depois, de 0 a 1,2%, quase tudo na largada.
+  Já no comedouro: destino fora da roda = `StopMovement` (sem a trava 2 de 3 queixadas saíram em 35 s; com a trava, nenhuma).
+- **Som do bicho:** evento `/Game/FMOD/Events/SFX/ANIMALS/<Nome>`, em `AnimalContextEffectComponent.StateComponent.Event`; parâmetro `AnimalAction`: 3 corte,
+  5 acasalamento, 6 social, 7 território. `CreateAudioEventForAnimalAction({TagName})` toca (visto a 80 m), mas a mais de ~140 m o jogo não cria o som
+  (alcance dele: 1 a 120 m). De longe: `FMODBlueprintStatics:PlayEventAttached` sem tocar, `AttenuationDetails` com alcance maior, `SetParameter`, `Play`.
+  O dono ouviu (17h43) os gritos entre 316 e 399 m. Escrever `Vocalization` só mexe a boca; as pernas seguem andando.

@@ -1453,6 +1453,8 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
             if fresca and time.time() - getattr(self, "_pequenos_ts", 0) >= 10:
                 self._pequenos_ts = time.time()
                 reg = self.dados.setdefault("pequenos_vistos", {})
+                if sum(missoes.limitar_sem_luneta(m) for m in self.dados.get("missoes") or [] if m.get("status") in ("oferta", "ativa")):
+                    self.salvar_pendente = True
                 if pequenos.migrar(self.dados):
                     self.salvar_pendente = True
                 antes = len(reg.get(self.nivel()) or [])

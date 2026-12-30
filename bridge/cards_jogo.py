@@ -51,6 +51,8 @@ class CardsJogo:
         pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
         if not pasta or not nivel:
             return
+        if not self.em_reserva() and getattr(self, "_barracas_jogo", None):
+            return          # 30/12 17h10: um atraso do app não tira as barracas do jogo (a lista já diz de que reserva é)
         bs = [b for b in self.barracas() if not b.get("pendente")] if self.em_reserva() else []
         # 08/12 06h50 (usuário: "barracas não guardam posição em lugares altos; teleporte para dentro da terra, desmaio"):
         # a viagem pelo MAPA DO JOGO chegava em 4 pontos a 10 m da barraca, na altura dela + 2,5 m; em morro o chão ali

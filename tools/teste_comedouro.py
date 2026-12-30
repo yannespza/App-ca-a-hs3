@@ -71,7 +71,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         caminho = function(a) return a.nome or a.arquivo end, apagar = function(n) ATORES[n] = nil end,
         terreno = function(_, x) if CHAO == nil then return nil end; return CHAO + TORTO * x / 100 end,
         distancia = function(a, x, y) if a.X then return math.sqrt((a.X - x) ^ 2 + (a.Y - y) ^ 2) end; return DIST end,
-        jogador = function() return {}, { K2_GetActorLocation = function() return {} end, GetOuter = function() return { nivel = true } end } end }
+        jogador = function() return {}, { K2_GetActorLocation = function() return EU or {} end, GetOuter = function() return { nivel = true } end } end }
     -- item do jogo: só aparece depois de carregada a classe (LoadAsset no Default__ não carrega nada, como no jogo)
     MEMORIA, CARREGOU, COPIAS = {}, {}, 0
     local function listaDe(nome) return setmetatable({ especie = nome, GameplayTags = { ForEach = function(self, f) local g = { TagName = nome }; f(1, { get = function() return setmetatable({}, { __newindex = function(_, _, v) self.dona.especie = NOME(v) end }) end }) end } }, { __name = "tags" }) end
@@ -94,15 +94,17 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
         BICHOS[#BICHOS + 1] = { nome = 'b' .. #BICHOS, K2_GetActorLocation = function() return { X = x, Y = 0, Z = 0 } end, SpeciesTag = { TagName = { ToString = function() return tag end } }, AnimalBehaviourComp = { bIsDead = morto, bCanExecuteVocalization = true, Vocalization = 1 } }
     end
     FindAllOf = function() return BICHOS end
-    AGORA = 1000; os.time = function() return AGORA end; os.clock = function() return AGORA end
+    AGORA = 1000; os.time = function() return AGORA end; SUB = 0; os.clock = function() return AGORA + SUB end; DEITADO = true
     -- conduzir.lua tem o teste dele (teste_conduzir.py); aqui, um de mentira que escolhe o primeiro bicho que serve
     QUADROS, FIM, ESCOLHAS = 0, nil, 0
+    GRITOS = {}; GR = { dar = function(a, esp, d, vez) GRITOS[#GRITOS + 1] = { a.nome, esp, d, vez }; return true end }
+    ULTIMO = nil
     CD = { usar = function() end, passo = function() return FIM end, quadro = function() QUADROS = QUADROS + 1 end,
         escolher = function(b, serve, evitar)
             ESCOLHAS = ESCOLHAS + 1
             for _, a in ipairs(BICHOS) do
                 local esp, d = a.SpeciesTag.TagName:ToString(), math.abs(a:K2_GetActorLocation().X - b.x)
-                if serve(esp) and (evitar[a.nome] or 0) <= AGORA then return { esp = esp, d = d, animais = { { nome = a.nome, d = d } } } end
+                if serve(esp) and (evitar[a.nome] or 0) <= AGORA then ULTIMO = { esp = esp, d = d, animais = { { nome = a.nome, d = d, deitado = DEITADO } } }; return ULTIMO end
             end
         end }
     """)
@@ -110,7 +112,11 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
 
     def passo(n=1, so_apagar=False):
         for _ in range(n):
-            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "CD": g.CD, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
+            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "CD": g.CD, "GR": g.GR, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
+            for _q in range(2):
+                g.SUB, quadros = g.SUB + 0.31, g.QUADROS         # as outras peças do segundo
+                m.calar()
+                g.QUADROS = quadros
     return lua, g, m, passo
 
 
@@ -176,6 +182,17 @@ confere((c[2], c[3], c[4]) == (255.0, 30.0, 1.0) and tuple(c[k] for k in (6, 7, 
 confere(g.TRAVADO is True and not os.path.exists(tmp + "comedouro_chamando.txt"), "a trava existe durante a chamada e some depois")
 confere(espera(29) == 1 and espera(1) == 2 and espera(30) == 3 and tipo(3) == "Animals.Types.Elk", "isca cheia: chama a cada 30 s, sempre o mesmo bando")
 confere("GameplayTags =" not in "\n".join(x.split("--")[0] for x in LUA.splitlines()), "nunca monta a lista de espécies no Lua (fechou o jogo em 29/12)")
+lua2, g2, m2, passo2 = jogo()
+g2.DEITADO = False
+g2.bicho("Animals.Types.Elk", 20000.0)
+passo2(80)
+confere(len(g2.CHAMADAS) == 0 and any("bando de" in x for x in g2.LOGS.values()), "bando de pé: vem só com a condução, sem a chamada (que pesa)")
+g2.EU = lua2.eval("{ X = 0, Y = 0, Z = 0 }")
+g2.ULTIMO.grita, g2.ULTIMO.gritou = g2.ULTIMO.animais[1].nome, 1
+m2.calar()
+m2.calar()
+confere(g2.ULTIMO.avisa is True and len(g2.GRITOS) == 1 and g2.GRITOS[1][2] == "Animals.Types.Elk" and any("grito 1" in x for x in g2.LOGS.values()),
+        "o grito do bando que aceitou toca uma vez só")
 confere([m.intervalo(x) for x in (100, 50, 1)] == [30, 45, 59.7], "com a isca acabando, espaça até 1 min")
 m.calar()
 confere(g.QUADROS == 1, "o bando escolhido é conduzido a cada quadro")
@@ -489,6 +506,11 @@ nomes = [c["nome"] for c in a.comedouros()]
 confere(len(nomes) == 10 and len(set(nomes)) == 10 and not r["ok"], "app: no máximo 10 por reserva, com nomes diferentes")
 a.acao_comedouro({"acao": "desmontar", "id": cid})
 confere(len(a.comedouros()) == 9, "app: desmontar tira da lista")
+antes_, a.dentro = a.le("comedouros_jogo.txt"), False
+a.cuidar_comedouros()
+a.escrever_comedouros_jogo()
+confere(a.le("comedouros_jogo.txt") == antes_ and "\tmilho" in antes_, "app: um atraso do app (reserva 'sumiu' por segundos) não desmonta o comedouro no jogo")
+a.dentro = True
 a.cfg["comedouro_ligado"] = False
 a.cuidar_comedouros()
 confere(a.le("comedouro.txt") == "0" and len(a.comedouros()) == 9, "app: desligar em Ajustes tira do jogo e guarda os comedouros")

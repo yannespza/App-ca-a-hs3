@@ -46,7 +46,7 @@ def mundo():
                 { CycleSpeed = 232, SpeedLimit = 446, bIsWalk = false }, { CycleSpeed = 660, SpeedLimit = 804, bIsWalk = false } }) },
             K2_GetActorLocation = function() return { X = a.x, Y = a.y, Z = 0 } end, empurrado = false, soma = 0,
             AddMovementInput = function(_, d) a.empurrado = true; if a.AnimalBehaviourComp.PathFollowingStatus ~= 3 or a.AnimalBehaviourComp.BehaviourStateValue ~= 2 or a.semAnim then a.desliza = (a.desliza or 0) + 1 end; a.vel = a.CharacterMovement.MaxWalkSpeed; if not a.travado then local v = a.CharacterMovement.MaxWalkSpeed * 0.75 * 0.016; a.x = a.x + d.X * v; a.y = a.y + d.Y * v; a.soma = a.soma + v end end,
-            GetController = function() return { MoveToLocation = function(_, q) a.pedido = (a.pedido or 0) + 1; a.ponto = q; if not a.surdo then a.AnimalBehaviourComp.PathFollowingStatus = 3 end end, StopMovement = function() a.parou = (a.parou or 0) + 1; a.AnimalBehaviourComp.PathFollowingStatus = 0 end } end }
+            GetController = function() return { MoveToLocation = function(_, q) a.pedido = (a.pedido or 0) + 1; a.ponto = q; if not a.surdo then a.AnimalBehaviourComp.PathFollowingStatus = 3 end end, GetImmediateMoveDestination = function() return a.ponto or { X = 0, Y = 0, Z = 0 } end, StopMovement = function() a.ponto = nil; a.parou = (a.parou or 0) + 1; a.AnimalBehaviourComp.PathFollowingStatus = 0 end } end }
         BICHOS[#BICHOS + 1] = a
         return a
     end
@@ -65,7 +65,7 @@ def mundo():
                 fim = c.passo(h, g.B)
                 if fim:
                     return fim, n * 0.016
-            c.quadro(h)
+            c.quadro(h, False, g.B)
         return None, seg
     return lua, g, c, roda
 
@@ -168,9 +168,13 @@ lua, g, c, roda = mundo()
 S = lua.eval("function(e) return true end")
 a = g.bicho("a", "Elk", 9000.0, 0.0)
 h = c.escolher(g.B, S, lua.table())
-a.AnimalBehaviourComp.AnimalState, a.AnimalBehaviourComp.PathFollowingStatus = 4, 3
-roda(h, 5)
-confere(4 <= a.pedido <= 6, "a simulação mandou andar para outro lado: nosso ponto entra no lugar, 1 vez por segundo")
+roda(h, 2)
+a.AnimalBehaviourComp.AnimalState, n_ = 4, a.pedido
+a.ponto = lua.eval("{ X = 40000, Y = 0, Z = 0 }")
+c.quadro(h, False, g.B)
+confere(a.pedido == n_ + 1 and a.ponto.X < 9000, "a simulação mandou andar para trás: nosso ponto volta no mesmo quadro, antes de o bicho virar")
+c.quadro(h, False, g.B)
+confere(a.pedido == n_ + 1, "sem ordem nova da simulação, nada é pedido de novo")
 a.AnimalBehaviourComp.Vocalization = 1
 c.quadro(h)
 confere(a.AnimalBehaviourComp.Vocalization == 255 and a.AnimalBehaviourComp.bCanExecuteVocalization is False, "silêncio: não responde à chamada gritando")
@@ -274,6 +278,43 @@ a.AnimalBehaviourComp.AnimalState, a.AnimalBehaviourComp.BehaviourStateValue = 8
 a.empurrado = False
 c.quadro(h)
 confere(a.AnimalBehaviourComp.BehaviourStateValue == 3 and not a.empurrado, "fugindo: a animação de correr do jogo não é trocada, nem no primeiro quadro")
+
+# 30/12 17h11 (dono: "o primeiro chegou e o resto ficou parado lá para trás… só parar de chamar quando todos chegarem")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+g.B.fica_s = 60
+um, longe = g.bicho("um", "Elk", 3000.0, 0.0), g.bicho("longe", "Elk", 16000.0, 0.0)
+h = c.escolher(g.B, S, lua.table())
+confere(len(h.animais) == 2, "quem está a 130 m do primeiro é do mesmo bando")
+fim, _ = roda(h, 100)
+confere(fim is None and dist(um) < 9 and not h.animais[2].chegou and dist(longe) < 160, "o primeiro chegou há mais de 1 min: segue trazendo o outro")
+fim, _ = roda(h, 400)
+confere(fim == "ficou" and dist(longe) < 12, "a visita só conta depois que o último chega")
+
+# 30/12 17h31 (dono: "tentam voltar e são forçados a andar pra frente"): quem chegou não é deixado sair para ser trazido de volta
+um.ponto = lua.eval("{ X = 40000, Y = 0, Z = 0 }")
+um.parou = 0
+c.quadro(h, False, g.B)
+confere(um.parou == 1, "já no comedouro: o caminho que o levaria embora não começa")
+um.ponto = lua.eval("{ X = 900, Y = 0, Z = 0 }")
+c.quadro(h, False, g.B)
+confere(um.parou == 1, "já no comedouro: passear por perto pode")
+
+# 30/12 17h33 (dono: "um grito quando aceita o comando, e outros a cada 100 m que andar")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+for i in range(2):
+    g.bicho(f"g{i}", "Elk", 45000.0, i * 900.0)
+h = c.escolher(g.B, S, lua.table())
+h.avisa = True
+gritos = []
+for _ in range(1500):
+    if roda(h, 0.3)[0]:
+        break
+    if h.grita:
+        gritos.append(h.d if not gritos else min(p.d for p in h.animais.values()))
+        h.grita = None
+confere(len(gritos) == 5 and all(7000 < x - y < 14000 for x, y in zip(gritos, gritos[1:])), f"450 m: um grito ao aceitar e um a cada 100 m ({[round(x / 100) for x in gritos]})")
 
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)

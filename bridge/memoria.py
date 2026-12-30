@@ -35,7 +35,7 @@ if sys.platform == "win32":
     K32 = ctypes.WinDLL("kernel32", use_last_error=True)
     PROCESS_QUERY_INFORMATION, PROCESS_VM_READ = 0x0400, 0x0010
     TH32CS_SNAPPROCESS, TH32CS_SNAPMODULE, TH32CS_SNAPMODULE32 = 0x2, 0x8, 0x10
-    MEM_COMMIT, PAGE_GUARD = 0x1000, 0x100
+    MEM_COMMIT, PAGE_GUARD, SEM_CACHE = 0x1000, 0x100, 0x200 | 0x400
     LEGIVEL = {0x02, 0x04, 0x08, 0x20, 0x40, 0x80}
     ESCREVIVEL = {0x04, 0x08, 0x40, 0x80}
 
@@ -128,7 +128,8 @@ class Leitor:
         while not BLOQUEADO and self.h and K32.VirtualQueryEx(self.h, ctypes.c_void_p(end), ctypes.byref(mbi), ctypes.sizeof(mbi)):
             base, tam = mbi.BaseAddress, mbi.RegionSize
             prot = mbi.Protect & 0xFF
-            if mbi.State == MEM_COMMIT and not (mbi.Protect & PAGE_GUARD) and prot in (ESCREVIVEL if so_escrita else LEGIVEL):
+            # 30/12: fora a memória que o jogo divide com a placa de vídeo (sem cache: ler é lento e atrapalha os quadros)
+            if mbi.State == MEM_COMMIT and not (mbi.Protect & (PAGE_GUARD | SEM_CACHE)) and prot in (ESCREVIVEL if so_escrita else LEGIVEL):
                 yield base, tam
             end = base + tam
             if tam == 0 or end >= 0x7FFFFFFFFFFF:
@@ -209,6 +210,12 @@ def _contem_desenho(d, i):
     return None
 
 
+def descansar(comeco, partes=3):
+    """30/12 (dono: "tá pesando demais o jogo"): depois de cada bloco a busca dorme `partes` vezes o tempo que gastou, para
+    nunca ocupar um núcleo do processador nem segurar o resto do app."""
+    time.sleep(max(0.002, partes * (time.perf_counter() - comeco)))
+
+
 def achar_rastro(lt, parar=None):
     """Varre a memória viva do jogo atrás do contêiner. Devolve o endereço X (ou None)."""
     melhor = None
@@ -218,7 +225,7 @@ def achar_rastro(lt, parar=None):
             if parar and parar():
                 return None
             n = min(BLOCO, tam - off)
-            time.sleep(0.002)                           # 06/12 23h46: deixa o resto do app trabalhar durante a busca
+            comeco = time.perf_counter()
             ini = max(0, off - 0x40)                    # 0x40 antes: o desenho começa 0x30 antes do par
             d = lt.ler(base + ini, n + (off - ini) + 16) or lt.ler(base + ini, n + (off - ini))
             if d:
@@ -232,6 +239,7 @@ def achar_rastro(lt, parar=None):
                             melhor = (base + ini + i, usados)
                     i = d.find(_CAP, i + 4)
             off += n
+            descansar(comeco)
     return melhor[0] if melhor else None
 
 
@@ -558,7 +566,7 @@ def _reg_local(d, o):
 
 def achar_tabela_local(lt, posicoes, tol_m=100.0, parar=None):
     """posicoes: {id: (x_cm, y_cm)} de bichos perto agora. Devolve (início, n) da tabela ou None."""
-    alvos = {struct.pack("<i", int(i)): (x / 100.0, y / 100.0) for i, (x, y) in list(posicoes.items())[:10]}
+    alvos = {struct.pack("<i", int(i)): (x / 100.0, y / 100.0) for i, (x, y) in list(posicoes.items())[:2]}
     if not alvos:
         return None
     for base, tam in lt.regioes():
@@ -567,7 +575,7 @@ def achar_tabela_local(lt, posicoes, tol_m=100.0, parar=None):
             if parar and parar():
                 return None
             n = min(BLOCO, tam - off)
-            time.sleep(0.002)
+            comeco = time.perf_counter()
             d = lt.ler(base + off, n + REG_LOCAL) or lt.ler(base + off, n)
             if d:
                 for p, (px, py) in alvos.items():
@@ -580,6 +588,7 @@ def achar_tabela_local(lt, posicoes, tol_m=100.0, parar=None):
                                 return achado
                         i = d.find(p, i + 4)
             off += n
+            descansar(comeco)
     return None
 
 
@@ -627,6 +636,12 @@ def _limites_tabela(lt, a, maximo=600):
     return (ini_lido + ini, n) if vivos >= 2 else None
 
 
+# 30/12 17h20 (dono: "tá pesando demais o jogo"): a tabela muda de lugar sempre que os bichos em volta mudam. Andando, a busca nunca
+# chegava ao fim e recomeçava: o app passava 100% do tempo lendo a memória inteira do jogo (uns 120 ms por bloco de 4 MB). Agora só
+# procura com os mesmos bichos por perto há QUIETO_S, para depois de BUSCA_S ou se eles mudarem, e desiste depois de TENTATIVAS.
+QUIETO_S, BUSCA_S, ENTRE_BUSCAS_S, TENTATIVAS = 60, 240, 600, 3
+
+
 class TabelaLocal:
     """lideres(posicoes) -> {id: {"lider": id ou -1, "grupo": n}} dos bichos perto, ou None (procurando/sem jogo)."""
 
@@ -637,15 +652,24 @@ class TabelaLocal:
         self.cache, self.cache_ts = None, 0.0
         self.buscando, self.ultima_busca = False, 0.0
         self.estado, self.falhas = "parado", 0
+        self.perto, self.quieto_desde = frozenset(), 0.0
+
+    def _mesmos(self, posicoes, agora):
+        """Os bichos por perto são quase os mesmos há QUIETO_S? (andando ou de carro eles mudam o tempo todo)"""
+        ids = frozenset(posicoes or ())
+        if not ids or len(ids & self.perto) < 0.7 * max(len(ids), len(self.perto)):
+            self.perto, self.quieto_desde = ids, agora
+        return bool(ids) and agora - self.quieto_desde >= QUIETO_S
 
     def _buscar(self, lt, posicoes):
+        fim, desde = time.time() + BUSCA_S, self.quieto_desde
         try:
             self.estado = "procurando"
-            t = achar_tabela_local(lt, posicoes)
+            t = achar_tabela_local(lt, posicoes, parar=lambda: BLOQUEADO or time.time() > fim or self.quieto_desde != desde)
             with self.trava:
                 self.tab = t
                 self.estado = "achou" if t else "não achou"
-                self.falhas = 0 if t else self.falhas + 1
+                self.falhas = 0 if t else self.falhas + (self.quieto_desde == desde)      # parou porque você andou: não conta
         except Exception as e:
             self.estado = f"erro: {e}"
         finally:
@@ -655,13 +679,14 @@ class TabelaLocal:
         if sys.platform != "win32":
             return None
         with self.trava:
+            quieto = self._mesmos(posicoes, time.time())
             if self.cache is not None and time.time() - self.cache_ts < validade:
                 return self.cache
             try:
                 if self.lt is None or self.lt.pid != Leitor._pid():
                     if self.lt is not None:
                         self.lt.fechar()
-                    self.lt, self.tab = Leitor(), None
+                    self.lt, self.tab, self.falhas = Leitor(), None, 0
             except Exception as e:
                 self.estado, self.cache, self.lt = f"sem jogo ({e})", None, None
                 return None
@@ -680,10 +705,8 @@ class TabelaLocal:
                     if not posicoes or any(i in out for i in posicoes):
                         self.cache, self.cache_ts, self.estado = out, time.time(), "ao vivo"
                         return out
-                self.tab = None
-            # 14/12: as 3 primeiras tentativas sem achar voltam em 2 min (bichos acabando de carregar); depois, 10 min
-            espera = (120 if self.falhas <= 3 else 600) if self.estado == "não achou" else 60
-            if posicoes and not self.buscando and time.time() - self.ultima_busca > espera:
+                self.tab, self.estado = None, "mudou de lugar"
+            if quieto and not self.buscando and self.falhas < TENTATIVAS and time.time() - self.ultima_busca > ENTRE_BUSCAS_S:
                 self.buscando, self.ultima_busca = True, time.time()
                 threading.Thread(target=self._buscar, args=(self.lt, dict(posicoes)), daemon=True, name="lider").start()
             self.cache = None
@@ -693,7 +716,10 @@ class TabelaLocal:
 TABELA_LOCAL = TabelaLocal()
 
 
-def lideres_perto(posicoes):
+def lideres_perto(posicoes, eu=None):
+    """eu: posição do caçador; a busca usa os bichos mais perto dele, que com certeza estão na tabela do jogo."""
+    if isinstance(eu, dict) and "x" in eu:
+        posicoes = dict(sorted((posicoes or {}).items(), key=lambda i: (i[1][0] - eu["x"]) ** 2 + (i[1][1] - eu["y"]) ** 2))
     if BLOQUEADO:
         return None
     try:

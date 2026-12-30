@@ -137,6 +137,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_autoandar.py
 
+      - name: O app não pesa no jogo (busca na memória só parado e com folga)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_leveza.py
+
       - name: Rapidez do app no Windows (o ciclo não espera a leitura do save)
         env:
           PYTHONIOENCODING: utf-8

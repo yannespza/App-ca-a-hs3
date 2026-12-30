@@ -383,7 +383,7 @@ end
 -- 30 s com o milho cheio, 45 s na metade, 1 min no fim
 function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
 
-local CD = nil              -- conduzir.lua
+local CD, GR = nil, nil     -- conduzir.lua e grito.lua
 local ultima = {}           -- id -> hora do último pedido
 local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
 local bandos = {}           -- id -> o bando que este comedouro está trazendo
@@ -411,7 +411,7 @@ local function soltar(id, por, ctx)
     local paz = por == "susto" and 240 or por == "desmontado" and 0 or 1200
     for _, p in ipairs(h.animais) do evitar[p.nome] = agora + paz end
     proximo[id] = agora + (por == "susto" and 180 or por == "ficou" and 120 or 30)
-    ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
+    ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. (h.susto and " " .. tostring(h.susto) or "") .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
 end
 
 -- a chamada do jogo, sem som. Devolve true, ou nil e o motivo ("item" = tente de novo já). Também usada por guiados.lua
@@ -439,10 +439,12 @@ function M.chamada(b, esp, raio_m, ctx, pawn)
     return true
 end
 
+-- 30/12 17h25 (dono: "tá pesando demais o jogo"): cada chamada faz o jogo carregar o item da isca do disco, no meio de um quadro (até 60 ms).
+-- Quem está de pé, comendo ou andando vem só com a condução; a chamada ficou para levantar quem está deitado.
 local function chamar(id, b, h, ctx, pawn)
-    local vindo, longe = false, 0
-    for _, p in ipairs(h.animais) do if not p.chegou then vindo = true end; longe = math.max(longe, p.d or 0) end
-    if travado or not vindo or os.time() - (ultima[id] or 0) < M.intervalo(b.milho) or preso(h.esp, b) then return end
+    local dorme, longe = false, 0
+    for _, p in ipairs(h.animais) do if p.deitado and not p.chegou then dorme = true end; longe = math.max(longe, p.d or 0) end
+    if travado or not dorme or os.time() - (ultima[id] or 0) < M.intervalo(b.milho) or preso(h.esp, b) then return end
     ultima[id] = os.time()
     local foi, e = M.chamada(b, h.esp, longe / 100 + 5, ctx, pawn)
     if e == "item" then ultima[id] = os.time() - M.intervalo(b.milho) + 3; return end       -- item descartado na hora: já tenta de novo
@@ -470,28 +472,65 @@ local function atrair(l, eu, ctx, pawn)
             for n, ate in pairs(evitar) do if ate <= agora then evitar[n] = nil end end
             for _, h in pairs(bandos) do for _, p in ipairs(h.animais) do evitar[p.nome] = agora + 5 end end      -- um bando, um comedouro
             local h = CD.escolher(b, function(esp) return daLista(esp, b.tipo) end, evitar)
-            if h then bandos[id] = h; ctx.log(string.format("comedouro %s: bando de %d (%s) a %.0f m", id, #h.animais, h.esp, h.d / 100)) end
+            if h then h.avisa, h.log = true, ctx.log; bandos[id] = h; ctx.log(string.format("comedouro %s: bando de %d (%s) a %.0f m", id, #h.animais, h.esp, h.d / 100)) end
             break                                               -- uma escolha por passada
         end
     end
     for id, h in pairs(bandos) do chamar(id, l[id], h, ctx, pawn) end
 end
 
+-- monta a próxima peça que falta. Devolve true se ainda faltam outras
+local function porUma(id, b, ctx, pc, pawn)
+    local m, falta = montados[id], nil
+    local function proxima()
+        for _, p in ipairs(pecasDe(b)) do
+            if not (m and m.atores[p.nome]) and (b.cheio or not (p.milho or p.isca)) then return p end
+        end
+    end
+    falta = m and proxima()
+    if not falta then return false end
+    local okP, r
+    if b.tipo == "milho" then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
+    else okP, r = pcall(porCarne, pc, pawn, b, falta, m.chao, ctx.DIR) end
+    if not okP then ctx.log("comedouro " .. id .. ", " .. falta.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = falta.nome; return false end
+    m.atores[falta.nome] = r
+    return proxima() ~= nil
+end
+
 -- a cada quadro (main.lua)
 local passoEm = 0
+local fila = nil            -- as outras peças deste segundo: uma por vez, para não pesar num quadro só
 function M.calar()
+    if fila and os.clock() - fila.em >= 0.3 then
+        local f, pc, pawn = fila, LG.jogador()
+        fila = nil
+        if pc and montados[f.id] and lugares[f.id] and not falhou[f.id] and porUma(f.id, lugares[f.id], f.ctx, pc, pawn) and f.n > 1 then
+            fila = { id = f.id, ctx = f.ctx, n = f.n - 1, em = os.clock() }
+        end
+    end
     if not next(bandos) then return end
     local anda = os.clock() - passoEm >= 0.2
     if anda then passoEm = os.clock() end
     for id, h in pairs(bandos) do
         if anda and not h.fim and lugares[id] then h.fim = CD.passo(h, lugares[id]) end
-        if not h.fim then CD.quadro(h) end
+        if not h.fim then CD.quadro(h, false, lugares[id]) end
+        if h.grita then
+            local nome, ok, r = h.grita, false, nil
+            h.grita = nil
+            local a, _, pawn = LG.ator(nome), LG.jogador()
+            if a and pawn and GR then
+                local l = pawn:K2_GetActorLocation()
+                ok, r = pcall(function() return GR.dar(a, h.esp, LG.distancia(a:K2_GetActorLocation(), l.X, l.Y), h.gritou) end)
+            end
+            if h.log and (h.gritou == 1 or not ok or r ~= true) then h.log("comedouro " .. id .. ": grito " .. h.gritou .. (ok and r == true and " tocado" or " não saiu (" .. tostring(r) .. ")")) end
+        end
     end
 end
 
 -- uma peça por passada, 1 por segundo (3 nos outros modelos); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
+    if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))() end
     if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
     if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
@@ -522,15 +561,8 @@ function M.sincronizar(ctx)
                 if c then m = { chao = c, atores = {}, topo = {} }; montados[id] = m end
             end
             if m then
-                for _ = 1, b.tipo == "milho" and 1 or 3 do          -- os outros têm muitas peças pequenas: 3 por segundo
-                    local okP, r
-                    if b.tipo == "milho" then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
-                    else okP, r = pcall(porCarne, pc, pawn, b, falta, m.chao, ctx.DIR) end
-                    if not okP then ctx.log("comedouro " .. id .. ", " .. falta.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = falta.nome; return end
-                    m.atores[falta.nome] = r
-                    falta = proxima()
-                    if not falta then return end
-                end
+                -- os outros têm muitas peças pequenas: 3 por segundo, separadas (M.calar)
+                if porUma(id, b, ctx, pc, pawn) and b.tipo ~= "milho" then fila = { id = id, ctx = ctx, n = 2, em = os.clock() } end
                 return
             end
         end
