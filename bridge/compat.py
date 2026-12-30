@@ -38,7 +38,7 @@ NOMES = {
     "cao": "Comandos do cão pelo app", "relevo": "Relevo e visão da espreita", "mapa_itens": "Barracas e espreita no mapa do jogo",
     "barraca3d": "Barraca 3D no jogo", "imagens": "Leitura de ícones e fotos do jogo", "feridos": "Feridos e abatidos no mapa",
     "horarios": "Agenda das espécies", "situacoes": "Cards de som, zona e pegada",
-    "trofeus": "Sala de troféus do jogo",
+    "trofeus": "Sala de troféus do jogo", "tocas": "Tocas e caça pequena",
 }
 
 

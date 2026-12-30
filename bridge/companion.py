@@ -41,6 +41,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import carreira
+import janela
 import extras
 import imagens
 import iniciantes
@@ -7215,9 +7216,12 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             }
 
 
-def abrir_janela(url):
+def abrir_janela(url, guardada=None, principal=False):
     """Abre o app numa janela própria (modo aplicativo do Edge/Chrome), sem barra de navegador. Sem nenhum dos dois, abre
-    no navegador padrão."""
+    no navegador padrão. principal: a janela do app, que abre como foi fechada (guardada = cfg["janela_pc"], janela.py)."""
+    opcoes = janela.args(guardada) if principal else list(janela.PADRAO)
+    if principal:
+        url = janela.com_marca(url)
     for exe in tela_jogo.navegadores():
         # 02/12: o perfil da janela (cache do Edge, ~600 MB) saiu da pasta do app, que fica no OneDrive: lá o
         # OneDrive ficava enviando arquivo de cache o tempo todo, inclusive durante o jogo. Agora fica no
@@ -7226,7 +7230,7 @@ def abrir_janela(url):
         perfil = os.path.join(local, "HS3Companion", "perfil_janela") if local else os.path.join(BASE_DIR, "perfil_janela")
         try:
             env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}
-            subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900", f"--user-data-dir={perfil}",
+            subprocess.Popen([exe, f"--app={url}", *opcoes, f"--user-data-dir={perfil}",
                               "--no-first-run", "--no-default-browser-check", "--disable-component-update"], env=env)
             return True
         except Exception:
@@ -7873,6 +7877,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.responder(200, {"ok": True, "reiniciar": "ligado" in corpo})
         if p == "/api/mochila_jogo":   # 26/12: a mochila por cima do jogo pede para fechar
             return self.responder(200, APP.mochila_jogo_pedido(corpo.get("acao"), corpo.get("nome")))
+        if p == "/api/janela":   # 30/12: onde a janela do app está, para abrir igual da próxima vez (janela.py)
+            j = janela.limpar(corpo) if self.local() else None
+            if j and j != APP.cfg.get("janela_pc"):
+                APP.cfg["janela_pc"] = j
+                salvar_json(CONFIG_PATH, APP.cfg)
+            return self.responder(200, {"ok": bool(j)})
         if p == "/api/tela":   # 09/12: tamanho da janela do app do PC no registro (layout que muda ao abrir o jogo)
             if self.local() and str(corpo.get("t", ""))[:200] != getattr(APP, "_tela_txt", None):   # só quando muda
                 APP._tela_txt = str(corpo.get("t", ""))[:200]
@@ -8107,7 +8117,7 @@ def main():
     if porta_em_uso(cfg["porta"]):
         if porta_e_do_companion(cfg["porta"]):
             # já está rodando: só abre a janela de novo
-            abrir_janela(url)
+            abrir_janela(url, cfg.get("janela_pc"), True)
         else:
             aviso_porta_ocupada(cfg["porta"])
         return
@@ -8188,7 +8198,7 @@ def main():
         servidor = Servidor(("127.0.0.1", porta), Handler)
     print(f"App aberto em {url}  (deixe esta janela aberta enquanto joga)")
     if APP.cfg.get("abrir_navegador") and "--sem-navegador" not in sys.argv:
-        threading.Timer(1.0, lambda: abrir_janela(url)).start()
+        threading.Timer(1.0, lambda: abrir_janela(url, APP.cfg.get("janela_pc"), True)).start()
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:

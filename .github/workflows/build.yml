@@ -42,6 +42,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_servidor.py
 
+      - name: Testes da janela que abre como foi fechada
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_janela.py
+
       - name: Testes do desinstalador (jogo e pasta de mentira; no Windows, com a Lixeira de verdade)
         env:
           PYTHONIOENCODING: utf-8

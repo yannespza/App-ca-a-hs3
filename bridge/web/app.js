@@ -1644,7 +1644,7 @@ function irPara(aba) {
   if (!grupoDe(aba)) return;
   abaAtual = aba;
   document.body.dataset.aba = abaAtual;
-  try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); } catch {}
+  try { localStorage.setItem("hs3_parte_" + grupoDe(aba), aba); if (!NO_JOGO) localStorage.setItem("hs3_aba", aba); } catch {}
   desenharPartes();
   ["armario", "loja", "enciclopedia", "cacadas", "manejo", "trofeus", "pequena", "historia", "pinturas", "cameras"].forEach(a => $("painel-" + a).classList.toggle("ativo", a === abaAtual));
   if (abaAtual === "pequena" && typeof renderPequena === "function") renderPequena(true);     // 14/12: aba Caça pequena
@@ -1765,6 +1765,40 @@ function alternarVertical(forcar) {
   setTimeout(() => mapa.invalidateSize(), 80);
 }
 try { if (localStorage.getItem("hs3_vertical") === "1") setTimeout(() => alternarVertical(true), 0); } catch {}
+// 30/12 (usuário: "o app deve sempre abrir do mesmo jeito que foi fechado"): a aba em que você parou e as camadas do
+// mapa ficam guardadas neste aparelho. Depois de todos os scripts (cada camada já tem o seu "onchange").
+const CAMADAS_LEMBRADAS = ["f-pois", "f-zonas", "f-manejo", "f-estr", "f-animais", "f-trofeus"];
+addEventListener("DOMContentLoaded", () => {
+  if (NO_JOGO) return;                        // o painel dentro do jogo tem a memória dele (no_jogo.js)
+  CAMADAS_LEMBRADAS.forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    let v = null;
+    try { v = localStorage.getItem("hs3_c_" + id); } catch {}
+    if (v !== null && (v === "1") !== el.checked) { el.checked = v === "1"; try { el.dispatchEvent(new Event("change")); } catch (e) { console.error(e); } }
+    el.addEventListener("change", () => { try { localStorage.setItem("hs3_c_" + id, el.checked ? "1" : "0"); } catch {} });
+  });
+  let aba = null;
+  try { aba = localStorage.getItem("hs3_aba"); } catch {}
+  if (aba && aba !== abaAtual && grupoDe(aba)) { try { irPara(aba); } catch (e) { console.error(e); } }
+});
+// a janela do app do PC conta onde está (lugar, tamanho e se está maximizada): o app abre igual da próxima vez
+// (bridge/janela.py). Escondida ou minimizada não conta.
+(() => {
+  if (!/[?&]janela=1/.test(location.search)) return;
+  let t, ult = "";
+  const manda = () => {
+    if (document.hidden || outerWidth < 400 || outerHeight < 300 || screenX < -10000 || screenY < -10000) return;
+    const j = { x: screenX, y: screenY, w: outerWidth, h: outerHeight, max: outerWidth >= screen.availWidth && outerHeight >= screen.availHeight };
+    const s = JSON.stringify(j);
+    if (s === ult) return;
+    ult = s;
+    fetch("/api/janela", { method: "POST", headers: { "Content-Type": "application/json" }, body: s }).catch(() => { ult = ""; });
+  };
+  setTimeout(manda, 3000);
+  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(manda, 800); });
+  setInterval(manda, 5000);                   // mudar de lugar não avisa "resize"
+})();
 // 09/12 (usuário: "o layout do app muda ao entrar no jogo", com o jogo em janela sem borda): o app anota no
 // registro cada mudança de tamanho, escala e posição da janela, para ver o que o jogo muda ao abrir.
 (() => {

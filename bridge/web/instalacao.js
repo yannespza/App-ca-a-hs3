@@ -138,8 +138,10 @@ function desenharInstalacao() {
   if (typeof hiAjustes === "function") hiAjustes();
 }
 let ajAba = null;
+try { ajAba = localStorage.getItem("hs3_aj_aba"); } catch {}      // 30/12: Ajustes abre na aba em que você parou
 function ajTrocar(k) {
   ajAba = k;
+  try { localStorage.setItem("hs3_aj_aba", k); } catch {}
   document.querySelectorAll(".aj-abas button").forEach(b => b.classList.toggle("ativo", b.dataset.aj === k));
   document.querySelectorAll(".aj-pag").forEach(p => { p.hidden = p.dataset.aj !== k; });
   const c = document.querySelector(".mo-jan-corpo.inst");
