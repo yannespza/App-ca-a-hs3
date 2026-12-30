@@ -553,7 +553,7 @@ TECLA_PADRAO = "N"
 # ordem das sugestões: perto da mão esquerda (WASD) e os botões laterais do mouse primeiro
 SUGESTAO = ["N", "G", "H", "T", "Y", "X", "Mouse4", "Mouse5", "U", "P", "I", "Num0", "F10", "F11"]
 # teclas do próprio mod do app (F3 comedouro, F5 câmera, F6 andar sozinho, F7/F8/F9) e as do Windows/jogo que não aparecem na leitura
-TECLAS_DO_MOD = {"F3": "montar comedouro (app)", "F5": "câmera de trilha (app)", "F6": "andar sozinho (app)", "F7": "atalho do app", "F8": "atalho do app", "F9": "foto do troféu (app)"}
+TECLAS_DO_MOD = {"F3": "escolher comedouro (app)", "F5": "câmera de trilha (app)", "F6": "andar sozinho (app)", "F7": "atalho do app", "F8": "atalho do app", "F9": "foto do troféu (app)"}
 TECLAS_FIXAS = {"F12": "captura de tela da Steam"}
 # 09/12 (leitura do jogo do usuário em 10/12 08h41): usadas quando o mod ainda não mandou a lista
 TECLAS_JOGO_PADRAO = {"IA_Shortcut_Licenses": ["L"], "IA_Shortcut_HuntHistory": ["K"], "IA_Interact": ["E"], "IA_Crouch": ["LeftControl"],

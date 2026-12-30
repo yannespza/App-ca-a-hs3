@@ -8,6 +8,10 @@
 --      abrir seq arma item lista.png destaque.png larg alt topo altLinha atual id1,id2,...
 --      clique seq                             clicou onde o mouse está
 --      fechar seq
+--      modelos seq lista.jpg larg alt marcado x,y,l,a;x,y,l,a;... x,y,l,a|- acesa.png marca.png botao.png
+--                                             30/12 (dono: "tela de seleção ao jogo apertando F3... um botão COLOCAR"): cartões para
+--                                             escolher (clicar marca) e um botão ("-" = apagado); "fechada seq colocar n" = o escolhido
+--      vivo seq                               o app continua aqui (a tela de modelos pode ficar aberta mais que LIMITE)
 --  * aqui: mostra a imagem no HUD, solta o mouse, acende a linha debaixo dele e, no clique, troca a munição.
 --  * cards\munt_estado.txt = "aberta seq" | "recusada seq motivo" | "fechada seq motivo" (o app lê).
 --
@@ -18,7 +22,7 @@ _G.HS3_MUNT = _G.HS3_MUNT or {}
 local L = _G.HS3_MUNT
 local PASSO, LIMITE = 50, 20
 local SEM_TOQUE, RECOLHIDO, CENTRO = 3, 1, 2
-local IMG_LISTA, IMG_DESTAQUE = "HS3MuntLista", "HS3MuntDestaque"
+local IMG_LISTA, IMG_DESTAQUE, IMG_MARCA, IMG_BOTAO = "HS3MuntLista", "HS3MuntDestaque", "HS3MuntMarca", "HS3MuntBotao"
 
 local function ok(o) return o ~= nil and o:IsValid() end
 local function estado(ctx, t)
@@ -34,13 +38,40 @@ function M.linha(g, telaL, telaA, x, y)
     return n
 end
 
+-- na tela de modelos: o cartão (1, 2, ...), "botao", "dentro" (nada ali) ou nil (fora da tela de escolha)
+function M.area(g, telaL, telaA, x, y)
+    local px, py = x - (telaL - g.larg) / 2, y - (telaA - g.alt) / 2
+    if px < 0 or py < 0 or px > g.larg or py > g.alt then return nil end
+    local function em(r) return r and px >= r[1] and px <= r[1] + r[3] and py >= r[2] and py <= r[2] + r[4] end
+    for i, r in ipairs(g.areas) do if em(r) then return i end end
+    return em(g.botao) and "botao" or "dentro"
+end
+
+local function ret(t)
+    local x, y, l, a = t:match("^(%d+),(%d+),(%d+),(%d+)$")
+    return x and { tonumber(x), tonumber(y), tonumber(l), tonumber(a) } or nil
+end
+local function lerModelos(p, c)
+    if #c < 11 then return nil end
+    p.lista, p.larg, p.alt, p.marcado, p.areas = c[3], tonumber(c[4]), tonumber(c[5]), tonumber(c[6]), {}
+    for t in c[7]:gmatch("[^;]+") do
+        local r = ret(t); if not r then return nil end
+        p.areas[#p.areas + 1] = r
+    end
+    p.botao, p.figs = ret(c[8]), { c[9], c[10], c[11] }
+    if not (p.larg and p.alt and p.marcado) or not p.areas[p.marcado] or not p.lista:match("^[%w_%-]+%.jpg$") then return nil end
+    for _, n in ipairs(p.figs) do if not n:match("^[%w_%-]+%.png$") then return nil end end
+    return p
+end
+
 function M.lerPedido(t)
     local c = {}
     for v in ((t:match("^[^\r\n]*") or "") .. "\t"):gmatch("([^\t]*)\t") do c[#c + 1] = v end
     local p = { acao = c[1], seq = c[2] }
     if p.acao == "mao" then return p end
     if not p.seq or p.seq == "" then return nil end
-    if p.acao == "clique" or p.acao == "fechar" then return p end
+    if p.acao == "clique" or p.acao == "fechar" or p.acao == "vivo" then return p end
+    if p.acao == "modelos" then return lerModelos(p, c) end
     if p.acao ~= "abrir" or #c < 12 then return nil end
     p.arma, p.item, p.lista, p.destaque = c[3], c[4], c[5], c[6]
     p.larg, p.alt, p.topo, p.linha, p.atual = tonumber(c[7]), tonumber(c[8]), tonumber(c[9]), tonumber(c[10]), tonumber(c[11])
@@ -103,7 +134,7 @@ function M.fechar(ctx, motivo)
     local a = L.atual
     L.atual = nil
     if not a then return end
-    for _, img in ipairs({ a.img, a.dest }) do pcall(function() if ok(img) then img:SetVisibility(RECOLHIDO) end end) end
+    for _, img in ipairs(a.todas) do pcall(function() if ok(img) then img:SetVisibility(RECOLHIDO) end end) end
     local fez, e = pcall(prenderMouse, a)
     if not fez then ctx.log("munição na tela: devolver o mouse: " .. tostring(e)) end
     estado(ctx, "fechada " .. a.seq .. " " .. motivo)
@@ -118,7 +149,24 @@ local function mouse(a)
     return tela.X / esc, tela.Y / esc, m.X, m.Y
 end
 
+-- põe a imagem em cima de um retângulo da tela de escolha. Alinhada ao meio, a margem desloca a imagem inteira
+local function sobre(a, img, r)
+    local dx, dy = r[1] + r[3] / 2 - a.larg / 2, r[2] + r[4] / 2 - a.alt / 2
+    img.Slot:SetPadding({ Left = dx > 0 and dx or 0, Right = dx < 0 and -dx or 0, Top = dy > 0 and dy or 0, Bottom = dy < 0 and -dy or 0 })
+    img:SetVisibility(SEM_TOQUE)
+end
+
+local function acenderModelo(a)
+    local n = M.area(a, mouse(a))
+    if n == a.acesa then return n end
+    a.acesa = n
+    if type(n) == "number" then sobre(a, a.dest, a.areas[n]) else a.dest:SetVisibility(RECOLHIDO) end
+    if n == "botao" then sobre(a, a.imgBotao, a.botao) else a.imgBotao:SetVisibility(RECOLHIDO) end
+    return n
+end
+
 local function acender(a)
+    if a.areas then return acenderModelo(a) end
     local n = M.linha(a, mouse(a))
     if n == a.acesa then return n end
     a.acesa = n
@@ -136,14 +184,21 @@ local function abrir(ctx, p)
     local motivo = nil
     if _G.HS3_TELA_ABATE or not ok(pc) or not ok(pc.Pawn) then motivo = "agora_nao"
     elseif pc.bShowMouseCursor then motivo = "menu"         -- já há uma janela do jogo aberta
-    elseif ctx.mao() ~= p.item then motivo = "arma" end
+    elseif not p.areas and ctx.mao() ~= p.item then motivo = "arma" end
     if motivo then estado(ctx, "recusada " .. p.seq .. " " .. motivo); return end
     local img = pintar(pc, IMG_LISTA, ctx.DIR .. "cards\\" .. p.lista)
-    local dest = img and pintar(pc, IMG_DESTAQUE, ctx.DIR .. "cards\\" .. p.destaque)
-    if not img or not dest then estado(ctx, "recusada " .. p.seq .. " imagem"); return end
+    local dest = img and pintar(pc, IMG_DESTAQUE, ctx.DIR .. "cards\\" .. (p.areas and p.figs[1] or p.destaque))
+    p.todas = { img, dest }
+    if p.areas and dest then
+        p.imgMarca = pintar(pc, IMG_MARCA, ctx.DIR .. "cards\\" .. p.figs[2])
+        p.imgBotao = pintar(pc, IMG_BOTAO, ctx.DIR .. "cards\\" .. p.figs[3])
+        p.todas = { img, dest, p.imgMarca, p.imgBotao }
+    end
+    if not img or not dest or (p.areas and not (p.imgMarca and p.imgBotao)) then estado(ctx, "recusada " .. p.seq .. " imagem"); return end
     p.pc, p.img, p.dest, p.t0, p.janelas = pc, img, dest, os.time(), janelas()
     L.atual = p
     img:SetVisibility(SEM_TOQUE)
+    if p.areas then sobre(p, p.imgMarca, p.areas[p.marcado]) end
     soltarMouse(pc)
     estado(ctx, "aberta " .. p.seq)
     if L.laco then return end
@@ -167,6 +222,11 @@ end
 local function clique(ctx, a)
     local n = acender(a)
     if not n then return M.fechar(ctx, "fora") end
+    if a.areas then
+        if type(n) == "number" then a.marcado = n; sobre(a, a.imgMarca, a.areas[n])
+        elseif n == "botao" then M.fechar(ctx, "colocar " .. a.marcado) end
+        return
+    end
     if n == a.atual then return M.fechar(ctx, "mesma") end
     if ctx.mao() ~= a.item then return M.fechar(ctx, "arma") end
     M.fechar(ctx, "trocou " .. a.ids[n])
@@ -183,9 +243,10 @@ function M.passo(ctx)
     if p.acao == "mao" then return ctx.reler() end
     local a = L.atual
     local fez, e = pcall(function()
-        if p.acao == "abrir" then abrir(ctx, p)
+        if p.acao == "abrir" or p.acao == "modelos" then abrir(ctx, p)
         elseif a and a.seq == p.seq then
-            if p.acao == "clique" then clique(ctx, a) else M.fechar(ctx, "pedido") end
+            a.t0 = os.time()
+            if p.acao == "clique" then clique(ctx, a) elseif p.acao == "fechar" then M.fechar(ctx, "pedido") end
         end
     end)
     if fez then return end

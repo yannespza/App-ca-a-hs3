@@ -295,17 +295,24 @@ for tortura, chao, nome, quer in ((0.0, 0.0, "plano", (True, None)), (80.0, 0.0,
 
 # ------------------------------------------------------------ parte do app
 sys.path.insert(0, os.path.join(AQUI, "..", "bridge"))
+import contextlib  # noqa: E402
+
+import comedouro_tela  # noqa: E402
 import comedouros  # noqa: E402
+import municao_tela  # noqa: E402
+import voz_cao  # noqa: E402
 
 
-class App(comedouros.Comedouros):
+class App(comedouros.Comedouros, comedouro_tela.ComedouroTela, municao_tela.MunicaoTela):
     simular_windows = True
+    lock = contextlib.nullcontext()
 
     def __init__(self):
         self.cfg = {"pasta_mod": tempfile.mkdtemp(prefix="teste_comedouro_app_"), "comedouro_ligado": True}
         self.dados, self.cmd, self.avisos, self.res, self.dentro = {}, [], [], NV, True
         self.estado = {"pos": {"x": 1000.0, "y": 0.0, "z": 50.0}, "yaw": 0.0, "hora": 6.0, "chao": True, "moedas": {"Currency.Credits": 5000}}
 
+    def caminho(self, n): return os.path.join(self.cfg["pasta_mod"], n)
     def reserva(self): return self.res
     def nivel(self): return self.res
     def em_reserva(self): return self.dentro
@@ -332,14 +339,10 @@ confere(a.acao_comedouro({"acao": "montar"})["ok"] and a.cmd[-1].startswith("com
         "app: montar primeiro pergunta ao mod se o chão 10 m à frente serve")
 a.chao(False)
 confere(not any(c.startswith("cobrar") for c in a.cmd) and not a.comedouros() and "Nada foi cobrado" in a.avisos[-1], "app: chão inclinado: avisa e não cobra")
-n = len(a.cmd)
-a.comedouro_tecla()
-a.comedouro_tecla()
-confere(len(a.cmd) == n + 1, "app: F3 pede o lugar; o segundo toque seguido não conta")
+a.acao_comedouro({"acao": "montar"})
 a.chao()
 confere(a.cmd[-1].startswith("cobrar 500 "), "app: chão bom, cobra $500")
-a.comedouro_tecla()
-confere(a.cmd[-1].startswith("cobrar 500 ") and len(a.avisos) == 1, "app: F3 de novo enquanto paga não cobra outra vez")
+confere(not a.acao_comedouro({"acao": "montar"})["ok"] and a.cmd[-1].startswith("cobrar 500 "), "app: de novo enquanto paga não cobra outra vez")
 a.chao()
 confere(sum(c.startswith("cobrar") for c in a.cmd) == 1, "app: resposta repetida do mod não cobra de novo")
 a.cuidar_comedouros()
@@ -351,8 +354,8 @@ confere(a.le("comedouros_jogo.txt").split("\n")[1] == f"{cid}\t2000.0\t0.0\t50.0
 confere(not a.acao_comedouro({"acao": "montar"})["ok"], "app: não monta outro em cima (menos de 50 m)")
 u = App()
 confere(u.acao_comedouro({"acao": "modelo", "modelo": "urso"})["ok"] and u.comedouros_resumo()["modelo"] == "urso" and not u.cmd, "app: escolher o modelo não monta nem cobra")
-u.comedouro_tecla()
-confere(u.cmd[-1].endswith(" 0.0 urso"), "app: a F3 monta o modelo escolhido")
+u.acao_comedouro({"acao": "montar"})
+confere(u.cmd[-1].endswith(" 0.0 urso"), "app: monta o último modelo escolhido")
 u.chao()
 u.pagar()
 u.cuidar_comedouros()
@@ -363,9 +366,54 @@ u.chao()
 u.pagar()
 confere(u.comedouros()[1]["nome"] == "Comedouro de lobos 1", "app: cada modelo tem a sua contagem no nome")
 confere(not u.acao_comedouro({"acao": "modelo", "modelo": "peixe"})["ok"], "app: modelo desconhecido é recusado")
-a.comedouros()[0]["ts"] -= 10
-a.comedouro_tecla()
-confere("50 m" in a.avisos[-1], "app: F3 perto de outro comedouro avisa no jogo")
+confere("50 m" in a.comedouro_impede() and a.comedouro_impede() == a.acao_comedouro({"acao": "montar"})["erro"], "app: o motivo que apaga o COLOCAR é o mesmo que recusa a montagem")
+
+# a tela de escolha da F3 (30/12): o app de verdade com um mod de mentira que responde aos pedidos
+JS = open(os.path.join(AQUI, "..", "bridge", "web", "app.js"), encoding="utf-8").read()
+confere(all(f'{k}: {{ nome: "{v[2]}", quem: "{v[3]}"' in JS for k, v in comedouros.Comedouros.MODELOS.items()), "tela da F3: mesmos modelos, nomes e bichos do botão do mapa")
+confere(all(os.path.exists(os.path.join(AQUI, "..", "bridge", "web", "img", f"comedouro_{k}.jpg")) for k in comedouros.Comedouros.MODELOS), "tela da F3: todo modelo tem foto")
+
+
+class Tela(App):
+    def __init__(self, respostas):
+        super().__init__()
+        self.respostas, self.pedidos = respostas, []
+
+    def _munt_mandar(self, *c):
+        self.pedidos.append(c)
+        r = self.respostas.get(c[0])
+        if r:
+            with open(self.caminho(os.path.join("cards", "munt_estado.txt")), "w") as f:
+                f.write(r.replace("SEQ", str(c[1])))
+        return True
+
+
+apertos = {}                                    # tecla -> leituras seguintes (True = apertada)
+voz_cao.tecla_foi_apertada = lambda vk: bool(apertos.get(vk) and apertos[vk].pop(0))
+voz_cao.jogo_na_frente = lambda: True
+comedouro_tela._botoes_trocados = lambda: False
+apertos[0x01] = [False, True, False]
+t = Tela({"modelos": "aberta SEQ", "clique": "fechada SEQ colocar 5"})
+modelo = t.comedouro_escolher()
+ped = t.pedidos[0]
+confere(modelo == "antilope" and t.cmd[-1].endswith(" antilope") and t.comedouro_modelo() == "antilope", "tela da F3: COLOCAR monta o modelo marcado, e ele fica como o último escolhido")
+confere(ped[5] == 1 and ped[6].count(";") == 5 and ped[7] != "-" and os.path.exists(t.caminho(os.path.join("cards", ped[2]))), "tela da F3: seis cartões, o último escolhido marcado e o botão aceso")
+apertos.update({0x01: [], 0x72: [True, False, True]})
+t = Tela({"modelos": "aberta SEQ"})
+confere(t.comedouro_escolher() is None and t.pedidos[-1][0] == "fechar" and not t.cmd, "tela da F3: a F3 de novo fecha sem montar (a que abriu, ainda apertada, não)")
+t = Tela({"modelos": "aberta SEQ"})
+t.estado["moedas"] = {"Currency.Credits": 10}
+apertos.update({0x72: [], 0x1B: [False, True]})
+t.comedouro_escolher()
+confere(t.pedidos[0][7] == "-" and t.pedidos[-1][0] == "fechar", "tela da F3: sem dinheiro, o COLOCAR fica apagado; Esc fecha")
+t = Tela({"modelos": "recusada SEQ menu"})
+confere(t.comedouro_escolher() is None and "janela do jogo" in t.avisos[-1], "tela da F3: com uma janela do jogo aberta, diz por que não abriu")
+comedouro_tela.RESPOSTA_S = 0.1
+t = Tela({})
+confere(t.comedouro_escolher() is None and "abra o jogo uma vez" in t.avisos[-1], "tela da F3: jogo aberto com o mod antigo, pede para reabrir")
+t.cfg["comedouro_ligado"] = False
+t.comedouro_tecla()
+confere("Ajustes" in t.avisos[-1], "tela da F3: desligada em Ajustes, avisa no jogo")
 a.avisos.clear()
 lua, g, m, passo = jogo()
 os.replace(os.path.join(a.cfg["pasta_mod"], "comedouros_jogo.txt"), tmp + "comedouros_jogo.txt")

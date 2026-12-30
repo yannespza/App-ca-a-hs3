@@ -230,13 +230,16 @@ class MunicaoTela:
                 time.sleep(0.01)
         return False
 
-    def _munt_estado(self, seq):
-        """"aberta", "fechada" ou "recusada <motivo>" desta lista; None enquanto o mod não respondeu."""
+    def _munt_campos(self):
         try:
             with open(self.caminho(os.path.join("cards", "munt_estado.txt")), encoding="utf-8") as f:
-                p = f.read().split()
+                return f.read().split()
         except OSError:
-            return None
+            return []
+
+    def _munt_estado(self, seq):
+        """"aberta", "fechada" ou "recusada <motivo>" desta lista; None enquanto o mod não respondeu."""
+        p = self._munt_campos()
         if len(p) < 2 or p[1] != str(seq):
             return None
         return " ".join([p[0]] + p[2:3]) if p[0] == "recusada" else p[0]

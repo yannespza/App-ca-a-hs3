@@ -826,7 +826,7 @@ async function comedouro(acao, id, modelo) {
   if (!r.ok) perguntar(r.erro || "Não deu certo.", "Ok");
 }
 let comedouroAtual = "milho";
-// escolhe o modelo (vale também para a F3) e monta
+// escolhe o modelo e monta (no jogo, a F3 abre uma tela igual: bridge/comedouro_tela.py)
 async function modoComedouro() {
   const c = (ultimoEstado || {}).comedouros || {}, n = (c.lista || []).length;
   let atual = comedouroAtual;
@@ -835,7 +835,7 @@ async function modoComedouro() {
   fundo.innerHTML = `<div class="pergunta com-janela" role="dialog" aria-modal="true" aria-label="Comedouro">
     <div class="com-modelos" role="radiogroup" aria-label="Modelo">${Object.entries(COMEDOUROS).map(([k, t]) =>
       `<button class="com-modelo" role="radio" data-modelo="${k}"><img src="/img/comedouro_${k}.jpg" alt="" width="420" height="280"><b>${t.nome}</b><small>${t.quem}</small></button>`).join("")}</div>
-    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Chama os animais a até 400 m e para quando algum chega perto. A isca dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas.\n\nNo jogo, a tecla F3 monta o modelo marcado aqui.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
+    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Chama os animais a até 400 m e para quando algum chega perto. A isca dura 3 dias do jogo; quanto menos tem, mais espaçadas ficam as chamadas.\n\nNo jogo, a tecla F3 abre esta escolha na tela.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
     <div class="pergunta-botoes"><button class="btn-papel cinza" data-r="0">Fechar</button><button class="btn-papel verde" data-r="1">Montar agora</button></div></div>`;
   const marcar = () => fundo.querySelectorAll(".com-modelo").forEach((b) => { b.classList.toggle("ativo", b.dataset.modelo === atual); b.setAttribute("aria-checked", b.dataset.modelo === atual); });
   const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };

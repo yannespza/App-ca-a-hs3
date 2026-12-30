@@ -1,4 +1,4 @@
-"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso), carcaça (lobos) barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote, 30/12), pelo botão do mapa ou pela tecla F3.
+"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso), carcaça (lobos) barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote, 30/12), pelo botão do mapa ou pela tela da F3 no jogo (comedouro_tela.py).
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
 a menos de 10 m, alcance de 300 m (400 m desde as 21h20, nos três modelos). 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
@@ -15,16 +15,18 @@ class Comedouros:
     PRECO_COMEDOURO, PRECO_MILHO, MAX_COMEDOUROS = 500, 100, 10
     MILHO_H = 72.0                  # o milho dura 3 dias do jogo, contados só com você nesta reserva
     PERTO_ABASTECER = 3000          # cm
-    # modelo → (nome na lista, a isca nos avisos). O mod conhece os mesmos (TIPOS em comedouro.lua)
-    MODELOS = {"milho": ("Comedouro", "O milho"), "urso": ("Comedouro de urso", "A comida"), "lobo": ("Comedouro de lobos", "A carcaça"),
-               "porco": ("Comedouro de javali e queixada", "A comida"), "antilope": ("Comedouro de antílopes e carneiros", "A ração"),
-               "felino": ("Comedouro de felinos e coiote", "A carne")}
+    # modelo → (nome na lista, a isca nos avisos, título e bichos na tela de escolha do jogo). O mod conhece os mesmos (TIPOS em comedouro.lua)
+    MODELOS = {"milho": ("Comedouro", "O milho", "Milho", "Uapitis e veados"), "urso": ("Comedouro de urso", "A comida", "Urso", "Urso-negro"),
+               "lobo": ("Comedouro de lobos", "A carcaça", "Lobos", "Lobo-cinzento"),
+               "porco": ("Comedouro de javali e queixada", "A comida", "Javali e queixada", "Porco-feral e queixada"),
+               "antilope": ("Comedouro de antílopes e carneiros", "A ração", "Antílopes e carneiros", "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad"),
+               "felino": ("Comedouro de felinos e coiote", "A carne", "Felinos e coiote", "Lince, puma e coiote")}
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True
 
     def comedouro_modelo(self):
-        """O modelo que a F3 e o botão montam: o último escolhido no app."""
+        """O último modelo escolhido, no app ou na tela do jogo: já vem marcado."""
         m = self.dados.get("comedouro_modelo")
         return m if m in self.MODELOS else "milho"
 
@@ -41,6 +43,23 @@ class Comedouros:
 
     def _creditos(self):
         return (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+
+    def _comedouro_lugar(self):
+        """(x, y, z, yaw) do ponto 10 m à frente de onde você olha."""
+        p, yaw = self.estado["pos"], float(self.estado.get("yaw") or 0)
+        return (float(p["x"]) + math.cos(math.radians(yaw)) * 1000, float(p["y"]) + math.sin(math.radians(yaw)) * 1000, float(p.get("z") or 0), yaw)
+
+    def comedouro_impede(self):
+        """Por que não dá para montar aqui e agora (None = dá)."""
+        if not (self.estado or {}).get("pos") or self.estado.get("chao") is False:
+            return "Fique parado no chão."
+        lista = self.comedouros()
+        if len(lista) >= self.MAX_COMEDOUROS:
+            return f"Você já tem {self.MAX_COMEDOUROS} comedouros nesta reserva. Desmonte um primeiro."
+        cx, cy = self._comedouro_lugar()[:2]
+        if any(math.hypot(o["x"] - cx, o["y"] - cy) < 5000 for o in lista):
+            return "Já tem um comedouro a menos de 50 m daqui."
+        return "Créditos insuficientes." if self._creditos() < self.PRECO_COMEDOURO else None
 
     def acao_comedouro(self, corpo):
         if corpo.get("modelo") in self.MODELOS and corpo.get("acao") in ("modelo", "montar"):
@@ -65,14 +84,10 @@ class Comedouros:
             return {"ok": False, "erro": "Fique parado no chão."}
         x, y, z = float(p["x"]), float(p["y"]), float(p.get("z") or 0)
         if acao == "montar":
-            if len(lista) >= self.MAX_COMEDOUROS:
-                return {"ok": False, "erro": f"Você já tem {self.MAX_COMEDOUROS} comedouros nesta reserva. Desmonte um primeiro."}
-            yaw = float((self.estado or {}).get("yaw") or 0)
-            cx, cy = x + math.cos(math.radians(yaw)) * 1000, y + math.sin(math.radians(yaw)) * 1000       # 10 m à frente
-            if any(math.hypot(o["x"] - cx, o["y"] - cy) < 5000 for o in lista):
-                return {"ok": False, "erro": "Já tem um comedouro a menos de 50 m daqui."}
-            if self._creditos() < self.PRECO_COMEDOURO:
-                return {"ok": False, "erro": "Créditos insuficientes."}
+            impede = self.comedouro_impede()
+            if impede:
+                return {"ok": False, "erro": impede}
+            cx, cy, z, yaw = self._comedouro_lugar()
             ref = "ali" + uuid.uuid4().hex[:6]
             if not self.enviar_comando([f"comedouro_lugar {ref} {cx:.1f} {cy:.1f} {z:.1f} {yaw:.1f} {self.comedouro_modelo()}"]):
                 return {"ok": False, "erro": "O jogo não está respondendo."}
@@ -103,13 +118,10 @@ class Comedouros:
         self.avisar(texto, titulo="Comedouro", icone="trilha", sub=sub or ("Não deu" if erro else ""))
 
     def comedouro_tecla(self):
-        """F3 no jogo: igual ao botão do mapa, com um toque só. O segundo toque seguido não conta."""
-        p = getattr(self, "_com_pondo", None)
-        if (p and time.time() - p["ts"] < 5) or any(c.get("pendente") and time.time() - (c.get("ts") or 0) < 5 for c in self.comedouros()):
-            return
-        r = self.acao_comedouro({"acao": "montar"})
-        if not r["ok"]:
-            self._com_diz(r["erro"], erro=True)
+        """F3 no jogo, avisada pelo mod. Quem abre a tela de escolha é o app, que lê a tecla direto (comedouro_tela.py); aqui
+        só se diz por que ela não abriu."""
+        if not self.comedouro_ligado():
+            self._com_diz("Ligue primeiro em Ajustes: \"Comedouros\".", erro=True)
 
     def comedouro_lugar(self, ev):
         """O mod mediu o chão: serve, cobra e entra na lista; não serve, avisa e nada é cobrado."""

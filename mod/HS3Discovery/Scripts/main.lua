@@ -931,7 +931,7 @@ local function emitirTeclas()
     if teclaF8 then teclaF8 = false; emit("tecla", { tecla = "carro" }) end
     if teclaF7 then teclaF7 = false; emit("tecla", { tecla = "marca" }) end
     if teclaF5 then teclaF5 = false; emit("tecla", { tecla = "camera" }) end      -- 23/12: pôr uma câmera de trilha
-    if teclaF3 then teclaF3 = false; emit("tecla", { tecla = "comedouro" }) end   -- 29/12: montar um comedouro
+    if teclaF3 then teclaF3 = false; emit("tecla", { tecla = "comedouro" }) end   -- 29/12: comedouro (a tela de escolha, 30/12)
     if teclaF6 then              -- 04/12: andar sozinho pela rota do GPS do app (F6 de novo para)
         teclaF6 = false
         local A = _G.HS3_AUTO
@@ -948,7 +948,7 @@ pcall(function()
     RegisterKeyBind(Key.F7, function() teclaF7 = true end)   -- marcar este lugar no app
     RegisterKeyBind(Key.F6, function() teclaF6 = true end)   -- andar sozinho pela rota do app
     RegisterKeyBind(Key.F5, function() teclaF5 = true end)   -- pôr uma câmera de trilha do app
-    RegisterKeyBind(Key.F3, function() teclaF3 = true end)   -- montar um comedouro do app (F4 não: Alt+F4 fecha o jogo)
+    RegisterKeyBind(Key.F3, function() teclaF3 = true end)   -- escolher um comedouro do app (F4 não: Alt+F4 fecha o jogo)
 end)
 
 local abateHooked = false

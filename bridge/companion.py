@@ -83,6 +83,7 @@ from progresso import Progresso, reserva_de
 from pinturas import Pinturas
 from cameras import Cameras
 from comedouros import Comedouros
+from comedouro_tela import ComedouroTela
 from protecao import Protecao
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
@@ -764,7 +765,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
+class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, ComedouroTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -2080,7 +2081,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 r = self._cam_por({})
                 if not r.get("ok"):
                     self._cam_diz(r.get("erro"), erro=True)
-            elif ev.get("tecla") == "comedouro":  # F3 (29/12): monta um comedouro 10 m à frente
+            elif ev.get("tecla") == "comedouro":  # F3 (30/12): a tela de escolha (comedouro_tela.py)
                 self.comedouro_tecla()
             elif ev.get("tecla") == "marca":     # F7: marca este lugar no mapa do app
                 nv = self.nivel()
@@ -6774,6 +6775,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
             self._passo("cuidar_voz_cao", self.cuidar_voz_cao)
             self._passo("cuidar_luneta", self.cuidar_luneta)
             self._passo("cuidar_municao_tela", self.cuidar_municao_tela)
+            self._passo("cuidar_comedouro_tela", self.cuidar_comedouro_tela)
             self._passo("cuidar_mochila_jogo", self.cuidar_mochila_jogo)
             self._passo("cuidar_earl", self.cuidar_earl)
             self._passo("cuidar_ameacas", self.cuidar_ameacas)      # antes dos moradores: o motivo combina com a área

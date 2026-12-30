@@ -8,6 +8,7 @@ import tempfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(AQUI, "..", "bridge"))
 
+import comedouro_tela as ct  # noqa: E402
 import mochila_jogo as mj  # noqa: E402
 import municao_tela as mt  # noqa: E402
 import voz_cao  # noqa: E402
@@ -115,7 +116,7 @@ if LuaRuntime:
         PC = obj({ Pawn = obj({}), bShowMouseCursor = false })
         local raiz = obj({ GetChildrenCount = function() return #filhos end, GetChildAt = function(_, i) return filhos[i + 1] end,
             AddChildToOverlay = function(_, w) filhos[#filhos + 1] = w; w.Slot = obj({ SetHorizontalAlignment = function() end,
-                SetVerticalAlignment = function() end, SetPadding = function(_, p) w.pad = p.Top - p.Bottom end }); return w.Slot end })
+                SetVerticalAlignment = function() end, SetPadding = function(_, p) w.pad = p.Top - p.Bottom; w.lado = p.Left - p.Right end }); return w.Slot end })
         local hud = obj({ WidgetTree = obj({ RootWidget = raiz }) })
         JANELAS = 1
         function FindFirstOf(c) if c == "HS3PlayerController" then return PC end return hud end
@@ -199,6 +200,54 @@ if LuaRuntime:
         app._munt_mandar("abrir", 8, "so", "isto")
         M.passo(ctx)
         confere(acoes() == [] and not os.path.exists(os.path.join(tmp, "cards", "munt_cmd.txt")), "mod: pedido estragado é descartado")
+
+        # a tela de modelos de comedouro (F3, 30/12) usa o mesmo script
+        larg, alt, cart, bot = ct.areas(6)
+        ret = lambda r: ",".join(str(int(v)) for v in r)  # noqa: E731
+        lua.execute("AGORA = 1000; os.time = function() return AGORA end")
+
+        def modelos(seq, botao=bot, marcado=1):
+            app._munt_mandar("modelos", seq, "t.jpg", larg, alt, marcado, ";".join(map(ret, cart)), ret(botao) if botao else "-", "a.png", "m.png", "b.png")
+            M.passo(ctx)
+            return app._munt_estado(seq)
+
+        def ir(x, y):
+            g.MOUSE = lua.table(X=(3840 - larg) / 2 + x, Y=(2160 - alt) / 2 + y)
+            if g.FNS[1]:
+                g.FNS[1]()
+
+        def em_cima(nome, r):
+            w = g.REG[nome]
+            return w.vis == 3 and abs(w.lado - (r[0] + r[2] / 2 - larg / 2)) < 1 and abs(w.pad - (r[1] + r[3] / 2 - alt / 2)) < 1
+        g.PC.bShowMouseCursor = False
+        g.MAO = None
+        confere(modelos(20, marcado=2) == "aberta" and em_cima("HS3MuntMarca", cart[1]) and acoes() == ["solto"], "modelos: abre sem arma na mão, com o último escolhido marcado")
+        ir(cart[4][0] + 50, cart[4][1] + 50)
+        confere(em_cima("HS3MuntDestaque", cart[4]) and em_cima("HS3MuntMarca", cart[1]) and g.REG["HS3MuntBotao"].vis == 1, "modelos: o cartão debaixo do mouse acende, sem marcar")
+        pedir("clique", 20)
+        confere(em_cima("HS3MuntMarca", cart[4]) and app._munt_estado(20) == "aberta", "modelos: clicar marca e a tela continua aberta")
+        ir(10, 10)
+        pedir("clique", 20)
+        confere(app._munt_estado(20) == "aberta" and g.REG["HS3MuntDestaque"].vis == 1, "modelos: clicar num vão da tela não faz nada")
+        g.AGORA += 18
+        pedir("vivo", 20)
+        g.AGORA += 18
+        ir(bot[0] + 5, bot[1] + 5)
+        confere(app._munt_estado(20) == "aberta" and em_cima("HS3MuntBotao", bot), "modelos: com o app vivo ela não fecha sozinha; o botão acende")
+        pedir("clique", 20)
+        confere(app._munt_campos() == ["fechada", "20", "colocar", "5"] and acoes() == ["solto", "preso"][1:]
+                and all(g.REG[k].vis == 1 for k in ("HS3MuntLista", "HS3MuntDestaque", "HS3MuntMarca", "HS3MuntBotao")), "modelos: COLOCAR devolve o marcado, some tudo e o mouse volta ao jogo")
+        modelos(21, botao=None)
+        ir(bot[0] + 5, bot[1] + 5)
+        pedir("clique", 21)
+        confere(app._munt_estado(21) == "aberta", "modelos: com o COLOCAR apagado, clicar nele não faz nada")
+        ir(-30, 100)
+        pedir("clique", 21)
+        confere(app._munt_campos() == ["fechada", "21", "fora"], "modelos: clicar fora fecha sem escolher")
+        g.PC.bShowMouseCursor = False
+        g.MAO = "ID_X"
+        acoes()
+        confere(abrir(22) == "aberta" and g.REG["HS3MuntMarca"].vis == 1, "modelos: a lista de munição continua abrindo igual depois")
 else:
     print("(sem o pacote lupa: a parte do mod não rodou)")
 
