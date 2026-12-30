@@ -1,4 +1,4 @@
-# Fonte do guia em PDF (30/12/2026, v0.1.621)
+# Fonte do guia em PDF (30/12/2026, v0.1.623)
 
 Quatro arquivos Python; `python3 monta.py` gera o PDF (45 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
@@ -659,7 +659,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.621</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.623</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)
