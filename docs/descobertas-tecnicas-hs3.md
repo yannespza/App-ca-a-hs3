@@ -1747,6 +1747,19 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Urso a 218 m do ponto: levantou em ~10 s e veio em trechos, com paradas. O outro, a 644 m (fora dos 400), não se mexeu.
 - Peças: tambor `MilitaryProps_a/SM_Barrel_2` com Pitch -90, `Animals/Elk/AdultMale/SM_Elk_AdultMale_Corpse_a` (uapiti já aberto), `Clues/Carcass/SM_Carcass_*`.
 
+### A chamada serve para qualquer espécie (30/12 8h38-9h36, Texas, de manhã no jogo) ✅
+- Cópia da isca de lobo com o `TagName` trocado por uma espécie só (como no urso). Todas as testadas vieram, sem queda em ~100 chamadas.
+  Raio pedido: 400 m. Aoudads a mais de 800 m não mudaram de rumo.
+- Ritmo até o ponto: carneiro ~60 m/min (216 m → 3 m em ~4 min), aoudad ~55 nos primeiros 3 min (114 m → 11 m em 5 min), antilocapra 115 m → 11 m em ~1,5 min,
+  nilgai ~30, órix ~30, coiote ~17, porco-feral 7 a 13 (235 m → 15 m em 27 min), queixada ~6, lince-pardo ~5 m/min.
+  Chegada vista: carneiro, aoudad, antilocapra, nilgai e porco. Órix, coiote, lince-pardo e queixada: vindo, chegada não vista. Puma e lince: não testados.
+- `Animals.Types.Sheep.Bighorn` (sem o `.Texas`) e `Animals.Types.Canine.Coyote` (sem `.Plains`) funcionam: a etiqueta mãe pega as filhas.
+- **Duração não muda o ritmo:** 30 s repetidos a cada 30 s = 300 s de uma vez (nilgai e aoudad, bandos diferentes).
+- **Quem já foi chamado fica preso ao primeiro ponto:** chamado para outro lugar, não mudou de rumo em ~6,5 min (órix, nilgai, carneiro).
+- Todos os scripts de sonda dividem os mesmos globais (`NOME`, `DURA`...): dois rodando juntos se atrapalham.
+- Malhas inteiras de animal (`HS3Animals/Animals/<espécie>/<idade>/SM_..._a`) servem de enfeite: `roll = 90` pendura, `pitch = 90` deita.
+- Material com imagem nossa (lona da barraca, parâmetro `BC`) também no cubo do motor: bloco de sal. Água da tina: disco fino com `Props/Car/MI_Car_Glass`.
+
 ## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
 - **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para
   ele em trechos e ficaram a 3, 7, 10 e 11 m em ~6 min; ~1 min depois começaram a sair. Só vozes calmas (tipo 3), nenhum sinal de ansiedade.
