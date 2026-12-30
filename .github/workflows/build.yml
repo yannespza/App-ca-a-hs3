@@ -147,6 +147,11 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: python tools/teste_grito.py
 
+      - name: Controle populacional (cada animal em um lugar só, nada da lista dá multa)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/teste_controle.py
+
       - name: Rapidez do app no Windows (o ciclo não espera a leitura do save)
         env:
           PYTHONIOENCODING: utf-8

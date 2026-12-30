@@ -29,7 +29,8 @@ MANEJO = {"abater": ((156, 59, 31), (156, 59, 31, 31), (125, 44, 20), "ABATER: M
           "jovem": ((138, 109, 30), (138, 109, 30, 31), (107, 83, 18), "ESPERAR: JOVEM, DEIXE CRESCER"),
           "trofeu": ((176, 132, 28), (201, 150, 43, 38), (122, 88, 10), "TROFÉU DA RESERVA"),
           "procurado": ((139, 26, 26), (139, 26, 26, 40), (110, 16, 16), "PROCURADO: O MACHO A ABATER DO BANDO"),
-          "defeso": ((40, 78, 120), (40, 78, 120, 34), (28, 58, 96), "DEFESO: ESPÉCIE FECHADA")}
+          "defeso": ((40, 78, 120), (40, 78, 120, 34), (28, 58, 96), "DEFESO: ESPÉCIE FECHADA"),
+          "cota": ((139, 26, 26), (139, 26, 26, 40), (110, 16, 16), "NÃO ABATA: COTA DO ANO ESGOTADA")}
 ALVO = {"fatal": ((58, 35, 22), (58, 35, 22, 36)), "ferido": ((192, 57, 43), (192, 57, 43, 36)),
         "incerto": ((163, 68, 28), (163, 68, 28, 31))}
 

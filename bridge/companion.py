@@ -89,6 +89,7 @@ from comedouro_tela import ComedouroTela
 from guiados import Guiados
 from protecao import Protecao
 from vida_animais import VidaAnimais
+from controle import Controle
 from cruzado import Cruzado
 from recordes_lider import RecordesLider
 import historia
@@ -771,7 +772,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, ComedouroTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
+class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, ComedouroTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, Controle, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -1976,6 +1977,8 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                 membros = populacao.bando_de(pop, id_, ab.get("especie")) if pop else None
                 tam = len(membros) if membros else next((len(b["animais"]) for b in mb["bandos"].values() if any(str(a.get("id")) == id_ for a in b["animais"])), None)
                 ab["nota_manejo"] = manejo.nota_abate(ab, et, tam)
+                if pop and self.no_plano(id_):
+                    ab["do_plano"] = True              # 30/12: não gasta a cota do ano
                 if pop:
                     dq = censo.destaque(pop, id_, ab.get("especie"))
                     if dq and dq.get("posicao"):
@@ -1993,6 +1996,10 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                     if dfz and not inf:
                         inf = {"valor": 250, "motivo": f"abate em defeso (espécie fechada até o dia {dia_reserva.dia(dfz['ate'])})"}
                     cred = (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
+                    mc = self.multa_cota(id_, ab.get("especie"), (et or {}).get("papel"))       # 30/12: acima da cota do ano
+                    if mc and mc["valor"] > (inf or {}).get("valor", 0):
+                        # sem o valor inteiro, leva o que houver
+                        inf = dict(mc, valor=int(min(mc["valor"], cred))) if cred >= 1 else None
                     if inf and cred >= inf["valor"] and self.enviar_comando([f"cobrar {inf['valor']} fiscal{id_}"]):
                         ab["multa_fiscal"] = inf
             except Exception as e:
@@ -7727,6 +7734,10 @@ class Handler(BaseHTTPRequestHandler):
             with APP.lock:
                 nv = (q.get("reserva") or [None])[0] or APP.nivel()
                 return self.responder(200, marcos.familia(APP, nv, (q.get("id") or [None])[0]) or {"vazio": True})
+        if caminho == "/api/controle":             # 30/12: Manejo › Controle populacional
+            q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            with APP.lock:
+                return self.responder(200, APP.controle_populacional((q.get("reserva") or [None])[0]))
         if caminho == "/api/manejo_cruzado":       # 13/12: Manejo › Abates × reserva (sem localização)
             q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
             with APP.lock:

@@ -45,7 +45,8 @@ function alvejadoHtml(v) {
 function manejoHtml(m) {
   if (!m || !m.papel) return "";
   const t = { abater: "ABATER: menor genética do bando", proteger: "PROTEGER: melhor genética do bando", jovem: "ESPERAR: jovem, deixe crescer", trofeu: "TROFÉU DA RESERVA",
-    procurado: "PROCURADO: o macho a abater deste bando", defeso: "DEFESO: espécie fechada" }[m.papel] || m.papel;
+    procurado: "PROCURADO: o macho a abater deste bando", defeso: "DEFESO: espécie fechada",
+    cota: "NÃO ABATA: cota do ano esgotada" }[m.papel] || m.papel;
   return `<div class="ficha-manejo ${m.papel}"><b>${t}</b>${m.motivo ? `<small>${esc(m.motivo)}</small>` : ""}</div>`;
 }
 

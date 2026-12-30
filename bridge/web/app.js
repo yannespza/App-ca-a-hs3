@@ -3000,8 +3000,9 @@ function manejoAoVivoHtml(v) {
 let manejoVista = "geral", cruzReserva = null, cruzEspecie = null, cruzAssin = "";
 const manejoVistasHtml = () => `<div class="cac-abas mj-vistas">
     <button class="${manejoVista === "geral" ? "ativo" : ""}" onclick="trocarVistaManejo('geral')">Visão geral</button>
+    <button class="${manejoVista === "controle" ? "ativo" : ""}" onclick="trocarVistaManejo('controle')">Controle populacional</button>
     <button class="${manejoVista === "cruzado" ? "ativo" : ""}" onclick="trocarVistaManejo('cruzado')">Abates × reserva</button></div>`;
-function trocarVistaManejo(v) { manejoVista = v; manejoAssin = ""; cruzAssin = ""; $("painel-manejo").innerHTML = ""; renderManejo(); }
+function trocarVistaManejo(v) { manejoVista = v; manejoAssin = ""; cruzAssin = ""; ctrlAssin = ""; $("painel-manejo").innerHTML = ""; renderManejo(); }
 function cruzIdade(dias, classe) {
   if (dias == null) return classe ? esc(classe) : "–";
   const anos = dias / 365;
@@ -3129,8 +3130,10 @@ async function renderCruzado() {
 }
 async function renderManejo() {
   if (manejoVista === "cruzado") return renderCruzado();
+  if (manejoVista === "controle") return renderControle();
   let d;
   try { d = await (await fetch("/api/manejo")).json(); } catch { return; }
+  if (manejoVista !== "geral") return;      // trocou de vista enquanto a resposta vinha
   const assin = JSON.stringify(d);
   const p = $("painel-manejo");
   if (assin === manejoAssin && p.innerHTML) return;
@@ -3789,7 +3792,7 @@ function manejoBandosHtml(d, plano = "", cansadas = "") {
       Com o censo, a cota é 15% dos machos adultos + 5% das fêmeas adultas de cada espécie, pela população do início do ano.</p>
     ${cot}
     ${nts ? `<h3>Nota dos últimos abates</h3>${nts}<p class="item-sub">Pior macho do bando +3, macho maduro de genética fraca +2, troféu maduro +1, abate limpo +1; melhor do bando −3, jovem −2, fêmea de bando pequeno −1. A nota também soma na patente.</p>` : ""}
-    <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes › No jogo." : "Ligado (desligue em Ajustes › No jogo). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Só cobra se você tiver o dinheiro."}</p>${multas}
+    <h3>Fiscal do manejo</h3><p class="item-sub">${d.fiscal === false ? "Desligado em Ajustes › No jogo." : "Ligado (desligue em Ajustes › No jogo). Multa $300 por abater o macho marcado PROTEGER e $200 por fêmea de espécie com poucas fêmeas (menos de 6, ou menos fêmeas que machos). Acima da cota do ano: $1.000, $2.000 e $3.000 do terceiro animal em diante, menos para o pior macho do bando e para o que um contrato aceito pede."}</p>${multas}
     ${rels ? `<h3>Relatórios anuais</h3>${rels}` : ""}`;
 }
 

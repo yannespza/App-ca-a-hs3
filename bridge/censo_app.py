@@ -7,6 +7,7 @@ import time
 
 import ano_jogo
 import censo
+import controle
 import extras
 import manejo
 import missoes
@@ -427,6 +428,12 @@ class CensoManejo:
                 a["manejo"] = {"papel": "defeso", "motivo": f"espécie fechada até o dia {dia_reserva.dia(df['ate'])}: {df['motivo']}", "fonte": "censo"}
             elif str(id_).isdigit() and int(id_) in censo.procurados(pop) and (a.get("manejo") or {}).get("papel") == "abater":
                 a["manejo"] = dict(a["manejo"], papel="procurado")
+            # 30/12 (dono): com a cota do ano gasta a multa é pesada; a ficha avisa antes do tiro
+            mc = self.multa_cota(id_, esp, (a.get("manejo") or {}).get("papel")) if self.cfg.get("fiscal_manejo", True) else None
+            if mc:
+                antes = (a.get("manejo") or {}).get("motivo")
+                a["manejo"] = {"papel": "cota", "fonte": "censo", "motivo": f"Abater dá multa de ${mc['valor']:,} do fiscal".replace(",", ".")
+                               + f" ({mc['motivo']})." + (f" Este é {antes}." if antes and antes.startswith("o melhor") else "")}
         except Exception as e:
             print("ficha censo:", e)
         return a
@@ -497,7 +504,7 @@ class CensoManejo:
         fb = manejo.cotas(avist, abates, inicio, fim, nome_especie)
         if not (pop or censo_ini):
             return fb
-        cc = [x for x in censo.cotas(pop, censo_ini, abates_ano, nome_especie) if x["contados"] > 0]
+        cc = [x for x in censo.cotas(pop, censo_ini, [a for a in abates_ano if not controle.do_plano(a)], nome_especie) if x["contados"] > 0]
         tem = {x["tag"] for x in cc}
         tudo = cc + [x for x in fb if x["tag"] not in tem]
         tudo.sort(key=lambda x: (x["situacao"] != "estourou", -x["feitos"], -x["cota"], x["nome"] or ""))
