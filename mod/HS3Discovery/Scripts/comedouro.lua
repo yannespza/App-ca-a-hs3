@@ -14,7 +14,9 @@ local M = {}
 
 local PROPS = "/HS3Core/Props/"
 local MESA = 130                 -- altura do estrado (cm)
-local PERTO = 25000              -- monta só com você a até 250 m: de longe o chão medido sai errado (lição da barraca 3D)
+local PERTO = 25000              -- com você a até 250 m o chão já está carregado e é medido direto
+local LONGE = 80000              -- 30/12 19h22 (dono): de 250 a 800 m monta também, com o terreno carregado só ali enquanto monta (como a barraca 3D)
+local ACORDA_S, DESISTE_S, DENOVO_S = 2.5, 20, 300      -- espera do terreno; desiste; tenta de longe outra vez
 local INCLINA_MAX = 60           -- diferença de altura entre os pés (cm)
 local ITENS = "/HS3Weapons/Gear/"
 -- etiquetas que cada modelo serve; a mãe pega as filhas (Antelope = nilgai e órix; Sheep = carneiros e aoudad; Feline = linces e puma)
@@ -147,7 +149,27 @@ local CARNE = {
 }
 for _, modelo in pairs(CARNE) do for i, p in ipairs(modelo.pecas) do p.nome = "p" .. i end end
 M.CARNE = CARNE
-local function pecasDe(b) return b.tipo == "milho" and PECAS or CARNE[b.tipo].pecas end
+
+-- 30/12 19h22 (dono, com um arbusto na frente do comedouro a 236 m): estaca de 3 m com fita laranja, para achar de longe por cima do mato.
+-- Fica no canto livre de cada modelo; três pontas da fita, viradas para lados diferentes. Desliga em Ajustes ("fita" em comedouro.txt)
+local ESTACA = { milho = { -135, 60 }, urso = { -165, -70 }, lobo = { -40, -185 }, porco = { 175, 25 }, antilope = { -190, 40 }, felino = { -90, 20 } }
+local COM = {}                   -- modelo -> peças dele e as da estaca
+for tipo, l in pairs(ESTACA) do
+    local x, y, todas = l[1], l[2], {}
+    for _, p in ipairs(tipo == "milho" and PECAS or CARNE[tipo].pecas) do todas[#todas + 1] = p end
+    local fita = { { LOG, de = { x, y, -60 }, ate = { x + 4, y - 3, 318 }, g = 7 }, { CIL, x = x + 4, y = y - 3, z = 304, meio = true, med = { 11, 11, 12 }, laranja = true } }
+    for k = 0, 2 do                                             -- cada ponta: sai do nó para fora e depois cai
+        local r = math.rad(120 * k + 25)
+        local function em(d, z) return { x + 4 + d * math.cos(r), y - 3 + d * math.sin(r), z } end
+        local fora, desce = 17 + 5 * k, 262 - 9 * k
+        fita[#fita + 1] = { CUBO, de = em(3, 304), ate = em(fora, desce + 1), g = 0.4, larg = 10, laranja = true }
+        fita[#fita + 1] = { CUBO, de = em(fora, desce + 2), ate = em(fora + 4 - 3 * k, desce - 44 - 8 * k), g = 0.4, larg = 10, laranja = true }
+    end
+    for i, p in ipairs(fita) do p.nome, p.fita = "fita" .. i, true; todas[#todas + 1] = p end
+    COM[tipo] = todas
+end
+local comFita = false
+local function pecasDe(b) return comFita and COM[b.tipo] or b.tipo == "milho" and PECAS or CARNE[b.tipo].pecas end
 
 local LG = nil
 local function ok(o) return LG.ok(o) end
@@ -213,6 +235,8 @@ local function medir(pawn, b)
         c[p.nome] = z
         if p.pe then menor, maior = math.min(menor or z, z), math.max(maior or z, z) end
     end
+    c.centro = LG.terreno(pawn, b.x, b.y, b.z + 1500)
+    if not c.centro then return nil end
     if maior - menor > INCLINA_MAX then return false end
     c.mesa = maior + MESA
     return c
@@ -301,14 +325,14 @@ local function porCarne(pc, pawn, b, p, c, DIR)
     local cx = malha:GetBoundingBox()
     local mn = { cx.Min.X, cx.Min.Y, cx.Min.Z }
     local t = { cx.Max.X - mn[1], cx.Max.Y - mn[2], cx.Max.Z - mn[3] }
-    local L = { x = b.x, y = b.y, giro = b.giro + CARNE[b.tipo].vira }
+    local L = { x = b.x, y = b.y, giro = b.giro + (CARNE[b.tipo] and CARNE[b.tipo].vira or 0) }
     local e, pitch, giro, roll, x, y, z, meio
     if p.de then
         local dx, dy, dz = p.ate[1] - p.de[1], p.ate[2] - p.de[2], p.ate[3] - p.de[3]
         local n = math.sqrt(dx * dx + dy * dy + dz * dz)
         pitch, giro, roll, meio = math.deg(math.asin(dz / n)), L.giro + math.deg(math.atan(dy, dx)), p.roll or 0, 0.5
         if p.cabo then pitch, e = pitch + 90, { p.g / t[1], p.g / t[2], n / t[3] }      -- cilindro: o comprido é o Z da malha
-        else e = { n / t[1], p.g / t[2], p.g / t[3] } end                                -- tora: o comprido é o X
+        else e = { n / t[1], (p.larg or p.g) / t[2], p.g / t[3] } end                                -- tora: o comprido é o X
         x, y = lugar(L, (p.de[1] + p.ate[1]) / 2, (p.de[2] + p.ate[2]) / 2)
         z = c.centro + (p.de[3] + p.ate[3]) / 2
     else
@@ -334,7 +358,7 @@ local function porCarne(pc, pawn, b, p, c, DIR)
         local mt = LG.malha(PROPS .. p.mat .. "." .. p.mat:match("[^/]+$"))
         if mt then pcall(function() a.StaticMeshComponent:SetMaterial(0, mt) end) end
     end
-    if p.milho or p.sal then pintar(a.StaticMeshComponent, pc, DIR, p.sal and "comedouro_sal.jpg" or "comedouro_milho.jpg") end
+    if p.milho or p.sal or p.laranja then pintar(a.StaticMeshComponent, pc, DIR, p.laranja and "comedouro_fita.jpg" or p.sal and "comedouro_sal.jpg" or "comedouro_milho.jpg") end
     return LG.caminho(a)
 end
 
@@ -490,11 +514,36 @@ local function porUma(id, b, ctx, pc, pawn)
     falta = m and proxima()
     if not falta then return false end
     local okP, r
-    if b.tipo == "milho" then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
+    if b.tipo == "milho" and not falta.fita then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
     else okP, r = pcall(porCarne, pc, pawn, b, falta, m.chao, ctx.DIR) end
     if not okP then ctx.log("comedouro " .. id .. ", " .. falta.nome .. ": " .. tostring(r)); desmontar(id, ctx); falhou[id] = falta.nome; return false end
     m.atores[falta.nome] = r
     return proxima() ~= nil
+end
+
+-- o carregador de terreno de um comedouro longe: um por vez, só enquanto monta
+local acordado = nil        -- { id, nome (ator), t0 }
+local tentou = {}           -- id -> hora em que o terreno não carregou
+local function dormir()
+    if acordado then LG.apagar(acordado.nome) end
+    acordado = nil
+end
+-- o chão de b já pode ser medido? De perto, sempre; de longe, só com o terreno carregado ali
+local function podeMedir(id, b, eu, pc, ctx)
+    if LG.distancia(eu, b.x, b.y) <= PERTO then return true end
+    if acordado and acordado.id == id then
+        local dt = os.clock() - acordado.t0
+        if dt > DESISTE_S and not montados[id] then
+            dormir(); tentou[id] = os.time()
+            ctx.log("comedouro " .. id .. ": o terreno de longe não carregou; monta quando você chegar perto")
+            return false
+        end
+        return dt >= ACORDA_S
+    end
+    if acordado or os.time() - (tentou[id] or 0) < DENOVO_S then return false end
+    local okA, nome = pcall(LG.acordar, pc, b.x, b.y, b.z)
+    if okA then acordado = { id = id, nome = nome, t0 = os.clock() } else tentou[id] = os.time(); ctx.log("comedouro " .. id .. ": " .. tostring(nome)) end
+    return false
 end
 
 -- a cada quadro (main.lua)
@@ -535,15 +584,21 @@ function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))(); GR.usar(LG) end
     if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
-    local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens, acordado, tentou = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {}, nil, {} end
+    local chave = primeiraLinha(ctx.DIR .. "comedouro.txt")
+    local l = chave:sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
+    comFita = chave:find("fita", 1, true) ~= nil
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)
         elseif not l[id].cheio then                             -- o milho acabou: os grãos somem, o tambor fica
             for _, p in ipairs(pecasDe(l[id])) do if (p.milho or p.isca) and m.atores[p.nome] then LG.apagar(m.atores[p.nome]); m.atores[p.nome] = nil end end
         end
+        if not comFita and montados[id] and m.atores.fita1 then
+            for nome, ator in pairs(m.atores) do if nome:sub(1, 4) == "fita" then LG.apagar(ator); m.atores[nome] = nil end end
+        end
     end
     lugares = l
+    if acordado and (ctx.so_apagar or _G.HS3_CAMFOTO or not l[acordado.id] or falhou[acordado.id]) then dormir() end
     if not next(l) or ctx.so_apagar then bandos = {} end
     if ctx.so_apagar or _G.HS3_CAMFOTO or not next(l) then return end
     local pc, pawn = LG.jogador()
@@ -557,7 +612,8 @@ function M.sincronizar(ctx)
             end
         end
         falta = proxima()
-        if falta and not falhou[id] and LG.distancia(eu, b.x, b.y) <= PERTO then
+        if not falta and acordado and acordado.id == id then dormir() end      -- pronto: o terreno de lá pode descansar
+        if falta and not falhou[id] and LG.distancia(eu, b.x, b.y) <= LONGE and podeMedir(id, b, eu, pc, ctx) then
             if not m then
                 local c = medir(pawn, b)
                 if c == false then falhou[id] = "torto"; ctx.log("comedouro " .. id .. ": chão inclinado demais") end

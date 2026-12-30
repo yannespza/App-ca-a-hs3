@@ -68,7 +68,8 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
             antes(a); ATORES[a.nome] = a
             return a
         end,
-        caminho = function(a) return a.nome or a.arquivo end, apagar = function(n) ATORES[n] = nil end,
+        acordar = function() ACORDOU = (ACORDOU or 0) + 1; ACORDADO = "carregador"; return "carregador" end,
+        caminho = function(a) return a.nome or a.arquivo end, apagar = function(n) if n == "carregador" then ACORDADO = nil end; ATORES[n] = nil end,
         terreno = function(_, x) if CHAO == nil then return nil end; return CHAO + TORTO * x / 100 end,
         distancia = function(a, x, y) if a.X then return math.sqrt((a.X - x) ^ 2 + (a.Y - y) ^ 2) end; return DIST end,
         jogador = function() return {}, { K2_GetActorLocation = function() return EU or {} end, GetOuter = function() return { nivel = true } end } end }
@@ -272,7 +273,38 @@ confere(len(g.CHAMADAS) == 1, "item de volta: chama logo")
 lua, g, m, passo = jogo(dist=50000.0)
 g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(5)
-confere(n_pecas(g) == 0 and len(g.CHAMADAS) == 1, "a 500 m: não monta de longe (chão errado), mas chama")
+confere(n_pecas(g) == 0 and len(g.CHAMADAS) == 1 and g.ACORDADO == "carregador", "a 500 m: carrega o terreno de lá, não mede antes da hora, e já chama")
+g.AGORA += 3
+passo(1)
+confere(n_pecas(g) == 1, "terreno carregado: começa a montar de longe")
+passo(20)
+confere(n_pecas(g) == 15 and g.ACORDADO is None and g.ACORDOU == 1, "montado de longe inteiro, e o terreno de lá descansa")
+lua, g, m, passo = jogo(dist=50000.0, chao=None)
+passo(2)
+g.AGORA += 25
+passo(3)
+confere(n_pecas(g) == 0 and g.ACORDADO is None and g.ACORDOU == 1, "terreno que não carrega: larga e não fica insistindo")
+g.AGORA += 301
+passo(1)
+confere(g.ACORDOU == 2, "5 minutos depois tenta de novo")
+lua, g, m, passo = jogo(dist=50000.0)
+passo(1)
+passo(1, so_apagar=True)
+confere(g.ACORDADO is None, "viagem ou carregamento no meio: solta o terreno na hora")
+
+# 30/12 19h22 (dono: "maravilha, pode fazer"): estaca com fita laranja
+for modelo_, base_ in (("milho", 15),) + tuple((k, len(list(v.pecas.values()))) for k, v in m.CARNE.items()):
+    grava("comedouros_jogo.txt", f"#versao f {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\t{modelo_}\n")
+    grava("comedouro.txt", "1 fita")
+    lua, g, m, passo = jogo()
+    passo(base_ + 12)
+    laranjas = [a for a in g.ATORES.values() if a.pintura and a.pintura.endswith("comedouro_fita.jpg")]
+    estaca = max(a.pos.Z for a in laranjas) if laranjas else 0
+    confere(n_pecas(g) == base_ + 8 and len(laranjas) == 7 and estaca > 280 and not any("fita" in t for t in g.LOGS.values()), f"{modelo_}: estaca com a fita a {estaca / 100:.1f} m de altura")
+    grava("comedouro.txt", "1")
+    passo(1)
+    confere(n_pecas(g) == base_, f"{modelo_}: desligou a fita em Ajustes, só ela sai")
+grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 lua, g, m, passo = jogo(dist=90000.0)
 g.bicho("Animals.Types.Elk", 9000.0, False)
 passo(5)
@@ -393,7 +425,7 @@ confere(not a.acao_comedouro({"acao": "montar"})["ok"] and a.cmd[-1].startswith(
 a.chao()
 confere(sum(c.startswith("cobrar") for c in a.cmd) == 1, "app: resposta repetida do mod não cobra de novo")
 a.cuidar_comedouros()
-confere(a.le("comedouro.txt") == "1" and a.le("comedouros_jogo.txt").count("\n") == 1, "app: só vai para o jogo depois de pago")
+confere(a.le("comedouro.txt") == "1 fita" and a.le("comedouros_jogo.txt").count("\n") == 1, "app: só vai para o jogo depois de pago")
 a.pagar()
 a.cuidar_comedouros()
 cid = a.comedouros()[0]["id"]

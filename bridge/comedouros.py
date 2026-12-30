@@ -202,6 +202,8 @@ class Comedouros:
         if not self.em_reserva() and getattr(self, "_com_escrito", None):
             return          # 30/12 17h10: o app travou uns segundos, achou que não havia reserva, e o comedouro foi desmontado no meio da visita
         liga = "1" if self.comedouro_ligado() and "comedouro" not in compat.ruins(self.dados.get("compat")) else "0"
+        if liga == "1" and self.cfg.get("comedouro_fita", True) is not False:
+            liga = "1 fita"                     # estaca alta com fita laranja, para achar de longe
         corpo = "".join(f"{c['id']}\t{c['x']:.1f}\t{c['y']:.1f}\t{c['z']:.1f}\t{c.get('giro') or 0:.1f}\t{math.ceil(100 * max(0.0, c.get('resta_h') or 0) / self.MILHO_H)}\t{c.get('modelo') or 'milho'}\n"
                         for c in (self.comedouros() if self.em_reserva() else []) if not c.get("pendente"))
         texto = f"#versao {hashlib.md5((nivel + corpo).encode()).hexdigest()[:10]} {nivel}\n{corpo}"

@@ -1867,3 +1867,10 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **Dia:** o contador do app é um só para as reservas. `PastBagsPerLevel…TimeOfDeath` dá o dia da reserva de cada abate; cruzado com o contador do abate,
   cada dia do contador deu um único dia da reserva em 39 de 40 casos do Colorado e do Texas. `bridge/dia_reserva.py` e `diaR` em `app.js`.
   Prazos e contas (missões, defeso, manejo) seguem no contador; só o que aparece na tela é traduzido.
+
+## Comedouro visto de longe (30/12/2026, 19h13-19h28, Texas)
+- As peças não têm distância máxima de desenho (`LDMaxDrawDistance` 0, sem `CullDistanceVolume`; `r.ViewDistanceScale` 1). A 236 m o comedouro estava lá, atrás de um
+  arbusto na linha de visão (`sonda_longe2.lua` fotografa dos olhos do caçador e mede o que tapa).
+- **Montar de longe:** de 250 a 800 m, com `LG.acordar` (terreno carregado só ali) por 2,5 s antes de medir e até a última peça. Testado a 400 e a 640 m: 26 peças em 13 s,
+  assentadas no chão; a passada mais lenta foi de 28 ms. Sem terreno em 20 s, desiste por 5 min.
+- Estaca de 3 m com fita laranja (`comedouro_fita.jpg` no material da lona): 8 peças a mais por modelo. Chave `comedouro_fita`, escrita como "1 fita" em `comedouro.txt`.
