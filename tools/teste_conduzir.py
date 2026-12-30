@@ -40,13 +40,13 @@ def mundo():
     function bicho(nome, esp, x, y, ciclos)
         local a; a = { nome = nome, EcoSimCreatureId = #BICHOS + 1, x = x, y = y, dono = { X = 0, Y = 0 }, CharacterMovement = { MaxWalkSpeed = 60 },
             SpeciesTag = { TagName = { ToString = function() return "Animals.Types." .. esp end } },
-            AnimalBehaviourComp = { AnimalState = 2097154, bIsAlerted = false, bIsDead = false, PathFollowingStatus = 0, Vocalization = 1, bCanExecuteVocalization = true },
-            Mesh = { GetAnimInstance = function() return { bIsInLayingState = a.deitado == true } end },
+            AnimalBehaviourComp = { AnimalState = 2097154, bIsAlerted = false, bIsDead = false, PathFollowingStatus = 0, BehaviourStateValue = 0, Vocalization = 1, bCanExecuteVocalization = true },
+            Mesh = { GetAnimInstance = function() return { bIsInLayingState = a.deitado == true, bIsMoving = a.AnimalBehaviourComp.PathFollowingStatus == 3 and a.AnimalBehaviourComp.BehaviourStateValue == 2 and not a.semAnim } end },
             AnimDataComponent = { SpeedAnimData = lista(ciclos or { { CycleSpeed = 32, SpeedLimit = 46, bIsWalk = false }, { CycleSpeed = 59, SpeedLimit = 146, bIsWalk = true },
                 { CycleSpeed = 232, SpeedLimit = 446, bIsWalk = false }, { CycleSpeed = 660, SpeedLimit = 804, bIsWalk = false } }) },
             K2_GetActorLocation = function() return { X = a.x, Y = a.y, Z = 0 } end, empurrado = false, soma = 0,
-            AddMovementInput = function(_, d) a.empurrado = true; if not a.travado then local v = a.CharacterMovement.MaxWalkSpeed * 0.75 * 0.016; a.x = a.x + d.X * v; a.y = a.y + d.Y * v; a.soma = a.soma + v end end,
-            GetController = function() return { MoveToLocation = function() a.pedido = (a.pedido or 0) + 1 end } end }
+            AddMovementInput = function(_, d) a.empurrado = true; if a.AnimalBehaviourComp.PathFollowingStatus ~= 3 or a.AnimalBehaviourComp.BehaviourStateValue ~= 2 or a.semAnim then a.desliza = (a.desliza or 0) + 1 end; a.vel = a.CharacterMovement.MaxWalkSpeed; if not a.travado then local v = a.CharacterMovement.MaxWalkSpeed * 0.75 * 0.016; a.x = a.x + d.X * v; a.y = a.y + d.Y * v; a.soma = a.soma + v end end,
+            GetController = function() return { MoveToLocation = function(_, q) a.pedido = (a.pedido or 0) + 1; a.ponto = q; if not a.surdo then a.AnimalBehaviourComp.PathFollowingStatus = 3 end end, StopMovement = function() a.parou = (a.parou or 0) + 1; a.AnimalBehaviourComp.PathFollowingStatus = 0 end } end }
         BICHOS[#BICHOS + 1] = a
         return a
     end
@@ -85,8 +85,8 @@ confere(sorted(p.nome for p in h.animais.values()) == ["p0", "p1", "p2"], "escol
 confere(c.escolher(lua.eval("{ x = -60000.0, y = 0.0, z = 0.0 }"), S, lua.table()).animais[1].nome == "p0", "bando a 750 m: escolhe do mesmo jeito, o mais próximo")
 confere(c.escolher(g.B, lua.eval("function(e) return e == 'Animals.Types.Bear.Black' end"), lua.table()) is None, "não há a espécie: não escolhe")
 p = h.animais[1]
-confere(abs(p.trote * 0.75 - 220.4) < 1 and abs(p.passo * 0.75 - 70.8) < 1, f"trote do próprio bicho: {p.trote * .75:.0f} cm/s, passo {p.passo * .75:.0f}")
-fim, seg = roda(h, 300)
+confere(abs(p.trote * 0.75 - 220.4) < 1 and abs(p.passo - 118) < 1, f"trote do próprio bicho: {p.trote * .75:.0f} cm/s, passo {p.passo:.0f}")
+fim, seg = roda(h, 400)
 confere(fim is None and all(dist(a) < 9 for a in perto), "o bando inteiro chega ao comedouro")
 lugares = {(round(a.x / 100), round(a.y / 100)) for a in perto}
 confere(len(lugares) == 3, "cada um para num lugar")
@@ -94,7 +94,7 @@ confere(all(b.pedido is None and not b.empurrado for b in g.BICHOS.values() if b
 perto[0].x, perto[0].y = 2500.0, 0.0
 perto[0].CharacterMovement.MaxWalkSpeed = 60
 roda(h, 3)
-confere(perto[0].CharacterMovement.MaxWalkSpeed < 100, "saiu de perto: volta no passo, não no trote")
+confere(perto[0].CharacterMovement.MaxWalkSpeed < 120, "saiu de perto: volta no passo, não no trote")
 fim, _ = roda(h, 600)
 confere(fim == "ficou", "fica uns 8 minutos e é solto")
 
@@ -123,9 +123,10 @@ roda(h, 3)
 a.AnimalBehaviourComp.bIsAlerted = True
 antes = a.soma
 roda(h, 4)
-confere(a.soma - antes < 60 and b.soma > 800, "desconfiou: esse para e olha; os outros seguem")
+confere(a.soma - antes < 60 and b.soma > 450, "desconfiou: esse para e olha; os outros seguem")
 a.AnimalBehaviourComp.bIsAlerted = False
 roda(h, 8)
+confere(a.parou == 1, "desconfiou: o caminho que pedimos ao jogo também para")
 confere(a.soma - antes > 200, "acalmou: volta a andar depois de uns segundos")
 a.AnimalBehaviourComp.bIsDead = True
 confere(roda(h, 2)[0] == "susto", "um foi abatido: solta os outros")
@@ -151,7 +152,7 @@ a = g.bicho("a", "Elk", 9000.0, 0.0)
 lua.execute("ROTA = { { 9000, 1500 }, { 600, 1500 }, { 600, 0 } }")
 h = c.escolher(g.B, S, lua.table())
 alto = 0
-for _ in range(110):
+for _ in range(260):
     roda(h, 1)
     alto = max(alto, a.y)
 confere(alto > 1300 and dist(a) < 9, "segue o caminho do jogo em volta do obstáculo")
@@ -214,6 +215,65 @@ outro.ids = lua.eval("{ ['1'] = true }")
 h4 = c.escolher(outro, S, lua.table())
 c.passo(h2, g.B)
 confere(h4.animais[1].nome == "perto" and "perto" not in [p.nome for p in h2.animais.values()], "o lugar que pede o bicho certo fica com ele, e o outro larga")
+
+# 30/12 16h: as pernas andam junto (dono: "vieram sem animação nas pernas, apenas deslizando") e a caminhada a partir de 250 m
+PEC = "{ { CycleSpeed = 27, SpeedLimit = 35 }, { CycleSpeed = 42, SpeedLimit = 146, bIsWalk = true }, { CycleSpeed = 249, SpeedLimit = 523 } }"
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+q = [g.bicho(f"q{i}", "Peccary.Collared", 40000.0 + i * 500, 0.0, lua.eval(PEC)) for i in range(4)]
+h = c.escolher(g.B, S, lua.table())
+rapido, devagar = [], []
+for seg_ in range(700):
+    if seg_ % 5 == 0:                     # a simulação do jogo volta a pôr "farejando" no meio do caminho
+        for a in q:
+            a.AnimalBehaviourComp.BehaviourStateValue = 7
+    roda(h, 1)
+    for a in q:
+        if a.empurrado and dist(a) > 9:
+            if dist(a) > 254:
+                rapido.append(a.vel)
+            elif dist(a) < 246:
+                devagar.append(a.vel)
+        a.empurrado = False
+confere(all(not a.desliza for a in q), "nunca empurra com a animação parada: as pernas não deslizam")
+confere(min(rapido) > 300, "a mais de 250 m do comedouro: trote")
+confere(devagar and max(devagar) < 90 and max(devagar) < 146, f"a partir de 250 m: caminhando ({max(devagar or [0]):.0f} cm/s, dentro do ciclo de andar)")
+confere(all(dist(a) < 9 for a in q), "caminhando também chegam")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+a = g.bicho("a", "Elk", 40000.0, 0.0)
+a.semAnim = True
+h = c.escolher(g.B, S, lua.table())
+roda(h, 3)
+confere(a.soma == 0, "a animação ainda não começou: espera")
+roda(h, 6)
+confere(a.soma > 500, "longe da vista a animação pode nem rodar: depois de 4 s empurra assim mesmo")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+a = g.bicho("a", "Elk", 20000.0, 0.0)
+lua.execute("B.anda = 5900")
+h = c.escolher(g.B, S, lua.table())
+roda(h, 2)
+confere(a.vel > 250, "Espreita, ameaça e História: o lugar diz até onde trotar")
+
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+a = g.bicho("a", "Elk", 9000.0, 0.0)
+a.travado = True
+h = c.escolher(g.B, S, lua.table())
+roda(h, 25)
+a.travado = False
+fim, _ = roda(h, 200)
+confere(fim is None and dist(a) < 9 and h.saiu is None, "ficou preso uns segundos e se soltou: continua no bando e chega")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+a = g.bicho("a", "Elk", 9000.0, 0.0)
+h = c.escolher(g.B, S, lua.table())
+roda(h, 3)
+a.AnimalBehaviourComp.AnimalState, a.AnimalBehaviourComp.BehaviourStateValue = 8, 3
+a.empurrado = False
+c.quadro(h)
+confere(a.AnimalBehaviourComp.BehaviourStateValue == 3 and not a.empurrado, "fugindo: a animação de correr do jogo não é trocada, nem no primeiro quadro")
 
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)

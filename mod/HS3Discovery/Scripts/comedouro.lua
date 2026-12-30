@@ -411,7 +411,7 @@ local function soltar(id, por, ctx)
     local paz = por == "susto" and 240 or por == "desmontado" and 0 or 1200
     for _, p in ipairs(h.animais) do evitar[p.nome] = agora + paz end
     proximo[id] = agora + (por == "susto" and 180 or por == "ficou" and 120 or 30)
-    ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. ")")
+    ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
 end
 
 -- a chamada do jogo, sem som. Devolve true, ou nil e o motivo ("item" = tente de novo já). Também usada por guiados.lua

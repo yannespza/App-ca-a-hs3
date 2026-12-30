@@ -66,6 +66,7 @@ class Teclas:
     def aberto(self, tecla, esq, dir_, janelas):
         self.desde, self.pronto = self.desde or 0.0, True      # a tecla que fecha não abre outra lista em seguida
         if self.clicando and not esq:
+            self.clicando = False              # um clique vale uma vez: a tela do comedouro continua aberta depois dele
             return "clique"
         for nome, ap in (("tecla", tecla), ("dir", dir_), ("janelas", janelas), ("esq", esq)):
             if not ap:

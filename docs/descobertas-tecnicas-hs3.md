@@ -87,6 +87,17 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   só deixa curioso (estado 1024). Depois de 3 min o comedouro escolheu outro bando, a 508 m.
 - **Trote:** `AnimDataComponent.SpeedAnimData` = ciclos `CycleSpeed/SpeedLimit`; o seguinte ao `bIsWalk` é o trote. Longe do caçador (uns 400 m ou mais) o jogo usa
   um andar simplificado de velocidade fixa (1,1 a 2,1 m/s; `BrakingDecelerationWalking` 6), que o `MaxWalkSpeed` não muda.
+- **As pernas (30/12 16h, dono: "vieram sem animação nas pernas, apenas deslizando") ✅:** o empurrão move o corpo, não a animação. As fotos do coiote das 12h26 pegaram um
+  trecho bom. Medido no osso das patas (`Mesh:GetSocketLocation`, janelas de 0,7 s; fora da vista os ossos só atualizam com `Mesh.VisibilityBasedAnimTickOption = 0`):
+  - a animação anda com `AnimInstance.bIsMoving`, que pede as duas coisas: `PathFollowingStatus` 3 (bicho seguindo um caminho) e
+    `AnimalBehaviourComp.BehaviourStateValue` = 2 (andar). A simulação alterna 2 com 0 (parado) e 7 (farejando) a cada ~40 s;
+  - certo: `Controller:MoveToLocation(ponto adiante, 50, false, false, false, false, nil, true)` + escrever `BehaviourStateValue = 2` a cada quadro + empurrar só
+    com `bIsMoving`. No mesmo bando: 25 de 140 janelas deslizando sem escrever, 0 de 266 escrevendo;
+  - não adianta: escrever `AnimalState` (2 -> 4), `PathFollowingStatus` = 3, ou só trocar trote por passo;
+  - o ponto pedido fica a 2,5 m do canto do caminho; a 6 m ele cortava a curva e prendia em obstáculo;
+  - com caminho pedido o bicho anda ao `MaxWalkSpeed` inteiro (315 -> 315), e quem está comendo larga o pasto sozinho;
+  - passo da queixada: ciclo 42 cm/s, até 146; ela sozinha anda a 43. Usado: o dobro do ciclo, no máximo 150 (queixada 84 cm/s).
+- **250 m (dono, 30/12 16h06):** no comedouro, trote até 250 m dele e caminhada dali em diante. Espreita, ameaça e História seguem no trote até perto da zona.
 - **Segurar numa zona (`Scripts/guiados.lua`, `bridge/guiados.py`, 30/12 13h19-13h30, `sonda_guiados.lua`):** 7 queixadas a 186 m em 1 min 20 s; 4 porcos (3 deitados)
   a 165 m em 2 min 40 s, seguros na zona por 3 min (saíram até 88 m e voltaram). Ordem retirada: viram para onde queriam, sem susto.
 - **Comendo (estado 256) o jogo puxa de volta ao pasto:** só 1 de 5 veados chegou em 5 min. Com a chamada muda do jogo antes (a mesma que acorda), eles largam o pasto:

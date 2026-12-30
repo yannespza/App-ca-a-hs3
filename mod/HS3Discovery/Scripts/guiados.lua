@@ -24,6 +24,7 @@ local function ler(DIR, nivel)
         if id then
             local o = { id = id, dono = id, x = tonumber(x), y = tonumber(y), z = tonumber(z), roda = tonumber(roda) * 100, volta = tonumber(volta) * 100,
                 segura = segura == "1", fica_s = 480, especies = {} }
+            o.anda = o.roda + 1900          -- aqui o trote vai até perto da zona (o de caminhar a 250 m é só do comedouro)
             for e in esps:gmatch("[^,]+") do o.especies[#o.especies + 1] = e end
             for n in ids:gmatch("%d+") do o.ids = o.ids or {}; o.ids[n] = true end
             local a = ordens[id]            -- mesma ordem de antes: a altura já medida continua valendo
@@ -89,7 +90,7 @@ function M.sincronizar(ctx)
             bandos[id] = nil
             proximo[id] = agora + (h.fim == "susto" and SUSTO_S or h.fim == "ficou" and VISITA_S or PROCURA_S)
             situacao[id] = h.fim == "susto" and "susto" or h.fim == "ficou" and "visita" or "procura"
-            ctx.log("guiados " .. id .. ": solto (" .. h.fim .. ")")
+            ctx.log("guiados " .. id .. ": solto (" .. h.fim .. ")" .. (h.saiu and "; antes saíram: " .. h.saiu or ""))
         end
     end
     if not next(ordens) then

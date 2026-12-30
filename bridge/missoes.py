@@ -423,7 +423,9 @@ def conta(m, evento, dentro, arma_tipo_de):
         if c.get("area"):     # censo de um bando: só vale animal da espécie dentro da área do bando
             return (tipo == "marcado" and evento.get("especie") == c.get("especie")
                     and _na_area(evento.get("pos"), c["area"]))
-        return tipo == "marcado" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
+        if tipo != "marcado" or (m.get("grupo") and evento.get("grupo") != m["grupo"]):
+            return False
+        return not c.get("comedouro") or no_comedouro(m, evento)
     if c.get("zonas"):
         return tipo == "zona_descoberta" and (not m.get("grupo") or evento.get("grupo") == m["grupo"])
     if c.get("visitar"):
@@ -560,6 +562,8 @@ def conta(m, evento, dentro, arma_tipo_de):
         if not col or col in (m.get("colonias_feitas") or []):
             return False
         m.setdefault("colonias_feitas", []).append(col)
+    if c.get("comedouro") and not no_comedouro(m, evento):
+        return False
     if c.get("variedade"):
         m.setdefault("grupos_feitos", []).append(evento.get("grupo"))
     return True
@@ -742,6 +746,107 @@ def missao_cao(grupos, nome_grupo, tipos, nivel=0, adestrador=False):
     if adestrador:
         m["vendedor"] = "NPC.Vendor.DogHandler"
     return m
+
+
+# ------------------------------------------------------------------ contratos com comedouro
+# 30/12 16h03 (dono: "Crie algumas missões do Earl com comedouros tbm"). Vale o bicho abatido (ou marcado) a até COMEDOURO_M de um
+# comedouro montado por você, do modelo que chama aquela espécie (comedouros.py diz qual em evento["comedouros"]).
+COMEDOURO_M = 80
+COMEDOURO_GRUPOS = {"milho": ("cervo", "alce"), "urso": ("urso",), "lobo": ("lobo",), "porco": ("porco",),
+                    "antilope": ("antilope", "antilocapra", "carneiro"), "felino": ("felino", "coiote", "raposa")}
+COMEDOURO_NOME = {"milho": "Uapiti e veados", "urso": "Urso", "lobo": "Lobos", "porco": "Javali e queixada",
+                  "antilope": "Antílopes e carneiros", "felino": "Felinos, coiote e raposa"}
+COMEDOURO_ALVO = {"porco": ("javali ou queixada", "javalis ou queixadas"), "antilope": ("nilgai ou órix", "nilgais ou órix"), "felino": ("lince ou puma", "linces ou pumas")}
+COMEDOURO_TIPOS = {      # tipo: (título, fala, multiplicador do pagamento)
+    "espera": ("Mesa posta: {g}", "Monte o comedouro, escolha de que lado o vento sopra e espere. Quem tem pressa come sozinho.", 1.2),
+    "longe": ("De longe, na mesa: {g}", "Comedouro montado, agora se afaste. Quero o tiro de quem confia na mira, não de quem encosta no bicho.", 1.6),
+    "limpo": ("Prato limpo: {g}", "Bicho parado, comendo, na distância que você escolheu: não tem desculpa pra segundo tiro.", 1.6),
+    "macho": ("O maior da mesa: {g}", "Vai chegar o bando inteiro. Segure o dedo, passe o binóculo em cada um e leve só o macho.", 1.5),
+    "fantasma": ("Convidado sem saber: {g}", "Se algum levantar a cabeça e olhar pra você, acabou o jantar. Vento no rosto e nada de pressa.", 1.6),
+    "tarde": ("Jantar das seis: {g}", "Esse aí só aparece quando a luz cai. Deixe a isca pronta antes e já esteja no lugar.", 1.5),
+    "dois": ("Dois pratos", "Quero ver se você sabe escolher a isca certa. Dois comedouros diferentes, dois bichos diferentes.", 1.4),
+    "contagem": ("Contagem na mesa: {g}", "Hoje ninguém atira. Monte o comedouro, espere o bando e me diga quantos vieram.", 1.0),
+}
+
+
+def modelo_do_grupo(grupo):
+    return next((k for k, gs in COMEDOURO_GRUPOS.items() if grupo in gs), None)
+
+
+def contrato_comedouro(grupos, nome_grupo, nivel=0, cap=None, tipo=None):
+    """Um contrato do Earl que se cumpre com um comedouro (None = nada na reserva que venha a um)."""
+    serve = [g for g in grupos if modelo_do_grupo(g)]
+    if not serve:
+        return None
+    nv = max(0, min(5, int(nivel or 0)))
+    armas = ((cap or {}).get("grupos") or {})
+    rifle = [g for g in serve if not armas or "rifle" in (armas.get(g) or {}).get("armas", [])]
+    predadores = [g for g in serve if g in PREDADORES]
+    modelos = {modelo_do_grupo(g) for g in serve}
+    pode = [t for t in COMEDOURO_TIPOS if not (t == "longe" and not rifle) and not (t == "tarde" and not predadores)
+            and not (t == "dois" and len(modelos) < 2)]
+    t = tipo if tipo in pode else random.choice(pode)
+    g = random.choice(rifle if t == "longe" else predadores if t == "tarde" else serve)
+    nome, modelo = _g(nome_grupo(g)), modelo_do_grupo(g)
+    um, varios = COMEDOURO_ALVO.get(g) or (nome, plural(nome, 2))
+    titulo, fala, mult = COMEDOURO_TIPOS[t]
+    perto = f"a até {COMEDOURO_M} m de um comedouro seu"
+    onde = f"{perto} (tecla F3, modelo “{COMEDOURO_NOME[modelo]}”)"
+    cond, meta = {"comedouro": COMEDOURO_M}, 1
+    if t == "dois":
+        g, meta = None, 2
+        cond.update({"variedade": True, "comedouros_diferentes": True})
+        desc = f"Abata e recolha 2 animais de espécies diferentes, cada um {perto} de modelo diferente (tecla F3)."
+    elif t == "contagem":
+        meta = random.choice([2, 3, 3]) if g not in PREDADORES else 1
+        cond["marcar"] = True
+        desc = f"Marque com o binóculo {meta} {varios if meta > 1 else um}{' diferentes' if meta > 1 else ''} {onde}. Não precisa atirar."
+    else:
+        if t == "espera" and g not in PREDADORES:
+            meta = random.choice([1, 2, 2]) + (1 if nv >= 3 else 0)
+        alvo = f"{meta} {varios if meta > 1 else um}"
+        extra = ""
+        if t == "longe":
+            cond["dist_min"] = random.choice([120, 150] if nv < 3 else [150, 180, 200])
+            extra = f", com você a {cond['dist_min']} m ou mais do animal"
+        elif t == "limpo":
+            cond.update({"um_tiro": True, "vital": True})
+            extra = ", com um único tiro que acerte órgão vital (coração, pulmão, cérebro ou coluna)"
+        elif t == "macho":
+            cond["sexo"] = "macho"
+            alvo += " macho (confirme no binóculo antes)"
+        elif t == "fantasma":
+            cond["nao_detectado"] = True
+            extra = ", sem que ele perceba você"
+        elif t == "tarde":
+            cond["janela"] = [17, 22]
+            extra = ", entre 17h e 22h (hora do jogo)"
+        desc = f"Abata e recolha {alvo} {onde}{extra}."
+    if t == "contagem":
+        valor = 200 * meta + 350
+    else:
+        valor = (VALOR_GRUPO.get(g or "cervo", 350) * meta * mult + 250) * (1 + 0.1 * nv)      # 250: metade do preço do comedouro
+    m = _base(titulo.format(g=nome), f"{random.choice(FALAS_ABRE)} {fala}", desc, meta, int(round(min(6000, valor) / 50) * 50))
+    m.update({"tipo": "combo", "grupo": g, "cond": cond, "com_comedouro": modelo if t != "dois" else True})
+    return m
+
+
+def no_comedouro(m, evento):
+    """O bicho do evento estava junto de um comedouro que serve para o contrato? Anota por que não (o app avisa)."""
+    c = m["cond"]
+    raio = c["comedouro"] + min(300, evento.get("correu_m") or 0)              # ferido corre: vale onde ele estava
+    quer = modelo_do_grupo(evento.get("grupo"))
+    usados = set(m.get("comedouros_usados") or []) if c.get("comedouros_diferentes") else set()
+    todos = [x for x in evento.get("comedouros") or [] if isinstance(x, dict)]
+    ok = [x for x in todos if x.get("modelo") == quer and (x.get("m") or 0) <= raio and quer not in usados]
+    if ok:
+        if c.get("comedouros_diferentes"):
+            m.setdefault("comedouros_usados", []).append(quer)
+        return True
+    if evento.get("tipo") == "abate_confirmado":
+        certos = [x["m"] for x in todos if x.get("modelo") == quer]
+        m["sem_comedouro"] = {"id": evento.get("id"), "m": min(certos, default=None), "modelo": quer, "repetido": quer in usados}
+    return False
 
 
 def abate_limpo(grupo, nome_grupo, nivel=0):

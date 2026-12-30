@@ -280,5 +280,75 @@ confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 100}})[0]["status"
 confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 4950}}, {"caes": [BOB]})[0]["status"] == "ativa", "recuperar: abate já lido com todos os cães não é refeito")
 confere(recupera({"Snoopy": {"raca": SNOOPY["raca"], "desde": 4950}}, aceita_em=6000)[0]["status"] == "ativa", "recuperar: abate de antes de aceitar não vale")
 
+# ---- 30/12 16h03 (dono: "Crie algumas missões do Earl com comedouros tbm")
+import comedouros  # noqa: E402
+import random  # noqa: E402
+from especies import grupo_de  # noqa: E402
+
+GR = ["cervo", "alce", "porco", "antilope", "antilocapra", "carneiro", "felino", "coiote", "raposa", "urso", "lobo", "pato", "coelho"]
+CAPC = {"grupos": {g: {"armas": ["rifle"], "atrair": True} for g in GR}}
+
+
+def com(tipo, grupos=GR, nv=2):
+    m = missoes.contrato_comedouro(grupos, nome_grupo, nv, CAPC, tipo)
+    return dict(m, status="ativa") if m else None
+
+
+def vale(m, **ev):
+    return missoes.conta(m, dict({"tipo": "abate_confirmado", "id": random.random(), "tiros": 1, "distancia_m": 200, "estado_animal": 2, "orgaos": [1], "correu_m": 0}, **ev),
+                         dentro, arma_tipo_de)
+
+
+ch = {t: [com(t) for _ in range(40)] for t in missoes.COMEDOURO_TIPOS}
+confere(all(m and missoes.COMEDOURO_M == 80 and "80 m" in m["descricao"] and "F3" in m["descricao"] and m["creditos"] >= 500 and len(m["titulo"]) < 50
+            for l in ch.values() for m in l), "comedouro: os 8 tipos saem, dizem a distância, a tecla e pagam")
+confere(all(not m["fala"].lower().startswith("rapaz") for l in ch.values() for m in l), "comedouro: o Earl não começa com Rapaz")
+confere(not any(p in (m["fala"] + m["descricao"]).lower() for l in ch.values() for m in l for p in ("conduz", "controla", "guiad", "trote", "bando mais")), "comedouro: o texto não conta como o app traz os animais")
+confere(com("espera", ["pato", "coelho"]) is None, "comedouro: sem bicho que venha a comedouro, não sai contrato")
+confere(all(m["grupo"] in missoes.PREDADORES and "17h" in m["descricao"] for m in ch["tarde"]), "comedouro: o do fim da tarde é de predador")
+confere(all(set(c.split(".")[-1] for c in [k]) and v for k, v in missoes.COMEDOURO_GRUPOS.items()) and set(missoes.COMEDOURO_GRUPOS) == set(comedouros.Comedouros.MODELOS)
+        and all(missoes.COMEDOURO_NOME[k] == v[2] for k, v in comedouros.Comedouros.MODELOS.items()), "comedouro: os modelos e nomes são os mesmos da tela da F3")
+lua_ = open(os.path.join(RAIZ, "mod", "HS3Discovery", "Scripts", "comedouro.lua"), encoding="utf-8").read()
+for modelo, tags in __import__("re").findall(r"^    (\w+) = \{ (\"Animals\.Types[^}]*) \}", lua_, 8):
+    tags = [t.strip().strip('"') for t in tags.split(",")]
+    confere({missoes.modelo_do_grupo(grupo_de(t)[0]) for t in tags if grupo_de(t)[0] != "outro"} == {modelo}, f"comedouro: quem o mod chama no modelo {modelo} é quem o contrato pede")
+
+m = dict(com("espera", ["porco"]), meta=1)
+P = [{"modelo": "porco", "m": 40}]
+confere(vale(m, grupo="porco", comedouros=P), "comedouro: abate a 40 m conta")
+confere(not vale(m, grupo="porco", comedouros=[]) and m["sem_comedouro"]["m"] is None, "comedouro: sem comedouro por perto não conta, e o motivo fica anotado")
+confere(not vale(m, grupo="porco", comedouros=[{"modelo": "porco", "m": 140}]) and m["sem_comedouro"]["m"] == 140, "comedouro: a 140 m não conta")
+confere(vale(m, grupo="porco", comedouros=[{"modelo": "porco", "m": 140}], correu_m=90), "comedouro: ferido que correu 90 m conta")
+confere(not vale(m, grupo="porco", comedouros=[{"modelo": "milho", "m": 10}]), "comedouro: do modelo errado não conta")
+m.pop("sem_comedouro", None)
+confere(not vale(m, grupo="cervo", comedouros=P) and "sem_comedouro" not in m, "comedouro: outra espécie não conta nem gera aviso")
+m = com("longe", ["cervo"])
+confere(not vale(m, grupo="cervo", comedouros=[{"modelo": "milho", "m": 5}], distancia_m=60) and vale(m, grupo="cervo", comedouros=[{"modelo": "milho", "m": 5}], distancia_m=210), "comedouro: o de longe exige a distância")
+m = com("tarde", ["coiote"])
+F = [{"modelo": "felino", "m": 12}]
+confere(not vale(m, grupo="coiote", comedouros=F, hora_jogo=11) and vale(m, grupo="coiote", comedouros=F, hora_jogo=18.5), "comedouro: o do fim da tarde exige a hora")
+m = com("dois")
+confere(vale(m, grupo="porco", comedouros=P) and not vale(m, grupo="porco", comedouros=P) and vale(m, grupo="cervo", comedouros=[{"modelo": "milho", "m": 8}]), "comedouro: Dois pratos pede dois modelos diferentes")
+m = com("contagem", ["porco"])
+confere(missoes.conta(m, {"tipo": "marcado", "id": 1, "grupo": "porco", "comedouros": P}, dentro, arma_tipo_de)
+        and not missoes.conta(m, {"tipo": "marcado", "id": 2, "grupo": "porco", "comedouros": []}, dentro, arma_tipo_de)
+        and not vale(m, grupo="porco", comedouros=P), "comedouro: a contagem é no binóculo, junto do comedouro, sem abater")
+confere(not any(ameaca.serve(dict(x, origem="local")) for l in ch.values() for x in l), "comedouro: contrato não ganha área de ameaça")
+
+c = App()
+c.dados["missoes"] = [dict(com("espera", ["porco"]), titulo="Mesa posta: javali", sem_comedouro={"id": 1, "m": 140, "modelo": "porco", "repetido": False})]
+c.cuidar_ameacas()
+confere(c.avisos and "140 m" in c.avisos[0] and "80 m" in c.avisos[0], "comedouro: o app diz por que o abate não contou")
+
+
+class Com(comedouros.Comedouros):
+    def __init__(self): self.dados = {"comedouros": {"Texas": [{"id": "a", "x": 0, "y": 0, "modelo": "porco"}, {"id": "b", "x": 20000, "y": 0},
+                                                              {"id": "c", "x": 100, "y": 0, "pendente": "c"}, {"id": "d", "x": 100, "y": 0, "falhou": True}]}}
+    def reserva(self): return "Texas"
+
+
+confere(Com().comedouros_perto({"x": 3000, "y": 4000}) == [{"modelo": "porco", "m": 50}, {"modelo": "milho", "m": 175}] and Com().comedouros_perto(None) == [],
+        "comedouro: distância até cada um montado e pago")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

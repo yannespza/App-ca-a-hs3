@@ -26,7 +26,7 @@ CUIDAR_S = 20
 LUGARES = ("lugar", "acampamento", "npc")
 ESTILOS_FORA = ("atirador", "acougueiro")
 COND_FORA = ("alvo_id", "lendario", "semana", "sem_abate", "marcar", "visitar", "zonas", "carcaca", "genetica",
-             "medalha_min", "zona_tipo", "perto_de", "variedade")
+             "medalha_min", "zona_tipo", "perto_de", "variedade", "comedouro")
 
 
 def serve(m):
@@ -177,6 +177,15 @@ class Ameacas:
                 pede = (missoes.CAO_MISSAO.get((m.get("cond") or {}).get("cao_tipo")) or {}).get("cao") or "o cão certo"
                 self.avisar(f"Este abate não contou para “{m['titulo']}”: precisa de {pede} junto.{quem}",
                             titulo="Faltou o cão", sub="Contrato", tipo="contrato")
+            co = m.pop("sem_comedouro", None) if m.get("status") == "ativa" else None
+            if co:                                   # 30/12: contrato com comedouro
+                self.salvar_pendente = True
+                nome = missoes.COMEDOURO_NOME.get(co.get("modelo"), "certo")
+                porque = (f"o comedouro “{nome}” já foi usado neste contrato, e precisa ser outro modelo" if co.get("repetido")
+                          else f"não havia um comedouro “{nome}” seu por perto" if co.get("m") is None
+                          else f"o animal estava a {co['m']} m do comedouro “{nome}”, e só vale até {missoes.COMEDOURO_M} m")
+                self.avisar(f"Este abate não contou para “{m['titulo']}”: {porque}.", titulo="Longe do comedouro" if co.get("m") is not None else "Faltou o comedouro",
+                            sub="Contrato", tipo="contrato")
             f = m.pop("fora_area", None) if m.get("status") == "ativa" else None
             if f:
                 self.salvar_pendente = True

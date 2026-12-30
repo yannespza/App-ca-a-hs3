@@ -41,6 +41,14 @@ class Comedouros:
                                                     "resta_h": round(max(0.0, c.get("resta_h") or 0), 1), "abastecendo": bool(c.get("milho_ref"))}
                                                  for c in self.comedouros()]}
 
+    def comedouros_perto(self, pos, ate_m=3000):
+        """Os comedouros montados perto de um ponto: [{"modelo", "m"}], do mais perto ao mais longe. Para os contratos do Earl (missoes.no_comedouro)."""
+        if not isinstance(pos, dict) or "x" not in pos or "y" not in pos:
+            return []
+        l = [{"modelo": c.get("modelo") or "milho", "m": round(math.hypot(c["x"] - pos["x"], c["y"] - pos["y"]) / 100)}
+             for c in self.comedouros() if not c.get("pendente")]
+        return sorted((x for x in l if x["m"] <= ate_m), key=lambda x: x["m"])
+
     def _creditos(self):
         return (self.estado.get("moedas") or {}).get("Currency.Credits") or 0
 

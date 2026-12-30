@@ -1901,7 +1901,8 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
             return avaliar_missoes(d, {"tipo": "marcado", "id": ev.get("id"), "grupo": chave, "especie": ev.get("especie"),
                                        "pos": ev.get("pos"), "ts": time.time(), "dia": d.get("dia_jogo"),
                                        "hora": (self.estado or {}).get("hora"), "sexo": ev.get("sexo"),
-                                       "estrutura": bool((self.estado or {}).get("estrutura")), "distancia_m": dist_marca}, self.reserva())
+                                       "estrutura": bool((self.estado or {}).get("estrutura")), "distancia_m": dist_marca,
+                                       "comedouros": self.comedouros_perto(ev.get("pos"))}, self.reserva())
         elif tipo in ("abate", "abate_final"):
             id_ = str(ev.get("id"))
             if any(str(a.get("id")) == id_ for a in d["abates"]):
@@ -1940,6 +1941,7 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                     pass
             self.conferir_calibre(ab)
             ab["estrutura_tipo"] = self.estrutura_do_tiro(ab)
+            ab["comedouros"] = self.comedouros_perto(ab.get("pos"))       # 30/12: contratos do Earl com comedouro
             if isinstance(ab.get("pos"), dict):
                 try:
                     cz = self.zonas_cansadas()
@@ -2340,6 +2342,10 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                         cp = self.contrato_pequeno(grupos, cap)
                         if cp:
                             extra.append(cp)
+                    # 30/12 (dono: "Crie algumas missões do Earl com comedouros tbm"): uma por vez, só com os comedouros ligados
+                    if self.comedouro_ligado() and random.random() < 0.6 and not any(
+                            m.get("com_comedouro") and m.get("status") in ("oferta", "ativa") and m.get("reserva") in (None, reserva) for m in self.dados["missoes"]):
+                        extra.append(missoes.contrato_comedouro(grupos, nome_grupo, cap.get("nivel") or 0, cap))
                     for m in extra:
                         if m and m["titulo"] not in ativos and novas:
                             novas[random.randrange(len(novas))] = m

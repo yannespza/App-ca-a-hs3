@@ -43,6 +43,9 @@ def lista(*passos):
 
 S, N = True, False
 confere(lista((S, N, N, N), (N, N, N, N), (N, S, N, N), (N, N, N, N)) == [None, None, None, "clique"], "clique vale ao soltar o botão")
+# 30/12 15h57 (dono: "depois de selecionar, quando mexo o mouse pra clicar em colocar, fecha a tela"): um clique vale uma vez só
+confere(lista((S, N, N, N), (N, N, N, N), (N, S, N, N), (N, N, N, N), (N, N, N, N), (N, N, N, N), (N, S, N, N), (N, N, N, N))[3:]
+        == ["clique", None, None, None, "clique"], "um clique só vale uma vez: mexer o mouse depois não clica de novo")
 confere(lista((S, S, N, N), (N, S, N, N), (N, N, N, N))[-1] is None, "botão que já estava apertado (atirando) não é clique")
 confere(lista((S, N, N, N), (S, S, N, N), (S, N, N, N))[-1] == "clique", "dá para clicar ainda segurando a tecla")
 confere(lista((S, N, N, N), (N, N, N, N), (S, N, N, N))[-1] == "fechar", "a mesma tecla de novo fecha")
