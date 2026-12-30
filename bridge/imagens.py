@@ -69,18 +69,18 @@ def icone(origem, cache_dir, lado=220):
 
 def silhueta_jogo(origem, cache_dir):
     """14/12 (usuário: "silhuetas do próprio jogo"): o ícone de espécie do jogo é um escudo preto com borda branca e o
-    bicho em branco. Tira a borda (o escudo encolhido 9 px de cada lado) e deixa só o bicho, em branco sobre
+    bicho em branco. Tira a borda (o escudo encolhido 6 px de cada lado; 30/12: eram 9 e cortavam a orelha e o focinho do coiote) e deixa só o bicho, em branco sobre
     transparente, para o app pintar na cor que quiser (máscara CSS e os cards dentro do jogo). Só Pillow."""
     if Image is None or not os.path.isfile(origem):
         return None
-    dest = _destino(cache_dir, origem, "sil.png")
+    dest = _destino(cache_dir, origem, "sil2.png")
     if os.path.isfile(dest):
         return dest
     from PIL import ImageChops, ImageFilter
     with Image.open(origem) as im:
         im = im.convert("RGBA")
         escudo = im.getchannel("A").point(lambda a: 255 if a > 128 else 0)
-        dentro = escudo.filter(ImageFilter.MinFilter(19))           # ~9 px para dentro: some a borda branca
+        dentro = escudo.filter(ImageFilter.MinFilter(13))           # ~6 px para dentro: some a borda branca
         luz = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), im.getchannel("A")).convert("L")
         alfa = ImageChops.multiply(luz.point(lambda v: max(0, min(255, (v - 60) * 255 // 140))), dentro)
         caixa = alfa.point(lambda a: 255 if a > 20 else 0).getbbox()

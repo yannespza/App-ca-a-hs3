@@ -53,7 +53,7 @@ const imgJogo = arq => arq ? `/api/img/${arq}` : null;
 const iconeMapaJogo = id => imgJogo(ICONES_JOGO.mapa[id]);
 function silUrl(grupo, especie) {
   const j = (especie && especie.startsWith("Animals.Types.") && iconeTagJogo(especie)) || iconeTagJogo(SIL_GRUPO_TAG[grupo]);
-  if (j) return `/api/sil/${j}`;
+  if (j) return `/api/sil/${j}?v=2`;      // v: recorte novo de 30/12 (o navegador guarda a imagem antiga)
   const arq = silArquivo(especie) || SIL_GRUPO_IMG[grupo];
   return arq ? `/img/sil/${arq}` : null;
 }
