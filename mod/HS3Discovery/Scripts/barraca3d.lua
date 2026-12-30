@@ -1,5 +1,8 @@
 -- Barraca 3D (plano B, 01/12 21:14): as barracas montadas pelo botão do app aparecem no jogo como a barraca do
--- acampamento (SM_CanvasWallTent_a), com metade do tamanho e lona verde. Liga/desliga pelo app (barraca3d.txt = "1").
+-- acampamento. Liga/desliga pelo app (barraca3d.txt = "1 Colorado=camuflada Texas=deserto": o 1 liga, o resto é a lona de cada reserva).
+-- 30/12 (dono: "prefiro C com as coisas que disse"; "as duas então, escolha por mapa"): barraca com varanda (SM_CanvasWallTent_c, 65% do
+-- tamanho; antes a _a com 50%), lona deserto, camuflada ou verde, e cadeiras, lampião, fogueira, chaleira, caixa térmica e saco de dormir.
+-- Os acessórios são peças do MESMO ator (apagou a barraca, foi tudo) e só entram com você a até 250 m. A varanda olha para onde você chega.
 --  * a lista vem de barracas_jogo.txt (a mesma que põe as barracas no mapa com a viagem rápida);
 --  * o mod cria um StaticMeshActor por barraca (com colisão) e apaga quando ela sai da lista (Desmontar no app);
 --  * o jogo não guarda esses objetos: a cada reserva carregada o mod cria de novo;
@@ -8,9 +11,19 @@
 -- propriedade "soft" (PreviewMesh fechou o jogo); criar objetos só com a reserva já carregada (main.lua espera o calmo).
 local M = {}
 
-local TENDA = "/HS3Core/Structures/CanvasWallTent/SM_CanvasWallTent_a.SM_CanvasWallTent_a"
+local TENDA = "/HS3Core/Structures/CanvasWallTent/SM_CanvasWallTent_c.SM_CanvasWallTent_c"
 local LOJA = "/HS3Weapons/Gear/Blinds/CamouflageWall_a/Data/DA_DeployableBlind_Store.DA_DeployableBlind_Store"
-local ESCALA = 0.5
+local ESCALA = 0.65
+local LONAS = { deserto = "barraca_lona_deserto.jpg", camuflada = "barraca_lona_camuflada.jpg", verde = "barraca_lona_verde.png" }
+-- lugar em cm a partir do centro da barraca (a varanda fica para o lado +Y); a peça assenta pelo meio da base
+local PROPS = "/HS3Core/Props/"
+local PECAS = {
+    { "Chair/SM_CampingChair_a", 75, 262, 160 }, { "Chair/SM_CampingChair_a", -85, 262, 200 }, { "Lamp/SM_Lantern_a", 128, 235, 20 },
+    { "Campfire/SM_Campfire_a", 0, 385, 0 }, { "Kettle/SM_Kettle_a", 62, 372, 40 }, { "Cooler/SM_Cooler_a", -148, 232, 15 },
+    { "SleepingBag/SM_SleepingBag_a", -50, 20, 90 },
+    { fogo = "/HS3Core/Particles/Fire/NS_Campfire.NS_Campfire", 0, 385, 12 },
+    { luz = 15.0, alcance = 600.0, 128, 235, 30 }, { luz = 50.0, alcance = 1000.0, 0, 385, 45 },
+}
 
 local function ok(o) return o ~= nil and type(o) == "userdata" and o:IsValid() end
 
@@ -21,7 +34,18 @@ local function ligado(DIR)
     return s:sub(1, 1) == "1"
 end
 
--- barracas do app nesta reserva: { id = {x, y, z} }
+-- a lona da reserva em que você está; sem escolha, a camuflada
+local function lonaDe(DIR, nivel)
+    local f = io.open(DIR .. "barraca3d.txt", "rb")
+    local s = f and f:read("*a") or ""
+    if f then f:close() end
+    for mapa, lona in s:gmatch("(%w+)=(%w+)") do
+        if tostring(nivel):find(mapa, 1, true) and LONAS[lona] then return lona end
+    end
+    return "camuflada"
+end
+
+-- barracas do app nesta reserva: { id = {x, y, z, giro} }
 local function lista(DIR, nivel)
     local l = {}
     local f = io.open(DIR .. "barracas_jogo.txt", "rb")
@@ -31,7 +55,15 @@ local function lista(DIR, nivel)
     if nv ~= nivel then f:close(); return l end
     for linha in f:lines() do
         local id, x, y, z = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)")
-        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z) } end
+        if id then
+            x, y = tonumber(x), tonumber(y)
+            -- 6º campo: onde você chega na viagem. A varanda (+Y) olha para lá. Sem ele, um giro fixo por barraca
+            local cx, cy = linha:match("\t([%-%d%.]+),([%-%d%.]+),[%-%d%.]+%s*$")
+            local h = 0
+            for i = 1, #id do h = (h * 31 + id:byte(i)) % 360 end
+            if cx and ((cx - x) ^ 2 + (cy - y) ^ 2) > 100 then h = math.deg(math.atan(cy - y, cx - x)) - 90 end
+            l[id] = { x = x, y = y, z = tonumber(z), giro = h }
+        end
     end
     f:close()
     return l
@@ -47,18 +79,19 @@ end
 -- outro enterrado (mais de 1 m), porque a tenda ficava sempre reta. Agora:
 --  * barraca sem medida boa é medida de LONGE: o mod carrega o terreno só naquele lugar (lugar.lua), uma por vez;
 --  * a medida é o terreno no centro e nos quatro cantos, e a tenda inclina junto com ele (até 14 graus);
---  * o arquivo guarda "id z inclinação lado" e a medida vale para sempre. Linha antiga (só id e z) é medida de novo uma vez.
+--  * o arquivo guarda "id z inclinação lado giro" e a medida vale para sempre, com a barraca virada para o mesmo lado de quando foi
+--    medida. Linha antiga (sem o giro: a barraca era outra, menor) é medida de novo uma vez.
 local PERTO = 30000
-local MEIO_X, MEIO_Y, INCLINA_MAX = 255, 325, 14
-local chaoSalvo = nil       -- id -> { z, pitch, roll, bom }
+local MEIO_X, MEIO_Y, INCLINA_MAX = 200, 330, 14
+local chaoSalvo = nil       -- id -> { z, pitch, roll, giro, bom }
 local function lerChao(DIR)
     if chaoSalvo then return chaoSalvo end
     chaoSalvo = {}
     local f = io.open(DIR .. "barraca3d_chao.txt", "rb")
     if f then
         for linha in f:lines() do
-            local id, z, p, r = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)")
-            if id then chaoSalvo[id] = { z = tonumber(z), pitch = tonumber(p), roll = tonumber(r), bom = true }
+            local id, z, p, r, g = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)")
+            if id then chaoSalvo[id] = { z = tonumber(z), pitch = tonumber(p), roll = tonumber(r), giro = tonumber(g), bom = true }
             else
                 id, z = linha:match("^([^\t]+)\t([%-%d%.]+)")
                 if id then chaoSalvo[id] = { z = tonumber(z), pitch = 0, roll = 0, bom = false } end
@@ -72,7 +105,7 @@ local function gravarChao(DIR)
     local f = io.open(DIR .. "barraca3d_chao.txt", "wb")
     if not f then return end
     for id, c in pairs(chaoSalvo or {}) do
-        if c.bom then f:write(string.format("%s\t%.1f\t%.2f\t%.2f\n", id, c.z, c.pitch, c.roll)) else f:write(string.format("%s\t%.1f\n", id, c.z)) end
+        if c.bom then f:write(string.format("%s\t%.1f\t%.2f\t%.2f\t%.1f\n", id, c.z, c.pitch, c.roll, c.giro)) else f:write(string.format("%s\t%.1f\n", id, c.z)) end
     end
     f:close()
 end
@@ -85,22 +118,15 @@ local function posJogador()
     return p
 end
 local function perto(b, p) return p ~= nil and (b.x - p.x) ^ 2 + (b.y - p.y) ^ 2 <= PERTO * PERTO end
--- giro fixo por barraca (o mesmo a cada vez que ela é criada), para não ficarem todas alinhadas
-local function giro(id)
-    local h = 0
-    for i = 1, #id do h = (h * 31 + id:byte(i)) % 360 end
-    return h
-end
-
 -- terreno no centro e nos cantos da tenda -> altura e inclinação. nil = terreno ainda não carregado
 local LG = nil
-local function medir(id, b)
+local function medir(b)
     local _, pawn = LG.jogador()
     if not pawn then return nil end
     local topo = b.z + 3000
     local zc = LG.terreno(pawn, b.x, b.y, topo)
     if not zc then return nil end
-    local r, h = math.rad(giro(id)), {}
+    local r, h = math.rad(b.giro), {}
     for i, k in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
         local dx, dy = MEIO_X * k[1], MEIO_Y * k[2]
         h[i] = LG.terreno(pawn, b.x + dx * math.cos(r) - dy * math.sin(r), b.y + dx * math.sin(r) + dy * math.cos(r), topo) or zc
@@ -114,12 +140,12 @@ local function medir(id, b)
         sobra = math.max(sobra, z + sx * MEIO_X * k[1] + sy * MEIO_Y * k[2] - h[i])             -- canto que ainda ficaria no ar
     end
     if sobra > 15 then z = z - (sobra - 15) end
-    return { z = z, pitch = math.deg(math.atan(sx)), roll = -math.deg(math.atan(sy)), bom = true }
+    return { z = z, pitch = math.deg(math.atan(sx)), roll = -math.deg(math.atan(sy)), giro = b.giro, bom = true }
 end
 
 -- 23/12 (medido no jogo): abrir a imagem da lona leva ~10 ms e era feito de novo a cada barraca (12 imagens iguais na
 -- memória). Agora abre uma vez por reserva e as outras barracas usam a mesma; fica guardado só o nome dela (texto).
-local lonaNome = nil
+local lonaNome, lonaAtual = nil, nil
 local function pintar(comp, DIR)
     pcall(function()
         local lona = nil
@@ -127,7 +153,7 @@ local function pintar(comp, DIR)
         if not ok(lona) then
             local pc = FindFirstOf("HS3PlayerController")
             local krl = StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")
-            lona = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\barraca_lona_verde.png")
+            lona = krl:ImportFileAsTexture2D(pc, DIR .. "icones\\" .. LONAS[lonaAtual])
             lonaNome = ok(lona) and lona:GetFullName():match("^%S+%s+(.+)$") or nil
         end
         if ok(lona) then
@@ -141,6 +167,7 @@ end
 local criadas = {}          -- id -> caminho do ator (texto; nada de UObject guardado entre passos)
 local provisorias = {}      -- id -> altura usada sem medida de perto (acerta quando você chegar a 300 m)
 local falhas = {}           -- id -> vezes que falhou (desiste depois de 3)
+local enfeite = {}          -- id -> quantas PECAS já entraram
 
 local function atorDe(id)
     local c = criadas[id]
@@ -157,7 +184,7 @@ local function criar(id, b, ctx, c)
     if not ok(tenda) then pcall(function() tenda = LoadAsset(TENDA) end) end
     if not ok(tenda) then pcall(function() tenda = StaticFindObject(TENDA) end) end
     if not ok(tenda) then error("malha da barraca não carregou") end
-    local g = math.rad(giro(id)) / 2
+    local g = math.rad(c.giro) / 2
     local tf = { Rotation = { X = 0, Y = 0, Z = math.sin(g), W = math.cos(g) },
                  Translation = { X = b.x, Y = b.y, Z = z }, Scale3D = { X = ESCALA, Y = ESCALA, Z = ESCALA } }
     local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
@@ -176,7 +203,7 @@ local function criar(id, b, ctx, c)
     pcall(function() a:K2_SetActorTransform(tf, false, {}, false) end)
     pcall(function() comp:SetCollisionEnabled(3) end)        -- colisão e consulta (você não atravessa)
     pintar(comp, ctx.DIR)
-    pcall(function() a:K2_SetActorRotation({ Pitch = c.pitch, Yaw = giro(id), Roll = c.roll }, true) end)
+    pcall(function() a:K2_SetActorRotation({ Pitch = c.pitch, Yaw = c.giro, Roll = c.roll }, true) end)
     criadas[id] = a:GetFullName():match("^%S+%s+(.+)$")
     ctx.log(string.format("barraca 3D %s criada em %.0f %.0f %.0f", id, b.x, b.y, z))
 end
@@ -184,8 +211,51 @@ end
 local function apagar(id, ctx)
     local a = atorDe(id)
     if a then pcall(function() a:K2_DestroyActor() end) end
-    criadas[id] = nil
+    criadas[id], enfeite[id] = nil, nil
     ctx.log("barraca 3D " .. id .. " desmontada")
+end
+
+-- põe a peça n na barraca. O ator tem 65% do tamanho: aqui tudo é dividido por ESCALA, e a peça fica no tamanho dela
+local function enfeitar(id, n)
+    local a, p = atorDe(id), PECAS[n]
+    if not a then error("a barraca sumiu") end
+    local e = 1 / ESCALA
+    if p.fogo then
+        local ns = LG.malha(p.fogo)
+        if not ns then error("fogo não carregou") end
+        local c = StaticFindObject("/Script/Niagara.Default__NiagaraFunctionLibrary"):SpawnSystemAttached(ns, a.StaticMeshComponent, FName("None"),
+            { X = p[1] * e, Y = p[2] * e, Z = p[3] * e }, { Pitch = 0, Yaw = 0, Roll = 0 }, 0, false, true, 0, false)
+        c:SetRelativeScale3D({ X = e, Y = e, Z = e })
+        return
+    end
+    if p.luz then                                            -- sem sombra: barata, e só aparece de noite
+        local l = a:AddComponentByClass(StaticFindObject("/Script/Engine.PointLightComponent"), false, LG.tf({ X = p[1] * e, Y = p[2] * e, Z = p[3] * e }), false)
+        l:SetMobility(2); l:SetCastShadows(false); l:SetIntensityUnits(1); l:SetAttenuationRadius(p.alcance); l:SetIntensity(p.luz)
+        l:SetLightColor({ R = 1.0, G = 0.6, B = 0.28, A = 1.0 }, true)
+        return
+    end
+    local malha = LG.malha(PROPS .. p[1] .. "." .. p[1]:match("[^/]+$"))
+    if not malha then error(p[1] .. " não carregou") end
+    local b, r = malha:GetBoundingBox(), math.rad(p[4])
+    local cx, cy = (b.Min.X + b.Max.X) / 2, (b.Min.Y + b.Max.Y) / 2
+    local tf = { Rotation = { X = 0, Y = 0, Z = math.sin(r / 2), W = math.cos(r / 2) }, Scale3D = { X = e, Y = e, Z = e },
+        Translation = { X = (p[2] - cx * math.cos(r) + cy * math.sin(r)) * e, Y = (p[3] - cx * math.sin(r) - cy * math.cos(r)) * e, Z = -b.Min.Z * e } }
+    local c = a:AddComponentByClass(StaticFindObject("/Script/Engine.StaticMeshComponent"), false, tf, true)
+    c:SetMobility(2); c:SetStaticMesh(malha); c:SetCollisionEnabled(0)
+    a:FinishAddComponent(c, false, tf)
+end
+-- uma peça por passada, com você a até 250 m da barraca já assentada
+local function passoEnfeite(l, ctx)
+    local eu = posJogador()
+    for id in pairs(criadas) do
+        local n, b = (enfeite[id] or 0) + 1, l[id]
+        if b and PECAS[n] and not provisorias[id] and eu and (b.x - eu.x) ^ 2 + (b.y - eu.y) ^ 2 <= 25000 ^ 2 then
+            enfeite[id] = n                                 -- falhou: segue sem essa peça
+            local okE, eE = pcall(enfeitar, id, n)
+            if not okE then ctx.log("barraca 3D " .. id .. ", peça " .. n .. ": " .. tostring(eE)) end
+            return
+        end
+    end
 end
 
 -- 23/12 (medido no jogo, Colorado): procurar um objeto que NÃO está carregado custa ~13 ms (o UE4SS olha o jogo
@@ -207,14 +277,14 @@ local function assentar(id, b, ctx)
     if not a then return true end
     local comp = a.StaticMeshComponent
     pcall(function() comp:SetCollisionEnabled(0) end)        -- senão o traço bate na própria tenda
-    local okM, c = pcall(medir, id, b)
+    local okM, c = pcall(medir, b)
     pcall(function() comp:SetCollisionEnabled(3) end)
     if not okM or not c then return false end
     local antes = provisorias[id]
     provisorias[id] = nil
     lerChao(ctx.DIR)[id] = c
     gravarChao(ctx.DIR)
-    a:K2_SetActorLocationAndRotation({ X = b.x, Y = b.y, Z = c.z }, { Pitch = c.pitch, Yaw = giro(id), Roll = c.roll }, false, {}, true)
+    a:K2_SetActorLocationAndRotation({ X = b.x, Y = b.y, Z = c.z }, { Pitch = c.pitch, Yaw = c.giro, Roll = c.roll }, false, {}, true)
     ctx.log(string.format("barraca 3D %s assentada no chão: %.0f (estava em %.0f), inclinação %.0f e %.0f graus", id, c.z, antes or c.z, c.pitch, c.roll))
     return true
 end
@@ -252,8 +322,8 @@ function M.sincronizar(ctx)
     if not ligado(ctx.DIR) then return end
     if not LG then LG = assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if ctx.nivel ~= nivelVisto then       -- reserva nova: tudo de novo
-        criadas, falhas, provisorias, desistiu, medindo, nivelVisto = {}, {}, {}, {}, nil, ctx.nivel
-        lonaNome = nil
+        criadas, falhas, provisorias, desistiu, enfeite, medindo, nivelVisto = {}, {}, {}, {}, {}, nil, ctx.nivel
+        lonaNome, lonaAtual = nil, lonaDe(ctx.DIR, ctx.nivel)
     end
     local l = lista(ctx.DIR, ctx.nivel)
     for id in pairs(criadas) do
@@ -263,6 +333,11 @@ function M.sincronizar(ctx)
         end
     end
     if ctx.so_apagar then soltarMedida(); return end       -- 07/12: no período calmo só apaga (criar espera o calmo acabar)
+    local lona = lonaDe(ctx.DIR, ctx.nivel)
+    if lona ~= lonaAtual then                              -- trocou em Ajustes: pinta as que já estão no mapa
+        lonaNome, lonaAtual = nil, lona
+        for id in pairs(criadas) do local a = atorDe(id); if a then pintar(a.StaticMeshComponent, ctx.DIR) end end
+    end
     -- no máximo uma barraca criada a cada 2 s (07/12: antes 1 por segundo; 6 seguidas no fim do calmo antes da queda)
     local criou = false
     for id, b in pairs(l) do
@@ -272,6 +347,7 @@ function M.sincronizar(ctx)
             _G.HS3_B3D_CRIOU = os.time()
             _G.HS3_MAPA_MEXEU = os.time()
             local c = lerChao(ctx.DIR)[id] or { z = b.z - 90, pitch = 0, roll = 0, bom = false }      -- sem medida: a altura do pé do caçador
+            c.giro = c.giro or b.giro
             local okC, eC = pcall(criar, id, b, ctx, c)
             if okC then
                 if not c.bom then provisorias[id] = c.z end
@@ -283,6 +359,7 @@ function M.sincronizar(ctx)
         end
     end
     if not criou then
+        passoEnfeite(l, ctx)
         local okM, eM = pcall(passoMedida, l, ctx)
         if not okM then ctx.log("barraca 3D, medida: " .. tostring(eM)); pcall(soltarMedida); for id in pairs(provisorias) do desistiu[id] = true end end
     end

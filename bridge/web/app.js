@@ -819,7 +819,7 @@ const grupoComedouros = L.layerGroup().addTo(mapa);
 let comedouroTexto = "";
 async function comedouro(acao, id, modelo) {
   const c = (ultimoEstado || {}).comedouros || {}, t = COMEDOUROS[((c.lista || []).find((m) => m.id === id) || {}).modelo] || COMEDOUROS.milho;
-  if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.", "Desmontar")) return;
+  if (acao === "desmontar" && !await perguntar("Desmontar este comedouro? O dinheiro não volta.\n\nOs animais já chamados ainda vão para cá por uns 5 minutos. Outro do mesmo modelo, a até 800 m, espera esse tempo para começar a chamar.", "Desmontar")) return;
   if (acao === "abastecer" && !await perguntar(`${t.encher} por $${fmt(c.preco_milho)}?`, "Sim")) return;
   mapa.closePopup();
   const r = await post("/api/comedouro", { acao, id, modelo }).catch(() => ({ ok: false, erro: "Sem resposta do app." }));
@@ -866,7 +866,7 @@ function desenharComedouros(d) {
   grupoComedouros.clearLayers();
   for (const m of lista) {
     const t = COMEDOUROS[m.modelo] || COMEDOUROS.milho;
-    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `${t.isca}: ${m.milho}%` : `sem ${t.isca}`;
+    const sit = m.pendente ? "pagando…" : !c.ligado ? "desligado em Ajustes" : m.milho > 0 ? `${t.isca}: ${m.milho}%${m.espera_min ? `, chama em ${m.espera_min} min` : ""}` : `sem ${t.isca}`;
     L.marker(toLL(m), { icon: L.divIcon({ className: "", html: `<div class="mk-barraca mk-comedouro ${m.pendente || !m.milho || !c.ligado ? "pendente" : ""}">${t.icone[0] ? imgMapa(t.icone[0], t.icone[1], "img-jogo") : t.icone[1]}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }), zIndexOffset: 390 })
       .bindTooltip(`${esc(m.nome)} (${sit})`)
       .bindPopup(`<div class="pp-caixa" style="text-align:center"><b>${esc(m.nome)}</b><br><small>${sit}${m.milho > 0 && !m.pendente ? `, acaba em ${fmt(Math.ceil(m.resta_h))} h do jogo` : ""}</small><br>

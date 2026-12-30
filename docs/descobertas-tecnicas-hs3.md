@@ -1758,6 +1758,10 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   aoudads (260 → 102-182 m em 11 min, subindo encosta), `Animals.Types.Antelope` trouxe 8 de 8 nilgais (~110 m, em 5 a 9 min) e `Animals.Types.Feline` o lince-pardo
   (259 → 153 m em 11 min). O comedouro usa essas (0.1.618). `Animals.Types.Pronghorn` sozinha: não testada (a testada foi a da antilocapra completa).
 - **Duração não muda o ritmo:** 30 s repetidos a cada 30 s = 300 s de uma vez (nilgai e aoudad, bandos diferentes).
+- **Presos ao comedouro desmontado (30/12 11h53, coiotes, Texas):** 2 coiotes ficaram 20 min a 4 e 13 m do comedouro desmontado às 11h31, com o novo
+  (184 m dali) chamando a cada minuto. Sem chamada nenhuma desde 12h01, largaram às 12h05 (4 a 5 min depois da última). O novo voltou a chamar às 12h13 e em menos de
+  1 min os 3 coiotes viraram para ele, de 126 a 390 m. Ou seja: a chamada nova renova o destino antigo. O comedouro espera 6 min (0.1.623).
+  Não há função para soltar o bicho. Chamada com idade mínima e máxima (dias): sem sinal claro de que funcione.
 - **Quem já foi chamado fica preso ao primeiro ponto:** chamado para outro lugar, não mudou de rumo em ~6,5 min (órix, nilgai, carneiro).
 - Todos os scripts de sonda dividem os mesmos globais (`NOME`, `DURA`...): dois rodando juntos se atrapalham.
 - Malhas inteiras de animal (`HS3Animals/Animals/<espécie>/<idade>/SM_..._a`) servem de enfeite: `roll = 90` pendura, `pitch = 90` deita.
@@ -1771,6 +1775,13 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Prova no jogo (11h11): sem cópia 1x; cópia no nível do mapa 1x; cópia no personagem 16x; limpa de novo 1x.
 - Correção (0.1.620): dono da cópia = `pawn:GetOuter()` (o nível). A chamada funciona igual: 5 puxadas normais com o comedouro chamando e 3 coiotes a caminho.
 - Medir escala de osso: `malha:GetSocketTransform(FName("hand_r"), 0).Scale3D`. Propriedades de uma camada de animação: `GetClass():ForEachProperty`, subindo por `GetSuperStruct()`.
+
+### Barraca com acessórios (30/12 12h14, Texas) ✅
+- Peças presas num ator nosso: `a:AddComponentByClass(StaticMeshComponent, false, tf, true)`, depois `SetMobility(2)`, `SetStaticMesh` e
+  `a:FinishAddComponent(c, false, tf)`. Andam, inclinam e somem junto com o ator. O ator tem escala 0,65: posição e escala da peça divididas por ela.
+- Fogo do jogo: `Default__NiagaraFunctionLibrary:SpawnSystemAttached(NS_Campfire, componente, FName("None"), pos, rot, 0, false, true, 0, false)`.
+- Luz de lampião no jogo: `PointLight` em candelas (`IntensityUnits` 1), de 3 a 5 perto, 50 a 80 nos postes; raio 300 a 1500.
+- `CreateRenderTarget2D`/`SceneCapture2D` de noite saem pretos sem holofote (6.000.000 cd): a foto não tem a exposição automática da tela.
 
 ## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
 - **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para

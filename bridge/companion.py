@@ -66,7 +66,7 @@ import compat
 import trofeus_vistos
 from tocaia_earl import TocaiaEarl
 from censo_app import CensoManejo, CENSO_SUJO
-from cards_jogo import CardsJogo
+from cards_jogo import BARRACA_FABRICA, BARRACA_LONAS, CardsJogo
 from autoandar import AutoAndar
 from voz_cao import VozCao
 from earl_ia import EarlIA
@@ -190,7 +190,8 @@ CONFIG_PADRAO = {
     "contrato_card_jogo": True,   # 22/12: card no meio da tela quando um contrato do app termina (contrato_card.py)
     "contrato_voz": True,         # 22/12: quem pediu agradece em voz alta (Gemini; sem chave, só o texto)
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
-    "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D de lona verde (01/12; Scripts\\barraca3d.lua)
+    "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D (01/12; Scripts\\barraca3d.lua)
+    "barraca_lona": {},       # 30/12: a lona de cada reserva (cards_jogo.BARRACA_LONAS); vazio = as de fábrica
     "comedouro_ligado": False,    # 29/12: tambor de grãos que chama uapiti e veados (comedouros.py; Scripts\\comedouro.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
     # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
@@ -3422,6 +3423,14 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                 self.escrever_flag_card()
             if chave == "cao_alcance_maior":     # 10/12: o mod põe os números na hora (sem reabrir o jogo)
                 self.enviar_comando(["cao_alcance"])
+            return {"ok": True}
+        if chave == "barraca_lona":                     # 30/12: "Texas=deserto"
+            mapa, _, lona = str(valor).partition("=")
+            if mapa not in BARRACA_FABRICA or lona not in BARRACA_LONAS:
+                return {"ok": False, "erro": "Lona desconhecida."}
+            self.cfg[chave] = {**self.barraca_lonas(), mapa: lona}
+            salvar_json(CONFIG_PATH, self.cfg)
+            self.escrever_flag_card()                   # o mod pinta as barracas do mapa na hora
             return {"ok": True}
         if chave == "visual_pc" and isinstance(valor, str) and valor.isalpha() and valor.islower() and len(valor) <= 12:
             self.cfg[chave] = valor
@@ -7170,7 +7179,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
-                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "comedouro_ligado": self.comedouro_ligado(),
+                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "barraca_lona": self.barraca_lonas(), "comedouro_ligado": self.comedouro_ligado(),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,

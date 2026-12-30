@@ -195,6 +195,31 @@ passo(15 * 10)
 confere(n_pecas(g) == 150 and len(g.CHAMADAS) == 0, "10 comedouros: 150 peças, uma por segundo")
 passo(12)
 confere(len(g.CHAMADAS) == 10, "cada um dos 10 chama uma vez a cada 30 s, um por segundo")
+# 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): estavam presos ao comedouro desmontado, e as chamadas do novo renovavam aquilo
+def vai(seg):
+    antes = len(g.CHAMADAS)
+    for _ in range(seg):
+        g.AGORA += 1
+        passo()
+    return [g.CHAMADAS[i + 1][1].X for i in range(antes, len(g.CHAMADAS))]
+
+
+grava("comedouros_jogo.txt", f"#versao p {NV}\nvelho\t0.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+lua, g, m, passo = jogo()
+confere(len(vai(100)) >= 2, "comedouro antigo chamando")
+grava("comedouros_jogo.txt", f"#versao q {NV}\nnovo\t20000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+confere(vai(300) == [], "desmontou um e montou outro perto: o novo não chama enquanto os bichos não largam o antigo")
+r = vai(200)
+confere(len(r) >= 2 and set(r) == {20000.0}, "passados 6 minutos, o novo chama")
+grava("comedouros_jogo.txt", f"#versao r {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+confere(len(vai(100)) >= 2, "a mais de 800 m do antigo: chama logo")
+grava("comedouros_jogo.txt", f"#versao s {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t100\tfelino\noutro\t220000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+confere(set(vai(120)) == {200000.0, 220000.0}, "dois montados ao mesmo tempo: os dois chamam")
+grava("comedouros_jogo.txt", f"#versao t {NV}\nlonge\t200000.0\t0.0\t90.0\t30.0\t0\tfelino\noutro\t220000.0\t0.0\t90.0\t30.0\t100\tfelino\n")
+confere(vai(200) == [], "acabou a isca de um: o vizinho também espera")
+grava("comedouros_jogo.txt", f"#versao u {NV}\nmilho1\t220000.0\t3000.0\t90.0\t30.0\t100\tmilho\n")
+confere(len(vai(100)) >= 2, "modelo de outros bichos não espera")
+
 grava("comedouros_jogo.txt", f"#versao c {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\n")
 lua, g, m, passo = jogo()
 for esp, x in (("Elk", 9000.0), ("Wolf.Gray", 9000.0), ("Deer.WhiteTail", 60000.0), ("Elk", 12000.0)):
@@ -461,6 +486,10 @@ nomes = [c["nome"] for c in a.comedouros()]
 confere(len(nomes) == 10 and len(set(nomes)) == 10 and not r["ok"], "app: no máximo 10 por reserva, com nomes diferentes")
 a.acao_comedouro({"acao": "desmontar", "id": cid})
 confere(len(a.comedouros()) == 9, "app: desmontar tira da lista")
+perto = [c for c in a.comedouros_resumo()["lista"] if c["espera_min"]]
+confere(0 < len(perto) < 9 and all(c["espera_min"] == 6 for c in perto), "app: os vizinhos do mesmo modelo mostram quanto falta para chamar")
+a._com_desmontados[0]["ts"] -= 400
+confere(not any(c["espera_min"] for c in a.comedouros_resumo()["lista"]), "app: passado o tempo, nenhum espera")
 a.cfg["comedouro_ligado"] = False
 a.cuidar_comedouros()
 confere(a.le("comedouro.txt") == "0" and len(a.comedouros()) == 9, "app: desligar em Ajustes tira do jogo e guarda os comedouros")

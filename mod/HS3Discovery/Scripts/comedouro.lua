@@ -435,6 +435,27 @@ local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão pa
 local vez = {}              -- id -> qual tipo foi chamado por último
 local comendo = {}          -- id -> true enquanto houver bicho que já chegou
 local semItem = {}          -- id -> vezes seguidas em que o item da chamada não estava na memória
+-- 30/12 11h53 (dono: "coiotes chegaram a uns 219 m e pararam"): quem atendeu a um comedouro fica preso ao lugar DELE, e cada chamada nova,
+-- mesmo de outro lugar, renova aquele destino. Dois coiotes ficaram 20 min no lugar do comedouro desmontado. Medido no jogo: sem
+-- nenhuma chamada, largam em 4 a 5 min. Por isso, desmontou (ou acabou a isca), os outros por perto esperam para chamar aquele tipo.
+local SOLTA_S, VIZINHO = 360, 80000
+local pontos = {}           -- última chamada de cada comedouro e tipo: { id, tipo, x, y, em }
+local function preso(tipo, b, l)
+    for i = #pontos, 1, -1 do
+        local p = pontos[i]
+        if os.time() - p.em >= SOLTA_S then table.remove(pontos, i)
+        elseif p.tipo == tipo.nome and not (l[p.id] and l[p.id].cheio) then
+            local d = math.sqrt((p.x - b.x) ^ 2 + (p.y - b.y) ^ 2)
+            if d > COMENDO and d <= VIZINHO then return true end
+        end
+    end
+    return false
+end
+local function anotar(id, tipo, b)
+    for _, p in ipairs(pontos) do if p.id == id and p.tipo == tipo.nome then p.x, p.y, p.em = b.x, b.y, os.time(); return end end
+    pontos[#pontos + 1] = { id = id, tipo = tipo.nome, x = b.x, y = b.y, em = os.time() }
+end
+local esperando = {}        -- id -> true enquanto segura a chamada
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
 local function atrair(l, eu, ctx, pawn)
     local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
@@ -453,8 +474,16 @@ local function atrair(l, eu, ctx, pawn)
             if tem ~= (comendo[id] or false) then ctx.log("comedouro " .. id .. (tem and ": bicho comendo, parou de chamar" or ": ninguém perto, voltou a chamar")) end
             comendo[id] = tem
             if tem then return end
-            vez[id] = (vez[id] or 0) % #TIPOS[b.tipo] + 1
-            local tipo = TIPOS[b.tipo][vez[id]]
+            local tipo, segura = nil, false
+            for _ = 1, #TIPOS[b.tipo] do
+                vez[id] = (vez[id] or 0) % #TIPOS[b.tipo] + 1
+                if preso(TIPOS[b.tipo][vez[id]], b, l) then segura = true else tipo = TIPOS[b.tipo][vez[id]]; break end
+            end
+            if segura ~= (esperando[id] or false) then
+                esperando[id] = segura
+                ctx.log("comedouro " .. id .. (segura and ": espera os bichos largarem o comedouro antigo" or ": bichos soltos, chama todos"))
+            end
+            if not tipo then return end
             local c = lerChamador(tipo, ctx)
             local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
             local tags = especies(tipo, pawn)
@@ -473,6 +502,7 @@ local function atrair(l, eu, ctx, pawn)
                     tags, c[1], c[2], c[3], c[4], c[5])
             end)
             os.remove(TRAVA)
+            anotar(id, tipo, b)
             chamadas[id] = (chamadas[id] or 0) + 1
             if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
             elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. tipo.nome) end
@@ -524,7 +554,7 @@ end
 -- uma peça por passada, 1 por segundo (3 nos outros modelos); ctx = { DIR, log, nivel, so_apagar }
 function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, nivelVisto, imagens = {}, {}, {}, {}, {}, ctx.nivel, {} end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, vez, comendo, pontos, esperando, nivelVisto, imagens = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {} end
     local l = primeiraLinha(ctx.DIR .. "comedouro.txt"):sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     for id, m in pairs(montados) do
         if not l[id] then desmontar(id, ctx)

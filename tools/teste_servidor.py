@@ -714,6 +714,16 @@ try:
         confere(f.read() == "original", "pinturas: volta à original")
     k.cfg.pop("pintura_carro", None)
     k.cfg["pasta_mod"] = _pm
+    # 30/12: a lona das barracas, uma por reserva
+    k.escrever_flag_card()
+    with open(k.caminho("barraca3d.txt"), encoding="utf-8") as f:
+        _l0 = f.read()
+    _r = k.configurar("barraca_lona", "Texas=verde")
+    with open(k.caminho("barraca3d.txt"), encoding="utf-8") as f:
+        _l1 = f.read()
+    confere(_l0[1:] == " Colorado=camuflada Texas=deserto Poland=camuflada" and _r["ok"] and _l1[1:] == " Colorado=camuflada Texas=verde Poland=camuflada"
+            and not k.configurar("barraca_lona", "Texas=roxa")["ok"] and not k.configurar("barraca_lona", "Marte=verde")["ok"], f"barracas: a lona de cada reserva vai para o mod ({_l0} / {_l1})")
+    k.cfg.pop("barraca_lona", None)
     # 08/12: pouso seguro do teleporte (chave em Ajustes → pouso.txt; resultado do mod no registro)
     k.configurar("pouso_seguro", False)
     with open(k.caminho("pouso.txt"), encoding="utf-8") as f:

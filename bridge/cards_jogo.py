@@ -33,6 +33,11 @@ CAO_ALCANCE_FABRICA = {"faro": 80, "ouvido": 250, "visao": 55, "trabalho": 80, "
 # passa de 150 m).
 CAO_ALCANCE_MAIOR = {"faro": 150, "ouvido": 250, "visao": 150, "trabalho": 150, "acuar": 150, "trazer": 150}
 
+# 30/12 (dono: "as duas então; escolha por mapa; as do Colorado camuflada, as do Texas deserto"). reserva → (pedaço do nome do mapa no
+# jogo, lona de fábrica). As imagens ficam em mod/HS3Discovery/icones/barraca_lona_*.
+BARRACA_LONAS = ("deserto", "camuflada", "verde")
+BARRACA_FABRICA = {"Colorado": ("Colorado", "camuflada"), "Texas": ("Texas", "deserto"), "Polônia": ("Poland", "camuflada")}
+
 
 class CardsJogo:
     # --- card do app dentro do jogo (o mod troca a arte do card "Animal avistado" por esta imagem)
@@ -364,6 +369,7 @@ class CardsJogo:
             with open(self.caminho("barraca3d.txt"), "w", encoding="utf-8") as f:
                 # 08/12: barraca 3D desligada se o autoteste da versão nova do jogo reprovar o que ela usa
                 f.write("1" if self.barraca_fisica() and "barraca3d" not in compat.ruins(self.dados.get("compat")) else "0")
+                f.write("".join(f" {BARRACA_FABRICA[m][0]}={lona}" for m, lona in self.barraca_lonas().items()))
         except OSError:
             pass
         try:
@@ -383,6 +389,12 @@ class CardsJogo:
     # --- Barraca 3D (01/12, plano B): as barracas do botão do app aparecem no jogo (Scripts\\barraca3d.lua)
     def barraca_fisica(self):
         return os.name == "nt" and self.cfg.get("barraca_fisica", True) is True and bool(self.cfg.get("pasta_mod"))
+
+    def barraca_lonas(self):
+        """A lona das barracas em cada reserva (30/12, dono: "em ajustes, escolha por mapa")."""
+        minha = self.cfg.get("barraca_lona")
+        minha = minha if isinstance(minha, dict) else {}
+        return {m: minha.get(m) if minha.get(m) in BARRACA_LONAS else fab for m, (_, fab) in BARRACA_FABRICA.items()}
 
     # O mod pede a ficha em cards\\pedido.txt na hora em que o animal é marcado (com os números do binóculo);
     # o app desenha com Pillow (ficha_png.py, ~0,05 s) e responde em cards\\pronto.txt.

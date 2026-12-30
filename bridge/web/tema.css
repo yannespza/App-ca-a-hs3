@@ -941,6 +941,7 @@ body.noite .tabela tbody tr:hover td { background: rgba(236, 220, 184, .06); }
 .aj-det { margin: 8px 0; font-size: 14px; }
 .aj-det summary { cursor: pointer; font-weight: 700; min-height: 28px; }
 .aj-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.aj-lonas { display: flex; flex-wrap: wrap; gap: 8px 16px; } .aj-lonas label { display: inline-flex; align-items: center; gap: 6px; }
 .aj-bloco .voz-tecla { margin: 6px 0; }
 .aj-bloco select { max-width: 100%; min-height: 36px; padding: 4px 8px; font-size: 14px; } .aj-bloco input[type="range"] { max-width: 100%; }
 .aj-bloco .inst-passo { margin-bottom: 10px; background: var(--papel); }
