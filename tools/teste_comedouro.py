@@ -215,6 +215,10 @@ confere(grita()[0] is True, "silêncio: sem comedouro ativo, larga os bichos com
 lua, g, m, passo = jogo()
 lua.execute("SEM_ISCA = true")
 passo(17)
+confere(len(g.CHAMADAS) == 0 and not any("não encontrados" in t for t in g.LOGS.values()), "item fora da memória na hora da chamada: tenta de novo logo, sem aviso")
+for _ in range(4):
+    g.AGORA += 4
+    passo()
 confere(len(g.CHAMADAS) == 0 and any("não encontrados" in t for t in g.LOGS.values()), "sem os números do chamador do jogo, não chama")
 lua, g, m, passo = jogo(dist=50000.0)
 passo(5)
@@ -237,7 +241,7 @@ passo(5, so_apagar=True)
 confere(n_pecas(g) == 0, "período calmo depois do carregamento: não cria nada")
 
 # urso e lobos (29/12 21h20)
-for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo", "Wolf", 0)):
+for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo", "Wolf", 0), ("porco", "Animals.Types.Pig.Feral", 1)):
     grava("comedouro.txt", "1")
     if os.path.exists(tmp + "comedouro_chamando.txt"):
         os.remove(tmp + "comedouro_chamando.txt")
@@ -256,11 +260,13 @@ for modelo, especie, copias in (("urso", "Animals.Types.Bear.Black", 1), ("lobo"
     g.AGORA += 30
     passo(1)
     confere(len(g.CHAMADAS) == 2 and len(g.CARREGOU) == 2, f"{modelo}: item descartado pelo jogo é carregado de novo")
+    if modelo == "porco":
+        confere(g.CHAMADAS[2][5].especie == "Animals.Types.Peccary.Collared", "porco: alterna porco-feral e queixada")
     lua.globals().bicho("Animals.Types.Elk", 900.0, False)
     g.AGORA += 30
     passo(1)
     confere(len(g.CHAMADAS) == 3, f"{modelo}: uapiti por perto não faz parar")
-    lua.globals().bicho("Animals.Types.Bear.Black" if modelo == "urso" else "Animals.Types.Wolf.Gray", 1200.0, False)
+    lua.globals().bicho({"urso": "Animals.Types.Bear.Black", "lobo": "Animals.Types.Wolf.Gray", "porco": "Animals.Types.Peccary.Collared"}[modelo], 1200.0, False)
     g.AGORA += 30
     passo(1)
     confere(len(g.CHAMADAS) == 3, f"{modelo}: o bicho certo chegou, para de chamar")

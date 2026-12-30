@@ -1,4 +1,4 @@
-"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso) e carcaça (lobos), pelo botão do mapa ou pela tecla F3.
+"""Comedouros (29/12, dono): tambor de grãos (uapiti e veados), tambor deitado (urso), carcaça (lobos) e barril (javali e queixada, 30/12), pelo botão do mapa ou pela tecla F3.
 Pedido das 17h06: com custo e milho que acaba, 10 por mapa, a qualquer hora, chamando a cada 30 s até algum animal ficar
 a menos de 10 m, alcance de 300 m (400 m desde as 21h20, nos três modelos). 17h21: um tipo por vez (uapiti, veados) e, com o milho acabando, até 1 min entre chamadas. Quem monta e chama é o mod (Scripts\\comedouro.lua, lê comedouros_jogo.txt)."""
 import hashlib
@@ -15,8 +15,9 @@ class Comedouros:
     PRECO_COMEDOURO, PRECO_MILHO, MAX_COMEDOUROS = 500, 100, 10
     MILHO_H = 72.0                  # o milho dura 3 dias do jogo, contados só com você nesta reserva
     PERTO_ABASTECER = 3000          # cm
-    # modelo → (nome na lista, a isca nos avisos). O mod conhece os mesmos três (TIPOS em comedouro.lua)
-    MODELOS = {"milho": ("Comedouro", "O milho"), "urso": ("Comedouro de urso", "A comida"), "lobo": ("Comedouro de lobos", "A carcaça")}
+    # modelo → (nome na lista, a isca nos avisos). O mod conhece os mesmos (TIPOS em comedouro.lua)
+    MODELOS = {"milho": ("Comedouro", "O milho"), "urso": ("Comedouro de urso", "A comida"), "lobo": ("Comedouro de lobos", "A carcaça"),
+               "porco": ("Comedouro de javali e queixada", "A comida")}
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True

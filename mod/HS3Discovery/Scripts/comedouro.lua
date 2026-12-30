@@ -1,7 +1,7 @@
 -- Comedouro (29/12, dono: "vamos começar com 1 apenas, o tambor de grãos... para atrair uapiti e veados").
 -- Testado no jogo em 29/12 (17h53, Colorado): 6 uapitis deitados a 250 m vieram na 1ª chamada. Só roda com comedouro.txt = "1" (chave em Ajustes, desligada de fábrica).
 --  * comedouros_jogo.txt (o app escreve): "#versao <v> <reserva>" e, por TAB: id, x, y, z, giro, isca (0 a 100), modelo;
---  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20;
+--  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada), 30/12;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
 --  * regras do dono (17h06 e 17h21): o chamador sem o som, só o comando, um tipo por vez (uapiti, veados, uapiti...);
 --    a qualquer hora, alcance 400 m (21h20; antes 300); a cada 30 s com o milho cheio, espaçando até 1 min no fim; para enquanto houver
@@ -24,6 +24,10 @@ local TIPOS = {
     },
     urso = { { nome = "urso", tag = "Animals.Types.Bear", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Bear.Black" } },
     lobo = { { nome = "lobos", tag = "Animals.Types.Wolf", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf" } },
+    porco = {
+        { nome = "porcos", tag = "Animals.Types.Pig", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Pig.Feral" },
+        { nome = "queixadas", tag = "Animals.Types.Peccary", item = "UrineSpray/Wolf/Data/B_UrineSprayInstance_Wolf", especie = "Animals.Types.Peccary.Collared" },
+    },
 }
 local RAIO_M, CHEIO_S, FIM_S = 400.0, 30, 60       -- o chamador do jogo usa 500 m
 local COMENDO = 2000             -- animal a menos de 20 m: chegou, não chama (medido em 29/12: param a 15-16 m)
@@ -56,6 +60,9 @@ M.PECAS = PECAS
 -- ser esses"). Medidas em cm a partir do centro. de/ate/g = tora ou cabo entre dois pontos; meio = z é o centro da peça;
 -- reto = z contado do chão do centro (sem isso, do chão embaixo da peça); esc, alt, maior, med = tamanho; isca = some quando acaba.
 local LOG, CARC, ROCHA = "FireWood/SM_Log_a", "/HS3Animals/Clues/Carcass/SM_Carcass_", "/HS3Core/Rocks/River/SM_RiverRock_"
+-- em = {x, y}: o z conta do chão desse ponto (fruta dentro do caixote, milho dentro do pneu)
+local CIL, ESF, METALP = "/Engine/BasicShapes/Cylinder", "/Engine/BasicShapes/Sphere", "Kitchenset_a/MI_Kitchenset_Metal_a"
+local OPUNTIA = "/HS3Core/Foliage/OpuntiaEngelmannii/SM_OpuntiaEngelmannii_Mature_"
 local CARNE = {
     -- tambor de aço deitado, preso a um tronco, com toras enfiadas no buraco da tampa (só o urso puxa) e toras fechando um lado
     urso = { vira = 217, pecas = {
@@ -88,6 +95,30 @@ local CARNE = {
     { "/Engine/BasicShapes/Cylinder", cabo = true, de = { 10, 168, 52 }, ate = { 2, 74, 34 }, g = 2, mat = "Kitchenset_a/MI_Kitchenset_Metal_a", isca = true }, { "/Engine/BasicShapes/Cylinder", x = 10, y = 175, z = 52, meio = true, med = { 21, 21, 3 }, mat = "Kitchenset_a/MI_Kitchenset_Metal_a" },
     { CARC .. "Big_Bones", x = 165, y = -70, z = 14 }, { CARC .. "Small_Bones", x = 160, y = 60, z = 14, giro = 60 },
     { "ForestCabinProps/SM_Bucket_a", x = 128, y = 132, alt = 44 },
+    } },
+    -- 30/12 8h11 (dono: "comedouros para javalis e queixada, pode ser o mesmo"; 8h37, vendo a foto: "gostei de tudo na verdade"): barril
+    -- furado preso por corrente a uma estaca (o porco rola e o milho cai), cacto, sacos, caixote de frutas, pneu com milho, carrinho, toco e tronco
+    porco = { vira = 180, pecas = {
+    { "Barrel/SM_Barrel_e", x = 0, y = 0, z = 36, meio = true, pitch = -90, giro = 90 },
+    { CIL, cabo = true, de = { 2, -50, 36 }, ate = { 8, -62, 15 }, g = 2, mat = METALP }, { CIL, cabo = true, de = { 8, -62, 15 }, ate = { 16, -80, 2 }, g = 2, mat = METALP },
+    { CIL, cabo = true, de = { 16, -80, 2 }, ate = { 26, -108, 1.5 }, g = 2, mat = METALP }, { CIL, cabo = true, de = { 26, -108, 1.5 }, ate = { 18, -134, 2 }, g = 2, mat = METALP },
+    { CIL, cabo = true, de = { 18, -134, 2 }, ate = { 5, -150, 15 }, g = 2, mat = METALP },
+    { CIL, x = 4, y = -152, z = 16, meio = true, med = { 9, 9, 4 }, mat = METALP }, { CIL, x = 4, y = -152, z = 14, meio = true, med = { 5, 5, 78 }, mat = METALP },
+    { CIL, x = 28.5, y = -28, z = 56.0, meio = true, pitch = -55, med = { 4.5, 4.5, 1.2 }, mat = METALP }, { CIL, x = 35.6, y = -10, z = 32.9, meio = true, pitch = -95, med = { 4.5, 4.5, 1.2 }, mat = METALP },
+    { CIL, x = 27.4, y = 8, z = 59.0, meio = true, pitch = -50, med = { 4.5, 4.5, 1.2 }, mat = METALP }, { CIL, x = 34.9, y = 26, z = 36.0, meio = true, pitch = -90, med = { 4.5, 4.5, 1.2 }, mat = METALP },
+    { CIL, x = 29.9, y = 34, z = 18.8, meio = true, pitch = -120, med = { 4.5, 4.5, 1.2 }, mat = METALP },
+    { ESF, x = 62, y = 4, z = 0, meio = true, em = { 62, 4 }, med = { 96, 150, 22 }, milho = true, isca = true }, { ESF, x = 40, y = -84, z = 0, meio = true, em = { 40, -84 }, med = { 60, 70, 12 }, milho = true, isca = true },
+    { ESF, x = -30, y = 96, z = 0, meio = true, em = { -30, 96 }, med = { 70, 84, 13 }, milho = true, isca = true },
+    { OPUNTIA .. "b", x = -95, y = 190 }, { OPUNTIA .. "c", x = 30, y = 215, giro = 70 },
+    { "BarnPropsSmall_b/SM_Wheat_Bag_1", x = -62, y = -100, alt = 80, giro = 20 }, { "BarnPropsSmall_b/SM_Wheat_Bag_2", x = -40, y = -172, esc = 0.85, giro = 70 },
+    { "Crate_b/SM_Crate_b", x = 95, y = 135, giro = 68 },
+    { "Fruit/SM_Fruit_a", x = 86, y = 126, z = 27, meio = true, em = { 95, 135 }, esc = 1.3, isca = true }, { "BarnPropsSmall_b/SM_Apple", x = 104, y = 130, z = 27, meio = true, em = { 95, 135 }, esc = 1.3, isca = true },
+    { "Fruit/SM_Fruit_b", x = 92, y = 142, z = 28, meio = true, em = { 95, 135 }, esc = 1.3, isca = true }, { "Fruit/SM_Fruit_d", x = 103, y = 148, z = 27, meio = true, em = { 95, 135 }, esc = 1.3, isca = true },
+    { "Fruit/SM_Fruit_a", x = 88, y = 154, z = 27, meio = true, em = { 95, 135 }, esc = 1.3, isca = true }, { "BarnPropsSmall_b/SM_Apple", x = 97, y = 118, z = 27, meio = true, em = { 95, 135 }, esc = 1.3, isca = true },
+    { "BarnPropsSmall_b/SM_Apple", x = 134, y = 112, z = 4, meio = true, em = { 134, 112 }, esc = 1.3, isca = true }, { "Fruit/SM_Fruit_a", x = 126, y = 98, z = 5, meio = true, em = { 126, 98 }, esc = 1.3, isca = true },
+    { "JunkyardProps_a/SM_RustyWheel_a", x = 105, y = -120, esc = 1.15 }, { ESF, x = 105, y = -120, z = 17, meio = true, em = { 105, -120 }, med = { 46, 46, 18 }, milho = true, isca = true },
+    { "Wheelbarrow/SM_WheelBarrow_a", x = -70, y = -290, giro = 60 }, { "TreeTrunks/SM_TreeTrunk_a", x = 70, y = -205, giro = 30 },
+    { LOG, de = { -165, -170, 13 }, ate = { -150, 120, 13 }, g = 28 },
     } },
 }
 for _, modelo in pairs(CARNE) do for i, p in ipairs(modelo.pecas) do p.nome = "p" .. i end end
@@ -238,7 +269,7 @@ local function por(pc, b, p, c, topo, DIR)
     return LG.caminho(a)
 end
 
--- peça dos modelos de urso e de lobo
+-- peça dos modelos de urso, de lobo e de porco
 local function porCarne(pc, pawn, b, p, c, DIR)
     local caminho = p[1]:sub(1, 1) == "/" and p[1] or PROPS .. p[1]
     local malha = LG.malha(caminho .. "." .. p[1]:match("[^/]+$"))
@@ -262,7 +293,9 @@ local function porCarne(pc, pawn, b, p, c, DIR)
         e = p.med and { p.med[1] / t[1], p.med[2] / t[2], p.med[3] / t[3] } or { s, s, s }
         x, y = lugar(L, p.x or 0, p.y or 0)
         meio = p.meio and 0.5 or 0
-        z = ((p.meio or p.reto) and c.centro or LG.terreno(pawn, x, y, c.centro + 300) or c.centro) + (p.z or 0)
+        local cx2, cy2 = x, y
+        if p.em then cx2, cy2 = lugar(L, p.em[1], p.em[2]) end
+        z = (not p.em and (p.meio or p.reto) and c.centro or LG.terreno(pawn, cx2, cy2, c.centro + 300) or c.centro) + (p.z or 0)
     end
     local ox, oy, oz = gira({ (mn[1] + t[1] / 2) * e[1], (mn[2] + t[2] / 2) * e[2], (mn[3] + t[3] * meio) * e[3] }, pitch, giro, roll)
     local pos = { X = x - ox, Y = y - oy, Z = z - oz }
@@ -361,6 +394,7 @@ local ultima = {}           -- id -> hora do último pedido
 local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
 local vez = {}              -- id -> qual tipo foi chamado por último
 local comendo = {}          -- id -> true enquanto houver bicho que já chegou
+local semItem = {}          -- id -> vezes seguidas em que o item da chamada não estava na memória
 local travado = nil         -- true = a chamada derrubou o jogo antes; não repete
 local function atrair(l, eu, ctx, pawn)
     local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
@@ -384,7 +418,13 @@ local function atrair(l, eu, ctx, pawn)
             local c = lerChamador(tipo, ctx)
             local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
             local tags = especies(tipo, pawn)
-            if not ok(lib) or not c or not tags then ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return end
+            if not ok(lib) or not c or not tags then
+                -- 30/12 07h41: o jogo descartou o item bem na hora da leitura; tenta de novo em ~3 s em vez de esperar a próxima vez
+                if (semItem[id] or 0) < 3 then semItem[id] = (semItem[id] or 0) + 1; ultima[id] = os.time() - M.intervalo(b.milho) + 3; vez[id] = vez[id] - 1; return end
+                semItem[id] = 0
+                ctx.log("comedouro: função ou chamador de " .. tipo.nome .. " não encontrados"); return
+            end
+            semItem[id] = 0
             local t = io.open(TRAVA, "wb")
             if not t then return end
             t:write("chamando"); t:close()
@@ -472,7 +512,7 @@ function M.sincronizar(ctx)
                 if c then m = { chao = c, atores = {}, topo = {} }; montados[id] = m end
             end
             if m then
-                for _ = 1, b.tipo == "milho" and 1 or 3 do          -- urso e lobo têm muitas peças pequenas: 3 por segundo
+                for _ = 1, b.tipo == "milho" and 1 or 3 do          -- os outros têm muitas peças pequenas: 3 por segundo
                     local okP, r
                     if b.tipo == "milho" then okP, r = pcall(por, pc, b, falta, m.chao, m.topo, ctx.DIR)
                     else okP, r = pcall(porCarne, pc, pawn, b, falta, m.chao, ctx.DIR) end
