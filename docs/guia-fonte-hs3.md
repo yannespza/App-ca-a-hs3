@@ -1,4 +1,4 @@
-# Fonte do guia em PDF (30/12/2026, v0.1.623)
+# Fonte do guia em PDF (30/12/2026, v0.1.625)
 
 Quatro arquivos Python; `python3 monta.py` gera o PDF (45 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
@@ -321,7 +321,7 @@ pag('Comedouros','Os animais vêm até você',
   ('**Lobos**','Carcaça de uapiti presa com toras','Lobo-cinzento'),
   ('**Javali e queixada**','Barril furado, com milho e frutas','Porco-feral e queixada'),
   ('**Antílopes e carneiros**','Feno, ração, blocos de sal e água','Nilgai, órix, antilocapra, carneiro-selvagem e aoudad'),
-  ('**Felinos e coiote**','Caça pendurada e carcaça','Lince, puma e coiote'),w=('46mm','62mm','auto')),
+  ('**Felinos, coiote e raposa**','Caça pendurada e carcaça','Lince, puma, coiote e raposa'),w=('46mm','62mm','auto')),
  nota('Contrato que proíbe chamariz','O animal que veio pelo comedouro pode não valer. Leia as condições antes de atirar.','ocre'),
  foto('j:comedouro_felino.jpg','','50% 82%'))
 def desenho_comedouro():
@@ -339,34 +339,33 @@ def desenho_comedouro():
 <path d="M{cx} {cy+42} V{cy+128}" stroke="#a5431b" stroke-width="2"/><path d="M{cx-8} {cy+42} h16M{cx-8} {cy+128} h16" stroke="#a5431b" stroke-width="2"/>{t(cx+14,cy+92,'70 a 100 m','fill="#a5431b"')}
 <rect x="{cx-15}" y="{cy+136}" width="30" height="30" fill="#a5431b" stroke="#3a2115" stroke-width="2"/><circle cx="{cx}" cy="{cy+151}" r="7" fill="#fff"/>
 {t(cx+26,cy+157,'Você, na estrutura')}
-{t(14,30,'Alcance: 400 m','fill="#37601a" font-size="19"')}{t(14,52,'daqui eles vêm','fill="#37601a" font-size="15"')}
-{t(cx+42,cy+30,'param a uns 15 m','fill="#a5431b" font-size="15"')}
+{t(14,30,'Os animais','fill="#37601a" font-size="19"')}{t(14,52,'vêm da região','fill="#37601a" font-size="15"')}
+{t(cx+42,cy+30,'ficam em volta','fill="#a5431b" font-size="15"')}
 </svg>"""
 pag('Onde montar o comedouro','O lugar, a distância e o que fazer se ninguém vier',
  col('<figure>'+desenho_comedouro()+'<figcaption>Vista de cima, fora de escala.</figcaption></figure>',
-     h('A ideia')+p('Monte no meio da planície e espere na estrutura de caça. Os animais vêm sozinhos e param a uns 15 m do comedouro.')+
+     h('A ideia')+p('Monte no meio da planície e espere na estrutura de caça. Os animais vêm sozinhos e ficam em volta do comedouro, a uns 5 a 20 m.')+
      '<div style="height:2.5mm"></div>'+nota('Fique longe dele','O comedouro não esconde você. A 70 m os animais ficaram calmos em volta; de perto, eles percebem e fogem.','ocre')+
      '<div style="height:2.5mm"></div>'+nota('Chão plano','Em ladeira ele não monta: o app avisa e não cobra. Carneiros e aoudads vivem em encosta; monte na parte plana mais perto deles.','verde'),w='106mm 1fr'),
  h2('Passo a passo'),
- col(ol('**Ache o bando** no mapa do app, a até 400 m do lugar escolhido.','**Chegue sem espantar.** Vá a pé, com o vento no rosto.'),
+ col(ol('**Ache o bando** no mapa do app. Quanto mais perto dele, menor a espera.','**Chegue sem espantar.** Vá a pé, com o vento no rosto.'),
      ol('**Aperte {{F3}}**, escolha o modelo do bicho e toque em [[COLOCAR]].','**Espere na estrutura**, a 70 a 100 m.').replace('<ol>','<ol style="counter-reset:o 2">')),
  h2('Não veio ninguém?'),
  tab(('O que pode ser','O que fazer'),
-  ('Não há esse bicho a até 400 m','Confira no mapa. Se não houver, desmonte e monte mais perto do bando.'),
+  ('Não há esse bicho por perto','Só vêm animais a até uns 800 m de você. Confira no mapa do app e monte mais perto do bando.'),
   ('A isca acabou','O ícone no mapa do app mostra quanto resta. Reponha por $100.'),
-  ('Você desmontou um e montou outro','Os animais ainda vão ao antigo por uns 5 minutos. O novo espera esse tempo e só então chama.'),
+  ('Eles se assustaram no caminho','Cheiro, barulho ou tiro. O comedouro volta a atrair em uns 3 minutos: fique parado, com o vento no rosto.'),
   ('Você acabou de viajar','Espere 1 minuto e meio para montar: o jogo ainda está carregando o chão.'),
   ('A {{F3}} não abre nada','Ligue em Ajustes › No jogo. Se acabou de atualizar o app, feche e abra o jogo.'),w=('62mm','auto')),
  foto('j:comedouro_antilope.jpg','','40% 60%'))
 pag('Como o comedouro funciona','Preço, isca e quanto tempo esperar',
  h2('As regras'),
- col(li('**Alcance** · chama a até 400 m, um tipo de animal por vez.','**Ritmo** · a cada 30 segundos com a isca cheia, até 1 minuto quando ela está acabando.','**Pausa** · para de chamar enquanto um deles estiver a menos de 20 m.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
-     li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Você por perto** · só chama com você a até 800 m dele.')),
- h2('Quanto demora','medido no jogo em 29 e 30/12/2026'),
- col(tab(('Animal','Tempo até chegar'),('Carneiro-selvagem','216 m em 4 min'),('Antilocapra','115 m em 1 min e meio'),('Veado-mula','85 m em 1 min'),('Aoudad','114 m em 5 min'),('Nilgai','110 m em 5 a 9 min'),w=('40mm','auto')),
-     tab(('Animal','Tempo até chegar'),('Lobo-cinzento','215 m em 6 min e meio'),('Uapiti','250 m em 7 min'),('Porco-feral','235 m em 27 min'),('Urso-negro','360 m em 38 min'),('Queixada e lince-pardo','uns 5 m por minuto'),w=('44mm','auto'))),
- p('São poucos testes: use como ideia, não como regra. **Porco, queixada e lince-pardo são lentos**: monte a 100 ou 150 m deles. Órix e coiote também vêm. Puma e lince ainda não foram testados.'),
- nota('Dois comedouros, um bando','Animal que já foi chamado segue para o primeiro comedouro por vários minutos. Deixe distância entre eles, ou escolha modelos de bichos diferentes.','verde'),
+ col(li('**Alcance** · animais da região, a até uns 800 m de você.','**Visita** · eles ficam uns 8 minutos em volta e depois seguem a vida.','**Susto** · continuam atentos a você. Cheiro, barulho ou tiro espantam, e o comedouro fica uns 3 minutos sem atrair.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
+     li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Você por perto** · só atrai com você a até 800 m dele.')),
+ h2('Quanto demora','medido no jogo em 30/12/2026'),
+ tab(('Animal','Distância','Tempo até chegar'),('Queixada','177 m','1 min e 40 s'),('Veado-de-cauda-branca','242 m','2 min'),('Coiote','300 m','3 min e meio'),('Porco-feral','478 m','6 min e meio'),w=('62mm','40mm','auto')),
+ p('São poucos testes: use como ideia, não como regra. Os outros animais ainda não foram medidos nesta versão; puma, lince e raposa ainda não foram vistos chegando.'),
+ nota('Animal deitado','Quem dorme ou descansa levanta primeiro e vem depois. Um ou outro pode enroscar no caminho e ficar para trás.','verde'),
  nota('O que ele não faz','É só enfeite e chamado: não mexe no save, não cria animais e não deixa você invisível. Desligar em Ajustes tira todos do jogo; eles voltam ao ligar.','escura'),
  foto('j:comedouro_porco.jpg','','50% 60%'))
 pag('Painel e munição no jogo','O app por cima do jogo, sem sair da caçada',
@@ -659,7 +658,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.623</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.625</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)
