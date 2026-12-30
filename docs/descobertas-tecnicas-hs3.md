@@ -1823,4 +1823,9 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - O chão é `RVT_Terrain` (textura virtual montada na hora, 16384 x 16384 ladrilhos de 256). `r.VT.PoolSizeScale` = 0,5, `r.VT.PoolAutoGrow` = false,
   `r.VT.Residency.UpperBound` = 0,95. Não há `Engine.ini` do usuário: os valores são do próprio jogo.
 - O mod não executa comando de console, não muda variável gráfica e nenhuma peça dele escreve em `RVT_Terrain` (587 escrevem, todas do jogo: pegadas, tocas, pistas).
-- Não medido: a ocupação da memória (`r.VT.Residency.Show`) e o mesmo lugar com o mod desligado.
+- **Causa provável: defeito do motor UE-309761** (5.5 a 5.7, fechado pela Epic sem correção): ladrilhos do chão ficam em baixa depois de um salto grande da
+  câmera. Ele tinha chegado por teleporte do app 1 min antes; a viagem rápida do jogo é o mesmo salto.
+- Testado ao vivo, 14h21-14h27 (`sonda_console.lua`, `sonda_refaz.lua`), nitidez medida nas fotos; tudo devolvido ao original:
+  `r.VT.PoolSizeScale` 1 e 2: continua. `RuntimeVirtualTextureComponent:Invalidate` (60 m em volta, 0 ms): melhora (2,6 -> 4,8) e volta a borrar em 10 s; a segunda vez não
+  mudou nada. `r.VT.AVT.AgeToFree` 60, `MaxPageResidency` 95, `MaxAlloc/FreePerFrame` 4: continua. O medidor `r.VT.Residency.Show` não desenha neste jogo.
+- Não testado: o mesmo lugar com o mod desligado, e depois de andar para longe e voltar.

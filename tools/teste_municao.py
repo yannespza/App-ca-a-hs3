@@ -94,7 +94,17 @@ confere(App(cfg)._munt_tecla_vale() == "T" and App(dict(cfg, earl_tecla="T"))._m
 WEB = os.path.join(AQUI, "..", "bridge", "web")
 oito = [{"id": f"M{i}", "nome": f"Chumbo para aves médio cal. {i}", "atual": i == 2, "especies": ["Faisão", "Codorna"] * i} for i in range(8)]
 im, faixa = mt.desenhar("Uma arma com um nome bem comprido que não cabe inteiro nesta linha da lista", oito, WEB)
-confere(im.size == (mt.LARG, mt.altura(8)) and faixa.size == (mt.LARG, mt.LINHA) and im.height < 1300, "8 munições cabem em 60% da altura da tela")
+confere(faixa.width == im.width and im.height == mt.altura(8, faixa.height) and im.height < 1700, "8 munições cabem na altura da tela")
+curta = [{"id": "A", "nome": ".338 WM", "atual": True, "especies": ["Uapiti"], "outras": []}]
+im, faixa = mt.desenhar("Rifle", curta, WEB)
+confere(im.size == (mt.LARG, mt.altura(1)) and faixa.size == (mt.LARG, mt.LINHA), "poucas espécies: a lista fica do tamanho de sempre")
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+_d, _f = ImageDraw.Draw(Image.new("RGB", (1, 1))), ImageFont.truetype(os.path.join(WEB, "fontes", "barlow-latin-500-normal.ttf"), 33)
+bichos = [f"Veado-de-nome-comprido-{i}" for i in range(16)]
+ls = mt.linhas_especies(_d, {"especies": bichos[:8], "outras": bichos[8:]}, _f, 1100)
+texto = " ".join(t for t, _ in ls)
+confere(all(b in texto for b in bichos) and "+" not in texto and "Em outras reservas: " + bichos[8] in texto, "todas as espécies aparecem, sem \"+ 3\"")
+confere(all(_d.textlength(t, font=_f) <= 1100 for t, _ in ls) and [a for _, a in ls] == sorted((a for _, a in ls), reverse=True), "cada linha cabe na janela, com as desta reserva antes")
 
 # ---- o mod, num jogo de mentira
 try:

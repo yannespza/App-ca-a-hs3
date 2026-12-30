@@ -14,6 +14,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 
 import extras
 import painel
@@ -77,7 +78,8 @@ class Teclas:
 
 
 def opcoes(arma, itens, posse, montados, calibres, reserva):
-    """As munições do jogador que servem na arma: [{"id", "nome", "atual", "especies"}], em ordem de nome."""
+    """As munições do jogador que servem na arma: [{"id", "nome", "atual", "especies", "outras"}], em ordem de nome.
+    especies = as desta reserva; outras = as que a munição também aceita, de outras reservas."""
     cals = arma.get("calibres") or []
     out = []
     for c in itens:
@@ -86,8 +88,9 @@ def opcoes(arma, itens, posse, montados, calibres, reserva):
         cal = (extras.calibres_item(c) or [None])[0]
         if not any(extras._casa_cal(cal, x) for x in cals) or not posse.tem(c):
             continue
+        aqui = _especies(cal, calibres, reserva)
         out.append({"id": c["id"], "nome": c.get("nome") or extras.nome_calibre(cal) or c["id"], "atual": c["id"] in montados,
-                    "especies": _especies(cal, calibres, reserva)})
+                    "especies": aqui, "outras": [n for n in _especies(cal, calibres, None) if n not in aqui]})
     return sorted(out, key=lambda o: [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", o["nome"].lower())])
 
 
@@ -95,61 +98,81 @@ def _especies(cal, calibres, reserva):
     """Nomes das espécies permitidas para a carga; com as da reserva conhecidas, só elas."""
     nomes = {nome_especie(l.get("animal")) for l in calibres or [] if not str(l.get("animal") or "").endswith(".Hub")
              and extras.carga_serve(l, cal) and (not reserva or any(extras._casa_tag(l.get("animal") or "", t) for t in reserva))}
-    return sorted(n for n in nomes if n)
+    return sorted((n for n in nomes if n), key=lambda n: unicodedata.normalize("NFD", n).encode("ascii", "ignore").lower())
 
 
 # ------------------------------------------------------------------ desenho
 LARG, TOPO, LINHA, PE = 1200, 157, 123, 82       # na medida do HUD do jogo (tela 4K = 3840 x 2160)
+LARGURAS, SOBE = (1200, 1500, 1800, 2200), 42    # 30/12: a lista alarga para caber todas as espécies; SOBE = cada linha a mais de texto
 FUNDO, BORDA = (22, 15, 10, 226), (232, 214, 170, 150)
 CREME, OURO, CINZA = (243, 239, 228, 255), (240, 217, 160, 255), (207, 200, 180, 255)
 MARGEM = 45
 
 
-def altura(n):
-    return TOPO + n * LINHA + PE
+def altura(n, linha=LINHA):
+    return TOPO + n * linha + PE
 
 
-def cabem(d, nomes, f, larg):
-    """Os nomes que cabem numa linha; o resto vira "+ N"."""
-    for n in range(len(nomes), 0, -1):
-        t = ", ".join(nomes[:n]) + (f" + {len(nomes) - n}" if n < len(nomes) else "")
-        if d.textlength(t, font=f) <= larg:
-            return t
-    return ""
+def quebrar(d, texto, nomes, f, larg):
+    """O texto e todos os nomes, em quantas linhas precisar (nenhum nome fica de fora nem é cortado ao meio)."""
+    linhas, atual = [], texto
+    for i, n in enumerate(nomes):
+        t = n + ("," if i < len(nomes) - 1 else "")
+        junto = f"{atual} {t}".strip()
+        if atual and d.textlength(junto, font=f) > larg:
+            linhas.append(atual)
+            junto = t
+        atual = junto
+    return linhas + ([atual] if atual else [])
+
+
+def linhas_especies(d, o, f, larg):
+    """[(linha, é desta reserva?)] de uma munição. 30/12 (dono: "devem aparecer TODAS AS ESPECIES que a munição aceita")."""
+    aqui = quebrar(d, "", o["especies"], f, larg) or ["nenhum animal desta reserva"]
+    fora = quebrar(d, "Em outras reservas:", o.get("outras") or [], f, larg) if o.get("outras") else []
+    return [(t, bool(o["especies"])) for t in aqui] + [(t, False) for t in fora]
 
 
 def desenhar(nome_arma, ops, pasta_web):
-    """(lista, destaque): a lista inteira e a faixa que acende a linha debaixo do mouse."""
+    """(lista, destaque): a lista inteira e a faixa que acende a linha debaixo do mouse. As linhas têm todas a mesma altura (o mod
+    acha a munição debaixo do mouse por ela), a da munição com mais espécies."""
     from PIL import Image, ImageDraw, ImageFont
 
     def f(nome, px):
         return ImageFont.truetype(os.path.join(pasta_web, "fontes", nome + "-normal.ttf"), px)
 
     f_tit, f_nome, f_sub = f("oswald-latin-700", 53), f("oswald-latin-500", 45), f("barlow-latin-500", 33)
-    alt = altura(len(ops))
-    im = Image.new("RGBA", (LARG, alt), (0, 0, 0, 0))
+    d = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    for larg in LARGURAS:                              # a mais estreita em que cada munição cabe em 2 linhas de espécies
+        textos = [linhas_especies(d, o, f_sub, larg - 2 * MARGEM) for o in ops]
+        mais = max(len(t) for t in textos)
+        if mais <= 2:
+            break
+    linha = LINHA + (mais - 1) * SOBE + (10 if mais > 1 else 0)
+    alt = altura(len(ops), linha)
+    im = Image.new("RGBA", (larg, alt), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, LARG - 1, alt - 1), radius=18, fill=FUNDO, outline=BORDA, width=4)
+    d.rounded_rectangle((0, 0, larg - 1, alt - 1), radius=18, fill=FUNDO, outline=BORDA, width=4)
     d.text((MARGEM, 21), "MUNIÇÃO", font=f_sub, fill=OURO)
     tit = nome_arma
-    while tit and d.textlength(tit, font=f_tit) > LARG - 2 * MARGEM:
+    while tit and d.textlength(tit, font=f_tit) > larg - 2 * MARGEM:
         tit = tit[:-2].rstrip() + "…"
     d.text((MARGEM, 58), tit, font=f_tit, fill=CREME)
     for i, o in enumerate(ops):
-        y = TOPO + i * LINHA
-        d.line((MARGEM, y, LARG - MARGEM, y), fill=(232, 214, 170, 60), width=2)
+        y = TOPO + i * linha
+        d.line((MARGEM, y, larg - MARGEM, y), fill=(232, 214, 170, 60), width=2)
         d.text((MARGEM, y + 8), o["nome"], font=f_nome, fill=OURO if o["atual"] else CREME)
         if o["atual"]:
             lx = d.textlength("NA ARMA", font=f_sub)
-            d.text((LARG - MARGEM - lx, y + 19), "NA ARMA", font=f_sub, fill=OURO)
-        t = cabem(d, o["especies"], f_sub, LARG - 2 * MARGEM) if o["especies"] else "nenhum animal desta reserva"
-        d.text((MARGEM, y + 68), t, font=f_sub, fill=CINZA)
-    y = TOPO + len(ops) * LINHA
-    d.line((MARGEM, y, LARG - MARGEM, y), fill=(232, 214, 170, 60), width=2)
+            d.text((larg - MARGEM - lx, y + 19), "NA ARMA", font=f_sub, fill=OURO)
+        for k, (t, daqui) in enumerate(textos[i]):
+            d.text((MARGEM, y + 68 + k * SOBE), t, font=f_sub, fill=CREME if daqui else CINZA)
+    y = TOPO + len(ops) * linha
+    d.line((MARGEM, y, larg - MARGEM, y), fill=(232, 214, 170, 60), width=2)
     pe = "Clique para trocar · clique fora para fechar"
-    d.text(((LARG - d.textlength(pe, font=f_sub)) / 2, y + 19), pe, font=f_sub, fill=CINZA)
-    faixa = Image.new("RGBA", (LARG, LINHA), (0, 0, 0, 0))
-    ImageDraw.Draw(faixa).rounded_rectangle((16, 4, LARG - 17, LINHA - 4), radius=10, fill=(240, 217, 160, 46), outline=OURO, width=4)
+    d.text(((larg - d.textlength(pe, font=f_sub)) / 2, y + 19), pe, font=f_sub, fill=CINZA)
+    faixa = Image.new("RGBA", (larg, linha), (0, 0, 0, 0))
+    ImageDraw.Draw(faixa).rounded_rectangle((16, 4, larg - 17, linha - 4), radius=10, fill=(240, 217, 160, 46), outline=OURO, width=4)
     return im, faixa
 
 
@@ -280,7 +303,7 @@ class MunicaoTela:
         dest.save(self.caminho(os.path.join("cards", faixa)), compress_level=1)
         item = str((self.cache.json(self.caminho("arma_mao.json"), None) or {}).get("item") or "")     # como o mod a vê
         atual = next((i + 1 for i, o in enumerate(ops) if o["atual"]), 0)
-        if not self._munt_mandar("abrir", seq, arma["id"], item, lista, faixa, LARG, im.height, TOPO, LINHA, atual,
+        if not self._munt_mandar("abrir", seq, arma["id"], item, lista, faixa, im.width, im.height, TOPO, dest.height, atual,
                                  ",".join(o["id"] for o in ops)):
             return {"ok": False, "erro": "o jogo não respondeu"}
         fim = time.monotonic() + RESPOSTA_S
