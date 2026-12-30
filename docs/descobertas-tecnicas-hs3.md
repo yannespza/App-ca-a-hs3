@@ -1763,6 +1763,15 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Malhas inteiras de animal (`HS3Animals/Animals/<espécie>/<idade>/SM_..._a`) servem de enfeite: `roll = 90` pendura, `pitch = 90` deita.
 - Material com imagem nossa (lona da barraca, parâmetro `BC`) também no cubo do motor: bloco de sal. Água da tina: disco fino com `Props/Car/MI_Car_Glass`.
 
+### NUNCA criar item do jogo com o personagem de dono (30/12 11h05, braço gigante) ✅
+- Sintoma (dono: "o boneco parece que mudou de escala" ao puxar a arma): da clavícula aos dedos, cada osso com o dobro do anterior (mão 16x, arma presa nela 32x), em 1ª e 3ª pessoa.
+  Só com arma de fogo na mão; guardada, chamador, GPS e telêmetro normais. Nada no registro.
+- Causa: o comedouro copiava a isca de lobo com `StaticConstructObject(classe, personagem)`. O item criado assim se comporta como equipado e, quando a arma liga a camada
+  `ABP_HS3Character_RifleAnimLayers_C`, troca as poses de mão (`LeftHandPoseRelaxed_Override` e as outras) por `MM_UrineBottle_Relaxed_Static`, que somada à pose do rifle dobra a escala.
+- Prova no jogo (11h11): sem cópia 1x; cópia no nível do mapa 1x; cópia no personagem 16x; limpa de novo 1x.
+- Correção (0.1.620): dono da cópia = `pawn:GetOuter()` (o nível). A chamada funciona igual: 5 puxadas normais com o comedouro chamando e 3 coiotes a caminho.
+- Medir escala de osso: `malha:GetSocketTransform(FName("hand_r"), 0).Scale3D`. Propriedades de uma camada de animação: `GetClass():ForEachProperty`, subindo por `GetSuperStruct()`.
+
 ## Chamariz (29/12/2026, 19h00-19h42, Boss Buck, `Animals.Types.Deer`, Colorado) ✅
 - **Atrai sozinho, sem chamador e sem grito de chamado.** 4 veados-de-cauda-branca (fêmeas) comendo a ~175 m, caçador a 80 m do chamariz: andaram para
   ele em trechos e ficaram a 3, 7, 10 e 11 m em ~6 min; ~1 min depois começaram a sair. Só vozes calmas (tipo 3), nenhum sinal de ansiedade.

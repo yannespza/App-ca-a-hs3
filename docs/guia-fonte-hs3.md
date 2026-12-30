@@ -1,4 +1,4 @@
-# Fonte do guia em PDF (30/12/2026, v0.1.619)
+# Fonte do guia em PDF (30/12/2026, v0.1.621)
 
 Quatro arquivos Python; `python3 monta.py` gera o PDF (45 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
@@ -316,8 +316,8 @@ pag('Comedouros','Os animais vêm até você',
      '<div style="height:1.6mm"></div>'+p('Para fechar sem gastar: clique fora, {{F3}} de novo ou {{Esc}}. O botão [[Comedouro]] da barra do mapa, no app, faz o mesmo.')+
      h('Tirar')+p('No mapa do app, toque no ícone dele › [[Desmontar]]. O dinheiro não volta.'),w='106mm 1fr'),
  tab(('Modelo','O que é','Quem ele chama'),
-  ('**Milho**','Tambor de grãos com funil','Uapiti e veados'),
-  ('**Urso**','Tambor deitado, com pão, fruta e milho','Urso-negro'),
+  ('**Uapiti e veados**','Tambor de milho com funil','Uapiti, veado-mula e veado-de-cauda-branca'),
+  ('**Urso**','Tambor deitado, com pão e fruta','Urso-negro'),
   ('**Lobos**','Carcaça de uapiti presa com toras','Lobo-cinzento'),
   ('**Javali e queixada**','Barril furado, com milho e frutas','Porco-feral e queixada'),
   ('**Antílopes e carneiros**','Feno, ração, blocos de sal e água','Nilgai, órix, antilocapra, carneiro-selvagem e aoudad'),
@@ -659,7 +659,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.619</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.621</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)

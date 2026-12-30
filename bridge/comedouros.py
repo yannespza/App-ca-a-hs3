@@ -16,7 +16,7 @@ class Comedouros:
     MILHO_H = 72.0                  # o milho dura 3 dias do jogo, contados só com você nesta reserva
     PERTO_ABASTECER = 3000          # cm
     # modelo → (nome na lista, a isca nos avisos, título e bichos na tela de escolha do jogo). O mod conhece os mesmos (TIPOS em comedouro.lua)
-    MODELOS = {"milho": ("Comedouro", "O milho", "Milho", "Uapitis e veados"), "urso": ("Comedouro de urso", "A comida", "Urso", "Urso-negro"),
+    MODELOS = {"milho": ("Comedouro de uapiti e veados", "O milho", "Uapiti e veados", "Uapiti, veado-mula e veado-de-cauda-branca"), "urso": ("Comedouro de urso", "A comida", "Urso", "Urso-negro"),
                "lobo": ("Comedouro de lobos", "A carcaça", "Lobos", "Lobo-cinzento"),
                "porco": ("Comedouro de javali e queixada", "A comida", "Javali e queixada", "Porco-feral e queixada"),
                "antilope": ("Comedouro de antílopes e carneiros", "A ração", "Antílopes e carneiros", "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad"),

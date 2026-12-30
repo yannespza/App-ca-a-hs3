@@ -440,7 +440,7 @@ a.cuidar_comedouros()
 confere(a.comedouros_resumo()["lista"][0]["resta_h"] == 1.0, "app: na outra reserva o milho desta não gasta")
 a.estado["hora"] = 22.0
 a.cuidar_comedouros()
-confere(len(a.avisos) == 1 and a.le("comedouros_jogo.txt").rstrip().endswith("\t0\tmilho") and "O milho do Comedouro 1" in a.avisos[0], "app: acabou o milho, avisa uma vez e o mod para")
+confere(len(a.avisos) == 1 and a.le("comedouros_jogo.txt").rstrip().endswith("\t0\tmilho") and "O milho do Comedouro de uapiti e veados 1" in a.avisos[0], "app: acabou o milho, avisa uma vez e o mod para")
 a.estado["pos"]["x"] = 9000.0
 confere("30 m" in a.acao_comedouro({"acao": "abastecer", "id": cid})["erro"], "app: abastecer só de perto")
 a.estado["pos"]["x"] = 1000.0

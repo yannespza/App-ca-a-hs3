@@ -808,7 +808,7 @@ function desenharBarracas(d) {
 
 // ---- comedouros (29/12): tambor de grãos (uapitis e veados), tambor deitado (urso), carcaça (lobos), barril (javali e queixada), feno e sal (antílopes e carneiros) e caça pendurada (felinos e coiote)
 const COMEDOUROS = {
-  milho: { nome: "Milho", quem: "Uapitis e veados", isca: "milho", encher: "Encher de milho", icone: ["DA_DecoyElk_MapIconData", "🌽"] },
+  milho: { nome: "Uapiti e veados", quem: "Uapiti, veado-mula e veado-de-cauda-branca", isca: "milho", encher: "Encher de milho", icone: ["DA_DecoyElk_MapIconData", "🌽"] },
   urso: { nome: "Urso", quem: "Urso-negro", isca: "comida", encher: "Repor a comida", icone: ["", "🐻"] },
   lobo: { nome: "Lobos", quem: "Lobo-cinzento", isca: "carcaça", encher: "Trocar a carcaça", icone: ["DA_DecoyLoneHowler_MapIconData", "🐺"] },
   porco: { nome: "Javali e queixada", quem: "Porco-feral e queixada", isca: "comida", encher: "Repor a comida", icone: ["", "🐗"] },
