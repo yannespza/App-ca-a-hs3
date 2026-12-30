@@ -87,6 +87,10 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   só deixa curioso (estado 1024). Depois de 3 min o comedouro escolheu outro bando, a 508 m.
 - **Trote:** `AnimDataComponent.SpeedAnimData` = ciclos `CycleSpeed/SpeedLimit`; o seguinte ao `bIsWalk` é o trote. Longe do caçador (uns 400 m ou mais) o jogo usa
   um andar simplificado de velocidade fixa (1,1 a 2,1 m/s; `BrakingDecelerationWalking` 6), que o `MaxWalkSpeed` não muda.
+- **Segurar numa zona (`Scripts/guiados.lua`, `bridge/guiados.py`, 30/12 13h19-13h30, `sonda_guiados.lua`):** 7 queixadas a 186 m em 1 min 20 s; 4 porcos (3 deitados)
+  a 165 m em 2 min 40 s, seguros na zona por 3 min (saíram até 88 m e voltaram). Ordem retirada: viram para onde queriam, sem susto.
+- **Comendo (estado 256) o jogo puxa de volta ao pasto:** só 1 de 5 veados chegou em 5 min. Com a chamada muda do jogo antes (a mesma que acorda), eles largam o pasto:
+  5 de 5, de 267 m, em 1 min 50 s. Bicho certo pelo número: `AnimalCharacter.EcoSimCreatureId` = id do censo.
 
 ### Chamado pelo mod (ideia 2, 05/12 13h40–14h05, sondas tools/dev-mod/sonda_chamado1–8 e sonda_equipar1–3) ✅
 

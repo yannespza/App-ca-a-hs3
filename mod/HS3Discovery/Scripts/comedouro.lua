@@ -177,7 +177,7 @@ local function lista(DIR, nivel)
     if (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)") ~= nivel then f:close(); return l end
     for linha in f:lines() do
         local id, x, y, z, g, c, t = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)\t?(%a*)")
-        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0, tipo = TIPOS[t] and t or "milho" } end
+        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0, tipo = TIPOS[t] and t or "milho", dono = "comedouro " .. id } end
     end
     f:close()
     return l
@@ -414,25 +414,40 @@ local function soltar(id, por, ctx)
     ctx.log("comedouro " .. id .. ": soltou o bando (" .. por .. ")")
 end
 
+-- a chamada do jogo, sem som. Devolve true, ou nil e o motivo ("item" = tente de novo já). Também usada por guiados.lua
+function M.chamada(b, esp, raio_m, ctx, pawn)
+    if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
+    if travado == nil then
+        travado = primeiraLinha(ctx.DIR .. "comedouro_chamando.txt") ~= ""
+        if travado then ctx.log("comedouro: o jogo fechou durante a última chamada; atração desligada") end
+    end
+    if travado then return nil, "travado" end
+    if preso(esp, b) then return nil, "preso" end
+    local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
+    local tags = especies(esp, pawn)
+    if not ok(lib) or not tags then return nil, "item" end
+    local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
+    local t = io.open(TRAVA, "wb")
+    if not t then return nil, "arquivo" end
+    t:write("chamando"); t:close()
+    local okA, e = pcall(function()
+        lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, math.min(RAIO_M, raio_m), 30.0, 1.0, tags, 2, 0, 0, 0.0, 0.0)
+    end)
+    os.remove(TRAVA)
+    pontos[esp] = { x = b.x, y = b.y, em = os.time() }
+    if not okA then return nil, tostring(e) end
+    return true
+end
+
 local function chamar(id, b, h, ctx, pawn)
     local vindo, longe = false, 0
     for _, p in ipairs(h.animais) do if not p.chegou then vindo = true end; longe = math.max(longe, p.d or 0) end
     if travado or not vindo or os.time() - (ultima[id] or 0) < M.intervalo(b.milho) or preso(h.esp, b) then return end
     ultima[id] = os.time()
-    local lib = StaticFindObject("/Script/EcoSim.Default__EcoSimUtilsFunctionLibrary")
-    local tags = especies(h.esp, pawn)
-    if not ok(lib) or not tags then ultima[id] = os.time() - M.intervalo(b.milho) + 3; return end       -- item descartado na hora: já tenta de novo
-    local TRAVA = ctx.DIR .. "comedouro_chamando.txt"
-    local t = io.open(TRAVA, "wb")
-    if not t then return end
-    t:write("chamando"); t:close()
-    local okA, e = pcall(function()
-        lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, math.min(RAIO_M, longe / 100 + 5), 30.0, 1.0, tags, 2, 0, 0, 0.0, 0.0)
-    end)
-    os.remove(TRAVA)
-    pontos[h.esp] = { x = b.x, y = b.y, em = os.time() }
+    local foi, e = M.chamada(b, h.esp, longe / 100 + 5, ctx, pawn)
+    if e == "item" then ultima[id] = os.time() - M.intervalo(b.milho) + 3; return end       -- item descartado na hora: já tenta de novo
     chamadas[id] = (chamadas[id] or 0) + 1
-    if not okA then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
+    if not foi then ctx.log("comedouro " .. id .. ": erro " .. tostring(e))
     elseif chamadas[id] <= 4 then ctx.log("comedouro " .. id .. ": chamou " .. h.esp) end
 end
 

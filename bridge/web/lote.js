@@ -522,6 +522,9 @@ function cartaoEmboscada(p, tag) {
   const desde = p.criada ? new Date(p.criada * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
   const selo = p.em_uso ? `<span class="emb-selo uso">Em uso${desde ? " · desde " + desde : ""}</span>`
     : `<span class="emb-selo previa">Prévia: ainda não está em uso</span>`;
+  const g = p.em_uso && (ultimoEstado || {}).guia_espreita;     // 30/12: o que o mod está fazendo com o bando desta espreita
+  const guia = !g ? "" : { na_zona: `Bando na zona, esperando você (${g.chegaram} de ${g.n})`, vindo: `Bando a caminho da zona, a ${g.longe_m} m dela`,
+    susto: "O bando se assustou; volta em uns minutos", procura: "O jogo ainda não criou o bando: chegue a menos de 800 m da zona" }[g.situacao] || "";
   const prev = String(p.previsao || "–"), k = prev.indexOf(" (");
   const espera = k > 0 ? prev.slice(0, k) : prev, esperaSub = k > 0 ? prev.slice(k + 2).replace(/\)$/, "") : "";
   const vn = (p.espera.visao || {}).nota, vcl = vn == null ? "" : vn >= 0.6 ? "en-boa" : vn >= 0.4 ? "en-fraca" : "en-ineficaz";
@@ -538,7 +541,7 @@ function cartaoEmboscada(p, tag) {
     ["Horários do bando", esc((p.zona.faixas || []).join(", ") || "–") + (p.zona.horas_fonte ? ` <small>(${esc(p.zona.horas_fonte)})</small>` : "")],
     ...(p.zona.historico ? [["Suas espreitas aqui", `${p.zona.historico.veio} de ${p.zona.historico.total} com o bando`]] : [])].map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join("");
   return `<div class="emb-cartao${p.em_uso ? " em-uso" : ""}">
-    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">${p.espreita ? "Tirar espreita" : "Tirar espreita"}</button>` : ""}</div>
+    <div class="emb-topo">${selo}${p.em_uso ? `<button class="btn-papel" onclick="pararEmboscada(); moFecharModal()">Tirar espreita</button>` : ""}</div>${guia ? `<p class="item-sub">${guia}</p>` : ""}
     <h4 class="emb-nome">${esc(p.especie_nome)}</h4><p class="emb-sub">${sub}</p>${espreitaPlanoHtml(p.espreita)}
     ${p.indo ? `<p class="toc-indo">${imgTag("Animals.Clues.Type.Footprints", "🐾")} ${esc(p.indo.texto)}</p>` : ""}
     ${horariosTocaiaHtml(p.horarios, p.espreita)}

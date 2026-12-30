@@ -2213,6 +2213,19 @@ local function periodic()
         end
         tm = TEMPO.marca("· comedouro", tm)
     end
+    -- animais no lugar da Espreita, da ameaça e da História (Scripts\\guiados.lua, 30/12): só existe com guiados.txt (chave em Ajustes, guiados.py)
+    if curto and valid(FindFirstOf("HS3PlayerController")) then
+        local f = io.open(DIR .. "guiados.txt", "rb")
+        if f then
+            f:close()
+            local mg = modulo("guiados.lua")
+            if mg then
+                local okG, errG = pcall(mg.sincronizar, { DIR = DIR, log = log, nivel = curto, so_apagar = soApagar or os.time() <= calmoAte, comedouro = modulo("comedouro.lua") })
+                if not okG and ticks % 30 == 0 then log("guiados: " .. tostring(errG)) end
+            end
+        end
+        tm = TEMPO.marca("· guiados", tm)
+    end
     pcall(passoMochila)
     tm = TEMPO.marca("· mochila", tm)
     local calmo = os.time() <= calmoAte          -- jogo carregando / logo após viagem ou passar o tempo
@@ -2682,6 +2695,8 @@ end, "câmeras (tecla E e foto)")
 loopJogo(15, function()              -- 29/12: comedouro: os bichos atraídos não ficam gritando (a cada quadro)
     local mc = modulos["comedouro.lua"]
     if mc then mc.calar() end
+    local mg = modulos["guiados.lua"]
+    if mg then mg.quadro() end
 end, "comedouro (silêncio)")
 -- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
 -- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas

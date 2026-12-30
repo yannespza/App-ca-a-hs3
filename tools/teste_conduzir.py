@@ -38,7 +38,7 @@ def mundo():
         for i, p in ipairs(ROTA) do if i == #ROTA or (i == 1 and de.X > 8000 and de.Y < 1300) or (i == 2 and de.X > 800) then pts[#pts + 1] = { X = p[1], Y = p[2], Z = 0 } end end
         return { IsValid = function() return true end, PathPoints = lista(pts) } end } end
     function bicho(nome, esp, x, y, ciclos)
-        local a; a = { nome = nome, x = x, y = y, dono = { X = 0, Y = 0 }, CharacterMovement = { MaxWalkSpeed = 60 },
+        local a; a = { nome = nome, EcoSimCreatureId = #BICHOS + 1, x = x, y = y, dono = { X = 0, Y = 0 }, CharacterMovement = { MaxWalkSpeed = 60 },
             SpeciesTag = { TagName = { ToString = function() return "Animals.Types." .. esp end } },
             AnimalBehaviourComp = { AnimalState = 2097154, bIsAlerted = false, bIsDead = false, PathFollowingStatus = 0, Vocalization = 1, bCanExecuteVocalization = true },
             Mesh = { GetAnimInstance = function() return { bIsInLayingState = a.deitado == true } end },
@@ -185,6 +185,35 @@ for i in range(16):
 h = c.escolher(g.B, S, lua.table())
 confere(len(h.animais) == 10, "bando grande: no máximo 10 de uma vez")
 confere([x.nome for x in c.escolher(g.B, S, lua.table_from({f"m{i}": 5000 for i in range(15)})).animais.values()] == ["m15"], "quem está em paz não é escolhido")
+
+# 30/12 13h10: lugar que segura o bando (Espreita, História)
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+g.bicho("perto", "Elk", 3000.0, 0.0)
+g.bicho("longe", "Elk", 30000.0, 0.0)
+certo = g.bicho("certo", "Elk", 50000.0, 0.0)
+lua.execute("B.dono = 'espreita'; B.roda = 4000; B.volta = 9000; B.segura = true; B.ids = { ['3'] = true }")
+h = c.escolher(g.B, S, lua.table())
+confere(h.animais[1].nome == "certo" and h.animais[1].certo, "o bicho certo da missão passa na frente dos mais perto")
+fim, _ = roda(h, 400)
+confere(fim is None and dist(certo) < 60 and h.chegou, f"levado de 500 m até a zona ({dist(certo):.0f} m do meio)")
+certo.x, certo.y = 9500.0, 0.0
+fim, _ = roda(h, 900)
+confere(fim is None and dist(certo) <= 90, "saiu da zona: volta; e passado o tempo do comedouro continua seguro")
+lua.execute("B.ids = nil")
+g.HS3_GUIADOS = lua.table()
+h2 = c.escolher(g.B, S, lua.table())
+confere(h2.animais[1].nome == "perto" and h2.animais[1].chegou, "sem bicho certo: o mais perto, e quem já está na zona conta como chegado")
+antes = g.BICHOS[1].soma
+roda(h2, 20)
+confere(g.BICHOS[1].soma == antes, "quem já está na zona não é mexido")
+outro = lua.eval("{ x = 0.0, y = 0.0, z = 0.0, dono = 'comedouro 1' }")
+h3 = c.escolher(outro, S, lua.table())
+confere(h3.animais[1].nome != "perto", "o comedouro não puxa o bicho que outro lugar segura")
+outro.ids = lua.eval("{ ['1'] = true }")
+h4 = c.escolher(outro, S, lua.table())
+c.passo(h2, g.B)
+confere(h4.animais[1].nome == "perto" and "perto" not in [p.nome for p in h2.animais.values()], "o lugar que pede o bicho certo fica com ele, e o outro larga")
 
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)

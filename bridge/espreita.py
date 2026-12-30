@@ -653,6 +653,17 @@ def _na_zona(c, tag, z, vivos, agora, detalhe=False):
     return (n, ids, chegando) if detalhe else (n, ids)
 
 
+def ids_que_servem(c, tag, ids):
+    """30/12 (guiados.py): dos bichos da zona, os que servem à missão; sem exigência (ou sem nenhum certo), todos."""
+    try:
+        reqs, censo = requisitos(c, tag), _censo_bichos(c)
+        certos = [i for i in ids if reqs and servem(c, [i], reqs, censo)]
+    except Exception as x:
+        print("espreita (quem serve):", x)
+        certos = []
+    return certos or list(ids)
+
+
 def _hora_txt(h):
     try:
         return painel._hora_txt(h)
@@ -835,6 +846,7 @@ def usar(c, tag, zx, zy):
         except Exception as x:
             print("relatório da espreita anterior:", x)
     _anotar_recente(c, z)
+    n_zona, ids_zona = _na_zona(c, tag, z, painel._vivos_da(c, tag), time.time())
     c.emboscada_ativa = {"criada": time.time(), "nivel": c.nivel(), "especie": tag, "especie_nome": pl["especie_nome"],
                          "bando": _chave_bando(z),
                          "zona": pl["zona"], "espera": pl["espera"], "sair": pl.get("sair_usar") or pl["sair"],
@@ -844,7 +856,7 @@ def usar(c, tag, zx, zy):
                          "espreita": True, "ponto_chegada": pt["chegada"], "estrutura": pt["estrutura"],
                          "avancar_m": pt["avancar_m"], "tiro_m": pt["tiro_m"],
                          "esp_reg": {"ini_ts": time.time(), "ini_h": (c.estado or {}).get("hora"),
-                                     "n": _na_zona(c, tag, z, painel._vivos_da(c, tag), time.time())[0]}}
+                                     "n": n_zona}, "guia_ids": ids_que_servem(c, tag, ids_zona)}
     c.dados["emboscada"] = c.emboscada_ativa
     c.salvar_pendente = True
     c._emb_jogo_em = 0
@@ -955,7 +967,7 @@ def vigiar(c, agora=None):
         c.salvar_pendente = True
     if por_horario(tag):
         return None
-    if n:
+    if n or (hasattr(c, "guiando_espreita") and c.guiando_espreita()):      # 30/12: o mod está trazendo o bando de volta
         e.pop("vazia_desde", None)
         return None
     if not e.get("vazia_desde"):

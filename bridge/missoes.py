@@ -528,7 +528,8 @@ def conta(m, evento, dentro, arma_tipo_de):
     am = m.get("ameaca")
     if am:                                    # 22/12: predador rondando só vale na área da ameaça (ameaca.py)
         correu = min(400, evento.get("correu_m") or 0)
-        if not _na_area(evento.get("pos"), am, correu):
+        ronda = dict(am["ponto"], raio_m=400) if am.get("ponto") else None      # 30/12: vale também no lugar da ronda
+        if not _na_area(evento.get("pos"), am, correu) and not (ronda and _na_area(evento.get("pos"), ronda, correu)):
             p = evento.get("pos")
             if p:
                 m["fora_area"] = {"id": evento.get("id"), "raio_m": am["raio_m"],

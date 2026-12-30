@@ -513,11 +513,16 @@ class TocaiaEarl:
         if agora - getattr(self, "_rumo_olhou", 0) < 10 or not self.em_reserva():
             return
         self._rumo_olhou = agora
+        # 30/12: o bando do plano em uso está sendo levado para a zona dele: não muda a espreita nem avisa que saiu
+        guiada = (getattr(self, "emboscada_ativa", None) or {}).get("missao") if self.guiando_espreita() else None
         pos = (self.estado or {}).get("pos")
         if not isinstance(pos, dict):
             return
         for m in self.dados.get("missoes") or []:
             if m.get("status") != "ativa" or not m.get("tocaia") or m.get("reserva") not in (None, self.reserva()):
+                continue
+            if guiada is not None and m.get("id") == guiada:
+                m.pop("sugestao_zona", None)
                 continue
             c_ = m.get("cond") or {}
             alvo = c_.get("alvo_id") if c_.get("alvo_id") is not None else None

@@ -20,6 +20,7 @@ from especies import grupo_de
 
 RAIO_M = 800
 FOLGA_CORRIDA_M = 400          # o que ele correu depois do tiro soma ao raio, até isto
+PONTO_M = 400                  # em volta do lugar da ronda (guiados.py leva o predador até lá)
 VAZIA_S = 600                  # área sem nenhum predador por tanto tempo: a ameaça mudou de lugar
 CUIDAR_S = 20
 LUGARES = ("lugar", "acampamento", "npc")
@@ -58,27 +59,62 @@ def candidatos(c, m):
             continue
         if cond.get("especie") and info.get("especie") != cond["especie"]:
             continue
-        p = {"x": b["x"], "y": b["y"]}
+        p = {"x": b["x"], "y": b["y"], "id": id_}
         da_especie.append(p)
         if cond.get("sexo") and info.get("sexo") != (0 if cond["sexo"] == "macho" else 1):
             continue
         if "genetica_max" in cond and (info.get("potencial") or 0) > cond["genetica_max"]:
             continue
+        p["certo"] = True
         certos.append(p)
     return certos or da_especie
 
 
 def dentro(pos, area, folga=0):
     """No mapa, sem a altura: o app não sabe a altura do chão no centro da área."""
-    return bool(pos) and _d(pos, area) <= area.get("raio_m", RAIO_M) + folga
+    p = area.get("ponto")                            # 30/12: o lugar da ronda também é área da ameaça
+    return bool(pos) and (_d(pos, area) <= area.get("raio_m", RAIO_M) + folga or bool(p) and _d(pos, p) <= PONTO_M + folga)
+
+
+def _poi(c, area):
+    """O lugar com nome mais perto do centro, só dos que o jogador já descobriu (até 1,5 km)."""
+    perto = [p for p in c.pois() if p.get("categoria") in LUGARES and p.get("descoberto") and isinstance(p.get("x"), (int, float))]
+    p = min(perto, key=lambda q: _d(q, area), default=None)
+    return p if p and _d(p, area) <= 1500 else None
 
 
 def _lugar(c, area):
-    """O lugar com nome mais perto do centro, só dos que o jogador já descobriu."""
-    perto = [(_d(p, area), p["nome"]) for p in c.pois()
-             if p.get("categoria") in LUGARES and p.get("descoberto") and isinstance(p.get("x"), (int, float))]
-    d, nome = min(perto, default=(9e9, None))
-    return nome if d <= 1500 else None
+    return (_poi(c, area) or {}).get("nome")
+
+
+def _hora(h):
+    return f"{int(h)}h{int(round((h % 1) * 60)):02d}".replace("h00", "h")
+
+
+def ronda(c, m):
+    """30/12 (dono: a ameaça vai ao lugar na hora marcada; guiados.py): com a chave ligada, o contrato ganha o lugar da ronda
+    e diz as horas; desligada, perde os dois. True = mudou."""
+    a, liga = m["ameaca"], bool(getattr(c, "guiar_ligado", lambda: False)())
+    if liga == bool(a.get("ponto")):
+        return False
+    if liga:
+        p = _poi(c, a) or {}
+        a["ponto"] = {"x": round(p.get("x", a["x"])), "y": round(p.get("y", a["y"])), "nome": p.get("nome")}
+        if isinstance(p.get("z"), (int, float)):
+            a["ponto"]["z"] = round(p["z"])
+    else:
+        a.pop("ponto")
+    _texto(m)
+    return True
+
+
+def _texto(m):
+    from guiados import janelas_ameaca
+    base, p = m.setdefault("desc_base", str(m.get("descricao") or "").rstrip(".")), m["ameaca"].get("ponto")
+    m["descricao"] = f"{base}, só na área da ameaça (círculo no mapa)."
+    if p:
+        horas = " e ".join(f"das {_hora(i)} às {_hora(f)}" for i, f in janelas_ameaca(m))
+        m["descricao"] += f" Costuma rondar {p.get('nome') or 'o meio do círculo'} {horas}."
 
 
 def escolher(c, m):
@@ -112,8 +148,8 @@ def por(c, m, area):
     onde = f"perto: {area['lugar']}" if area.get("lugar") else "marcada no mapa"
     z = c.altura_conhecida(area["x"], area["y"]) or ((c.estado or {}).get("pos") or {}).get("z") or 0
     m["local"] = {"x": area["x"], "y": area["y"], "z": z, "nome": f"Área da ameaça ({onde}, ~{RAIO_M} m)", "raio_m": area["raio_m"]}
-    base = m.setdefault("desc_base", str(m.get("descricao") or "").rstrip("."))
-    m["descricao"] = f"{base}, só na área da ameaça (círculo no mapa)."
+    _texto(m)
+    ronda(c, m)
 
 
 def garantir(c, m):
@@ -155,6 +191,8 @@ class Ameacas:
         for m in self.dados.get("missoes") or []:
             if m.get("reserva") and m["reserva"] != r:
                 continue
+            if m.get("status") == "oferta" and m.get("ameaca") and serve(m) and ronda(self, m):
+                self.salvar_pendente, self._snap = True, None
             if m.get("status") == "oferta" and serve(m):
                 a, pts = m.get("ameaca"), candidatos(self, m)
                 if a and (pts is None or (not a.get("estimada") and any(dentro(p, a) for p in pts))):
@@ -164,6 +202,8 @@ class Ameacas:
                     por(self, m, nova)
                     self.salvar_pendente, self._snap = True, None
             elif m.get("status") == "ativa" and m.get("ameaca"):
+                if ronda(self, m):
+                    self.salvar_pendente, self._snap = True, None
                 self._ameaca_mudou(m, agora)
 
     def _ameaca_mudou(self, m, agora):

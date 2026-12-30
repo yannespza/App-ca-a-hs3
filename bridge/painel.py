@@ -530,12 +530,13 @@ def observar_zonas(c):
         return                                        # leitura velha: não vale como "zona vazia"
     obs = c.dados.setdefault("zona_presenca", {}).setdefault(nv, {})
     dia, hr = c.dados.get("dia_jogo", 0), int(h) % 24
+    guiadas = getattr(c, "_guia_especies", None) or ()          # 30/12: bicho levado pelo app não ensina o horário da zona
     por_esp = {}
     for a in vivos:
         if isinstance(a.get("x"), (int, float)):
             por_esp.setdefault(a.get("especie"), []).append(a)
     for z in c.zonas():
-        if _dist(pos, z) > 600 or not z.get("especie") or re.search(r"Bird|Rabbit|Hare", z.get("especie") or ""):
+        if _dist(pos, z) > 600 or not z.get("especie") or re.search(r"Bird|Rabbit|Hare", z.get("especie") or "") or z["especie"] in guiadas:
             continue
         tem = any(_dist(a, z) < 80 for a in por_esp.get(z["especie"], []))
         r = obs.setdefault(chave_zona(z), {"sim": [0] * 24, "nao": [0] * 24, "dias": []})
@@ -575,8 +576,8 @@ def anotar_resultado_tocaia(c):
     reais, depois da hora prevista, e nenhum a menos de 250 m da zona → não veio. Uma vez por plano."""
     e = getattr(c, "emboscada_ativa", None)
     pos = (c.estado or {}).get("pos")
-    if not e or e.get("registrada") or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict):
-        return
+    if not e or e.get("registrada") or e.get("guiada") or not isinstance(e.get("zona"), dict) or not isinstance(pos, dict):
+        return                              # guiada (30/12): o app trouxe ou segurou o bando; não ensina nada sobre a zona
     try:
         vivos = _sem_abatidos(c, (c.cache.json(c.caminho("animais.json"), None) or {}).get("animais") or [])
     except Exception:

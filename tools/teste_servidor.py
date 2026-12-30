@@ -1997,6 +1997,11 @@ _rc = subprocess.run([sys.executable, os.path.join(AQUI, "teste_comedouro.py")],
 if _rc.returncode != 0:
     print(_rc.stdout[-3000:], _rc.stderr[-2000:])
 confere(_rc.returncode == 0, "comedouro: montagem, chamada a cada 30 s, milho e limites (tools/teste_comedouro.py)")
+for _t in ("teste_conduzir.py", "teste_guiados.py"):
+    _rc = subprocess.run([sys.executable, os.path.join(AQUI, _t)], capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    if _rc.returncode != 0:
+        print(_rc.stdout[-3000:], _rc.stderr[-2000:])
+    confere(_rc.returncode == 0, f"animais guiados (tools/{_t})")
 
 _rv = subprocess.run([sys.executable, os.path.join(AQUI, "teste_carro.py")], capture_output=True, text=True, encoding="utf-8",
                      env=dict(os.environ, PYTHONIOENCODING="utf-8"))

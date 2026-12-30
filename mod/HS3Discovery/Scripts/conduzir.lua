@@ -8,7 +8,18 @@
 --  * a mais de uns 400 m de você o jogo usa um andar simplificado, de velocidade fixa (1,1 a 2,1 m/s, medido 30/12 12h54); o trote aparece
 --    quando o bando chega mais perto.
 -- Nada de UObject guardado: só o nome do ator (texto) e números.
+-- 30/12 13h10: usado também por guiados.lua (Espreita, ameaças e História). O lugar b pode trazer: ids = { ["123"] = true } (bichos certos,
+-- pelo número do jogo), dono (quem conduz), roda e volta (cm), fica_s e vem_s, segura (fica na zona até alguém tirar a ordem) e grita
+-- (não cala a resposta à chamada).
 local C = {}
+
+-- quem conduz cada bicho, para dois lugares não puxarem o mesmo: nome -> { dono, até (os.clock) }. Vale entre as cópias deste arquivo
+_G.HS3_GUIADOS = _G.HS3_GUIADOS or {}
+local OCUPA_S = 3
+local function deOutro(nome, dono)
+    local o = _G.HS3_GUIADOS[nome]
+    return o ~= nil and o[1] ~= dono and o[2] > os.clock()
+end
 
 -- sem raio (dono, 12h41: "o bando mais próximo não precisa estar no raio, pode estar mais distante"): vale qualquer bicho que o jogo tenha
 -- criado, o que vai até uns 800 m de você
@@ -46,13 +57,17 @@ function C.escolher(b, serve, evitar)
             if not serve(esp) or c.bIsDead or SUSTO[estado(c)] then return end
             local nome, l = LG.caminho(a), a:K2_GetActorLocation()
             if (evitar[nome] or 0) > os.time() then return end
+            -- o bicho certo da missão passa na frente (o comedouro perde ele); fora isso, quem já conduz fica com ele
+            local certo = b.ids ~= nil and b.ids[string.format("%d", a.EcoSimCreatureId)] == true
+            if not certo and deOutro(nome, b.dono) then return end
             local d = LG.distancia(l, b.x, b.y)
-            local r = { nome = nome, esp = esp, x = l.X, y = l.Y, d = d }
+            local r = { nome = nome, esp = esp, x = l.X, y = l.Y, d = d, certo = certo }
             todos[#todos + 1] = r
-            if not melhor or d < melhor.d then melhor = r end
+            if not melhor or (certo and not melhor.certo) or (certo == melhor.certo and d < melhor.d) then melhor = r end
         end)
     end
     if not melhor then return nil end
+    local roda = b.roda or RODA
     local h = { esp = melhor.esp, d = melhor.d, animais = { melhor }, desde = os.time() }
     melhor.pego = true
     local i = 1
@@ -65,7 +80,9 @@ function C.escolher(b, serve, evitar)
     end
     for k, p in ipairs(h.animais) do                            -- cada um tem o seu lugar na roda, do lado de onde vem
         local ang = math.atan(p.y - b.y, p.x - b.x) + math.rad(28) * ((k % 2 == 0) and k // 2 or -(k // 2))
-        p.alvo = { X = b.x + RODA * math.cos(ang), Y = b.y + RODA * math.sin(ang), Z = b.z }
+        p.alvo = { X = b.x + roda * math.cos(ang), Y = b.y + roda * math.sin(ang), Z = b.z }
+        if b.segura and p.d <= (b.volta or VOLTA) then p.chegou, h.chegou = true, h.chegou or os.time() end     -- já está na zona: não mexe nele
+        _G.HS3_GUIADOS[p.nome] = { b.dono, os.clock() + OCUPA_S }
         local a = LG.ator(p.nome)
         if a then p.passo, p.trote = ritmo(a) end
         p.passo, p.trote, p.preso = p.passo or 80, p.trote or 220, 0
@@ -88,11 +105,13 @@ end
 -- 5 vezes por segundo: para onde cada um anda. Devolve nil, ou o motivo para soltar o bando ("susto", "vazio", "ficou", "não veio")
 function C.passo(h, b)
     local agora, pediu = os.clock(), false
+    local roda, volta = b.roda or RODA, b.volta or VOLTA
     for i = #h.animais, 1, -1 do
         local p = h.animais[i]
         local a = LG.ator(p.nome)
-        local fora = a == nil
-        if a then
+        local fora = a == nil or deOutro(p.nome, b.dono)
+        if not fora then
+            _G.HS3_GUIADOS[p.nome] = { b.dono, agora + OCUPA_S }
             local okP = pcall(function()
                 local c, l = a.AnimalBehaviourComp, a:K2_GetActorLocation()
                 local st, d = estado(c), LG.distancia(l, b.x, b.y)
@@ -101,16 +120,18 @@ function C.passo(h, b)
                 if SUSTO[st] then h.susto = true; p.dir = nil; return end
                 if d > LONGE then fora = true; return end
                 if c.bIsAlerted then p.quieto = agora + 5 end          -- desconfiou: fica por conta dele
+                p.comendo = st == 256                          -- comendo, o jogo o puxa de volta ao pasto: só a chamada tira dali
                 local deitado = st == 512
+                if deitado then p.deitado = true end
                 if not deitado and agora - (p.viu or 0) > 1 then
                     p.viu, p.deitado = agora, false
                     pcall(function() local an = a.Mesh:GetAnimInstance(); p.deitado = an.bIsInLayingState == true or an.bIsResting == true or an.bIsSleeping == true end)
                 end
                 if deitado or p.deitado or (p.quieto or 0) > agora then p.dir = nil; return end
                 if p.chegou then
-                    if d <= VOLTA then p.dir = nil; return end
+                    if d <= volta then p.dir = nil; return end
                     p.chegou, p.volta, p.rota = false, true, nil
-                elseif d < RODA - 100 or LG.distancia(l, p.alvo.X, p.alvo.Y) < 200 then
+                elseif d < roda - 100 or LG.distancia(l, p.alvo.X, p.alvo.Y) < 200 then
                     p.chegou, p.dir = true, nil
                     h.chegou = h.chegou or os.time()
                     return
@@ -133,7 +154,7 @@ function C.passo(h, b)
                 end
                 if (p.ladoAte or 0) > agora then ang = ang + p.lado end
                 p.dir = { X = math.cos(ang), Y = math.sin(ang), Z = 0 }
-                p.max = (p.volta or d < 2500) and p.passo or p.trote
+                p.max = (p.volta or d < roda + 1900) and p.passo or p.trote
                 -- a simulação mandou andar para outro canto: o pedido dela perde para o nosso ponto
                 if st == 4 and c.PathFollowingStatus == 3 and agora - (p.pedido or 0) > 1 then
                     p.pedido = agora
@@ -146,21 +167,23 @@ function C.passo(h, b)
     end
     if h.susto or h.morreu then return "susto" end
     if #h.animais == 0 then return "vazio" end
-    if h.chegou and os.time() - h.chegou >= C.FICA_S then return "ficou" end
+    if b.segura then return nil end
+    if h.chegou and os.time() - h.chegou >= (b.fica_s or C.FICA_S) then return "ficou" end
     if not h.chegou and os.time() - h.desde >= C.VEM_S then return "não veio" end
     return nil
 end
 
 -- a cada quadro: empurra quem está vindo e segura o grito de resposta à chamada (29/12 17h56; o jogo religa a chave a cada mudança de
 -- estado, por isso a cada quadro). Grito de alarme (4 e 5) passa.
-function C.quadro(h)
+function C.quadro(h, grita)
     for _, p in ipairs(h.animais) do
         local a = LG.ator(p.nome)
         if a then
             pcall(function()
                 local c = a.AnimalBehaviourComp
                 local v = c.Vocalization
-                if v == 4 or v == 5 then
+                if grita then v = nil
+                elseif v == 4 or v == 5 then
                     if not c.bCanExecuteVocalization then c.bCanExecuteVocalization = true end
                 else
                     if c.bCanExecuteVocalization then c.bCanExecuteVocalization = false end

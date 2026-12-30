@@ -84,6 +84,7 @@ from pinturas import Pinturas
 from cameras import Cameras
 from comedouros import Comedouros
 from comedouro_tela import ComedouroTela
+from guiados import Guiados
 from protecao import Protecao
 from vida_animais import VidaAnimais
 from cruzado import Cruzado
@@ -192,6 +193,7 @@ CONFIG_PADRAO = {
     "pouso_seguro": True,     # 08/12: teleporte chega acima, espera o chão carregar e pousa (Scripts\\pouso.lua)
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D (01/12; Scripts\\barraca3d.lua)
     "barraca_lona": {},       # 30/12: a lona de cada reserva (cards_jogo.BARRACA_LONAS); vazio = as de fábrica
+    "guiar_animais": False,       # 30/12: animais no lugar da Espreita, da ameaça e da História (guiados.py; Scripts\\guiados.lua)
     "comedouro_ligado": False,    # 29/12: tambor de grãos que chama uapiti e veados (comedouros.py; Scripts\\comedouro.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
     # recebe na hora. As outras instalações só veem a versão que o dono do app liberar (lançamento normal).
@@ -766,7 +768,7 @@ class Cadeado:
 DADOS_JOGO_VERSAO = 6   # versão do jogo_dados.json que o app espera (mod/Scripts/exportar.lua, M.VERSAO)
 
 
-class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, ComedouroTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
+class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozCao, EarlIA, EarlAcoes, Narrador, Avulsas, ameaca.Ameacas, CardContrato, Luneta, MunicaoTela, ComedouroTela, MochilaJogo, Progresso, VidaAnimais, Cruzado, RecordesLider, HistoriaApp, Pinturas, Cameras, Comedouros, Protecao):
     VERSAO_APP = VERSAO
     BONUS_IMERSAO = 0.25
 
@@ -3406,7 +3408,7 @@ class Companion(TocaiaEarl, CensoManejo, CardsJogo, AutoAndar, ZonasBandos, VozC
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "comedouro_ligado", "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
+                     "guiar_animais", "comedouro_ligado", "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -6801,6 +6803,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                     mudou = True
             self._passo("corrigir_missoes_tocaia", self.corrigir_missoes_tocaia)
             self._passo("cuidar_historia", self.cuidar_historia)
+            self._passo("cuidar_guiados", self.cuidar_guiados)          # 30/12: animais no lugar certo
             self._passo("pagar_pendentes", self.pagar_pendentes)
             self._passo("cuidar_card_contrato", self.cuidar_card_contrato)
             self._passo("cards_meio", self.cards_meio_cuidar)
@@ -7153,6 +7156,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                 "novidade_vista": self.dados.get("novidade_vista"),
                 "temporada": self._temporada_snap(),
                 "emboscada": getattr(self, "emboscada_ativa", self.dados.get("emboscada")),
+                "guia_espreita": self.guiar_estado("espreita") if self.guiar_ligado() and self.em_reserva() else None,
                 "dia_jogo": self.dados.get("dia_jogo"),       # 02/12: o dia do jogo aparece no botão do relógio do Mapa
                 "anos": self.anos_info(),                     # 18/12: ano dos bichos de cada reserva (Ano N · Dia N)
                 "ano_aqui": self.ano_reserva(self.nivel()) if self.em_reserva() else None,
@@ -7179,7 +7183,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
-                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "barraca_lona": self.barraca_lonas(), "comedouro_ligado": self.comedouro_ligado(),
+                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "barraca_lona": self.barraca_lonas(), "comedouro_ligado": self.comedouro_ligado(), "guiar_animais": self.guiar_ligado(),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,
