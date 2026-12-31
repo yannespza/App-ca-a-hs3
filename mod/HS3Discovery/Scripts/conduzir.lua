@@ -35,7 +35,7 @@ local RODA, VOLTA, LONGE = 600, 1900, 200000     -- cm: onde cada um para em vol
 local GRITO, GRITO_S = 10000, 8                   -- cm andados entre um grito e outro (h.avisa); s: nunca dois seguidos
 local ADIANTE, ESPERA_S = 250, 4                 -- cm: o ponto pedido ao jogo fica além disto (600 cortava a curva e prendia no obstáculo); s: animação que não começa
 local SUSTO = { [8] = true, [16] = true, [32] = true, [64] = true, [128] = true, [2048] = true }    -- fugindo, espreitando, atacando, investindo, voando, acuado
-C.FICA_S, C.VEM_S = 480, 2700                    -- quanto o bando fica por perto; desiste de quem não chega
+C.FICA_S, C.VEM_S = 900, 2700                    -- quanto o bando fica por perto (31/12, dono: "pelo menos 15min ali comendo"); desiste de quem não chega
 local ANDAR = {}                                 -- espécie -> BehaviourStateValue de andar
 local LG = nil
 function C.usar(lg) LG = lg end
@@ -226,7 +226,8 @@ function C.passo(h, b)
     for _, p in ipairs(h.animais) do if not p.chegou then todos = false; break end end
     if todos then h.todos = h.todos or os.time() end
     if h.todos and os.time() - h.todos >= (b.fica_s or C.FICA_S) then return "ficou" end
-    if not h.todos and os.time() - h.desde >= (b.vem_s or C.VEM_S) then return h.chegou and "ficou" or "não veio" end
+    -- faltou alguém: não espera para sempre, mas quem chegou também tem a visita inteira
+    if not h.todos and os.time() - h.desde >= (b.vem_s or C.VEM_S) and (not h.chegou or os.time() - h.chegou >= (b.fica_s or C.FICA_S)) then return h.chegou and "ficou" or "não veio" end
     return nil
 end
 

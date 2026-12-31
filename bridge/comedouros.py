@@ -31,7 +31,7 @@ class Comedouros:
     # 8h06, "já havíamos tirado esse limite de alcance" (eu tinha posto 450 m aqui, e 3 antilocapras a 434 m saíram do raio e se perderam).
     LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 1500, 4
     FOLGA_M = 150            # a chamada vai além do último do bando: ele pode estar indo embora quando ela sai
-    CHEGOU_M, FICA_S, VEM_S, PAZ_S, DESCANSA_S = 40, 480, 2700, 1200, 120
+    CHEGOU_M, FICA_S, VEM_S, PAZ_S, DESCANSA_S = 40, 900, 2700, 1200, 120
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True
@@ -207,7 +207,7 @@ class Comedouros:
 
     def chamar_de_longe(self):
         """Com você a mais de 850 m do comedouro, ele continua chamando o bando mais próximo dele, que vem andando na simulação do jogo, sem
-        corpo. Uma ordem por comedouro: vale até o bando comer por 8 min, ir embora ou não chegar em 45 min mais 1 min a cada 20 m. O mod só faz a chamada."""
+        corpo. Uma ordem por comedouro: vale até o bando comer por 15 min, ir embora ou não chegar em 45 min mais 1 min a cada 20 m. O mod só faz a chamada."""
         agora = time.time()
         if agora - getattr(self, "_com_longe_em", 0) < 5:
             return

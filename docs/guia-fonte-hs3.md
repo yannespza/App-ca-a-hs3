@@ -360,7 +360,7 @@ pag('Onde montar o comedouro','O lugar, a distância e o que fazer se ninguém v
  foto('j:comedouro_antilope.jpg','','40% 60%'))
 pag('Como o comedouro funciona','Preço, isca e quanto tempo esperar',
  h2('As regras'),
- col(li('**Alcance** · animais da região, a até uns 800 m de você.','**Visita** · eles ficam uns 8 minutos em volta e depois seguem a vida.','**Susto** · continuam atentos a você. Cheiro, barulho ou tiro espantam, e o comedouro fica uns 3 minutos sem atrair.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
+ col(li('**Alcance** · animais da região, a até uns 800 m de você.','**Visita** · eles ficam pelo menos 15 minutos em volta e depois seguem a vida.','**Susto** · continuam atentos a você. Cheiro, barulho ou tiro espantam, e o comedouro fica uns 3 minutos sem atrair.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
      li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Você por perto** · só atrai com você a até 800 m dele.')),
  h2('Quanto demora','medido no jogo em 30/12/2026'),
  tab(('Animal','Distância','Tempo até chegar'),('Queixada','177 m','1 min e 40 s'),('Veado-de-cauda-branca','242 m','2 min'),('Coiote','300 m','3 min e meio'),('Porco-feral','478 m','6 min e meio'),w=('62mm','40mm','auto')),

@@ -95,8 +95,10 @@ perto[0].x, perto[0].y = 2500.0, 0.0
 perto[0].CharacterMovement.MaxWalkSpeed = 60
 roda(h, 3)
 confere(perto[0].CharacterMovement.MaxWalkSpeed < 120, "saiu de perto: volta no passo, não no trote")
-fim, _ = roda(h, 600)
-confere(fim == "ficou", "fica uns 8 minutos e é solto")
+fim, _ = roda(h, 120)
+confere(fim is None and c.FICA_S == 900, "aos 8 minutos de visita ainda está comendo")
+fim, _ = roda(h, 700)
+confere(fim == "ficou", "fica 15 minutos e é solto")
 
 DEER = "{ { CycleSpeed = 92, SpeedLimit = 107 }, { CycleSpeed = 123, SpeedLimit = 354, bIsWalk = true }, { CycleSpeed = 586, SpeedLimit = 819 } }"
 lua, g, c, roda = mundo()
@@ -313,6 +315,15 @@ for _ in range(4500):
         gritos.append(h.d if not gritos else min(p.d for p in h.animais.values()))
         h.grita = None
 confere(len(gritos) == 5 and all(7000 < x - y < 14000 for x, y in zip(gritos, gritos[1:])), f"450 m: um grito ao aceitar e um a cada 100 m ({[round(x / 100) for x in gritos]})")
+
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+g.B.fica_s, g.B.vem_s = 60, 50
+um2, tarde = g.bicho("um", "Elk", 3000.0, 0.0), g.bicho("tarde", "Elk", 16000.0, 0.0)
+h = c.escolher(g.B, S, lua.table())
+tarde.AnimalBehaviourComp.AnimalState = 512                # deitado: não vem
+fim, seg = roda(h, 300)
+confere(fim == "ficou" and h.animais[1].chegou and 80 <= seg < 150, f"faltou um: não espera para sempre, mas quem chegou tem a visita inteira ({fim}, {seg:.0f} s)")
 
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)
