@@ -517,7 +517,11 @@ local function chamarLonge(l, eu, ctx, pawn)
     if not f then return end
     local nv = (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)")
     if nv == ctx.nivel then
-        for linha in f:lines() do
+        local meu, achou = PX and PX.qual(), false
+        local linhas = {}
+        for linha in f:lines() do linhas[#linhas + 1] = linha; if meu and linha:sub(1, #meu + 1) == meu .. "\t" then achou = true end end
+        if meu and not achou then PX.parar("acabou") end          -- o app deu a visita por encerrada
+        for _, linha in ipairs(linhas) do
             local id, esp, raio = linha:match("^([^\t]+)\t([%w%._]+)\t(%d+)")
             local b, k = id and l[id], id and id .. " " .. esp
             local hx, hy, quem = linha:match("^[^\t]+\t[^\t]+\t%d+\t([%-%d]+)\t([%-%d]+)\t([%-%d,]+)")
@@ -606,6 +610,8 @@ local function podeMedir(id, b, eu, pc, ctx)
     if okA then acordado = { id = id, nome = nome, t0 = os.clock() } else tentou[id] = os.time(); ctx.log("comedouro " .. id .. ": " .. tostring(nome)) end
     return false
 end
+
+function M.enquadrar(x, y, lugar_) return PX ~= nil and PX.enquadrar(x, y, lugar_) end
 
 -- a cada quadro (main.lua)
 local passoEm = 0

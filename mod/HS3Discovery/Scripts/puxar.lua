@@ -2,6 +2,8 @@
 -- existe na simulação do jogo, que anda 10 a 30 m por minuto. Aqui o lugar é acordado (como a câmera faz), o jogo cria o bando com corpo, e
 -- conduzir.lua o traz como perto do caçador: trote até 300 m, caminhada natural dali até o comedouro. Aí o lugar dorme de novo.
 -- 31/12 12h25: parar aos 300 m não bastou: entregue à simulação ali, o bando ficou 10 min rondando entre 304 e 351 m.
+-- 31/12 12h57 (dono: "pelo menos 15min ali comendo"): entregue ao chegar, foi embora em 3 min, e chamar a cada 60 s não segurou quem já comeu.
+-- Por isso o lugar fica acordado durante a visita inteira, com o bando em volta da comida. Câmera pode fotografar ao mesmo tempo.
 -- Medido às 11h41, caçador a 6,4 km: 3 antilocapras a 2,1 m/s, 7 com corpo até ~640 m do ponto, sem perder quadros (30 por segundo antes e durante).
 -- Um bando por vez. Quem escolhe e chama é comedouro.lua. Nada de UObject guardado: só o nome dos atores.
 local M = {}
@@ -10,6 +12,7 @@ local TROTA_CM, CHEGOU_CM, SOBRA = 30000, 4000, 40000    -- até onde trota; ond
 local ACIMA = 15000                              -- altura do ponto acordado sobre o chão: a 70 m o bando fugiu, a 150 m ninguém percebe
 local TERRENO_S, BANDO_S, MAX_S, ATRASO_S = 20, 40, 1000, 240      -- ATRASO_S: depois que o primeiro chega, quanto espera pelos outros
 local CACADOR = 100000                           -- com você a menos de 1 km do comedouro não acorda nada
+local VISITA_S = 900                             -- quanto o bando fica depois que chega
 local DEPOIS_S, FALHOU_S = 180, 600              -- s: antes de puxar outra vez para o mesmo comedouro
 
 local LG, CD = nil, nil
@@ -18,13 +21,22 @@ local proximo = {}                               -- id do comedouro -> os.time()
 
 function M.usar(lg, cd) LG, CD = lg, cd end
 function M.andando() return P ~= nil end
+function M.qual() return P and P.id end
+
+-- a câmera virada para este comedouro vai fotografar (cameras.lua): cada um anda até o lugar que lugar(k) der. false = não há bando aqui
+function M.enquadrar(x, y, lugar)
+    if not P or not P.h or LG.distancia({ X = P.b.x, Y = P.b.y }, x, y) > 500 then return false end
+    P.b.roda = 250
+    for k, p in ipairs(P.h.animais) do p.alvo, p.chegou, p.rota, p.ponto = lugar(k), false, nil, nil end
+    return true
+end
 
 function M.parar(por)
     if not P then return end
     local p = P
     P, _G.HS3_PUXANDO = nil, nil
     LG.apagar(p.ctl); LG.apagar(p.isca)
-    proximo[p.id] = os.time() + (por == "chegou" and DEPOIS_S or FALHOU_S)
+    proximo[p.id] = os.time() + (por == "acabou" and DEPOIS_S or FALHOU_S)
     p.log("comedouro " .. p.id .. ": trote de longe, " .. por .. (p.h and " (" .. #p.h.animais .. ", " .. math.floor(os.clock() - p.t0) .. " s)" or ""))
 end
 
@@ -46,7 +58,7 @@ local function passo()
     if not pc then M.parar("sem jogador"); return end
     local agora = os.clock()
     local dt = agora - P.t
-    if agora - P.t0 > MAX_S then M.parar("demorou"); return end
+    if not P.visita and agora - P.t0 > MAX_S then M.parar("demorou"); return end
     if P.fase == 0 then
         P.isca = LG.acordar(pc, P.x, P.y, P.z + ACIMA)
         P.fase, P.t = 1, agora
@@ -80,7 +92,11 @@ local function passo()
             if LG.distancia(pawn:K2_GetActorLocation(), P.b.x, P.b.y) < CACADOR then M.parar("caçador perto"); return end
             local longe = 0
             for _, p in ipairs(P.h.animais) do longe = math.max(longe, p.d or 1e9) end
-            if longe <= CHEGOU_CM or (P.h.chegou and os.time() - P.h.chegou > ATRASO_S) then M.parar("chegou"); return end
+            if not P.visita and (longe <= CHEGOU_CM or (P.h.chegou and os.time() - P.h.chegou > ATRASO_S)) then
+                P.visita = os.time()
+                P.log("comedouro " .. P.id .. ": trote de longe, chegou (" .. #P.h.animais .. ", " .. math.floor(agora - P.t0) .. " s)")
+            end
+            if P.visita and os.time() - P.visita >= VISITA_S then M.parar("visita feita"); return end
         end
         CD.quadro(P.h, false, P.b)
     end

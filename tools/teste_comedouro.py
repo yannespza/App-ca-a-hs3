@@ -102,7 +102,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     GRITOS = {}; GR = { dar = function(a, esp, d, vez) GRITOS[#GRITOS + 1] = { a.nome, esp, d, vez }; return true end, usar = function() end, limpar = function() LIMPOU = (LIMPOU or 0) + 1 end, sinal = function(a, vez) SINAIS = (SINAIS or 0) + 1; return true end }
     ULTIMO = nil
     PUXOU, PAROU = {}, 0          -- puxar.lua também é testado em teste_conduzir.py
-    PX = { usar = function() end, andando = function() return false end, quadro = function() end, parar = function() PAROU = PAROU + 1 end,
+    PX = { usar = function() end, qual = function() return QUAL end, andando = function() return false end, quadro = function() end, parar = function() PAROU = PAROU + 1 end,
         pedir = function(_, id, b, esp, x, y, ids) local n = 0; for _ in pairs(ids) do n = n + 1 end; PUXOU[#PUXOU + 1] = { id, esp, x, y, n, ids["-7"] == true }; return true end }
     CD = { usar = function() end, passo = function() return FIM end, quadro = function() QUADROS = QUADROS + 1 end,
         escolher = function(b, serve, evitar)
@@ -593,6 +593,7 @@ confere(TROTA == {"c1": ["20000", "0", "1,2,3"]}, "longe: diz ao mod quem trazer
 SIM.update({1: em(1500), 2: em(1500), 3: em(16000)})
 confere(anda() == {"c1": (NIL, 350)}, "longe: um chegou, segue chamando os outros")
 confere(TROTA["c1"] == ["15000", "0", "3"], "longe: quem já está no comedouro não é trazido de novo")
+confere(anda(200).get("c1") and "chegou" not in a._com_ordens["c1"], "longe: faltando um, a visita ainda não conta")
 SIM[3] = em(4600)                                       # parado comendo: o rastro acaba antes
 anda()
 confere(anda(890).get("c1", ("",))[0] == NIL and "c1" not in anda(20), "longe: todos chegaram: 15 minutos comendo e acaba")
@@ -673,6 +674,15 @@ passo(1)
 confere([g.PUXOU[1][k] for k in range(1, 7)] == ["ab12", NIL, -65000, 5000, 2, True], "mod: bando além de 300 m vem no trote")
 passo(1, so_apagar=True)
 confere(g.PAROU > 0, "mod: viagem do caçador para o trote de longe")
+g.PAROU, g.QUAL = 0, "ab12"
+g.AGORA += 20
+passo(1)
+confere(g.PAROU == 0, "mod: o app ainda conta a visita: o bando fica")
+g.QUAL = "zz99"
+g.AGORA += 20
+passo(1)
+confere(g.PAROU == 1, "mod: o app encerrou a visita: solta")
+g.QUAL = None
 grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t300\n")
 g.AGORA += 100
 passo(3)

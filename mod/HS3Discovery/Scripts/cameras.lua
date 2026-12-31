@@ -275,7 +275,6 @@ end
 function M.fotografar(ctx, ref, x, y, z, yaw, pitch, espera, quem, cx, cy, cz)
     lugar(ctx.DIR)
     if F then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "ocupada" }); return end
-    if _G.HS3_PUXANDO and quem ~= "teste" then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "ocupada" }); return end   -- um lugar acordado por vez
     local pc, pawn = LG.jogador()
     if not pc or not (x and y and z and yaw) then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "jogo" }); return end
     local c, s, cp = math.cos(rad(yaw)), math.sin(rad(yaw)), math.cos(rad(pitch or 0))
@@ -307,6 +306,8 @@ local function guiar(ctx)
     local g = F.guia
     if g.h or g.fim or os.clock() < (g.em or 0) then return end
     g.em = os.clock() + 1.5
+    -- o bando já está nas mãos do comedouro (puxar.lua): é ele quem o leva para a frente da lente
+    if ctx.comedouro and ctx.comedouro.enquadrar and ctx.comedouro.enquadrar(g.x, g.y, lugarNaFoto) then g.fim, g.ate = "comedouro", os.clock() + 15; return end
     local h = CD.escolher(g, function() return true end, {})
     if not h or not h.animais[1].certo then return end                  -- só o bicho que o app viu ali, e quem está com ele no comedouro
     for i = #h.animais, 1, -1 do if LG.distancia({ X = h.animais[i].x, Y = h.animais[i].y }, g.x, g.y) > GUIA_M then table.remove(h.animais, i) end end
@@ -478,7 +479,7 @@ local function passo(ctx)
             local v = noQuadro(pawn)
             local d, meio = nil, nil                     -- o mais perto dos que interessam, já no quadro
             for _, b in ipairs(v) do if (not F.ids or F.ids[b.id]) and (not d or b.dist < d) then d, meio = b.dist, b.meio end end
-            local vindo = F.guia and F.guia.h and not F.guia.h.chegou and dt < GUIA_S       -- ainda andando até a comida: espera ele chegar
+            local vindo = F.guia and (F.guia.h and not F.guia.h.chegou or os.clock() < (F.guia.ate or 0)) and dt < GUIA_S       -- ainda andando até a comida: espera ele chegar
             if d and (F.tiros or 0) >= 8 and not (vindo and meio < 0.98) and (not F.guia or F.montou) then
                 F.visto = F.visto or os.clock()
                 F.menor = math.min(F.menor or d, d)

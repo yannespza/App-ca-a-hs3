@@ -1908,3 +1908,6 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **31/12 11h39 (dono): comedouro no trote até 300 m e caminhada natural dali em diante** (`anda = 30000`, `manso`), perto e longe. Vale no lugar da regra de 30/12 22h36.
 - **Parar aos 300 m não basta (31/12 12h15-12h27, v0.1.643):** 3 antilocapras de 737 a 300 m em 3 min 51 s, e depois 10 min rondando entre 304 e 351 m sob a
   simulação. Com o lugar acordado até a chegada (trote até 300 m, caminhada natural dali): 291 m até menos de 40 m em 6 min 9 s (`sonda_puxar.lua`), 1,1 m/s.
+- **Quem já comeu não obedece à chamada (31/12 12h34-12h57):** trazidas até o comedouro, as 3 antilocapras foram embora 3 min depois do lugar dormir (29 -> 135 m);
+  trazidas de novo e chamadas a cada 60 s, também (43 -> 220 m em 12 min). Outro bando, que ainda não tinha vindo, obedeceu à mesma chamada (858 -> 340 m em 6 min).
+  Por isso `puxar.lua` mantém o lugar acordado a visita inteira, e a câmera pede a ele o enquadramento (`M.enquadrar`).

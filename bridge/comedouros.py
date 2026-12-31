@@ -240,7 +240,9 @@ class Comedouros:
                 o["melhor"] = min(o["melhor"], min(ds))
                 o["raio"] = self._com_raio(max(ds))
                 o["trota"] = self._com_trota(sim, [i for i in o["ids"] if (dist(c, i) or 0) > self.TROTA_M], mortos) if "chegou" not in o else None
-                if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
+                if min(ds) <= self.CHEGOU_M:
+                    o.setdefault("primeiro", agora)      # quem ficou para trás não segura a conta para sempre: 5 min depois do primeiro, começa
+                if max(ds) <= self.CHEGOU_M or agora - o.get("primeiro", agora) > 300 or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
                     o.setdefault("chegou", agora)
                 if min(ds) > o["melhor"] + 2 * self.FOLGA_M:
                     fim = "foi embora"
