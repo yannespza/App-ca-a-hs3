@@ -30,7 +30,7 @@ class Comedouros:
     # LONGE_RAIO_M é só o teto da chamada do mod (RAIO_M), não uma regra: 30/12 12h41, dono: "não precisa estar no raio estabelecido", e 31/12
     # 8h06, "já havíamos tirado esse limite de alcance" (eu tinha posto 450 m aqui, e 3 antilocapras a 434 m saíram do raio e se perderam).
     LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 1500, 4
-    TROTA_M = 330            # além disto o mod traz o bando no trote (puxar.lua, até 300 m); dali em diante, a caminhada da simulação
+    TROTA_M = 80             # além disto o mod traz o bando (puxar.lua: trote até 300 m e caminhada dali até o comedouro)
     FOLGA_M = 150            # a chamada vai além do último do bando: ele pode estar indo embora quando ela sai
     # CHEGOU_M: quem come fica parado, e o último ponto do rastro para a até uns 50 m dele. Com 40, em 31/12 as 3 antilocapras comiam e uma
     # delas "não tinha chegado" (45 m): a visita não acabava nunca antes do prazo
@@ -239,7 +239,7 @@ class Comedouros:
             else:
                 o["melhor"] = min(o["melhor"], min(ds))
                 o["raio"] = self._com_raio(max(ds))
-                o["trota"] = self._com_trota(sim, [i for i in o["ids"] if (dist(c, i) or 0) > self.TROTA_M], mortos)
+                o["trota"] = self._com_trota(sim, [i for i in o["ids"] if (dist(c, i) or 0) > self.TROTA_M], mortos) if "chegou" not in o else None
                 if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
                     o.setdefault("chegou", agora)
                 if min(ds) > o["melhor"] + 2 * self.FOLGA_M:
@@ -284,7 +284,7 @@ class Comedouros:
         return int(min(self.LONGE_RAIO_M, math.ceil((m + self.FOLGA_M) / 50) * 50))
 
     def _com_trota(self, sim, ids, mortos):
-        """Quem ainda está além de 330 m: onde (o meio deles, de 50 em 50 m, em cm do jogo) e os números, para o mod trazer no trote.
+        """Quem ainda não está no comedouro: onde (o meio deles, de 50 em 50 m, em cm do jogo) e os números, para o mod trazer.
         31/12 11h56: dois já estavam a 130 m e o terceiro a 495; com o bando todo na lista, o mod pegava os dois da frente e nada andava."""
         vivos = [i for i in ids if str(i) not in mortos and i in sim]
         if not vivos:

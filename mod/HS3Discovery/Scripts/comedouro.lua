@@ -506,8 +506,8 @@ end
 
 -- 30/12 23h07 (dono: "e caso os comedouros continuassem chamando bandos próximos a ele mesmo eu estando longe?"). Testado no jogo: a chamada
 -- mexe com o bicho que só existe na simulação. O app vê onde cada um anda e escreve quem chamar em comedouros_longe.txt (comedouros.py):
--- "#versao <v> <mapa>" e, por linha, id do comedouro, espécie, raio em m e, com o bando além de 300 m, onde ele está e os números dos
--- bichos: esses vêm no trote (puxar.lua). Fora isso só se chama: nada é criado nem conduzido.
+-- "#versao <v> <mapa>" e, por linha, id do comedouro, espécie, raio em m e, enquanto o bando não chega, onde ele está e os números dos
+-- bichos: esses são trazidos (puxar.lua). Fora isso só se chama: nada é criado nem conduzido.
 -- Uma chamada de 5 min no lugar de dez de 30 s: o ritmo dos bichos é o mesmo (30/12 8h38) e cada chamada custa até 60 ms de um quadro.
 local LONGE_DURA, LONGE_CADA, LONGE_ENTRE = 300, 240, 15
 local longeFez, longeEm, longeErros = {}, 0, 0        -- "id espécie" -> hora da última chamada; hora da última de todas

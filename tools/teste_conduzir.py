@@ -373,16 +373,19 @@ def pedir(lua, g, m, esp="Animals.Types.Elk", ids="{ ['1'] = true, ['2'] = true 
 
 
 lua, g, m, anda = longe()
-a, b, o = g.bicho("a", "Elk", 90000.0, 0.0), g.bicho("b", "Elk", 91000.0, 500.0), g.bicho("o", "Elk", 60000.0, 50000.0)
+a, b, o = g.bicho("a", "Elk", 90000.0, 0.0, lua.eval(DEER)), g.bicho("b", "Elk", 91000.0, 500.0, lua.eval(DEER)), g.bicho("o", "Elk", 60000.0, 50000.0)
 confere(pedir(lua, g, m) is True and g.HS3_PUXANDO is True and pedir(lua, g, m) is False, "de longe: um bando por vez")
 anda(20)
 confere(g.ACORDADOS[1][1] == 50000 and g.ALTURA == 17000 and g.ESCONDEU, "acorda um ponto a 400 m do bando, a 150 m do chão, sem ser percebido")
-anda(700)
-confere(not m.andando() and 290 < dist(b) <= 300 and dist(a) < 300 and g.HS3_PUXANDO is None and g.DORMIU == 2 and "chegou" in g.LOGS[len(g.LOGS)], f"traz os dois até 300 m e o lugar dorme ({list(g.LOGS.values())})")
+anda(120)
+confere(m.andando() and dist(a) > 300 and a.vel > 350, "além de 300 m vem no trote")
+anda(900)
+confere(not m.andando() and dist(a) <= 40 and dist(b) <= 40 and a.vel == 123 and g.HS3_PUXANDO is None and g.DORMIU == 2 and "chegou" in g.LOGS[len(g.LOGS)], f"dali em diante caminha até o comedouro, e o lugar dorme ({list(g.LOGS.values())})")
 confere(o.soma == 0, "o outro bando da mesma espécie não é tocado")
 confere(pedir(lua, g, m) is False, "não puxa de novo na hora")
-g.AGORA += 130
-confere(pedir(lua, g, m) is True, "2 min depois, pode")
+g.AGORA += 190
+confere(pedir(lua, g, m) is True, "3 min depois, pode")
+confere(g.HS3_PUXANDO is True, "avisa os outros que há um lugar acordado")
 m.parar("viagem")
 confere(not m.andando() and g.HS3_PUXANDO is None, "viagem: para e apaga o que criou")
 
@@ -395,6 +398,13 @@ anda(2)
 confere(not m.andando() and "susto" in g.LOGS[len(g.LOGS)] and g.DORMIU == 2, "assustou: solta na hora")
 g.AGORA += 300
 confere(pedir(lua, g, m) is False, "depois do susto espera 10 min")
+lua, g, m, anda = longe()
+a, b = g.bicho("a", "Elk", 32000.0, 0.0, lua.eval(DEER)), g.bicho("b", "Elk", 33000.0, 500.0, lua.eval(DEER))
+pedir(lua, g, m, hx=32000)
+anda(60)
+b.AnimalBehaviourComp.AnimalState = 512                   # deitou no caminho
+anda(900)
+confere(not m.andando() and dist(a) < 40 and dist(b) > 100 and g.AGORA < 1000 + 900, "um deitou no caminho: espera 4 min depois que o primeiro chega e encerra")
 lua, g, m, anda = longe()
 g.bicho("a", "Elk", 90000.0, 0.0)
 pedir(lua, g, m, ids="{ ['99'] = true }")
