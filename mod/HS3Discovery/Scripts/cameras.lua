@@ -466,12 +466,19 @@ local function passo(ctx)
                 return
             end
             if F.n % 4 ~= 0 then return end
-            if F.guia then guiar(ctx) end
+            if F.guia then
+                guiar(ctx)
+                if not F.montou then                     -- o comedouro também sai na foto (comedouro.lua, uma peça por vez)
+                    local okC, r = true, true
+                    if ctx.comedouro then okC, r = pcall(ctx.comedouro.paraFoto, ctx, F.guia.x, F.guia.y) end
+                    F.montou = not okC or r or dt > GUIA_S
+                end
+            end
             local v = noQuadro(pawn)
             local d, meio = nil, nil                     -- o mais perto dos que interessam, já no quadro
             for _, b in ipairs(v) do if (not F.ids or F.ids[b.id]) and (not d or b.dist < d) then d, meio = b.dist, b.meio end end
             local vindo = F.guia and F.guia.h and not F.guia.h.chegou and dt < GUIA_S       -- ainda andando até a comida: espera ele chegar
-            if d and (F.tiros or 0) >= 8 and not (vindo and meio < 0.98) then
+            if d and (F.tiros or 0) >= 8 and not (vindo and meio < 0.98) and (not F.guia or F.montou) then
                 F.visto = F.visto or os.clock()
                 F.menor = math.min(F.menor or d, d)
                 local ha = os.clock() - F.visto

@@ -624,6 +624,26 @@ confere(anda() == {"c1": (NIL, 1250)}, "longe: sem limite de 450 m, vem o mais p
 SIM.update({i: em(20000) for i in (1, 2, 3)})
 anda()
 
+# 31/12: a câmera virada para o comedouro monta ele para a foto, com o caçador longe
+lua, g, m, passo = jogo(dist=200000.0)
+grava("comedouro.txt", "1")
+grava("comedouros_jogo.txt", f"#versao z {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\tantilope\n")
+if os.path.exists(tmp + "comedouros_longe.txt"):
+    os.remove(tmp + "comedouros_longe.txt")
+passo(3)
+c_ = lua.table_from({"DIR": tmp, "log": lambda t: None})
+confere(n_pecas(g) == 0 and m.paraFoto(c_, 5000.0, 0.0) is True and n_pecas(g) == 0, "foto: de longe não há nada montado; comedouro que não é nosso não monta")
+voltas = 1
+while m.paraFoto(c_, 0.0, 0.0) is not True and voltas < 200:
+    voltas += 1
+total = n_pecas(g)
+confere(3 < total < 200 and voltas <= total + 1, f"foto: monta o comedouro inteiro, uma peça por vez ({total} peças em {voltas} passadas)")
+confere(m.paraFoto(c_, 0.0, 0.0) is True and n_pecas(g) == total, "foto: já montado, não repete")
+g.CHAO = None
+lua, g, m, passo = jogo(chao=None, dist=200000.0)
+passo(2)
+confere(m.paraFoto(lua.table_from({"DIR": tmp, "log": lambda t: None}), 0.0, 0.0) is False, "foto: terreno ainda carregando: tenta de novo")
+
 # o mod: lê a lista e chama, sem escolher nem conduzir
 lua, g, m, passo = jogo(dist=200000.0)
 g.DEITADO = False

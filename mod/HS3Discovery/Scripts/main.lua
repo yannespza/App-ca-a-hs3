@@ -2690,7 +2690,11 @@ loopJogo(100, function()             -- 23/12: câmeras de trilha (tecla E e a f
     local mc = modulos["cameras.lua"]
     if not mc then return end
     pcall(mc.passoTecla, ctxScripts())
-    if mc.fotografando() then mc.passoFoto(ctxScripts()) end
+    if mc.fotografando() then
+        local c = ctxScripts()
+        c.comedouro = modulos["comedouro.lua"] or nil
+        mc.passoFoto(c)
+    end
 end, "câmeras (tecla E e foto)")
 loopJogo(15, function()              -- 29/12: comedouro: os bichos atraídos não ficam gritando (a cada quadro)
     local mc = modulos["comedouro.lua"]

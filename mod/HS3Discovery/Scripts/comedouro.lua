@@ -554,6 +554,26 @@ local function porUma(id, b, ctx, pc, pawn)
     return proxima() ~= nil
 end
 
+-- 31/12 10h32: na foto da câmera virada para ele, o comedouro não aparecia: só era montado com o caçador a até 800 m, e o jogo tinha sido
+-- reaberto. A câmera chama isto com o lugar já acordado, uma peça por vez; true = não falta mais nada (ou não dá para montar).
+function M.paraFoto(ctx, x, y)
+    for id, b in pairs(lugares) do
+        if (b.x - x) ^ 2 + (b.y - y) ^ 2 < 100 ^ 2 then
+            if falhou[id] then return true end
+            local pc, pawn = LG.jogador()
+            if not pc then return false end
+            if not montados[id] then
+                local c = medir(pawn, b)
+                if c == nil then return false end
+                if c == false then falhou[id] = "torto"; return true end
+                montados[id] = { chao = c, atores = {}, topo = {} }
+            end
+            return not porUma(id, b, ctx, pc, pawn)
+        end
+    end
+    return true
+end
+
 -- o carregador de terreno de um comedouro longe: um por vez, só enquanto monta
 local acordado = nil        -- { id, nome (ator), t0 }
 local tentou = {}           -- id -> hora em que o terreno não carregou
