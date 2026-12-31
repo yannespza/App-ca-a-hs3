@@ -197,6 +197,7 @@ CONFIG_PADRAO = {
     "barraca_fisica": True,   # barracas do app aparecem no jogo como barraca 3D (01/12; Scripts\\barraca3d.lua)
     "barraca_lona": {},       # 30/12: a lona de cada reserva (cards_jogo.BARRACA_LONAS); vazio = as de fábrica
     "guiar_animais": False,       # 30/12: animais no lugar da Espreita, da ameaça e da História (guiados.py; Scripts\\guiados.lua)
+    "comedouro_longe": True,     # 30/12: continua chamando o bando mais próximo dele com o caçador longe
     "comedouro_fita": True,      # 30/12: estaca de 3 m com fita laranja ao lado de cada comedouro
     "comedouro_ligado": False,    # 29/12: tambor de grãos que chama uapiti e veados (comedouros.py; Scripts\\comedouro.lua)
     # 07/12 21h36 (usuário): versões de teste. Toda versão nova sai como "pré-lançamento" no GitHub; só quem liga isto
@@ -3447,7 +3448,7 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                      "cards_situacao", "barraca_fisica", "card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                      "card_aviso_correndo", "zonas_por_animal", "avisos_falados", "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos",
                      "descobrir_zonas_jogo", "aviso_camera_tocaia", "agenda_na_ficha", "bandos_memoria", "versoes_teste", "pouso_seguro", "painel_abate", "contrato_card_jogo", "contrato_voz", "cameras_ligadas", "cameras_avisos", "cameras_voz", "voz_cao", "cao_alcance_maior",
-                     "guiar_animais", "comedouro_ligado", "comedouro_fita", "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
+                     "guiar_animais", "comedouro_ligado", "comedouro_fita", "comedouro_longe", "imersao", "earl_ia", "earl_voz_pc", "earl_ao_vivo", "earl_avisos_voz", "gemini_voz_cao", "narracao_historia", "narracao_no_jogo", "gemini_contratos", "earl_acoes", "painel_no_jogo", "noite_pc"):
             self.cfg[chave] = bool(valor)
             salvar_json(CONFIG_PATH, self.cfg)
             if chave == "imersao" and not valor:       # 09/12: desligou no meio: os contratos aceitos perdem o bônus
@@ -7223,7 +7224,7 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
                            **{k: self.cfg.get(k, True) for k in ("card_tipo_som", "card_tipo_rastro", "card_tipo_zona",
                                                                   "card_aviso_correndo", "zonas_por_animal", "avisos_falados",
                                                                   "emboscada_no_jogo", "aviso_chegada_emboscada", "relevo_jogo", "missao_tocaia_earl", "aviso_bandos_aprendidos")},
-                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "barraca_lona": self.barraca_lonas(), "comedouro_ligado": self.comedouro_ligado(), "comedouro_fita": self.cfg.get("comedouro_fita", True) is not False, "guiar_animais": self.guiar_ligado(),
+                           "barraca_fisica": self.cfg.get("barraca_fisica", True), "barraca_lona": self.barraca_lonas(), "comedouro_longe": self.cfg.get("comedouro_longe", True), "comedouro_ligado": self.comedouro_ligado(), "comedouro_fita": self.cfg.get("comedouro_fita", True) is not False, "guiar_animais": self.guiar_ligado(),
                            "pouso_seguro": self.cfg.get("pouso_seguro", True) is not False,
                            "painel_abate": self.cfg.get("painel_abate", True) is not False,
                            "contrato_card_jogo": self.cfg.get("contrato_card_jogo", True) is not False,

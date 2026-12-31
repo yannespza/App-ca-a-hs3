@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 falhas = []
@@ -547,6 +548,101 @@ a.dentro = True
 a.cfg["comedouro_ligado"] = False
 a.cuidar_comedouros()
 confere(a.le("comedouro.txt") == "0" and len(a.comedouros()) == 9, "app: desligar em Ajustes tira do jogo e guarda os comedouros")
+
+# ---------------------------------------------------------------- 30/12 23h07: chamar com o caçador longe
+import simulacao  # noqa: E402
+SIM, REL = {}, [time.time() + 10000]
+simulacao.bichos = lambda c, validade=30: SIM
+comedouros.time.time = lambda: REL[0]
+NIL, BIG = "Animals.Types.Antelope.Nilgai", "Animals.Types.Sheep.Bighorn.Texas"
+a = App()
+a.cfg["comedouro_ligado"] = True
+a.pop = {"animais": {i: {"especie": NIL if i < 10 else BIG, "bando": 1 if i < 10 else 2} for i in (1, 2, 3, 10, 11)}}
+a.pop_aqui = lambda nivel=None: a.pop
+KM = 100000.0
+
+
+def posto(id_, x, modelo="antilope", resta=50.0):
+    return {"id": id_, "x": x, "y": 0.0, "z": 0.0, "giro": 0, "nome": id_, "modelo": modelo, "resta_h": resta}
+
+
+def em(x):
+    return {"x": x, "y": 0.0}
+
+
+def anda(s=6):
+    REL[0] += s
+    a.chamar_de_longe()
+    linhas = (a.le("comedouros_longe.txt") or "").splitlines()[1:]
+    return {p[0]: (p[1], int(p[2])) for p in (x.split("\t") for x in linhas)}
+
+
+a.estado = dict(a.estado or {}, pos={"x": -3 * KM, "y": 0.0, "z": 0.0})
+a.dados.setdefault("comedouros", {})[a.reserva()] = [posto("c1", 0.0)]
+SIM.update({1: em(20000), 2: em(22000), 3: em(26000), 10: em(40000), 11: em(41000)})
+confere(anda() == {"c1": (NIL, 300)}, "longe: chama só o bando mais próximo, com raio até o último dele")
+SIM.update({1: em(1500), 2: em(1500), 3: em(16000)})
+confere(anda() == {"c1": (NIL, 200)}, "longe: um chegou, segue chamando os outros")
+SIM[3] = em(2000)
+anda()
+confere(anda(470).get("c1", ("",))[0] == NIL and "c1" not in anda(20), "longe: todos chegaram: 8 minutos comendo e acaba")
+confere(anda(60) == {} and anda(70)["c1"][0] == BIG, "longe: descansa 2 min e chama outro bando; quem comeu fica em paz")
+a.dados["comedouros"][a.reserva()].append(posto("c2", 30000.0))
+confere("c2" not in anda(40), "longe: a mesma espécie não é chamada por dois comedouros")
+SIM.update({10: em(90000), 11: em(90000)})
+confere("c1" not in anda(), "longe: o bando foi embora: solta")
+REL[0] += 1300
+SIM.update({1: em(20000), 2: em(20000), 3: em(20000)})
+a.estado["pos"]["x"] = -50000.0
+SIM.pop(10), SIM.pop(11)
+confere(anda() == {}, "a menos de 850 m quem manda é o mod: nada de longe")
+a.estado["pos"]["x"] = -3 * KM
+a.dados["comedouros"][a.reserva()] = [posto("c1", 0.0, resta=0.0)]
+confere(anda(40) == {}, "sem isca não chama")
+a.dados["comedouros"][a.reserva()] = [posto("c1", 0.0, modelo="urso")]
+confere(anda(40) == {}, "comedouro de urso não chama nilgai")
+a.dados["comedouros"][a.reserva()] = [posto("c1", 0.0)]
+a.dados["abates"] = [{"id": 1}, {"id": 2}, {"id": 3}]
+confere(anda(40) == {}, "animal abatido não é chamado")
+a.dados["abates"] = []
+confere("c1" in anda(40), "volta a chamar")
+a.cfg["comedouro_longe"] = False
+confere(anda() == {}, "desligado em Ajustes: para")
+a.cfg["comedouro_longe"] = True
+anda(200)
+SIM.clear()
+confere(anda() == {}, "sem a leitura dos animais não chama ninguém")
+SIM.update({i: em(20000) for i in (1, 2, 3)})
+REL[0] += 1300
+anda()
+confere("c1" not in anda(2710), "não chegou em 45 min: desiste")
+
+# o mod: lê a lista e chama, sem escolher nem conduzir
+lua, g, m, passo = jogo(dist=200000.0)
+g.DEITADO = False
+grava("comedouro.txt", "1")
+grava("comedouros_jogo.txt", f"#versao z {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\tantilope\n")
+grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t300\n")
+passo(5)
+confere(len(g.CHAMADAS) == 1 and g.CHAMADAS[1][2] == 300 and g.CHAMADAS[1][3] == 300.0, "mod: chama de longe uma vez, 300 m por 5 min")
+confere(g.ESCOLHAS == 0 and not g.ACORDOU and n_pecas(g) == 0, "mod: de longe nada é criado nem conduzido")
+g.AGORA += 100
+passo(3)
+confere(len(g.CHAMADAS) == 1, "mod: não repete antes de 4 min")
+g.AGORA += 150
+passo(3)
+confere(len(g.CHAMADAS) == 2, "mod: repete depois de 4 min, antes de a primeira acabar")
+grava("comedouros_longe.txt", f"#versao z Texas_a\nab12\t{NIL}\t300\n")
+g.AGORA += 300
+passo(3)
+confere(len(g.CHAMADAS) == 2, "mod: lista de outro mapa não vale")
+grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t300\nzz99\t{BIG}\t300\n")
+passo(20)
+confere(len(g.CHAMADAS) == 3, "mod: comedouro que não existe mais não chama")
+os.remove(tmp + "comedouros_longe.txt")
+g.AGORA += 300
+passo(3)
+confere(len(g.CHAMADAS) == 3, "mod: sem lista, ninguém é chamado")
 
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)

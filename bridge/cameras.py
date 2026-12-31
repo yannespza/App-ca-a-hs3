@@ -42,6 +42,7 @@ SIMPLES_MAX = 30               # a simples guarda as 30 últimas até ele ir bus
 ALTURAS = {"normal": 110, "baixa": 45}
 VISTA_M = 10                   # o ponto que a câmera vigia: 10 m à frente dela (23/12: fotos de perto)
 PASSOU_M, CHEGANDO_M, PERTO_M = 25, 130, 25
+ISCA_VE_M, ISCA_ANGULO, ISCA_M = 22, 24, 50         # comedouro na foto: até esta distância e ângulo da câmera; quem conta como nele
 PASSAGEM_FIM_S = 240           # ninguém do bando por 4 min: a próxima vez é outra passagem
 FOTO_DESISTE_S = 150
 TENTATIVAS, REPETE_S = 5, (20, 60, 120, 240)       # fotos que não saíram na mesma passagem: quantas vezes e quanto espera
@@ -99,8 +100,11 @@ def vista(cam):
     return cam["x"] + math.cos(r) * VISTA_M * 100, cam["y"] + math.sin(r) * VISTA_M * 100
 
 
-def situacao(cam, b):
-    """O bicho `b` da simulação em relação à câmera: "aqui" (já no lugar), "vem" (o rumo passa por ali) ou None."""
+def situacao(cam, b, isca=None):
+    """O bicho `b` da simulação em relação à câmera: "aqui" (já no lugar), "vem" (o rumo passa por ali) ou None. isca = (x, y) de um
+    comedouro na mira: quem está nele fica parado comendo, e o último ponto do rastro para a até uns 50 m de onde ele está."""
+    if isca and _d(b["x"], b["y"], *isca) <= ISCA_M:
+        return "aqui"
     vx, vy = vista(cam)
     d = _d(b["x"], b["y"], vx, vy)
     if d <= PERTO_M:
@@ -1103,6 +1107,13 @@ class Cameras:
         self._cam_viv = novo
         return novo
 
+    def _cam_isca(self, cam):
+        """(x, y) do comedouro com isca que aparece nesta câmera, ou None."""
+        for c in self.comedouros() if hasattr(self, "comedouros") and self.comedouro_ligado() else []:
+            if (c.get("resta_h") or 0) > 0 and not c.get("pendente") and na_mira(cam, c["x"], c["y"], ISCA_VE_M, ISCA_ANGULO):
+                return c["x"], c["y"]
+        return None
+
     def _cam_so_frente(self, cam):
         """Espécies que hoje só andam ao lado ou atrás desta câmera (vale até ela ser virada)."""
         s = cam.get("so_frente") or {}
@@ -1135,7 +1146,7 @@ class Cameras:
             self._cam_estadias(agora, cams, todos, animais)
             for cam in cams:
                 vx, vy = vista(cam)
-                so_frente = self._cam_so_frente(cam)
+                so_frente, isca = self._cam_so_frente(cam), self._cam_isca(cam)
                 perto = {}
                 for id_, b, vivo in todos:
                     if abs(b["x"] - vx) > 20000 or abs(b["y"] - vy) > 20000:
@@ -1143,7 +1154,7 @@ class Cameras:
                     info = _info(animais, id_) or (b if vivo else {})
                     if not info.get("especie"):
                         continue
-                    s = situacao_viva(cam, b) if vivo else situacao(cam, b)
+                    s = situacao_viva(cam, b) if vivo else situacao(cam, b, isca)
                     # ave e bicho pequeno não têm bando no censo: os da mesma espécie contam como uma passagem só
                     bando = info.get("bando") if info.get("bando") is not None else "perto" if vivo and not _info(animais, id_) else id_
                     k = (cam["id"], info["especie"], str(bando))
