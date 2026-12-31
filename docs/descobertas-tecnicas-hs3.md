@@ -1876,3 +1876,15 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **Montar de longe:** de 250 a 800 m, com `LG.acordar` (terreno carregado só ali) por 2,5 s antes de medir e até a última peça. Testado a 400 e a 640 m: 26 peças em 13 s,
   assentadas no chão; a passada mais lenta foi de 28 ms. Sem terreno em 20 s, desiste por 5 min.
 - Estaca de 3 m com fita laranja (`comedouro_fita.jpg` no material da lona): 8 peças a mais por modelo. Chave `comedouro_fita`, escrita como "1 fita" em `comedouro.txt`.
+
+## A chamada mexe com bicho sem corpo (30/12/2026 23h12-23h27, Texas, caçador parado a 1,9 e 2,9 km) ✅
+
+- Dono, 23h07: "e caso os comedouros continuassem chamando bandos próximos a ele mesmo eu estando longe?". Funciona: `AttractAnimalToLocation` age na
+  simulação, sem ator nenhum. Mesma função do comedouro (`comedouro.lua` `M.chamada`), raio 450 m, cada ponto chamado a cada ~40 s. 0 quedas.
+- Linha de base de 2 min antes: nilgais e aoudads estavam se AFASTANDO dos pontos. Depois da chamada: 9 nilgais 348 -> 20 m em ~14 min; 10 carneiros
+  279 -> 20 m em ~9 min; 8 aoudads 326 -> 161 m em 14 min (e foram embora quando a chamada parou). Bandos não chamados seguiram o rumo deles.
+- A altura do ponto pode estar errada em dezenas de metros (usei -16400 num chão de -8028): a simulação só usa x e y.
+- Acordar o lugar (receita das câmeras) criou 27 bichos com corpo onde havia 0. **O ponto que acorda tem de ficar a 150 m do chão (`ACIMA`)**: a 70 m, com os
+  carneiros a 20 m, o bando inteiro fugiu.
+- `camera_foto` com os números dos nilgais: 24,7 s, 9 achados, 7 a até 26 m da câmera, 2 no quadro (16,5 e 23,9 m), ninguém fugiu. Caçador a 2,9 km.
+- Não medido: quadros por segundo, Colorado, lince/queixada/porco/urso/lobo, multijogador, e isso ligado por horas.
