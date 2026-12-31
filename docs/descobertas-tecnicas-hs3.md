@@ -1911,3 +1911,5 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **Quem já comeu não obedece à chamada (31/12 12h34-12h57):** trazidas até o comedouro, as 3 antilocapras foram embora 3 min depois do lugar dormir (29 -> 135 m);
   trazidas de novo e chamadas a cada 60 s, também (43 -> 220 m em 12 min). Outro bando, que ainda não tinha vindo, obedeceu à mesma chamada (858 -> 340 m em 6 min).
   Por isso `puxar.lua` mantém o lugar acordado a visita inteira, e a câmera pede a ele o enquadramento (`M.enquadrar`).
+- **v0.1.645 no jogo (31/12 13h21-13h40, caçador a 6,4 km):** 3 antilocapras de 178 m ao comedouro em 3 min 39 s, e a visita de 15 min inteira a 6-14 m dele. Outra câmera
+  fotografou ao mesmo tempo, com os dois lugares acordados. Um coiote enroscou num obstáculo a 589 m e ficou 7 min: agora desiste em 75 s sem avançar.

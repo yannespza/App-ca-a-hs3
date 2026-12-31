@@ -12,6 +12,7 @@ local TROTA_CM, CHEGOU_CM, SOBRA = 30000, 4000, 40000    -- até onde trota; ond
 local ACIMA = 15000                              -- altura do ponto acordado sobre o chão: a 70 m o bando fugiu, a 150 m ninguém percebe
 local TERRENO_S, BANDO_S, MAX_S, ATRASO_S = 20, 40, 1000, 240      -- ATRASO_S: depois que o primeiro chega, quanto espera pelos outros
 local CACADOR = 100000                           -- com você a menos de 1 km do comedouro não acorda nada
+local PAROU_S = 75                               -- s sem o bando chegar mais perto: enroscou (31/12 13h43, um coiote, 7 min) ou deitou; na simulação ele se solta
 local VISITA_S = 900                             -- quanto o bando fica depois que chega
 local DEPOIS_S, FALHOU_S = 180, 600              -- s: antes de puxar outra vez para o mesmo comedouro
 
@@ -36,7 +37,7 @@ function M.parar(por)
     local p = P
     P, _G.HS3_PUXANDO = nil, nil
     LG.apagar(p.ctl); LG.apagar(p.isca)
-    proximo[p.id] = os.time() + (por == "acabou" and DEPOIS_S or FALHOU_S)
+    proximo[p.id] = os.time() + ((por == "acabou" or por == "parou no caminho") and DEPOIS_S or FALHOU_S)
     p.log("comedouro " .. p.id .. ": trote de longe, " .. por .. (p.h and " (" .. #p.h.animais .. ", " .. math.floor(os.clock() - p.t0) .. " s)" or ""))
 end
 
@@ -90,8 +91,11 @@ local function passo()
             local por = CD.passo(P.h, P.b)
             if por then M.parar(por); return end
             if LG.distancia(pawn:K2_GetActorLocation(), P.b.x, P.b.y) < CACADOR then M.parar("caçador perto"); return end
-            local longe = 0
-            for _, p in ipairs(P.h.animais) do longe = math.max(longe, p.d or 1e9) end
+            local longe, soma = 0, 0
+            for _, p in ipairs(P.h.animais) do longe, soma = math.max(longe, p.d or 1e9), soma + (p.d or 1e9) end
+            soma = soma / #P.h.animais
+            if not P.melhor or soma < P.melhor - 500 then P.melhor, P.melhorEm = soma, agora end
+            if not P.visita and not P.h.chegou and agora - P.melhorEm > PAROU_S then M.parar("parou no caminho"); return end
             if not P.visita and (longe <= CHEGOU_CM or (P.h.chegou and os.time() - P.h.chegou > ATRASO_S)) then
                 P.visita = os.time()
                 P.log("comedouro " .. P.id .. ": trote de longe, chegou (" .. #P.h.animais .. ", " .. math.floor(agora - P.t0) .. " s)")

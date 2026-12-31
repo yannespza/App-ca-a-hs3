@@ -416,6 +416,15 @@ b.AnimalBehaviourComp.AnimalState = 512                   # deitou no caminho
 anda(900)
 confere(m.andando() and dist(a) < 40 and dist(b) > 100 and "chegou" in g.LOGS[len(g.LOGS)], "um deitou no caminho: espera 4 min depois que o primeiro chega e conta a visita")
 lua, g, m, anda = longe()
+a = g.bicho("a", "Elk", 60000.0, 0.0, lua.eval(DEER))
+pedir(lua, g, m, hx=60000)
+anda(20)
+a.travado = True
+anda(120)
+confere(not m.andando() and "parou no caminho" in g.LOGS[len(g.LOGS)], "enroscou: desiste em pouco mais de 1 min e deixa a vez para outro comedouro")
+g.AGORA += 185
+confere(pedir(lua, g, m, hx=60000) is True, "3 min depois tenta de novo")
+lua, g, m, anda = longe()
 g.bicho("a", "Elk", 90000.0, 0.0)
 pedir(lua, g, m, ids="{ ['99'] = true }")
 anda(100)
