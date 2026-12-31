@@ -1295,7 +1295,7 @@ local function writeAnimals()
             if not valid(cl) then return end
             local loc = a:K2_GetActorLocation()
             -- 23/12: enquanto uma câmera de trilha fotografa longe, o jogo cria bichos lá: não são bichos perto de você
-            if _G.HS3_CAMFOTO and eu and (loc.X - eu.X) ^ 2 + (loc.Y - eu.Y) ^ 2 > 80000 ^ 2 then return end
+            if (_G.HS3_CAMFOTO or _G.HS3_PUXANDO) and eu and (loc.X - eu.X) ^ 2 + (loc.Y - eu.Y) ^ 2 > 80000 ^ 2 then return end
             local rot = a:K2_GetActorRotation()
             local esp
             pcall(function() esp = a.SpeciesTag.TagName:ToString() end)

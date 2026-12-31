@@ -325,5 +325,90 @@ tarde.AnimalBehaviourComp.AnimalState = 512                # deitado: não vem
 fim, seg = roda(h, 300)
 confere(fim == "ficou" and h.animais[1].chegou and 80 <= seg < 150, f"faltou um: não espera para sempre, mas quem chegou tem a visita inteira ({fim}, {seg:.0f} s)")
 
+# 31/12 11h39 (dono: "volta o trote até 300m e depois caminhada")
+lua, g, c, roda = mundo()
+S = lua.eval("function(e) return true end")
+lua.execute("B.anda = 30000; B.manso = true")
+a = g.bicho("a", "Deer.WhiteTail.Texas", 40000.0, 0.0, lua.eval(DEER))
+h = c.escolher(g.B, S, lua.table())
+roda(h, 5)
+v_longe = a.vel
+roda(h, 60)
+confere(v_longe * 0.75 > 350 and a.vel == 123 and dist(a) < 300, f"comedouro: trote até 300 m ({v_longe * .75:.0f} cm/s) e depois o passo natural ({a.vel} cm/s)")
+
+# com o caçador longe: puxar.lua acorda o lugar, traz o bando no trote até 300 m e deixa o lugar dormir
+PUXAR = open(os.path.join(AQUI, "..", "mod", "HS3Discovery", "Scripts", "puxar.lua"), encoding="utf-8").read()
+
+
+def longe(eu=600000.0, chao=True):
+    lua, g, c, _ = mundo()
+    g.EU, g.CHAO = eu, chao
+    lua.execute(r"""
+    ACORDADOS, DORMIU, LOGS, ALTURA = {}, 0, {}, nil
+    LG.jogador = function() return {}, { K2_GetActorLocation = function() return { X = EU, Y = 0, Z = 0 } end } end
+    LG.acordar = function(_, x, y, z) ACORDADOS[#ACORDADOS + 1] = { x, y, z }; return "isca" end
+    LG.chamarBichos = function(_, n) return "ctl" end
+    LG.esconder = function() ESCONDEU = true end
+    LG.terreno = function() return CHAO and 2000 or nil end
+    LG.apagar = function(n) if n then DORMIU = DORMIU + 1 end end
+    local ator = LG.ator
+    LG.ator = function(n) if n == "isca" then return { K2_SetActorLocationAndRotation = function(_, p) ALTURA = p.Z end } end; return ator(n) end
+    CTX = { log = function(t) LOGS[#LOGS + 1] = t end }
+    CO = { x = 0.0, y = 0.0, z = 0.0, dono = "comedouro c1" }
+    """)
+    m = lua.execute(PUXAR)
+    m.usar(g.LG, c)
+
+    def anda(seg):
+        for _ in range(int(seg / 0.016)):
+            g.AGORA += 0.016
+            m.quadro()
+            if not m.andando():
+                return
+    return lua, g, m, anda
+
+
+def pedir(lua, g, m, esp="Animals.Types.Elk", ids="{ ['1'] = true, ['2'] = true }", hx=90000):
+    return m.pedir(g.CTX, "c1", g.CO, esp, hx, 0, lua.eval(ids))
+
+
+lua, g, m, anda = longe()
+a, b, o = g.bicho("a", "Elk", 90000.0, 0.0), g.bicho("b", "Elk", 91000.0, 500.0), g.bicho("o", "Elk", 60000.0, 50000.0)
+confere(pedir(lua, g, m) is True and g.HS3_PUXANDO is True and pedir(lua, g, m) is False, "de longe: um bando por vez")
+anda(20)
+confere(g.ACORDADOS[1][1] == 50000 and g.ALTURA == 17000 and g.ESCONDEU, "acorda um ponto a 400 m do bando, a 150 m do chão, sem ser percebido")
+anda(700)
+confere(not m.andando() and 290 < dist(b) <= 300 and dist(a) < 300 and g.HS3_PUXANDO is None and g.DORMIU == 2 and "chegou" in g.LOGS[len(g.LOGS)], f"traz os dois até 300 m e o lugar dorme ({list(g.LOGS.values())})")
+confere(o.soma == 0, "o outro bando da mesma espécie não é tocado")
+confere(pedir(lua, g, m) is False, "não puxa de novo na hora")
+g.AGORA += 130
+confere(pedir(lua, g, m) is True, "2 min depois, pode")
+m.parar("viagem")
+confere(not m.andando() and g.HS3_PUXANDO is None, "viagem: para e apaga o que criou")
+
+lua, g, m, anda = longe()
+a = g.bicho("a", "Elk", 90000.0, 0.0)
+pedir(lua, g, m)
+anda(15)
+a.AnimalBehaviourComp.AnimalState = 8
+anda(2)
+confere(not m.andando() and "susto" in g.LOGS[len(g.LOGS)] and g.DORMIU == 2, "assustou: solta na hora")
+g.AGORA += 300
+confere(pedir(lua, g, m) is False, "depois do susto espera 10 min")
+lua, g, m, anda = longe()
+g.bicho("a", "Elk", 90000.0, 0.0)
+pedir(lua, g, m, ids="{ ['99'] = true }")
+anda(100)
+confere(not m.andando() and "não apareceu" in g.LOGS[len(g.LOGS)], "o bando pedido não está lá: não leva outro")
+lua, g, m, anda = longe(chao=False)
+pedir(lua, g, m)
+anda(60)
+confere(not m.andando() and g.DORMIU == 1, "o terreno não carregou: desiste e apaga")
+lua, g, m, anda = longe(eu=50000.0)
+confere(pedir(lua, g, m) is False, "com você a menos de 1 km não acorda nada")
+lua, g, m, anda = longe()
+g.HS3_CAMFOTO = True
+confere(pedir(lua, g, m) is False, "câmera fotografando: espera a vez")
+
 print(f"\nFALHAS: {len(falhas)}")
 sys.exit(1 if falhas else 0)

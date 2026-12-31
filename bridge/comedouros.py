@@ -30,6 +30,7 @@ class Comedouros:
     # LONGE_RAIO_M é só o teto da chamada do mod (RAIO_M), não uma regra: 30/12 12h41, dono: "não precisa estar no raio estabelecido", e 31/12
     # 8h06, "já havíamos tirado esse limite de alcance" (eu tinha posto 450 m aqui, e 3 antilocapras a 434 m saíram do raio e se perderam).
     LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 1500, 4
+    TROTA_M = 330            # além disto o mod traz o bando no trote (puxar.lua, até 300 m); dali em diante, a caminhada da simulação
     FOLGA_M = 150            # a chamada vai além do último do bando: ele pode estar indo embora quando ela sai
     # CHEGOU_M: quem come fica parado, e o último ponto do rastro para a até uns 50 m dele. Com 40, em 31/12 as 3 antilocapras comiam e uma
     # delas "não tinha chegado" (45 m): a visita não acabava nunca antes do prazo
@@ -238,6 +239,7 @@ class Comedouros:
             else:
                 o["melhor"] = min(o["melhor"], min(ds))
                 o["raio"] = self._com_raio(max(ds))
+                o["trota"] = self._com_trota(sim, o["ids"], mortos) if max(ds) > self.TROTA_M else None
                 if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
                     o.setdefault("chegou", agora)
                 if min(ds) > o["melhor"] + 2 * self.FOLGA_M:
@@ -272,7 +274,8 @@ class Comedouros:
             d0, i0, esp, bando = min(perto, key=lambda t: t[0])
             meus = [t for t in perto if t[2] == esp and (t[3] == bando if bando is not None else t[1] == i0)]
             ordens[id_] = {"esp": esp, "ids": [t[1] for t in meus], "ini": agora, "melhor": d0, "prazo": self.VEM_S + 3 * d0,
-                           "raio": self._com_raio(max(t[0] for t in meus))}
+                           "raio": self._com_raio(max(t[0] for t in meus)),
+                           "trota": self._com_trota(sim, [t[1] for t in meus], mortos) if max(t[0] for t in meus) > self.TROTA_M else None}
             print(f"comedouro {id_}: de longe, {len(meus)} {esp} a {d0:.0f} m")
         self.escrever_comedouros_longe(ordens)
 
@@ -280,13 +283,21 @@ class Comedouros:
         """Raio da chamada, de 50 em 50 m, com folga: vai até o último do bando e quase não chama os outros."""
         return int(min(self.LONGE_RAIO_M, math.ceil((m + self.FOLGA_M) / 50) * 50))
 
+    def _com_trota(self, sim, ids, mortos):
+        """Onde o bando está (meio dele, de 50 em 50 m, em cm do jogo) e quem é, para o mod trazer no trote."""
+        vivos = [i for i in ids if str(i) not in mortos and i in sim]
+        if not vivos:
+            return None
+        xs, ys = sorted(sim[i]["x"] for i in vivos), sorted(sim[i]["y"] for i in vivos)
+        return round(xs[len(xs) // 2] / 5000) * 5000, round(ys[len(ys) // 2] / 5000) * 5000, ",".join(str(i) for i in vivos[:10])
+
     def escrever_comedouros_longe(self, ordens):
         if os.name != "nt" and not getattr(self, "simular_windows", False):
             return
         pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
         if not pasta or not nivel:
             return
-        corpo = "".join(f"{i}\t{o['esp']}\t{o['raio']}\n" for i, o in sorted(ordens.items()))
+        corpo = "".join("\t".join(str(v) for v in (i, o["esp"], o["raio"]) + tuple(o.get("trota") or ())) + "\n" for i, o in sorted(ordens.items()))
         texto = f"#versao {hashlib.md5((nivel + corpo).encode()).hexdigest()[:10]} {nivel}\n{corpo}"
         if texto == getattr(self, "_com_longe_escrito", None) or (not corpo and getattr(self, "_com_longe_escrito", None) is None
                                                                   and not os.path.exists(os.path.join(pasta, "comedouros_longe.txt"))):

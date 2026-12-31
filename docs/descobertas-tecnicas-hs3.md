@@ -1901,3 +1901,8 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   acordado, a condução (`conduzir.lua`) leva quem está ali para a frente da lente: foto a 7 m na 2ª tentativa. Objeto nosso só aparece na foto se já foi criado:
   o comedouro é montado com o lugar acordado (`comedouro.lua` `M.paraFoto`).
 - Quem come para de fazer rastro: o último ponto fica a até uns 50 m de onde o bicho está. "Chegou" = 55 m.
+- **Trote com o caçador longe (`Scripts/puxar.lua`, 31/12 11h41, `sonda_trote_longe.lua`):** com o lugar do comedouro acordado (`LG.acordar` + `chamarBichos`, a 150 m
+  do chão), o jogo cria com corpo os bichos a até ~640 m dali, e `conduzir.lua` anda com eles como perto do caçador: 2,1 m/s (velocidade fixa do modo
+  simplificado), chão certo embaixo, 450-543 m para menos de 300 m em 128 s. A simulação acompanha o corpo e continua dali quando o lugar dorme. O laço do
+  mod ficou em 30 voltas/s antes e durante (jogo em segundo plano). Sem isso a simulação faz 10 a 30 m por minuto.
+- **31/12 11h39 (dono): comedouro no trote até 300 m e caminhada natural dali em diante** (`anda = 30000`, `manso`), perto e longe. Vale no lugar da regra de 30/12 22h36.

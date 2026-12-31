@@ -101,6 +101,9 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
     QUADROS, FIM, ESCOLHAS = 0, nil, 0
     GRITOS = {}; GR = { dar = function(a, esp, d, vez) GRITOS[#GRITOS + 1] = { a.nome, esp, d, vez }; return true end, usar = function() end, limpar = function() LIMPOU = (LIMPOU or 0) + 1 end, sinal = function(a, vez) SINAIS = (SINAIS or 0) + 1; return true end }
     ULTIMO = nil
+    PUXOU, PAROU = {}, 0          -- puxar.lua também é testado em teste_conduzir.py
+    PX = { usar = function() end, andando = function() return false end, quadro = function() end, parar = function() PAROU = PAROU + 1 end,
+        pedir = function(_, id, b, esp, x, y, ids) local n = 0; for _ in pairs(ids) do n = n + 1 end; PUXOU[#PUXOU + 1] = { id, esp, x, y, n, ids["-7"] == true }; return true end }
     CD = { usar = function() end, passo = function() return FIM end, quadro = function() QUADROS = QUADROS + 1 end,
         escolher = function(b, serve, evitar)
             ESCOLHAS = ESCOLHAS + 1
@@ -114,7 +117,7 @@ def jogo(chao=0.0, dist=1000.0, tortura=0.0, quebra=False):
 
     def passo(n=1, so_apagar=False):
         for _ in range(n):
-            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "CD": g.CD, "GR": g.GR, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
+            m.sincronizar(lua.table_from({"DIR": tmp, "nivel": NV, "LG": g.LG, "CD": g.CD, "GR": g.GR, "PX": g.PX, "so_apagar": so_apagar, "log": lambda t: g.LOGS.__setitem__(len(g.LOGS) + 1, t)}))
             for _q in range(2):
                 g.SUB, quadros = g.SUB + 0.31, g.QUADROS         # as outras peças do segundo
                 m.calar()
@@ -570,10 +573,15 @@ def em(x):
     return {"x": x, "y": 0.0}
 
 
+TROTA = {}
+
+
 def anda(s=6):
     REL[0] += s
     a.chamar_de_longe()
     linhas = (a.le("comedouros_longe.txt") or "").splitlines()[1:]
+    TROTA.clear()
+    TROTA.update({p[0]: p[3:] for p in (x.split("\t") for x in linhas)})
     return {p[0]: (p[1], int(p[2])) for p in (x.split("\t") for x in linhas)}
 
 
@@ -581,6 +589,7 @@ a.estado = dict(a.estado or {}, pos={"x": -3 * KM, "y": 0.0, "z": 0.0})
 a.dados.setdefault("comedouros", {})[a.reserva()] = [posto("c1", 0.0)]
 SIM.update({1: em(20000), 2: em(22000), 3: em(26000), 10: em(40000), 11: em(41000)})
 confere(anda() == {"c1": (NIL, 450)}, "longe: chama só o bando mais próximo, com raio até o último dele")
+confere(TROTA == {"c1": []}, "longe: a menos de 330 m ninguém trota")
 SIM.update({1: em(1500), 2: em(1500), 3: em(16000)})
 confere(anda() == {"c1": (NIL, 350)}, "longe: um chegou, segue chamando os outros")
 SIM[3] = em(4600)                                       # parado comendo: o rastro acaba antes
@@ -591,6 +600,7 @@ a.dados["comedouros"][a.reserva()].append(posto("c2", 30000.0))
 confere("c2" not in anda(40), "longe: a mesma espécie não é chamada por dois comedouros")
 SIM.update({10: em(60000), 11: em(61000)})
 confere(anda()["c1"] == (BIG, 800), "longe: o bando se afastou um pouco: continua chamando, com a chamada até ele")
+confere(TROTA["c1"] == ["60000", "0", "10,11"], "longe: além de 330 m, diz ao mod onde o bando está e quem é, para vir no trote")
 SIM.update({10: em(90000), 11: em(90000)})
 confere("c1" not in anda(), "longe: o bando foi embora: solta")
 REL[0] += 1300
@@ -652,7 +662,14 @@ grava("comedouros_jogo.txt", f"#versao z {NV}\nab12\t0.0\t0.0\t90.0\t30.0\t100\t
 grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t300\n")
 passo(5)
 confere(len(g.CHAMADAS) == 1 and g.CHAMADAS[1][2] == 300 and g.CHAMADAS[1][3] == 300.0, "mod: chama de longe uma vez, 300 m por 5 min")
-confere(g.ESCOLHAS == 0 and not g.ACORDOU and n_pecas(g) == 0, "mod: de longe nada é criado nem conduzido")
+confere(g.ESCOLHAS == 0 and not g.ACORDOU and n_pecas(g) == 0 and len(g.PUXOU) == 0, "mod: de longe nada é criado nem conduzido")
+grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t800\t-65000\t5000\t10,-7\n")
+g.AGORA += 20
+passo(1)
+confere([g.PUXOU[1][k] for k in range(1, 7)] == ["ab12", NIL, -65000, 5000, 2, True], "mod: bando além de 300 m vem no trote")
+passo(1, so_apagar=True)
+confere(g.PAROU > 0, "mod: viagem do caçador para o trote de longe")
+grava("comedouros_longe.txt", f"#versao z {NV}\nab12\t{NIL}\t300\n")
 g.AGORA += 100
 passo(3)
 confere(len(g.CHAMADAS) == 1, "mod: não repete antes de 4 min")

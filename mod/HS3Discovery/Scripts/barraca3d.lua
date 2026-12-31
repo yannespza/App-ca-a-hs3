@@ -303,7 +303,7 @@ local function passoMedida(l, ctx)
         end
         return
     end
-    if _G.HS3_CAMFOTO then return end                       -- uma câmera está fotografando: espera
+    if _G.HS3_CAMFOTO or _G.HS3_PUXANDO then return end                       -- uma câmera está fotografando: espera
     local pc = LG.jogador()
     if not pc then return end
     for id in pairs(provisorias) do

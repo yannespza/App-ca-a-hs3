@@ -4,7 +4,7 @@
 --  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada),
 --    antilope (feno, ração, sal e água: nilgai, órix, antilocapra e carneiros) e felino (caça pendurada: lince, puma, coiote e raposa), 30/12;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
---  * 30/12 12h34 (dono): cada comedouro escolhe o bando mais próximo, esteja a que distância for, e traz só ele, andando (22h36; conduzir.lua). O bando fica ~15 min
+--  * 30/12 12h34 (dono): cada comedouro escolhe o bando mais próximo, esteja a que distância for, e traz só ele, no trote até 300 m e depois andando (31/12; conduzir.lua). O bando fica ~15 min
 --    em volta e é solto; susto solta na hora, e o comedouro espera 3 min para escolher outro. Sem isca não escolhe ninguém;
 --  * a chamada do jogo continua, sem som, só para a espécie e a distância do bando escolhido: acorda quem dorme e põe a simulação de
 --    acordo com o caminho. A cada 30 s com a isca cheia, espaçando até 1 min no fim; para quando o bando chega.
@@ -192,6 +192,7 @@ local function primeiraLinha(caminho)
     return s
 end
 
+local TROTA = 30000              -- cm: até aqui vêm no trote; dali em diante, caminhando (31/12 11h39, dono)
 local function lista(DIR, nivel)
     local l = {}
     local f = io.open(DIR .. "comedouros_jogo.txt", "rb")
@@ -199,7 +200,7 @@ local function lista(DIR, nivel)
     if (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)") ~= nivel then f:close(); return l end
     for linha in f:lines() do
         local id, x, y, z, g, c, t = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)\t?(%a*)")
-        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0, tipo = TIPOS[t] and t or "milho", dono = "comedouro " .. id } end
+        if id then l[id] = { x = tonumber(x), y = tonumber(y), z = tonumber(z), giro = tonumber(g), milho = tonumber(c), cheio = tonumber(c) > 0, tipo = TIPOS[t] and t or "milho", dono = "comedouro " .. id, anda = TROTA, manso = true } end
     end
     f:close()
     return l
@@ -407,7 +408,7 @@ end
 -- 30 s com o milho cheio, 45 s na metade, 1 min no fim
 function M.intervalo(milho) return FIM_S - (FIM_S - CHEIO_S) * math.max(0, math.min(100, milho)) / 100 end
 
-local CD, GR = nil, nil     -- conduzir.lua e grito.lua
+local CD, GR, PX = nil, nil, nil     -- conduzir.lua, grito.lua e puxar.lua
 local ultima = {}           -- id -> hora do último pedido
 local chamadas = {}         -- id -> quantas já fez (só as 4 primeiras vão para o registro)
 local bandos = {}           -- id -> o bando que este comedouro está trazendo
@@ -505,7 +506,8 @@ end
 
 -- 30/12 23h07 (dono: "e caso os comedouros continuassem chamando bandos próximos a ele mesmo eu estando longe?"). Testado no jogo: a chamada
 -- mexe com o bicho que só existe na simulação. O app vê onde cada um anda e escreve quem chamar em comedouros_longe.txt (comedouros.py):
--- "#versao <v> <mapa>" e, por linha, id do comedouro, espécie e raio em m. Aqui só se chama: nada é criado nem conduzido.
+-- "#versao <v> <mapa>" e, por linha, id do comedouro, espécie, raio em m e, com o bando além de 300 m, onde ele está e os números dos
+-- bichos: esses vêm no trote (puxar.lua). Fora isso só se chama: nada é criado nem conduzido.
 -- Uma chamada de 5 min no lugar de dez de 30 s: o ritmo dos bichos é o mesmo (30/12 8h38) e cada chamada custa até 60 ms de um quadro.
 local LONGE_DURA, LONGE_CADA, LONGE_ENTRE = 300, 240, 15
 local longeFez, longeEm, longeErros = {}, 0, 0        -- "id espécie" -> hora da última chamada; hora da última de todas
@@ -518,6 +520,12 @@ local function chamarLonge(l, eu, ctx, pawn)
         for linha in f:lines() do
             local id, esp, raio = linha:match("^([^\t]+)\t([%w%._]+)\t(%d+)")
             local b, k = id and l[id], id and id .. " " .. esp
+            local hx, hy, quem = linha:match("^[^\t]+\t[^\t]+\t%d+\t([%-%d]+)\t([%-%d]+)\t([%-%d,]+)")
+            if hx and b and b.cheio and PX and not PX.andando() then
+                local ids = {}
+                for i in quem:gmatch("%-?%d+") do ids[i] = true end
+                PX.pedir(ctx, id, b, esp, tonumber(hx), tonumber(hy), ids)
+            end
             local perto = false
             for _, h in pairs(bandos) do if h.esp == esp then perto = true end end       -- o comedouro perto de você tem a vez
             if b and b.cheio and not perto and LG.distancia(eu, b.x, b.y) > ALCANCE_CHAMA and os.time() - (longeFez[k] or 0) >= LONGE_CADA then
@@ -611,6 +619,7 @@ function M.calar()
         end
     end
     if GR then GR.limpar() end
+    if PX then PX.quadro() end
     if not next(bandos) then return end
     local anda = os.clock() - passoEm >= 0.2
     if anda then passoEm = os.clock() end
@@ -637,6 +646,8 @@ function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))(); GR.usar(LG) end
     if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
+    if not PX then PX = ctx.PX or assert(loadfile(ctx.DIR .. "Scripts\\puxar.lua"))(); PX.usar(LG, CD) end
+    if ctx.so_apagar or ctx.nivel ~= nivelVisto then PX.parar("viagem") end
     if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens, acordado, tentou, longeFez = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {}, nil, {}, {} end
     local chave = primeiraLinha(ctx.DIR .. "comedouro.txt")
     local l = chave:sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
@@ -652,6 +663,7 @@ function M.sincronizar(ctx)
     end
     lugares = l
     if acordado and (ctx.so_apagar or _G.HS3_CAMFOTO or not l[acordado.id] or falhou[acordado.id]) then dormir() end
+    if not next(l) then PX.parar("sem comedouro") end
     if not next(l) or ctx.so_apagar then bandos = {} end
     if ctx.so_apagar or _G.HS3_CAMFOTO or not next(l) then return end
     local pc, pawn = LG.jogador()

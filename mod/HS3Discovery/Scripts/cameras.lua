@@ -275,6 +275,7 @@ end
 function M.fotografar(ctx, ref, x, y, z, yaw, pitch, espera, quem, cx, cy, cz)
     lugar(ctx.DIR)
     if F then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "ocupada" }); return end
+    if _G.HS3_PUXANDO and quem ~= "teste" then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "ocupada" }); return end   -- um lugar acordado por vez
     local pc, pawn = LG.jogador()
     if not pc or not (x and y and z and yaw) then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "jogo" }); return end
     local c, s, cp = math.cos(rad(yaw)), math.sin(rad(yaw)), math.cos(rad(pitch or 0))

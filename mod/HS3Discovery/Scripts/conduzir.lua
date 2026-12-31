@@ -10,14 +10,14 @@
 --    andando. A simulação o põe em parado (0) e farejando (7) a cada ~40 s; aí as pernas param e ele desliza. Por isso: pedimos ao jogo um
 --    caminho até um ponto adiante (MoveToLocation), mantemos o valor de andar enquanto ele vai, e só empurramos com a animação já andando.
 --    Medido nas patas, no mesmo bando: 25 de 140 janelas deslizando sem escrever o valor, 0 de 266 escrevendo. AnimalState não muda nada;
---  * no comedouro (dono, 22h36: "os animais não trotam. Eles andam apenas até lá. Assim demora mais pra chegarem"): o passo natural de cada
---    bicho, de qualquer distância. O trote ficou só para guiados.lua (Espreita, ameaças e História), que têm hora para chegar;
+--  * no comedouro (dono, 31/12 11h39: "volta o trote até 300m e depois caminhada"; em 30/12 22h36 era só andando): trote até 300 m dele e, dali
+--    em diante, o passo natural de cada bicho (b.anda e b.manso);
 --  * a mais de uns 400 m de você o jogo usa um andar simplificado, de velocidade fixa (1,1 a 2,1 m/s, medido 30/12 12h54); o trote aparece
 --    quando o bando chega mais perto.
 -- Nada de UObject guardado: só o nome do ator (texto) e números.
 -- 30/12 13h10: usado também por guiados.lua (Espreita, ameaças e História). O lugar b pode trazer: ids = { ["123"] = true } (bichos certos,
 -- pelo número do jogo), dono (quem conduz), roda e volta (cm), fica_s e vem_s, segura (fica na zona até alguém tirar a ordem) e grita
--- (não cala a resposta à chamada), anda (cm: trota até aqui e caminha dali em diante; sem ele, vai no passo natural o tempo todo).
+-- (não cala a resposta à chamada), anda (cm: trota até aqui e caminha dali em diante; sem ele, vai no passo natural o tempo todo), manso (a caminhada é a natural, não a apressada).
 local C = {}
 
 -- quem conduz cada bicho, para dois lugares não puxarem o mesmo: nome -> { dono, até (os.clock) }. Vale entre as cópias deste arquivo
@@ -191,7 +191,7 @@ function C.passo(h, b)
                 p.dir = { X = math.cos(ang), Y = math.sin(ang), Z = 0 }
                 if p.ax then p.andou = (p.andou or 0) + math.min(300, math.sqrt((l.X - p.ax) ^ 2 + (l.Y - p.ay) ^ 2)) end
                 p.ax, p.ay = l.X, l.Y
-                p.max = not b.anda and p.calmo or d <= b.anda and p.passo or p.trote
+                p.max = not b.anda and p.calmo or d <= b.anda and (b.manso and p.calmo or p.passo) or p.trote
                 -- o caminho do jogo até um ponto adiante: é ele que faz as pernas andarem. Pede de novo quando o ponto muda ou quando o jogo o
                 -- largou; se a simulação manda andar para outro canto, quem refaz é C.quadro, no mesmo quadro
                 if not p.rota then return end                          -- acabou de se achar preso: caminho novo na próxima passada
