@@ -601,6 +601,9 @@ confere("c2" not in anda(40), "longe: a mesma espécie não é chamada por dois 
 SIM.update({10: em(60000), 11: em(61000)})
 confere(anda()["c1"] == (BIG, 800), "longe: o bando se afastou um pouco: continua chamando, com a chamada até ele")
 confere(TROTA["c1"] == ["60000", "0", "10,11"], "longe: além de 330 m, diz ao mod onde o bando está e quem é, para vir no trote")
+SIM[10] = em(13000)
+anda()
+confere(TROTA["c1"] == ["60000", "0", "11"], "longe: só trota quem ficou para trás, não quem já está perto")
 SIM.update({10: em(90000), 11: em(90000)})
 confere("c1" not in anda(), "longe: o bando foi embora: solta")
 REL[0] += 1300

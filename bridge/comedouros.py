@@ -239,7 +239,7 @@ class Comedouros:
             else:
                 o["melhor"] = min(o["melhor"], min(ds))
                 o["raio"] = self._com_raio(max(ds))
-                o["trota"] = self._com_trota(sim, o["ids"], mortos) if max(ds) > self.TROTA_M else None
+                o["trota"] = self._com_trota(sim, [i for i in o["ids"] if (dist(c, i) or 0) > self.TROTA_M], mortos)
                 if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
                     o.setdefault("chegou", agora)
                 if min(ds) > o["melhor"] + 2 * self.FOLGA_M:
@@ -275,7 +275,7 @@ class Comedouros:
             meus = [t for t in perto if t[2] == esp and (t[3] == bando if bando is not None else t[1] == i0)]
             ordens[id_] = {"esp": esp, "ids": [t[1] for t in meus], "ini": agora, "melhor": d0, "prazo": self.VEM_S + 3 * d0,
                            "raio": self._com_raio(max(t[0] for t in meus)),
-                           "trota": self._com_trota(sim, [t[1] for t in meus], mortos) if max(t[0] for t in meus) > self.TROTA_M else None}
+                           "trota": self._com_trota(sim, [t[1] for t in meus if t[0] > self.TROTA_M], mortos)}
             print(f"comedouro {id_}: de longe, {len(meus)} {esp} a {d0:.0f} m")
         self.escrever_comedouros_longe(ordens)
 
@@ -284,7 +284,8 @@ class Comedouros:
         return int(min(self.LONGE_RAIO_M, math.ceil((m + self.FOLGA_M) / 50) * 50))
 
     def _com_trota(self, sim, ids, mortos):
-        """Onde o bando está (meio dele, de 50 em 50 m, em cm do jogo) e quem é, para o mod trazer no trote."""
+        """Quem ainda está além de 330 m: onde (o meio deles, de 50 em 50 m, em cm do jogo) e os números, para o mod trazer no trote.
+        31/12 11h56: dois já estavam a 130 m e o terceiro a 495; com o bando todo na lista, o mod pegava os dois da frente e nada andava."""
         vivos = [i for i in ids if str(i) not in mortos and i in sim]
         if not vivos:
             return None
