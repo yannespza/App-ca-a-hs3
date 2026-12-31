@@ -962,6 +962,14 @@ def t_bandos_mapa(c, mod, painel, **_):
         # 08/12: o ícone fica no maior grupo (7 juntos); o desgarrado vira um grupo separado ("partes")
         assert b3["vivo"]["fonte"] == "memoria" and not b3["vivo"]["estimado"] and b3["vivo"]["n"] == 7, b3
         assert b3["vivo"]["total"] == 8 and len(b3["vivo"]["partes"]) == 1, b3["vivo"]
+        # 30/12: o melhor do bando (8) é o desgarrado; o melhor do grupo do ícone é o 7
+        v3 = b3["vivo"]
+        assert v3["melhor"]["id"] == 7 and v3["partes"][0]["melhor"]["id"] == 8, v3
+        assert v3["melhor_visto"]["id"] == 8 and not v3["melhor_visto"]["junto"] and v3["melhor_visto"]["dist_m"] > 8000, v3
+        assert "_itens" not in str(b3), "sobrou dado interno na resposta"
+        c.dados.setdefault("abates", []).append({"id": 8})
+        assert next(x for x in painel.bandos_mapa(c)["bandos"] if x["id"] == "77")["pot_max"] == 0.57, "o abatido ainda conta como o melhor"
+        c.dados["abates"].pop()
         assert abs(b3["vivo"]["x"] - (base["x"] + 400)) < 1 and d3["ao_vivo_memoria"] == 1, b3["vivo"]
         # bando ainda não aprendido: vai para o bando da espécie com o centro mais perto (até 2,5 km)
         c.dados["bando_zonas"][NIVEL] = {}

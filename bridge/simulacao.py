@@ -171,11 +171,12 @@ def bandos_vivos(c, pop=None, centros=None):
         # 08/12: o maior grupo do bando (os bichos se espalham em grupos longe um do outro); os outros vão em "partes"
         gs = painel.grupos_de_pontos(list(zip(gr["xs"], gr["ys"], gr["ids"])))
         mx, my = gs[0]["x"], gs[0]["y"]
-        gr["n0"], gr["partes"] = gs[0]["n"], [{"x": round(g_["x"], 1), "y": round(g_["y"], 1), "n": g_["n"],
+        gr["n0"], gr["ids0"] = gs[0]["n"], gs[0]["itens"]
+        gr["partes"] = [{"x": round(g_["x"], 1), "y": round(g_["y"], 1), "n": g_["n"], "_itens": g_["itens"],
                                                 "dist_m": round(math.hypot(g_["x"] - mx, g_["y"] - my) / 100)} for g_ in gs[1:]]
         g = painel._g_aprendido(tabela.get(chave))
         if g is not None and g in centros and g not in usados:
-            out[g] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"],
+            out[g] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"], "_itens": gr["ids0"],
                       "estimado": False, "chave": chave}
             usados.add(g)
         else:
@@ -194,7 +195,7 @@ def bandos_vivos(c, pop=None, centros=None):
             continue
         feitos.add(chave)
         usados.add(k)
-        out[k] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"],
+        out[k] = {"x": mx, "y": my, "n": gr["n0"], "total": len(gr["ids"]), "partes": gr["partes"], "ids": gr["ids"], "_itens": gr["ids0"],
                   "estimado": True, "chave": chave}
     return out
 

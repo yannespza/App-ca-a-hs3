@@ -2039,9 +2039,30 @@ def vivo_por_grupos(pts, cx, cy):
     g0 = gs[0]
     return {"x": round(g0["x"], 1), "y": round(g0["y"], 1), "n": g0["n"], "total": len(pts),
             "longe_centro_m": round(((g0["x"] - cx) ** 2 + (g0["y"] - cy) ** 2) ** 0.5 / 100),
-            "partes": [{"x": round(g["x"], 1), "y": round(g["y"], 1), "n": g["n"],
+            "partes": [{"x": round(g["x"], 1), "y": round(g["y"], 1), "n": g["n"], "_itens": g["itens"],
                         "dist_m": round(((g["x"] - g0["x"]) ** 2 + (g["y"] - g0["y"]) ** 2) ** 0.5 / 100)} for g in gs[1:]],
             "_itens": g0["itens"]}
+
+
+def _melhores_do_bando(vivo, animais, eu):
+    """30/12 21h10 (dono: "mostrou 6 com máximo de 75%... a ficha mostrou no máximo um de 47%"): o melhor do bando podia estar
+    separado do grupo do ícone. Diz o melhor de cada grupo e onde está o melhor do bando. Tira os "_itens"."""
+    def melhor(itens):
+        l = [animais.get(int(i)) for i in ((x.get("id") if isinstance(x, dict) else x) for x in itens or []) if str(i).isdigit()]
+        a = max((x for x in l if x and x.get("potencial") is not None), key=lambda x: x["potencial"], default=None)
+        return a and {"id": a["id"], "pot": round(a["potencial"], 2), "sexo": a.get("sexo")}
+    grupos = [vivo] + (vivo.get("partes") or [])
+    for g in grupos:
+        m = melhor(g.pop("_itens", None))
+        if m:
+            g["melhor"] = m
+    com = [g for g in grupos if g.get("melhor")]
+    if com:
+        g = max(com, key=lambda g: g["melhor"]["pot"])
+        vivo["melhor_visto"] = dict(g["melhor"], x=g["x"], y=g["y"], junto=g is vivo)
+        if isinstance(eu, dict) and isinstance(eu.get("x"), (int, float)):
+            vivo["melhor_visto"]["dist_m"] = round(_dist(eu, g))
+    return vivo
 
 
 def _mediana(v):
@@ -2119,8 +2140,9 @@ def bandos_mapa(c):
     tabela = ((c.dados or {}).get("bando_zonas") or {}).get(c.nivel() or "") or {}
     if pop:
         por_chave = {}
+        mortos = {str(x.get("id")) for x in (c.dados or {}).get("abates") or []}
         for a in (pop.get("animais") or {}).values():
-            if a.get("bando") is not None:
+            if a.get("bando") is not None and str(a.get("id")) not in mortos:       # o save demora a tirar quem você abateu
                 por_chave.setdefault(_chave_bando(a), []).append(a)
         for chave, votos in tabela.items():
             g = _g_aprendido(votos)
@@ -2163,7 +2185,7 @@ def bandos_mapa(c):
             centros = {str(k): {"x": b["_cx"], "y": b["_cy"], "especie": b["especie"]} for k, b in bandos.items()}
             for g, v in simulacao.bandos_vivos(c, pop, centros).items():
                 longe[g] = {"x": v["x"], "y": v["y"], "n": v["n"], "estimado": v["estimado"], "total": v.get("total", v["n"]),
-                            "partes": v.get("partes") or []}
+                            "partes": [dict(q) for q in v.get("partes") or []], "_itens": v.get("_itens")}
         except Exception as e_:
             print("bandos ao vivo:", e_)
     eu = (c.estado or {}).get("pos")
@@ -2178,13 +2200,14 @@ def bandos_mapa(c):
         vv = ao_vivo.get(k)
         if vv:
             v_ = vivo_por_grupos([(a["x"], a["y"], a) for a in vv], cx, cy)
-            v_["alerta"] = sum(1 for a in v_.pop("_itens") if a.get("alerta"))
+            v_["alerta"] = sum(1 for a in v_["_itens"] if a.get("alerta"))
             b["vivo"] = dict(v_, fonte="perto")
         elif k in longe:
             v_ = dict(longe[k])
-            v_.pop("_itens", None)
             v_["longe_centro_m"] = round(((v_["x"] - cx) ** 2 + (v_["y"] - cy) ** 2) ** 0.5 / 100)
             b["vivo"] = dict(v_, fonte="memoria", alerta=0)
+        if b.get("vivo"):
+            _melhores_do_bando(b["vivo"], (pop or {}).get("animais") or {}, eu)
         if isinstance(eu, dict) and isinstance(eu.get("x"), (int, float)):
             ref = b.get("vivo") or b
             b["dist_m"] = round(_dist(eu, ref))

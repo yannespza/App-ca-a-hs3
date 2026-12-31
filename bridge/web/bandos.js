@@ -15,7 +15,7 @@ let bandosDados = null, bandosTimer = null, bandosFiltro = "grandes";
 function bandoFichaHtml(b) {
   const lin = (r, v) => `<p class="bd-lin"><span>${r}</span> ${v}</p>`;
   const tam = b.tamanho
-    ? `${b.tamanho} animais <small>(${b.machos} machos, ${b.femeas} fêmeas${b.pot_max ? ` · melhor potencial ${Math.round(b.pot_max * 100)}%` : ""})</small>`
+    ? `${b.tamanho} animais <small>(${b.machos} machos, ${b.femeas} fêmeas${b.pot_max && !(b.vivo && b.vivo.melhor_visto) ? ` · melhor potencial ${Math.round(b.pot_max * 100)}%` : ""})</small>`
     : `<small>ainda não aprendido</small>`;
   const est = (bandosDados || {}).memoria || "";
   const vivo = !b.vivo
@@ -25,16 +25,24 @@ function bandoFichaHtml(b) {
     : b.vivo.fonte === "memoria"
       ? `${b.vivo.n} ${b.vivo.n > 1 ? "bichos" : "bicho"} na simulação do jogo · ${metros(b.vivo.longe_centro_m)} do centro${b.vivo.estimado ? " <small>(bando ainda não aprendido: ligado pelo território)</small>" : ""}`
       : `${b.vivo.n} à vista${b.vivo.alerta ? `, ${b.vivo.alerta} em alerta` : ""} · ${metros(b.vivo.longe_centro_m)} do centro`;
+  // 30/12: o melhor do bando pode estar longe do grupo do ícone: diz o melhor deste grupo e onde está o melhor do bando
+  const pc = v => Math.round(v * 100) + "%", sx = m => (m.sexo === 0 ? "macho" : m.sexo === 1 ? "fêmea" : "animal");
+  const mv = (b.vivo || {}).melhor_visto, mg = (b.vivo || {}).melhor, sumido = mv && b.pot_max > mv.pot + .005;
+  const pot = !mv ? "" : (mg ? lin("Neste grupo", `melhor potencial <b>${pc(mg.pot)}</b> (${sx(mg)})`) : "")
+    + (mv.junto ? "" : lin("Melhor à parte", `<b>${pc(mv.pot)}</b> (${sx(mv)}), separado do grupo${mv.dist_m != null ? `, a ${metros(mv.dist_m)} de você` : ""}`))
+    + (sumido ? lin("Melhor do bando", `<b>${pc(b.pot_max)}</b> <small>o jogo não mostra onde ele está agora</small>`) : "");
   const partes = (b.vivo && b.vivo.partes) || [];
   const separados = partes.length
-    ? lin("Separados", partes.map(p => `${p.n} a ${metros(p.dist_m)}`).join(" · ") + " <small>(do grupo maior)</small>") : "";
+    ? lin("Separados", partes.map(p => `${p.n} a ${metros(p.dist_m)}${p.melhor ? ` (até ${pc(p.melhor.pot)})` : ""}`).join(" · ") + " <small>(do grupo maior)</small>") : "";
   return `<div class="bd-ficha"><h4>${silhueta(b.grupo, b.especie)} ${esc(b.nome || "Bando")}</h4>
     ${lin("Tamanho", tam)}
     ${lin("Território", `${b.zonas} zona${b.zonas > 1 ? "s" : ""}${b.descobertas ? ` · ${b.descobertas} descoberta${b.descobertas > 1 ? "s" : ""}` : " · nenhuma descoberta"}`)}
     ${lin("Agora", vivo)}
+    ${pot}
     ${separados}
     ${b.dist_m != null ? lin("De você", metros(b.dist_m)) : ""}
-    <div class="tv-acoes"><button class="btn-papel verde" onclick='levarAZona(${JSON.stringify(b.vivo ? { x: b.vivo.x, y: b.vivo.y } : { x: b.x, y: b.y })}, ${JSON.stringify("Bando de " + (b.nome || ""))})'>Levar até lá (rota)</button></div>
+    <div class="tv-acoes"><button class="btn-papel verde" onclick='levarAZona(${JSON.stringify(b.vivo ? { x: b.vivo.x, y: b.vivo.y } : { x: b.x, y: b.y })}, ${JSON.stringify("Bando de " + (b.nome || ""))})'>Levar até lá (rota)</button>
+      ${mv && !mv.junto ? `<button class="btn-papel" onclick='levarAZona(${JSON.stringify({ x: mv.x, y: mv.y })}, ${JSON.stringify("Melhor do bando de " + (b.nome || ""))})'>Levar até o melhor</button>` : ""}</div>
     ${b.aprendido ? "" : `<p class="item-sub">O tamanho aparece quando o app vê um bicho do bando parado numa zona dele (com o jogo aberto, pela simulação, em poucos minutos).</p>`}</div>`;
 }
 
