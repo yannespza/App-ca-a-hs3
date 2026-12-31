@@ -2576,13 +2576,13 @@ local function lerComandos()
                     if r and os.time() <= calmoAte then emit("comedouro_lugar", { ref = r, ok = false, erro = "O jogo ainda está carregando. Tente de novo em alguns segundos." })
                     elseif mc and tonumber(g) then mc.conferir(ctxScripts(), r, tonumber(x), tonumber(y), tonumber(z), tonumber(g), t) end
                 elseif cmd == "camera_foto" then
-                    -- camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera> <ids|teste>
+                    -- camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera> <ids|teste> [<x> <y> <z> do comedouro]
                     local t = {}
                     for v in line:gmatch("%S+") do t[#t + 1] = v end
                     local mc = modulo("cameras.lua")
                     if mc and t[2] then
                         if os.time() <= calmoAte then emit("camera_foto", { ref = t[2], ok = false, motivo = "calmo" })
-                        else mc.fotografar(ctxScripts(), t[2], tonumber(t[3]), tonumber(t[4]), tonumber(t[5]), tonumber(t[6]), tonumber(t[7]), tonumber(t[8]), t[9]) end
+                        else mc.fotografar(ctxScripts(), t[2], tonumber(t[3]), tonumber(t[4]), tonumber(t[5]), tonumber(t[6]), tonumber(t[7]), tonumber(t[8]), t[9], tonumber(t[10]), tonumber(t[11]), tonumber(t[12])) end
                     end
                 elseif cmd == "nitido" then
                     local ch, e = loadfile(DIR .. "Scripts\\nitido.lua")
@@ -2697,6 +2697,8 @@ loopJogo(15, function()              -- 29/12: comedouro: os bichos atraídos n�
     if mc then mc.calar() end
     local mg = modulos["guiados.lua"]
     if mg then mg.quadro() end
+    local mf = modulos["cameras.lua"]
+    if mf then mf.quadro() end
 end, "comedouro (silêncio)")
 -- 09/12 23h21 (usuário: "o ponteiro do jogador no mapa do app virar pra posição certa mais rápido"): posição e
 -- direção num arquivo pequeno a cada 0,2 s, só quando mudam (o state.json completo segue a cada 1 s). Mesmas

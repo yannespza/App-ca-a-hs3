@@ -101,9 +101,9 @@ def vista(cam):
 
 
 def situacao(cam, b, isca=None):
-    """O bicho `b` da simulação em relação à câmera: "aqui" (já no lugar), "vem" (o rumo passa por ali) ou None. isca = (x, y) de um
+    """O bicho `b` da simulação em relação à câmera: "aqui" (já no lugar), "vem" (o rumo passa por ali) ou None. isca = (x, y, z) de um
     comedouro na mira: quem está nele fica parado comendo, e o último ponto do rastro para a até uns 50 m de onde ele está."""
-    if isca and _d(b["x"], b["y"], *isca) <= ISCA_M:
+    if isca and _d(b["x"], b["y"], *isca[:2]) <= ISCA_M:
         return "aqui"
     vx, vy = vista(cam)
     d = _d(b["x"], b["y"], vx, vy)
@@ -743,6 +743,9 @@ class Cameras:
         os.makedirs(self.caminho("cameras"), exist_ok=True)
         ref = f"{cam['id']}_{int(agora)}"
         quem = "teste" if f["teste"] else (",".join(str(i) for i in f["alvos"][:40]) or "todos")
+        isca = None if f["teste"] else self._cam_isca(cam)            # 31/12: o mod leva quem está no comedouro para a frente da câmera
+        if isca:
+            quem += " " + " ".join(f"{v:.1f}" for v in isca)
         if self.enviar_comando([f"camera_foto {ref} {cam['x']:.1f} {cam['y']:.1f} {cam['z']:.1f} {cam['yaw']:.1f} {cam.get('pitch') or 0:.1f} {f['espera']} {quem}"]):
             self._cam_trab = dict(f, ref=ref, enviado=agora)
         else:
@@ -1108,10 +1111,10 @@ class Cameras:
         return novo
 
     def _cam_isca(self, cam):
-        """(x, y) do comedouro com isca que aparece nesta câmera, ou None."""
+        """(x, y, z) do comedouro com isca que aparece nesta câmera, ou None."""
         for c in self.comedouros() if hasattr(self, "comedouros") and self.comedouro_ligado() else []:
             if (c.get("resta_h") or 0) > 0 and not c.get("pendente") and na_mira(cam, c["x"], c["y"], ISCA_VE_M, ISCA_ANGULO):
-                return c["x"], c["y"]
+                return c["x"], c["y"], c.get("z") if isinstance(c.get("z"), (int, float)) else cam["z"]
         return None
 
     def _cam_so_frente(self, cam):
@@ -1193,7 +1196,7 @@ class Cameras:
                         a["motivo"] = a.get("motivo") or self._cam_motivo(cam, q["ids"], k[1])
                         if self._cam_cabe(cam, a["motivo"]):
                             # ainda chegando: até 130 m a ~1,1 m/s são 2 min; o mod aceita esperar no máximo 90 s
-                            self.cam_pedir_foto(cam, q["ids"], motivo=a["motivo"], passagem=a, espera=60 if q["aqui"] else 90)
+                            self.cam_pedir_foto(cam, q["ids"], motivo=a["motivo"], passagem=a, espera=60 if q["aqui"] and not isca else 90)
         elif cams:
             self._cam_estadias(agora, cams, [], {})               # sem leitura: só fecha quem já foi
         for k, a in list(abertas.items()):

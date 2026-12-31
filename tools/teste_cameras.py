@@ -492,12 +492,32 @@ local x, y, z, w = giro.X, giro.Y, giro.Z, giro.W
 local fx, fy, fz = 1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)
 print("flash", math.floor(math.deg(math.atan(fy, fx)) + 0.5), math.floor(math.deg(math.asin(fz)) + 0.5), math.floor((x*x+y*y+z*z+w*w) * 1000 + 0.5))
 print("foto", v[1].lado, v[1].alto)
+-- comedouro a 10 m, 6 graus de lado: quem está nele anda até a frente da lente
+LG.distancia = function(q, x, y) return math.sqrt((q.X - x) ^ 2 + (q.Y - y) ^ 2) end
+LG.apagar = function() end
+local passos, quadros, fim_ = 0, 0, nil
+CD = { escolher = function(b) return { esp = "pato", d = 1900, chegou = 1, animais = { { nome = "a", x = 2500, y = 1200, d = 1900, certo = b.ids["1"] }, { nome = "b", x = 1000, y = 9000, d = 9000 },
+    { nome = "c", x = 0, y = 1500, d = 1800, chegou = true } } } end, passo = function() passos = passos + 1; return fim_ end, quadro = function() quadros = quadros + 1 end }
+F.guia = { x = 1000, y = 100, z = -50, ids = F.ids }
+local log = 0
+guiar({ log = function() log = log + 1 end }); guiar({ log = function() log = log + 1 end })
+local as = F.guia.h.animais
+guiaEm = -9; M.quadro()
+local em_foto = true
+for _, p in ipairs(as) do local g = math.abs(math.deg(math.atan(p.alvo.Y, p.alvo.X))); if g > 15 or p.alvo.X < 800 or p.alvo.X > 1200 or p.chegou then em_foto = false end end
+print("guia", #as, log, em_foto, passos, quadros, F.guia.h.chegou)
+fim_, guiaEm = "susto", -9; M.quadro(); F.guia.em = nil; guiar({ log = function() log = log + 1 end })
+print("susto", F.guia.h, F.guia.fim, log)
+F.guia = { x = 1000, y = 100, z = -50, ids = {} }; guiar({ log = function() end }); print("outro", F.guia.h)
 ''')
         r_ = subprocess.run([lua, arq_l], capture_output=True, text=True)
         linhas = [x.split("\t") for x in r_.stdout.strip().split("\n")]
         por_id = {x[0]: x[1:] for x in linhas[1:]}
         confere(por_id.pop("flash", None) == ["18", "3", "1000"], "mod: o flash mira no bicho da borda, um pouco acima dele")
         confere([round(float(q), 1) for q in por_id.pop("foto", [0, 0])] == [3.8, 0.0], "mod: manda onde o bicho está na foto")
+        GG = por_id.pop("guia", None)
+        confere(GG == ["2", "1", "true", "1", "1", "nil"], f"mod: quem está no comedouro vai para a frente da câmera; quem está longe dele, não ({GG})")
+        confere(por_id.pop("susto", None) == ["nil", "susto", "1"] and por_id.pop("outro", None) == ["nil"], "mod: assustou, solta e não insiste; bicho que o app não viu ali não é levado")
         confere(not r_.stderr and linhas[0] == ["1", "5", "6"], f"mod: só o veado está na foto, seis no registro ({r_.stderr[:200] or linhas[0]})")
         confere(por_id.get("1", [0] * 5)[2] == "longe" and por_id["1"][3] in ("30.0", "30") and por_id["2"][2] == "fora" and por_id["2"][4] == "90" and por_id["3"][2] == "longe"
                 and por_id["4"][2] == "tapado" and por_id["5"][2] == "na_foto" and por_id["8"][2] == "altura" and "6" not in por_id,
@@ -511,13 +531,13 @@ a.dados["cameras_trilha"] = {"estoque": {"sinal": 3}}
 por(a, 0, 0, 0)
 cam = a.cam_lista()[0]
 a.comedouro_ligado = lambda: True
-isca = {"x": 1500.0, "y": 0.0, "resta_h": 40.0}
+isca = {"x": 1500.0, "y": 0.0, "z": -50.0, "resta_h": 40.0}
 a.comedouros = lambda: [isca]
 SIM[1] = bicho(5800.0, 0.0, mudou=False)              # parado comendo; o último ponto do rastro ficou a 43 m do comedouro
 a.cmd.clear()
 ciclo(a, 2)
 ciclo(a, 2)
-confere(len(pedidos(a)) == 1 and pedidos(a)[0].endswith(" 1"), "comedouro na mira: fotografa quem está parado comendo")
+confere(len(pedidos(a)) == 1 and pedidos(a)[0].endswith(" 90 1 1500.0 0.0 -50.0"), "comedouro na mira: fotografa quem está parado comendo e diz ao mod onde fica a comida")
 isca["resta_h"] = 0.0
 RELOGIO[0] += 3600
 a.cmd.clear()

@@ -4,7 +4,7 @@
 --    tecla E = ver as fotos; segurar E = tirar a câmera.
 --  * comando "camera_por <ref> <altura_cm>": escolhe o lugar (o tronco para onde ele olha, a até 3 m; sem tronco, uma estaca
 --    à frente), com a câmera virada para ele, e responde com o evento camera_lugar. Quem guarda e manda criar é o app.
---  * comando "camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera_s> <ids|teste>": tira a foto do lugar. Longe do caçador, o
+--  * comando "camera_foto <ref> <x> <y> <z> <yaw> <pitch> <espera_s> <ids|teste> [<x> <y> <z> do comedouro na mira]": tira a foto do lugar. Longe do caçador, o
 --    mod acorda o lugar (lugar.lua) e o jogo cria ali os bichos de verdade; só fotografa se um deles entrar no quadro.
 --    Resposta: evento camera_foto, com a imagem em cameras\<ref>.png; com pouca luz vêm também <ref>_flash.png e <ref>_ir.png.
 -- Uma foto por vez; tudo o que foi criado para ela é apagado no fim, mesmo com erro.
@@ -24,6 +24,11 @@ local TRONCO_M, ESTACA_M = 300, 180      -- até onde alcança o tronco; onde fi
 local JA_VIVO = 45000                    -- a menos de 450 m do caçador os bichos e o terreno já existem
 local LARG, ALT = 960, 540
 local ACIMA = 15000
+
+-- 31/12 (dono longe, comedouro a 10 m da câmera): a antilocapra comia a 14-22 m do comedouro, quase sempre ao lado ou atrás da câmera (3
+-- tentativas, nenhuma foto). Com o lugar acordado para a foto, quem está no comedouro anda até a comida, à frente da lente.
+local GUIA_M, GUIA_MIN, GUIA_MAX, GUIA_S = 6500, 800, 1700, 45      -- cm: quem está a até isto do comedouro; onde param, a partir da câmera; s: espera por eles
+local CD = nil                           -- conduzir.lua
 
 local LG = nil
 local function lugar(DIR)
@@ -267,7 +272,7 @@ local function fim(ctx, r)
     ctx.emit("camera_foto", r)
 end
 
-function M.fotografar(ctx, ref, x, y, z, yaw, pitch, espera, quem)
+function M.fotografar(ctx, ref, x, y, z, yaw, pitch, espera, quem, cx, cy, cz)
     lugar(ctx.DIR)
     if F then ctx.emit("camera_foto", { ref = ref, ok = false, motivo = "ocupada" }); return end
     local pc, pawn = LG.jogador()
@@ -284,7 +289,43 @@ function M.fotografar(ctx, ref, x, y, z, yaw, pitch, espera, quem)
     -- a foto de teste sai com ele na frente, como na câmera de verdade; colado nela (menos de 1,3 m) ele taparia tudo
     F.mostrar = LG.distancia(pawn:K2_GetActorLocation(), x, y) > 130
     F.longe = not F.teste and LG.distancia(pawn:K2_GetActorLocation(), x, y) > JA_VIVO
+    if F.longe and F.ids and cx and cy and cz then
+        if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
+        F.guia = { x = cx, y = cy, z = cz, ids = F.ids, dono = "câmera", segura = true, roda = 250, volta = 900 }
+    end
     _G.HS3_CAMFOTO = true               -- barraca3d.lua e writeAnimals sabem que há um lugar acordado longe
+end
+
+-- os lugares à frente da lente, na distância do comedouro: o primeiro de um lado dele, o segundo do outro, os outros atrás
+local function lugarNaFoto(k)
+    local d = math.max(GUIA_MIN, math.min(GUIA_MAX, LG.distancia({ X = F.guia.x, Y = F.guia.y }, F.x, F.y))) + math.floor((k - 1) / 2) * 150
+    local g = rad(F.yaw + (k % 2 == 1 and 11 or -11))
+    return { X = F.x + math.cos(g) * d, Y = F.y + math.sin(g) * d, Z = F.guia.z }
+end
+local function guiar(ctx)
+    local g = F.guia
+    if g.h or g.fim or os.clock() < (g.em or 0) then return end
+    g.em = os.clock() + 1.5
+    local h = CD.escolher(g, function() return true end, {})
+    if not h or not h.animais[1].certo then return end                  -- só o bicho que o app viu ali, e quem está com ele no comedouro
+    for i = #h.animais, 1, -1 do if LG.distancia({ X = h.animais[i].x, Y = h.animais[i].y }, g.x, g.y) > GUIA_M then table.remove(h.animais, i) end end
+    if #h.animais == 0 then return end
+    for k, p in ipairs(h.animais) do p.alvo, p.chegou = lugarNaFoto(k), nil end
+    h.chegou = nil
+    g.h = h
+    ctx.log("câmera: " .. #h.animais .. " no comedouro, a " .. math.floor(h.d / 100) .. " m dele")
+end
+-- a cada quadro (main.lua): anda quem vai para a frente da câmera
+local guiaEm = 0
+function M.quadro()
+    local g = F and F.guia
+    if not g or not g.h then return end
+    if os.clock() - guiaEm >= 0.2 then
+        guiaEm = os.clock()
+        local ok, por = pcall(CD.passo, g.h, g)
+        if not ok or por then g.h, g.fim = nil, ok and por or "erro"; return end      -- susto: solta na hora, como no comedouro
+    end
+    CD.quadro(g.h, true, g)
 end
 
 local function ligarCaptura(pc)
@@ -425,10 +466,12 @@ local function passo(ctx)
                 return
             end
             if F.n % 4 ~= 0 then return end
+            if F.guia then guiar(ctx) end
             local v = noQuadro(pawn)
             local d, meio = nil, nil                     -- o mais perto dos que interessam, já no quadro
             for _, b in ipairs(v) do if (not F.ids or F.ids[b.id]) and (not d or b.dist < d) then d, meio = b.dist, b.meio end end
-            if d and (F.tiros or 0) >= 8 then
+            local vindo = F.guia and F.guia.h and not F.guia.h.chegou and dt < GUIA_S       -- ainda andando até a comida: espera ele chegar
+            if d and (F.tiros or 0) >= 8 and not (vindo and meio < 0.98) then
                 F.visto = F.visto or os.clock()
                 F.menor = math.min(F.menor or d, d)
                 local ha = os.clock() - F.visto
