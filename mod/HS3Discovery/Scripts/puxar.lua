@@ -37,7 +37,7 @@ function M.parar(por)
     local p = P
     P, _G.HS3_PUXANDO = nil, nil
     LG.apagar(p.ctl); LG.apagar(p.isca)
-    proximo[p.id] = os.time() + ((por == "acabou" or por == "parou no caminho") and DEPOIS_S or FALHOU_S)
+    proximo[p.id] = os.time() + ((por == "acabou" or por == "parou no caminho" or por == "vazio") and DEPOIS_S or FALHOU_S)       -- vazio: todos enroscados (conduzir.lua)
     p.log("comedouro " .. p.id .. ": trote de longe, " .. por .. (p.h and " (" .. #p.h.animais .. ", " .. math.floor(os.clock() - p.t0) .. " s)" or ""))
 end
 
