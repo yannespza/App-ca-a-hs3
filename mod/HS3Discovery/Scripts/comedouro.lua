@@ -439,7 +439,7 @@ local function soltar(id, por, ctx)
 end
 
 -- a chamada do jogo, sem som. Devolve true, ou nil e o motivo ("item" = tente de novo já). Também usada por guiados.lua
-function M.chamada(b, esp, raio_m, ctx, pawn)
+function M.chamada(b, esp, raio_m, ctx, pawn, dura_s)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if travado == nil then
         travado = primeiraLinha(ctx.DIR .. "comedouro_chamando.txt") ~= ""
@@ -455,7 +455,7 @@ function M.chamada(b, esp, raio_m, ctx, pawn)
     if not t then return nil, "arquivo" end
     t:write("chamando"); t:close()
     local okA, e = pcall(function()
-        lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, math.min(RAIO_M, raio_m), 30.0, 1.0, tags, 2, 0, 0, 0.0, 0.0)
+        lib:AttractAnimalToLocation({ X = b.x, Y = b.y, Z = b.z }, math.min(RAIO_M, raio_m), dura_s or 30.0, 1.0, tags, 2, 0, 0, 0.0, 0.0)
     end)
     os.remove(TRAVA)
     pontos[esp] = { x = b.x, y = b.y, em = os.time() }
@@ -501,6 +501,39 @@ local function atrair(l, eu, ctx, pawn)
         end
     end
     for id, h in pairs(bandos) do chamar(id, l[id], h, ctx, pawn) end
+end
+
+-- 30/12 23h07 (dono: "e caso os comedouros continuassem chamando bandos próximos a ele mesmo eu estando longe?"). Testado no jogo: a chamada
+-- mexe com o bicho que só existe na simulação. O app vê onde cada um anda e escreve quem chamar em comedouros_longe.txt (comedouros.py):
+-- "#versao <v> <mapa>" e, por linha, id do comedouro, espécie e raio em m. Aqui só se chama: nada é criado nem conduzido.
+-- Uma chamada de 5 min no lugar de dez de 30 s: o ritmo dos bichos é o mesmo (30/12 8h38) e cada chamada custa até 60 ms de um quadro.
+local LONGE_DURA, LONGE_CADA, LONGE_ENTRE = 300, 240, 15
+local longeFez, longeEm, longeErros = {}, 0, 0        -- "id espécie" -> hora da última chamada; hora da última de todas
+local function chamarLonge(l, eu, ctx, pawn)
+    if travado or longeErros >= 5 or os.time() - longeEm < LONGE_ENTRE then return end
+    local f = io.open(ctx.DIR .. "comedouros_longe.txt", "rb")
+    if not f then return end
+    local nv = (f:read("*l") or ""):match("^#versao%s+%S+%s+(%S+)")
+    if nv == ctx.nivel then
+        for linha in f:lines() do
+            local id, esp, raio = linha:match("^([^\t]+)\t([%w%._]+)\t(%d+)")
+            local b, k = id and l[id], id and id .. " " .. esp
+            local perto = false
+            for _, h in pairs(bandos) do if h.esp == esp then perto = true end end       -- o comedouro perto de você tem a vez
+            if b and b.cheio and not perto and LG.distancia(eu, b.x, b.y) > ALCANCE_CHAMA and os.time() - (longeFez[k] or 0) >= LONGE_CADA then
+                local foi, e = M.chamada(b, esp, tonumber(raio), ctx, pawn, LONGE_DURA)
+                longeEm = os.time()
+                if foi then
+                    if not longeFez[k] then ctx.log("comedouro " .. id .. ": chamou de longe " .. esp) end
+                    longeFez[k], longeErros = longeEm, 0
+                elseif e == "item" then longeEm = longeEm - LONGE_ENTRE + 3
+                elseif e == "preso" then longeFez[k] = longeEm - LONGE_CADA + 60
+                else longeErros = longeErros + 1; ctx.log("comedouro " .. id .. ": de longe, erro " .. tostring(e)) end
+                break
+            end
+        end
+    end
+    f:close()
 end
 
 -- monta a próxima peça que falta. Devolve true se ainda faltam outras
@@ -584,7 +617,7 @@ function M.sincronizar(ctx)
     if not LG then LG = ctx.LG or assert(loadfile(ctx.DIR .. "Scripts\\lugar.lua"))() end
     if not GR then GR = ctx.GR or assert(loadfile(ctx.DIR .. "Scripts\\grito.lua"))(); GR.usar(LG) end
     if not CD then CD = ctx.CD or assert(loadfile(ctx.DIR .. "Scripts\\conduzir.lua"))(); CD.usar(LG) end
-    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens, acordado, tentou = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {}, nil, {} end
+    if ctx.nivel ~= nivelVisto then montados, falhou, ultima, bandos, proximo, evitar, pontos, nivelVisto, imagens, acordado, tentou, longeFez = {}, {}, {}, {}, {}, {}, {}, ctx.nivel, {}, nil, {}, {} end
     local chave = primeiraLinha(ctx.DIR .. "comedouro.txt")
     local l = chave:sub(1, 1) == "1" and lista(ctx.DIR, ctx.nivel) or {}
     comFita = chave:find("fita", 1, true) ~= nil
@@ -627,6 +660,7 @@ function M.sincronizar(ctx)
         end
     end
     atrair(l, eu, ctx, pawn)
+    chamarLonge(l, eu, ctx, pawn)
 end
 
 return M

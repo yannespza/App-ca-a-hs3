@@ -504,5 +504,31 @@ print("foto", v[1].lado, v[1].alto)
                 f"mod: motivo certo para cada um ({por_id})")
         confere([x[0] for x in linhas[1:3]] == ["2", "1"], "mod: os esperados vêm primeiro, do mais perto")
 
+# ---------------------------------------------------------------- 30/12: câmera virada para um comedouro
+SIM.clear()
+a = App()
+a.dados["cameras_trilha"] = {"estoque": {"sinal": 3}}
+por(a, 0, 0, 0)
+cam = a.cam_lista()[0]
+a.comedouro_ligado = lambda: True
+isca = {"x": 1500.0, "y": 0.0, "resta_h": 40.0}
+a.comedouros = lambda: [isca]
+SIM[1] = bicho(5800.0, 0.0, mudou=False)              # parado comendo; o último ponto do rastro ficou a 43 m do comedouro
+a.cmd.clear()
+ciclo(a, 2)
+ciclo(a, 2)
+confere(len(pedidos(a)) == 1 and pedidos(a)[0].endswith(" 1"), "comedouro na mira: fotografa quem está parado comendo")
+isca["resta_h"] = 0.0
+RELOGIO[0] += 3600
+a.cmd.clear()
+a.__dict__.pop("_cam_abertas", None)
+ciclo(a, 2)
+ciclo(a, 2)
+confere(not pedidos(a), "comedouro vazio: a mesma leitura não pede foto")
+isca.update(resta_h=40.0, x=-1500.0)
+ciclo(a, 2)
+ciclo(a, 2)
+confere(not pedidos(a), "comedouro atrás da câmera: não pede foto por causa dele")
+
 print("FALHAS:", len(falhas))
 sys.exit(1 if falhas else 0)

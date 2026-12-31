@@ -9,6 +9,7 @@ import time
 import uuid
 
 import compat
+import simulacao
 
 
 class Comedouros:
@@ -21,6 +22,13 @@ class Comedouros:
                "porco": ("Comedouro de javali e queixada", "A comida", "Javali e queixada", "Porco-feral e queixada"),
                "antilope": ("Comedouro de antílopes e carneiros", "A ração", "Antílopes e carneiros", "Nilgai, órix, antilocapra, carneiro-selvagem e aoudad"),
                "felino": ("Comedouro de felinos, coiote e raposa", "A carne", "Felinos, coiote e raposa", "Lince, puma, coiote e raposa")}
+
+    # as espécies de cada modelo (a etiqueta mãe pega as filhas): as mesmas de TIPOS em comedouro.lua
+    CHAMA = {"milho": ("Elk", "Deer"), "urso": ("Bear",), "lobo": ("Wolf",), "porco": ("Pig", "Peccary"), "antilope": ("Antelope", "Pronghorn", "Sheep"),
+             "felino": ("Feline", "Canine.Coyote", "Fox")}
+    # chamar com você longe (30/12 23h07). LONGE_M: abaixo disso é o mod que escolhe e conduz (ALCANCE_CHAMA = 800 m)
+    LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 450, 4
+    CHEGOU_M, FICA_S, VEM_S, PAZ_S, DESCANSA_S = 40, 480, 2700, 1200, 120
 
     def comedouro_ligado(self):
         return self.cfg.get("comedouro_ligado", False) is True
@@ -192,6 +200,95 @@ class Comedouros:
                     if not c["resta_h"]:
                         self.avisar(f"{self.MODELOS.get(c.get('modelo'), self.MODELOS['milho'])[1]} do {c['nome']} acabou. Ele parou de chamar os animais.", titulo="Comedouro", icone="trilha", card=False)
         self.escrever_comedouros_jogo()
+        self.chamar_de_longe()
+
+    def chamar_de_longe(self):
+        """Com você a mais de 850 m do comedouro, ele continua chamando o bando mais próximo dele, que vem andando na simulação do jogo, sem
+        corpo. Uma ordem por comedouro: vale até o bando comer por 8 min, ir embora ou não chegar em 45 min. O mod só faz a chamada."""
+        agora = time.time()
+        if agora - getattr(self, "_com_longe_em", 0) < 5:
+            return
+        self._com_longe_em = agora
+        ordens, paz, prox = (self.__dict__.setdefault(k, {}) for k in ("_com_ordens", "_com_paz", "_com_prox"))
+        pos, sim = (self.estado or {}).get("pos"), {}
+        if self.em_reserva() and self.comedouro_ligado() and self.cfg.get("comedouro_longe", True) is not False and isinstance(pos, dict) and "x" in pos:
+            sim = simulacao.bichos(self)
+        nv = self.nivel()
+        if getattr(self, "_com_longe_nv", nv) != nv:
+            ordens.clear(), paz.clear(), prox.clear()
+        self._com_longe_nv = nv
+        longe = {c["id"]: c for c in self.comedouros() if sim and not c.get("pendente") and (c.get("resta_h") or 0) > 0
+                 and math.hypot(c["x"] - pos["x"], c["y"] - pos["y"]) / 100 > self.LONGE_M}
+        animais = ((self.pop_aqui() or {}).get("animais") or {}) if longe else {}
+        mortos = {str(a.get("id")) for a in self.dados.get("abates") or []} if longe else set()
+
+        def dist(c, i):
+            b = sim.get(i)
+            return math.hypot(b["x"] - c["x"], b["y"] - c["y"]) / 100 if b else None
+        for id_, o in list(ordens.items()):
+            c, fim = longe.get(id_), None
+            ds = [d for d in (dist(c, i) for i in o["ids"] if str(i) not in mortos) if d is not None] if c else []
+            if not ds:
+                fim = "longe" if c is None else "sumiu"
+            else:
+                o["melhor"] = min(o["melhor"], min(ds))
+                o["raio"] = self._com_raio(max(ds))
+                if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > self.VEM_S):
+                    o.setdefault("chegou", agora)
+                if min(ds) > o["melhor"] + 150:
+                    fim = "foi embora"
+                elif agora - o.get("chegou", agora) >= self.FICA_S or ("chegou" not in o and agora - o["ini"] >= self.VEM_S):
+                    fim = "acabou"
+            if fim:
+                del ordens[id_]
+                if fim != "longe":                       # você chegou perto: quem assume é o mod, com o mesmo bando
+                    paz.update({i: agora + self.PAZ_S for i in o["ids"]})
+                    prox[id_] = agora + self.DESCANSA_S
+        for i in [i for i, ate in paz.items() if ate <= agora]:
+            del paz[i]
+        for id_, c in longe.items():
+            if id_ in ordens or len(ordens) >= self.LONGE_MAX or agora < prox.get(id_, 0):
+                continue
+            # a mesma espécie em dois lugares: quem atende a um ponto fica preso a ele por minutos
+            usadas = {o["esp"] for o in ordens.values()}
+            tipos = tuple("Animals.Types." + t for t in self.CHAMA.get(c.get("modelo") or "milho", ()))
+            perto = []
+            for i in sim:
+                a = animais.get(i)
+                esp = (a or {}).get("especie") or ""
+                if not a or i in paz or str(i) in mortos or esp in usadas or not any(esp == t or esp.startswith(t + ".") for t in tipos):
+                    continue
+                d = dist(c, i)
+                if d <= self.LONGE_RAIO_M:
+                    perto.append((d, i, esp, a.get("bando")))
+            if not perto:
+                prox[id_] = agora + 30
+                continue
+            d0, i0, esp, bando = min(perto, key=lambda t: t[0])
+            meus = [t for t in perto if t[2] == esp and (t[3] == bando if bando is not None else t[1] == i0)]
+            ordens[id_] = {"esp": esp, "ids": [t[1] for t in meus], "ini": agora, "melhor": d0,
+                           "raio": self._com_raio(max(t[0] for t in meus))}
+            print(f"comedouro {id_}: de longe, {len(meus)} {esp} a {d0:.0f} m")
+        self.escrever_comedouros_longe(ordens)
+
+    def _com_raio(self, m):
+        """Raio da chamada, de 50 em 50 m, com folga: vai até o último do bando e quase não chama os outros."""
+        return int(min(self.LONGE_RAIO_M, math.ceil((m + 40) / 50) * 50))
+
+    def escrever_comedouros_longe(self, ordens):
+        if os.name != "nt" and not getattr(self, "simular_windows", False):
+            return
+        pasta, nivel = self.cfg.get("pasta_mod"), self.nivel()
+        if not pasta or not nivel:
+            return
+        corpo = "".join(f"{i}\t{o['esp']}\t{o['raio']}\n" for i, o in sorted(ordens.items()))
+        texto = f"#versao {hashlib.md5((nivel + corpo).encode()).hexdigest()[:10]} {nivel}\n{corpo}"
+        if texto == getattr(self, "_com_longe_escrito", None) or (not corpo and getattr(self, "_com_longe_escrito", None) is None
+                                                                  and not os.path.exists(os.path.join(pasta, "comedouros_longe.txt"))):
+            return
+        with open(os.path.join(pasta, "comedouros_longe.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(texto)
+        self._com_longe_escrito = texto
 
     def escrever_comedouros_jogo(self):
         if os.name != "nt" and not getattr(self, "simular_windows", False):
