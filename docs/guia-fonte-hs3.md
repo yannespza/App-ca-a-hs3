@@ -1,10 +1,10 @@
-# Fonte do guia em PDF (30/12/2026, v0.1.625)
+# Fonte do guia em PDF (31/12/2026, v0.1.644)
 
-Quatro arquivos Python; `python3 monta.py` gera o PDF (45 páginas). As imagens não ficam aqui:
+Quatro arquivos Python; `python3 monta.py` gera o PDF (47 páginas). As imagens não ficam aqui:
 - prints do app em `prints/` (Playwright no PC do dono, 1268x866, e 412x880 para o celular; nomes iguais aos do `img('nome', ...)`);
 - `v:NNN` = imagens do guia antigo (`pdfimages -all` do PDF de 12/12 → `velho/imgs/i-NNN`), incluindo os 32 ícones da legenda (007 a 038);
 - `t:` = fotos de troféu do dono (`carreiras/SAVESLOT_0/trofeus/`);
-- `j:` = prints de dentro do jogo (`jogo/`: painel Y, lista T, card do F8, tela da F3 e comedouros);
+- `j:` = prints de dentro do jogo (`jogo/`: painel Y, lista T, card do F8, tela da F3, comedouros e a foto da câmera no comedouro); prints de 31/12 (`controle1`, `cam2`, `camfoto`) têm o dobro do tamanho (2536x1732);
 - `f:` = pinturas da F-150 (`f150/env/`).
 A chave do Gemini nunca aparece: o print de Ajustes › Voz e Earl é tirado com o campo vazio.
 
@@ -154,7 +154,7 @@ pag('O mapa','Camadas, botões e pino',
    ('**Estruturas a descobrir**','Torres e esconderijos que faltam achar'),
    ('**Animais · Abatidos**','Marcados e ainda não recolhidos'),
    ('**Troféus vistos**','Último lugar de cada possível troféu'),
-   ('**Bandos**','Cada bando ao vivo, com o tamanho'),
+   ('**Bandos**','Cada bando ao vivo. Toque: o melhor animal e [[Levar até o melhor]]'),
    ('**Zonas com bicho**','Selo verde: tem animal nela agora'),w=('36mm','auto')),
   tab(('Botão','O que faz'),
    ('**Eu**','O mapa segue você; arrastar solta'),
@@ -261,18 +261,18 @@ pag('Dentro do jogo','Os avisos do jogo, mais completos',
  col(img('v:041',None,'Som · o que quer dizer e o que fazer.',mw=900),img('v:043',None,'Zona · quantas você já achou e uma dica.',mw=900),img('v:045',None,'Bandos · o que o app acabou de aprender.',mw=900),w='1fr 1fr 1fr'),
  h2('A ficha na tela de abate'),
  col(li('**Tiro fatal** · onde a bala pegou, com distância, vento e calibre.','**Genética e potencial** do animal.','**Bando** · quantos ficaram.','**Depois do tiro** · quanto ele correu e em quanto tempo caiu.','**Vale empalhar?** · o aviso verde aparece quando o troféu merece.')+
-          h('Card de missão cumprida')+p('Quando um contrato termina, quem pediu agradece no meio da tela, depois da tela de abate.'),
+          h('Card da pegada')+p('Ao rastrear, mostra o sexo, a faixa de idade e o peso aproximado de quem deixou a marca.')+h('Card de missão cumprida')+p('Quando um contrato termina, quem pediu agradece no meio da tela, depois da tela de abate.'),
      h('Contratos na tela')+p('Os contratos do app aparecem na caixa de objetivos do jogo, com o progresso.')+
      '<div style="height:3mm"></div>'+nota('Foto do troféu · F9','Aperte {{F9}} com o troféu na frente. A interface some, a foto sai limpa e vai para a Sala de troféus. Funciona no campo e no casarão.','escura')),
  foto('j:f8_passe_pela_sede.jpg','Os cards do app aparecem no canto da tela, sem pausar o jogo.','100% 40%'))
 pag('Câmeras de trilha','Fotos de quem passa, mesmo com você longe',
  tres('Saber que animais passam num lugar, e a que horas.','Compre em Animais › Câmeras. No jogo, perto de uma zona e de costas para ela, aperte {{F5}}.','Em zonas de comer e beber de animal médio ou grande, como veado e alce.'),
- col(img('cameras',(112,190,852,840),'Animais › Câmeras: as suas câmeras, as fotos e o relatório de cada uma.',mw=740),
+ col(img('cam2',(276,608,1612,1640),'Animais › Câmeras: as fotos de cada câmera, com o dia e a hora.',mw=1000),
      h('Pôr e tirar')+li('{{F5}} põe a câmera, virada para você. A próxima página mostra o lugar certo.','**Com árvore** a até 3 m à sua frente, ela vai no tronco. **Sem árvore**, vai numa estaca.','Na câmera, {{E}} mostra as fotos e **segurar** {{E}} tira a câmera, sem custo.','O botão [[Câmera]] da barra do mapa faz o mesmo que o {{F5}}.','São até 10 por reserva.')+
      h('Os dois tipos')+li('**Simples** · guarda as fotos até você ir buscar.','**Com sinal** · manda a foto na hora, para o app.'),w='104mm 1fr'),
  h2('O que ela registra'),
- col(li('Fotografa quem passa a até **25 m** dela (**20 m** de noite). Você pode estar em qualquer ponto da mesma reserva.','Se a foto não sai, ela tenta de novo enquanto o bando estiver ali.','Quem passou sem foto aparece no **relatório** da câmera.','[[Mudar o nome]] ajuda a lembrar onde cada uma está.'),
-     li('**Avisar no jogo o que importa** · um aviso quando passa um animal que vale a pena.','**Fotos por dia** · quantas cada câmera tira, no dia do jogo.','Os dois ficam em Ajustes › No jogo › Câmeras de trilha.')),
+ col(li('Fotografa quem passa a até **25 m** dela (**20 m** de noite). Você pode estar em qualquer ponto da mesma reserva.','Se a foto não sai, ela tenta de novo enquanto o bando estiver ali.','Quem passou sem foto aparece no **relatório** da câmera.','**Detalhes** · toque na foto: espécie, sexo, idade aproximada e zona.'),
+     li('**Tentativas de foto** · quando a foto não sai, diz quem estava em volta e o que faltou: atrás da câmera, longe, tapado.','**Avisar no jogo o que importa** · um aviso quando passa um animal que vale a pena.','**Fotos por dia** · quantas cada câmera tira, no dia do jogo.','O aviso e o limite de fotos ficam em Ajustes › No jogo › Câmeras de trilha.')),
  foto('t:20261128_080832','','50% 50%'))
 def desenho_camera():
     import math
@@ -352,7 +352,7 @@ pag('Onde montar o comedouro','O lugar, a distância e o que fazer se ninguém v
      ol('**Aperte {{F3}}**, escolha o modelo do bicho e toque em [[COLOCAR]].','**Espere na estrutura**, a 70 a 100 m.').replace('<ol>','<ol style="counter-reset:o 2">')),
  h2('Não veio ninguém?'),
  tab(('O que pode ser','O que fazer'),
-  ('Não há esse bicho por perto','Só vêm animais a até uns 800 m de você. Confira no mapa do app e monte mais perto do bando.'),
+  ('Não há esse bicho por perto','Confira no mapa do app e monte mais perto do bando. A mais de uns 800 m do comedouro, quase nunca vêm.'),
   ('A isca acabou','O ícone no mapa do app mostra quanto resta. Reponha por $100.'),
   ('Eles se assustaram no caminho','Cheiro, barulho ou tiro. O comedouro volta a atrair em uns 3 minutos: fique parado, com o vento no rosto.'),
   ('Você acabou de viajar','Espere 1 minuto e meio para montar: o jogo ainda está carregando o chão.'),
@@ -360,14 +360,24 @@ pag('Onde montar o comedouro','O lugar, a distância e o que fazer se ninguém v
  foto('j:comedouro_antilope.jpg','','40% 60%'))
 pag('Como o comedouro funciona','Preço, isca e quanto tempo esperar',
  h2('As regras'),
- col(li('**Alcance** · animais da região, a até uns 800 m de você.','**Visita** · eles ficam pelo menos 15 minutos em volta e depois seguem a vida.','**Susto** · continuam atentos a você. Cheiro, barulho ou tiro espantam, e o comedouro fica uns 3 minutos sem atrair.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
-     li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Você por perto** · só atrai com você a até 800 m dele.')),
- h2('Quanto demora','medido no jogo em 30/12/2026'),
- tab(('Animal','Distância','Tempo até chegar'),('Queixada','177 m','1 min e 40 s'),('Veado-de-cauda-branca','242 m','2 min'),('Coiote','300 m','3 min e meio'),('Porco-feral','478 m','6 min e meio'),w=('62mm','40mm','auto')),
- p('São poucos testes: use como ideia, não como regra. Os outros animais ainda não foram medidos nesta versão; puma, lince e raposa ainda não foram vistos chegando.'),
+ col(li('**Alcance** · animais da região, a até uns 800 m do comedouro.','**Visita** · ficam pelo menos 15 minutos comendo, contados de quando o último do bando chega. Depois seguem a vida.','**Susto** · continuam atentos a você. Cheiro, barulho ou tiro espantam, e o comedouro fica uns 3 minutos sem atrair.','**Silêncio** · os animais atraídos não ficam gritando. O grito de alarme continua: eles perceberam você ou o cão.'),
+     li('**Preço** · $500 cada. Até 10 por reserva, a 50 m ou mais um do outro.','**Isca** · dura 3 dias do jogo, contados com você na reserva. Passar o tempo também gasta.','**Repor** · $100. Chegue a menos de 30 m e toque no ícone dele no mapa do app.','**Com você longe** · ele continua chamando enquanto tiver isca. Veja a próxima página.')),
+ h2('Quanto demora'),
+ tab(('Trecho','O que esperar'),('Até 300 m do comedouro','A parte rápida: uns 2 a 5 minutos, conforme a distância'),('Nos últimos 300 m','Eles vêm andando, no passo de cada um: uns 4 a 5 minutos para veado e antilocapra, uns 8 para coiote e queixada'),('Com você longe','Quase o mesmo: um bando a 740 m do comedouro levou cerca de 10 minutos'),w=('52mm','auto')),
+ p('São estimativas: terreno, susto e hora do dia mudam muito. Puma e raposa ainda não foram vistos chegando.'),
  nota('Animal deitado','Quem dorme ou descansa levanta primeiro e vem depois. Um ou outro pode enroscar no caminho e ficar para trás.','verde'),
  nota('O que ele não faz','É só enfeite e chamado: não mexe no save, não cria animais e não deixa você invisível. Desligar em Ajustes tira todos do jogo; eles voltam ao ligar.','escura'),
  foto('j:comedouro_porco.jpg','','50% 60%'))
+pag('Comedouro e câmera juntos','Eles comem enquanto você caça em outro lugar',
+ tres('Ver quem visita o comedouro sem ficar esperando ao lado dele.','Já vem ligado com os comedouros: Ajustes › No jogo › **Comedouros chamam com você longe**.','Para descobrir quem vive na região, ou deixar um lugar trabalhando enquanto você caça.'),
+ img('camfoto',(230,136,2304,1470),'Foto tirada pela câmera com o caçador a 6,4 km dali, e os Detalhes embaixo dela.',mw=1300,st='width:142mm;margin:0 auto'),
+ h2('Passo a passo'),
+ col(ol('**Monte o comedouro** com {{F3}}, no plano e perto de um bando.','**Afaste-se 10 a 15 m** e fique de costas para ele.','**Aperte {{F5}}.** Use uma câmera **com sinal**: a foto chega na hora.'),
+     ol('**Confira a foto de teste.** O comedouro tem que estar no meio dela.','**Vá caçar** a mais de 1 km dali, na mesma reserva.','**Veja as fotos** em Animais › Câmeras.').replace('<ol>','<ol style="counter-reset:o 3">')),
+ col(li('**Um bando por vez.** Depois da visita, ele descansa 2 minutos e chama outro.','**Até 4 comedouros** chamam ao mesmo tempo. O jogo e o app precisam ficar abertos.'),
+     li('**A isca gasta** como sempre: 3 dias do jogo. Repor custa $100.','**Voltou para perto?** A menos de uns 850 m, ele volta a funcionar do jeito normal.')),
+ nota('Câmera de lado não pega','Se a foto de teste não mostra o comedouro, a câmera está virada para outro lugar. Fique onde quer fotografar, olhe para ela e toque em [[Virar para mim]].','ocre'),
+ )
 pag('Painel e munição no jogo','O app por cima do jogo, sem sair da caçada',
  tres('Arrumar a mochila, comprar e ver as missões sem sair do jogo.','Dentro da reserva, aperte {{Y}}. Para a munição, segure {{T}} por 1 segundo com a arma na mão.','Antes de sair do acampamento, ou no meio da caçada.'),
  img('j:y_mochila.jpg',(218,40,1238,694),'A Mochila do app, aberta com a tecla Y por cima do jogo.',st='width:136mm;margin:0 auto'),
@@ -400,10 +410,11 @@ pag('Cumprir e receber','O app confere sozinho e o jogo paga',
   ('Rodízio de área','Guarda-florestal','Caçar longe das zonas cansadas'),
   ('Encomenda do açougue','Açougueiro','Carne de uma espécie, ou várias em poucos dias'),
   ('Com o cão','O que o contrato mostrar','O cão certo junto: busca, acuado ou rastro'),
+  ('Com comedouro','O que o contrato mostrar','Montar o comedouro certo e abater ou contar os animais a até 80 m dele'),
   ('Caça pequena','Açougueiro','Coelhos, lebres e aves'),w=('42mm','42mm','auto')),
  h2('Reputação','com cada agente'),
  img('reputacao',(106,366,1236,736),'Cada agente tem o seu nível. Quanto maior, melhores as ofertas e mais itens liberados na loja da reserva.'),
- foto('v:077','','50% 40%'))
+ )
 pag('Moradores e ameaças','Quem pede, quem agradece e onde vale',
  col(h('Pedidos dos moradores')+p('Cada contrato vem de alguém da região: Nora, do armazém; Dona Marta, da pousada; Velho Sam, o marceneiro; Hank e outros. Cada um conta por que precisa de você.')+p('Com a chave do Gemini os pedidos são sempre novos. Sem ela, os contratos vêm sem a história do morador.'),
      h('Card de missão cumprida')+p('Aparece no jogo depois da tela de abate, com o agradecimento, o pagamento e a reputação. Com a chave, o morador fala, cada um com a sua voz.')+p('Liga e desliga em Ajustes › No jogo (card) e Voz e Earl (voz).')),
@@ -466,8 +477,8 @@ pag('Ajustes da voz','Tudo o que a chave liga, numa tela só',
 def frases(*x): return ''.join(f'<div class="fr">“{i}”</div>' for i in x)
 pag('Perguntar e mandar','Segure a tecla, espere o bipe, fale e solte',
  tres('Tirar dúvida ou arrumar o equipamento sem sair do jogo.','No jogo, segure a tecla que você escolheu, espere o bipe, fale e solte.','A qualquer hora. O Earl só fala quando você pergunta.'),
- col(h('Pergunte')+frases('Onde come o uapiti a esta hora?','Qual arma eu uso para lobo?','De onde vem o vento?','Esse tiro foi bom?','O que falta na minha missão?','Qual contrato paga melhor hoje?','Quanto o bisão vale empalhado?','Quem é a Nora?'),
-     h('Mande')+frases('Troca a arma do espaço 1 para espingarda com munição para faisão','Põe munição de uapiti no rifle','Tira a luneta do espaço 2','Põe o chamador de pato no espaço 5','Monta a mochila para lobo','Monta a mochila da missão','Veste a roupa da missão','Aceita o contrato do lobo','Marca no mapa o carneiro mais perto','Desfaz')),
+ col(h('Pergunte')+frases('Onde tem um veado macho jovem com 48 quilos ou mais?','Onde come o uapiti a esta hora?','Qual arma eu uso para lobo?','De onde vem o vento?','Esse tiro foi bom?','O que falta na minha missão?','Qual contrato paga melhor hoje?','Quanto o bisão vale empalhado?','Quem é a Nora?'),
+     h('Mande')+frases('Troca a arma do espaço 1 para espingarda com munição para faisão','Põe munição de uapiti no rifle','Tira a luneta do espaço 2','Põe o chamador de pato no espaço 5','Monta a mochila para lobo','Monta a mochila da missão','Veste a roupa da missão','Aceita o contrato do lobo','Marca no mapa o carneiro mais perto','Marca esse','Desfaz')),
  h2('Como ele trabalha'),
  col(li('**Muda só o que você pedir.** O resto da mochila fica como está.','**Faltou algo?** Ele diz o preço e só compra depois do seu “sim”.','**“Desfaz”** volta a mochila para como estava antes.'),
      li('**Na História**, ele só fala do que você já descobriu.','**Sem microfone?** Escreva a pergunta em Ajustes › Voz e Earl.','**Não entendeu?** Fale o nome inteiro do animal ou da arma.')),
@@ -521,15 +532,30 @@ pag('Manejo da reserva','O que caçar, o que proteger e como a fauna está',
      p('A lista **Vão morrer de velho** mostra os machos bons no fim da vida. Quando o prazo acaba, o animal some e o troféu se perde: comece a caçada por ela.')+'<div style="height:1.5mm"></div>'+li('[[Ver]] mostra onde ele está.','Um animal acima do ouro vira **missão urgente** do Earl.')+h('Renovação')+p('Na virada do ano dos animais saem os velhos e chegam novos. O app avisa quantos, por espécie.'),w='98mm 1fr'),
  foto('t:20261128_083626','Quem cuida da reserva acha o troféu raro.','50% 48%'))
 pag('Manejo ao longo do ano','Plano de abate, cotas e fiscal',
- col(img('plano',(112,232,852,720),'Plano de abate: quantos machos tirar de cada espécie.',mw=740),h('Plano de abate')+p('Em cada bando com dois ou mais machos adultos, o pior sai. O plano soma quantos machos tirar de cada espécie.')+h('Cotas do ano')+p('Cada espécie tem um limite de abates no ano de manejo. Passou da cota, o bônus do fim do ano diminui.')+h('Nota dos últimos abates')+p('Mostra se você tem tirado os animais certos.'),w='104mm 1fr'),
+ col(img('plano',(112,232,852,720),'Plano de abate: quantos machos tirar de cada espécie.',mw=740),h('Plano de abate')+p('Em cada bando com dois ou mais machos adultos, o pior sai. O plano soma quantos machos tirar de cada espécie.')+h('Cotas do ano')+p('Cada espécie tem um limite de abates no ano de manejo. Passou da cota, vem multa. A próxima página mostra a conta de cada espécie.')+h('Nota dos últimos abates')+p('Mostra se você tem tirado os animais certos.'),w='104mm 1fr'),
  h2('O ano de manejo'),
  tab(('O que conta','Efeito'),
-  ('Abater o pior do bando','Sobe a sua nota'),('Abater o melhor macho (PROTEGER)','Desce a sua nota'),('Passar da cota da espécie','Desconta do bônus'),('Recolher animal morto de velhice','Paga por carcaça'),('A genética da reserva melhorar','Bônus maior no fim do ano'),w=('80mm','auto')),
+  ('Abater o pior do bando','Sobe a sua nota'),('Abater o melhor macho (PROTEGER)','Desce a sua nota'),('Passar da cota da espécie','Multa do fiscal e desconto no bônus'),('Recolher animal morto de velhice','Paga por carcaça'),('A genética da reserva melhorar','Bônus maior no fim do ano'),w=('80mm','auto')),
  p('Ao fim de 30 dias do jogo sai o relatório, com o bônus pago em dinheiro.'),
- col(h('Fiscal do manejo')+p('Opcional, em Ajustes › No jogo. Multa de $300 pelo melhor macho do bando e de $200 por fêmea de espécie com poucas fêmeas.')+h('Zonas cansadas')+p('Muitos abates no mesmo lugar espantam os bichos. O mapa marca a zona e diz até quando deixar quieta.'),
+ col(h('Fiscal do manejo')+p('Opcional, em Ajustes › No jogo. Multa de $300 pelo melhor macho do bando, de $200 por fêmea de espécie com poucas fêmeas e de $1.000 a $3.000 por animal acima da cota.')+h('Zonas cansadas')+p('Muitos abates no mesmo lugar espantam os bichos. O mapa marca a zona e diz até quando deixar quieta.'),
      h('Defeso')+p('Espécie em queda entra em descanso: o app avisa e o Earl para de pedir.')+h('Abates × reserva')+p('Por mapa: o que você abateu, quem morreu de velho, quem chegou e a idade de cada animal vivo, com gráficos por espécie.')),
  nota('Reserva saudável, troféu maior','Deixe os machos com **PROTEGER** viverem. Os filhos deles nascem melhores, e em alguns anos do jogo a reserva inteira melhora.','verde'),
  foto('v:047','','50% 45%'))
+pag('Controle populacional','Quantos há, quantos saem e quantos ficam',
+ tres('Saber, por mapa e por espécie, o que abater e o que preservar.','Animais › Manejo › **Controle populacional**. Toque no nome do mapa para trocar.','Antes de escolher a caçada, e sempre que uma espécie estiver perto da cota.'),
+ col(img('controle1',(272,632,1614,1684),'O Texas inteiro em cima; embaixo, espécie por espécie.',mw=1000),
+     h('Os três grupos')+li('**Deve abater** · o pior macho adulto de cada bando. Com a espécie acima do normal, também os que sobram.','**Pode abater** · quantos ainda saem sem prejuízo neste ano de manejo.','**Preservar** · os melhores machos, os jovens, as pelagens raras e as fêmeas quando são poucas.')+
+     h('Ver os animais')+p('Abre a lista de quem está em cada grupo.'),w='98mm 1fr'),
+ h2('Como ler'),
+ tab(('Na tela','O que quer dizer'),
+  ('**Normal: 86**','O tamanho de sempre dessa espécie, pelas contagens que o app guardou'),
+  ('População normal','Até 10% para mais ou para menos'),
+  ('Acima do normal','Há bicho demais: o app diz quantos tirar'),
+  ('Abaixo do normal','Nada é obrigatório. Se for caçar, só os piores machos'),w=('52mm','auto')),
+ h2('Multa por passar da cota','cobrada pelo fiscal, em créditos do jogo'),
+ tab(('Animal acima da cota do ano','Multa'),('1º','$1.000'),('2º','$2.000'),('3º em diante','$3.000 cada'),w=('80mm','auto')),
+ col(nota('O jogo avisa antes','A ficha do binóculo mostra **NÃO ABATA: COTA DO ANO ESGOTADA**. Os animais da lista **Deve abater** e os que um contrato aceito pede não pagam essa multa.','ocre'),
+     nota('Sem multa?','A multa faz parte do fiscal do manejo, que é opcional: Ajustes › No jogo.','verde')))
 pag('Caça pequena e troféus vistos','Tocas, lagoas e os animais que você não quer perder',
  h2('Caça pequena'),
  tres('Achar coelhos, lebres, cães-da-pradaria e aves, que o jogo só mostra de perto.','Animais › Caça pequena. As tocas e lagoas aparecem conforme você passa por elas.','Para aves, coelhos e contratos do açougueiro.'),
@@ -658,7 +684,7 @@ from base import *; import p1,p2,subprocess
 from playwright.sync_api import sync_playwright
 fim=[b[1] for b in PARTES[1:]]+[10**6]
 sum_=''.join(f'<div><h6>{t}</h6>'+''.join(f'<a><span>{i}</span><b>{n}</b></a>' for (_,i,_h,n) in PAGS if ini<=n<f)+'</div>' for (t,ini),f in zip(PARTES,fim))
-capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.625</span><span>Dezembro de 2026</span></div></section>'''
+capa=f'''<section class="pg capa"><div class="im" style="background-image:url({corta('t:20261221_231634',(0,120,3840,2160),1700,82)})"></div><div class="tt"><div class="k">Hunting Simulator 3 · guia completo</div><h1>Painel do Caçador</h1><p>Mapa ao vivo, Espreita, contratos, História, Earl por voz, mochila, comedouros, painel dentro do jogo, manejo e caçadas: o que cada parte faz, como ativar e quando usar.</p></div><div class="sum">{sum_}</div><div class="v"><span>Versão 0.1.644</span><span>Dezembro de 2026</span></div></section>'''
 open('guia.html','w').write(f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Painel do Caçador HS3 - guia completo</title><style>{CSS}</style><body>{capa}{"".join(x[2] for x in PAGS)}</body></html>')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); g=b.new_page(viewport={'width':794,'height':1123}); g.goto('file:///home/claude/guia/guia.html'); g.wait_for_timeout(2500)
