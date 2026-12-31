@@ -580,15 +580,17 @@ def anda(s=6):
 a.estado = dict(a.estado or {}, pos={"x": -3 * KM, "y": 0.0, "z": 0.0})
 a.dados.setdefault("comedouros", {})[a.reserva()] = [posto("c1", 0.0)]
 SIM.update({1: em(20000), 2: em(22000), 3: em(26000), 10: em(40000), 11: em(41000)})
-confere(anda() == {"c1": (NIL, 300)}, "longe: chama só o bando mais próximo, com raio até o último dele")
+confere(anda() == {"c1": (NIL, 450)}, "longe: chama só o bando mais próximo, com raio até o último dele")
 SIM.update({1: em(1500), 2: em(1500), 3: em(16000)})
-confere(anda() == {"c1": (NIL, 200)}, "longe: um chegou, segue chamando os outros")
+confere(anda() == {"c1": (NIL, 350)}, "longe: um chegou, segue chamando os outros")
 SIM[3] = em(2000)
 anda()
 confere(anda(470).get("c1", ("",))[0] == NIL and "c1" not in anda(20), "longe: todos chegaram: 8 minutos comendo e acaba")
 confere(anda(60) == {} and anda(70)["c1"][0] == BIG, "longe: descansa 2 min e chama outro bando; quem comeu fica em paz")
 a.dados["comedouros"][a.reserva()].append(posto("c2", 30000.0))
 confere("c2" not in anda(40), "longe: a mesma espécie não é chamada por dois comedouros")
+SIM.update({10: em(60000), 11: em(61000)})
+confere(anda()["c1"] == (BIG, 800), "longe: o bando se afastou um pouco: continua chamando, com a chamada até ele")
 SIM.update({10: em(90000), 11: em(90000)})
 confere("c1" not in anda(), "longe: o bando foi embora: solta")
 REL[0] += 1300
@@ -615,7 +617,12 @@ confere(anda() == {}, "sem a leitura dos animais não chama ninguém")
 SIM.update({i: em(20000) for i in (1, 2, 3)})
 REL[0] += 1300
 anda()
-confere("c1" not in anda(2710), "não chegou em 45 min: desiste")
+confere("c1" in anda(2710) and "c1" not in anda(700), "não chegou em 45 min mais 10 pelos 200 m: desiste")
+REL[0] += 1300
+SIM.update({i: em(110000) for i in (1, 2, 3)})
+confere(anda() == {"c1": (NIL, 1250)}, "longe: sem limite de 450 m, vem o mais próximo mesmo a 1,1 km")
+SIM.update({i: em(20000) for i in (1, 2, 3)})
+anda()
 
 # o mod: lê a lista e chama, sem escolher nem conduzir
 lua, g, m, passo = jogo(dist=200000.0)

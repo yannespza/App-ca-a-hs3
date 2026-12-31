@@ -999,7 +999,7 @@ class Cameras:
                 f["no_lugar"] = False
             self.__dict__.setdefault("_cam_est", {}).clear()
             self._cam_est_ult = 0
-            self.__dict__.setdefault("_cam_fila", [])[:] = [f for f in self._cam_fila if f["teste"]]
+            self._cam_fila = [f for f in self.__dict__.get("_cam_fila") or [] if f["teste"]]
         self._cam_passagens(agora)
         self._cam_ver_rastros(agora)
         if agora > getattr(self, "pausa_pos_ate", 0):       # logo depois de um teleporte o jogo está carregando

@@ -835,7 +835,7 @@ async function modoComedouro() {
   fundo.innerHTML = `<div class="pergunta com-janela" role="dialog" aria-modal="true" aria-label="Comedouro">
     <div class="com-modelos" role="radiogroup" aria-label="Modelo">${Object.entries(COMEDOUROS).map(([k, t]) =>
       `<button class="com-modelo" role="radio" data-modelo="${k}"><img src="/img/comedouro_${k}.jpg" alt="" width="420" height="280"><b>${t.nome}</b><small>${t.quem}</small></button>`).join("")}</div>
-    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Atrai animais da região, sem som. Com você longe, continua chamando quem está a até 450 m dele. Eles continuam atentos a você: cheiro, barulho e tiro espantam. A isca dura 3 dias do jogo.\n\nNo jogo, a tecla F3 abre esta escolha na tela.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
+    <p>Montado 10 m à sua frente, por $${fmt(c.preco)} (${n} de ${c.max} nesta reserva). Atrai animais da região, sem som. Com você longe, continua chamando o bando mais próximo dele. Eles continuam atentos a você: cheiro, barulho e tiro espantam. A isca dura 3 dias do jogo.\n\nNo jogo, a tecla F3 abre esta escolha na tela.\n\nAnimal que veio pelo comedouro pode não valer em contrato que proíbe chamariz.</p>
     <div class="pergunta-botoes"><button class="btn-papel cinza" data-r="0">Fechar</button><button class="btn-papel verde" data-r="1">Montar agora</button></div></div>`;
   const marcar = () => fundo.querySelectorAll(".com-modelo").forEach((b) => { b.classList.toggle("ativo", b.dataset.modelo === atual); b.setAttribute("aria-checked", b.dataset.modelo === atual); });
   const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };

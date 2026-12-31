@@ -27,7 +27,10 @@ class Comedouros:
     CHAMA = {"milho": ("Elk", "Deer"), "urso": ("Bear",), "lobo": ("Wolf",), "porco": ("Pig", "Peccary"), "antilope": ("Antelope", "Pronghorn", "Sheep"),
              "felino": ("Feline", "Canine.Coyote", "Fox")}
     # chamar com você longe (30/12 23h07). LONGE_M: abaixo disso é o mod que escolhe e conduz (ALCANCE_CHAMA = 800 m)
-    LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 450, 4
+    # LONGE_RAIO_M é só o teto da chamada do mod (RAIO_M), não uma regra: 30/12 12h41, dono: "não precisa estar no raio estabelecido", e 31/12
+    # 8h06, "já havíamos tirado esse limite de alcance" (eu tinha posto 450 m aqui, e 3 antilocapras a 434 m saíram do raio e se perderam).
+    LONGE_M, LONGE_RAIO_M, LONGE_MAX = 850, 1500, 4
+    FOLGA_M = 150            # a chamada vai além do último do bando: ele pode estar indo embora quando ela sai
     CHEGOU_M, FICA_S, VEM_S, PAZ_S, DESCANSA_S = 40, 480, 2700, 1200, 120
 
     def comedouro_ligado(self):
@@ -204,7 +207,7 @@ class Comedouros:
 
     def chamar_de_longe(self):
         """Com você a mais de 850 m do comedouro, ele continua chamando o bando mais próximo dele, que vem andando na simulação do jogo, sem
-        corpo. Uma ordem por comedouro: vale até o bando comer por 8 min, ir embora ou não chegar em 45 min. O mod só faz a chamada."""
+        corpo. Uma ordem por comedouro: vale até o bando comer por 8 min, ir embora ou não chegar em 45 min mais 1 min a cada 20 m. O mod só faz a chamada."""
         agora = time.time()
         if agora - getattr(self, "_com_longe_em", 0) < 5:
             return
@@ -233,11 +236,11 @@ class Comedouros:
             else:
                 o["melhor"] = min(o["melhor"], min(ds))
                 o["raio"] = self._com_raio(max(ds))
-                if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > self.VEM_S):
+                if max(ds) <= self.CHEGOU_M or (min(ds) <= self.CHEGOU_M and agora - o["ini"] > o["prazo"]):
                     o.setdefault("chegou", agora)
-                if min(ds) > o["melhor"] + 150:
+                if min(ds) > o["melhor"] + 2 * self.FOLGA_M:
                     fim = "foi embora"
-                elif agora - o.get("chegou", agora) >= self.FICA_S or ("chegou" not in o and agora - o["ini"] >= self.VEM_S):
+                elif agora - o.get("chegou", agora) >= self.FICA_S or ("chegou" not in o and agora - o["ini"] >= o["prazo"]):
                     fim = "acabou"
             if fim:
                 del ordens[id_]
@@ -266,14 +269,14 @@ class Comedouros:
                 continue
             d0, i0, esp, bando = min(perto, key=lambda t: t[0])
             meus = [t for t in perto if t[2] == esp and (t[3] == bando if bando is not None else t[1] == i0)]
-            ordens[id_] = {"esp": esp, "ids": [t[1] for t in meus], "ini": agora, "melhor": d0,
+            ordens[id_] = {"esp": esp, "ids": [t[1] for t in meus], "ini": agora, "melhor": d0, "prazo": self.VEM_S + 3 * d0,
                            "raio": self._com_raio(max(t[0] for t in meus))}
             print(f"comedouro {id_}: de longe, {len(meus)} {esp} a {d0:.0f} m")
         self.escrever_comedouros_longe(ordens)
 
     def _com_raio(self, m):
         """Raio da chamada, de 50 em 50 m, com folga: vai até o último do bando e quase não chama os outros."""
-        return int(min(self.LONGE_RAIO_M, math.ceil((m + 40) / 50) * 50))
+        return int(min(self.LONGE_RAIO_M, math.ceil((m + self.FOLGA_M) / 50) * 50))
 
     def escrever_comedouros_longe(self, ordens):
         if os.name != "nt" and not getattr(self, "simular_windows", False):

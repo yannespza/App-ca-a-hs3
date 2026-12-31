@@ -1888,3 +1888,12 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   carneiros a 20 m, o bando inteiro fugiu.
 - `camera_foto` com os números dos nilgais: 24,7 s, 9 achados, 7 a até 26 m da câmera, 2 no quadro (16,5 e 23,9 m), ninguém fugiu. Caçador a 2,9 km.
 - Não medido: quadros por segundo, Colorado, lince/queixada/porco/urso/lobo, multijogador, e isso ligado por horas.
+
+## Alcance da chamada de longe (31/12/2026 7h46-8h25, Texas, caçador a mais de 3 km) ✅
+
+- 3 antilocapras a 434 m, indo embora, chamadas com raio de 450 m: saíram do raio e se perderam (674 m). O mod só chama uns 90 s depois de uma
+  viagem (`calmoAte`), e nesse tempo o bando anda. Regra: raio = último do bando + 150 m. **Sem limite nosso de distância (ordem do dono de 30/12 12h41).**
+- Uma chamada de 300 s a cada 240 s funciona tanto quanto a de 30 s a cada 40 s: antilocapra 376 -> 142 m e aoudad 312 -> 120 m em ~12 min; a curta, 300 -> 11 m em 15 min.
+- Alcança 604 m (4 antilocapras, 604 -> 340 m em 19 min) e ~850 m (5 nilgais, 856 -> 762 m em 5 min). A ~1060 m, com raio de 1200 m, um bando
+  de antilocapras não virou. Parado (dormindo) a 400 m: não se mexeu em 25 min.
+- Sem chamada, o bando vai embora em seguida: antilocapra 142 -> 612 m em 4 min.
