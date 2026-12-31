@@ -96,6 +96,8 @@ Sondas em tools/dev-mod/sonda_raposa1–4.lua, raposa-vermelha a ~660 m no Color
   - não adianta: escrever `AnimalState` (2 -> 4), `PathFollowingStatus` = 3, ou só trocar trote por passo;
   - o ponto pedido fica a 2,5 m do canto do caminho; a 6 m ele cortava a curva e prendia em obstáculo;
   - com caminho pedido o bicho anda ao `MaxWalkSpeed` inteiro (315 -> 315), e quem está comendo larga o pasto sozinho;
+  - **30/12 22h36 (dono): no comedouro ninguém trota mais.** `ritmo` devolve também `calmo` = `CycleSpeed` do passo, de 60 a 150 cm/s (veado 123, coiote e queixada 60),
+    usado do começo ao fim quando o lugar não traz `anda`. O trote ficou para guiados.lua. Desiste depois de 45 min (`VEM_S`).
   - passo da queixada: ciclo 42 cm/s, até 146; ela sozinha anda a 43. Usado: o dobro do ciclo, no máximo 150 (queixada 84 cm/s).
 - **250 m (dono, 30/12 16h06):** no comedouro, trote até 250 m dele e caminhada dali em diante. Espreita, ameaça e História seguem no trote até perto da zona.
 - **Segurar numa zona (`Scripts/guiados.lua`, `bridge/guiados.py`, 30/12 13h19-13h30, `sonda_guiados.lua`):** 7 queixadas a 186 m em 1 min 20 s; 4 porcos (3 deitados)

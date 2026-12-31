@@ -86,7 +86,7 @@ confere(c.escolher(lua.eval("{ x = -60000.0, y = 0.0, z = 0.0 }"), S, lua.table(
 confere(c.escolher(g.B, lua.eval("function(e) return e == 'Animals.Types.Bear.Black' end"), lua.table()) is None, "não há a espécie: não escolhe")
 p = h.animais[1]
 confere(abs(p.trote * 0.75 - 220.4) < 1 and abs(p.passo - 118) < 1, f"trote do próprio bicho: {p.trote * .75:.0f} cm/s, passo {p.passo:.0f}")
-fim, seg = roda(h, 400)
+fim, seg = roda(h, 700)
 confere(fim is None and all(dist(a) < 9 for a in perto), "o bando inteiro chega ao comedouro")
 lugares = {(round(a.x / 100), round(a.y / 100)) for a in perto}
 confere(len(lugares) == 3, "cada um para num lugar")
@@ -104,6 +104,8 @@ S = lua.eval("function(e) return true end")
 a = g.bicho("v", "Deer.WhiteTail.Texas", 20000.0, 0.0, lua.eval(DEER))
 h = c.escolher(g.B, S, lua.table())
 confere(abs(h.animais[1].trote * 0.75 - 407.1) < 1, "cervo trota mais rápido que coiote, sem disparar")
+roda(h, 5)
+confere(a.vel == 123, "cervo a caminho do comedouro: 1,2 m/s, o passo dele")
 
 # sustos: a percepção é do jogo; aqui, a condução larga na hora
 for st, nome in ((8, "fugiu"), (32, "atacou"), (64, "investiu"), (16, "espreitou"), (2048, "acuado"), (8 | 0x204000, "fugiu, com as outras marcas do jogo")):
@@ -123,11 +125,11 @@ roda(h, 3)
 a.AnimalBehaviourComp.bIsAlerted = True
 antes = a.soma
 roda(h, 4)
-confere(a.soma - antes < 60 and b.soma > 450, "desconfiou: esse para e olha; os outros seguem")
+confere(a.soma - antes < 60 and b.soma > 300, "desconfiou: esse para e olha; os outros seguem")
 a.AnimalBehaviourComp.bIsAlerted = False
 roda(h, 8)
 confere(a.parou == 1, "desconfiou: o caminho que pedimos ao jogo também para")
-confere(a.soma - antes > 200, "acalmou: volta a andar depois de uns segundos")
+confere(a.soma - antes > 100, "acalmou: volta a andar depois de uns segundos")
 a.AnimalBehaviourComp.bIsDead = True
 confere(roda(h, 2)[0] == "susto", "um foi abatido: solta os outros")
 
@@ -144,7 +146,7 @@ roda(h, 5)
 confere(a.soma == 0, "dormindo também não")
 a.AnimalBehaviourComp.AnimalState = 2
 roda(h, 5)
-confere(a.soma > 300, "levantou: vem")
+confere(a.soma > 200, "levantou: vem")
 
 lua, g, c, roda = mundo()
 S = lua.eval("function(e) return true end")
@@ -197,7 +199,7 @@ S = lua.eval("function(e) return true end")
 g.bicho("perto", "Elk", 3000.0, 0.0)
 g.bicho("longe", "Elk", 30000.0, 0.0)
 certo = g.bicho("certo", "Elk", 50000.0, 0.0)
-lua.execute("B.dono = 'espreita'; B.roda = 4000; B.volta = 9000; B.segura = true; B.ids = { ['3'] = true }")
+lua.execute("B.dono = 'espreita'; B.roda = 4000; B.volta = 9000; B.segura = true; B.anda = 5900; B.ids = { ['3'] = true }")
 h = c.escolher(g.B, S, lua.table())
 confere(h.animais[1].nome == "certo" and h.animais[1].certo, "o bicho certo da missão passa na frente dos mais perto")
 fim, _ = roda(h, 400)
@@ -220,28 +222,24 @@ h4 = c.escolher(outro, S, lua.table())
 c.passo(h2, g.B)
 confere(h4.animais[1].nome == "perto" and "perto" not in [p.nome for p in h2.animais.values()], "o lugar que pede o bicho certo fica com ele, e o outro larga")
 
-# 30/12 16h: as pernas andam junto (dono: "vieram sem animação nas pernas, apenas deslizando") e a caminhada a partir de 250 m
+# 30/12 16h: as pernas andam junto (dono: "vieram sem animação nas pernas, apenas deslizando") e 22h36: do começo ao fim no passo natural
 PEC = "{ { CycleSpeed = 27, SpeedLimit = 35 }, { CycleSpeed = 42, SpeedLimit = 146, bIsWalk = true }, { CycleSpeed = 249, SpeedLimit = 523 } }"
 lua, g, c, roda = mundo()
 S = lua.eval("function(e) return true end")
 q = [g.bicho(f"q{i}", "Peccary.Collared", 40000.0 + i * 500, 0.0, lua.eval(PEC)) for i in range(4)]
 h = c.escolher(g.B, S, lua.table())
-rapido, devagar = [], []
-for seg_ in range(700):
+vels = []
+for seg_ in range(1300):
     if seg_ % 5 == 0:                     # a simulação do jogo volta a pôr "farejando" no meio do caminho
         for a in q:
             a.AnimalBehaviourComp.BehaviourStateValue = 7
     roda(h, 1)
     for a in q:
         if a.empurrado and dist(a) > 9:
-            if dist(a) > 254:
-                rapido.append(a.vel)
-            elif dist(a) < 246:
-                devagar.append(a.vel)
+            vels.append(a.vel)
         a.empurrado = False
 confere(all(not a.desliza for a in q), "nunca empurra com a animação parada: as pernas não deslizam")
-confere(min(rapido) > 300, "a mais de 250 m do comedouro: trote")
-confere(devagar and max(devagar) < 90 and max(devagar) < 146, f"a partir de 250 m: caminhando ({max(devagar or [0]):.0f} cm/s, dentro do ciclo de andar)")
+confere(vels and max(vels) < 65 and min(vels) > 50, f"400 m, sempre no passo natural, sem trote ({min(vels or [0]):.0f} a {max(vels or [0]):.0f} cm/s)")
 confere(all(dist(a) < 9 for a in q), "caminhando também chegam")
 lua, g, c, roda = mundo()
 S = lua.eval("function(e) return true end")
@@ -251,7 +249,7 @@ h = c.escolher(g.B, S, lua.table())
 roda(h, 3)
 confere(a.soma == 0, "a animação ainda não começou: espera")
 roda(h, 6)
-confere(a.soma > 500, "longe da vista a animação pode nem rodar: depois de 4 s empurra assim mesmo")
+confere(a.soma > 200, "longe da vista a animação pode nem rodar: depois de 4 s empurra assim mesmo")
 lua, g, c, roda = mundo()
 S = lua.eval("function(e) return true end")
 a = g.bicho("a", "Elk", 20000.0, 0.0)
@@ -308,7 +306,7 @@ for i in range(2):
 h = c.escolher(g.B, S, lua.table())
 h.avisa = True
 gritos = []
-for _ in range(1500):
+for _ in range(4500):
     if roda(h, 0.3)[0]:
         break
     if h.grita:

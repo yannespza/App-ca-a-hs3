@@ -23,8 +23,8 @@ local function ler(DIR, nivel)
         local id, x, y, z, roda, volta, segura, esps, ids = linha:match("^([^\t]+)\t([%-%d%.]+)\t([%-%d%.]+)\t([%-%d%.]+)\t(%d+)\t(%d+)\t([01])\t([^\t]+)\t([%d,%-]+)")
         if id then
             local o = { id = id, dono = id, x = tonumber(x), y = tonumber(y), z = tonumber(z), roda = tonumber(roda) * 100, volta = tonumber(volta) * 100,
-                segura = segura == "1", fica_s = 480, especies = {} }
-            o.anda = o.roda + 1900          -- aqui o trote vai até perto da zona (o de caminhar a 250 m é só do comedouro)
+                segura = segura == "1", fica_s = 480, vem_s = 1500, especies = {} }
+            o.anda = o.roda + 1900          -- aqui o trote vai até perto da zona (ir só andando é do comedouro)
             for e in esps:gmatch("[^,]+") do o.especies[#o.especies + 1] = e end
             for n in ids:gmatch("%d+") do o.ids = o.ids or {}; o.ids[n] = true end
             local a = ordens[id]            -- mesma ordem de antes: a altura já medida continua valendo

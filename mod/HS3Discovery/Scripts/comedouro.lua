@@ -4,7 +4,7 @@
 --  * modelos: milho (tambor de grãos: uapiti e veados), urso (tambor deitado) e lobo (carcaça presa), 29/12 21h20; porco (barril: porco-feral e queixada),
 --    antilope (feno, ração, sal e água: nilgai, órix, antilocapra e carneiros) e felino (caça pendurada: lince, puma, coiote e raposa), 30/12;
 --  * monta o tambor com malhas do próprio jogo, sem colisão; o jogo não guarda nada disso no save;
---  * 30/12 12h34 (dono): cada comedouro escolhe o bando mais próximo, esteja a que distância for, e traz só ele, no trote (conduzir.lua). O bando fica ~8 min
+--  * 30/12 12h34 (dono): cada comedouro escolhe o bando mais próximo, esteja a que distância for, e traz só ele, andando (22h36; conduzir.lua). O bando fica ~8 min
 --    em volta e é solto; susto solta na hora, e o comedouro espera 3 min para escolher outro. Sem isca não escolhe ninguém;
 --  * a chamada do jogo continua, sem som, só para a espécie e a distância do bando escolhido: acorda quem dorme e põe a simulação de
 --    acordo com o caminho. A cada 30 s com a isca cheia, espaçando até 1 min no fim; para quando o bando chega.

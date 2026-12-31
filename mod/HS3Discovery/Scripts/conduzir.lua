@@ -10,13 +10,14 @@
 --    andando. A simulação o põe em parado (0) e farejando (7) a cada ~40 s; aí as pernas param e ele desliza. Por isso: pedimos ao jogo um
 --    caminho até um ponto adiante (MoveToLocation), mantemos o valor de andar enquanto ele vai, e só empurramos com a animação já andando.
 --    Medido nas patas, no mesmo bando: 25 de 140 janelas deslizando sem escrever o valor, 0 de 266 escrevendo. AnimalState não muda nada;
---  * no comedouro (dono, 16h06): trote até 250 m dele, caminhando dali em diante;
+--  * no comedouro (dono, 22h36: "os animais não trotam. Eles andam apenas até lá. Assim demora mais pra chegarem"): o passo natural de cada
+--    bicho, de qualquer distância. O trote ficou só para guiados.lua (Espreita, ameaças e História), que têm hora para chegar;
 --  * a mais de uns 400 m de você o jogo usa um andar simplificado, de velocidade fixa (1,1 a 2,1 m/s, medido 30/12 12h54); o trote aparece
 --    quando o bando chega mais perto.
 -- Nada de UObject guardado: só o nome do ator (texto) e números.
 -- 30/12 13h10: usado também por guiados.lua (Espreita, ameaças e História). O lugar b pode trazer: ids = { ["123"] = true } (bichos certos,
 -- pelo número do jogo), dono (quem conduz), roda e volta (cm), fica_s e vem_s, segura (fica na zona até alguém tirar a ordem) e grita
--- (não cala a resposta à chamada), anda (cm: a partir daqui, caminhando).
+-- (não cala a resposta à chamada), anda (cm: trota até aqui e caminha dali em diante; sem ele, vai no passo natural o tempo todo).
 local C = {}
 
 -- quem conduz cada bicho, para dois lugares não puxarem o mesmo: nome -> { dono, até (os.clock) }. Vale entre as cópias deste arquivo
@@ -32,9 +33,9 @@ end
 local ELO, MAX = 15000, 10                      -- cm: distância entre dois do mesmo bando; quantos conduz
 local RODA, VOLTA, LONGE = 600, 1900, 200000     -- cm: onde cada um para em volta do comedouro; saiu disso, volta no passo; perdeu-se
 local GRITO, GRITO_S = 10000, 8                   -- cm andados entre um grito e outro (h.avisa); s: nunca dois seguidos
-local ANDA, ADIANTE, ESPERA_S = 25000, 250, 4     -- cm: caminhando a partir daqui; o ponto pedido ao jogo fica além disto (600 cortava a curva e prendia no obstáculo); s: animação que não começa
+local ADIANTE, ESPERA_S = 250, 4                 -- cm: o ponto pedido ao jogo fica além disto (600 cortava a curva e prendia no obstáculo); s: animação que não começa
 local SUSTO = { [8] = true, [16] = true, [32] = true, [64] = true, [128] = true, [2048] = true }    -- fugindo, espreitando, atacando, investindo, voando, acuado
-C.FICA_S, C.VEM_S = 480, 1500                    -- quanto o bando fica por perto; desiste de quem não chega
+C.FICA_S, C.VEM_S = 480, 2700                    -- quanto o bando fica por perto; desiste de quem não chega
 local ANDAR = {}                                 -- espécie -> BehaviourStateValue de andar
 local LG = nil
 function C.usar(lg) LG = lg end
@@ -65,10 +66,11 @@ local function ritmo(a)
             elseif passo and not trote and q.CycleSpeed > 0 then trote = q.CycleSpeed end
         end)
     end)
-    if not passo then return 80, 220 end
+    if not passo then return 80, 220, 60 end
+    -- calmo: o passo que o bicho usa sozinho (a queixada, 43 cm/s), com um mínimo para não parecer parado
     -- passo: vivo, mas dentro do que o ciclo de andar acompanha (acima do SpeedLimit o jogo já mostra o trote).
     -- trote: perto do CycleSpeed dele a pata não escorrega; teto de 4 m/s (veado), com 1/3 de folga para quem só é empurrado
-    return math.min(passo * 2, 150, limite * 0.9), math.max(limite * 1.15, math.min((trote or 0) * 0.95, 400)) / 0.75
+    return math.min(passo * 2, 150, limite * 0.9), math.max(limite * 1.15, math.min((trote or 0) * 0.95, 400)) / 0.75, math.min(math.max(passo, 60), 150, limite * 0.9)
 end
 
 -- o bando mais perto do comedouro b, entre os bichos que serve(especie) aceita. evitar[nome] = hora até a qual o bicho fica em paz
@@ -108,8 +110,8 @@ function C.escolher(b, serve, evitar)
         if b.segura and p.d <= (b.volta or VOLTA) then p.chegou, h.chegou = true, h.chegou or os.time() end     -- já está na zona: não mexe nele
         _G.HS3_GUIADOS[p.nome] = { b.dono, os.clock() + OCUPA_S }
         local a = LG.ator(p.nome)
-        if a then p.passo, p.trote = ritmo(a); p.andar = valorAndar(a, h.esp) end
-        p.passo, p.trote, p.preso = p.passo or 80, p.trote or 220, 0
+        if a then p.passo, p.trote, p.calmo = ritmo(a); p.andar = valorAndar(a, h.esp) end
+        p.passo, p.trote, p.calmo, p.preso = p.passo or 80, p.trote or 220, p.calmo or 60, 0
     end
     return h
 end
@@ -189,7 +191,7 @@ function C.passo(h, b)
                 p.dir = { X = math.cos(ang), Y = math.sin(ang), Z = 0 }
                 if p.ax then p.andou = (p.andou or 0) + math.min(300, math.sqrt((l.X - p.ax) ^ 2 + (l.Y - p.ay) ^ 2)) end
                 p.ax, p.ay = l.X, l.Y
-                p.max = d <= (b.anda or ANDA) and p.passo or p.trote
+                p.max = not b.anda and p.calmo or d <= b.anda and p.passo or p.trote
                 -- o caminho do jogo até um ponto adiante: é ele que faz as pernas andarem. Pede de novo quando o ponto muda ou quando o jogo o
                 -- largou; se a simulação manda andar para outro canto, quem refaz é C.quadro, no mesmo quadro
                 if not p.rota then return end                          -- acabou de se achar preso: caminho novo na próxima passada
@@ -224,7 +226,7 @@ function C.passo(h, b)
     for _, p in ipairs(h.animais) do if not p.chegou then todos = false; break end end
     if todos then h.todos = h.todos or os.time() end
     if h.todos and os.time() - h.todos >= (b.fica_s or C.FICA_S) then return "ficou" end
-    if not h.todos and os.time() - h.desde >= C.VEM_S then return h.chegou and "ficou" or "não veio" end
+    if not h.todos and os.time() - h.desde >= (b.vem_s or C.VEM_S) then return h.chegou and "ficou" or "não veio" end
     return nil
 end
 
