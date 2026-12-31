@@ -583,7 +583,7 @@ SIM.update({1: em(20000), 2: em(22000), 3: em(26000), 10: em(40000), 11: em(4100
 confere(anda() == {"c1": (NIL, 450)}, "longe: chama só o bando mais próximo, com raio até o último dele")
 SIM.update({1: em(1500), 2: em(1500), 3: em(16000)})
 confere(anda() == {"c1": (NIL, 350)}, "longe: um chegou, segue chamando os outros")
-SIM[3] = em(2000)
+SIM[3] = em(4600)                                       # parado comendo: o rastro acaba antes
 anda()
 confere(anda(890).get("c1", ("",))[0] == NIL and "c1" not in anda(20), "longe: todos chegaram: 15 minutos comendo e acaba")
 confere(anda(60) == {} and anda(70)["c1"][0] == BIG, "longe: descansa 2 min e chama outro bando; quem comeu fica em paz")

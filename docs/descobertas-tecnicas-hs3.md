@@ -1897,3 +1897,7 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - Alcança 604 m (4 antilocapras, 604 -> 340 m em 19 min) e ~850 m (5 nilgais, 856 -> 762 m em 5 min). A ~1060 m, com raio de 1200 m, um bando
   de antilocapras não virou. Parado (dormindo) a 400 m: não se mexeu em 25 min.
 - Sem chamada, o bando vai embora em seguida: antilocapra 142 -> 612 m em 4 min.
+- 31/12 10h23-10h55 (v0.1.640, caçador a 6,4 km): 3 antilocapras de 215 m a ~10 m em 13 min, juntas, e 19 min ou mais paradas no comedouro. Com o lugar
+  acordado, a condução (`conduzir.lua`) leva quem está ali para a frente da lente: foto a 7 m na 2ª tentativa. Objeto nosso só aparece na foto se já foi criado:
+  o comedouro é montado com o lugar acordado (`comedouro.lua` `M.paraFoto`).
+- Quem come para de fazer rastro: o último ponto fica a até uns 50 m de onde o bicho está. "Chegou" = 55 m.
