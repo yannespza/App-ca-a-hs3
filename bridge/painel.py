@@ -2494,7 +2494,7 @@ def pontos_viagem(c, zonas=None):
     try:
         for p in c.pois():
             if p.get("categoria") in ("npc", "acampamento", "torre") and p.get("descoberto") and "x" in p:
-                out.append({"nome": p.get("nome") or p.get("categoria"), "x": p["x"], "y": p["y"], "z": p.get("z") or 0})
+                out.append({"nome": p.get("nome") or p.get("categoria"), "x": p["x"], "y": p["y"], "z": p.get("z") or 0, "categoria": p["categoria"]})
         for b in c.barracas():
             if not b.get("pendente") and "x" in b:
                 ch = b.get("chegada") if isinstance(b.get("chegada"), dict) and (b.get("chegada") or {}).get("z") else None
@@ -3208,6 +3208,8 @@ def _frase_bicho_tocaia(c, e, vivos):
             return "Algo assustou o bando."
         if any(_dist(a, z) < 150 for a in perto):
             return "O bando ainda está na zona."
+        if hasattr(c, "guiando_espreita") and c.guiando_espreita():      # 02/01/2027: a caminho (guiados.py); "saiu" seria falso
+            return "O bando ainda não chegou à zona."
         return "O bando saiu da zona."
     if any(susto(a) for a in perto):
         return "Algo assustou o bando."

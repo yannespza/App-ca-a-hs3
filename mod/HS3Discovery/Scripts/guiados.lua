@@ -6,7 +6,7 @@
 --  * guiados_estado.txt (o app lê): id, situação (procura, vindo, na_zona, susto, visita), quantos, quantos chegaram, distância do mais longe.
 local M = {}
 local LG, CD = nil, nil
-local SUSTO_S, VISITA_S, PROCURA_S, ACORDA_S, ACORDA_M = 90, 300, 5, 45, 400
+local SUSTO_S, VISITA_S, PROCURA_S, ACORDA_S, ACORDA_M = 90, 300, 5, 45, 850
 
 local ordens, bandos = {}, {}       -- id -> ordem; id -> bando
 local proximo, situacao, acordou = {}, {}, {}
@@ -61,7 +61,8 @@ local function anotar(ctx)
 end
 
 -- dorme ou come longe da zona: a chamada do jogo, sem som, faz levantar e largar o pasto (o empurrão não mexe em quem está deitado, e quem
--- come é puxado de volta: 30/12 13h20, só 1 de 5 veados chegou)
+-- come é puxado de volta: 30/12 13h20, só 1 de 5 veados chegou). Até 850 m, o alcance medido da chamada: com 400, em 02/01/2027 5 coiotes
+-- dormindo a 517 m da zona foram escolhidos e nunca levantaram
 local function acordar(id, o, h, ctx, pawn)
     if not ctx.comedouro or os.time() - (acordou[id] or 0) < ACORDA_S then return end
     local d = 0

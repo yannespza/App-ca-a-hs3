@@ -5,7 +5,8 @@ sai e o animal fica por conta." 13h10: "Se o bando não estiver na zona escolhid
 
 O app só escreve as ordens (guiados.txt); quem anda com os bichos é o mod (Scripts\\guiados.lua e conduzir.lua). Chave em Ajustes,
 desligada de fábrica. Uma ordem de cada tipo por vez:
-- espreita: segura o bando na zona do plano em uso; sai quando o caçador chega a CHEGOU_M do ponto e não volta mais para aquele plano;
+- espreita: segura o bando na zona do plano em uso; sai quando o caçador chega a CHEGOU_M do ponto (com o
+  bando já na zona; se ainda não veio, espera ele chegar) e não volta mais para aquele plano;
 - ameaca: nas horas da ronda (RONDAS, ou as do contrato), o predador vai ao lugar do contrato, fica uns minutos e vai embora;
 - historia: no horário da espécie, os animais da missão ficam na área dela mais perto do círculo; saem com o caçador a PERTO_CENA_M.
 Nada disso aparece como regra no guia em PDF (pedido do dono)."""
@@ -21,6 +22,7 @@ import missoes
 from especies import grupo_de
 
 CHEGOU_M = 25                  # do ponto da espreita (a mesma medida de espreita.vigiar)
+NOVO_S, ENTREGA_S = 15, 900    # no ponto: notícia do mod só vale com o plano há 15 s; espera o bando até 15 min
 PERTO_CENA_M = 150             # da área da missão da História
 REARMA_S, REARMA_M = 1200, 500 # História: afastou-se e passou tempo, a área volta a valer
 ALCANCE_M = 1100               # o jogo cria os bichos a até uns 800 m; antes disso a ordem não adianta
@@ -79,8 +81,8 @@ class Guiados:
             return None
         if PEQUENOS.search(str(e.get("especie") or "")) or "x" not in e["zona"] or "x" not in e["espera"]:
             return None
-        if _d(pos, e["espera"]) <= CHEGOU_M:                 # chegou: o animal fica por conta dele, e não volta a ser guiado
-            e["guia_fim"] = time.time()
+        if (e.get("guia_ponto") or _d(pos, e["espera"]) <= CHEGOU_M) and self._guia_entregue(e):
+            e["guia_fim"] = time.time()                      # o animal fica por conta dele, e não volta a ser guiado
             self.salvar_pendente = True
             return None
         ids = list(e.get("guia_ids") or [])
@@ -88,6 +90,19 @@ class Guiados:
         if ((m or {}).get("cond") or {}).get("alvo_id") is not None:
             ids = [m["cond"]["alvo_id"]]
         return {"id": "espreita", "x": e["zona"]["x"], "y": e["zona"]["y"], "roda": 40, "volta": 90, "segura": 1, "especies": [e["especie"]], "ids": ids}
+
+    def _guia_entregue(self, e):
+        """02/01/2027 (teste no Texas): a viagem rápida caiu na própria torre da espreita, "chegou ao ponto" valeu na hora e o bando, a
+        280 m da zona, nunca foi buscado. Com o caçador no ponto, a ordem só acaba com o bando na zona (os atrasados têm 2 min), com
+        um susto, ou em ENTREGA_S."""
+        agora = time.time()
+        if not e.get("guia_ponto"):
+            e["guia_ponto"] = agora
+            self.salvar_pendente = True
+        g = (self.guiar_estado("espreita") or {}) if agora - (e.get("criada") or 0) > NOVO_S else {}     # antes, ainda é notícia do plano anterior
+        if g.get("situacao") == "na_zona" and (g["chegaram"] >= g["n"] or agora - e.setdefault("guia_veio", agora) > 120):
+            return True
+        return g.get("situacao") == "susto" or agora - e["guia_ponto"] > ENTREGA_S
 
     def _guia_ameaca(self, pos, hora):
         for m in self.dados.get("missoes") or []:

@@ -75,8 +75,30 @@ confere(o[1] == "50000.0" and o[6] == "1" and o[7] == VEADO and o[8] == "11,12",
 a.em_reserva = lambda: False
 confere("espreita" in a.ordens(), "um atraso do app (reserva 'sumiu' por segundos) não solta os animais no meio do caminho")
 del a.em_reserva
+def mod_diz(a, linha, idade=0):
+    with open(a.caminho("guiados_estado.txt"), "w") as f:
+        f.write(f"#ts {int(time.time()) - idade}\nespreita\t{linha}\n")
+
+
 a.estado["pos"] = {"x": 0.38 * KM, "y": 0.0, "z": 0.0}
-confere(a.ordens() == {} and a.emboscada_ativa["guia_fim"], "chegou ao ponto: o controle sai")
+confere("espreita" in a.ordens(), "já no ponto (a viagem caiu na torre) e o bando ainda não veio: continua buscando")
+mod_diz(a, "vindo\t3\t0\t240")
+confere("espreita" in a.ordens(), "no ponto, com o bando a caminho: não solta no meio")
+mod_diz(a, "na_zona\t3\t1\t90")
+confere("espreita" in a.ordens(), "no ponto, um chegou e dois faltam: espera os atrasados")
+a.emboscada_ativa["guia_veio"] -= 121
+confere(a.ordens() == {} and a.emboscada_ativa["guia_fim"], "atrasado por mais de 2 min: o controle sai")
+a.emboscada_ativa = plano()
+mod_diz(a, "na_zona\t3\t3\t40")
+confere(a.ordens() == {} and a.emboscada_ativa["guia_fim"], "chegou ao ponto com o bando na zona: o controle sai")
+a.emboscada_ativa = plano(criada=time.time())
+confere("espreita" in a.ordens(), "plano novo: a notícia que sobrou do plano anterior não vale")
+a.emboscada_ativa = plano()
+mod_diz(a, "susto\t0\t0\t0")
+confere(a.ordens() == {} and a.emboscada_ativa["guia_fim"], "no ponto e o bando se assustou: o controle sai")
+a.emboscada_ativa = plano(guia_ponto=time.time() - 901)
+mod_diz(a, "procura\t0\t0\t0")
+confere(a.ordens() == {}, "no ponto há 15 min e nenhum bando: desiste")
 a.estado["pos"] = {"x": 0.0, "y": 0.0, "z": 0.0}
 confere(a.ordens() == {}, "e não volta a segurar naquele plano")
 a.emboscada_ativa = plano(missao="m1")

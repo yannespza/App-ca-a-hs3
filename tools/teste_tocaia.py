@@ -1661,6 +1661,14 @@ def t_espreita_horario(c, mod, painel, **_):
     c.dados["missoes"] = []
 
 
+def _ao_lado_de(linhas, ponto):
+    """Um salto só, a 20 m do ponto e na altura dele. 02/01/2027: no centro da torre o caçador ficou preso no piso."""
+    if len(linhas) != 1:
+        return False
+    _, x, y, z = linhas[0].split()
+    return abs(dist({"x": float(x), "y": float(y)}, ponto) - 20) < 0.5 and float(z) == ponto["z"]
+
+
 @regra("Teleporte da espreita (07/12 22h15): um salto para o ponto de viagem rápida oficial mais perto da zona, na altura dele")
 def t_espreita_teleporte(c, mod, painel, **_):
     import espreita
@@ -1684,7 +1692,7 @@ def t_espreita_teleporte(c, mod, painel, **_):
         r = c.teleporte_tocaia({"tocaia_em_uso": True})
         assert r.get("ok") and not r.get("etapas"), r
         tel = [l for l in enviados if l.startswith("teleport")]
-        assert tel == [f"teleport {perto['x']:.0f} {perto['y']:.0f} {perto['z']:.0f}"], f"não foi um salto só para o ponto oficial: {tel}"
+        assert _ao_lado_de(tel, perto), f"não foi um salto só para o ponto oficial: {tel}"
         assert not c._ponte, "ficou viagem em etapas"
         # sem ponto oficial perto: não teleporta e diz por quê
         cenario(c, mod, zonas=zs, animais=bichos, pois=[colado])
@@ -2431,7 +2439,7 @@ def t_espreita_gerais(c, mod, painel, **_):
             t = c.teleporte_tocaia({"tocaia_em_uso": True})
         finally:
             c.enviar_comando = ec
-        assert t.get("ok") and enviados == [f"teleport {acamp['x']:.0f} {acamp['y']:.0f} -555"], (t, enviados)
+        assert t.get("ok") and _ao_lado_de(enviados, acamp), (t, enviados)
     finally:
         c.emboscada_ativa = None
         c._ponte = None

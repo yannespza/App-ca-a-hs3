@@ -5463,6 +5463,16 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         self.aviso_teleporte = "Indo em etapas até o ponto (o terreno carrega no caminho)…"
         return True, True
 
+    def _ao_lado(self, x, y, zona, metros=20):
+        try:
+            terr = painel.rotas.terreno(self.nivel(), self.mundo_cm()) if self.mundo_cm() else None
+        except Exception:
+            terr = None
+        base = math.atan2(y - zona["y"], x - zona["x"])
+        pts = [(x + math.cos(base + math.radians(g)) * metros * 100, y + math.sin(base + math.radians(g)) * metros * 100)
+               for g in (0, 45, -45, 90, -90, 135, -135, 180)]
+        return next((p for p in pts if not painel._na_agua(terr, {"x": p[0], "y": p[1]})), pts[0])
+
     def viajar_espreita(self, e):
         """07/12 22h15 (usuário, regra 1 da espreita: "mandar pro teleporte oficial (agentes, cabanas, barracas, torres)
         mais próximo"): um salto só, para o ponto de viagem rápida descoberto mais perto da zona, na altura guardada
@@ -5479,6 +5489,10 @@ h3{{margin:0 0 4px;font-size:18px}} p{{margin:2px 0;font-size:14px}} .t{{color:#
         x, y, z = of["x"], of["y"], of["z"]
         if of.get("barraca"):
             x -= 1000                       # 10 m ao lado da barraca, nunca em cima (07/12)
+        elif of.get("categoria"):
+            # 02/01/2027 (teste no Texas): no centro da Torre de observação 4 não há chão para medir, e o caçador ficou preso no piso.
+            # Vale a regra de 07/12 das outras viagens: 20 m antes do lugar, do lado oposto ao da zona e fora da água
+            x, y = self._ao_lado(x, y, zona)
         self._ponte = None
         agora = time.time()
         if not self.enviar_comando([f"teleport {x:.0f} {y:.0f} {z:.0f}"]):
