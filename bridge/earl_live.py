@@ -315,7 +315,6 @@ class EarlLive:
             t0 = time.time()
             try:
                 self._conectar()
-                espera = 1
                 self._ler()
             except Exception as e:
                 self.erro = str(e)
@@ -328,7 +327,12 @@ class EarlLive:
                 if self.manter != "nada" and durou < 45 and ("invalid" in txt or "1007" in txt or "precondition" in txt):
                     self.manter = "nada"                # o servidor não gostou: volta a só religar
                     self.log("Earl ao vivo: sem manutenção da sessão daqui em diante")
-                if durou > 30:
+                if self.handle and "1008" in txt and "expired" in txt:
+                    # 02/01/2027: a conversa guardada venceu no Google, e religar com ela caía em 1 s, sem parar (1.168 vezes na noite de
+                    # 31/12, com o Earl mudo até fechar o app). Começa uma conversa nova
+                    self.handle, espera = None, 0
+                    self.log("Earl ao vivo: a conversa guardada venceu; começando outra")
+                elif durou > 30:
                     espera = 0                          # caiu depois de um bom tempo ligada: religa na hora
                 if time.time() - t0 < 5 and ("model" in txt or "not found" in txt or "not supported" in txt):
                     self.modelo_i += 1                  # o modelo não aceitou: tenta o próximo

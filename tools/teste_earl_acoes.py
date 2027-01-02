@@ -380,5 +380,25 @@ lv._agir({"functionCalls": [{"id": "c2", "name": "tirar_item", "args": {}}]})
 time.sleep(0.2)
 confere(not feitas and lv.ws.saiu[-1]["toolResponse"]["functionResponses"][0]["response"]["ok"] is False, "ao vivo: recado do app nunca vira ação")
 
+# ---------------------------------------------------------------- 02/01/2027: conversa guardada vencida
+def conversa_vencida():
+    lv = earl_live.EarlLive("k", "s", lambda *a: None, log=lambda t: None, tocar=False)
+    lv.handle, usados = "velha", []
+
+    def conectar():
+        usados.append(lv.handle)
+        if lv.handle is None:
+            lv.parar_ = True
+        raise earl_live.Fechado("fechada pelo servidor (1008: BidiGenerateContent session expired)" if lv.handle else "fim do teste")
+
+    lv._conectar = conectar
+    t0 = time.time()
+    lv._laco()
+    return usados, time.time() - t0
+
+
+_usados, _durou = conversa_vencida()
+confere(_usados == ["velha", None] and _durou < 1, "Earl ao vivo: conversa guardada vencida começa outra na hora, em vez de tentar a mesma para sempre")
+
 print("FALHAS:", len(falhas), falhas if falhas else "")
 sys.exit(1 if falhas else 0)

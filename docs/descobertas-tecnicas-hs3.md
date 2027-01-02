@@ -1913,3 +1913,14 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
   Por isso `puxar.lua` mantém o lugar acordado a visita inteira, e a câmera pede a ele o enquadramento (`M.enquadrar`).
 - **v0.1.645 no jogo (31/12 13h21-13h40, caçador a 6,4 km):** 3 antilocapras de 178 m ao comedouro em 3 min 39 s, e a visita de 15 min inteira a 6-14 m dele. Outra câmera
   fotografou ao mesmo tempo, com os dois lugares acordados. Um coiote enroscou num obstáculo a 589 m e ficou 7 min: agora desiste em 75 s sem avançar.
+
+## Teste do controle dos animais pelas ordens do app (02/01/2027, 13h47-14h10, Texas, v0.1.647)
+- **Espreita com a ordem escrita pelo app (antes só com ordem à mão):** 6 nilgais a 312 m da zona chegaram todos em 2 min 50 s, ficaram mais de 3 min a até 84 m
+  dela com o caçador a 530 m, e a ordem saiu quando ele chegou a 25 m do ponto.
+- **Viagem que cai no próprio ponto da espreita** (torre que também é ponto de viagem): "chegou" valia na hora e o bando nunca era buscado. Agora a ordem só
+  acaba com o bando na zona, um susto ou 15 min (`guiados._guia_entregue`).
+- **Bando dormindo a mais de 400 m da zona** era escolhido e não levantava (5 coiotes a 517 m). `ACORDA_M` 400 -> 850, o alcance medido da chamada.
+- **Centro da Torre de observação 4:** pouso "sem chão firme a tempo", caçador preso no piso. A viagem da Espreita agora chega a 20 m (`companion._ao_lado`).
+- **Visão das estruturas** (pedido `visada` + `relevo` escritos à mão, 24 lugares a 100 e 150 m de cada uma): 9 de 9 têm de 9 a 22 lugares com visão livre (4 de 5
+  traços) e chão plano (menos de 20% de inclinação). O olho sai de cima do telhado, e o traço pode não ver arbusto: conferir de dentro.
+- **Earl ao vivo:** a conversa guardada vence no Google (1008 "session expired") e religar com ela cai em 1 s. Sem limpar o `handle`, foram 1.168 tentativas na noite de 31/12.
