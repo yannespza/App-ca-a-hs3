@@ -2411,6 +2411,51 @@ def t_temporada_mais_contratos(c, mod, painel, **_):
     assert len(e) == 2, "sem variedade, completa com o que tem"
 
 
+@regra("Mesa do Earl (02/01/2027): com 2 ou mais vagas livres, uma é de espécie fora da temporada, e predador pode aparecer")
+def t_vaga_fora(c, mod, painel, **_):
+    import collections
+    import painel as pn
+    v = {"grupo": "cervo"}
+    assert pn.vaga_fora_da_temporada([], 2, "cervo") and pn.vaga_fora_da_temporada([v], 1, "cervo"), "2 vagas: guarda uma"
+    assert not pn.vaga_fora_da_temporada([], 1, "cervo"), "1 vaga só: vale a temporada"
+    assert not pn.vaga_fora_da_temporada([{"grupo": "coiote"}], 1, "cervo"), "já há uma de fora na mesa"
+    grupos = ["cervo", "coiote", "felino", "porco"]
+    cap = {"grupos": {g: {"armas": ["rifle"], "atrair": True} for g in grupos}, "nivel": 4, "telemetro": True, "corredor": True}
+    guarda = {k: c.__dict__.get(k) for k in ("info_gerador", "gerando")}
+    temporada, missoes_antes, mo = pn.temporada, c.dados["missoes"], c.dados.get("mo_especies")
+    r = c.reserva()
+
+    def rodada(ativas, ofertas, n):
+        c.dados["missoes"] = [dict(x, id=f"m{i}", titulo=f"t{i}", status=s_, reserva=r) for i, (s_, x) in enumerate(
+            [("ativa", a) for a in ativas] + [("oferta", o) for o in ofertas])]
+        antes = len(c.dados["missoes"])
+        c._gerar_ofertas(n, r)
+        return [m.get("grupo") for m in c.dados["missoes"][antes:]]
+
+    try:
+        c.info_gerador = lambda: (list(grupos), cap)
+        pn.temporada = lambda *a, **k: {"grupo": "cervo", "nome": "Veado", "bonus": .3}
+        c.dados["mo_especies"] = ["Animals.Types.Deer.WhiteTail.Texas"]          # a Mochila só com a espécie da temporada
+        pato, conta = {"grupo": "pato"}, collections.Counter()
+        for _i in range(60):
+            g = rodada([pato, pato], [], 2)                                    # a mesa do usuário em 02/01
+            assert len(g) == 2 and g.count("cervo") == 1, f"uma da temporada e uma de fora: {g}"
+            conta.update(x for x in g if x != "cervo")
+        assert conta["coiote"] + conta["felino"] > 0, f"predador continua sem aparecer: {conta}"
+        g = rodada([pato, pato], [v], 1)
+        assert len(g) == 1 and g[0] != "cervo", f"a outra vaga é de fora: {g}"
+        g = rodada([pato, pato, pato], [], 1)
+        assert g == ["cervo"], f"uma vaga só continua da temporada: {g}"
+        g = rodada([], [], 4)
+        assert g.count("cervo") >= 2 and any(x != "cervo" for x in g), f"mesa vazia: {g}"
+    finally:
+        pn.temporada = temporada
+        c.dados["missoes"] = missoes_antes
+        c.dados.pop("mo_especies", None) if mo is None else c.dados.update(mo_especies=mo)
+        for k, x in guarda.items():
+            c.__dict__.pop(k, None) if x is None else setattr(c, k, x)
+
+
 @regra("Espreitas gerais (07/12 22h28): espécies sem missão, as 3 zonas com mais bichos de cada; dá para usar e teleportar")
 def t_espreita_gerais(c, mod, painel, **_):
     import espreita

@@ -2384,6 +2384,10 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                         mesa = [m for m in self.dados["missoes"] if m.get("status") in ("oferta", "ativa")
                                 and m.get("reserva") == reserva and m.get("grupo") == g_t]
                         quero = painel.quantos_temporada(len(mesa), len(novas), min(self.cfg["ofertas"], 4))
+                        ofertas = [m for m in self.por_status("oferta") if not m.get("tocaia_earl") and not m.get("urgente")]
+                        fora = painel.vaga_fora_da_temporada(ofertas, len(novas), g_t)
+                        if fora:
+                            quero = min(quero, len(novas) - 1)
                         if quero:
                             cands = [m for m in missoes.gerar(self.dados, self.pois(), nome_grupo, [g_t], cap, quero * 5)
                                      if m.get("grupo") == g_t and espera.get(missoes.agente_de(m), -1) <= dia]
@@ -2396,6 +2400,12 @@ class Companion(TocaiaEarl, Guiados, CensoManejo, CardsJogo, AutoAndar, ZonasBan
                             random.shuffle(trocar)
                             for i, m in zip(trocar, escolhidas):
                                 novas[i] = m
+                        # a Mochila pode estar só com a espécie da temporada: aí a vaga de fora é gerada à parte
+                        if fora and all(m.get("grupo") == g_t for m in novas):
+                            outras = [m for m in missoes.gerar(self.dados, self.pois(), nome_grupo, [g for g in grupos if g != g_t], cap, 3)
+                                      if m.get("grupo") != g_t and espera.get(missoes.agente_de(m), -1) <= dia]
+                            if outras:
+                                novas[-1] = outras[0]
                     for m in novas:
                         if not m.pop("_ajustada", False):
                             painel.ajustar_oferta(self, m, temp, fe)

@@ -438,6 +438,12 @@ def quantos_temporada(na_mesa, novas, mesa_max=4):
     return max(0, min(novas, alvo - na_mesa))
 
 
+def vaga_fora_da_temporada(ofertas, novas, grupo_temp):
+    """02/01/2027 15h05 (usuário: "Pode ser"): com 2 missões aceitas, as 2 vagas livres eram sempre da espécie da temporada, e predador nunca
+    aparecia. Com 2 ou mais vagas livres, uma é de outra espécie. True = ainda falta essa oferta na mesa. Com 1 vaga só, vale a temporada."""
+    return len(ofertas) + novas >= 2 and not any(m.get("grupo") != grupo_temp for m in ofertas)
+
+
 def escolher_temporada(cands, agentes_na_mesa, quero, agente_de):
     """Escolhe `quero` contratos da temporada variando o agente: primeiro os agentes que ainda não têm contrato
     dessa espécie na mesa, cada agente uma vez; depois completa com o que sobrar."""
