@@ -132,6 +132,10 @@ ameaca.por(a, m, {"x": 0.6 * KM, "y": 0, "raio_m": 800, "estimada": False, "luga
 a.dados["missoes"] = [m]
 confere(m["ameaca"]["ponto"]["nome"] == "Açougueiro" and "Costuma rondar Açougueiro das 5h às 8h e das 18h às 21h." in m["descricao"], "contrato diz onde e a que horas: " + m["descricao"])
 confere(a.ordens() is None or a.ordens() == {}, "fora da hora da ronda: ninguém é levado")
+longe = dict(m, cond={}, descricao="Abata 1 lobo.")
+longe.pop("desc_base", None)
+ameaca.por(a, longe, {"x": 1.6 * KM, "y": 0, "raio_m": 800, "estimada": False, "lugar": "Açougueiro"})
+confere(longe["ameaca"]["ponto"]["x"] == round(1.6 * KM) and "rondar o meio do círculo" in longe["descricao"], "lugar conhecido a 1,2 km: a ronda é no meio do círculo")
 a.estado["hora"] = 18.5
 o = a.ordens()["ameaca"]
 confere(o[1] == "40000.0" and o[6] == "0" and o[7] == LOBO and o[8] == "31", "na hora da ronda, o predador vai ao lugar do contrato")

@@ -1924,3 +1924,7 @@ cards e fichas aparecem". A janela do Edge (seção seguinte) fica só de reserv
 - **Visão das estruturas** (pedido `visada` + `relevo` escritos à mão, 24 lugares a 100 e 150 m de cada uma): 9 de 9 têm de 9 a 22 lugares com visão livre (4 de 5
   traços) e chão plano (menos de 20% de inclinação). O olho sai de cima do telhado, e o traço pode não ver arbusto: conferir de dentro.
 - **Earl ao vivo:** a conversa guardada vence no Google (1008 "session expired") e religar com ela cai em 1 s. Sem limpar o `handle`, foram 1.168 tentativas na noite de 31/12.
+- **Ronda de ameaça (14h38, v0.1.649, ordem gerada pelo código do app e escrita à mão, sem contrato aceito):** 1 lince-pardo dormindo a 408 m do acampamento
+  foi até lá em uns 7 min (0,9 m/s), com o caçador a ~400 m. O lugar da ronda podia ficar a até 1,5 km do predador, longe demais para ele vir: agora até 750 m,
+  senão é o meio do círculo (`ameaca.RONDA_M`).
+- **Mesa do Earl sem predador:** a temporada reserva 2 das 4 vagas. Com 2 contratos aceitos de outra espécie, as 2 livres são sempre da espécie da temporada.

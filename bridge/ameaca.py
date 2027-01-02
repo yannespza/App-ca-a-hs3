@@ -19,6 +19,7 @@ import simulacao
 from especies import grupo_de
 
 RAIO_M = 800
+RONDA_M = 750                  # lugar da ronda: até esta distância do meio do círculo (onde o predador estava)
 FOLGA_CORRIDA_M = 400          # o que ele correu depois do tiro soma ao raio, até isto
 PONTO_M = 400                  # em volta do lugar da ronda (guiados.py leva o predador até lá)
 VAZIA_S = 600                  # área sem nenhum predador por tanto tempo: a ameaça mudou de lugar
@@ -98,7 +99,10 @@ def ronda(c, m):
     if liga == bool(a.get("ponto")):
         return False
     if liga:
+        # 02/01/2027: o lugar conhecido ficava a até 1,5 km do predador, e de mais de ~850 m ele não vem. Longe demais, a ronda é no
+        # meio do círculo, onde ele já está
         p = _poi(c, a) or {}
+        p = p if p and _d(p, a) <= RONDA_M else {}
         a["ponto"] = {"x": round(p.get("x", a["x"])), "y": round(p.get("y", a["y"])), "nome": p.get("nome")}
         if isinstance(p.get("z"), (int, float)):
             a["ponto"]["z"] = round(p["z"])
